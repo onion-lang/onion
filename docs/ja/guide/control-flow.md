@@ -72,6 +72,25 @@ def level(load: Double): String = load match {
 - `null` はどの範囲にも入りません。
 - 範囲は型のすべての値を網羅しません。値として使う `match` には `case _ =>` が必要です。
 
+### null になり得る値
+
+`T?` の null は `case null =>` で受け取ります。残りの case は、`T` のときと同じく残りの値をすべて扱います。
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k: Int => "#{k + 1}"
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+`case null =>` も `case _ =>` もない `T?` の `match` は E0070 です。
+
 ### 型と分解
 
 パターンは入れ子にできます。型パターンも同様で、成分をその場で絞り込んで

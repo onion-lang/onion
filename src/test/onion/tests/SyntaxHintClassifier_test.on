@@ -150,6 +150,14 @@ public:
       assertNotEquals(classify(found = "def", expected = "\":\"", context = "", sourceLine = "private val x: Int").key(), "error.parsing.hint.modifier_before_def")
     }
 
+    test("recognizes an access modifier before a field, or before static") {
+      val field = classify(found = "val", expected = "\":\"", sourceLine = "  private val x: Int")
+      assertEquals(field.key(), "error.parsing.hint.modifier_before_member")
+      assertEquals(field.arguments(), ["private", "val x"])
+      val method = classify(found = "static", expected = "\":\"", sourceLine = "  public static def main(): void { }")
+      assertEquals(method.arguments(), ["public", "static def main"])
+    }
+
     test("recognizes an old arrow in a parenthesized trailing lambda") {
       val hint = classify(found = "{", context = "{ (item) =>")
       assertEquals(hint.key(), "error.parsing.hint.old_trailing_arrow")

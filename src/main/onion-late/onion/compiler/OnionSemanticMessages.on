@@ -849,6 +849,19 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556), and JUnit's assertions in a `FunSuite` (#4020). */
+  /** Other languages' names for a function of `Result` or `Future`, mapped to Onion's. */
+  static def foreignStaticName(t: Object?, name: String): String? {
+    if t == null || !isClassType(t) { return null }
+    val owner = rawName(asClassType(t as Object))
+    if owner == "onion.Result" && ["of", "attempt", "catching", "runCatching", "try", "from"].contains(name) { return "trying" }
+    if owner == "onion.Future" {
+      if ["run", "supplyAsync", "runAsync", "submit", "start", "spawn", "launch"].contains(name) { return "async" }
+      if name == "completed" || name == "completedFuture" || name == "resolve" { return "successful" }
+      if name == "sequence" || name == "allOf" { return "all" }
+    }
+    return null
+  }
+
   static def foreignMemberName(t: Object?, name: String): String? {
     if t == null { return null }
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
@@ -1332,6 +1345,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), stringName as String)
     } else if !calledStatically && argTypes.length == 0 && isForeignExitCodeName(name) && isClassNamed(targetType, "onion.Proc" + DOLLAR + "Result") {
       suggestion = format1(message("suggestion.didYouMean"), "status")
+    } else if calledStatically && foreignStaticName(targetType, name) != null {
+      suggestion = format1(message("suggestion.didYouMean"), foreignStaticName(targetType, name) as String)
     } else if !calledStatically && memberName != null {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {

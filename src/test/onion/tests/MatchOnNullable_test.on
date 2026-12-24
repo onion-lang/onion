@@ -1,0 +1,52 @@
+import { regression.ShellSuite }
+
+/** `match` on a `T?`: `case null =>` takes the null, and the other cases cover the rest. */
+class MatchOnNullableSpec extends ShellSuite {
+  val types: String = """
+sealed interface S {
+  record A(n: Int) conforms S
+  record B(s: String) conforms S
+}
+enum Color { RED, BLUE }
+"""
+  def codes(source: String): List[String] = errorCodes(types + source, "test.on", 10)
+
+public:
+  def this {
+    test("a sealed type, an enum, an Int and a String beside case null") {
+      assertSuccess("none a2 x | 0 2 | -1 6 | 0 3", runScript(types + """
+class Test {
+public:
+  static def f(s: S?): String = s match { case null => "none"; case S.A(n) => "a" + n; case b: S.B => b.s() }
+  static def c(x: Color?): Int = x match { case null => 0; case RED => 1; case BLUE => 2 }
+  static def i(n: Int?): Int = n match { case null => -1; case k: Int => k + 1 }
+  static def t(s: String?): Int = s match { case null => 0; case x: String => x.length() }
+  static def main(args: String[]): String =
+    f(null) + " " + f(new S.A(2)) + " " + f(new S.B("x")) + " | " + c(null) + " " + c(Color::BLUE) + " | " +
+      i(null) + " " + i(5) + " | " + t(null) + " " + t("abc")
+}
+""", "MatchOnNullable.on"))
+    }
+
+    test("the parts of a nullable generic record keep their types") {
+      assertSuccess("no a-b b.", runScript("""
+class Test {
+public:
+  static def f(p: Pair[Int, List[String]]?): String = p match { case null => "no"; case Pair(_, xs) => xs.join("-") }
+  static def g(p: Pair[Int, String]?): String = p match { case q: Pair => q.second().trim() + "."; case _ => "" }
+  static def main(args: String[]): String = f(null) + " " + f(new Pair(1, ["a", "b"])) + " " + g(new Pair(1, " b "))
+}
+""", "MatchOnNullable.on"))
+    }
+
+    test("what is left out is an error") {
+      assertEquals(codes("def c(x: Color?): Int = x match { case null => 0; case RED => 1 }"), ["E0042"])
+      assertEquals(codes("def c(x: S?): Int = x match { case null => 0; case a: S.A => 1 }"), ["E0042"])
+      assertEquals(codes("def c(x: String?): Int = x match { case null => 0; case \"\" => 1 }"), ["E0129"])
+      assertEquals(codes("def c(x: Color?): Int = x match { case RED => 0; case BLUE => 1 }"), ["E0070"])
+      assertEquals(codes("def c(x: Color?, b: Boolean): Int = x match { case null if b => 2; case RED => 0; case BLUE => 1 }"), ["E0070"])
+    }
+  }
+}
+
+new MatchOnNullableSpec().run()

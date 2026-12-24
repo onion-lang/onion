@@ -73,7 +73,7 @@ val h: () -> Int = { -> 7 }
 twice({ "c" })     // E0005: the argument is the String "c"
 ```
 
-<!-- en: 2cd1394db3 -->
+<!-- en: 3046f6048b -->
 ## 타입 추론
 
 목표 함수 타입을 알 수 있으면 매개변수 타입을 생략할 수 있습니다.
@@ -89,6 +89,18 @@ val upper = (s: String) -> { return s.toUpperCase(); }
 ```
 
 목표 함수 타입이 없으면 매개변수 타입을 명시해야 합니다.
+
+람다의 매개변수 타입은 다른 인수로부터도 정해집니다. 그 인수가 어느 위치에 있어도 됩니다.
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` gives an Int, so `n` is an Int
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s` is a String
+```
+
+인수는 여전히 쓰인 순서대로 실행됩니다.
 
 <!-- en: 6e2551e387 -->
 ## 람다 호출하기

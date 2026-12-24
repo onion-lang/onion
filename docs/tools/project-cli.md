@@ -234,7 +234,8 @@ Finds the errors and warnings without running anything:
 
 ```text
 $ onion check
-src/main.on:3:14: [E0000] type Int is expected, but type String is used. Consider a cast or check return type.
+src/main.on:3:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
   3 | val x: Int = "s"
     |              ~~~
 Checked 12 file(s): 1 error(s), 0 warning(s)
@@ -795,7 +796,7 @@ bare key-value pair belongs to whatever table header precedes it, so written aft
 `[package]` it would quietly become `package.repositories`; a table header can go anywhere
 in the file.
 
-### Not yet supported
+### Where libraries are kept
 
 If the recorded classpath cannot be reused, Onion resolves the dependencies with
 Apache Ivy. It searches the declared repositories in order, then Maven Central.

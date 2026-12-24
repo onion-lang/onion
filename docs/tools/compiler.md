@@ -198,19 +198,12 @@ onionc --effects MyProgram.on
 
 ### `-g:none`
 
-Omit the LocalVariableTable from the generated class files.
-
-Without it a JVM debugger can still step through `.on` source — line numbers are always
-emitted — but shows nothing for any variable, which is most of the way to useless. The
-table is on by default and costs a few bytes per method; this is the way out for anyone
-who wants the smaller class file.
+Leave the names of the local variables out of the class files, to make them smaller. A debugger can
+then still step through the source, but it shows no variables.
 
 ```bash
 onionc -g:none MyProgram.on
 ```
-
-Running a script with `onion` always emits the table, since a script is compiled in
-memory and there is no artefact to keep small.
 
 ### `--print-classpath`
 
@@ -275,7 +268,8 @@ Compile a single file:
 onionc Hello.on
 ```
 
-This creates `Hello.class` in the current directory.
+This writes the class file to the current directory. A file that declares `class Hello` gives
+`Hello.class`. A file with statements of its own gives `HelloMain.class`.
 
 ### Multiple Files
 
@@ -317,28 +311,19 @@ onionc \
 
 ## Running Compiled Programs
 
-After compilation, run with Java:
+After compilation, run with Java. The program needs `onion.jar`, which is in the directory where
+Onion is installed. On Windows, write `;` instead of `:`.
 
 ```bash
 # Compile
 onionc -d build Main.on
 
 # Run with Java
-java -cp build Main
+java -cp "/path/to/onion.jar:build" Main
 ```
 
-Or with a JAR:
-
-```bash
-# Compile
-onionc -d build Main.on Helper.on
-
-# Create JAR
-jar cvfe program.jar Main -C build .
-
-# Run JAR
-java -jar program.jar
-```
+To hand out one JAR that runs with `java -jar`, make a [project](project-cli.md) and use
+`onion package`. It puts the libraries and the Onion runtime into the JAR.
 
 ## Module Organization
 
@@ -368,40 +353,38 @@ build/com/example/myapp/MyClass.class
 
 Run:
 ```bash
-java -cp build com.example.myapp.MyClass
+java -cp "/path/to/onion.jar:build" com.example.myapp.MyClass
 ```
 
 ## Compilation Errors
 
-### Common Errors
+Each error names the file, line and column, its code, and the source line. Often there is a hint:
 
-**Type mismatch:**
-```
-Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:10
+```text
+$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -> B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
 ```
 
-**Undefined variable:**
-```
-Error: Undefined variable 'count'
-  at MyProgram.on:15
-```
-
-**Method not found:**
-```
-Error: Method 'getValue()' not found in class Person
-  at MyProgram.on:23
-```
+`onion explain E0000` explains a code with an example. See also the
+[error codes](../reference/error-codes.md).
 
 ## Incremental Compilation
 
 `onionc` compiles all specified files each time. For large projects, consider:
 
-1. Compile only changed files
-2. Use a build tool (Make, Gradle)
-3. Organize code into modules
+1. Make it a [project](project-cli.md): `onion build` finds the sources and libraries itself
+2. Compile the parts separately, as [described below](#separate-compilation-and-linking)
 
 ## Build Integration
 
@@ -422,7 +405,7 @@ clean:
 	rm -rf $(OUT_DIR)
 
 run: compile
-	java -cp $(OUT_DIR) Main
+	java -cp "/path/to/onion.jar:$(OUT_DIR)" Main
 ```
 
 ### Shell Script Example
@@ -432,17 +415,18 @@ run: compile
 
 SRC_DIR="src"
 OUT_DIR="build/classes"
-CLASSPATH="lib/*"
+LIBRARY="lib/gson-2.11.0.jar"
+ONION_JAR="/path/to/onion.jar"
 
 mkdir -p "$OUT_DIR"
 
 echo "Compiling Onion sources..."
-onionc -d "$OUT_DIR" -classpath "$CLASSPATH" "$SRC_DIR"/*.on
+onionc -d "$OUT_DIR" -classpath "$LIBRARY" "$SRC_DIR"/*.on
 
 if [ $? -eq 0 ]; then
     echo "Compilation successful"
     echo "Running program..."
-    java -cp "$OUT_DIR:$CLASSPATH" Main
+    java -cp "$ONION_JAR:$OUT_DIR:$LIBRARY" Main
 else
     echo "Compilation failed"
     exit 1
@@ -458,19 +442,13 @@ No output typically means success:
 ```bash
 $ onionc Hello.on
 $ ls
-Hello.class  Hello.on
+HelloMain.class  Hello.on
 ```
 
 ### Compilation Errors
 
-Errors are written to standard error:
-
-```bash
-$ onionc BadProgram.on
-Error: Type mismatch at BadProgram.on:5
-Error: Undefined variable at BadProgram.on:10
-Compilation failed with 2 errors
-```
+Errors and warnings are written to standard error, and the exit code is not 0. With an error, no
+class file is written.
 
 ## Separate Compilation and Linking
 

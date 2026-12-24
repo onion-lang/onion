@@ -3,6 +3,7 @@ const cp = require('child_process'), path = require('path'), fs = require('fs');
 (async () => {
   const exe = await downloadAndUnzipVSCode('stable');
   const [cli, ...args] = resolveCliArgsFromVSCodeExecutablePath(exe);
+  if (process.platform === 'darwin') args.forEach((a, i) => { if (a.startsWith('--user-data-dir')) args[i] = '--user-data-dir=/tmp/ud'; });   // a socket path has 103 characters at most
   const bin = path.join(process.env.TRIAL, 'bin'); fs.mkdirSync(bin, { recursive: true });
   // the installer finds this as `code`
   const w = process.platform === 'win32';

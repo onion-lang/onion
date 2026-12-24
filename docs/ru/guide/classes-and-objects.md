@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## Первичные конструкторы
 
 Краткий способ объявить класс: параметры после имени класса образуют первичный конструктор. Параметры `val`/`var` становятся открытыми полями (неизменяемыми или изменяемыми), которые заполняются автоматически. Обычные параметры существуют только в конструкторе: их могут читать аргументы суперкласса и инициализаторы полей, но не методы. Значения по умолчанию и именованные аргументы работают так же, как везде.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+Поставьте `private`, `protected` или `internal` перед `val`/`var`, чтобы поле не было видно снаружи:
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 В классе с первичным конструктором можно объявить и другие конструкторы через `def this`; каждый из них **передаёт работу первичному** с помощью `: this(...)`. См. [Конструкторы](#constructors) ниже.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## Конструкторы
 
 В Onion, как в Scala и Kotlin, есть первичный и вторичные конструкторы.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-В классе с первичным конструктором `def this` без такого вызова — ошибка (`E0087`). До появления этого правила `class P(val x: Int) { def this { } }` компилировался, а `new P().x` был равен `0`.
+Любой другой `def this` с параметрами в классе с первичным конструктором — ошибка (`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### Код, который выполняется при создании
+
+`def this { ... }` без параметров рядом с первичным конструктором выполняется при каждом `new`:
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- Он выполняется после того, как сохранены параметры и отработали инициализаторы полей.
+- Он читает все параметры первичного конструктора. Присваивание имени параметра `val`/`var` меняет поле.
+- В классе он может быть только один. `throws` ставится перед телом, как у метода.
+- `def this : this(0) { }`, который делегирует, остаётся обычным конструктором.
 
 <!-- en: 71a1f4e000 -->
 ### Аргументы суперкласса

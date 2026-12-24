@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## Construtores primários
 
 A forma concisa de declarar uma classe: os parâmetros depois do nome formam o construtor primário. Parâmetros `val`/`var` viram campos públicos (imutáveis ou mutáveis) atribuídos automaticamente; parâmetros simples existem só no construtor: os argumentos da superclasse e os inicializadores de campos podem lê-los, os métodos não. Valores padrão e argumentos nomeados funcionam como em qualquer lugar.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+Coloque `private`, `protected` ou `internal` antes de `val`/`var` para que o campo não seja visto de fora:
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 Uma classe com construtor primário ainda pode declarar mais construtores com `def this`, e cada um **delega ao primário** com `: this(...)`. Veja [Construtores](#constructors) abaixo.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## Construtores
 
 Onion segue o modelo de construtor primário e secundários do Scala e do Kotlin.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-Em uma classe com construtor primário, um `def this` que não delega é um erro (`E0087`). Antes de essa regra existir, `class P(val x: Int) { def this { } }` compilava, e `new P().x` era `0`.
+Qualquer outro `def this` com parâmetros em uma classe com construtor primário é um erro (`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### Código executado na construção
+
+Um `def this { ... }` sem parâmetros, ao lado de um construtor primário, é executado a cada `new`:
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- Ele é executado depois que os parâmetros são guardados e os inicializadores dos campos são executados.
+- Ele lê todos os parâmetros do construtor primário. Atribuir ao nome de um parâmetro `val`/`var` altera o campo.
+- Uma classe tem no máximo um. `throws` vem antes do corpo, como em um método.
+- `def this : this(0) { }`, que delega, continua sendo um construtor comum.
 
 <!-- en: 71a1f4e000 -->
 ### Argumentos da superclasse

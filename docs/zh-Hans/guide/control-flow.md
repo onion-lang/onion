@@ -239,6 +239,26 @@ def level(load: Double): String = load match {
 - `null` 不属于任何区间。
 - 区间不能完整覆盖任何类型，因此把 `match` 当作值使用时仍然需要 `case _ =>`。
 
+<!-- en: 9b7f23766e -->
+### 可能为 null 的值
+
+`case null =>` 接收 `T?` 的 null。其余的 case 必须像处理 `T` 那样覆盖剩下的情况：
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+如果既没有 `case null =>` 也没有 `case _ =>`，对 `T?` 的 `match` 就是 E0070。
+
 <!-- en: 2ed8f76c66 -->
 ### 一个分支匹配多个值
 

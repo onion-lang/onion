@@ -300,6 +300,19 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+<!-- en: 07680e65a0 -->
+### 자신을 호출하는 람다
+
+함수 타입을 가진 `val`은 람다 안에서 자기 이름을 쓸 수 있습니다.
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+타입은 반드시 써야 합니다. `fact`라는 함수가 이미 보이는 곳에 있으면 그 함수가 호출됩니다.
+
 <!-- en: 176abfa0c9 -->
 ## 클로저
 
@@ -387,7 +400,7 @@ def factorial(n: Int): Int {
 println(factorial(5))  // 120
 ```
 
-<!-- en: 2a8895e597 -->
+<!-- en: b5735f3c4d -->
 ### 꼬리 재귀
 
 **꼬리 호출 최적화:** Onion은 꼬리 재귀 함수를 자동으로 반복문으로 바꿉니다. 그래서 깊은 재귀에서도 스택 오버플로가 나지 않습니다.
@@ -423,7 +436,7 @@ println(factorial(1000))  // Works without stack overflow!
 **제한:**
 - 직접 자기 재귀는 자동으로 최적화됩니다. 상호 재귀(둘 이상의 메서드가 꼬리 위치에서 서로 호출하는 것)는 자동으로 찾지 *않습니다*
 - 재귀 호출은 반환 위치에 있어야 합니다(호출 뒤에 다른 연산이 없어야 합니다)
-- [지역 함수](#local-functions)도 최적화됩니다. 변수를 통해 자신을 호출하는 람다는 최적화되지 않습니다
+- [지역 함수](#local-functions)도 최적화되며, [자신을 호출하는 람다](#lambda-that-calls-itself)도 마찬가지입니다
 
 <!-- en: 4bd7b91da8 -->
 ### 상호 재귀

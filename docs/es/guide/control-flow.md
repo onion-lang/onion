@@ -239,6 +239,26 @@ def level(load: Double): String = load match {
 - Un `null` no está en ningún rango.
 - Los rangos no cubren ningún tipo por completo, así que un `match` usado como valor sigue necesitando `case _ =>`.
 
+<!-- en: 9b7f23766e -->
+### Valores que pueden ser null
+
+`case null =>` recoge el null de un `T?`. Los demás casos tienen que cubrir el resto, como para un `T`:
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+Sin `case null =>` ni `case _ =>`, un `match` sobre un `T?` es E0070.
+
 <!-- en: 2ed8f76c66 -->
 ### Varios valores por caso
 

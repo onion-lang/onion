@@ -1713,7 +1713,7 @@ Correction : donnez-lui une valeur initiale à la déclaration (`val x: String =
 <!-- en: a1d1642401 -->
 ## Erreurs de constructeurs
 
-<!-- en: 569f47e8f7 -->
+<!-- en: 99d650a73b -->
 ### `E0087` : le constructeur secondaire doit déléguer au constructeur primaire
 
 La classe a un constructeur primaire : une liste de paramètres, ou des arguments dans `extends`. Un `def this` de la classe ne lui délègue pas. Seul le constructeur primaire appelle la superclasse et range les paramètres `val`/`var`.
@@ -1726,6 +1726,8 @@ public:
 ```
 
 Correction : ajoutez la délégation : `def this(x: Int) : this(x, 0) { }`.
+
+Un seul `def this { ... }` sans paramètre est permis. Il s'exécute une fois les champs définis ; un second est E0087.
 
 <!-- en: f19b908d54 -->
 ### `E0088` : cycle de délégation entre constructeurs

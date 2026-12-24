@@ -300,6 +300,19 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+<!-- en: 07680e65a0 -->
+### Ein Lambda, das sich selbst aufruft
+
+Ein `val` mit einem Funktionstyp darf im Lambda seinen eigenen Namen verwenden:
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+Der Typ ist Pflicht. Ist bereits eine Funktion namens `fact` erreichbar, geht der Aufruf an diese.
+
 <!-- en: 176abfa0c9 -->
 ## Closures
 
@@ -387,7 +400,7 @@ def factorial(n: Int): Int {
 println(factorial(5))  // 120
 ```
 
-<!-- en: 2a8895e597 -->
+<!-- en: b5735f3c4d -->
 ### Endrekursion
 
 **Optimierung von Endaufrufen:** Onion wandelt endrekursive Funktionen automatisch in Schleifen um. So läuft der Stack auch bei tiefer Rekursion nicht über.
@@ -423,7 +436,7 @@ println(factorial(1000))  // Works without stack overflow!
 **Einschränkungen:**
 - Direkte Selbstrekursion wird automatisch optimiert; wechselseitige Rekursion (mehrere Methoden rufen einander in Endposition auf) wird *nicht* automatisch erkannt
 - Der rekursive Aufruf muss in Rückgabeposition stehen (keine Operation nach dem Aufruf)
-- Auch eine [lokale Funktion](#local-functions) wird optimiert; ein Lambda, das sich über eine Variable selbst aufruft, dagegen nicht
+- Auch eine [lokale Funktion](#local-functions) wird optimiert, ebenso ein [Lambda, das sich selbst aufruft](#lambda-that-calls-itself)
 
 <!-- en: 4bd7b91da8 -->
 ### Wechselseitige Rekursion

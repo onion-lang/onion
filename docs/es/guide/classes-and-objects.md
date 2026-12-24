@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## Constructores primarios
 
 La forma concisa de declarar una clase: los parámetros que siguen al nombre forman el constructor primario. Los parámetros `val`/`var` se convierten en campos públicos (inmutables o mutables) que se asignan solos; los parámetros simples existen solo en el constructor: los argumentos de la superclase y los inicializadores de campos pueden leerlos, los métodos no. Los valores predeterminados y los argumentos con nombre funcionan como en todas partes.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+Pon `private`, `protected` o `internal` delante de `val`/`var` para que el campo no se vea desde fuera:
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 Una clase con constructor primario puede declarar más constructores con `def this`, y cada uno **delega en el primario** con `: this(...)`. Consulta [Constructores](#constructors) más abajo.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## Constructores
 
 Onion sigue el modelo de constructor primario y secundarios de Scala y Kotlin.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-En una clase con constructor primario, un `def this` que no delega es un error (`E0087`). Antes de existir esta regla, `class P(val x: Int) { def this { } }` compilaba y `new P().x` era `0`.
+Cualquier otro `def this` con parámetros en una clase con constructor primario es un error (`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### Código que se ejecuta al construir
+
+Un `def this { ... }` sin parámetros, junto a un constructor primario, se ejecuta en cada `new`:
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- Se ejecuta después de guardar los parámetros y de ejecutar los inicializadores de los campos.
+- Lee todos los parámetros del constructor primario. Asignar al nombre de un parámetro `val`/`var` cambia el campo.
+- Una clase tiene como mucho uno. `throws` va delante del cuerpo, como en un método.
+- `def this : this(0) { }`, que delega, sigue siendo un constructor corriente.
 
 <!-- en: 71a1f4e000 -->
 ### Argumentos de la superclase

@@ -239,6 +239,26 @@ def level(load: Double): String = load match {
 - `null` не входит ни в один диапазон.
 - Диапазоны не покрывают ни один тип целиком, поэтому `match`, который используется как значение, всё равно требует `case _ =>`.
 
+<!-- en: 9b7f23766e -->
+### Значения, которые могут быть null
+
+`case null =>` принимает null из `T?`. Остальные ветви должны охватить всё прочее, как для `T`:
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+Без `case null =>` и без `case _ =>` выражение `match` над `T?` даёт E0070.
+
 <!-- en: 2ed8f76c66 -->
 ### Несколько значений в одной ветви
 

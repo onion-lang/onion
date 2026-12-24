@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## 주 생성자
 
 클래스를 간결하게 선언하는 방법입니다. 클래스 이름 뒤의 매개변수가 주 생성자가 됩니다. `val`/`var` 매개변수는 자동으로 값이 대입되는 공개 필드(불변/가변)가 됩니다. 아무것도 붙지 않은 매개변수는 생성자 안에만 있습니다. 상위 클래스에 넘기는 인자와 필드 초기화식은 이를 읽을 수 있지만 메서드는 읽을 수 없습니다. 기본값과 이름 붙인 인자는 다른 곳과 똑같이 동작합니다.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+필드를 밖에서 보이지 않게 하려면 `val`/`var` 앞에 `private`, `protected`, `internal`을 쓰세요.
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 주 생성자가 있는 클래스도 `def this`로 생성자를 더 선언할 수 있으며, 각각은 `: this(...)`로 **주 생성자에 위임합니다**. 아래의 [생성자](#constructors)를 참고하세요.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## 생성자
 
 Onion의 생성자는 Scala나 Kotlin처럼 주 생성자와 보조 생성자로 나뉩니다.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-주 생성자가 있는 클래스에서 위임하지 않는 `def this`는 오류입니다(`E0087`). 이 규칙이 생기기 전에는 `class P(val x: Int) { def this { } }`가 컴파일되었고 `new P().x`는 `0`이었습니다.
+주 생성자가 있는 클래스에서 매개변수가 있는 그 밖의 `def this`는 모두 오류입니다(`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### 생성할 때 실행되는 코드
+
+주 생성자와 함께 쓴 매개변수 없는 `def this { ... }`는 `new`를 할 때마다 실행됩니다.
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- 매개변수가 저장되고 필드 초기화 식이 실행된 뒤에 실행됩니다.
+- 주 생성자의 모든 매개변수를 읽을 수 있습니다. `val`/`var` 매개변수의 이름에 대입하면 그 필드가 바뀝니다.
+- 클래스마다 하나까지만 둘 수 있습니다. `throws`는 메서드처럼 본문 앞에 씁니다.
+- 위임하는 `def this : this(0) { }`는 그대로 보통 생성자입니다.
 
 <!-- en: 71a1f4e000 -->
 ### 상위 클래스에 넘기는 인자

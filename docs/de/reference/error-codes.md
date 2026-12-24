@@ -1713,7 +1713,7 @@ Lösung: Geben Sie in der Deklaration einen Anfangswert an (`val x: String = ...
 <!-- en: a1d1642401 -->
 ## Konstruktorfehler
 
-<!-- en: 569f47e8f7 -->
+<!-- en: 99d650a73b -->
 ### `E0087`: Sekundärer Konstruktor muss an den primären delegieren
 
 Die Klasse hat einen primären Konstruktor: eine Parameterliste oder Argumente bei `extends`. Ein `def this` der Klasse delegiert nicht an ihn. Nur der primäre ruft die Oberklasse auf und speichert die `val`/`var`-Parameter.
@@ -1726,6 +1726,8 @@ public:
 ```
 
 Lösung: Fügen Sie die Delegation hinzu: `def this(x: Int) : this(x, 0) { }`.
+
+Ein einziges `def this { ... }` ohne Parameter ist erlaubt. Es läuft, nachdem die Felder gesetzt sind; ein zweites ist E0087.
 
 <!-- en: f19b908d54 -->
 ### `E0088`: Zyklus in der Konstruktordelegation

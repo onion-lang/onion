@@ -152,7 +152,7 @@ def generic[T](x: T): T { ... }                     // method type params
 
 调用时可以按名称传递实参（`f(b = 2, a = 1)`）；省略的参数使用默认值。方法、构造函数和记录都支持命名实参和默认值。实参按书写的顺序求值。
 
-<!-- en: d02d759706 -->
+<!-- en: 1b62c73e46 -->
 ### 类
 
 ```onion
@@ -161,14 +161,14 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 }
 ```
 
-**主构造函数：** `val`/`var` 参数声明公开的（final／可变）字段，并自动赋值。普通参数只存在于构造函数中：`extends Super(args)` 和实例字段的初始化可以读取它们，方法不能（E0002）。类体可以省略。
+**主构造函数：** `val`/`var` 参数声明公开的（final／可变）字段，并自动赋值；如果前面写了访问权限，字段就具有该权限（`private val key: String`）。普通参数只存在于构造函数中：`extends Super(args)` 和实例字段的初始化可以读取它们，方法不能（E0002）。类体可以省略。
 
 ```onion
 class Point(val x: Int, val y: Int)
 class Dog(name: String, val breed: String) extends Animal(name)
 ```
 
-**次构造函数**用 `def this` 声明，并用 `: this(...)` 委托给同一个类的另一个构造函数。如果类有主构造函数（有参数列表，或 `extends` 带有实参，或两者都有），每个次构造函数都必须委托给它（E0087）；只有主构造函数会调用父类的构造函数，并保存 `val`/`var` 参数字段。没有主构造函数的类可以声明 `def this` 构造函数，它们会隐式调用父类的无参构造函数。
+**次构造函数**用 `def this` 声明，并用 `: this(...)` 委托给同一个类的另一个构造函数。如果类有主构造函数（有参数列表，或 `extends` 带有实参，或两者都有），每个次构造函数都必须委托给它（E0087），唯一的例外是一个无参的 `def this { ... }`，它在每次构造时于字段初始化之后运行；只有主构造函数会调用父类的构造函数，并保存 `val`/`var` 参数字段。没有主构造函数的类可以声明 `def this` 构造函数，它们会隐式调用父类的无参构造函数。
 
 ```onion
 def this(params) : this(args) { body }   // delegate to a sibling constructor

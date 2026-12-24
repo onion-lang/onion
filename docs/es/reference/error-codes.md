@@ -1713,7 +1713,7 @@ Solución: dale un valor inicial en la declaración (`val x: String = ...`), o u
 <!-- en: a1d1642401 -->
 ## Errores de constructores
 
-<!-- en: 569f47e8f7 -->
+<!-- en: 99d650a73b -->
 ### `E0087`: el constructor secundario debe delegar en el primario
 
 La clase tiene un constructor primario: una lista de parámetros, o argumentos en `extends`. Un `def this` de la clase no delega en él. Solo el primario llama a la superclase y guarda los parámetros `val`/`var`.
@@ -1726,6 +1726,8 @@ public:
 ```
 
 Solución: añade la delegación: `def this(x: Int) : this(x, 0) { }`.
+
+Se permite un `def this { ... }` sin parámetros. Se ejecuta después de asignar los campos; un segundo es E0087.
 
 <!-- en: f19b908d54 -->
 ### `E0088`: ciclo de delegación entre constructores

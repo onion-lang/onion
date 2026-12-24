@@ -300,6 +300,19 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+<!-- en: 07680e65a0 -->
+### Uma lambda que chama a si mesma
+
+Um `val` com tipo de função pode usar o próprio nome dentro da lambda:
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+O tipo é obrigatório. Se já houver uma função chamada `fact` ao alcance, a chamada vai para ela.
+
 <!-- en: 176abfa0c9 -->
 ## Closures
 
@@ -387,7 +400,7 @@ def factorial(n: Int): Int {
 println(factorial(5))  // 120
 ```
 
-<!-- en: 2a8895e597 -->
+<!-- en: b5735f3c4d -->
 ### Recursão de cauda
 
 **Otimização de chamadas de cauda:** Onion converte automaticamente em laços as funções com recursão de cauda. Assim, uma recursão profunda não estoura a pilha.
@@ -423,7 +436,7 @@ println(factorial(1000))  // Works without stack overflow!
 **Limitações:**
 - A autorrecursão direta é otimizada automaticamente; a recursão mútua (dois ou mais métodos que se chamam em posição de cauda) *não* é detectada automaticamente
 - A chamada recursiva precisa estar em posição de retorno (sem operações depois da chamada)
-- Uma [função local](#local-functions) também é otimizada; uma lambda que chama a si mesma por meio de uma variável, não
+- Uma [função local](#local-functions) também é otimizada, assim como uma [lambda que chama a si mesma](#lambda-that-calls-itself)
 
 <!-- en: 4bd7b91da8 -->
 ### Recursão mútua

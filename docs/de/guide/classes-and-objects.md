@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## Primäre Konstruktoren
 
 Die knappe Art, eine Klasse zu deklarieren: Die Parameter nach dem Klassennamen bilden den primären Konstruktor. `val`-/`var`-Parameter werden zu öffentlichen Feldern (unveränderlich oder veränderlich), die automatisch belegt werden. Einfache Parameter gibt es nur im Konstruktor: Argumente der Oberklasse und Feldinitialisierer können sie lesen, Methoden nicht. Vorgabewerte und benannte Argumente funktionieren wie überall.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+Schreiben Sie `private`, `protected` oder `internal` vor `val`/`var`, damit das Feld von außen nicht sichtbar ist:
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 Eine Klasse mit primärem Konstruktor kann mit `def this` weitere Konstruktoren deklarieren, und jeder davon **delegiert an den primären**, mit `: this(...)`. Siehe [Konstruktoren](#constructors) weiter unten.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## Konstruktoren
 
 Onion unterscheidet wie Scala und Kotlin primäre und sekundäre Konstruktoren.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-In einer Klasse mit primärem Konstruktor ist ein `def this`, das nicht delegiert, ein Fehler (`E0087`). Bevor es diese Regel gab, ließ sich `class P(val x: Int) { def this { } }` kompilieren, und `new P().x` war `0`.
+Jedes andere `def this` mit Parametern in einer Klasse mit primärem Konstruktor ist ein Fehler (`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### Code, der beim Erzeugen läuft
+
+Ein `def this { ... }` ohne Parameter neben einem primären Konstruktor läuft bei jedem `new`:
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- Es läuft, nachdem die Parameter gespeichert und die Initialisierer der Felder ausgeführt sind.
+- Es liest alle Parameter des primären Konstruktors. Eine Zuweisung an den Namen eines `val`/`var`-Parameters setzt das Feld.
+- Eine Klasse hat höchstens eines. `throws` steht vor dem Rumpf, wie bei einer Methode.
+- `def this : this(0) { }`, das delegiert, bleibt ein gewöhnlicher Konstruktor.
 
 <!-- en: 71a1f4e000 -->
 ### Argumente für die Oberklasse

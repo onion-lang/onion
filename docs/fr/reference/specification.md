@@ -152,7 +152,7 @@ def generic[T](x: T): T { ... }                     // method type params
 
 À l'appel, les arguments peuvent être nommés (`f(b = 2, a = 1)`) ; les paramètres omis prennent leur valeur par défaut. Méthodes, constructeurs et enregistrements acceptent tous les arguments nommés et les valeurs par défaut. Les arguments sont évalués dans l'ordre où ils sont écrits.
 
-<!-- en: d02d759706 -->
+<!-- en: 1b62c73e46 -->
 ### Classes
 
 ```onion
@@ -161,14 +161,14 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 }
 ```
 
-**Constructeurs primaires :** les paramètres `val`/`var` déclarent des champs publics (final ou modifiables), affectés automatiquement. Les paramètres simples n'existent que dans le constructeur : `extends Super(args)` et les initialiseurs des champs d'instance les lisent, pas les méthodes (E0002). Le corps de la classe est facultatif.
+**Constructeurs primaires :** les paramètres `val`/`var` déclarent des champs publics (final ou modifiables), affectés automatiquement, ou des champs ayant l'accès écrit devant eux (`private val key: String`). Les paramètres simples n'existent que dans le constructeur : `extends Super(args)` et les initialiseurs des champs d'instance les lisent, pas les méthodes (E0002). Le corps de la classe est facultatif.
 
 ```onion
 class Point(val x: Int, val y: Int)
 class Dog(name: String, val breed: String) extends Animal(name)
 ```
 
-**Les constructeurs secondaires** se déclarent avec `def this` et délèguent à un autre constructeur de la classe avec `: this(...)`. Dans une classe qui a un constructeur primaire (une liste de paramètres, des arguments sur `extends`, ou les deux), chaque secondaire doit lui déléguer (E0087) ; seul le primaire appelle le constructeur de la superclasse et range les champs des paramètres `val`/`var`. Une classe sans primaire peut déclarer des constructeurs `def this`, qui appellent implicitement le constructeur sans argument de la superclasse.
+**Les constructeurs secondaires** se déclarent avec `def this` et délèguent à un autre constructeur de la classe avec `: this(...)`. Dans une classe qui a un constructeur primaire (une liste de paramètres, des arguments sur `extends`, ou les deux), chaque secondaire doit lui déléguer (E0087), sauf un unique `def this { ... }` sans paramètre, qui s'exécute après les initialiseurs des champs à chaque construction ; seul le primaire appelle le constructeur de la superclasse et range les champs des paramètres `val`/`var`. Une classe sans primaire peut déclarer des constructeurs `def this`, qui appellent implicitement le constructeur sans argument de la superclasse.
 
 ```onion
 def this(params) : this(args) { body }   // delegate to a sibling constructor

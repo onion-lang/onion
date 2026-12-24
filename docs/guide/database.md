@@ -153,6 +153,7 @@ refused
 
 - It commits when the block ends, and rolls back when it throws.
 - The call returns what the block returns: `val id = db.transaction { t -> t.insert("...") }`.
+- A block that returns a `Result.Err` is rolled back too, and the call returns that `Err`.
 - Use the connection the block is given, here `t`, for every statement in it.
 - Keep it short. Do not call another service while a transaction is open.
 

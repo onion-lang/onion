@@ -74,6 +74,10 @@ public:
         each(n.argsList(), visitor)
       case n: AST.NewObject =>
         each(n.argsList(), visitor)
+      case n: AST.AnonymousObject =>
+        each(n.argsList(), visitor)
+        foreach field in n.fieldsList() { if field.init() != null { visitor.visit(field.init()) } }
+        foreach method in n.methodsList() { visitor.visit(method.body()) }
       case n: AST.NewArray =>
         each(n.argsList(), visitor)
       case n: AST.NewArrayWithValues =>

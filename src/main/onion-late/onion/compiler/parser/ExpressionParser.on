@@ -1106,8 +1106,12 @@ protected:
       es = terms()
       expect(K::RPAREN)
     }
+    if kind(1) == K::LBRACE && !inCondition() { return anonymousObject(t, ty, es) }
     return new AST.NewObject(p(t), ty, es)
   }
+
+  /** The `{ members }` after `new L(args)`. */
+  abstract def anonymousObject(t: Token, ty: AST.TypeNode, args: JList[AST.Expression]): AST.Expression
 
   def argumentExpr(): AST.Expression {
     if isId(kind(1)) && kind(2) == K::ASSIGN {

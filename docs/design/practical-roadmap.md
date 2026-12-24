@@ -245,7 +245,7 @@ keeps what the language offers in one file.
 - [x] A range, a `Set` and an `Iterable` of one's own have what a `List` has: `reduce`, `take`, `zip`, `chunked`.
 - [ ] `flatMap` with a function that returns an array: `lines.flatMap { l -> l.split(" ") }`.
 - [x] A range as a pattern: `case 1..3 =>`.
-- [ ] An interface with several methods implemented on the spot.
+- [x] An interface with several methods implemented on the spot: `new L { ... }`.
 - [x] `zip` with a typed pair instead of `List[Object]`.
 - [x] `find`, `first` and `last` on a list say in their type that they may give null.
 - [x] A field that no constructor sets does not give a silent null.

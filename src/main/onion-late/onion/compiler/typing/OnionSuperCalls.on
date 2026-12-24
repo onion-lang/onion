@@ -30,6 +30,9 @@ final class OnionSuperCalls {
     return false
   }
 
+  /** The class whose superclass `super` names: that of `new L { ... }` in its body, else the class being typed. */
+  def currentClass(context: LocalContext): TypedAST.ClassDefinition = OnionAnonymousObjects::selfIn(context) ?: host.definition()
+
   def superCallWithClosures(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, context: LocalContext,
                             expected: TypedAST.Type?, closures: Object): TypedAST.Term =
     host.bidirectionalBuilt(node, node.name(), node.argsList(), node.typeArgsList(), new TypedAST.This(contextClass), contextClass.superClass(),
@@ -37,7 +40,7 @@ final class OnionSuperCalls {
       (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { Absent::noTerm() } else { superCall(contextClass, m, finalParams, context) }))
 
   def superCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
-    if context.isClosure() { return accessorCall(contextClass, m, params, Absent::noClassType()) }
+    if context.isClosure() { return accessorCall(contextClass, m, params, Absent::noClassType(), selfReceiver(contextClass, context)) }
     return new TypedAST.CallSuper(new TypedAST.This(contextClass), m, params)
   }
 
@@ -47,7 +50,7 @@ public:
   }
 
   def typeSuperMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    if context.isStatic() {
+    if context.isStatic() && OnionAnonymousObjects::selfIn(context) == null {
       // An extension method is static but has a receiver (`this`) (#2688).
       if context.lookup("this") != null {
         host.report(SemanticError::CURRENT_INSTANCE_NOT_AVAILABLE, node, Items::of(JBoolean::TRUE))
@@ -58,7 +61,7 @@ public:
     }
     val args = node.argsList()
     if host.hasNamedArguments(args) { return withNamedArgs(node, context, expected) }
-    val contextClass = host.definition()
+    val contextClass = currentClass(context)
     // An untyped lambda takes its parameter types from the superclass method (#2674).
     val untyped = host.untypedClosureIndicesOf(args)
     val declared = host.hasInstanceCandidate(contextClass.superClass(), node.name())
@@ -72,7 +75,7 @@ public:
       return superCallWithClosures(node, contextClass, context, expected, branching)
     }
     val parameters = typed as TypedAST.Term[]
-    val found = host.tryFindMethod(node, contextClass.superClass(), node.name(), parameters)
+    val found = host.tryFindInherited(node, contextClass, node.name(), parameters)
     if found is TypedAST.Method {
       val m = found as TypedAST.Method
       if Modifier::isAbstract(m.modifier()) {
@@ -105,7 +108,7 @@ public:
   }
 
   def interfaceCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], iface: TypedAST.ClassType, context: LocalContext): TypedAST.Term {
-    if context.isClosure() { return accessorCall(contextClass, m, params, iface) }
+    if context.isClosure() { return accessorCall(contextClass, m, params, iface, selfReceiver(contextClass, context)) }
     return new TypedAST.CallSuper(null, new TypedAST.This(contextClass), m, params, iface)
   }
 
@@ -163,13 +166,38 @@ public:
     return JBoolean::FALSE
   }
 
+  /** The object whose class is `contextClass`, inside a closure. */
+  def selfReceiver(contextClass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.Term =
+    if contextClass.isAnonymous() { new TypedAST.RefLocal(context.lookup("this")) } else { new TypedAST.OuterThis(contextClass) }
+
+  /**
+   * A call in the body of `new L { ... }` to a protected method it inherits. The body runs outside the
+   * object's class, so when `L` is of another package the call goes through an accessor of that class.
+   */
+  def throughAccessor(term: TypedAST.Term): TypedAST.Term {
+    if term is TypedAST.AsInstanceOf {
+      val cast = term as TypedAST.AsInstanceOf
+      val inner = throughAccessor(cast.target())
+      return if inner === cast.target() { term } else { new TypedAST.AsInstanceOf(cast.location(), inner, cast.destination()) }
+    }
+    if !(term is TypedAST.Call) { return term }
+    val call = term as TypedAST.Call
+    val receiver: Object = call.target().`type`()
+    val method = call.method()
+    if !Modifier::isProtected(method.modifier()) || !(receiver is TypedAST.ClassDefinition) { return term }
+    val owner = receiver as TypedAST.ClassDefinition
+    if !owner.isAnonymous() || MemberAccess::samePackage(owner, method.affiliation()) { return term }
+    return accessorCall(owner, method, call.parameters(), Absent::noClassType(), call.target())
+  }
+
   /**
    * `super.f(..)` inside a closure (#2636): the closure is a class of its own, so the enclosing
    * class gets a private synthetic `access$super$f$..` holding the `super.f(..)`, and the
    * closure calls that on the enclosing instance. Only the written arguments are passed; an
    * omitted default stays in the accessor's body.
    */
-  def accessorCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], interfaceOwner: TypedAST.ClassType?): TypedAST.Term {
+  def accessorCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], interfaceOwner: TypedAST.ClassType?,
+                   receiver: TypedAST.Term): TypedAST.Term {
     val explicitIndices = new ArrayList[Integer]()
     val mask = new StringBuilder()
     for var i: Int = 0; i < params.length; i++ {
@@ -226,12 +254,12 @@ public:
     }
     val passed = new TypedAST.Term[count]
     for var k: Int = 0; k < count; k++ { passed[k] = params[explicitIndices.get(k).intValue()] }
-    return new TypedAST.Call(new TypedAST.OuterThis(contextClass), accessor as TypedAST.Method, passed)
+    return new TypedAST.Call(receiver, accessor as TypedAST.Method, passed)
   }
 
   // `super.f(b = 5)`: bind by name, as `this.f(b = 5)` does (#2650).
   def withNamedArgs(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    val contextClass = host.definition()
+    val contextClass = currentClass(context)
     val candidates = host.candidates(contextClass.superClass(), node.name(), false)
     if candidates.isEmpty() {
       host.methodNotFound(node, contextClass, node.name(), CallBits::noTypes(), false, Absent::noString())

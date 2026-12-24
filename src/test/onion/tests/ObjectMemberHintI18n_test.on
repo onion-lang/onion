@@ -1,0 +1,91 @@
+import { regression.HintSuite }
+
+class ObjectMemberHintI18nSpec extends HintSuite {
+  val key: String = "error.parsing.hint.object_member"
+  def compileErrors(src: String): String = messages(src, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("resolves in the English bundle") {
+      assert(english().getString(key).contains("Hint:"))
+    }
+
+    test("resolves in the Japanese bundle with actual Japanese text") {
+      val text = japanese().getString(key)
+      assert(text.contains("ヒント"), text)
+      assert(!text.contains("Hint:"), text)
+      assert(text != english().getString(key))
+    }
+
+    test("fires for a Java-style method in the body of `new T { ... }`") {
+      foreach opening in ["new Runnable {", "new Runnable() {", "new Thread(\"t\") {"] {
+        foreach member in ["public void run() { }", "void run() { }", "private: def run(): void { }"] {
+          val msgs = compileErrors("val r = " + opening + "\n  " + member + "\n}\n")
+          assert(msgs.contains("def run(): void { ... }"), msgs)
+        }
+      }
+    }
+
+    test("does not fire in a class body or an `extension`") {
+      foreach source in ["class A {\n  public void run() { }\n}\n", "extension String {\n  public void run() { }\n}\n"] {
+        val msgs = compileErrors(source)
+        assert(!msgs.isEmpty(), "expected a syntax error")
+        assert(!msgs.contains("new L"), msgs)
+      }
+    }
+
+    test("does not fire for " + "a literal array size") {
+      val msgs = compileErrors("""val xs = new Int[3] {1, 2, 3}
+""")
+      assert(!msgs.isEmpty(), "expected a syntax error")
+      assert(!msgs.contains("new L"), msgs)
+    }
+
+    test("does not fire for " + "a variable array size") {
+      val msgs = compileErrors("""val n = 2
+val xs = new String[n] {"a", "b"}
+""")
+      assert(!msgs.isEmpty(), "expected a syntax error")
+      assert(!msgs.contains("new L"), msgs)
+    }
+
+    test("does not fire for " + "a computed array size") {
+      val msgs = compileErrors("""val n = 2
+val xs = new Int[n + 1] {1}
+""")
+      assert(!msgs.isEmpty(), "expected a syntax error")
+      assert(!msgs.contains("new L"), msgs)
+    }
+
+    test("does not fire for " + "a constant array size of a primitive") {
+      val msgs = compileErrors("""val MAX = 2
+val xs = new Int[MAX] {1}
+""")
+      assert(!msgs.isEmpty(), "expected a syntax error")
+      assert(!msgs.contains("new L"), msgs)
+    }
+
+    test("does not fire for " + "an index after a constructor call") {
+      val msgs = compileErrors("""val x = new java.util.ArrayList[Int]().toArray()[0] {
+""")
+      assert(!msgs.isEmpty(), "expected a syntax error")
+      assert(!msgs.contains("new L"), msgs)
+    }
+
+    test("leaves an array initializer `new Int[] { ... }`, which compiles, alone") {
+      assert(compileErrors("""val xs = new Int[] {1, 2}
+println(xs.length)
+""") == "")
+    }
+
+    test("does not fire for a constructor call followed by a block statement") {
+      val msgs = compileErrors("""val xs = new java.util.ArrayList[String]()
+if xs.isEmpty() { println("empty") }
+{ println(1) } }
+""")
+      assert(!msgs.contains("new L"), msgs)
+    }
+  }
+}
+
+new ObjectMemberHintI18nSpec().run()

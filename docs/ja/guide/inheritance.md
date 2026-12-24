@@ -100,6 +100,39 @@ public:
 println(new Loud().greet())   // HELLO, KOTA
 ```
 
+## その場での実装 {: #implementing-on-the-spot }
+
+`new L { ... }` は、オブジェクトを作る場所でインターフェースを実装します。クラスの継承もできます。
+実装を使うのが 1 か所だけで、ラムダでは足りないときに使います。メソッドが複数あるときや、状態を持つときです。
+
+```onion
+interface Counter {
+  def add(n: Int): void
+  def total(): Int
+}
+
+def startingAt(start: Int): Counter = new Counter {
+  var sum: Int = start
+  def add(n: Int): void { sum += n }
+  def total(): Int = sum
+}
+
+val c = startingAt(10)
+c.add(5)
+println(c.total())   // 15
+```
+
+- 本体に書けるのは `def`、`override def`、`val`、`var` です。どれも公開され、メソッドには必ず本体を書きます。
+- 本体からは、周りのローカル変数を読み書きできます。周りのクラスの private メンバーも使えます。
+- `this` は新しいオブジェクトです。周りのオブジェクトを使うには、先に名前を付けます：`val outer = this`。
+- クラスにはコンストラクタの引数を渡せます：`new Thread("worker") { override def run(): void { ... } }`。
+- 型引数は期待される型から決まります：`val it: Iterator[Int] = new Iterator { ... }`。
+- 値の型は `L` です。`L` が宣言していないメソッドは、本体の中だけで見えます。
+- `if`、`while`、`foreach`、`match` の後では、式を括弧で囲みます。囲まないと `{` がブロックの始まりになります。
+- フィールドには、周りのローカル変数と同じ名前を付けられません（E0007）。別パッケージのクラスの `protected` フィールドは使えません（E0014）。
+
+抽象メソッドが 1 つのインターフェースなら、ラムダのほうが短く書けます。
+
 ## 継承とインターフェースの組み合わせ
 
 `extends` と `conforms` を組み合わせて使えます：

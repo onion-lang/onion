@@ -84,7 +84,7 @@ final class OnionNames {
     }
     if !context.isStatic() {
       val loc = node.location()
-      return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), node.name()), context)
+      return host.typeMemberSelection(new AST.MemberSelection(loc, AST.CurrentInstance::enclosing(loc), node.name()), context)
     }
     return null
   }
@@ -150,6 +150,12 @@ public:
       host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, host.localNames(context), null, null, JBoolean::TRUE))
       return Absent::noTerm()
     }
+    // In the body of `new L { ... }`, a member of that object comes before one of the class around it.
+    val unnamed = OnionAnonymousObjects::selfIn(context)
+    if unnamed != null && (unnamed.findField(name) != null || host.hasMember(unnamed, name)) {
+      val loc = node.location()
+      return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), name), context)
+    }
     // A bare name with no local: a field of the current class.
     val implicit = resolveImplicitField(node, context)
     if implicit != null {
@@ -181,7 +187,7 @@ public:
     // `self` is retired (RFC #2788): reported at every use, and typed as `this`.
     if node.spelledSelf() { host.reportRetiredSelf(node) }
     val thisBinding = context.lookup("this")
-    if thisBinding != null {
+    if thisBinding != null && !(node.isEnclosing() && OnionAnonymousObjects::selfIn(context) != null) {
       context.recordUsage("this")
       // A nullable receiver (`extension T? { ... }`) is smart-cast by a null check.
       return narrowedTo(new TypedAST.RefLocal(thisBinding), context.getEffectiveType("this"))

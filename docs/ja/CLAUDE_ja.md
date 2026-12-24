@@ -607,6 +607,7 @@ try {
 | `class A implements I`（Java） | `class A conforms I` |
 | `class A extends B implements I`（Java） | `class A extends B conforms I` - 両方を組み合わせ |
 | `class A conforms I, J` | ✓ 正しい - カンマ区切り |
+| `new Counter() { public void add(int n) { } }`（Java） | `new Counter { var sum: Int = 0; def add(n: Int): void { sum += n } }` - インターフェースの実装やクラスの継承をその場で書く。本体は `def`、`override def`、`val`、`var` で、どれも公開。`this` は新しいオブジェクト。条件の中では括弧で囲む |
 | `def conforms(..)` はキーワードだから書けない？ | ✓ 書ける - `conforms` は**ソフトキーワード**で、スーパータイプ位置でのみ特別扱いされる |
 
 ### レコード

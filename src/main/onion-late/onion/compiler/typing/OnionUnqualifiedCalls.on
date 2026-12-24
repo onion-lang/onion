@@ -303,6 +303,10 @@ final class OnionUnqualifiedCalls {
     if context.isLocalDef(node.name()) && !host.hasTypeArguments(node) {
       return typeLocalDefCall(node, context, expected)
     }
+    val unnamed = OnionAnonymousObjects::selfIn(context)
+    if unnamed != null && host.existsMethod(unnamed, node.name(), 1) {
+      return host.callOnSelf(node, context, expected)
+    }
     if host.hasNamedArguments(node) {
       return typeWithNamedArguments(node, context, expected)
     }

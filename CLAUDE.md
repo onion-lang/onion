@@ -676,6 +676,7 @@ These are frequently confused with other languages. **Always check these:**
 | `class A implements I` (Java) | `class A conforms I` |
 | `class A extends B implements I` (Java) | `class A extends B conforms I` - combine both |
 | `class A conforms I, J` | ✓ correct - comma-separated |
+| `new Counter() { public void add(int n) { } }` (Java) | `new Counter { var sum: Int = 0; def add(n: Int): void { sum += n } }` - implements an interface or extends a class on the spot; the members are `def`, `override def`, `val`, `var`, all public; `this` is the new object. Inside a condition, parenthesize it |
 | `def conforms(..)` rejected as a keyword? | ✓ correct - `conforms` is a **soft** keyword; only the supertype position treats it specially |
 
 ### Records

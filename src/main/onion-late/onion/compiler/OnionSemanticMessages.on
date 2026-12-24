@@ -1753,6 +1753,9 @@ public:
       case "OVERRIDE_TARGET_NOT_FOUND" =>
         return overrideTargetNotFound(items)
       case "UNIMPLEMENTED_ABSTRACT_METHOD" =>
+        if items[0] is TypedAST.ClassDefinition {
+          return format(message("error.semantic.unimplementedInObject"), [OnionTypeForms::unnamedForm(items[0] as TypedAST.ClassDefinition), str(items[1]), str(items[2])])
+        }
         // The class has the method with a primitive where the contract has its boxed class,
         // or the reverse: name both spellings (#2922).
         if items.length > 4 {

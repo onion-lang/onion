@@ -75,8 +75,17 @@ private:
   static def brackets(dimension: Int): String = "[]".repeat(Math::max(1, dimension))
 
 public:
+  /** `new L`, for the class of `new L { ... }`, which has no name in the source. */
+  static def unnamedForm(tp: TypedAST.ClassDefinition): String {
+    val interfaces = tp.interfaces()
+    return "new " + sourceForm((if interfaces.isEmpty() { tp.superClass() } else { interfaces[0] }) as Object as TypedAST.Type)
+  }
+
   static def sourceForm(tp: TypedAST.Type): String {
     if missing(tp) { return "<unknown>" }
+    if tp is TypedAST.ClassDefinition && (tp as TypedAST.ClassDefinition).isAnonymous() {
+      return unnamedForm(tp as TypedAST.ClassDefinition) + " { ... }"
+    }
     if isNullable(tp) {
       val innerType = innerOf(tp)
       if isFunction(innerType) { return "(" + sourceForm(innerType) + ")?" }

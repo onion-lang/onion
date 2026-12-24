@@ -511,7 +511,7 @@ public:
           val shown = new LinkedHashSet[String]()
           foreach c in candidates { shown.add(c.signature) }
           host.report(SemanticError::OVERRIDE_TARGET_NOT_FOUND, host.locationOf(impl, fallback),
-            Items::of(impl.name(), sourceForms(impl.arguments()), nameOf(clazz),
+            Items::of(impl.name(), sourceForms(impl.arguments()), if clazz.isAnonymous() { onion.compiler.toolbox.OnionTypeForms::sourceForm(clazz) } else { nameOf(clazz) },
               DuplicationHost::inSetOrder(baseNames.toArray(new String[0])), shown.toArray(new String[0])))
         }
       }
@@ -747,7 +747,7 @@ public:
               // A call that found both methods is E0006 only because of this mismatch (#3494).
               host.dropAmbiguityExplainedBy(view.raw(), clazz, contract.name(), near.method.arguments())
             } else {
-              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(nameOf(clazz), contract.name(), namesOf(specializedArgs)))
+              host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(if clazz.isAnonymous() { clazz as Object } else { nameOf(clazz) }, contract.name(), namesOf(specializedArgs)))
             }
           }
         }

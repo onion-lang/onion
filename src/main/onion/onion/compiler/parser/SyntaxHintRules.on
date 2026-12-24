@@ -134,55 +134,6 @@ final class SyntaxHintRules {
   static val PrimitiveTypeNames: HashSet[String] = new HashSet[String](PRIMITIVE_TYPE_NAMES)
   static val DotAfterPrimitiveTypeName: Pattern = re"\A[A-Za-z]+\s*\.\s*([A-Za-z_]\w*)"
   static val JavaStyleRecordBody: Pattern = re"^\s*record\s+([A-Za-z_]\w*)(?:\[[^\]]*\])?\s*\{"
-  // Java's anonymous class, `new Runnable { ... }` or `new Comparator[String]() { ... }`:
-  // the constructor call parses, then its `{` cannot follow. Matched on the text before
-  // that `{`, so a `new T()` earlier in a line that later opens a block never fires.
-  // The brackets match balanced (two levels of nesting), never across `]...[`, and must
-  // hold type arguments, not an array size: `new Int[3] {` is not an anonymous class.
-  static val AnonymousClassBody: Pattern = re"\bnew\s+([A-Za-z_][\w.]*)(\[(?:[^\[\]]|\[(?:[^\[\]]|\[[^\[\]]*\])*\])*\])?\s*(?:\([^()]*\))?\s*$"
-  // One type argument: a (qualified) type name whose last segment is capitalized, with
-  // optional type arguments and `?`, or a function type. `3`, `n`, `n + 1` are sizes.
-  static val TypeArgument: Pattern = re"(?:[A-Za-z_]\w*\.)*[A-Z]\w*(?:\[.*\])?\??|.*->.*"
-
-  static def anonymousClassType(textBeforeBrace: String): String? {
-    val m = find(AnonymousClassBody, textBeforeBrace)
-    if m == null { return null }
-    val typeArguments = m.group(2)
-    if typeArguments == null { return m.group(1) }
-    // A primitive takes no type arguments: `new Int[MAX] {` is an array whatever the size.
-    if !PrimitiveTypeNames.contains(m.group(1)) &&
-        isTypeArguments(typeArguments.substring(1, typeArguments.length() - 1)) {
-      return m.group(1) + typeArguments
-    }
-    return null
-  }
-
-  static def isTypeArguments(inside: String): Boolean {
-    val parts = topLevelCommaSplit(inside)
-    foreach part: String in parts {
-      if !TypeArgument.matcher(part.trim()).matches() { return false }
-    }
-    return true
-  }
-
-  static def topLevelCommaSplit(text: String): List[String] {
-    val parts = new ArrayList[String]()
-    var depth: Int = 0
-    var start: Int = 0
-    for var i: Int = 0; i < text.length(); i++ {
-      val c = text.charAt(i)
-      if c == '[' || c == '(' {
-        depth += 1
-      } else if c == ']' || c == ')' {
-        depth -= 1
-      } else if c == ',' && depth == 0 {
-        parts.add(text.substring(start, i))
-        start = i + 1
-      }
-    }
-    parts.add(text.substring(start))
-    return parts
-  }
   static val JavaStyleTryResource: Pattern = re"\btry\s*\(\s*([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*="
   static val JavaStyleImplements: Pattern = re"^\s*class\s+([A-Za-z_]\w*)\s*(?:\([^)]*\))?\s*(?:extends\s+[A-Za-z_][\w.\[\]]*(?:\([^)]*\))?\s*)?implements\s+([A-Za-z_][\w.\[\], ]*?)\s*\{?\s*$"
   static val JavaStyleAnnotatedMethod: Pattern = re"\A@([A-Za-z_]\w*)\s+(?:public|private|protected)?\s*(?!public\b|private\b|protected\b)[A-Za-z_]\w*\s+[A-Za-z_]\w*\s*\("
@@ -372,6 +323,10 @@ public:
       val test = find(InstanceofExpression, sourceLine)
       if test != null { return ["error.parsing.hint.instanceof_not_supported", test.group(1), test.group(2)] }
     }
+    // The members of `new L { ... }` are all public, and only that body expects exactly these words.
+    if expected.contains("\"val\"") && expected.contains("\"override\"") && !expected.contains("\"forward\"") {
+      return ["error.parsing.hint.object_member"]
+    }
     if found == "public" || found == "private" || found == "protected" {
       // A Java/C#/Kotlin-style access modifier written before a type declaration
       // (`public class Foo`, `private record Point(...)`, ...). None of the three
@@ -554,12 +509,6 @@ public:
       val recordBody = find(JavaStyleRecordBody, sourceLine)
       if recordBody != null { return ["error.parsing.hint.java_style_record_body", recordBody.group(1)] }
     }
-    if found == "{" {
-      val typeName = anonymousClassType(before)
-      if typeName != null {
-        return ["error.parsing.hint.anonymous_class", typeName, simpleTypeName(typeName) + "Impl"]
-      }
-    }
     if found == "(" && expected.contains("{") {
       val resource = find(JavaStyleTryResource, sourceLine)
       if resource != null { return ["error.parsing.hint.java_style_try_resource", resource.group(1), resource.group(2)] }
@@ -720,14 +669,6 @@ public:
   }
 
 private:
-  /** `Impl`'s base name for `new a.b.Foo[T] {`: the last segment before any `[`. */
-  static def simpleTypeName(typeName: String): String {
-    val bracket = typeName.indexOf("[")
-    var name: String = if bracket < 0 { typeName } else { typeName.substring(0, bracket) }
-    while name.endsWith(".") { name = name.substring(0, name.length() - 1) }
-    return name.substring(name.lastIndexOf(".") + 1)
-  }
-
   static def enumCaseBodyHint(enumCase: Matcher, text: String): List[String] {
     var enumName: String = "<enum>"
     var typeParams: List[String] = new ArrayList[String]()

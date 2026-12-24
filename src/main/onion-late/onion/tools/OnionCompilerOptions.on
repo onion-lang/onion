@@ -115,6 +115,15 @@ public:
     foreach opt in failure.lackedOptions() { printError(MessageBundle::apply("error.command.noArgument", opt.value())) }
   }
 
+  /** Says that `word` is no command, and which one it was probably meant to be; the exit code is 2. */
+  static def unknownCommand(word: String, err: java.io.PrintStream): Int {
+    err.println(MessageBundle::apply("error.command.unknown", word))
+    val meant = OnionCommands::nearest(word)
+    if meant != null { err.println(MessageBundle::apply("error.command.unknown.meant", meant as String)) }
+    err.println(MessageBundle::apply("error.command.unknown.help"))
+    return 2
+  }
+
   /** The value of a valued option, or null when it is absent or has none. */
   static def valueOf(options: Map[String, CommandLineParam], name: String): String? {
     val param = options.get(name)

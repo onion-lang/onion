@@ -1023,6 +1023,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; the same as foldl
@@ -2509,6 +2510,7 @@ xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
+xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()

@@ -38,6 +38,13 @@ println((1..3).find { x -> x > 1 })
 println((1..3).join(", "))""") == ["[1, 1, 2, 2, 3, 3]", "[3, 4]", "{1=1, 2=4, 3=9}", "{k1=1, k2=2}", "2", "1, 2, 3"])
     }
 
+    test("toMap makes a map of the pairs its function gives; the later one wins") {
+      assert(lines("""println((1..3).toMap { x -> new Pair("k" + x, x * x) })
+println(["a", "bb", "cc"].toMap { s -> new Pair(s.length(), s) })
+val sizes: Map[String, Int] = ["a", "bb"].toMap { s -> new Pair(s, s.length()) }
+println(sizes)""") == ["{k1=1, k2=4, k3=9}", "{1=a, 2=cc}", "{a=1, bb=2}"])
+    }
+
     test("sumBy keeps the selector's type and is not null") {
       assert(output("val n: Int = (1..3).sumBy { x -> x * 2 }\nval d: Double = (1..3).sumBy { x -> x * 0.5 }\nprintln(\"\" + n + \" \" + d)") == "12 3.0")
       assert(errorCodes("val n: Int = (1..3).sumBy { x -> x * 2 }\nprintln(n)", "Test.on", 10).isEmpty())

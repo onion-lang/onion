@@ -2224,6 +2224,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; foldl と同じ
@@ -2594,6 +2595,7 @@ xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
+xs.toMap { x -> new Pair(k, v) }  // 組から作る Map。同じキーは後が残る
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull()  // max()/min() と同じだが、空の List では null
 xs.minOrNull()

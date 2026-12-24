@@ -41,6 +41,7 @@ What the installer does:
 | Another place | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
 | A certain release | `--version=0.170.0` | `-Version 0.170.0` |
 | No JDK download | `--no-jdk` | `-NoJdk` |
+| Add the VS Code extension | `--vscode` | `-VSCode` |
 | Leave the `PATH` alone | `--no-modify-path` | `-NoModifyPath` |
 | Remove Onion | `--uninstall` | `-Uninstall` |
 
@@ -197,22 +198,25 @@ own process, as always.
 
 ### Visual Studio Code
 
-The Onion extension colours `.on` files, and shows errors, completion and references through the
-[language server](../tools/language-server.md). It is not in the Marketplace. Build it once,
-which needs [Node.js](https://nodejs.org/) 20 or later:
+With `--vscode`, the installer adds the Onion extension too. It works for Cursor, VSCodium and
+Windsurf as well.
 
 ```bash
-git clone https://github.com/onion-lang/onion.git
-cd onion/vscode-onion
-npm ci
-npm run package                                     # writes onion-lang-<version>.vsix
-code --install-extension onion-lang-*.vsix
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 ```
 
-- **The language server** is `onion-lsp`, which every way to install Onion includes. The extension
-  finds it on the `PATH`. Without it, you get colours only.
-- **If Onion is somewhere else**, set `ONION_HOME` to the directory that holds `bin`, or set
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+```
+
+Open an `.on` file, click left of a line number to set a breakpoint, and press F5. You get errors,
+completion, references and a debugger ([language server](../tools/language-server.md)).
+
+- **If you have only the extension,** it offers to install Onion when you open an `.on` file.
+- **If Onion is somewhere else,** set `ONION_HOME` to the directory that holds `bin`, or set
   `onion.serverPath` in VS Code to the path of `onion-lsp`.
+- **To add the extension by hand,** take `editors/onion-lang.vsix` out of the distribution, and run
+  `code --install-extension onion-lang.vsix`. Releases have it from 0.171.0 on.
 
 ### Other editors
 

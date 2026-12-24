@@ -25,9 +25,11 @@ external dependencies — just install the extension and open a `.on` file.
 ### With Onion Installed
 
 Errors, completion, navigation, quick fixes and debugging come from `onion-lsp`, which is part of
-[Onion](https://github.com/onion-lang/onion#installation) and needs a JDK (17 or later). The extension
-looks for it in `ONION_HOME/bin`, on the `PATH` and in the usual install locations. Without it, only
-highlighting works.
+Onion. When it is missing, the extension offers to install Onion as you open an `.on` file. That needs
+no Java and no administrator. The command **Onion: Install Onion** does the same, and updates it.
+
+The extension looks for `onion-lsp` in `ONION_HOME/bin`, on the `PATH` and in the usual install
+locations.
 
 ## Debugging
 
@@ -61,6 +63,7 @@ Debugging needs an Onion release after 0.170.0.
 
 ## Commands
 
+- **Onion: Install Onion** — Installs Onion, or updates it, in a terminal.
 - **Onion: Restart Language Server** — Restarts the language server (or reports
   that none was found).
 - **Onion: Run Script** — Runs the current `.on` file with the Onion script runner.
@@ -104,7 +107,8 @@ npm run compile
 
 ### Packaging
 
-The extension is not on the Marketplace yet. Build it and install the file (Node.js 20 or later):
+The extension is not on the Marketplace yet. The Onion distribution has it as `editors/onion-lang.vsix`.
+To build it yourself (Node.js 20 or later):
 
 ```bash
 cd vscode-onion

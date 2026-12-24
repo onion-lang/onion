@@ -71,6 +71,8 @@ final class LspNames(val outer: LspNames?) {
   val symbols: HashMap[String, LspSymbol] = new HashMap[String, LspSymbol]()
 public:
   def declare(name: String, symbol: LspSymbol): void { symbols.put(name, symbol) }
+  /** Whether this very scope declares `name`. */
+  def declares(name: String): Boolean = symbols.containsKey(name)
   def find(name: String): LspSymbol? {
     var scope: LspNames? = this
     while scope != null {

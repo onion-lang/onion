@@ -53,6 +53,8 @@ final class OnionControlExpressions {
     var failed = false
     for var i: Int = 0; i < count; i++ {
       val element: AST.BlockElement = elements.get(i)
+      val early = host.announceLocalDefs(elements, i, context)
+      if early != null { terms.add(host.statementTerm(early as TypedAST.ActionStatement, TypedAST.BasicType::VOID, element.location())) }
       if i < count - 1 || host.isDeclaration(element) {
         val stmt: TypedAST.ActionStatement = host.guarded(element, context, () -> host.translate(element, context))
         terms.add(host.statementTerm(stmt, TypedAST.BasicType::VOID, element.location()))

@@ -192,6 +192,35 @@ public:
     return new TypedAST.StatementBlock(statements)
   }
 
+  static def isLocalDef(elements: java.util.List[AST.BlockElement], i: Int): Boolean {
+    if i < 0 || i >= elements.size() { return false }
+    val element: Object = elements[i]
+    return element is AST.LocalVariableDeclaration && AST::hasModifier((element as AST.LocalVariableDeclaration).modifiers(), AST::M_LOCAL_DEF())
+  }
+
+  /**
+   * Block `def`s written one after the other may call each other, whichever comes first: nothing
+   * runs between them, so each has its value before any is called. Their names are bound, and
+   * their slots cleared, where the first one stands.
+   */
+  def announceLocalDefs(elements: java.util.List[AST.BlockElement], first: Int, context: LocalContext): TypedAST.ActionStatement? {
+    if !isLocalDef(elements, first) || isLocalDef(elements, first - 1) || !isLocalDef(elements, first + 1) { return null }
+    val cleared = new java.util.ArrayList[TypedAST.ActionStatement]()
+    for var i: Int = first; isLocalDef(elements, i); i++ {
+      val node = elements[i] as AST.LocalVariableDeclaration
+      // A duplicate or an unknown type is reported at the declaration itself.
+      val tp: TypedAST.Type? = typing.withSuppressedReporting(() -> typing.mapFromDeclared(node.typeRef()))
+      if tp != null && (context.lookupOnlyCurrentScope(node.name()) as Object?) == null {
+        val slot = context.add(node.name(), tp as TypedAST.Type, false)
+        context.markLocalDef(node.name())
+        context.recordDeclaration(node.name(), node.location(), false)
+        context.announce(node, slot, tp as TypedAST.Type)
+        cleared.add(new TypedAST.ExpressionActionStatement(new TypedAST.SetLocal(node.location(), 0, slot, tp as TypedAST.Type, defaultValue(tp as TypedAST.Type))))
+      }
+    }
+    return new TypedAST.StatementBlock(cleared)
+  }
+
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     ops.createEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
 

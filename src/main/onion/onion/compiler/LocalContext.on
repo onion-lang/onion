@@ -13,6 +13,7 @@ import {
 final class HiddenSlot(val owner: LocalFrame, val index: Int)
 
 record OldValue(slot: Int, term: TypedAST.Term)
+record AnnouncedDef(slot: Int, tp: TypedAST.Type)
 record SavedMethod(method: TypedAST.Method, inMethod: Boolean)
 
 final class ReturnCollection {
@@ -82,6 +83,7 @@ final class LocalContext {
   val collectors: LinkedList[ReturnCollection] = new LinkedList[ReturnCollection]()
   var stable: Map[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
   var flow: Map[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
+  val announced: java.util.IdentityHashMap[AST.Node, AnnouncedDef] = new java.util.IdentityHashMap[AST.Node, AnnouncedDef]()
   val closureAssigned: HashSet[String] = new HashSet[String]()
 
 public:
@@ -286,6 +288,11 @@ public:
     if isHidden(b as ClosureLocalBinding) { b = null }
     return b as ClosureLocalBinding
   }
+
+  /** A block `def` whose name is in scope before its declaration, for the ones written just before it. */
+  def announce(node: AST.Node, slot: Int, tp: TypedAST.Type): void { announced.put(node, new AnnouncedDef(slot, tp)) }
+  def isAnnounced(node: AST.Node): Boolean = announced.containsKey(node)
+  def takeAnnounced(node: AST.Node): AnnouncedDef? = announced.remove(node)
 
   /** Marks the innermost binding of `name` as a block `def` (#3684). */
   def markLocalDef(name: String): void {

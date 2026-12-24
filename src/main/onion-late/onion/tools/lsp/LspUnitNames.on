@@ -509,10 +509,25 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     visit(c.body(), inner)
   }
 
+  static def isLocalDef(e: Object): Boolean =
+    e is AST.LocalVariableDeclaration && AST::hasModifier((e as AST.LocalVariableDeclaration).modifiers(), AST::M_LOCAL_DEF())
+
+  /** Functions declared in a row see each other, whichever comes first. */
+  def block(elements: List[AST.BlockElement], scope: LspNames): void {
+    var inRow = false
+    for var i: Int = 0; i < elements.size; i++ {
+      if !isLocalDef(elements[i]) { inRow = false }
+      else if !inRow {
+        inRow = true
+        for var j: Int = i; j < elements.size && isLocalDef(elements[j]); j++ { declareVariable(elements[j] as AST.LocalVariableDeclaration, scope) }
+      }
+      visit(elements[i], scope)
+    }
+  }
+
   def variable(v: AST.LocalVariableDeclaration, scope: LspNames): void {
-    val isFunction = AST::hasModifier(v.modifiers(), AST::M_LOCAL_DEF())
-    if isFunction {
-      declareVariable(v, scope)
+    if isLocalDef(v) {
+      if !scope.declares(v.name()) { declareVariable(v, scope) }
       visit(v.init(), scope)
       localResult(v, scope)
       return
@@ -624,8 +639,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     else if node is AST.AnonymousObject { anonymousObject(node as AST.AnonymousObject, scope) }
     else if node is AST.ClosureExpression { closure(node as AST.ClosureExpression, scope) }
     else if node is AST.BlockExpression {
-      val inner = new LspNames(scope)
-      foreach e in (node as AST.BlockExpression).elementsList() { visit(e, inner) }
+      block((node as AST.BlockExpression).elementsList(), new LspNames(scope))
     }
     else if node is AST.SyntaxUse { syntaxUse(node as AST.SyntaxUse, scope) }
     else if node is AST.LocalVariableDeclaration { variable(node as AST.LocalVariableDeclaration, scope) }

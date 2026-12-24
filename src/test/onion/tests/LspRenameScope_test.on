@@ -56,6 +56,11 @@ public:
         "def f(): Int { val n = 1; return n }\ndef g(): Int { val size = 2; return size + \"\#{size}\".length() }\n")
     }
 
+    test("a local function is renamed where one declared before it calls it") {
+      becomes("def f(): Int {\n  def a(): Int = b()\n  def <1>b(): Int = 1\n  return a() + b()\n}\n", "c",
+        "def f(): Int {\n  def a(): Int = c()\n  def c(): Int = 1\n  return a() + c()\n}\n")
+    }
+
     test("a field is renamed and a local of the same name is not") {
       becomes("class A { var <1>n: Int = 0\npublic: def this {} def up(): void { this.n = n + 1 } def f(n: Int): Int = n + this.n }\n", "count",
         "class A { var count: Int = 0\npublic: def this {} def up(): void { this.count = count + 1 } def f(n: Int): Int = n + this.count }\n")

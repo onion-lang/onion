@@ -177,7 +177,7 @@ public:
         foreach directory in ["/bin", "/usr/bin"] {
           foreach tool in new java.io.File(directory).listFiles() {
             val link = tools.resolve(tool.getName())
-            if tool.getName() != "unzip" && Files::notExists(link) { Files::createSymbolicLink(link, tool.toPath()) }
+            if tool.getName() != "unzip" && tool.exists() && Files::notExists(link) { Files::createSymbolicLink(link, tool.toPath()) }
           }
         }
         installs([], Path::of(System::getProperty("java.home")), "/bin/bash", tools.toString())

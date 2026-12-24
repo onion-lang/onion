@@ -28,43 +28,43 @@ public:
       }
     }
 
-    test("both support user-supplied JVM flags") {
+    test("the POSIX setup takes user-supplied JVM flags") {
       check("bin/onion-jvm.sh", "ONION_JAVA_OPTS")
-      check("install.sh", "ONION_JAVA_OPTS")
     }
 
-    test("both support class-data sharing") {
+    test("the POSIX setup shares class data") {
       check("bin/onion-jvm.sh", "SharedArchiveFile")
-      check("install.sh", "SharedArchiveFile")
     }
 
-    test("both support tolerating a stale archive") {
+    test("the POSIX setup tolerates a stale archive") {
       check("bin/onion-jvm.sh", "-Xshare:auto")
-      check("install.sh", "-Xshare:auto")
     }
 
-    test("both support silencing stale-archive noise") {
+    test("the POSIX setup silences stale-archive noise") {
       check("bin/onion-jvm.sh", "-Xlog:cds")
-      check("install.sh", "-Xlog:cds")
     }
 
-    test("both support the sun.misc.Unsafe workaround") {
+    test("the POSIX setup has the sun.misc.Unsafe workaround") {
       check("bin/onion-jvm.sh", "sun-misc-unsafe-memory-access")
-      check("install.sh", "sun-misc-unsafe-memory-access")
     }
 
-    test("both support the parallel collector") {
+    test("the POSIX setup picks the parallel collector") {
       check("bin/onion-jvm.sh", "UseParallelGC")
-      check("install.sh", "UseParallelGC")
     }
 
-    test("the launchers agree on the archive name") {
+    test("the POSIX setup names the archive") {
       check("bin/onion-jvm.sh", archive)
-      check("install.sh", archive)
+    }
+
+    // Launchers of their own would drift apart from the ones above.
+    test("the installers start the distribution's launchers") {
+      check("install.sh", "exec $(quoted \"$HOME_DIR/bin/$1\")")
+      check("install.ps1", "..\\dist\\bin\\$name")
+      foreach file in ["install.sh", "install.ps1"] { assert(!read(file).contains("onion.tools."), file) }
     }
 
     test("the installer and dogfood use their build outputs") {
-      check("install.sh", "target/standalone/onion-assembly.jar")
+      check("install.sh", "target/standalone/dist")
       check("dogfood/run.sh", "target/standalone/dist/onion.jar")
     }
 

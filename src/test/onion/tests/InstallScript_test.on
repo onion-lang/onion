@@ -1,0 +1,217 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.zip.ZipEntry
+  java.util.zip.ZipOutputStream
+  onion.Hash
+  onion.Server
+  regression.TempSuite
+}
+
+/** install.sh against a server that stands in for the GitHub releases page and the JDK's API. */
+class InstallScriptSpec extends TempSuite {
+  val script: Path = Path::of("../../../install.sh").toAbsolutePath().normalize()
+  val windows: Boolean = System::getProperty("os.name").startsWith("Windows")
+  val server: Server.Instance = Server::start("localhost", 0)
+  var releases: Map[String, Byte[]] = [:]
+  var latest: String = "1.2.0"
+  var jdk: Byte[] = new Byte[0]
+  var jdkSum: String = ""
+  var jdkDownloads: Int = 0
+
+  /** Its command prints ok for any program, and says which version and which Java it is. */
+  static def distribution(version: String): Byte[] {
+    val command = "#!/bin/sh\ncase \"$1\" in --version) echo \"fake version #{version}\";; java) echo \"$JAVA_HOME\";;\n" +
+      "  words) shift; for word in \"$@\"; do echo \"[$word]\"; done;; *) echo ok;; esac\n"
+    val bytes = new java.io.ByteArrayOutputStream()
+    try (val out = new ZipOutputStream(bytes)) {
+      foreach (name, content) in ["bin/onion": command, "bin/onion-lsp": command, "bin/onion-jvm.sh": "",
+                                  "bin/onion.bat": "", "onion.jar": ""] {
+        out.putNextEntry(new ZipEntry(name))
+        out.write(content.getBytes("UTF-8"))
+        out.closeEntry()
+      }
+    }
+    return bytes.toByteArray()
+  }
+
+  /** A `java` that says it is this version and has these modules. */
+  def java(home: Path, version: String, modules: String): Path {
+    Files::createDirectories(home.resolve("bin"))
+    val program = home.resolve("bin/java")
+    Files::writeString(program, "#!/bin/sh\n" +
+      "case \"$1\" in -version) echo Picked up JAVA_TOOL_OPTIONS >&2; echo 'openjdk version \"#{version}\" 2026-01-01' >&2;;\n" +
+      "  --list-modules) echo '#{modules}';; esac\n")
+    program.toFile().setExecutable(true)
+    return home
+  }
+
+  def home(): Path = scratch().resolve("it's home")
+  def bin(name: String): String = home().resolve(".local/bin").resolve(name).toString()
+  def startup(name: String): String {
+    val file = home().resolve(name)
+    return if Files::exists(file) { Files::readString(file) } else { "" }
+  }
+  def log(): String = Files::readString(scratch().resolve("log"))
+
+  /** Runs install.sh. Without a `javaHome`, there is no Java. */
+  def install(args: List[String] = [], javaHome: Path? = null, shell: String = "/bin/bash", path: String = ""): Int {
+    Files::createDirectories(home())
+    val builder = new ProcessBuilder(["sh", script.toString()] + args).redirectErrorStream(true)
+      .redirectOutput(scratch().resolve("log").toFile())
+    val env = builder.environment()
+    val url = "http://localhost:#{server.port()}"
+    foreach name in ["ONION_INSTALL_DIR", "ONION_VERSION", "ZDOTDIR", "XDG_CONFIG_HOME"] { env.remove(name) }
+    foreach (name, value) in ["ONION_RELEASES": url + "/releases", "ONION_JDK_API": url, "NO_PROXY": "localhost",
+                              "no_proxy": "localhost", "HOME": home().toString(), "SHELL": shell,
+                              "JAVA_HOME": (javaHome ?: scratch().resolve("no-java")).toString()] {
+      env.put(name, value)
+    }
+    if path != "" { env.put("PATH", path) }
+    return builder.start().waitFor()
+  }
+
+  def installs(args: List[String] = [], javaHome: Path? = null, shell: String = "/bin/bash", path: String = ""): void {
+    val status = install(args, javaHome, shell, path)
+    assert(status == 0, log())
+  }
+
+  def refuses(args: List[String], reason: String, javaHome: Path? = null): void {
+    assertNotEquals(install(args, javaHome), 0)
+    assert(log().contains(reason), log())
+  }
+
+  def anyJdk(): Path = java(scratch().resolve("jdk"), "21.0.1", "jdk.jdi@21.0.1")
+  def jdkInstalled(): Boolean = Files::exists(home().resolve(".local/lib/onion-jdk/bin/java"))
+
+public:
+  override def beforeAll(): void {
+    releases = ["1.2.0": distribution("1.2.0"), "1.3.0": distribution("1.3.0")]
+    server.get("/releases/latest/download/checksums.txt") { req ->
+      Server::status(302, "").withHeader("Location", "/releases/download/v#{latest}/checksums.txt")
+    }
+    foreach (version, zip) in releases {
+      server.get("/releases/download/v#{version}/onion-dist-#{version}.zip") { req -> Server::bytes(zip, "application/zip") }
+      server.get("/releases/download/v#{version}/checksums.txt") { req ->
+        Server::text("0000  onion-#{version}.jar\n#{Hash::sha256Bytes(zip)}  onion-dist-#{version}.zip\n")
+      }
+    }
+    // As api.adoptium.net answers: an installer beside the archive on some systems.
+    server.get("/v3/assets/latest/:feature/hotspot") { req ->
+      Server::text("[\n  {\n    \"binary\": {\n      \"installer\": {\n        \"checksum\": \"bad\",\n" +
+        "        \"link\": \"http://localhost/bad.pkg\"\n      },\n      \"package\": {\n        \"checksum\": \"#{jdkSum}\",\n" +
+        "        \"link\": \"http://localhost:#{server.port()}/jdk.tar.gz\",\n        \"name\": \"jdk.tar.gz\"\n      }\n    }\n  }\n]\n")
+    }
+    server.get("/jdk.tar.gz") { req -> jdkDownloads += 1; Server::bytes(jdk, "application/gzip") }
+  }
+
+  override def beforeEach(): void {
+    super.beforeEach()
+    latest = "1.2.0"
+    jdkDownloads = 0
+    if !windows {
+      java(scratch().resolve("archive/jdk-25.0.1+8"), "25.0.1", "jdk.jdi@25.0.1")
+      Proc::run("tar", "-czf", scratch().resolve("jdk.tar.gz").toString(), "-C", scratch().resolve("archive").toString(), ".")
+      jdk = Files::readAllBytes(scratch().resolve("jdk.tar.gz"))
+      jdkSum = Hash::sha256Bytes(jdk)
+    }
+  }
+
+  override def afterAll(): void { server.stop() }
+
+  def this {
+    if windows {
+      test("needs a POSIX shell") { }
+    } else {
+      test("installs the latest release, and its commands start") {
+        installs([], anyJdk())
+        assert(log().contains("Installed Onion 1.2.0"), log())
+        assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.2.0")
+        assertEquals(Proc::run(bin("onion"), "words", "a b", "$c", "").trim(), "[a b]\n[$c]\n[]")
+        assert(Files::exists(Path::of(bin("onion-lsp"))))
+        assert(Files::notExists(Path::of(bin("onion-jvm.sh"))) && Files::notExists(Path::of(bin("onion.bat"))))
+        assert(!jdkInstalled())
+      }
+      test("installs a named release, and updates to the latest") {
+        installs(["--version=v1.3.0"], anyJdk())
+        assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.3.0")
+        installs([], anyJdk())
+        assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.2.0")
+        assertEquals(Files::list(home().resolve(".local/lib")).count(), 1L)
+      }
+      test("installs a JDK where there is no Java, once") {
+        installs()
+        assert(jdkInstalled())
+        assertEquals(Proc::run(bin("onion"), "java").trim(), home().resolve(".local/lib/onion-jdk").toString())
+        installs()
+        assertEquals(jdkDownloads, 1)
+      }
+      test("installs a JDK in place of an old Java or a bare runtime") {
+        installs([], java(scratch().resolve("java8"), "1.8.0_402", ""))
+        assert(jdkInstalled())
+        installs(["--uninstall"])
+        installs([], java(scratch().resolve("jre"), "21.0.1", "java.base@21.0.1"))
+        assert(jdkInstalled())
+      }
+      test("--no-jdk takes a bare runtime, and refuses an old Java") {
+        installs(["--no-jdk"], java(scratch().resolve("jre"), "21.0.1", "java.base@21.0.1"))
+        assert(!jdkInstalled())
+        refuses(["--no-jdk"], "Onion needs Java 17 or later", java(scratch().resolve("java8"), "1.8.0_402", ""))
+      }
+      test("puts the commands on the PATH of each shell, once") {
+        foreach (shell, file) in ["/bin/zsh": ".zshrc", "/usr/bin/fish": ".config/fish/conf.d/onion.fish", "/bin/dash": ".profile"] {
+          installs([], anyJdk(), shell)
+          val first = startup(file)
+          assert(first.contains(".local/bin"), file + ": " + first)
+          installs([], anyJdk(), shell)
+          assertEquals(startup(file), first)
+        }
+        assertEquals(Proc::run("sh", "-c", ". \"$0\" && command -v onion", home().resolve(".profile").toString()).trim(), bin("onion"))
+      }
+      test("--no-modify-path leaves the startup file alone") {
+        installs(["--no-modify-path"], anyJdk(), "/bin/zsh")
+        assertEquals(startup(".zshrc"), "")
+      }
+      test("needs no unzip") {
+        val tools = Files::createDirectory(scratch().resolve("tools"))
+        foreach directory in ["/bin", "/usr/bin"] {
+          foreach tool in new java.io.File(directory).listFiles() {
+            val link = tools.resolve(tool.getName())
+            if tool.getName() != "unzip" && Files::notExists(link) { Files::createSymbolicLink(link, tool.toPath()) }
+          }
+        }
+        installs([], Path::of(System::getProperty("java.home")), "/bin/bash", tools.toString())
+        assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.2.0")
+      }
+      test("a download that does not match its checksum changes nothing") {
+        installs([], anyJdk())
+        jdkSum = "0".repeat(64)
+        refuses(["--version=1.3.0"], "checksum of jdk.tar.gz does not match")
+        assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.2.0")
+      }
+      test("refuses a version that does not exist, and text that is none") {
+        refuses(["--version=9.9.9"], "Cannot download Onion 9.9.9", anyJdk())
+        refuses(["--version=1.2.0/../x"], "Not an Onion version", anyJdk())
+      }
+      test("leaves a directory alone that is not Onion's") {
+        val other = Files::createDirectories(home().resolve(".local/lib/onion")).resolve("notes.txt")
+        Files::writeString(other, "mine")
+        refuses([], "holds something other than Onion", anyJdk())
+        refuses(["--uninstall"], "There is no Onion", anyJdk())
+        assertEquals(Files::readString(other), "mine")
+      }
+      test("--uninstall removes what it installed, and nothing else") {
+        Files::createDirectories(home().resolve(".local/bin"))
+        Files::writeString(home().resolve(".local/bin/onion-soup"), "mine")
+        Files::writeString(home().resolve(".zshrc"), "alias ll='ls -l'\n")
+        installs([], null, "/bin/zsh")
+        installs(["--uninstall"], null, "/bin/zsh")
+        assertEquals(startup(".zshrc").trim(), "alias ll='ls -l'")
+        assertEquals(Files::list(home().resolve(".local/bin")).map((p) -> p.getFileName().toString()).toList().toString(), "[onion-soup]")
+        assertEquals(Files::list(home().resolve(".local/lib")).count(), 0L)
+      }
+    }
+  }
+}
+
+new InstallScriptSpec().run()

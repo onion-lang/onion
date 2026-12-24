@@ -2,31 +2,75 @@
 
 このガイドでは、Onionプログラミング言語をシステムにインストールしてセットアップする方法を説明します。
 
-## 前提条件
+## インストール
 
-OnionはJVM上で動作し、以下が必要です：
+コマンドは一つです。Java も管理者権限も要りません。何も入っていないマシンで動きます。
 
-- **Java Development Kit (JDK) 17以降**
+**Linux と macOS**
 
-ソースからビルドする場合も、ほかに必要なものはありません。
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-## インストール方法
+**Windows**（PowerShell）
 
-### 方法1: ビルド済みバイナリをダウンロード（推奨）
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. [GitHubリリースページ](https://github.com/onion-lang/onion/releases)から最新リリースをダウンロード
-2. アーカイブを展開：
+新しいターミナルを開いて試します。
+
+```bash
+onion repl          # Onion を打ち込むと、すぐ結果が出る
+onion new hello     # プロジェクトを始める
+```
+
+インストーラーがすることは次のとおりです。
+
+- **Onion:** 最新のリリースをダウンロードし、チェックサムと照合します。`onion`、`onionc`、
+  `onion-repl` と、エディタが使う `onion-lsp` が入ります。
+- **Java:** JDK 17 以降があれば、それを使います。無いときは、Onion だけが使う JDK
+  （[Eclipse Temurin](https://adoptium.net/)）をダウンロードします。元からある Java には触れません。
+- **PATH:** コマンドの場所を `PATH` に加えます。書き込む先は、シェルの設定ファイルか、Windows の
+  ユーザー設定です。
+
+| | Linux と macOS | Windows |
+|---|---|---|
+| 入る場所 | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| 更新 | 同じコマンドをもう一度 | 同じコマンドをもう一度 |
+| 別の場所に入れる | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| 特定のリリース | `--version=0.170.0` | `-Version 0.170.0` |
+| JDK をダウンロードしない | `--no-jdk` | `-NoJdk` |
+| `PATH` を変えない | `--no-modify-path` | `-NoModifyPath` |
+| 削除 | `--uninstall` | `-Uninstall` |
+
+オプションは最後に付けます。
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+## ほかの入れ方
+
+### ZIP をダウンロードする
+
+JDK 17 以降が必要です。
+
+1. [リリースページ](https://github.com/onion-lang/onion/releases)から `onion-dist-<version>.zip` をダウンロードします。
+2. 展開します。
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. `bin`ディレクトリをPATHに追加：
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. その中の `bin` ディレクトリを `PATH` に加えます。
 
-### 方法2: ソースからビルド
+### ソースからビルドする
+
+JDK 17 以降が必要です。ほかに必要なものはありません。
 
 1. リポジトリをクローン：
    ```bash
@@ -75,7 +119,7 @@ Onion は実行のたびに JVM を起動し、その大半はコンパイラの
 [AppCDS](https://openjdk.org/jeps/350) のアーカイブでクラスを共有すると、これがおよそ半分に
 なります。JDK 25 での実測で、`onion run/Hello.on` が 0.73 秒から 0.38 秒になりました。
 
-`curl | sh` のインストーラはアーカイブを自動で作ります。配布 zip から入れた場合は、展開後に
+インストーラーはアーカイブを自動で作ります。配布 zip から入れた場合は、展開後に
 一度だけ次を実行してください。
 
 ```bash
@@ -166,9 +210,9 @@ npm run package                                     # onion-lang-<version>.vsix 
 code --install-extension onion-lang-*.vsix
 ```
 
-- **言語サーバー**は、ZIP 版の配布物か、ソースからのビルドに含まれる `bin/onion-lsp` です。
-  `curl | sh` のインストーラには入っていません。無いときは、色だけが付きます。
-- **拡張機能に場所を教えるには**、`bin` のあるディレクトリを `ONION_HOME` に設定します。
+- **言語サーバー**は `onion-lsp` です。どの方法で Onion を入れても付いてきます。拡張機能は `PATH`
+  から見つけます。無いときは、色だけが付きます。
+- **Onion が別の場所にあるときは**、`bin` のあるディレクトリを `ONION_HOME` に設定します。
   VS Code の設定 `onion.serverPath` に `onion-lsp` のパスを書いても構いません。
 
 ### その他のエディタ

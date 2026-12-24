@@ -81,14 +81,20 @@ completion, references and rename.
 
 ## Installation
 
-Install the latest release with one command (requires Java 17+):
+One command, on a machine with nothing on it. Without a JDK 17 or later, it brings one of its own.
 
 ```sh
+# Linux and macOS
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
 ```
 
-This downloads `onion.jar` from the latest GitHub Release and installs the
-`onion`, `onionc` and `onion-repl` commands into `~/.local/bin`.
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
+
+Run it again to update. [Options, other ways to install, and how to remove
+it](https://onion-lang.org/getting-started/installation/).
 
 Once installed, run scripts directly — shebang scripts work too:
 

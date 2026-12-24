@@ -81,14 +81,7 @@ public:
   }
 
   /** Encodes bytes as a lowercase hex string. */
-  static def hexEncodeBytes(bytes: Byte[]): String {
-    val sb = new StringBuilder(bytes.length * 2)
-    foreach b: Byte in bytes {
-      sb.append(Character::forDigit((b >> 4) & 0xF, 16))
-      sb.append(Character::forDigit(b & 0xF, 16))
-    }
-    return sb.toString()
-  }
+  static def hexEncodeBytes(bytes: Byte[]): String = java.util.HexFormat::of().formatHex(bytes)
 
   /**
    * Decodes a hex string (even length, ASCII digits only, case-insensitive) back to text (UTF-8).

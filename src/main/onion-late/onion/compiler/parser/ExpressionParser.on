@@ -1274,8 +1274,9 @@ protected:
     val t = expect(K::LBRACE)
     eols()
     var args: JList[AST.Argument] = NO_ARGS
+    val parts = new ArrayList[AST.BlockElement]()
     if looksLike(() -> { trailingLambdaHeadAfterBrace() }) {
-      args = lambdaArgs(false)
+      if kind(1) != K::ARROW { args = trailingLambdaArgs(parts) }
       eols()
       expect(K::ARROW)
       eols()
@@ -1292,7 +1293,8 @@ protected:
     eols()
     expect(K::RBRACE)
     leaveCondition()
-    val body = new AST.BlockExpression(p(t), stmts, leaveAssignScope())
+    if !parts.isEmpty() { parts.addAll(stmts) }
+    val body = new AST.BlockExpression(p(t), if parts.isEmpty() { stmts } else { parts }, leaveAssignScope())
     val ty = functionTypeNode(t, args.size())
     leaveDefault()
     return new AST.ClosureExpression(p(t), ty, "call", args, null, body)

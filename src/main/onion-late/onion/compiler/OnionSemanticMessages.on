@@ -1840,6 +1840,12 @@ public:
     if name == "LAMBDA_ARITY_MISMATCH" && intOf(items[0]) == 1 && className(items[1]) == "java.util.Comparator" {
       return appendSuggestion(fromTable(name, items), message("suggestion.sortByKey"))
     }
+    // `m.map { (k, v) -> ... }` and `pairs.map { a, b -> ... }`: each wants the other's form.
+    if name == "LAMBDA_ARITY_MISMATCH" && items.length > 3 {
+      val takesApart = intOf(items[0]) == 1 && !str(items[3]).startsWith("(")
+      if takesApart && intOf(items[2]) > 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaSeparateParameters"), str(items[3]))) }
+      if intOf(items[0]) > 1 && intOf(items[2]) == 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaTakeApart"), str(items[3]))) }
+    }
     return fromTable(name, items)
   }
 }

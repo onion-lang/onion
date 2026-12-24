@@ -309,6 +309,10 @@ protected:
   }
 
   def trailingLambdaArgHead(): void {
+    if accept(K::LPAREN) {
+      partNames()
+      return
+    }
     id()
     if accept(K::COLON) { typeNoArrow() }
   }
@@ -334,10 +338,43 @@ protected:
     trailingLambdaHeadAfterBrace()
   }
 
+  /** `a, b)` after the `(` of a parameter that is taken apart: two names or more. */
+  def partNames(): JList[String] {
+    val names = new ArrayList[String]()
+    names.add(c(id()))
+    expect(K::COMMA)
+    names.add(c(id()))
+    while accept(K::COMMA) { names.add(c(id())) }
+    expect(K::RPAREN)
+    return names
+  }
+
+  /**
+   * A trailing lambda's parameters. `(a, b)` is one parameter that is taken apart: the
+   * `val (a, b) = ...` that does it is added to `parts`, for the start of the body.
+   */
+  def trailingLambdaArgs(parts: JList[AST.BlockElement]): JList[AST.Argument] {
+    val args = new ArrayList[AST.Argument]()
+    args.add(trailingLambdaArgument(parts))
+    while accept(K::COMMA) {
+      eols()
+      args.add(trailingLambdaArgument(parts))
+    }
+    return args
+  }
+
+  def trailingLambdaArgument(parts: JList[AST.BlockElement]): AST.Argument {
+    if kind(1) != K::LPAREN { return lambdaArgument(false) }
+    val at = p(next())
+    val name = AST::partsParameter(at)
+    parts.add(new AST.DestructuringDeclaration(at, AST::M_FINAL(), partNames(), new AST.Id(at, name)))
+    return new AST.Argument(at, name, null, null, false)
+  }
+
   /** `[params] ->` after the `{`: the arrow form of a trailing lambda. */
   def trailingLambdaHeadAfterBrace(): void {
     eols()
-    if isId(kind(1)) {
+    if isId(kind(1)) || kind(1) == K::LPAREN {
       trailingLambdaArgHead()
       while accept(K::COMMA) {
         eols()

@@ -214,6 +214,7 @@ final class SyntaxHintRules {
   // `-`) is still an expression. So is a following keyword unless it can start an
   // expression (`yield as String`, `class yield extends`, `case yield if`), and so is
   // a `yield` that a declaration names (`class yield Foo`, `class B[yield ...]`).
+  static val FieldWithoutType: Pattern = re"^[\w\s@]*\b((?:val|var)\s+[A-Za-z_]\w*)\s*="
   static val YieldExpression: Pattern = re"\Ayield[ \t]+(?!->|-\s|!=|match\s*\{)[^\s=:)\],;{}.+*/%<>&|?^]"
   static val WordAfterYield: Pattern = re"\Ayield[ \t]+([A-Za-z_]\w*)"
   static val ExpressionKeywords: HashSet[String] = new HashSet[String]([
@@ -576,6 +577,10 @@ public:
     if found == "\n" || found == "\r\n" || found == "\r" {
       val dangling = find(DanglingReturnTypeColon, sourceLine)
       if dangling != null { return ["error.parsing.hint.dangling_return_type_colon", dangling.group(1)] }
+    }
+    if found == "=" && expected == "\":\"" {
+      val field = find(FieldWithoutType, sourceLine)
+      if field != null { return ["error.parsing.hint.field_type", field.group(1)] }
     }
     if found == "?:" && expected == "\":\"" {
       val optional = find(TypeScriptStyleOptionalAnnotation, sourceLine)

@@ -3245,11 +3245,13 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.
-- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads. Handlers still run on
-  ordinary ones, so a long calculation holds up nobody.
-  - The price: a few dozen busy connections get fewer answers per second, about half in our
-    [measurement](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md).
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off.
+- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads.
+  - Short handlers run on them too. At least one processor is always kept free of handlers, so a long calculation
+    holds up nobody.
+  - When calculations elsewhere, such as in `Future::async`, take all processors, the server adds threads within
+    about half a second.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, which
+    helps with hundreds of busy connections; calculations in `Future::async` can then hold up the server.
 - A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
   address, so leave some room.
 - After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes

@@ -49,28 +49,31 @@ median of 3 runs. Compare the rows with each other, not with other machines.
 - Onion answers short requests about as often as Go. Its slowest answers take longer than Go's.
 - Go is still well ahead with 1000 connections.
 - With 1000 connections and JDK 21, some requests take over 2 seconds in about one run of three. JDK 25 has not shown that.
-- Threads of the system for the first 256 connections and virtual ones for the rest were tried with JDK 25.
-  64 connections got about 20% more answers, but with 200 some requests took over 2 seconds.
 
-Earlier the same day with JDK 25, before files were sent by the system itself. The machine was slower in that hour, so compare with Go in the same table:
+The same day with JDK 25, the median of 3 runs of 3 seconds:
 
-| Traffic | Server | Requests/s | Median ms | 99% ms | Failures |
-|---|---|--:|--:|--:|--:|
-| 13 bytes of text | Onion, JDK 25 | 47,408 | 1.24 | 5.26 | 0 |
-| 13 bytes of text | Go net/http | 93,919 | 0.65 | 2.98 | 0 |
-| JSON, id from the path | Onion, JDK 25 | 47,617 | 1.24 | 5.61 | 0 |
-| JSON, id from the path | Go net/http | 88,708 | 0.68 | 3.22 | 0 |
-| POST of 1000 bytes, echoed | Onion, JDK 25 | 38,126 | 1.56 | 6.26 | 0 |
-| POST of 1000 bytes, echoed | Go net/http | 75,323 | 0.80 | 3.44 | 0 |
-| file of 100 KiB | Onion, JDK 25 | 15,889 | 3.47 | 20.70 | 0 |
-| file of 100 KiB | Go net/http | 43,770 | 1.32 | 6.66 | 0 |
-| a new connection each time | Onion, JDK 25 | 29,698 | 1.69 | 6.69 | 0 |
-| a new connection each time | Go net/http | 49,626 | 0.93 | 5.81 | 0 |
-| 1000 connections | Onion, JDK 25 | 47,810 | 20.19 | 33.83 | 0 |
-| 1000 connections | Go net/http | 78,311 | 11.56 | 26.67 | 0 |
+| Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |
+|---|---|--:|--:|--:|--:|--:|
+| 13 bytes of text | Onion, JDK 25 | 86,054 | 37% | 0.61 | 10.17 | 0 |
+| 13 bytes of text | nginx | 229,780 | 100% | 0.24 | 0.76 | 0 |
+| 13 bytes of text | Go net/http | 102,781 | 45% | 0.59 | 3.35 | 0 |
+| JSON, id from the path | Onion, JDK 25 | 85,453 | 33% | 0.60 | 10.19 | 0 |
+| JSON, id from the path | nginx | 260,964 | 100% | 0.18 | 0.47 | 0 |
+| JSON, id from the path | Go net/http | 89,892 | 34% | 0.67 | 3.70 | 0 |
+| POST of 1000 bytes, echoed | Onion, JDK 25 | 66,327 |  | 0.82 | 42.15 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 78,596 |  | 0.74 | 3.28 | 0 |
+| file of 100 KiB | Onion, JDK 25 | 32,080 | 44% | 1.76 | 7.73 | 0 |
+| file of 100 KiB | nginx | 73,708 | 100% | 0.41 | 42.60 | 0 |
+| file of 100 KiB | Go net/http | 45,247 | 61% | 1.30 | 6.58 | 0 |
+| a new connection each time | Onion, JDK 25 | 43,057 | 79% | 1.18 | 3.44 | 0 |
+| a new connection each time | nginx | 54,400 | 100% | 0.34 | 1.20 | 0 |
+| a new connection each time | Go net/http | 47,255 | 87% | 1.03 | 5.84 | 0 |
+| 1000 connections | Onion, JDK 25 | 67,709 | 29% | 13.95 | 29.16 | 0 |
+| 1000 connections | nginx | 237,054 | 100% | 3.15 | 6.50 | 0 |
+| 1000 connections | Go net/http | 70,378 | 30% | 13.26 | 30.25 | 0 |
 
-- On JDK 24 or later, connections get virtual threads. The slowest answers come sooner, and 1000
-  connections lose no request. In exchange, 64 busy connections get about half as many answers.
+- On JDK 24 or later, connections get virtual threads, and short handlers run on them. 1000 connections
+  get as many answers as from Go, and lose no request.
 - nginx answers text and JSON from its configuration, without running a program.
 - Failures are requests that took longer than 2 seconds, or got an error.
 

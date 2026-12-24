@@ -1,0 +1,89 @@
+module onion
+
+import {
+  java.lang.management.ManagementFactory
+  java.lang.management.PlatformManagedObject
+  java.util.concurrent.atomic.AtomicLong
+}
+
+/**
+ * The threads of the system that carry virtual ones, for `Server` on Java 24 and later.
+ *
+ * There are as many as processors, and a virtual thread that calculates does not give its own
+ * back. So a few long calculations, such as tasks of `Future::async`, would keep every
+ * connection waiting until they are done. `watch` notices that and adds carriers: then the system
+ * shares the processors among them, as it does among ordinary threads.
+ */
+internal final class HttpCarriers {
+  static val PAUSE_MILLIS: Long = 100L
+  static val MOST: Int = 256
+  /** How long all must be well before the added carriers go again; twice as long each time that was too early. */
+  static val CALM_NANOS: Long = 10000000000L
+  static val LONGEST_CALM_NANOS: Long = 60L * CALM_NANOS
+
+  def this { }
+
+  static def scheduler(): PlatformManagedObject? {
+    try {
+      val kind = Class::forName("jdk.management.VirtualThreadSchedulerMXBean")
+      return ManagementFactory::getPlatformMXBean(kind as Class[PlatformManagedObject])
+    } catch e: ReflectiveOperationException { return null } // before Java 24
+      catch e: IllegalArgumentException { return null }
+  }
+
+  static def set(scheduler: PlatformManagedObject, carriers: Int): void {
+    try {
+      Class::forName("jdk.management.VirtualThreadSchedulerMXBean").getMethod("setParallelism", JInteger::TYPE).invoke(scheduler, carriers)
+    } catch e: ReflectiveOperationException { }
+  }
+
+  static def start(task: Runnable): void {
+    try {
+      Thread::class.getMethod("startVirtualThread", Runnable::class).invoke(null, task)
+    } catch e: ReflectiveOperationException { task.run() }
+  }
+
+public:
+  internal static def count(): Int =
+    JInteger::getInteger("jdk.virtualThreadScheduler.parallelism", Runtime::getRuntime().availableProcessors()).intValue()
+
+  /** Goes on for as long as `lives` says so. It rests while there is no connection (`needed`). */
+  internal static def watch(lives: () -> Boolean, needed: () -> Boolean): void {
+    val usual = count()
+    var now = usual
+    var trouble = System::nanoTime()
+    var calm = CALM_NANOS
+    var lowered = false
+    var sent = 0L
+    val seen = new AtomicLong()
+    try {
+      while lives() {
+        Thread::sleep(PAUSE_MILLIS)
+        if sent == seen.get() {
+          if now > usual && System::nanoTime() - trouble > calm {
+            now = usual
+            lowered = true
+            val beans = scheduler()
+            if beans != null { set(beans, now) }
+          }
+          if !needed() { continue }
+          sent++
+          val number = sent
+          start(() -> seen.set(number))
+          continue
+        }
+        // For a whole pause no carrier was free to run next to nothing.
+        trouble = System::nanoTime()
+        if lowered { calm = Math::min(LONGEST_CALM_NANOS, calm * 2L); lowered = false }
+        if now >= MOST { continue }
+        val beans = scheduler()
+        if beans == null { return }
+        now = Math::min(MOST, now + Math::max(4, usual))
+        set(beans, now)
+        // A carrier is only added when something arrives in an empty queue. That of this thread holds
+        // what it sent before; another thread most likely has another queue.
+        HttpWire::daemon(() -> start(() -> { }), "onion-server-carriers").start()
+      }
+    } catch e: InterruptedException { }
+  }
+}

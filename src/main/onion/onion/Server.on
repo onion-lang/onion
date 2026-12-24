@@ -1614,7 +1614,7 @@ public:
       var fatal: Error? = null
       val turn = wire.enter()
       try {
-        wire.work(() -> { response = filtered(exchange, body!!) })
+        wire.handle(() -> { response = filtered(exchange, body!!) })
       } catch e: Throwable {
         // A handler that throws - including a VirtualMachineError such as
         // StackOverflowError or OutOfMemoryError - must not take the server down

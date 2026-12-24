@@ -578,12 +578,13 @@ trim されます。ただし二重引用符で囲まれた値は例外で、`na
 
 ### 構造化 JSON と JSON Schema
 
-json shape の成分には、スカラーの `List[S]`、json shape を宣言した入れ子のレコード、
-そのようなレコードの `List[R]`、およびこれらすべての `T?`（キーが欠けても `null` でもよい）
+json shape の成分には、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`、
+json shape を宣言した入れ子のレコード、これらの `List[T]` と `Map[String, T]`、およびこれらすべての `T?`（キーが欠けても `null` でもよい）
 も使えます。構造の内側の欠陥はパスを持ちます（`actions[2].owner`）。その裏にあるのが
 オーバーロード `Shapes::json(names, tags, nested, build, explode)` です。タグは
-`List[K]`・`Nested`・末尾の `?`・既定値を持つ成分の末尾の `=`（`Shapes::isMissing(part)` を参照）を受け付け、`nested` は `Nested` の成分ごとに入れ子の
-shape を返す `Function0` を持ちます（それ以外は `null`）。
+`List[K]`・`Map[K]`・`Nested`・末尾の `?`・既定値を持つ成分の末尾の `=`（`Shapes::isMissing(part)` を参照）を受け付け、`nested` は `Nested` の成分ごとに入れ子の
+shape を返す `Function0` を持ちます（それ以外は `null`）。`Shapes::ofClass(type)` は、
+クラスが宣言した shape か、enum や日付などのための組み込みの shape を返します。
 
 `hasJsonSchema()` は、その shape が読むものを JSON Schema として記述できるかに答えます。
 true になるのは json shape だけです。`jsonSchema()` はそのスキーマを JSON テキストで

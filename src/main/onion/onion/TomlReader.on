@@ -364,7 +364,9 @@ private:
     if word.matches("0o[0-7](_?[0-7])*") { return whole(word, 8, start) }
     if word.matches("0b[01](_?[01])*") { return whole(word, 2, start) }
     if word.matches("[+-]?(0|[1-9](_?\\d)*)(\\.\\d(_?\\d)*)?([eE][+-]?\\d(_?\\d)*)?") {
-      return JDouble::valueOf(word.replace("_", ""))
+      val digits = word.replace("_", "")
+      // A shape reads the number as what its component is, and a BigDecimal wants every digit.
+      return if positions == null { JDouble::valueOf(digits) } else { Scalars::exact(digits) }
     }
     word match {
       case "inf" | "+inf" => return JDouble::valueOf(JDouble::POSITIVE_INFINITY)

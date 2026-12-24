@@ -21,9 +21,9 @@
 
 | | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 成分 | スカラーと、スカラーの `T?` | スカラー、`T?`、`List`、入れ子のレコード |
+| 成分 | スカラーと、スカラーの `T?` | スカラー、日付、enum、`T?`、`List`、`Map`、入れ子のレコード |
 | 失敗 | `null` | すべての欠陥とそのパスを持つ `Outcome` |
-| 形式 | JSON と YAML | JSON のみ |
+| 形式 | JSON と YAML | JSON。`= yaml` と `= toml` も使えます |
 | 呼び出し | `u.toJson()`、`User::fromJson(s)` | `Doc::doc().print(d)`、`Doc::doc().parse(s)` |
 | 付随機能 | `toMap` / `fromMap` | `jsonSchema()`、法則（law） |
 
@@ -167,6 +167,9 @@ Person::doc().parse("{\"age\": 30}")
 - 自身も json か yaml か toml の shape を宣言したレコード `R` — 入れ子のオブジェクト
 - そのようなレコードの `List[R]` — オブジェクトの配列
 - json shape を宣言した `case` つきの enum — [いくつかのうちの 1 つのオブジェクト](#one-of-several)
+- `case` のない enum — 定数の名前
+- `java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI` — [下の節を参照](#dates-money-and-enums)
+- これらすべての `Map[String, T]` — どんなキーでもよいオブジェクト
 - これらすべての `T?` — キーが欠けていても `null` でもよく、そのとき成分は `null`
 
 ```onion
@@ -210,6 +213,39 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+### 日付・金額・enum {#dates-money-and-enums}
+
+次の型は、shape を宣言しなくても成分に使えます。
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| 成分 | 文書での書き方 |
+|---|---|
+| `LocalDate`、`LocalTime`、`LocalDateTime`、`OffsetDateTime`、`Instant` | ISO 8601 の文字列。TOML では TOML の日付 |
+| `Duration` | `PT1H30M` のような ISO 8601 の文字列 |
+| `BigDecimal`、`BigInteger` | 数値。すべての桁を保って読みます。数値を書いた文字列も読みます |
+| enum | 定数の名前（大文字と小文字も区別します） |
+| `UUID`、`URI` | 文字列 |
 
 ### 既定値
 

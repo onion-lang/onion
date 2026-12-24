@@ -81,8 +81,8 @@ public:
       foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
     }
 
-    test("a map") {
-      val msgs = e0061(program("a: Map[String, String]", json, "import { java.util.Map }"))
+    test("a map whose keys are not strings") {
+      val msgs = e0061(program("a: Map[Int, String]", json, "import { java.util.Map }"))
       assert(!msgs.isEmpty())
       foreach msg in msgs { assert(msg.contains("shape doc = json"), msg) }
     }
@@ -157,7 +157,7 @@ println("x")
       foreach bundle in [english(), japanese()] {
         val text = java.text.MessageFormat::format(bundle.getString("error.semantic.jsonShapeComponentTypes"), "String, Int")
         assert(!text.matches("(?s).*\\{\\d+\\}.*"), text)
-        assert(text.contains("List[S]") && text.contains("List[R]") && text.contains("T?"), text)
+        assert(text.contains("BigDecimal") && text.contains("List[T]") && text.contains("Map[String, T]") && text.contains("T?"), text)
       }
     }
   }

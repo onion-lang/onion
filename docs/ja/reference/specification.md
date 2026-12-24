@@ -351,8 +351,9 @@ record Person(name: String, age: Int) {
 `Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
 未知のフォーマット名は **E0076** です。
 
-`json`、`yaml`、`toml` の shape の成分はスカラーを超えられます。スカラーの `List[S]`、自身もそのような shape を
-宣言したレコードか `case` enum（最初の json shape、なければ最初の yaml か toml の shape で読む）、そのようなレコードの `List[R]`、そして
+`json`、`yaml`、`toml` の shape の成分はスカラーを超えられます。enum、`java.time` の値、`BigDecimal`、
+`BigInteger`、`UUID`、`URI`、自身もそのような shape を
+宣言したレコードか `case` enum（最初の json shape、なければ最初の yaml か toml の shape で読む）、これらの `List[T]` と `Map[String, T]`、そして
 これらすべての `T?`（キーが欠けても `null` でもよい）です。成分に既定値があれば、キーが欠けたときに
 使います（`config` も同じです）。構造の内側の欠陥はパスを持ち
 （`actions[2].owner`）、`jsonSchema()` は `json` の shape が読む文書を JSON Schema として

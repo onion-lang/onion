@@ -147,6 +147,12 @@ public:
     return JLong::valueOf(v)
   }
 
+  /** `text` with every digit it has; only a negative zero, which BigDecimal lacks, is a Double. */
+  internal static def exact(text: String): Number {
+    val number = new BigDecimal(text)
+    return if number.signum() == 0 { JDouble::valueOf(text) } else { number }
+  }
+
   /** True when `text` is a plain decimal or scientific-notation number. */
   static def isStrictDecimal(text: String?): Boolean {
     return text != null && STRICT_DECIMAL.matcher(text as String).matches()

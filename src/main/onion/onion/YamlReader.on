@@ -372,7 +372,7 @@ private:
     val written = withoutComment(text)
     if written.trim().matches(BLOCK_HEADER) { return blockScalar(written.trim(), parent) }
     row += 1
-    if written.length() < text.length() { return scalar(written.trim(), start) }
+    if written.length() < text.length() { return value(written.trim(), start) }
     return plain(written.trim(), parent, start)
   }
 
@@ -424,7 +424,7 @@ private:
       row = scan
       if written.length() < line.length() { break }
     }
-    return if joined == null { scalar(first, start) } else { joined.toString() }
+    return if joined == null { value(first, start) } else { joined.toString() }
   }
 
   /** The text below a `|` (line breaks stay) or a `>` (lines are joined). */
@@ -536,7 +536,7 @@ private:
       return value
     }
     val at = row
-    return scalar(flowPlain(), at)
+    return value(flowPlain(), at)
   }
 
   /** An unquoted text in brackets, up to a `,`, a bracket, a `: ` or a comment. */
@@ -772,6 +772,10 @@ private:
     }
     return -1
   }
+
+  /** `scalar`, but with every digit of a decimal when a shape reads, for its BigDecimal components. */
+  def value(raw: String, line: Int): Object? =
+    if positions != null && Yaml::isFloatText(raw) { Scalars::exact(raw) } else { scalar(raw, line) }
 
   /** What an unquoted value stands for: null, a Boolean, a Long, a Double, or the text itself. */
   static def scalar(raw: String, line: Int): Object? {

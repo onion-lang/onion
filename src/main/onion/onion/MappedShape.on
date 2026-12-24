@@ -23,8 +23,10 @@ import {
  * Each component carries a tag naming what it reads:
  *
  * - a scalar kind: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`
- * - `Nested`: an object read by another document shape, supplied through the `nested` list
+ * - `Nested`: an object read by another document shape, or a date, an enum constant and the
+ *   like (`ValueShape`), supplied through the `nested` list
  * - `List[K]`: an array whose elements are all of kind `K` (a scalar kind or `Nested`)
+ * - `Map[K]`: an object with any keys, whose values are all of kind `K`
  * - any of the above followed by `?`: the key may be absent or `null`, and the component
  *   is then `null`
  *
@@ -196,7 +198,11 @@ public:
     for var i = 0; i < kinds.size(); i++ {
       val kind = kinds[i]
       val scalar = kind.scalar
-      var spelled = if scalar == null { named(nestedShape(i)) } else {
+      val single: ValueShape? = valueShape(i)
+      var spelled = if single != null {
+        val spelling = single.typescript()
+        if kind.list && spelling.contains("|") { "(" + spelling + ")" } else { spelling }
+      } else if scalar == null { named(nestedShape(i)) } else {
         schemaTypeOf(scalar) match {
           case "integer" | "number" => "number"
           case "boolean" => "boolean"
@@ -204,6 +210,7 @@ public:
         }
       }
       if kind.list { spelled = spelled + "[]" }
+      if kind.map { spelled = "{ [key: string]: " + spelled + " }" }
       out.add(names[i] + (if kind.nullable { "?: " + spelled + " | null" } else { ": " + spelled }))
     }
     return out
@@ -232,9 +239,11 @@ public:
     return Outcome::ok(build.call(parts))
   }
 
-  /** Whether every component has a place in a query string: no nested object. */
+  /** Whether every component has a place in a query string: no object. */
   internal def isFlat(): Boolean {
-    foreach kind in kinds { if kind.isNested() { return false } }
+    for var i = 0; i < kinds.size(); i++ {
+      if kinds[i].map || (kinds[i].isNested() && valueShape(i) == null) { return false }
+    }
     return codec.name() == "JSON"
   }
 
@@ -318,8 +327,9 @@ private:
       // is worse than an error (issue #352). A nullable component is the one place
       // absence is a value.
       if kind.nullable { return absent() }
-      return Outcome::bad(Defect::at(origin, path, kind.expected(), "absent"))
+      return Outcome::bad(Defect::at(origin, path, expectedAt(index, kind), "absent"))
     }
+    if kind.map { return readMap(index, kind, raw, place, origin, path) }
     if !kind.list { return readElement(index, kind, raw, place, origin, path) }
     if !(raw is List) { return Outcome::bad(Defect::at(origin, path, kind.expected(), found(raw))) }
     val items = raw as List[Object?]
@@ -330,7 +340,7 @@ private:
       val item = items[j]
       val itemOrigin = place.of(items, j)
       if item == null {
-        problems.add(Defect::at(itemOrigin, at, kind.elementExpected(), "null"))
+        problems.add(Defect::at(itemOrigin, at, elementExpectedAt(index, kind), "null"))
         continue
       }
       // Keep reading after a bad element: one bad element must not hide the others.
@@ -341,10 +351,47 @@ private:
     return Outcome::ok(values as Object)
   }
 
+  def readMap(index: Int, kind: Kind, raw: Object, place: Where, origin: Origin, path: String): Outcome[Object] {
+    if !(raw is Map) { return Outcome::bad(Defect::at(origin, path, kind.expected(), found(raw))) }
+    val values: Map[String, Object] = new LinkedHashMap[String, Object]()
+    val problems: List[Defect] = new ArrayList[Defect]()
+    foreach entry in (raw as Map[Object, Object?]).entrySet() {
+      val key = String::valueOf(entry.getKey())
+      val at = path + "." + key
+      val item: Object? = entry.getValue()
+      val itemOrigin = place.of(raw, entry.getKey())
+      if item == null {
+        problems.add(Defect::at(itemOrigin, at, elementExpectedAt(index, kind), "null"))
+        continue
+      }
+      val read = readElement(index, kind, item, place, itemOrigin, at)
+      if read.isOk() { values[key] = read.get() } else { problems.addAll(read.defects()) }
+    }
+    if !problems.isEmpty() { return Outcome::bad(problems) }
+    return Outcome::ok(values as Object)
+  }
+
+  /** The shape of component `index` when it is a single value, such as a date; or null. */
+  def valueShape(index: Int): ValueShape? {
+    if !kinds[index].isNested() { return null }
+    val inner: Object = nestedShape(index)
+    return if inner is ValueShape { inner as ValueShape } else { null }
+  }
+
+  def elementExpectedAt(index: Int, kind: Kind): String {
+    val single: ValueShape? = valueShape(index)
+    return if single == null { kind.elementExpected() } else { single.expected() }
+  }
+
+  def expectedAt(index: Int, kind: Kind): String =
+    if kind.list || kind.map { kind.expected() } else { elementExpectedAt(index, kind) }
+
   def readElement(index: Int, kind: Kind, raw: Object, place: Where, origin: Origin,
                   path: String): Outcome[Object] {
     val scalar = kind.scalar
     if scalar != null { return Scalars::coerce(scalar, raw, origin, path) }
+    val single: ValueShape? = valueShape(index)
+    if single != null { return single.readValue(raw, origin, path) }
     if !(raw is Map) { return Outcome::bad(Defect::at(origin, path, "object", found(raw))) }
     val inner = nestedShape(index)
     if inner is TreeShape { return (inner as TreeShape[Object]).readFields(raw, place, path) }
@@ -378,6 +425,13 @@ private:
 
   def writeComponent(index: Int, kind: Kind, v: Object?): Object? {
     if v == null { return null }
+    if kind.map {
+      val fields: Map[String, Object] = new LinkedHashMap[String, Object]()
+      foreach entry in (v as Map[Object, Object?]).entrySet() {
+        fields[String::valueOf(entry.getKey())] = writeElement(index, kind, entry.getValue()) as Object
+      }
+      return fields
+    }
     if !kind.list { return writeElement(index, kind, v) }
     val out: List[Object?] = new ArrayList[Object?]()
     foreach item in v as List[Object?] { out.add(writeElement(index, kind, item)) }
@@ -386,6 +440,8 @@ private:
 
   def writeElement(index: Int, kind: Kind, v: Object?): Object? {
     if v == null || !kind.isNested() { return v }
+    val single: ValueShape? = valueShape(index)
+    if single != null { return single.writeValue(v) }
     val inner = nestedShape(index)
     if inner is TreeShape { return (inner as TreeShape[Object]).toTree(v) }
     return Json::parseOrNull(inner.print(v))
@@ -400,9 +456,13 @@ private:
       schema = new LinkedHashMap[String, Object]()
       schema["type"] = "array"
       schema["items"] = element
+    } else if kind.map {
+      schema = new LinkedHashMap[String, Object]()
+      schema["type"] = "object"
+      schema["additionalProperties"] = element
     }
     if kind.nullable {
-      if kind.isNested() && !kind.list {
+      if kind.isNested() && !kind.list && !kind.map {
         // An object schema carries properties/required alongside its type; widening
         // the type to ["object", "null"] would leave them describing a null. anyOf
         // keeps the object schema whole.
@@ -431,6 +491,8 @@ private:
       schema["type"] = schemaTypeOf(scalar)
       return schema
     }
+    val single: ValueShape? = valueShape(index)
+    if single != null { return single.schema() }
     val inner = nestedShape(index)
     if inner is TreeShape { return (inner as TreeShape[Object]).schemaTree(visiting, defs) }
     if inner.hasJsonSchema() {
@@ -574,6 +636,7 @@ private:
 
     internal val scalar: String?              // scalar tag, or null for Nested
     internal val list: Boolean
+    internal val map: Boolean
     internal val nullable: Boolean
     internal val defaulted: Boolean           // whether an absent key falls back on a default
     internal val nested: (() -> Object)?      // for Nested, the (lazy) shape of the element
@@ -584,7 +647,9 @@ private:
       this.nullable = tag.endsWith("?")
       var t = if tag.endsWith("?") { tag.substring(0, tag.length() - 1) } else { tag }
       this.list = t.startsWith("List[") && t.endsWith("]")
+      this.map = t.startsWith("Map[") && t.endsWith("]")
       if t.startsWith("List[") && t.endsWith("]") { t = t.substring(5, t.length() - 1) }
+      if t.startsWith("Map[") && t.endsWith("]") { t = t.substring(4, t.length() - 1) }
       if t == "Nested" && nested == null {
         throw new IllegalArgumentException("component tag " + tag + " needs a nested shape")
       }
@@ -598,7 +663,7 @@ private:
     internal def elementExpected(): String = scalar ?: "object"
 
     /** What the whole component must be, for a defect's `expected`. */
-    internal def expected(): String = if list { "List[" + elementExpected() + "]" } else { elementExpected() }
+    internal def expected(): String = if list { "List[" + elementExpected() + "]" } else if map { "object" } else { elementExpected() }
   }
 
 public:

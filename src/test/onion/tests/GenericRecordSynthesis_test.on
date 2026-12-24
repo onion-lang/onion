@@ -77,7 +77,7 @@ public:
       assert(e62.contains("E0062") && !e62.contains("E0066"), "" + e62)
       val e60 = codes("record Bad[T](n: Int) from re\"(\\d+) (\\d+)\"\n")
       assert(e60.contains("E0060") && !e60.contains("E0066"), "" + e60)
-      val e61 = codes("""record Bad[T](xs: Map[String, String]) {
+      val e61 = codes("""record Bad[T](xs: Map[Int, String]) {
   shape doc = json
 }
 println(Bad::doc())

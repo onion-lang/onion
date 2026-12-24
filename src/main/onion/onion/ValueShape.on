@@ -1,0 +1,198 @@
+module onion
+
+import {
+  java.lang.reflect.InvocationTargetException
+  java.math.BigDecimal
+  java.math.BigInteger
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * How a document holds one value of a class that has no shape of its own: a date, an exact
+ * number, a UUID or a URI, or a constant of an enum. A number stays a number; everything
+ * else is text, in the form the class itself prints and parses.
+ *
+ * The compiler accepts the same classes (`ComponentTags`), so a new one goes in both places.
+ */
+internal final class ValueShape conforms Shape[Object] {
+  val kind: Class[?]
+
+  internal def this(kind: Class[?]) { this.kind = kind }
+
+  /**
+   * The shape a component of class `kind` is read by: the one its record or enum declares,
+   * or this kind for a class that needs none.
+   */
+  internal static def ofClass(kind: Class[?]): Object {
+    val declared = declaredShape(kind)
+    if declared != null { return declared }
+    if !kind.isEnum() && expectedOf(kind) == null {
+      throw new IllegalStateException(kind.getName() + " has no shape")
+    }
+    return new ValueShape(kind)
+  }
+
+  /** What `onion$$jsonShape()`, the method a declared shape adds, returns; null without one. */
+  static def declaredShape(kind: Class[?]): Object? {
+    val none: Class[?][] = new Class[?][0]
+    try {
+      val hidden = kind.getMethod("onion" + "$" + "$" + "jsonShape", none)
+      hidden.setAccessible(true)
+      return hidden.invoke(null, new Object[0])
+    } catch e: NoSuchMethodException {
+      return null
+    } catch e: InvocationTargetException {
+      throw e.getCause()
+    }
+  }
+
+  /** What the text or number must be, for a defect; null for a class this cannot read. */
+  static def expectedOf(kind: Class[?]): String? {
+    kind.getName() match {
+      case "java.time.LocalDate" => return "a date such as 2026-01-31"
+      case "java.time.LocalTime" => return "a time such as 09:30:00"
+      case "java.time.LocalDateTime" => return "a date and time such as 2026-01-31T09:30:00"
+      case "java.time.OffsetDateTime" => return "a date and time with an offset such as 2026-01-31T09:30:00+09:00"
+      case "java.time.Instant" => return "an instant such as 2026-01-31T09:30:00Z"
+      case "java.time.Duration" => return "a duration such as PT1H30M"
+      case "java.math.BigDecimal" => return "a decimal number"
+      case "java.math.BigInteger" => return "a whole number"
+      case "java.util.UUID" => return "a UUID"
+      case "java.net.URI" => return "a URI"
+      case _ => return null
+    }
+  }
+
+  /** The constants' names, in order; empty for a class that is not an enum. */
+  def constants(): List[String] {
+    val found = new ArrayList[String]()
+    if kind.isEnum() {
+      foreach constant in kind.getEnumConstants() as Object[] { found.add((constant as java.lang.Enum).name()) }
+    }
+    return found
+  }
+
+  def isNumber(): Boolean = kind === BigDecimal::class || kind === BigInteger::class
+
+  /** What a defect says was expected. */
+  internal def expected(): String {
+    if !kind.isEnum() { return expectedOf(kind) as String }
+    val quoted = new ArrayList[String]()
+    foreach name in constants() { quoted.add("\"" + name + "\"") }
+    return String::join(" or ", quoted)
+  }
+
+  /** Reads what a document holds for the value: text, a number, or a date a TOML document wrote as one. */
+  internal def readValue(raw: Object, origin: Origin, path: String): Outcome[Object] {
+    if kind.isInstance(raw) { return Outcome::ok(raw) }
+    try {
+      val value: Object? = if raw is Number { ofNumber(raw as Number) } else { ofText(textOf(raw)) }
+      if value != null { return Outcome::ok(value as Object) }
+    } catch e: java.time.DateTimeException {
+      // reported below, like any other value that does not fit
+    } catch e: IllegalArgumentException {
+    } catch e: ArithmeticException {
+    }
+    return Outcome::bad(Defect::at(origin, path, expected(), MappedShape::found(raw)))
+  }
+
+  /** The text of a raw value; an offset date and time from TOML also reads as an instant. */
+  static def textOf(raw: Object): String? {
+    if raw is java.time.OffsetDateTime { return (raw as java.time.OffsetDateTime).toInstant().toString() }
+    return if raw is String { raw as String } else { null }
+  }
+
+  def ofNumber(raw: Number): Object? {
+    if kind === BigDecimal::class {
+      if raw is JDouble { return BigDecimal::valueOf(raw.doubleValue()) }
+      return new BigDecimal(raw.toString())
+    }
+    if kind === BigInteger::class {
+      val exact = new BigDecimal(raw.toString())
+      // 1e999999999 is short to write and would fill the memory as an integer.
+      if exact.scale() < -10000 { return null }
+      return exact.toBigIntegerExact()
+    }
+    return null
+  }
+
+  def ofText(text: String?): Object? {
+    if text == null { return null }
+    if kind.isEnum() {
+      foreach constant in kind.getEnumConstants() as Object[] {
+        if (constant as java.lang.Enum).name() == text { return constant }
+      }
+      return null
+    }
+    kind.getName() match {
+      case "java.time.LocalDate" => return java.time.LocalDate::parse(text)
+      case "java.time.LocalTime" => return java.time.LocalTime::parse(text)
+      case "java.time.LocalDateTime" => return java.time.LocalDateTime::parse(text)
+      case "java.time.OffsetDateTime" => return java.time.OffsetDateTime::parse(text)
+      case "java.time.Instant" => return java.time.OffsetDateTime::parse(text).toInstant()
+      case "java.time.Duration" => return java.time.Duration::parse(text)
+      case "java.math.BigDecimal" => return if Scalars::isStrictDecimal(text) { new BigDecimal(text) } else { null }
+      case "java.math.BigInteger" => return if text.matches("[+-]?\\d+") { new BigInteger(text) } else { null }
+      case "java.net.URI" => return java.net.URI::create(text)
+      case _ =>
+        // UUID.fromString also takes "1-1-1-1-1".
+        return if text.length() == 36 { java.util.UUID::fromString(text) } else { null }
+    }
+  }
+
+  /** What a document holds for `value`. A date stays one, since TOML has them; the other formats write its text. */
+  internal def writeValue(value: Object): Object {
+    if kind.isEnum() { return (value as java.lang.Enum).name() }
+    if isNumber() { return value }
+    kind.getName() match {
+      case "java.time.LocalDate" | "java.time.LocalTime" | "java.time.LocalDateTime" | "java.time.OffsetDateTime" |
+           "java.time.Instant" => return value
+      case _ => return value.toString()
+    }
+  }
+
+  internal def schema(): Map[String, Object] {
+    val out: Map[String, Object] = new LinkedHashMap[String, Object]()
+    out["type"] = if kind === BigDecimal::class { "number" } else if kind === BigInteger::class { "integer" } else { "string" }
+    if kind.isEnum() { out["enum"] = constants() }
+    val format: String? = kind.getName() match {
+      case "java.time.LocalDate" => "date"
+      case "java.time.OffsetDateTime" | "java.time.Instant" => "date-time"
+      case "java.time.Duration" => "duration"
+      case "java.util.UUID" => "uuid"
+      case "java.net.URI" => "uri"
+      case _ => null
+    }
+    if format != null { out["format"] = format }
+    return out
+  }
+
+  /** The TypeScript type of the value as JSON carries it. */
+  internal def typescript(): String {
+    if isNumber() { return "number" }
+    if !kind.isEnum() { return "string" }
+    val quoted = new ArrayList[String]()
+    foreach name in constants() { quoted.add("\"" + name + "\"") }
+    return String::join(" | ", quoted)
+  }
+
+public:
+  def parse(text: String, origin: Origin): Outcome[Object] {
+    val raw = Json::parseOrNull(text)
+    if raw == null { return Outcome::bad(Defect::at(origin, "", expected(), "nothing")) }
+    return readValue(raw, origin, "")
+  }
+
+  def canPrint(): Boolean = true
+
+  def print(value: Object): String = Json::stringify(writeValue(value))
+
+  def describe(): String = kind.getSimpleName()
+
+  override def hasJsonSchema(): Boolean = true
+
+  override def jsonSchema(): String = Json::stringify(schema())
+}

@@ -305,9 +305,9 @@ protected:
     return AST::withInterfaceMethods(declared, methods)
   }
 
-  /** `{ -> Inner::onion$$jsonShape() }`, resolved by the runtime on first use. */
+  /** `{ -> Shapes::ofClass(Inner::class) }`, resolved by the runtime on first use. */
   static def nestedShapeThunk(loc: Location, recordDesc: AST.TypeDescriptor): AST.Expression =
-    returningLambda(loc, 0, noArgs(), staticCall(loc, new AST.TypeNode(loc, recordDesc, false), JsonShapeComponents::HiddenShapeMethod(), NO_EXPRS))
+    returningLambda(loc, 0, noArgs(), staticCall(loc, typeOf(loc, "onion.Shapes"), "ofClass", exprs1(new AST.ClassLiteral(loc, new AST.TypeNode(loc, recordDesc, false)))))
 
   /**
    * `static def onion$$jsonShape(): Shape[R] = R::<first json shape>()`: what a record

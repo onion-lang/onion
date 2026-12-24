@@ -59,6 +59,7 @@ public:
    * - `Nested`: an object read by the shape `nested[i]` supplies, a function called once,
    *   on first use, so a record may contain itself
    * - `List[K]`: an array of `K` (a scalar kind or `Nested`)
+   * - `Map[K]`: an object with any keys, its values of `K`
    * - a trailing `?`: the key may be absent or `null`
    * - a trailing `=`, after any `?`: the key may be absent. `build` then gets a value there
    *   for which `isMissing` is true, and puts the component's default in its place
@@ -115,6 +116,13 @@ public:
 
   /** Whether a value handed to `build` stands for a key that the document does not have. */
   static def isMissing(part: Object?): Boolean = part === MISSING
+
+  /**
+   * The shape a component of class `target` is read by: the first shape its record or enum
+   * declares, or a built-in one for an enum, a `java.time` value, a `BigDecimal`, a
+   * `BigInteger`, a `UUID` or a `URI`. The code a `shape` clause generates calls this.
+   */
+  static def ofClass(target: Class[?]): Object = ValueShape::ofClass(target)
 
   internal static val MISSING: Object = new Object()
 

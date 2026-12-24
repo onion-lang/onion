@@ -45,7 +45,7 @@ public:
     // shape clauses
     test("a json shape over an unsupported component (the dogfood report) is one E0061") {
       assertOnly(
-        """record Summary(title: String, xs: Map[String, String]) {
+        """record Summary(title: String, xs: Map[Int, String]) {
   shape doc = json
 }
 val s = Summary::doc().parse("{}").get()
@@ -94,7 +94,7 @@ println(P::toJson(p!!))
     // what is not suppressed
     test("a call to a name the record never declares is still E0005") {
       val errs = errors(
-        """record Summary(title: String, xs: Map[String, String]) {
+        """record Summary(title: String, xs: Map[Int, String]) {
   shape doc = json
 }
 println(Summary::dco())

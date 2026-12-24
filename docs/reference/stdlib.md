@@ -639,13 +639,15 @@ characters. A quoted value with no closing `"`, or a bare `"` inside, is a `Defe
 
 ### Structured JSON and JSON Schema
 
-A json shape's components may also be `List[S]` of a scalar, a nested record that
-declares a json shape, `List[R]` of such records, and `T?` of any of these (the key may be
+A json shape's components may also be an enum, a `java.time` value, `BigDecimal`, `BigInteger`,
+`UUID`, `URI`, a nested record that
+declares a json shape, `List[T]` and `Map[String, T]` of these, and `T?` of any of these (the key may be
 absent or `null`); a defect inside a structure carries its path (`actions[2].owner`).
 `Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags
-take `List[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see
+take `List[K]`, `Map[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see
 `Shapes::isMissing(part)`), and `nested` holds a `Function0` returning
-the nested shape for each `Nested` component (`null` for the others).
+the nested shape for each `Nested` component (`null` for the others). `Shapes::ofClass(type)`
+is that shape for a class: the one it declares, or a built-in one for an enum, a date and the like.
 
 `hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema —
 true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object`

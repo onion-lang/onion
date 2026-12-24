@@ -20,7 +20,7 @@ public:
   def this {
     test("names the shape clause for a json shape, and does not mention `from`") {
       val msg = e0061("""import { java.util.Map }
-record Summary(title: String, actions: Map[String, String]) {
+record Summary(title: String, actions: Map[Int, String]) {
   shape doc = json
 }
 println("x")

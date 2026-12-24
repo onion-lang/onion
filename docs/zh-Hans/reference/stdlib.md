@@ -293,7 +293,7 @@ val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
 
-<!-- en: 4512678e15 -->
+<!-- en: afc061556d -->
 ## 数值的方法 {: #number-methods }
 
 `Int`、`Long` 和 `Double` 把常用的算术运算提供为方法，因此可以写成方法链。
@@ -303,7 +303,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
+12.gcd(18)              // 6, the greatest common divisor
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -1009,7 +1010,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - 在 `filter`、`exists` 和 `forAll` 中，返回 `null` 的谓词算作 `false`。
 - 也可以使用尾随 lambda：`r.map { x -> x * 2 }`、`r.foldl(0) { acc, x -> acc + x }`。
 
-<!-- en: d2d8b7837e -->
+<!-- en: e0a58e0db6 -->
 ### 分组、排序及其他
 
 它们的作用与 `List` 的同名方法相同。接收者保持不变。
@@ -1064,6 +1065,13 @@ r.reversed()                                        // the same; works on Java 1
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]; as map, several at a time
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]; a new list starts where it is false
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]; each way to choose 2, 10 in all
+r.permutations()                                    // each order of the elements; n! lists, so for a few elements only
+r.maxOf(x -> x * 2)                                 // 10; the value, where maxBy gives the element
+r.minOf(x -> x * 2)                                 // 2; null when there are no elements, as for maxOf
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1087,7 +1095,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true; false when an element is greater than the next
 r.average()             // 3.0
+```
+
+可能为 null 的元素，以及表格的行：
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]; rows of different lengths throw
 ```
 
 <!-- en: 649832d2be -->
@@ -1292,7 +1309,7 @@ f.isFailure()    // true if completed with error
 
 这些方法是**非阻塞的**，报告的是 future *当前*的状态。因此，仍在运行的 future 的 `isSuccess()` 和 `isFailure()` 都是 `false`。要等待结果，请使用 `await()`/`getOrElse()`（或 `onSuccess`/`onFailure`/`recover`），不要轮询 `isFailure()`。
 
-<!-- en: 26d48025a3 -->
+<!-- en: 0c0dba28b0 -->
 ### 组合多个 Future
 
 ```onion
@@ -1310,7 +1327,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // same, but takes a List[Future[T]] built at runtime
 
 // First to complete
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // or a List[Future[T]]
 ```
 
 <!-- en: 1458b55daf -->
@@ -1408,7 +1425,7 @@ val cards: List[String] = ["A", "B", "C", "D"]
 val shuffled: List[String] = Rand::shuffle(cards)
 ```
 
-<!-- en: f6c4bafab7 -->
+<!-- en: 9f6d727c0c -->
 ### Rand::sample
 
 从列表中不放回地随机选出 `n` 个不同的元素：
@@ -1416,6 +1433,13 @@ val shuffled: List[String] = Rand::shuffle(cards)
 ```onion
 val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 3 distinct cards
+```
+
+`choice`、`shuffle` 和 `sample` 的最后一个参数可以是 `java.util.Random`。种子相同时，每次运行都会作出同样的选择：
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
 ```
 
 <!-- en: 125e1f55e5 -->
@@ -1594,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 消息或字段中的换行会写成 `\n`，因此来自外部的文本无法伪造日志行。
 - 在 JSON 中，日志行自己的键是 `time`、`level`、`message` 和 `error`。与它们同名的字段写成 `field.<name>`。
 
-<!-- en: 04d79d2d42 -->
+<!-- en: e74634bc59 -->
 ## Strings 模块
 
 字符串工具（`onion.Strings`，自动导入）：
@@ -1648,7 +1672,7 @@ Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the fir
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
-字符有自己的检查方法：`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、`c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()`，以及 `c.digit()`：它把 `'7'` 的值作为 `Int` 返回（不是数字时为 -1）。
+字符有自己的检查方法：`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、`c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()`，以及 `c.digit()`：它把 `'7'` 的值作为 `Int` 返回（不是数字时为 -1）。`'a'.code()` 是 97。
 
 整形与拆分：
 
@@ -2167,7 +2191,7 @@ val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
 
-<!-- en: 0b59d9f643 -->
+<!-- en: 73c797b55d -->
 ## Hash 模块
 
 加密哈希与校验和（`onion.Hash`）。每个函数对字符串的 UTF-8 字节求哈希，返回小写的十六进制摘要。
@@ -2176,12 +2200,14 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of pars
 Hash::sha256("password")   // 64-char hex
 Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
+Hash::crc32("123456789")   // "cbf43926", the checksum in a ZIP; it finds accidents, not forgeries
 ```
 
 要对字节原样求哈希（例如文件的内容），请使用 `...Bytes` 版本。即使文件不是 UTF-8 文本，摘要也与 `sha256sum` 一致：
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8 hex digits
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -2210,7 +2236,7 @@ def isFromPartner(body: String, signature: String, key: String): Boolean =
 
 `Hash::sha256(text)` 和其他摘要函数把 `null` 文本当作空文本。
 
-<!-- en: 9a4294e10d -->
+<!-- en: f990c6bc26 -->
 ## Codec 模块
 
 文本的编码与解码（`onion.Codec`）：Base64、十六进制和 URL（百分号）形式。
@@ -2222,6 +2248,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"; for what a user wrote, shown in a page
 Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
 
@@ -2294,7 +2321,7 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - 不是密钥的文本会抛出 `IllegalArgumentException`。
 - 对于用户登录的密码，请使用 `Hash::password`。它无法还原。
 
-<!-- en: 6dd386f006 -->
+<!-- en: 9c08332662 -->
 ## Stats 模块
 
 对数值列表的汇总（`onion.Stats`）。`sum` 按元素类型精确计算；其他汇总接受 `List[Int]`、`List[Long]` 或 `List[Double]`，以双精度计算。
@@ -2305,6 +2332,9 @@ xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5, which 95 % of the numbers do not exceed; 50.0 is the median
+Stats::mode(["a", "b", "b"])         // "b", the most frequent value; null for an empty list
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0; -1.0 when one falls as the other grows
 ```
 
 `sum` 适用于 `Int`、`Long`、`Double`、`Float`、`BigInteger` 和 `BigDecimal` 的列表（通过 `onion.typeclass.Numeric`）。`Int` 和 `Long` 溢出时抛出 `ArithmeticException`，`BigDecimal` 是精确的，`null` 元素会被跳过。其他元素类型（`Short`、`Number`）的列表是 E0119，请写 `xs.sumBy { x -> x.doubleValue() }`。要以 `Double` 得到 `Int` 列表的总和，请写 `(xs.sum() as Double)`。
@@ -2317,7 +2347,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 486932eeff -->
+<!-- en: d9c0043c4c -->
 ## Format 模块
 
 与区域设置无关、便于阅读的格式化（`onion.Format`）：千位分隔、小数、大小和时长。整数的千位分隔请使用 `Format::integer`；`Format::number` 对 `Double` 分隔千位，并舍入到固定的小数位数。
@@ -2326,7 +2356,7 @@ Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 Format::integer(1234567)          // "1,234,567"  (thousands separator / digit grouping)
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"; percent(0.756) is "76%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -3192,7 +3222,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 `route` 是路由的模式，例如 `/todos/:id`，因此序列数不会超过路由数。文件为 `(file)`，`spa` 的页面为 `(app)`，`handleAll` 为 `(other)`，其余为 `(none)`。
 
-<!-- en: 3f8d9e45c5 -->
+<!-- en: f7dd44497a -->
 ### 限制
 
 | 限制 | 超过时 |
@@ -3213,7 +3243,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 - **在 Java 24 或更高版本上，同时有数千个连接的代价也很小：** 它们使用虚拟线程。
   - 短的处理函数也在虚拟线程上运行。至少有一个处理器始终不运行处理函数，因此长时间的计算不会耽误任何人。
   - 当其他地方（例如 `Future::async`）的计算占用了所有处理器时，服务器会在大约半秒内增加线程。
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` 将其关闭。在 Java 21 到 23 上，`=true` 将其开启，对数百个繁忙的连接有帮助；不过这时 `Future::async` 中的计算可能会耽误服务器。
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` 将其关闭。在 Java 21 到 23 上，`=true` 将其开启，但这时 `Future::async` 中的计算可能会耽误服务器。
 - 客户端按一个 IPv4 地址或一个 IPv6 /64 网络计算。一个办公室或手机网络可能共用一个地址，因此请留些余量。
 - 调用 `server.behindProxy(true)` 之后，不再按客户端统计连接数，`limitRequests` 则依据 `X-Forwarded-For`。
 - 除非你自己设置，否则连接数限制不适用于本机。
@@ -3379,6 +3409,19 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 线程，以及线程之间安全地分担工作所需的部件（`onion.Concurrent`）。
 
 线程池有固定数量的普通线程，用来限制同时运行的数量。如果有很多主要在等待的任务，请使用 [`Future::async`](#future-module)。
+
+<!-- en: 711b488ebb -->
+### 同时处理多个元素
+
+`parallelMap` 就是 `map`，只是同时处理多个元素：
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // one for each processor
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // at most 16; good for work that waits
+```
+
+- 结果按列表的顺序排列。
+- 函数抛出异常时，不再开始处理新的元素，该异常会传给调用者。
 
 <!-- en: defc5db665 -->
 ### Pool
@@ -3857,7 +3900,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: d8d1db003a -->
+<!-- en: 6792e0f9c3 -->
 ### 由列表构造
 
 ```onion
@@ -3867,6 +3910,7 @@ xs.addFirst(item)                       // these four change xs itself
 xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
+xs.getOrNull(9)                         // null outside the list, where xs[9] throws
 ```
 
 键按首次出现的顺序排列。两者也都能用于数组。

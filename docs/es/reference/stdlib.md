@@ -293,7 +293,7 @@ val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
 
-<!-- en: 4512678e15 -->
+<!-- en: afc061556d -->
 ## Métodos de los números {: #number-methods }
 
 `Int`, `Long` y `Double` ofrecen la aritmética habitual como métodos, así que se puede encadenar.
@@ -303,7 +303,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
+12.gcd(18)              // 6, the greatest common divisor
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -1009,7 +1010,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Un predicado que devuelve `null` cuenta como `false` en `filter`, `exists` y `forAll`.
 - También sirve una lambda final: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: d2d8b7837e -->
+<!-- en: e0a58e0db6 -->
 ### Agrupar, ordenar y lo demás
 
 Hacen lo mismo que el método de `List` del mismo nombre. El receptor no cambia.
@@ -1064,6 +1065,13 @@ r.reversed()                                        // the same; works on Java 1
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]; as map, several at a time
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]; a new list starts where it is false
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]; each way to choose 2, 10 in all
+r.permutations()                                    // each order of the elements; n! lists, so for a few elements only
+r.maxOf(x -> x * 2)                                 // 10; the value, where maxBy gives the element
+r.minOf(x -> x * 2)                                 // 2; null when there are no elements, as for maxOf
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1087,7 +1095,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true; false when an element is greater than the next
 r.average()             // 3.0
+```
+
+Elementos que pueden ser null y filas de una tabla:
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]; rows of different lengths throw
 ```
 
 <!-- en: 649832d2be -->
@@ -1292,7 +1309,7 @@ f.isFailure()    // true if completed with error
 
 Son **no bloqueantes**: informan del estado *actual* del future, así que uno que sigue en marcha da `false` tanto en `isSuccess()` como en `isFailure()`. Para esperar el resultado, usa `await()`/`getOrElse()` (o `onSuccess`/`onFailure`/`recover`) en vez de consultar `isFailure()` una y otra vez.
 
-<!-- en: 26d48025a3 -->
+<!-- en: 0c0dba28b0 -->
 ### Combinar Futures
 
 ```onion
@@ -1310,7 +1327,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // same, but takes a List[Future[T]] built at runtime
 
 // First to complete
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // or a List[Future[T]]
 ```
 
 <!-- en: 1458b55daf -->
@@ -1408,7 +1425,7 @@ val cards: List[String] = ["A", "B", "C", "D"]
 val shuffled: List[String] = Rand::shuffle(cards)
 ```
 
-<!-- en: f6c4bafab7 -->
+<!-- en: 9f6d727c0c -->
 ### Rand::sample
 
 Elige `n` elementos distintos al azar de una lista, sin reemplazo:
@@ -1416,6 +1433,13 @@ Elige `n` elementos distintos al azar de una lista, sin reemplazo:
 ```onion
 val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 3 distinct cards
+```
+
+`choice`, `shuffle` y `sample` aceptan un `java.util.Random` como último argumento. Con la misma semilla, eligen lo mismo en cada ejecución:
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
 ```
 
 <!-- en: 125e1f55e5 -->
@@ -1594,7 +1618,7 @@ El entorno decide qué se muestra, así que el programa no cambia:
 - Un salto de línea en un mensaje o un campo se escribe `\n`, así que un texto externo no puede falsificar una línea.
 - En JSON, las claves propias de la línea son `time`, `level`, `message` y `error`. Un campo con uno de esos nombres se escribe `field.<name>`.
 
-<!-- en: 04d79d2d42 -->
+<!-- en: e74634bc59 -->
 ## Módulo Strings
 
 Utilidades para cadenas (`onion.Strings`, importado automáticamente):
@@ -1648,7 +1672,7 @@ Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the fir
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
-Los caracteres tienen sus propias comprobaciones: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()` y `c.digit()`, que da el valor de `'7'` como `Int` (-1 si no es un dígito).
+Los caracteres tienen sus propias comprobaciones: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()` y `c.digit()`, que da el valor de `'7'` como `Int` (-1 si no es un dígito). `'a'.code()` es 97.
 
 Dar forma y descomponer:
 
@@ -2167,7 +2191,7 @@ val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
 
-<!-- en: 0b59d9f643 -->
+<!-- en: 73c797b55d -->
 ## Módulo Hash
 
 Resúmenes criptográficos y sumas de verificación (`onion.Hash`). Cada función procesa los bytes UTF-8 de una cadena y devuelve un resumen hexadecimal en minúsculas.
@@ -2176,12 +2200,14 @@ Resúmenes criptográficos y sumas de verificación (`onion.Hash`). Cada funció
 Hash::sha256("password")   // 64-char hex
 Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
+Hash::crc32("123456789")   // "cbf43926", the checksum in a ZIP; it finds accidents, not forgeries
 ```
 
 Para procesar bytes tal cual, como los de un archivo, usa las variantes `...Bytes`. Su resumen coincide con el de `sha256sum`, incluso si el archivo no es texto UTF-8:
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8 hex digits
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -2210,7 +2236,7 @@ Cada resumen es también un método de extensión integrado de `String`, así qu
 
 `Hash::sha256(text)` y los demás resúmenes tratan un texto `null` como vacío.
 
-<!-- en: 9a4294e10d -->
+<!-- en: f990c6bc26 -->
 ## Módulo Codec
 
 Codificación y decodificación de texto (`onion.Codec`): Base64, hexadecimal y la forma de URL (con porcentajes).
@@ -2222,6 +2248,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"; for what a user wrote, shown in a page
 Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
 
@@ -2294,7 +2321,7 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - Un texto que no es una clave lanza `IllegalArgumentException`.
 - Para la contraseña con la que alguien inicia sesión, usa `Hash::password`. No se puede revertir.
 
-<!-- en: 6dd386f006 -->
+<!-- en: 9c08332662 -->
 ## Módulo Stats
 
 Cálculos sobre una lista de números (`onion.Stats`). `sum` es exacta para el tipo de los elementos; los demás cálculos aceptan `List[Int]`, `List[Long]` o `List[Double]` y trabajan en doble precisión.
@@ -2305,6 +2332,9 @@ xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5, which 95 % of the numbers do not exceed; 50.0 is the median
+Stats::mode(["a", "b", "b"])         // "b", the most frequent value; null for an empty list
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0; -1.0 when one falls as the other grows
 ```
 
 `sum` funciona con listas de `Int`, `Long`, `Double`, `Float`, `BigInteger` y `BigDecimal` (mediante `onion.typeclass.Numeric`). `Int` y `Long` lanzan `ArithmeticException` si hay desbordamiento, `BigDecimal` es exacto y un elemento `null` se salta. Una lista con otro tipo de elemento (`Short`, `Number`) es E0119; escribe `xs.sumBy { x -> x.doubleValue() }`. Para el total de una lista de `Int` como `Double`, escribe `(xs.sum() as Double)`.
@@ -2317,7 +2347,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 486932eeff -->
+<!-- en: d9c0043c4c -->
 ## Módulo Format
 
 Formato legible e independiente de la configuración regional (`onion.Format`): separadores de miles, decimales, tamaños y duraciones. Para separar los miles de un número entero, usa `Format::integer`; `Format::number` separa los de un `Double` y lo redondea a un número fijo de decimales.
@@ -2326,7 +2356,7 @@ Formato legible e independiente de la configuración regional (`onion.Format`): 
 Format::integer(1234567)          // "1,234,567"  (thousands separator / digit grouping)
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"; percent(0.756) is "76%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -3192,7 +3222,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 `route` es el patrón de la ruta, como `/todos/:id`, así que nunca hay más series que rutas. Los archivos son `(file)`, las páginas de `spa` `(app)`, `handleAll` `(other)`, y todo lo demás `(none)`.
 
-<!-- en: 3f8d9e45c5 -->
+<!-- en: f7dd44497a -->
 ### Límites
 
 | Límite | Qué pasa al superarlo |
@@ -3213,7 +3243,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 - **Con Java 24 o posterior, miles de conexiones a la vez cuestan poco:** usan hilos virtuales.
   - Los manejadores cortos también se ejecutan en ellos. Siempre queda al menos un procesador libre de manejadores, así que un cálculo largo no frena a nadie.
   - Cuando los cálculos de otra parte, como los de `Future::async`, ocupan todos los procesadores, el servidor añade hilos en cosa de medio segundo.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` los desactiva. Con Java 21 a 23, `=true` los activa, lo que ayuda con cientos de conexiones ocupadas; en ese caso los cálculos de `Future::async` pueden frenar el servidor.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` los desactiva. Con Java 21 a 23, `=true` los activa, pero entonces los cálculos de `Future::async` pueden frenar el servidor.
 - Un cliente es una dirección IPv4 o una red IPv6 /64. Una oficina o una red móvil pueden compartir una dirección, así que deja algo de margen.
 - Tras `server.behindProxy(true)`, las conexiones no se cuentan por cliente, y `limitRequests` se guía por `X-Forwarded-For`.
 - El límite de conexiones no afecta a esta misma máquina, salvo que lo fijes tú.
@@ -3379,6 +3409,19 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 Hilos, y lo que necesitan para compartir trabajo con seguridad (`onion.Concurrent`).
 
 Un pool tiene un número fijo de hilos normales: úsalo para limitar cuánto se ejecuta a la vez. Para muchas tareas que sobre todo esperan, usa [`Future::async`](#future-module).
+
+<!-- en: 711b488ebb -->
+### Varios elementos a la vez
+
+`parallelMap` es `map` con varios elementos en proceso al mismo tiempo:
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // one for each processor
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // at most 16; good for work that waits
+```
+
+- Los resultados siguen el orden de la lista.
+- Cuando la función lanza una excepción, no se empieza ningún elemento más y esa excepción llega a quien hizo la llamada.
 
 <!-- en: defc5db665 -->
 ### Pool
@@ -3857,7 +3900,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: d8d1db003a -->
+<!-- en: 6792e0f9c3 -->
 ### Construir a partir de listas
 
 ```onion
@@ -3867,6 +3910,7 @@ xs.addFirst(item)                       // these four change xs itself
 xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
+xs.getOrNull(9)                         // null outside the list, where xs[9] throws
 ```
 
 Las claves aparecen en el orden en que se ven por primera vez. Los dos métodos sirven también para un array.

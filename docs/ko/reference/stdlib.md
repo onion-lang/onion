@@ -293,7 +293,7 @@ val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
 
-<!-- en: 4512678e15 -->
+<!-- en: afc061556d -->
 ## 숫자 메서드 {: #number-methods }
 
 `Int`, `Long`, `Double`는 자주 쓰는 산술 연산을 메서드로 제공하므로 체인으로 쓸 수 있습니다.
@@ -303,7 +303,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
+12.gcd(18)              // 6, the greatest common divisor
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -1009,7 +1010,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `filter`, `exists`, `forAll`에서 `null`을 반환하는 조건 함수는 `false`로 칩니다.
 - 후행 람다도 쓸 수 있습니다: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: d2d8b7837e -->
+<!-- en: e0a58e0db6 -->
 ### 묶기, 정렬, 그 밖의 메서드
 
 이름이 같은 `List` 메서드와 같은 일을 합니다. 수신 객체는 그대로입니다.
@@ -1064,6 +1065,13 @@ r.reversed()                                        // the same; works on Java 1
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]; as map, several at a time
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]; a new list starts where it is false
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]; each way to choose 2, 10 in all
+r.permutations()                                    // each order of the elements; n! lists, so for a few elements only
+r.maxOf(x -> x * 2)                                 // 10; the value, where maxBy gives the element
+r.minOf(x -> x * 2)                                 // 2; null when there are no elements, as for maxOf
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1087,7 +1095,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true; false when an element is greater than the next
 r.average()             // 3.0
+```
+
+null일 수 있는 요소와 표의 행:
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]; rows of different lengths throw
 ```
 
 <!-- en: 649832d2be -->
@@ -1292,7 +1309,7 @@ f.isFailure()    // true if completed with error
 
 이 메서드들은 **블로킹하지 않으며** future의 *현재* 상태를 알려 줍니다. 그래서 아직 실행 중인 future는 `isSuccess()`와 `isFailure()`가 모두 `false`입니다. 결과를 기다리려면 `isFailure()`를 반복해서 확인하지 말고 `await()`/`getOrElse()`(또는 `onSuccess`/`onFailure`/`recover`)를 쓰세요.
 
-<!-- en: 26d48025a3 -->
+<!-- en: 0c0dba28b0 -->
 ### Future 결합하기
 
 ```onion
@@ -1310,7 +1327,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // same, but takes a List[Future[T]] built at runtime
 
 // First to complete
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // or a List[Future[T]]
 ```
 
 <!-- en: 1458b55daf -->
@@ -1408,7 +1425,7 @@ val cards: List[String] = ["A", "B", "C", "D"]
 val shuffled: List[String] = Rand::shuffle(cards)
 ```
 
-<!-- en: f6c4bafab7 -->
+<!-- en: 9f6d727c0c -->
 ### Rand::sample
 
 리스트에서 서로 다른 요소 `n`개를 중복 없이 무작위로 고릅니다.
@@ -1416,6 +1433,13 @@ val shuffled: List[String] = Rand::shuffle(cards)
 ```onion
 val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 3 distinct cards
+```
+
+`choice`, `shuffle`, `sample`은 마지막 인수로 `java.util.Random`을 받습니다. 시드가 같으면 실행할 때마다 똑같이 고릅니다.
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
 ```
 
 <!-- en: 125e1f55e5 -->
@@ -1594,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: 04d79d2d42 -->
+<!-- en: e74634bc59 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
@@ -1648,7 +1672,7 @@ Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the fir
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
-문자에는 자체 검사 메서드가 있습니다. `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, 그리고 `'7'`의 값을 `Int`로 돌려주는 `c.digit()`입니다(숫자가 아니면 -1).
+문자에는 자체 검사 메서드가 있습니다. `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, 그리고 `'7'`의 값을 `Int`로 돌려주는 `c.digit()`입니다(숫자가 아니면 -1). `'a'.code()`는 97입니다.
 
 모양 다듬기와 분해입니다.
 
@@ -2167,7 +2191,7 @@ val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
 
-<!-- en: 0b59d9f643 -->
+<!-- en: 73c797b55d -->
 ## Hash 모듈
 
 암호학적 해시와 체크섬입니다(`onion.Hash`). 각 함수는 문자열의 UTF-8 바이트를 해시하고 소문자 16진수 다이제스트를 반환합니다.
@@ -2176,12 +2200,14 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of pars
 Hash::sha256("password")   // 64-char hex
 Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
+Hash::crc32("123456789")   // "cbf43926", the checksum in a ZIP; it finds accidents, not forgeries
 ```
 
 파일 내용 같은 바이트를 그대로 해시하려면 `...Bytes` 함수를 쓰세요. UTF-8 텍스트가 아닌 파일이라도 다이제스트가 `sha256sum`과 같습니다.
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8 hex digits
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -2210,7 +2236,7 @@ def isFromPartner(body: String, signature: String, key: String): Boolean =
 
 `Hash::sha256(text)`와 다른 다이제스트 함수는 `null` 텍스트를 빈 텍스트로 다룹니다.
 
-<!-- en: 9a4294e10d -->
+<!-- en: f990c6bc26 -->
 ## Codec 모듈
 
 텍스트 인코딩과 디코딩입니다(`onion.Codec`). Base64, 16진수, URL(퍼센트) 형태를 지원합니다.
@@ -2222,6 +2248,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"; for what a user wrote, shown in a page
 Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
 
@@ -2294,7 +2321,7 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - 키가 아닌 텍스트는 `IllegalArgumentException`을 던집니다.
 - 로그인용 비밀번호에는 `Hash::password`를 쓰세요. 이것은 되돌릴 수 없습니다.
 
-<!-- en: 6dd386f006 -->
+<!-- en: 9c08332662 -->
 ## Stats 모듈
 
 숫자 리스트의 집계입니다(`onion.Stats`). `sum`은 요소 타입에 맞게 정확히 계산합니다. 다른 집계는 `List[Int]`, `List[Long]`, `List[Double]`을 받아 배정밀도로 계산합니다.
@@ -2305,6 +2332,9 @@ xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5, which 95 % of the numbers do not exceed; 50.0 is the median
+Stats::mode(["a", "b", "b"])         // "b", the most frequent value; null for an empty list
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0; -1.0 when one falls as the other grows
 ```
 
 `sum`은 `Int`, `Long`, `Double`, `Float`, `BigInteger`, `BigDecimal`의 리스트에 쓸 수 있습니다(`onion.typeclass.Numeric`을 통해). `Int`와 `Long`은 오버플로 시 `ArithmeticException`을 던지고, `BigDecimal`은 정확하며, `null` 요소는 건너뜁니다. 다른 요소 타입(`Short`, `Number`)의 리스트는 E0119이므로 `xs.sumBy { x -> x.doubleValue() }`라고 쓰세요. `Int` 리스트의 합계를 `Double`로 받으려면 `(xs.sum() as Double)`이라고 씁니다.
@@ -2317,7 +2347,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 486932eeff -->
+<!-- en: d9c0043c4c -->
 ## Format 모듈
 
 로캘과 관계없이 읽기 좋은 서식입니다(`onion.Format`). 자릿수 구분, 소수, 크기, 시간 길이를 다룹니다. 정수의 천 단위 구분에는 `Format::integer`를 쓰세요. `Format::number`는 `Double`을 자릿수로 구분하고 정해진 소수 자리로 반올림합니다.
@@ -2326,7 +2356,7 @@ Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 Format::integer(1234567)          // "1,234,567"  (thousands separator / digit grouping)
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"; percent(0.756) is "76%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -3192,7 +3222,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 `route`는 `/todos/:id` 같은 라우트의 패턴이므로, 시계열이 라우트보다 많아지지 않습니다. 파일은 `(file)`, `spa`의 페이지는 `(app)`, `handleAll`은 `(other)`, 나머지는 모두 `(none)`입니다.
 
-<!-- en: 3f8d9e45c5 -->
+<!-- en: f7dd44497a -->
 ### 제한
 
 | 제한 | 넘으면 일어나는 일 |
@@ -3213,7 +3243,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 - **Java 24 이상에서는 수천 개의 동시 연결도 비용이 적습니다.** 가상 스레드를 쓰기 때문입니다.
   - 짧은 핸들러도 가상 스레드에서 실행됩니다. 적어도 프로세서 하나는 항상 핸들러가 쓰지 않으므로, 긴 계산이 누구도 막지 않습니다.
   - `Future::async` 같은 다른 곳의 계산이 모든 프로세서를 차지하면, 서버가 약 0.5초 안에 스레드를 추가합니다.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false`는 이를 끕니다. Java 21~23에서는 `=true`로 켤 수 있고, 바쁜 연결이 수백 개일 때 도움이 됩니다. 그때는 `Future::async`의 계산이 서버를 막을 수 있습니다.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false`는 이를 끕니다. Java 21~23에서는 `=true`로 켤 수 있지만, 그때는 `Future::async`의 계산이 서버를 막을 수 있습니다.
 - 클라이언트는 IPv4 주소 하나 또는 IPv6 /64 네트워크 하나입니다. 사무실이나 휴대전화 네트워크는 주소 하나를 함께 쓸 수 있으니 여유를 두세요.
 - `server.behindProxy(true)` 뒤에는 연결을 클라이언트별로 세지 않고, `limitRequests`는 `X-Forwarded-For`를 따릅니다.
 - 연결 수 제한은 직접 정하지 않는 한 이 컴퓨터 자신에는 적용되지 않습니다.
@@ -3379,6 +3409,19 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 스레드와, 스레드끼리 작업을 안전하게 나누는 데 필요한 도구입니다(`onion.Concurrent`).
 
 풀에는 정해진 수의 일반 스레드가 있습니다. 동시에 실행되는 양을 제한할 때 쓰세요. 주로 기다리는 작업이 많으면 [`Future::async`](#future-module)를 쓰세요.
+
+<!-- en: 711b488ebb -->
+### 여러 요소를 동시에
+
+`parallelMap`은 여러 요소를 동시에 처리하는 `map`입니다.
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // one for each processor
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // at most 16; good for work that waits
+```
+
+- 결과는 리스트의 순서를 따릅니다.
+- 함수가 예외를 던지면 더 이상 새 요소를 시작하지 않으며, 그 예외가 호출한 쪽에 전달됩니다.
 
 <!-- en: defc5db665 -->
 ### Pool
@@ -3857,7 +3900,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: d8d1db003a -->
+<!-- en: 6792e0f9c3 -->
 ### 리스트로 만들기
 
 ```onion
@@ -3867,6 +3910,7 @@ xs.addFirst(item)                       // these four change xs itself
 xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
+xs.getOrNull(9)                         // null outside the list, where xs[9] throws
 ```
 
 키는 처음 나온 순서대로 놓입니다. 둘 다 배열에도 쓸 수 있습니다.

@@ -64,9 +64,20 @@ public:
       assert(same.contains("2"), same)
     }
 
-    test("a null, a number of another type and an unrelated type stay E0001") {
-      assert(code("val n: List[String?] = [null]\nprintln([\"a\"] + n)").contains("E0001"))
-      assert(code("println([1L] + [2])").contains("E0001"))
+    test("a literal's numbers take the type of the list before them") {
+      val out = output("val xs = [1L] + [2]\nval last: Long = xs[1]\nprintln(last)")
+      assert(out.contains("2"), out)
+    }
+
+    test("a literal beside a list that may hold null does so too") {
+      val n = "val n: List[String?] = [null]\n"
+      val out = output(n + "val xs: List[String?] = [\"a\"] + n\nprintln(xs.size)")
+      assert(out.contains("2"), out)
+      assert(code(n + "val xs: List[String] = [\"a\"] + n").contains("E0000"))
+    }
+
+    test("a null and an unrelated type stay E0001") {
+      assert(code("val n: List[String?] = [null]\nval a: List[String] = [\"a\"]\nprintln(a + n)").contains("E0001"))
       assert(code("def add[T](a: List[T]): List[T] = a + [1]").contains("E0001"))
     }
   }

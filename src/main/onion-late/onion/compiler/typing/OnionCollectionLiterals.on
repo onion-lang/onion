@@ -227,6 +227,41 @@ public:
     this.host = host
   }
 
+  /** A typed literal as `slot` takes it: `[new Circle(1)]` for a `List[Shape]`, `[1]` for a `List[Long]`. Null when it does not. */
+  def adoptedBy(slot: TypedAST.Type, term: TypedAST.Term): TypedAST.Term? {
+    if term is TypedAST.ListLiteral {
+      val element = expectedListElement(slot)
+      if element == null { return null }
+      val elements = adoptAll(element as TypedAST.Type, (term as TypedAST.ListLiteral).elements())
+      return if elements == null { null } else { new TypedAST.ListLiteral(elements, host.listOf(element)) }
+    }
+    if term is TypedAST.MapLiteral {
+      val key = expectedMapArgument(slot, 0)
+      val value = expectedMapArgument(slot, 1)
+      if key == null || value == null { return null }
+      val keys = adoptAll(key as TypedAST.Type, (term as TypedAST.MapLiteral).keys())
+      val values = adoptAll(value as TypedAST.Type, (term as TypedAST.MapLiteral).values())
+      return if keys == null || values == null { null } else { new TypedAST.MapLiteral(keys, values, host.mapOf(key, value)) }
+    }
+    return null
+  }
+
+  def adoptAll(slot: TypedAST.Type, terms: TypedAST.Term[]): TypedAST.Term[]? {
+    val out = new TypedAST.Term[terms.length]
+    for var i: Int = 0; i < terms.length; i++ {
+      val tp = terms[i].`type`()
+      if (tp.isNullType() || tp is TypedAST.NullableType) && !(slot is TypedAST.NullableType) { return null }
+      if fitsExpectedSlot(slot, terms[i]) {
+        out[i] = widenToSlot(terms[i], slot)
+      } else {
+        val nested = adoptedBy(slot, terms[i])
+        if nested == null { return null }
+        out[i] = nested as TypedAST.Term
+      }
+    }
+    return out
+  }
+
   def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val elements = host.listElements(node)
     val typedElements = new TypedAST.Term[elements.length]

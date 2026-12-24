@@ -270,7 +270,32 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     if assignable(formal, actual) || TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
     if !narrowConstants { return false }
     if isBasic(formal) { return OnionTypingChecks::fitsLiteral(asBasic(formal), params[index]) }
-    return TypeRelations::widensIntoBox(formal, actual)
+    return TypeRelations::widensIntoBox(formal, actual) || literalAdopts(formal, params[index])
+  }
+
+  /** A list or map literal whose elements each fit the slot's: `[1, 2.5]` for a `List[Double]`. */
+  def literalAdopts(formal: TypedAST.Type, term: TypedAST.Term): Boolean {
+    val slot = if isNullable(formal) { innerOf(formal) } else { formal }
+    if !isApplied(slot) { return false }
+    val wanted = asApplied(slot).typeArguments()
+    val raw = nameOf(asApplied(slot).raw())
+    if term is TypedAST.ListLiteral && wanted.length == 1 && (raw == "java.util.List" || raw == "java.util.Collection" || raw == "java.lang.Iterable") {
+      return allAdopt(wanted[0], (term as TypedAST.ListLiteral).elements())
+    }
+    if term is TypedAST.MapLiteral && wanted.length == 2 && raw == "java.util.Map" {
+      return allAdopt(wanted[0], (term as TypedAST.MapLiteral).keys()) && allAdopt(wanted[1], (term as TypedAST.MapLiteral).values())
+    }
+    return false
+  }
+
+  def allAdopt(slot: TypedAST.Type, elements: TypedAST.Term[]): Boolean {
+    if isWildcard(slot) { return false }
+    for var i: Int = 0; i < elements.length; i++ {
+      val tp = elements[i].`type`()
+      if (tp.isNullType() || isNullable(tp)) && !isNullable(slot) { return false }
+      if !assignable(slot, tp) && !TypeRelations::widensIntoBox(slot, tp) && !literalAdopts(slot, elements[i]) { return false }
+    }
+    return true
   }
 
   /** Each argument paired with its slot: a fixed one, or the varargs component. */

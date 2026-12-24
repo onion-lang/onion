@@ -13,7 +13,13 @@ import {
 final class AssignmentConversion(val host: BodyHost) {
 
   // Empty literals take their element types from the slot. Applied types are interned.
+  // Another literal takes the slot's when it does not fit as it is and its elements do.
   def targetLiteral(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
+    if (term is TypedAST.ListLiteral || term is TypedAST.MapLiteral) &&
+       !AssignabilitySupport::fitsWithoutConversion(expected, term.`type`(), host.table()) {
+      val adopted = new OnionCollectionLiterals(host).adoptedBy(expected, term)
+      if adopted != null { return adopted as TypedAST.Term }
+    }
     val t: Object = expected
     if !(t is TypedAST.AppliedClassType) { return term }
     val app = t as TypedAST.AppliedClassType

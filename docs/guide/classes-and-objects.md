@@ -487,6 +487,24 @@ val b2: Box[String] = new Box[String]("y")  // explicit — same result
 val b3 = new Box("z")                       // T inferred from the argument
 ```
 
+Arguments that differ settle on the type they share, in a function as in a constructor:
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+def pick[T](a: T, b: T): T = a
+
+val shape: Shape = pick(new Circle(1), new Square(2))   // T is Shape
+val n: Double = pick(1, 2.5)                            // T is Double
+// pick("a", 1)                                         // ERROR E0000: nothing in common
+```
+
+- A list or map literal gives way to the other arguments: a `Shape` beside `[new Square(2)]`
+  makes it a `List[Shape]`.
+- A list in a variable keeps its type, so the other argument has to fit it.
+
 Argument inference requires every type parameter to be pinned by an argument.
 When nothing determines them, the bare generic is still rejected — supply an
 expected type or explicit type arguments:

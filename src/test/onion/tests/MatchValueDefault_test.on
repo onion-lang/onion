@@ -27,6 +27,15 @@ public:
     test("nor a void method's match tail") {
       assertEquals(codes("var t = 0\ndef g(): void { t match { case 0 => t = 2 } }\ng()\n"), [])
     }
+    test("a guarded catch-all is not a default (#4009)") {
+      assertEquals(codes("def g(n: Int): String = n match { case 1 => \"one\"; case k if k > 1 => \"big\" }\n"), ["E0129"])
+    }
+    test("nor a guarded wildcard") {
+      assertEquals(codes("def g(n: Int): String = n match { case 1 => \"one\"; case _ if n > 1 => \"big\" }\n"), ["E0129"])
+    }
+    test("an unguarded name after a guard is one") {
+      assertEquals(codes("def g(n: Int): String = n match { case k if k > 1 => \"big\"; case k => \"small\" }\n"), [])
+    }
     test("a sealed match still reports E0042 alone") {
       assertEquals(codes("sealed interface S\nrecord A() conforms S\nrecord B() conforms S\ndef f(s: S): Int = s match { case a: A => 1 }\n"), ["E0042"])
     }

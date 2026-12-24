@@ -15,6 +15,7 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 ```
 
 `+` also takes a list of a subtype: a `List[Shape]` and a `List[Circle]` make a `List[Shape]`.
+A `List[Circle]` and a `List[Square]` make a list of what both are, again a `List[Shape]`.
 
 ## Map Literals
 

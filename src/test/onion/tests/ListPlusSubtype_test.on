@@ -47,8 +47,24 @@ public:
       assert(out.contains("2"), out)
     }
 
-    test("a wider list, a null, a number of another type and an unrelated type stay E0001") {
-      assert(code("println(circles + shapes)").contains("E0001"))
+    test("lists of two subtypes add up to a list of what both are") {
+      val squares = "val squares: List[Shape.Square] = [new Shape.Square(5)]\n"
+      assert(output("val all: List[Shape] = circles + shapes\nprintln(all.size)").contains("2"))
+      val out = output(squares + "val all = circles + squares\nval typed: List[Shape] = all + shapes\nprintln(typed.size)")
+      assert(out.contains("3"), out)
+      val nullable = output(squares + "val maybe: List[Shape.Circle?] = [null]\nval all: List[Shape?] = maybe + squares\nprintln(all.size)")
+      assert(nullable.contains("2"), nullable)
+    }
+
+    test("lists that share only a Java type or a generic one with other arguments stay E0001") {
+      assert(code("println([\"a\"] + [1])").contains("E0001"))
+      val boxes = "interface Box[T] {}\nrecord Ints(n: Int) conforms Box[Int]\nrecord Texts(s: String) conforms Box[String]\n"
+      assert(code(boxes + "println([new Ints(1)] + [new Texts(\"a\")])").contains("E0001"))
+      val same = output("interface Box[T] {}\nrecord Ints(n: Int) conforms Box[Int]\nrecord Counts(n: Int) conforms Box[Int]\nval all: List[Box[Int]] = [new Ints(1)] + [new Counts(2)]\nprintln(all.size)")
+      assert(same.contains("2"), same)
+    }
+
+    test("a null, a number of another type and an unrelated type stay E0001") {
       assert(code("val n: List[String?] = [null]\nprintln([\"a\"] + n)").contains("E0001"))
       assert(code("println([1L] + [2])").contains("E0001"))
       assert(code("def add[T](a: List[T]): List[T] = a + [1]").contains("E0001"))

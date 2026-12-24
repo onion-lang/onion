@@ -356,6 +356,20 @@ public:
       val expected = ["|object|an array", "|object|5", "|object|\"s\"", "|object|null"].join("\n") + "\n"
       assertSuccess(expected, r)
     }
+
+    test("a long list is read in one pass, and a defect names its line wherever it is") {
+      val r = run(
+        """    val sb = new StringBuilder("{\"title\": \"t\", \"decisions\": [], \"risk\": 1, \"actions\": [\n")
+    foreach i in 1..30000 {
+      if i > 1 { sb.append(",\n") }
+      val owner = if i == 2 || i == 29999 { "null" } else { "\"a\\tb\"" }
+      sb.append("{\"task\": \"x\",\n \"owner\": " + owner + "}")
+    }
+    sb.append("]}")
+    return Summary::doc().parse(sb.toString()).defects().map { d -> d.path() + " line " + d.origin().line() }.join(", ")
+""", "String")
+      assertSuccess("actions[1].owner line 5, actions[29998].owner line 59999", r)
+    }
   }
 }
 

@@ -8,6 +8,7 @@ import {
   java.util.List
   java.util.Map
   java.util.Set
+  java.util.concurrent.ConcurrentHashMap
 }
 
 /**
@@ -53,7 +54,7 @@ internal final class MappedShape[T] conforms Shape[T], TreeShape[T] {
     val ks: List[Kind] = new ArrayList[Kind](tags.size())
     for var i = 0; i < tags.size(); i++ {
       val n: Object? = if nested != null && i < nested.size() { nested[i] } else { null }
-      ks.add(new Kind(tags[i], n as (() -> Object)?))
+      ks.add(if n == null { Kind::plain(tags[i]) } else { new Kind(tags[i], n as () -> Object) })
     }
     this.codec = codec
     this.names = List::copyOf(names)
@@ -518,6 +519,18 @@ private:
 
   /** One component: what it reads, parsed once out of its tag. */
   internal final class Kind {
+    /** A program names its shape at each use, `Item::doc()`, so the tags are read again and again. */
+    static val KNOWN: ConcurrentHashMap[String, Kind] = new ConcurrentHashMap[String, Kind]()
+
+    /** The kind of a tag that nests no other shape. */
+    internal static def plain(tag: String): Kind {
+      val known = KNOWN.get(tag)
+      if known != null { return known }
+      val made = new Kind(tag, null)
+      KNOWN.put(tag, made)
+      return made
+    }
+
     internal val scalar: String?              // scalar tag, or null for Nested
     internal val list: Boolean
     internal val nullable: Boolean
@@ -557,6 +570,9 @@ public:
     val text: String
     val origin: Origin
     val positions: IdentityHashMap[Object, Map[Object, JInteger]]
+    /** The last place asked for, and its line. The next one is usually close by. */
+    var seenOffset: Int = 0
+    var seenLine: Int = 1
 
     internal def this(text: String, origin: Origin, positions: IdentityHashMap[Object, Map[Object, JInteger]]) {
       this.text = text
@@ -575,11 +591,16 @@ public:
 
     /** The line a character offset falls on, as ConfigShape names an entry's line. */
     def lineOf(offset: Int): Origin {
-      var line = 1
-      for var i = 0; i < offset && i < text.length(); i++ {
-        if text.charAt(i) == '\n' { line++ }
+      val wanted = Math::min(offset, text.length())
+      while seenOffset < wanted {
+        if text.charAt(seenOffset) == '\n' { seenLine++ }
+        seenOffset++
       }
-      return Origin::atLine(if origin == null { "<input>" } else { origin.source() }, line)
+      while seenOffset > wanted {
+        seenOffset--
+        if text.charAt(seenOffset) == '\n' { seenLine-- }
+      }
+      return Origin::atLine(if origin == null { "<input>" } else { origin.source() }, seenLine)
     }
   }
 

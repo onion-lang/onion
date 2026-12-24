@@ -436,7 +436,18 @@ public:
 
     def parseString(): String {
       consume() // the opening quote
-      val sb = new StringBuilder()
+      val start = position
+      while !isEOF() {
+        val c = json.charAt(position)
+        if c == '"' {
+          // Most strings have no escape, and are a part of the text as they are.
+          position += 1
+          return json.substring(start, position - 1)
+        }
+        if c == '\\' || c < ' ' { break }
+        position += 1
+      }
+      val sb = new StringBuilder().append(json, start, position)
       while true {
         if isEOF() { throw failure("Unterminated string") }
         val c = consume()
@@ -657,8 +668,15 @@ private:
   }
 
   static def writeString(sb: StringBuilder, text: String): void {
-    sb.append('"')
-    for var i = 0; i < text.length(); i += 1 {
+    // Most strings start with a long part that is written as it is.
+    var plain = 0
+    while plain < text.length() {
+      val c = text.charAt(plain)
+      if c < ' ' || c == '"' || c == '\\' { break }
+      plain += 1
+    }
+    sb.append('"').append(text, 0, plain)
+    for var i = plain; i < text.length(); i += 1 {
       val c = text.charAt(i)
       c match {
         case '"' => sb.append("\\\"")

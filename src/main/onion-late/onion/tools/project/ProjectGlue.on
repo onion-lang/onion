@@ -69,8 +69,11 @@ public:
     return new CompiledProject(compiled.hasErrors(), compiled.classes(), units)
   }
 
-  static def writeClasses(classes: List[CompiledClass]): void {
-    val error = CompiledClassWriter::writeAll(classes).error()
+  static def writeClasses(classes: List[CompiledClass]): void { writeClasses(classes, null) }
+
+  /** The same, taking over the files in `previous` that did not change. */
+  static def writeClasses(classes: List[CompiledClass], previous: java.nio.file.Path?): void {
+    val error = CompiledClassWriter::writeAll(classes, previous).error()
     if error != null { throw failure(error!!.message(), error!!.cause()) }
   }
 }

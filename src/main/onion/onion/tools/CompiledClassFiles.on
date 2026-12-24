@@ -9,8 +9,11 @@ import {
   java.nio.file.StandardOpenOption
   java.nio.file.OpenOption
   java.util.ArrayList
+  java.util.HashSet
   java.util.LinkedHashSet
   java.util.List
+  java.util.Set
+  java.util.regex.Pattern
 }
 
 /** One class file to write: its binary name, the output directory and the bytes. */
@@ -33,6 +36,8 @@ record ClassFilePath(path: Path?, error: ClassFileWriteError?)
  * symbolic links, and a failure part-way deletes what this call created.
  */
 final class CompiledClassFiles {
+  static val SEGMENT: Pattern = re"[A-Za-z_$][A-Za-z0-9_$]*"
+
 public:
   /** `a.b.C` as `a/b/C.class`; each segment must be a JVM binary-name segment. */
   static def relativePath(className: String?): ClassFilePath {
@@ -41,7 +46,7 @@ public:
     val segments = (className as String).split("\\.", -1)
     if segments.length == 0 { return invalid }
     foreach segment: String in segments {
-      if !segment.matches("[A-Za-z_$][A-Za-z0-9_$]*") { return invalid }
+      if !SEGMENT.matcher(segment).matches() { return invalid }
     }
     var directory = Path::of("")
     for var i: Int = 0; i < segments.length - 1; i++ {
@@ -50,7 +55,14 @@ public:
     return new ClassFilePath(directory.resolve(segments[segments.length - 1] + ".class"), null)
   }
 
-  static def writeAll(binaries: List[ClassFileEntry]): ClassFilesWritten {
+  static def writeAll(binaries: List[ClassFileEntry]): ClassFilesWritten = writeAll(binaries, null)
+
+  /**
+   * The same, taking over each file that is in `previous` with the same bytes: a second name for a
+   * file costs far less than writing it, and then deleting the old one. Nothing writes into a
+   * class file later, so the two never influence each other.
+   */
+  static def writeAll(binaries: List[ClassFileEntry], previous: Path?): ClassFilesWritten {
     val planned: List[Path] = new ArrayList[Path]()
     foreach binary: ClassFileEntry in binaries {
       val relative = relativePath(binary.className())
@@ -71,14 +83,22 @@ public:
     val createdFiles: LinkedHashSet[Path] = new LinkedHashSet[Path]()
     val createdDirectories: LinkedHashSet[Path] = new LinkedHashSet[Path]()
     val written: List[Path] = new ArrayList[Path]()
+    val ready: Set[Path] = new HashSet[Path]()
+    val old = OldClassFiles::of(previous)
     try {
       for var i: Int = 0; i < binaries.size(); i++ {
         val binary = binaries[i]
         val target = planned[i]
         val root = Path::of(binary.outputPath()).toAbsolutePath().normalize()
-        ensureOutputRoot(root, createdDirectories)
-        ensureDirectoriesBelow(root, target.getParent(), createdDirectories)
-        writeFile(target, binary.content(), createdFiles)
+        if ready.add(root) { ensureOutputRoot(root, createdDirectories) }
+        if ready.add(target.getParent()) {
+          ensureDirectoriesBelow(root, target.getParent(), createdDirectories)
+        }
+        if old != null && old!!.link(root.relativize(target), binary.content(), target) {
+          createdFiles.add(target)
+        } else {
+          writeFile(target, binary.content(), createdFiles)
+        }
         written.add(target)
       }
       return new ClassFilesWritten(written, null)
@@ -179,5 +199,36 @@ private:
     } catch error: Exception {
       failures.add(error)
     }
+  }
+}
+
+/** The class files of the build before, in real directories below `root`. */
+final class OldClassFiles {
+  val root: Path
+  val real: java.util.Map[Path, JBoolean] = new java.util.HashMap[Path, JBoolean]()
+
+  def this(root: Path) { this.root = root }
+
+  def isReal(directory: Path): Boolean =
+    real.computeIfAbsent(directory, (d) -> try { d.toRealPath() == d } catch e: IOException { false })
+
+public:
+  /** Null when there are none. */
+  static def of(directory: Path?): OldClassFiles? {
+    if directory == null { return null }
+    try { return new OldClassFiles(directory.toRealPath()) } catch e: IOException { return null }
+  }
+
+  /** Makes `target` a second name of the old file, if that has these bytes and the file system can. */
+  def link(relative: Path, content: Byte[], target: Path): Boolean {
+    val file = root.resolve(relative)
+    try {
+      if !isReal(file.getParent()) || !Files::isRegularFile(file, LinkOption::NOFOLLOW_LINKS) { return false }
+      if Files::size(file) != content.length || !java.util.Arrays::equals(Files::readAllBytes(file), content) { return false }
+      Files::createLink(target, file)
+      return true
+    } catch e: IOException {
+      return false
+    } catch e: UnsupportedOperationException { return false }
   }
 }

@@ -255,6 +255,40 @@ public:
       clean(p)
     }
 
+    test("a build takes over only the class files that did not change") {
+      val p = fixture()
+      build(p)
+      val before = snapshot(p)
+      val helper = p.classes().resolve("demo/Helper.class")
+      val key = (f: Path) -> Files::readAttributes(f, java.nio.file.attribute.BasicFileAttributes::class).fileKey()
+      val same = key(helper)
+      write(p.root(), "src/main.on", "module demo\nclass Helper {}\ndef main(): void { IO::println(1) }\n")
+      build(p)
+      assertEquals(key(helper), same)
+      assert(snapshot(p) != before)
+
+      Files::write(helper, new Byte[3])
+      write(p.root(), "src/main.on", "module demo\nclass Helper {}\ndef main(): void {}\n")
+      build(p)
+      assertEquals(snapshot(p), before)
+      clean(p)
+    }
+
+    test("a symbolic link in place of an old class file is not taken over") {
+      val p = fixture()
+      build(p)
+      val before = snapshot(p)
+      val helper = p.classes().resolve("demo/Helper.class")
+      val elsewhere = p.root().resolve("elsewhere.class")
+      Files::move(helper, elsewhere)
+      Files::createSymbolicLink(helper, elsewhere)
+      write(p.root(), "src/main.on", "module demo\nclass Helper {}\ndef main(): void {}\n// again\n")
+      build(p)
+      assert(!Files::isSymbolicLink(helper))
+      assertEquals(snapshot(p).keySet(), before.keySet())
+      clean(p)
+    }
+
     test("build locates a nested project and reports cache status") {
       val nested = Files::createDirectories(fixture().root().resolve("nested/work"))
       assertEquals(command(nested, true), new Invocation(0, "Built demo (2 classes)\n", ""))

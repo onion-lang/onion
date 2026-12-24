@@ -31,6 +31,12 @@ public:
 
 public:
   def this {
+    test("+ and - are union and difference, and leave the operands alone") {
+      assertSuccess("[1, 2, 3, 4, 5, 6][1, 2][1, 2, 3, 4]", eval("return \"\" + (a + b) + (a - b) + a"))
+      assertSuccess("[3, 4, 5, 6, 1, 2]", eval("var c = b\nc += a\nreturn \"\" + c"))
+      assert(errorCodes("println([1].toSet() + [\"a\"].toSet())").contains("E0001"))
+    }
+
     test("union: every element of either set, the receiver's first") {
       assertSuccess("[1, 2, 3, 4, 5, 6]", eval("return \"\" + a.union(b)"))
     }

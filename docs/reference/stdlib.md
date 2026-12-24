@@ -2264,6 +2264,7 @@ xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull() / xs.minOrNull()   // like max()/min(), but null for an empty list
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
+xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -3657,6 +3658,7 @@ Each returns a new mutable map and leaves the receiver unchanged.
 
 ```onion
 m.merge(other)                                 // other's value wins for a key in both
+m + other                                      // the same; also m.plus(other), and m += other for a var
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // a key in both gets combine(m's, other's)
 m.update("a", (v: Int) -> v + 1)               // one value replaced; a plain copy when the key is absent
 ```
@@ -3687,9 +3689,9 @@ A result set keeps the receiver's iteration order.
 
 | Call | Result |
 |------|--------|
-| `a.union(b)` | every element of either set; mutable |
+| `a.union(b)`, `a + b`, `a.plus(b)` | every element of either set; mutable |
 | `a.intersection(b)` | the elements in both; mutable |
-| `a.difference(b)` | the elements of `a` that are not in `b`; mutable |
+| `a.difference(b)`, `a - b`, `a.minus(b)` | the elements of `a` that are not in `b`; mutable |
 | `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
 | `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
 | `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |

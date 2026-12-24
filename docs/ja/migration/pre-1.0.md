@@ -1344,3 +1344,22 @@ def run(): String {
 - **対象:** `if` の付かない `case null =>` が先にある、`T?` の `match` です。
 - **表示されるエラー:** `val l = [k]` は `List[Int]` になります。これを `List[Int?]` に渡すと E0000 か E0005 です。`Int` の `k` を `null` と比べると E0001 です。
 - **直し方:** `val l: List[Int?] = [k]` のように型を書きます。`null` との比較は消します。
+
+## `Result.Err` を返すトランザクションはロールバックします
+
+`db.transaction { ... }` は、ブロックが `Result.Err` を返すと更新を取り消します。例外を投げたときと同じです。
+
+```onion
+import { onion.Db }
+
+def take(db: Db.Conn, id: Int): Result[Int, String] = db.transaction { t ->
+  t.update("insert into log values (?)", id)      // 以前は残りました。現在は Err を返すと取り消します
+  if t.update("update stock set n = n - 1 where id = ? and n > 0", id) == 0 {
+    return Result::err("out of stock")
+  }
+  Result::ok(id)
+}
+```
+
+- **表示されるもの:** コンパイル時には何も出ません。呼び出しは、これまでどおり `Err` を返します。
+- **直し方:** 残したい更新は、トランザクションの外で実行します。または `Result.Err` ではない値を返します。

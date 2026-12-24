@@ -1480,3 +1480,22 @@ After `case null =>`, the `k` of `case k =>` is a `T`, no longer a `T?`.
 - **Applies to** a `match` on a `T?` whose `case null =>` has no `if` and comes first.
 - **What you see:** E0000 or E0005 where `val l = [k]`, now a `List[Int]`, goes to a `List[Int?]`. Comparing an `Int` `k` with `null` is E0001.
 - **Fix:** write the type, `val l: List[Int?] = [k]`, and drop the comparison.
+
+## A transaction that returns `Result.Err` rolls back
+
+`db.transaction { ... }` undoes its updates when the block returns a `Result.Err`, as when it throws.
+
+```onion
+import { onion.Db }
+
+def take(db: Db.Conn, id: Int): Result[Int, String] = db.transaction { t ->
+  t.update("insert into log values (?)", id)      // before: kept; now: undone when the block returns Err
+  if t.update("update stock set n = n - 1 where id = ? and n > 0", id) == 0 {
+    return Result::err("out of stock")
+  }
+  Result::ok(id)
+}
+```
+
+- **What you see:** nothing at compile time. The call still returns the `Err`.
+- **Fix:** to keep an update, run it outside the transaction, or return a value that is not a `Result.Err`.

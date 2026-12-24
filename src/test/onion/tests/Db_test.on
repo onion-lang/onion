@@ -159,6 +159,35 @@ public:
       assertSuccess("1,1,null,taken,1", result)
     }
 
+    test("a body that returns an Err is rolled back, and the Err is returned") {
+      val result = runScript("""
+def take(db: Db.Session, ids: List[Int]): Result[Int, String] = db.transaction { t ->
+  foreach id in ids {
+    if t.update("UPDATE stock SET n = n - 1 WHERE id = ? AND n > 0", id) == 0 { return Result::err("no " + id) }
+  }
+  Result::ok(ids.size)
+}
+def left(db: Db.Session): String = db.query("SELECT n FROM stock ORDER BY id").map { r -> r["n"].toString() }.join("")
+class Test {
+public:
+  static def main(args: String[]): String {
+    val url = "jdbc:h2:mem:txerr;DB_CLOSE_DELAY=-1"
+    val db = Db::connect(url)
+    db.update("CREATE TABLE stock (id INT, n INT)")
+    db.update("INSERT INTO stock VALUES (1, 5), (2, 0)")
+    var out = "" + take(db, [1, 2]) + left(db) + take(db, [1]) + left(db)
+    val pool = Db::pool(url, null, null, 2)
+    out += "" + take(pool, [1, 2]) + left(pool)
+    // An Err inside an outer transaction is the outer body's to judge, as a caught exception is.
+    db.transaction { t -> t.update("UPDATE stock SET n = 9 WHERE id = 2"); take(t, [3]); 0 }
+    pool.close()
+    return out + left(db)
+  }
+}
+""", "DbErrRollback.on")
+      assertSuccess("Err(error=no 2)50Ok(value=1)40Err(error=no 2)4049", result)
+    }
+
     test("a class of one's own that conforms to Session needs only the void transaction") {
       val result = runScript("""
 import { onion.Db }

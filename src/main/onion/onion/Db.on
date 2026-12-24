@@ -46,6 +46,9 @@ public:
     def run(conn: Conn): void
   }
 
+  /** Rolls a transaction back whose body returned an `Err`. It never leaves `transaction`. */
+  internal final class Refused extends RuntimeException("Db: the transaction returned an Err", null, false, false) { }
+
   /**
    * What code that only runs statements needs. A `Conn` and a `Pool` both conform to it, so
    * a class that takes a `Db.Session` works with either.
@@ -62,12 +65,21 @@ public:
 
     /**
      * The same for a body with a result: `val id = db.transaction { t -> t.insert(...) }`.
-     * It is returned once the commit is through.
+     * It is returned once the commit is through. A `Result.Err` is a failure as an exception is:
+     * the transaction rolls back, and the `Err` is returned.
      */
     def transaction[T](body: Conn -> T): T {
       val results = new ArrayList[T](1)
-      val work: Work = (conn: Conn) -> { results.add(body.call(conn)) }
-      transaction(work)
+      val work: Work = (conn: Conn) -> {
+        val result = body.call(conn)
+        results.add(result)
+        if result is Result.Err { throw new Refused() }
+      }
+      try {
+        transaction(work)
+      } catch e: Refused {
+        // Rolled back. The caller learns why from the Err itself.
+      }
       return results.get(0)
     }
   }

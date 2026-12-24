@@ -3615,6 +3615,7 @@ any name and there is no way to build the string by accident.
 
 A transaction commits when the body returns and rolls back when it throws, then rethrows.
 It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`.
+A body that returns a `Result.Err` is rolled back too, and the call returns that `Err`.
 There is no `begin`/`commit` pair to forget: a body that throws between a manual pair
 leaves the connection holding an open transaction, and the next unrelated statement joins
 it.

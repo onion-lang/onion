@@ -74,7 +74,7 @@ class Counter {
       this.count = 0
     }
 
-    def increment {
+    def increment: void {
       this.count = this.count + 1
     }
 
@@ -100,7 +100,7 @@ class BankAccount {
       this.accountNumber = "UNKNOWN"
     }
 
-    def deposit(amount :Double) {  // Public method
+    def deposit(amount: Double): void {  // Public method
       this.balance = this.balance + amount
     }
 
@@ -130,9 +130,9 @@ Static members belong to the class, not instances:
 
 ```onion
 class MathUtils {
-  static val PI: Double = 3.14159
-
   public:
+    static val PI: Double = 3.14159
+
     static def square(x: Double): Double = x * x
 
     static def circleArea(radius: Double): Double = MathUtils::PI * radius * radius
@@ -333,15 +333,15 @@ Multiple methods with the same name but different parameters:
 ```onion
 class Printer {
   public:
-    def print(value :Int) {
+    def print(value: Int): void {
       println("Int: " + value)
     }
 
-    def print(value :String) {
+    def print(value: String): void {
       println("String: " + value)
     }
 
-    def print(value :Double) {
+    def print(value: Double): void {
       println("Double: " + value)
     }
 }
@@ -362,13 +362,13 @@ class Person {
   public:
     def getName: String = this.name
 
-    def setName(name :String) {
+    def setName(name: String): void {
       this.name = name
     }
 
     def getAge: Int = this.age
 
-    def setAge(age :Int) {
+    def setAge(age: Int): void {
       if age >= 0 {
         this.age = age
       }
@@ -389,7 +389,7 @@ import {
 
 class ButtonHandler conforms ActionListener {
   public:
-    def actionPerformed(event :ActionEvent) {
+    def actionPerformed(event: ActionEvent): void {
       val button: JButton = event.getSource() as JButton
       button.addActionListener(this)  // Reference to this instance
     }
@@ -493,6 +493,7 @@ otherwise from the constructor arguments — the same way a generic method call
 infers from its arguments. Explicit type arguments still work, and all forms
 are equivalent:
 
+<!-- onion-example: fragment reason="Uses the class defined above" -->
 ```onion
 val b: Box[String] = new Box("x")           // T inferred from the expected type
 val n: Box[Integer] = new Box(9)            // T inferred as Integer

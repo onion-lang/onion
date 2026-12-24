@@ -847,7 +847,7 @@ val reader: BufferedReader = new BufferedReader(
   new FileReader("file.txt")
 )
 
-var line: String = null
+var line: String? = null
 while (line = reader.readLine()) != null {
   IO::println(line)
 }
@@ -1566,10 +1566,17 @@ Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: 末尾の空フィールドも残ります
 Strings::join(parts, "-")             // 配列・List どちらも可
-Strings::upper(s) / Strings::lower(s) / Strings::trim(s)
-Strings::replace(s, "a", "b") / Strings::replaceRegex(s, "[0-9]+", "#")
-Strings::startsWith(s, p) / Strings::endsWith(s, p) / Strings::contains(s, sub)
-Strings::padLeft(s, 8, '0') / Strings::padRight(s, 8, ' ') / Strings::repeat(s, 3)
+Strings::upper(s)
+Strings::lower(s)
+Strings::trim(s)
+Strings::replace(s, "a", "b")
+Strings::replaceRegex(s, "[0-9]+", "#")
+Strings::startsWith(s, p)
+Strings::endsWith(s, p)
+Strings::contains(s, sub)
+Strings::padLeft(s, 8, '0')
+Strings::padRight(s, 8, ' ')
+Strings::repeat(s, 3)
 ```
 
 大文字小文字と検査のヘルパー：
@@ -1578,9 +1585,11 @@ Strings::padLeft(s, 8, '0') / Strings::padRight(s, 8, ' ') / Strings::repeat(s, 
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
-Strings::containsIgnoreCase(s, sub) / Strings::equalsIgnoreCase(a, b)
+Strings::containsIgnoreCase(s, sub)
+Strings::equalsIgnoreCase(a, b)
 Strings::count("banana", "a")            // 3
-Strings::isEmpty("") / Strings::isBlank("   ")   // true / true
+Strings::isEmpty("")  // true
+Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 Strings::removePrefix("unhappy", "un")   // "happy"
@@ -1590,13 +1599,19 @@ Strings::center("hi", 6, '*')            // "**hi**"
 Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
-Strings::substring("hello", 1) / Strings::substring("hello", 1, 3)  // "ello" / "el"
+Strings::substring("hello", 1)  // "ello"
+Strings::substring("hello", 1, 3)  // "el"
 Strings::slice("hello", 1..3)            // "ell", what "hello"[1..3] calls; throws outside the string
-Strings::indexOf("hello", "l") / Strings::lastIndexOf("hello", "l")   // 2 / 3
+Strings::indexOf("hello", "l")  // 2
+Strings::lastIndexOf("hello", "l")  // 3
 // 不正な入力で NumberFormatException（"not an integer: \"abc\""）を投げるパース。規則は下の null 安全版と同じ。"42".toInt() とも書ける
-Strings::toInt("42") / Strings::toLong("100") / Strings::toDouble("3.14")
+Strings::toInt("42")
+Strings::toLong("100")
+Strings::toDouble("3.14")
 // null 安全なパース（例外を投げずに null/フォールバックを返す）
-Strings::toIntOrNull("42") / Strings::toLongOrNull("100") / Strings::toDoubleOrNull("3.14")
+Strings::toIntOrNull("42")
+Strings::toLongOrNull("100")
+Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 ```
 
@@ -1861,8 +1876,10 @@ Hash::checkPassword("open sesame", stored)       // true。stored が null な�
 ```onion
 val enc = Codec::base64Encode("Hello")    // "SGVsbG8="
 Codec::base64Decode(enc)                  // "Hello"
-Codec::hexEncode("Hi") / Codec::hexDecode("4869")
-Codec::urlEncode("a b&c") / Codec::urlDecode(s)
+Codec::hexEncode("Hi")
+Codec::hexDecode("4869")
+Codec::urlEncode("a b&c")
+Codec::urlDecode(s)
 ```
 
 - `base64Decode` は空白文字を読み飛ばします。ファイル末尾の改行や、`base64` コマンドの 76 桁ごとの改行があってもそのままデコードできます。
@@ -1873,8 +1890,10 @@ Codec::urlEncode("a b&c") / Codec::urlDecode(s)
 
 ```onion
 "Hello".base64Encode().base64Decode()   // "Hello"
-"Hi".hexEncode() / "4869".hexDecode()
-"a b&c".urlEncode() / s.urlDecode()
+"Hi".hexEncode()
+"4869".hexDecode()
+"a b&c".urlEncode()
+s.urlDecode()
 ```
 
 ## Stats モジュール
@@ -2432,7 +2451,8 @@ xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys �
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
-xs.maxOrNull() / xs.minOrNull()   // max()/min() と同じだが、空の List では null
+xs.maxOrNull()  // max()/min() と同じだが、空の List では null
+xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): 添字 -> 要素 の順序付き Map
 xs.mapNotNull { x -> f(x) }       // map。f が返した null は除く
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
@@ -2450,7 +2470,8 @@ xs.sorted()                       // 昇順の新しい List（要素は Compara
 xs.sortedDescending()             // 降順の新しい List
 xs.sortedByDescending { x -> x }  // sortedBy と同様だが降順
 xs.head()                         // 先頭要素、空ならnull（first の別名）
-xs.first() / xs.last()            // 先頭 / 末尾の要素、空ならnull
+xs.first()                        // 先頭の要素、空ならnull
+xs.last()                         // 末尾の要素、空ならnull
 xs.tail()                         // 先頭要素を除いた残り（空リストでは例外）
 xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる
 xs.takeWhile { x -> x < 3 }       // 述語を満たす先頭の連続部分

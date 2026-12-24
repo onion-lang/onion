@@ -135,6 +135,7 @@ repeat(3, () -> { println("tick") })
 このようなラムダの値は誰も使いません。そのため、末尾の `try`、`if`、`match` の各分岐に
 共通の型は要りません。`void` を返すメソッドを持つ Java インターフェースでも同じです：
 
+<!-- onion-example: fragment reason="Uses the function defined above" -->
 ```onion
 repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a number") } }
 ```

@@ -507,6 +507,7 @@ val out: String? = box.get()
 Because `T` may be instantiated with a nullable type, values of type `T`
 cannot be dereferenced directly inside the generic body (E0057):
 
+<!-- onion-example: fragment reason="Inside the generic class above" -->
 ```onion
 def show(): String {
   return this.item.toString()       // E0057: item may be null
@@ -516,6 +517,7 @@ def show(): String {
 Use safe navigation, the Elvis operator, or a null check — the same
 tools that work on `T?`:
 
+<!-- onion-example: fragment reason="Inside the generic class above" -->
 ```onion
 def safe(): String? { return this.item?.toString() }
 def fallback(): String { return (this.item ?: "fb").toString() }
@@ -540,7 +542,7 @@ public:
 }
 
 new Sorted[String]("ok")      // OK
-new Sorted[String?](maybe)    // error: String? does not satisfy the bound
+new Sorted[String?](maybe)    // E0000: String? does not satisfy the bound
 ```
 
 This also applies to `[T extends Object]` — unlike a bare `[T]`, it

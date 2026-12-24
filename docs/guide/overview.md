@@ -197,7 +197,7 @@ class Counter {
   var count: Int
 
   public:
-    def increment {
+    def increment: void {
       this.count = this.count + 1
     }
 }
@@ -260,7 +260,7 @@ value match {
 | Variable declarations | `Type variable` | `val/var variable[: Type] = value` |
 | Static access | `Class.method()` | `Class::method()` |
 | Type casting | `(Type) value` | `value as Type` |
-| Lambda syntax | `(x) -> x + 1` | `(x :Int) -> { return x + 1; }` |
+| Lambda syntax | `(x) -> x + 1` | `(x: Int) -> { return x + 1 }` |
 | Pattern matching | `switch` (Java 14+) | `match` |
 | List append | `list.add(x)` | `list << x` |
 

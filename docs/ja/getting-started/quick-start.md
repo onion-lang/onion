@@ -64,11 +64,11 @@ foreach name: String in names {
 val score: Int = 85
 
 score match {
-  case 90 | 91 | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 =>
+  case 90..100 =>
     println("評価: A")
-  case 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 =>
+  case 80..<90 =>
     println("評価: B")
-  case 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 =>
+  case 70..<80 =>
     println("評価: C")
   case _ =>
     println("評価: F")

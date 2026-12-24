@@ -291,6 +291,7 @@ val out: String? = box.get()
 
 `T` が nullable な型でインスタンス化される可能性があるため、ジェネリクスの本体内で `T` 型の値を直接デリファレンスすることはできません（E0057）。
 
+<!-- onion-example: fragment reason="Inside the generic class above" -->
 ```onion
 def show(): String {
   return this.item.toString()       // E0057: item may be null
@@ -299,6 +300,7 @@ def show(): String {
 
 `T?` に対するのと同じ手段（セーフコール・Elvis演算子・null チェック）を使ってください。
 
+<!-- onion-example: fragment reason="Inside the generic class above" -->
 ```onion
 def safe(): String? { return this.item?.toString() }
 def fallback(): String { return (this.item ?: "fb").toString() }
@@ -321,7 +323,7 @@ public:
 }
 
 new Sorted[String]("ok")      // OK
-new Sorted[String?](maybe)    // error: String? does not satisfy the bound
+new Sorted[String?](maybe)    // E0000: String? does not satisfy the bound
 ```
 
 これは `[T extends Object]` にも当てはまります。裸の `[T]` とは違い、nullable な引数を拒否します。

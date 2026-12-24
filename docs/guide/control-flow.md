@@ -65,7 +65,7 @@ val reader: BufferedReader = new BufferedReader(
   new InputStreamReader(System::in)
 )
 
-var line: String = null
+var line: String? = null
 while (line = reader.readLine()) != null {
   println("Read: " + line)
 }
@@ -140,7 +140,7 @@ list << "First"
 list << "Second"
 list << "Third"
 
-foreach item :Object in list {
+foreach item: Object in list {
   println((item as String))
 }
 ```
@@ -250,14 +250,14 @@ num match {
 
 ```onion
 val score: Int = 85
-var grade: String = null
+var grade: String? = null
 
 score match {
-  case 90 | 91 | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 =>
+  case 90..100 =>
     grade = "A"
-  case 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 =>
+  case 80..<90 =>
     grade = "B"
-  case 70 | 71 | 72 | 73 | 74 | 75 | 76 | 77 | 78 | 79 =>
+  case 70..<80 =>
     grade = "C"
   case _ =>
     grade = "F"
@@ -283,9 +283,11 @@ Records destructure positionally (`_` ignores a component), and `if`
 adds a guard to any pattern:
 
 ```onion
+sealed interface Shape {}
 record Circle(r: Int) conforms Shape
 record Rect(w: Int, h: Int) conforms Shape
 
+val shape: Shape = new Circle(12)
 shape match {
   case Circle(r) if r > 10 => println("big circle")
   case Circle(r) => println("circle " + r)
@@ -364,6 +366,7 @@ sealed hierarchy in a jar of your own.
 A nested class can also be imported by its dotted name, with or without an
 alias, and then used by its simple name:
 
+<!-- onion-example: fragment reason="Only the imports" -->
 ```onion
 import {
   onion.Result.Ok
@@ -625,7 +628,7 @@ val input: String = "not a number"
 try {
   val number: Int = JInteger::parseInt(input)
   println("Parsed: " + number)
-} catch e :NumberFormatException {
+} catch e: NumberFormatException {
   println("Invalid number: " + e.getMessage())
 }
 ```
@@ -642,9 +645,9 @@ import {
 try {
   val reader: FileReader = new FileReader("file.txt")
   // Use reader...
-} catch e :FileNotFoundException {
+} catch e: FileNotFoundException {
   println("File not found: " + e.getMessage())
-} catch e :IOException {
+} catch e: IOException {
   println("IO error: " + e.getMessage())
 }
 ```
@@ -691,7 +694,7 @@ The resource type needs a `close(): void` method (`AutoCloseable` /
 ```onion
 try {
   val result: Int = 10 / 0
-} catch e :ArithmeticException {
+} catch e: ArithmeticException {
   println("Error: " + e.getMessage())
   println("Type: " + e.getClass().getName())
 }
@@ -704,7 +707,7 @@ try {
 Use early returns to reduce nesting:
 
 ```onion
-def processData(data :String) :Int {
+def processData(data: String): Int {
   if data == null {
     return 0
   }
@@ -723,7 +726,7 @@ def processData(data :String) :Int {
 Validate preconditions early:
 
 ```onion
-def divide(a :Int, b :Int) :Int {
+def divide(a: Int, b: Int): Int {
   if b == 0 {
     println("Error: Division by zero")
     return 0

@@ -123,7 +123,7 @@ list << "HELLO";
 list << "WORLD";
 list << "ONION";
 
-foreach object :String in list {
+foreach object: String in list {
   println(object.toLowerCase())
 }
 ```
@@ -179,7 +179,7 @@ val numbers: java.util.List[Int] = [10, 20, 30, 40, 50]
 
 // Filter even numbers
 val evens: ArrayList[Integer] = new ArrayList[Integer]
-foreach num :Int in numbers {
+foreach num: Int in numbers {
   if num % 2 == 0 {
     evens << num
   }
@@ -187,7 +187,7 @@ foreach num :Int in numbers {
 
 // Print results
 println("Even numbers:")
-foreach even :Object in evens {
+foreach even: Object in evens {
   println((even as Int))
 }
 ```

@@ -1,0 +1,59 @@
+import {
+  java.util.regex.Pattern
+  regression.ReferenceSuite
+}
+
+/**
+ * Every Onion example of the guide, the reference and the example pages compiles, in both languages.
+ *
+ * An example may be a fragment: it uses a name that an earlier one declares (E0002, E0003, E0005),
+ * or leaves something out as `...`. One that shows an error names its code. Anything else is a page
+ * that teaches code the compiler refuses.
+ */
+class DocumentedExamplesCompileSpec extends ReferenceSuite {
+  static val SECTIONS: List[String] = ["getting-started", "guide", "examples", "reference", "tools"]
+  static val MISSING_NAME: List[String] = ["E0002", "E0003", "E0005"]
+  static val Fence: Pattern = Pattern::compile("(?ms)^```onion[^\\n]*\\n(.*?)^```")
+
+  def pages(root: String): List[String] {
+    val found: List[String] = []
+    foreach section in SECTIONS {
+      val directory = repo(root + "/" + section).toFile()
+      foreach file in (directory.listFiles() ?: new java.io.File[0]) {
+        // error-codes.md shows one refused program for each code: ErrorCodeExamples covers it.
+        if file.getName().endsWith(".md") && file.getName() != "error-codes.md" { found << root + "/" + section + "/" + file.getName() }
+      }
+    }
+    return found.sort()
+  }
+
+  def refused(code: String): String? {
+    val problems = errors(code, "example.on", 5)
+    if problems.isEmpty() || code.contains("...") { return null }
+    val number = problems[0].errorCodeOrNull() ?: "syntax"
+    if MISSING_NAME.contains(number) || code.contains(number) { return null }
+    return number + ": " + problems[0].message()
+  }
+
+public:
+  def this {
+    foreach root in ["docs", "docs/ja"] {
+      foreach page in pages(root) {
+        test(page) {
+          val text = read(page)
+          val fence = Fence.matcher(text)
+          val wrong: List[String] = []
+          while fence.find() {
+            val before = text.substring(0, fence.start())
+            if before.trim().endsWith("-->") && before.substring(before.lastIndexOf("<!--")).matches("(?s).*(reject|fragment).*") { continue }
+            val problem = refused(fence.group(1))
+            if problem != null { wrong << page + ":" + (before.split("\n", -1).length) + " " + problem }
+          }
+          assert(wrong.isEmpty(), wrong.join("\n"))
+        }
+      }
+    }
+  }
+}
+
+new DocumentedExamplesCompileSpec().run()

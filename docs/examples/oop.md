@@ -108,7 +108,7 @@ students[2] = new Student("Charlie", 78)
 // Sort students by grade
 Arrays::sort(students)
 
-foreach s :Student in students {
+foreach s: Student in students {
   println(s.toString())
 }
 ```
@@ -291,7 +291,7 @@ class Calculator extends JFrame conforms ActionListener {
       setVisible(true)
     }
 
-    def actionPerformed(event :ActionEvent): void {
+    def actionPerformed(event: ActionEvent): void {
       val button: JButton = event.getSource() as JButton
       val label: String = button.getText()
 
@@ -323,7 +323,7 @@ class Calculator extends JFrame conforms ActionListener {
         val value: Long = JLong::parseLong(this.text.getText())
         var result: Long = 0L
 
-        this.operator match {
+        (this.operator ?: "") match {
           case "+" =>
             result = this.currentValue + value
           case "-" =>
@@ -339,7 +339,7 @@ class Calculator extends JFrame conforms ActionListener {
       }
     }
 
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       val calc: Calculator = new Calculator
     }
 }

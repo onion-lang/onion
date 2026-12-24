@@ -140,6 +140,7 @@ Java クラスの `permits` も読みます。上の例から `Result.Err` を�
 
 ネストしたクラスはドット区切りの名前でインポートでき（別名も可）、以後は単純名で使えます。
 
+<!-- onion-example: fragment reason="Only the imports" -->
 ```onion
 import {
   onion.Result.Ok

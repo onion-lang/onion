@@ -138,7 +138,7 @@ class MyTask conforms Runnable {
       this.name = n
     }
 
-    def run {
+    def run: void {
       println("Task " + this.name + " is running")
     }
 }
@@ -242,13 +242,13 @@ import {
   java.io.IOException;
 }
 
-def readFile(filename: String) {
+def readFile(filename: String): void {
   try {
     val reader: BufferedReader = new BufferedReader(
       new FileReader(filename)
     )
 
-    var line: String = null
+    var line: String? = null
     while (line = reader.readLine()) != null {
       println(line)
     }

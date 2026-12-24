@@ -168,6 +168,7 @@ Arguments run in the order they are written, `copy(..)` included;
 
 ### Classes
 
+<!-- onion-example: fragment reason="A template of the syntax" -->
 ```onion
 class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1, I2] {
   sections
@@ -191,6 +192,7 @@ delegate to it (E0087); the primary alone calls the superclass constructor and
 stores the `val`/`var` parameter fields. A class with no primary may declare
 `def this` constructors that call the superclass no-arg constructor implicitly.
 
+<!-- onion-example: fragment reason="A template of the syntax" -->
 ```onion
 def this(params) : this(args) { body }   // delegate to a sibling constructor
 def this(params) { body }                // only in a class with no primary
@@ -847,6 +849,7 @@ conforming to `Comparable`) mean `a.compareTo(b) < 0` etc.
 
 ## Imports and Modules
 
+<!-- onion-example: fragment reason="Only the head of a file" -->
 ```onion
 module my.pkg
 

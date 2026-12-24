@@ -153,7 +153,7 @@ Onionには、importなしで使える次の拡張メソッドが付いていま
 ```onion
 def total(xs: List[Int]): Int {
   var sum = 0
-  def add(x: Int) { sum += x }
+  def add(x: Int): void { sum += x }
   def fact(k: Int): Int {
     if k <= 1 { return 1 }
     return k * fact(k - 1)

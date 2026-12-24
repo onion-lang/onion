@@ -42,7 +42,7 @@ val reader: BufferedReader = new BufferedReader(
   new StringReader("First\nSecond\nThird")
 )
 
-var line: String = null
+var line: String? = null
 while (line = reader.readLine()) != null {
   println(filter(line))
 }
@@ -91,7 +91,7 @@ println(counter2())  // 2
 ```onion
 import { java.lang.NumberFormatException; }
 
-def fact(n :Int) :Int {
+def fact(n: Int): Int {
   if n < 0 {
     println("Illegal argument")
     return 0
@@ -102,13 +102,13 @@ def fact(n :Int) :Int {
   return n * fact(n - 1)
 }
 
-var line: String = null
+var line: String? = null
 while (line = IO::readln("Enter number: ")) != null {
   try {
     val value: Int = JInteger::parseInt(line)
     val result: Int = fact(value)
     println("Factorial: " + result)
-  } catch e :NumberFormatException {
+  } catch e: NumberFormatException {
     println("Invalid number")
   }
 }
@@ -129,7 +129,7 @@ import {
   java.io.BufferedReader;
 }
 
-def countLines(file :File) :Int {
+def countLines(file: File): Int {
   if file == null {
     return 0
   }
@@ -139,7 +139,7 @@ def countLines(file :File) :Int {
     val files: File[] = file.listFiles()
 
     if files != null {
-      foreach f :File in files {
+      foreach f: File in files {
         total = total + countLines(f)
       }
     }
@@ -156,7 +156,7 @@ def countLines(file :File) :Int {
   )
 
   var count: Int = 0
-  var line: String = null
+  var line: String? = null
   while (line = reader.readLine()) != null {
     count = count + 1
   }
@@ -331,7 +331,7 @@ import {
   java.util.ArrayList;
 }
 
-def analyzeLog(filename :String) {
+def analyzeLog(filename: String): void {
   val reader: BufferedReader = new BufferedReader(
     new FileReader(filename)
   )
@@ -344,7 +344,7 @@ def analyzeLog(filename :String) {
   val isWarning: (String) -> Boolean = (line: String) -> { return line.startsWith("WARNING"); }
   val isInfo: (String) -> Boolean = (line: String) -> { return line.startsWith("INFO"); }
 
-  var line: String = null
+  var line: String? = null
   while (line = reader.readLine()) != null {
     if isError(line) {
       errorCount = errorCount + 1
@@ -500,8 +500,8 @@ val f1: Future[Int] = Future::async { Thread::sleep(100L); 1 }
 val f2: Future[Int] = Future::async { Thread::sleep(200L); 2 }
 
 // すべて待つ
-val all: Future[Object[]] = Future::all(f1, f2)
-all.onSuccess((results: Object[]) -> {
+val all: Future[List[Int]] = Future::all(f1, f2)
+all.onSuccess((results: List[Int]) -> {
   println("Results: " + results[0] + ", " + results[1]);
 })
 
@@ -580,7 +580,7 @@ val api2: Future[String] = fetchFromApi("/posts")
 val api3: Future[String] = fetchFromApi("/comments")
 
 // すべて完了するまで待つ
-Future::all(api1, api2, api3).onSuccess((results: Object[]) -> {
+Future::all(api1, api2, api3).onSuccess((results: List[String]) -> {
   println("Users: " + results[0])
   println("Posts: " + results[1])
   println("Comments: " + results[2])

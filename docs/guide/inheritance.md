@@ -183,7 +183,7 @@ class Calculator extends JFrame conforms ActionListener {
       this.result = 0L
     }
 
-    def actionPerformed(event :ActionEvent) {
+    def actionPerformed(event: ActionEvent): void {
       // Implement ActionListener interface
       println("Button clicked")
     }
@@ -332,7 +332,7 @@ animals[0] = new Dog
 animals[1] = new Cat
 animals[2] = new Animal
 
-foreach animal :Animal in animals {
+foreach animal: Animal in animals {
   println(animal.speak())
 }
 // Output:
@@ -435,7 +435,7 @@ When overriding methods, maintain the parent's contract:
 ```onion
 class Parent {
   public:
-    def process(value :Int) :Int {
+    def process(value: Int): Int {
       if value < 0 {
         return 0
       }
@@ -445,7 +445,7 @@ class Parent {
 
 class Child extends Parent {
   public:
-    def process(value :Int) :Int {
+    def process(value: Int): Int {
       // Maintain parent's behavior
       if value < 0 {
         return 0

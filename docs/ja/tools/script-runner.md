@@ -185,6 +185,7 @@ onion book.on report.xlsx --plan
 
 Maven Central にないライブラリには、そのリポジトリも指定します。
 
+<!-- onion-example: fragment reason="Only the head of a file" -->
 ```onion
 //> using repository "https://nexus.example.com/repository/maven-public"   // 任意
 //> using dep "com.example.internal:ledger:2.3.0"
@@ -243,8 +244,8 @@ onion MyScript.on arg1 arg2 arg3
 ```onion
 class MyScript {
   public:
-    static def main(args :String[]): void {
-      foreach arg :String in args {
+    static def main(args: String[]): void {
+      foreach arg: String in args {
         println("Argument: " + arg)
       }
     }
@@ -262,7 +263,7 @@ class MyScript {
 ```onion
 class MyProgram {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       println("Hello from main method")
     }
 }
@@ -275,14 +276,14 @@ class MyProgram {
 ```onion
 class First {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       println("This will run")
     }
 }
 
 class Second {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       println("This won't run")
     }
 }
@@ -322,7 +323,7 @@ Hello, World!
 ```onion
 class Greeter {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       if args.length > 0 {
         println("Hello, " + args[0] + "!")
       } else {
@@ -369,7 +370,7 @@ import {
 
 class LineCounter {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       if args.length == 0 {
         println("Usage: onion count_lines.on <filename>")
         return
@@ -381,7 +382,7 @@ class LineCounter {
       )
 
       var count: Int = 0
-      var line: String = null
+      var line: String? = null
       while (line = reader.readLine()) != null {
         count = count + 1
       }
@@ -506,7 +507,7 @@ chmod +x hello.on
 ```onion
 class Script {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       if args.length < 2 {
         println("Error: Missing arguments")
         println("Usage: onion script.on <input> <output>")
@@ -525,7 +526,7 @@ class Script {
 ```onion
 class Script {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       if args.length == 0 {
         System::exit(1)  // エラー
       }

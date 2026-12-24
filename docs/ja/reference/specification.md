@@ -162,6 +162,7 @@ def generic[T](x: T): T { ... }                     // メソッド型パラメ�
 
 ### クラス
 
+<!-- onion-example: fragment reason="A template of the syntax" -->
 ```onion
 class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1, I2] {
   sections
@@ -185,6 +186,7 @@ class Dog(name: String, val breed: String) extends Animal(name)
 プライマリだけです。プライマリを持たないクラスでは、`def this` は暗黙に親クラスの引数なし
 コンストラクタを呼びます。
 
+<!-- onion-example: fragment reason="A template of the syntax" -->
 ```onion
 def this(params) : this(args) { body }   // 兄弟コンストラクタへ委譲
 def this(params) { body }                // プライマリを持たないクラスでのみ
@@ -809,6 +811,7 @@ null でない `Comparable`（String、BigDecimal、LocalDate、`Comparable` に
 
 ## インポートとモジュール
 
+<!-- onion-example: fragment reason="Only the head of a file" -->
 ```onion
 module my.pkg
 

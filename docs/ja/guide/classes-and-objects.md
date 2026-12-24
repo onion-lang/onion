@@ -226,7 +226,7 @@ class BankAccount {
       this.accountNumber = "UNKNOWN"
     }
 
-    def deposit(amount: Double) {
+    def deposit(amount: Double): void {
       this.balance = this.balance + amount
     }
 
@@ -281,15 +281,15 @@ println("Area: " + circle.area())
 ```onion
 class Printer {
   public:
-    def print(value :Int) {
+    def print(value: Int): void {
       println("Int: " + value)
     }
 
-    def print(value :String) {
+    def print(value: String): void {
       println("String: " + value)
     }
 
-    def print(value :Double) {
+    def print(value: Double): void {
       println("Double: " + value)
     }
 }
@@ -310,13 +310,13 @@ class Person {
   public:
     def getName: String = this.name
 
-    def setName(name :String) {
+    def setName(name: String): void {
       this.name = name
     }
 
     def getAge: Int = this.age
 
-    def setAge(age :Int) {
+    def setAge(age: Int): void {
       if age >= 0 {
         this.age = age
       }
@@ -337,7 +337,7 @@ import {
 
 class ButtonHandler conforms ActionListener {
   public:
-    def actionPerformed(event :ActionEvent) {
+    def actionPerformed(event: ActionEvent): void {
       val button: JButton = event.getSource() as JButton
       button.addActionListener(this)  // このインスタンスへの参照
     }
@@ -354,9 +354,9 @@ class ButtonHandler conforms ActionListener {
 
 ```onion
 class MathUtils {
-  static val PI: Double = 3.14159
-
   public:
+    static val PI: Double = 3.14159
+
     static def square(x: Double): Double = x * x
 }
 
@@ -599,6 +599,7 @@ public:
 
 コンストラクタは型引数を推論するので `new Box(...)` に `[T]` は不要です（ダイヤモンド）。期待される型があればそこから、無ければコンストラクタ引数から推論されます（ジェネリックメソッド呼び出しが引数から推論するのと同じ仕組みです）。明示指定も可能で、いずれも同じ結果になります：
 
+<!-- onion-example: fragment reason="Uses the class defined above" -->
 ```onion
 val b: Box[String] = new Box("x")           // 期待型から T を推論
 val b2: Box[String] = new Box[String]("y")  // 明示指定 — 同じ結果

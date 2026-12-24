@@ -2798,6 +2798,33 @@ Http::put(url, body): String
 Http::delete(url): String
 ```
 
+### WebSocket クライアント
+
+`Http::webSocket(url)` は、双方が好きなときに送れる接続を開きます。
+
+```onion
+import { onion.Http }
+
+try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "Bearer t"])) {
+  socket.send("subscribe")
+  socket.eachText { text -> println(text) }
+}
+```
+
+| メソッド | 動作 |
+|---|---|
+| `send(text)`、`send(bytes)` | メッセージを送ります |
+| `receive()` | 次のメッセージを待ち、文字列で返します。接続が閉じた後は null です |
+| `receive(millis)` | その時間が過ぎると、あきらめて null を返します。閉じたかどうかは `isOpen()` で分かります |
+| `receiveBytes()` | 次のメッセージをバイト列で返します |
+| `eachText { text -> }` | 接続が閉じるまで、メッセージごとに動きます |
+| `close()`、`isOpen()`、`closeStatus()` | 接続を終えます。開いているかどうかを返します。相手が閉じたときのステータスを返します |
+
+- ヘッダーは省略できます。名前と値を交互に並べます。
+- 接続できないと `IOException` です。サーバが断ったときは、ステータスも示します（`the server answered 404`）。
+- 途中で接続が切れると、`receive()` が `IOException` を投げます。正常に終わったときは null です。
+- メッセージは、受け取るまで順に待ちます。1000 件たまると、送る側も待ちます。
+
 ### URL ユーティリティ
 
 ```

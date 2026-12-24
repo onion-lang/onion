@@ -189,7 +189,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Files` - ファイル操作（`eachLine` は大きなファイルを1行ずつ読む）
 - `DateTime` - 日付/時刻ユーティリティ
 - `Json` - JSONパース/シリアライズ
-- `Http` - HTTPクライアント
+- `Http` - HTTPクライアント。`Http::webSocket(url)` は WebSocket を開く（`send`、`receive`、`eachText`）
 - `Regex` - 正規表現
 - `Option`, `Result`, `Future` - 関数型
 - `Db` - JDBCアクセス (connect, query, update, トランザクション)

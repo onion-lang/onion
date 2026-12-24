@@ -130,6 +130,14 @@ onion.Http$Request#send=net
 onion.Http$Request#sendOrThrow=net
 onion.Http$Request#download=net,write
 onion.Http$HttpFailure#*=pure
+onion.Http#webSocket=net
+onion.Http$WebSocket#*=pure
+onion.Http$WebSocket#send=net
+onion.Http$WebSocket#receive=net
+onion.Http$WebSocket#receiveBytes=net
+onion.Http$WebSocket#eachText=net
+onion.Http$WebSocket#close=net
+onion.Http$WebSocketMessages#*=pure
 
 # TCP sockets. Everything that touches the socket is `net`; the accessors that only
 # report what was already established are not.

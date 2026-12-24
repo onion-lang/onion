@@ -265,6 +265,7 @@ keeps what the language offers in one file.
 - [x] `Event.Added` names a case of `enum Event`, and a bare `Closed` is answered with `new Closed()`.
 - [x] A field that holds a function is called like a method: `parser.run(text)`.
 - [x] An override of a Java method may return `T?`.
+- [x] `Http::webSocket(url)` opens a WebSocket: `send`, `receive`, `eachText`.
 - [x] `s[2..]` and `s[..2]`; `s.replaceAll(re"..") { m -> .. }`, `s.findAll(re"..")`, `s.map { c -> .. }`.
 - [x] No false W0015 for the parts of a `Pair`, a map entry or a parameter's elements.
 - [x] `Url`: addresses by their parts; `Format::parseDuration("1h30m")`, also in a document's `Duration`.

@@ -139,9 +139,20 @@ public:
 
   static def wordsOf(query: String): List[String] = new ArrayList[String](countsOf(query).keySet())
 
+  /** The words of a question, and the names its neighbours make: `group by` asks for `groupBy`. */
+  def questionWords(query: String): List[String] {
+    val words = wordsOf(query)
+    val pieces = query.toLowerCase(Locale::ROOT).split("[^a-z0-9]+")
+    for var i: Int = 0; i + 1 < pieces.length; i++ {
+      val name = stem(pieces[i] + pieces[i + 1])
+      if holding.containsKey(name) && !words.contains(name) { words.add(name) }
+    }
+    return words
+  }
+
   /** The sections that fit `query` best, best first. */
   def search(query: String, limit: Int): List[ManualEntry] {
-    val words = wordsOf(query)
+    val words = questionWords(query)
     val scores = new HashMap[ManualEntry, Double]()
     val found = new ArrayList[ManualEntry]()
     foreach entry in entries {
@@ -184,7 +195,7 @@ public:
   /** The section, or the blocks of it that fit `query` best, in their order, when it is longer than `limit`. */
   def excerpt(entry: ManualEntry, query: String, limit: Int): String {
     if entry.text().length() <= limit { return entry.text() }
-    val words = wordsOf(query)
+    val words = questionWords(query)
     val parts = blocks(entry.text())
     val points = new ArrayList[Double]()
     foreach part in parts {

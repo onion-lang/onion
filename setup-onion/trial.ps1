@@ -7,7 +7,7 @@ Get-Content -Raw "$PSScriptRoot\..\install.ps1" | Invoke-Expression
 (Get-Item HKCU:\Environment).GetValue('Path', '', 'DoNotExpandEnvironmentNames')
 (Get-Item HKCU:\Environment).GetValueKind('Path')
 $user = [Environment]::GetEnvironmentVariable('Path', 'User')
-Set-Content "$env:RUNNER_TEMP\x.on" -Encoding Ascii 'def main(args: String[]): void { args.toList.foreach { a -> println("[" + a + "]") } }'
+Set-Content "$env:RUNNER_TEMP\x.on" -Encoding Ascii 'foreach a in args { println("[" + a + "]") }'
 cmd /c "set `"PATH=C:\Windows\System32;$user`"&& where onion && onion --version && onion %RUNNER_TEMP%\x.on `"a b`" 50%% && cd /d %RUNNER_TEMP% && onion new hello && cd hello && onion test"
 if ($LASTEXITCODE) { throw "cmd: $LASTEXITCODE" }
 Measure-Command { onion "$env:RUNNER_TEMP\x.on" } | ForEach-Object TotalMilliseconds

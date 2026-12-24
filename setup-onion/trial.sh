@@ -2,7 +2,7 @@
 # Temporary: the installers on machines without Java.
 set -euxo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-flow='set -eu; . "$1" 2>/dev/null || true; command -v onion; onion --version; echo "println(\"héllo\")" > /tmp/x.on; onion /tmp/x.on; time onion /tmp/x.on; cd /tmp; rm -rf hello; onion new hello; cd hello; onion test; ls -l "$HOME/.local/lib/onion/lib/onion.jsa"; "$HOME/.local/lib/onion-jdk/bin/java" --list-modules | grep jdk.jdi'
+flow='set -e; . "$1" 2>/dev/null || true; command -v onion; onion --version; echo "println(\"héllo\")" > /tmp/x.on; onion /tmp/x.on; time onion /tmp/x.on; cd /tmp; rm -rf hello; onion new hello; cd hello; onion test; ls -l "$HOME/.local/lib/onion/lib/onion.jsa"; "$HOME/.local/lib/onion-jdk/bin/java" --list-modules | grep jdk.jdi'
 if [ "$(uname -s)" = Linux ]; then
   for image in ubuntu:24.04 alpine:3 fedora:latest debian:12-slim; do
     case $image in

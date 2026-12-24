@@ -952,7 +952,7 @@ val picked: String = Rand::choice(colors)
 
 ### Rand::shuffle
 
-リストをその場でシャッフル：
+順序を混ぜたリストのコピーを返します:
 
 ```onion
 import { java.util.ArrayList; }

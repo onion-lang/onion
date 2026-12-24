@@ -2680,6 +2680,7 @@ xs.any { x -> x > 1 }             // いずれかの要素が条件を満たせ�
 xs.all { x -> x > 0 }             // すべての要素が条件を満たせば true
 xs.none { x -> x > 5 }            // どの要素も条件を満たさなければ true
 xs.find { x -> x > 1 }            // 最初に条件を満たす要素、なければ null
+xs.reduce { a, b -> a + b }       // 左から順にまとめた値。空のリストなら null
 xs.forEach { x -> println(x) }    // 各要素に対して処理を実行、戻り値なし
 xs.count { x -> x > 1 }           // 条件を満たす要素の数
 xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - 途中の結果も残す fold

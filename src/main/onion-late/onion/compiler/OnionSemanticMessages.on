@@ -805,6 +805,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "collect" => return "map"
       case "firstOrNull" => return "first"
       case "lastOrNull" => return "last"
+      case "reduceOrNull" | "reduceLeft" => return "reduce"
       case "zipWithIndex" => return "withIndex"
       case "indexed" | "enumerate" => return "withIndex"
       case "skip" => return "drop"

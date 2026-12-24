@@ -311,10 +311,10 @@ try {
 IO::println("")
 val athletes: List[Athlete] = [alice, bob]
 val totalCals = athletes.map { a -> (a as Athlete).totalCalories() }
-  .reduce { a, b -> a + b }
+  .reduce(0.0) { a, b -> a + b }
 IO::println("── Grand total across all athletes ──────────────────────────────────")
 IO::println("  Combined calories burned: #{totalCals.twoDecimals()} kcal")
-IO::println("  Sessions: #{athletes.map { a -> (a as Athlete).getLogs().size }.reduce { a, b -> a + b }}")
+IO::println("  Sessions: #{athletes.map { a -> (a as Athlete).getLogs().size }.reduce(0) { a, b -> a + b }}")
 
 IO::println("")
 IO::println("=== Done ===")

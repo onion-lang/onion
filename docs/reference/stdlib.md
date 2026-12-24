@@ -2585,6 +2585,7 @@ xs.any { x -> x > 1 }             // true if some element matches
 xs.all { x -> x > 0 }             // true if every element matches
 xs.none { x -> x > 5 }            // true if no element matches
 xs.find { x -> x > 1 }            // first matching element, or null
+xs.reduce { a, b -> a + b }       // combined from the left; null for an empty list
 xs.forEach { x -> println(x) }    // runs an action per element, returns nothing
 xs.count { x -> x > 1 }           // how many elements match
 xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - fold that keeps every step

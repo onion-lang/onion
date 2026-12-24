@@ -24,7 +24,7 @@ ann joined
 bob left: no reason
 ```
 
-<!-- en: 82061dd992 -->
+<!-- en: ee41d2d0b4 -->
 ## 写法
 
 | Kotlin | Onion |
@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`、`["a": 1]`。两者都可以修改 |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `pairs.map { (a, b) -> a + b }` | 相同。对映射则不加括号，写作 `m.map { k, v -> ... }` |
 | `val (a, b) = pair` | 相同，适用于记录、列表和映射条目 |
 | `a?.b()`, `a ?: b`, `a!!` | 相同 |
 | `class A : B(), C` | `class A extends B conforms C` |

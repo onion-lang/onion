@@ -400,12 +400,6 @@ class ButtonHandler conforms ActionListener {
 
 Onion used to accept `self` as a second spelling of `this`. It is retired: `self` is now error E0117, and `onion migrate` rewrites it (see the [migration guide](../migration/pre-1.0.md)).
 
-## Next Steps
-
-- [Inheritance](inheritance.md) - Extending classes and implementing interfaces
-- [Java Interoperability](java-interop.md) - Working with Java classes
-- [Examples](../examples/oop.md) - Object-oriented examples
-
 ## Records
 
 Records are concise immutable data classes with generated `equals`,
@@ -676,7 +670,7 @@ bare `T`. The plain constant form cannot take type parameters: it compiles to a
 ### A case that needs its own clauses
 
 A `case` line takes no body, `derive!` or `from` clause. When one case needs a
-method, a `law`/`example`, its own JSON encoding or a regex parser, declare it
+method, a predicate checked at build time, its own JSON encoding or a regex parser, declare it
 as a `record` beside the enum that `conforms` to it, and drop the `case`:
 
 ```onion
@@ -745,3 +739,9 @@ sealed interface Res[T, E] {
 
 val r: Res[Int, String] = new Res.Ok[Int, String](3)
 ```
+
+## Next Steps
+
+- [Inheritance](inheritance.md) - Extending classes and implementing interfaces
+- [Java Interoperability](java-interop.md) - Working with Java classes
+- [Examples](../examples/oop.md) - Object-oriented examples

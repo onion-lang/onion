@@ -32,7 +32,7 @@ println(dog.speak())  // "Woof!"
 
 ### Calling Parent Constructor
 
-Call the parent constructor via the super-initializer list on `def this`:
+Pass the parent constructor's arguments in the `extends` clause. They can use the class's own parameters:
 
 ```onion
 class Vehicle {

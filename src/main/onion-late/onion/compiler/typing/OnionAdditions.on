@@ -59,6 +59,12 @@ final class OnionAdditions {
 
   def plusOperator(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     if left.`type`().isObjectType() && !isString(left) && !isString(right) {
+      // The `acc` that an empty literal starts takes the type of what is added to it.
+      val settled = host.settledType(left.`type`(), right.`type`())
+      if settled != null {
+        val whole = settled as TypedAST.Type
+        return host.tryOperatorMethod(node, "+", new TypedAST.AsInstanceOf(left, whole), new TypedAST.AsInstanceOf(right, whole))
+      }
       return host.tryOperatorMethod(node, "+", left, right)
     }
     return null

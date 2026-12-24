@@ -210,7 +210,7 @@ final class OnionExtensionCalls {
     val method = host.byReceiverSpecificity(pool.toArray(new TypedAST.Method[0]))[0]
     // Closure slots stay null and are skipped when the known arguments pin the formals (#256).
     val knownStatic = prepend(staticReceiver(target, ext), preliminaryParams)
-    val formals = host.preliminaryFormals(node, method, knownStatic, asType(expected))
+    val formals = startingFromEmpty(host.preliminaryFormals(node, method, knownStatic, asType(expected)), method, args, preliminaryParams, untyped, context)
     var failed = false
     val finalArgs = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
@@ -226,6 +226,30 @@ final class OnionExtensionCalls {
     if failed { return null }
     val staticArgs = prepend(staticReceiver(target, ext), finalArgs)
     return host.finishLambdaCall(node, method, staticArgs, context, asType(expected), candidates.dictionaryCount(method), args.length)
+  }
+
+  /**
+   * `xs.fold([]) { acc, x -> acc + [x] }`: the empty literal says nothing of the type `R` it
+   * starts, and the lambda does. The lambda is typed once with the literal's elements open; when
+   * its result leaves nothing open, that is `R`. Otherwise the parameters stay as they were.
+   */
+  def startingFromEmpty(formals: TypedAST.Type[], method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                        untyped: Int[], context: LocalContext): TypedAST.Type[] {
+    if untyped.length != 1 || untyped[0] + 1 >= formals.length { return formals }
+    for var i: Int = 0; i < args.length && i + 1 < formals.length; i++ {
+      val declared = method.arguments()[i + 1]
+      val start: TypedAST.Type? = if params[i] == null { null } else { host.openElementsOf(params[i]) }
+      if start != null && isTypeVariable(declared) && isTypeVariable(formals[i + 1]) {
+        val name = asTypeVariable(declared).name()
+        val slot = untyped[0]
+        val result = host.lambdaResult(args[slot], context, host.withVariable(formals[slot + 1], name, start as TypedAST.Type))
+        if result == null { return formals }
+        val settled = new TypedAST.Type[formals.length]
+        for var k: Int = 0; k < formals.length; k++ { settled[k] = host.withVariable(formals[k], name, result as TypedAST.Type) }
+        return settled
+      }
+    }
+    return formals
   }
 
   def attempt(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],

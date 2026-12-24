@@ -125,9 +125,10 @@ public:
       assert(msgs.get(0).contains("shape line = re\"...\""), msgs.get(0))
     }
 
-    test("a yaml shape rejects a list") {
-      val msgs = e0061(program("a: List[String]", "  shape y = yaml"))
-      assert(msgs.size() == 1 && msgs.get(0).contains("shape y = yaml"), msgs.toString())
+    test("a config shape rejects a list, and a yaml shape reads it") {
+      val msgs = e0061(program("a: List[String]", "  shape y = config"))
+      assert(msgs.size() == 1 && msgs.get(0).contains("shape y = config"), msgs.toString())
+      assert(errors(program("a: List[String]", "  shape y = yaml")).isEmpty())
     }
 
     test("a yaml shape accepts a nullable scalar (#1969)") {

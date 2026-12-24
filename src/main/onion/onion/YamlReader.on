@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
+  java.util.IdentityHashMap
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
@@ -32,8 +33,21 @@ internal final class YamlReader {
   /** The first line that is not of the document being read. */
   var end: Int = 0
   var depth: Int = 0
+  /** Where each entry of each collection begins, by its key or its index; null when nobody asks. */
+  var positions: IdentityHashMap[Object, Map[Object, JInteger]]? = null
+  /** For each line, how many characters come before it. */
+  val starts: List[JInteger] = new ArrayList[JInteger]()
 
 public:
+  def this(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]) : this(text) {
+    this.positions = positions
+    starts.add(0)
+    foreach i in 0..<text.length() {
+      val c = text.charAt(i)
+      if c == '\n' || (c == '\r' && !(i + 1 < text.length() && text.charAt(i + 1) == '\n')) { starts.add(i + 1) }
+    }
+  }
+
   def this(text: String) {
     val read = new ArrayList[String]()
     foreach line: String in text.split("\r\n|\r|\n", -1) { read.add(line) }
@@ -133,6 +147,18 @@ private:
 
   static def failure(message: String, line: Int): Yaml.YamlParseException = new Yaml.YamlParseException(message, line + 1)
 
+  /** Notes that the entry of `container` under `key` begins on `line`. */
+  def locate(container: Object, key: Object, line: Int): void {
+    val known = positions
+    if known == null || line >= starts.size() { return }
+    var places = known.get(container)
+    if places == null {
+      places = new HashMap[Object, JInteger]()
+      known.put(container, places as Map[Object, JInteger])
+    }
+    (places as Map[Object, JInteger]).put(key, starts.get(line))
+  }
+
   def deeper(): void {
     depth += 1
     if depth > DEEPEST { throw failure("Nested more than " + DEEPEST + " deep", row) }
@@ -169,6 +195,7 @@ private:
       if at < indent || (at == indent && !isItem(line.trim())) { return items }
       if at > indent { throw failure("This line is indented deeper than the item above: " + line.trim(), row) }
       val rest = line.substring(at + 1)
+      locate(items, items.size(), row)
       if isBlank(rest) {
         row += 1
         items.add(if nextContent() < end && indentOf(lines.get(row)) > indent { blockNode(indent) } else { null })
@@ -263,7 +290,7 @@ private:
   }
 
   /** Stores an entry. A key may appear once; what `<<` merges in gives way to the keys beside it. */
-  static def put(
+  def put(
     entries: Map[String, Object?], own: HashSet[String], written: String, key: String, value: Object?, line: Int
   ): void {
     if written == "<<" && mergeInto(entries, value) { return }
@@ -272,6 +299,7 @@ private:
         "Duplicate key '" + key + "' (a key may appear once; the first value would be silently dropped)", line)
     }
     entries.put(key, value)
+    locate(entries, key, line)
   }
 
   /** Adds the entries of a mapping, or of each mapping in a list. False for any other value. */
@@ -564,6 +592,7 @@ private:
       val quote = next == '"' || next == '\''
       val at = row
       val from = column
+      locate(items, items.size(), at)
       val item = flowNode()
       if flowNext(start) == ':' && (quote || endsFlowKey(lines.get(row), column + 1)) {
         // [a: 1] is a list of one mapping

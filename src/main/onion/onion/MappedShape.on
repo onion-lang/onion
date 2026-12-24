@@ -94,7 +94,11 @@ public:
       doc = codec.read(text, positions)
     } catch e: Exception {
       // The parser knows where it gave up; say so.
-      val at = positionOf(text, codec.offsetOf(e), origin)
+      val at = if e is Yaml.YamlParseException {
+        Origin::atLine(if origin == null { "<input>" } else { origin.source() }, (e as Yaml.YamlParseException).getLine())
+      } else {
+        positionOf(text, codec.offsetOf(e), origin)
+      }
       return Outcome::bad(Defect::at(at, "", "valid " + codec.name(), messageOf(e)))
     }
     if doc == null && text.isBlank() {
@@ -508,10 +512,12 @@ private:
 
     def read(text: String): Object throws Exception = Yaml::parse(text)
 
+    override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
+      Yaml::parse(text, positions)
+
     def write(fields: Map[String, Object]): String = Yaml::stringify(fields)
 
-    // Yaml reports a line rather than an offset. MappedShape only understands offsets,
-    // so let it fall back to the caller's origin instead of guessing.
+    // Yaml reports a line, which readDocument asks for.
     def offsetOf(e: Exception): Int = -1
 
     def name(): String = "YAML"

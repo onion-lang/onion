@@ -61,9 +61,9 @@ protected:
           shapeNames.add(m.name())
         }
       }
-      // A record with a json shape can be a component of another json shape; the nesting
+      // A record with a json or yaml shape can be a component of another; the nesting
       // record reaches it through this one hidden method rather than by the shape's name.
-      val jsonClause: AST.ShapeClause? = JsonShapeComponents::firstJsonClause(declaration)
+      val jsonClause: AST.ShapeClause? = JsonShapeComponents::nestingClause(declaration)
       if jsonClause != null && shapeNames.contains(jsonClause.name()) { generated.add(synthesizeHiddenJsonShape(declaration, jsonClause)) }
       // A generic record's synthesized statics take and return `R[T, ...]`, so each one is
       // generic over the record's own type parameters (#2321).
@@ -191,12 +191,12 @@ protected:
     // typing reports the unknown format
     if factory == null { return null }
     val components = declaration.argsList()
-    // A json shape also reads lists, nested records and absent keys. A yaml or config
+    // A json or yaml shape also reads lists, nested records and absent keys. A config
     // shape reads a nullable (`T?`) scalar too (#1969). Typing reports what cannot be
     // read (E0061).
     val tags = new ArrayList[String]()
     foreach a in components {
-      val tag: String? = if JsonShapeComponents::isJsonFormat(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
+      val tag: String? = if JsonShapeComponents::readsStructure(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
       if tag == null { return null }
       tags.add(tag)
     }

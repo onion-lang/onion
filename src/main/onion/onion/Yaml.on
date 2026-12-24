@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.util.IdentityHashMap
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
@@ -84,9 +85,12 @@ public:
    * Throws YamlParseException, with the line, if the text cannot be read or holds a second document.
    */
   static def parse(text: String?): Object throws YamlParseException {
-    val found = new YamlReader(text ?: "").documents(true)
-    return if found.isEmpty() { new LinkedHashMap[String, Object]() as Object } else { found.get(0) }
+    return only(new YamlReader(text ?: ""))
   }
+
+  /** `parse`, which also notes the character offset at which each entry's line begins. */
+  internal static def parse(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws YamlParseException =
+    only(new YamlReader(text, positions))
 
   /** Parses a stream of documents separated by `---`. A document with nothing in it is left out. */
   static def parseAll(text: String?): List[Object] throws YamlParseException =
@@ -105,6 +109,11 @@ public:
 
 private:
   def this { }
+
+  static def only(reader: YamlReader): Object throws YamlParseException {
+    val found = reader.documents(true)
+    return if found.isEmpty() { new LinkedHashMap[String, Object]() as Object } else { found.get(0) }
+  }
 
   // ========== Rendering ==========
 

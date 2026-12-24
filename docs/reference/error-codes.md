@@ -703,19 +703,19 @@ record Inner(x: Int)
 record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a supported component type
 ```
 
-A `shape name = ...` clause (regex, `yaml` or `config`) reads its components the same
+A `shape name = ...` clause (regex or `config`) reads its components the same
 way, so the same restriction applies; the message names the clause that could not
 produce the component (`shape line = re"..."`, `from re"..."`).
 
-`from re"..."` and a regex/`yaml`/`config` shape also accept `T?` of any of those
+`from re"..."` and a regex/`config` shape also accept `T?` of any of those
 scalars — the capture group (or key) may be absent, and the component is then `null`
 instead of the non-null sentinel (`""` for `String`) a missing non-nullable component
 still gets. `T?` is only accepted when the inner type `T` is itself a supported scalar;
 `Inner?` for an unsupported `Inner` is still E0061. `derive!(Json, Yaml)` accepts `T?`
 too, with the same null-for-absent semantics — see E0062.
 
-A `shape name = json` clause reads more: besides the scalars, `List[S]` of a scalar, a
-record `R` that declares a json shape of its own, `List[R]`, and `T?` of any of these.
+A `shape name = json` or `yaml` clause reads more: besides the scalars, `List[S]` of a scalar, a
+record `R` that declares a json or yaml shape of its own, `List[R]`, and `T?` of any of these.
 Anything else is still E0061 for it — a `Map`, an array, `List[List[S]]`, `List[S?]`, a
 record with no json shape, or a type alias standing for one of the accepted types:
 

@@ -253,7 +253,7 @@ public:
   def hiddenShapeMethod(): String =
     JsonShapeComponents::HiddenShapeMethod()
   def hasJsonClause(declaration: AST.RecordDeclaration): Boolean =
-    JsonShapeComponents::firstJsonClause(declaration) != null
+    JsonShapeComponents::nestingClause(declaration) != null
   def jsonTagOfType(tp: TypedAST.Type, isJsonRecord: java.util.function.Predicate[TypedAST.ClassType]): String? =
     JsonShapeComponents::tagOfType(tp, (ct: TypedAST.ClassType) -> isJsonRecord.test(ct))
   def synthesisArgType(node: AST.RecordDeclaration, i: Int, arg: AST.Argument): AST.TypeNode =

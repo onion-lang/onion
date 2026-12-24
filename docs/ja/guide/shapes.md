@@ -160,11 +160,11 @@ Person::doc().parse("{\"age\": 30}")
 
 ### リスト・入れ子のレコード・欠けてよいキー
 
-`json` の shape はスカラーだけでなく構造も読みます。スカラーの成分型に加えて、json
-shape の成分には次の型が使えます。
+`json` と `yaml` の shape はスカラーだけでなく構造も読みます。スカラーの成分型に加えて、
+成分には次の型が使えます。
 
 - スカラー `S` の `List[S]` — そのスカラーの JSON 配列
-- 自身も json shape を宣言したレコード `R` — 入れ子の JSON オブジェクト
+- 自身も json か yaml の shape を宣言したレコード `R` — 入れ子のオブジェクト
 - そのようなレコードの `List[R]` — オブジェクトの配列
 - json shape を宣言した `case` つきの enum — [いくつかのうちの 1 つのオブジェクト](#one-of-several)
 - これらすべての `T?` — キーが欠けていても `null` でもよく、そのとき成分は `null`
@@ -186,7 +186,7 @@ public:
 }
 ```
 
-入れ子のレコードは、宣言順で**最初の** json shape を通して読まれます。json shape を複数
+入れ子のレコードは、宣言順で**最初の** json shape を通して読まれます。json shape がなければ、最初の yaml shape を使います。json shape を複数
 持つレコードは、入れ子で使わせたいものを先頭に書きます。レコードの宣言位置は問わず、
 自分自身を含むこともできます（`record Node(name: String, kids: List[Node])`）。
 
@@ -198,6 +198,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+yaml の shape は、ワークフローや compose ファイルも同じように読みます。欠陥は行番号を示します。
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 ### 既定値
@@ -224,11 +235,11 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### フォーマットごとの違い
 
-ここまで読めるのは `json` だけです。正規表現・`yaml`・`config` の shape はスカラーに
+ここまで読めるのは `json` と `yaml` だけです。正規表現・`config` の shape はスカラーに
 留まり、レコードの shape はすべて同じ成分を読むので、それらを混在させたレコードも
 同様です —— E0061 は成分を読めない句を名指しします。
 
-正規表現・`yaml`・`config` の shape も、`json` と同様にスカラーの `T?` を受け付けます
+正規表現・`config` の shape も、`json` や `yaml` と同様にスカラーの `T?` を受け付けます
 —— キーが欠けている、またはマッチに参加しなかったキャプチャグループは、非 null の成分が
 欠けたときの代替値（`String` なら `""`）ではなく `null` になります。`derive!(Json, Yaml)`
 も `T?` を受け付けます —— キーが欠けている、または JSON/YAML の `null` は `null` として

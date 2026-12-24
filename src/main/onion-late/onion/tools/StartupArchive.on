@@ -1,0 +1,156 @@
+module onion.tools
+
+import {
+  java.io.File
+  java.lang.ProcessBuilder.Redirect
+  java.nio.channels.FileChannel
+  java.nio.channels.FileLock
+  java.nio.file.CopyOption
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.StandardCopyOption
+  java.nio.file.StandardOpenOption
+}
+
+/**
+ * The JVM class archive (class-data sharing) that makes `onion` and `onionc` start fast.
+ *
+ * A launcher passes `-Donion.startup.archive=<path>`. When that archive is missing, or was made
+ * from another Onion or another JDK, `refresh` starts a separate process that makes it, and the
+ * command itself carries on at once. The next command starts from the archive.
+ *
+ * `<path>.key` says what the archive was made from. It is also written when the JVM cannot make
+ * one, so a failure is not repeated on every run.
+ */
+final class StartupArchive {
+  /** What the archive is trained on: the classes that common scripts load. */
+  static val SAMPLE: String = """
+record Entry(name: String, size: Int)
+val entries = [new Entry("a", 3), new Entry("b", 5)]
+val total = entries.map { e -> e.size() }.filter { n -> n > 1 }.fold(0) { a, n -> a + n }
+val counts: Map[String, Int] = [:]
+foreach e in entries { counts[e.name()] = (counts[e.name()] ?: 0) + 1 }
+def label(n: Int): String = n match { case 1 | 2 => "few"; case _ => "many" }
+foreach line in "x 1\ny 2".split("\n").toList { println(line.trim() + label(total)) }
+println(entries.sortedBy { e -> e.name() })
+println(Files::exists(".") + " " + counts.size)
+"""
+
+  static def java(): String = Paths::get(System::getProperty("java.home"), ["bin", "java"].toArray(new String[0])).toString()
+
+  /** `onion.jar` and the jars shipped with it, without what the user's CLASSPATH added. */
+  static def shippedClasspath(): String {
+    val entries = System::getProperty("java.class.path").split(File::pathSeparator)
+    val home = new File(entries[0]).getAbsoluteFile().getParentFile()!!
+    val lib = new File(home, "lib")
+    val shipped: List[String] = [entries[0]]
+    for var i = 1; i < entries.length; i++ {
+      if new File(entries[i]).getAbsoluteFile().getParentFile() != lib { break }
+      shipped << entries[i]
+    }
+    return String::join(File::pathSeparator, shipped)
+  }
+
+  static def run(command: List[String]): Int {
+    val builder = new ProcessBuilder(command)
+    builder.environment().remove("ONION_DAEMON")
+    return builder.redirectOutput(Redirect::DISCARD).redirectError(Redirect::DISCARD).start().waitFor()
+  }
+
+  static def keyFile(archive: Path): Path = Paths::get(archive.toString() + ".key")
+
+  /** Moves the archive into place. Windows refuses while a running command still uses the old one. */
+  static def install(made: Path, archive: Path): void {
+    val replace = [StandardCopyOption::REPLACE_EXISTING as CopyOption].toArray(new CopyOption[0])
+    var attempt = 0
+    while true {
+      try {
+        Files::move(made, archive, replace)
+        return
+      } catch busy: java.io.IOException {
+        attempt += 1
+        if attempt == 20 { throw busy }
+        Thread::sleep(500L)
+      }
+    }
+  }
+
+  static def make(archive: Path): void {
+    val classpath = shippedClasspath()
+    val work = Files::createTempDirectory("onion-startup")
+    val list = work.resolve("classes.lst")
+    // In the archive's own directory, so that moving it into place is atomic.
+    val made = Paths::get(archive.toString() + ".new")
+    try {
+      run([java(), "-XX:DumpLoadedClassList=" + list, "-cp", classpath, "onion.tools.StartupArchive", "train", work.toString()])
+      Files::deleteIfExists(made)
+      run([java(), "-Xshare:dump", "-XX:SharedClassListFile=" + list, "-XX:SharedArchiveFile=" + made, "-cp", classpath])
+      if Files::exists(made) { install(made, archive) } else { Files::deleteIfExists(archive) }
+    } finally {
+      Files::deleteIfExists(made)
+      onion.Files::deleteDir(work.toString())
+    }
+  }
+
+  /** Runs in the process whose loaded classes become the archive. */
+  static def train(work: String): void {
+    val good = work + File::separator + "Sample.on"
+    val bad = work + File::separator + "Broken.on"
+    onion.Files::writeText(good, SAMPLE)
+    onion.Files::writeText(bad, "val n: Int = \"text\"\nprintln(m)\n")
+    ConsoleEncoding::install()
+    OnionCli::run([good].toArray(new String[0]), Paths::get(work), System::out, System::err)
+    CompilerFrontend::runCommandLine(["-d", work, good].toArray(new String[0]))
+    CompilerFrontend::runCommandLine(["-d", work, bad].toArray(new String[0]))
+  }
+
+public:
+  static val PROPERTY: String = "onion.startup.archive"
+
+  /** What the archive depends on: the JVM, and the jars by path, size and time. */
+  static def key(): String {
+    val classpath = shippedClasspath()
+    val jar = new File(classpath.split(File::pathSeparator)[0])
+    return String::join("\n", ["1", System::getProperty("java.vm.version"), System::getProperty("java.vm.vendor"), classpath,
+      "" + jar.length(), "" + jar.lastModified()])
+  }
+
+  static def isCurrent(archive: Path): Boolean {
+    val file = keyFile(archive)
+    return Files::exists(file) && Files::readString(file) == key()
+  }
+
+  /** Makes the archive in the background if the launcher named one that is missing or out of date. */
+  static def refresh(): void {
+    val path: String? = System::getProperty(PROPERTY)
+    if path == null || path!!.isEmpty() { return }
+    try {
+      val archive = Paths::get(path!!).toAbsolutePath()
+      if isCurrent(archive) || !Files::isWritable(archive.getParent()) { return }
+      new ProcessBuilder([java(), "-cp", shippedClasspath(), "onion.tools.StartupArchive", "make", archive.toString()])
+        .redirectOutput(Redirect::DISCARD).redirectError(Redirect::DISCARD).start()
+    } catch error: Exception {
+      // Only the speed of the next start depends on this, so the command goes on without it.
+    }
+  }
+
+  static def main(args: String[]): void {
+    if args.length == 2 && args[0] == "train" {
+      train(args[1])
+      return
+    }
+    if args.length != 2 || args[0] != "make" {
+      System::err.println("usage: onion.tools.StartupArchive make <archive>")
+      System::exit(2)
+    }
+    val archive = Paths::get(args[1]).toAbsolutePath()
+    val options = [StandardOpenOption::CREATE as java.nio.file.OpenOption, StandardOpenOption::WRITE]
+    try (val channel = FileChannel::open(Paths::get(archive.toString() + ".lock"), options.toArray(new java.nio.file.OpenOption[0]))) {
+      // Several commands may start at once; one of them makes the archive.
+      val lock: FileLock? = channel.tryLock()
+      if lock == null || isCurrent(archive) { return }
+      try { make(archive) } finally { Files::writeString(keyFile(archive), key()) }
+    }
+  }
+}

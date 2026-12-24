@@ -132,18 +132,22 @@ fi
 
 # ---- AppCDS archive (halves JVM startup for scripts) ----
 echo ""
-echo "Generating class-data-sharing archive (faster startup)..."
+echo "Making the startup archive (faster startup)..."
+rm -f "$LIB_DIR/onion.jsa" "$LIB_DIR/onion.jsa.key"
+if ! java -cp "$LIB_DIR/onion.jar" onion.tools.StartupArchive make "$LIB_DIR/onion.jsa" >/dev/null 2>&1; then
+# Releases up to 0.171 have no StartupArchive.
 CDS_TMP="$(mktemp /tmp/onion-cds-XXXXXX.on)"
 echo 'IO::println("")' > "$CDS_TMP"
 if java $JVM_FLAGS -XX:+UseParallelGC -XX:ArchiveClassesAtExit="$LIB_DIR/onion.jsa" \
      -cp "$LIB_DIR/onion.jar" onion.tools.OnionCli "$CDS_TMP" >/dev/null 2>&1 \
-   && [ -f "$LIB_DIR/onion.jsa" ]; then
+   && [ -f "$LIB_DIR/onion.jsa" ]; then :; else rm -f "$LIB_DIR/onion.jsa"; fi
+rm -f "$CDS_TMP"
+fi
+if [ -f "$LIB_DIR/onion.jsa" ]; then
   echo "  $LIB_DIR/onion.jsa"
 else
-  rm -f "$LIB_DIR/onion.jsa"
-  echo "  (skipped — JVM does not support dynamic CDS)"
+  echo "  (skipped: this JVM cannot make one)"
 fi
-rm -f "$CDS_TMP"
 
 # ---- Write launchers ----
 write_launcher() {
@@ -166,13 +170,13 @@ case "\$ONION_JAVA_OPTS" in
     *GC*) ;;
     *) GC_FLAGS="-XX:+UseParallelGC" ;;
 esac
-CDS_FLAGS=""
+CDS_FLAGS="-Donion.startup.archive=$LIB_DIR/onion.jsa"
 if [ -f "$LIB_DIR/onion.jsa" ]; then
     # -Xshare:auto means an archive built by a different JDK, or for an install that has
     # since moved, is refused and the JVM carries on normally -- but it says so on stderr
     # every run, which lands in anything capturing this tool's output. Silence it unless
     # ONION_DEBUG_STARTUP asks to see it.
-    CDS_FLAGS="-XX:SharedArchiveFile=$LIB_DIR/onion.jsa -Xshare:auto"
+    CDS_FLAGS="\$CDS_FLAGS -XX:SharedArchiveFile=$LIB_DIR/onion.jsa -Xshare:auto"
     [ -z "\$ONION_DEBUG_STARTUP" ] && CDS_FLAGS="\$CDS_FLAGS -Xlog:cds=off -Xlog:cds+dynamic=off"
 fi
 $extra

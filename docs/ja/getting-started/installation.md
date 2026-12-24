@@ -71,21 +71,19 @@ java -jar onion.jar --help
 
 ## 起動時間と JVM フラグ
 
-Onion は実行のたびに JVM を起動し、その大半はコンパイラのクラスロードに費やされます。
-[AppCDS](https://openjdk.org/jeps/350) のアーカイブでクラスを共有すると、これがおよそ半分に
-なります。JDK 25 での実測で、`onion run/Hello.on` が 0.73 秒から 0.38 秒になりました。
+Onion は実行のたびに JVM を起動し、時間の多くをコンパイラの読み込みに使います。
+Onion はそのクラスを起動用アーカイブ
+（[クラスデータ共有](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)）に
+保存しておきます。これにより `run/Hello.on` の実行は約 0.32 秒から 0.15 秒になります（JDK 21）。
 
-`curl | sh` のインストーラはアーカイブを自動で作ります。配布 zip から入れた場合は、展開後に
-一度だけ次を実行してください。
+利用者がすることはありません。
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- 初回の実行が、裏側でアーカイブを作ります。約 2 秒かかります。
+- Onion や JDK を更新すると、次の実行が作り直します。
+- 場所は `onion.jar` の隣の `lib/onion.jsa`（約 20 MB）です。そこに書き込めないときは、Onion の
+  キャッシュディレクトリ（`$ONION_CACHE_DIR`、Linux では `~/.cache/onion`）に置きます。
 
-`onion.jar` と同じ場所に `lib/onion.jsa`（約 15MB）が作られます。生成をランチャ経由にしている
-のは意図的で、アーカイブは作成時と同じ classpath でしか使えないためです。Onion を更新したときや
-JDK を切り替えたときは作り直してください。作り直すまでの間、JVM は古いアーカイブを黙って拒否し、
-高速化なしで通常どおり動作します。
+`ONION_CDS_ARCHIVE=<パス>` で別の場所に置けます。`ONION_CDS_ARCHIVE=off` で使わなくなります。
 
 追加の JVM フラグは `ONION_JAVA_OPTS` で渡します。
 

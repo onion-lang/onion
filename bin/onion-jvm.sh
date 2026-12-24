@@ -14,8 +14,7 @@
 #   ONION_JAVA_OPTS     extra JVM flags (heap, an agent, -XX:TieredStopAtLevel=1, …).
 #                       There was previously no way to set any of these short of
 #                       hand-writing a `java -cp` command.
-#   ONION_CDS_ARCHIVE   override the archive location.
-#   ONION_GENERATE_CDS  write the archive instead of using it.
+#   ONION_CDS_ARCHIVE   override the archive location; `off` turns it off.
 #   ONION_DEBUG_STARTUP show what the JVM makes of the archive rather than silencing it.
 
 ONION_JVM_ARGS=""
@@ -56,25 +55,40 @@ case "$ONION_JAVA_OPTS" in
     *) ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:+UseParallelGC" ;;
 esac
 
-# Application class-data sharing. Starting `onion` on a trivial script loads about 2650
-# classes; sharing them costs ~15 MB on disk and cuts the run roughly in half (measured
-# on JDK 25: 0.68s -> 0.35s for `onion run/Hello.on`).
-#
-# Generation goes back through the launcher rather than being scripted separately,
-# because an archive is only usable when the classpath string matches the one it was
-# built with — reconstructing that classpath somewhere else is exactly the duplication
-# that stops matching later.
-ONION_CDS_ARCHIVE="${ONION_CDS_ARCHIVE:-$ONION_HOME/lib/onion.jsa}"
-
-if [ -n "$ONION_GENERATE_CDS" ]; then
-    ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:ArchiveClassesAtExit=$ONION_CDS_ARCHIVE"
-elif [ -f "$ONION_CDS_ARCHIVE" ]; then
-    # -Xshare:auto is the default, but say it: with it, an archive built by a different
-    # JDK or for an install that has since moved is refused and the JVM carries on
-    # normally. Correct — but it narrates the refusal on stderr every run. Silence that
-    # unless someone is deliberately looking.
-    ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:SharedArchiveFile=$ONION_CDS_ARCHIVE -Xshare:auto"
-    if [ -z "$ONION_DEBUG_STARTUP" ]; then
-        ONION_JVM_ARGS="$ONION_JVM_ARGS -Xlog:cds=off -Xlog:cds+dynamic=off"
+# The startup archive (class-data sharing): the classes `onion` loads, kept ready to map into
+# memory. It cuts the time to run a small script to about a third. `onion.tools.StartupArchive`
+# makes it in the background on the first run, and again after an upgrade of Onion or the JDK;
+# `onion.startup.archive` tells it where. An install that this user cannot write to keeps the
+# archive in the user's cache directory instead.
+if [ -z "$ONION_CDS_ARCHIVE" ]; then
+    ONION_CDS_ARCHIVE="$ONION_HOME/lib/onion.jsa"
+    if [ ! -w "$ONION_HOME/lib" ]; then
+        if [ -n "$ONION_CACHE_DIR" ]; then
+            _onion_cache="$ONION_CACHE_DIR"
+        elif [ -d "$HOME/Library/Caches" ]; then
+            _onion_cache="$HOME/Library/Caches/onion"
+        else
+            _onion_cache="${XDG_CACHE_HOME:-$HOME/.cache}/onion"
+        fi
+        _onion_id=$(printf '%s' "$ONION_HOME" | cksum | cut -d' ' -f1)
+        [ -d "$_onion_cache" ] || mkdir -p "$_onion_cache" 2>/dev/null
+        ONION_CDS_ARCHIVE="$_onion_cache/startup-$_onion_id.jsa"
     fi
 fi
+
+case "$ONION_CDS_ARCHIVE" in
+    # ONION_JVM_ARGS is split at spaces, so such a path cannot be passed.
+    off | *[[:space:]]*) ;;
+    *)
+        ONION_JVM_ARGS="$ONION_JVM_ARGS -Donion.startup.archive=$ONION_CDS_ARCHIVE"
+        if [ -f "$ONION_CDS_ARCHIVE" ]; then
+            # With -Xshare:auto, an archive from another JDK or for an install that has since
+            # moved is refused and the JVM carries on normally. Correct, but it narrates the
+            # refusal on stderr every run. Silence that unless someone is deliberately looking.
+            ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:SharedArchiveFile=$ONION_CDS_ARCHIVE -Xshare:auto"
+            if [ -z "$ONION_DEBUG_STARTUP" ]; then
+                ONION_JVM_ARGS="$ONION_JVM_ARGS -Xlog:cds=off -Xlog:cds+dynamic=off"
+            fi
+        fi
+        ;;
+esac

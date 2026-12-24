@@ -63,6 +63,11 @@ public:
       check("install.sh", archive)
     }
 
+    test("both say where to make a missing archive") {
+      check("bin/onion-jvm.sh", "-Donion.startup.archive=")
+      check("install.sh", "-Donion.startup.archive=")
+    }
+
     test("the installer and dogfood use their build outputs") {
       check("install.sh", "target/standalone/onion-assembly.jar")
       check("dogfood/run.sh", "target/standalone/dist/onion.jar")
@@ -70,7 +75,7 @@ public:
 
     test("Windows mirrors the POSIX setup") {
       foreach marker in ["ONION_JAVA_OPTS", "SharedArchiveFile", "-Xshare:auto", "-Xlog:cds",
-                         "ArchiveClassesAtExit", archive, "UseParallelGC"] {
+                         "onion.startup.archive", archive, "UseParallelGC"] {
         check("bin/onion-jvm.bat", marker)
       }
     }

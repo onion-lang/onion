@@ -3236,7 +3236,7 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 | 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
 | a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
 | request bodies being received that fill a quarter of the heap | 503 |
-| a client that takes nothing of its answer for a minute | the connection is closed |
+| a client that takes less than 64 KiB of a longer answer in a minute | the connection is closed |
 
 - Raise `maxConcurrent` when handlers mostly wait for a database or another service.
 - A slow client holds a connection, but never a handler's turn.

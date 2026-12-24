@@ -28,30 +28,31 @@ median of 3 runs. Compare the rows with each other, not with other machines.
 
 | Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |
 |---|---|--:|--:|--:|--:|--:|
-| 13 bytes of text | Onion | 131,672 | 39% | 0.43 | 16.95 | 0 |
-| 13 bytes of text | nginx | 338,668 | 100% | 0.15 | 0.34 | 0 |
-| 13 bytes of text | Go net/http | 118,386 | 35% | 0.51 | 2.67 | 0 |
-| JSON, id from the path | Onion | 124,559 | 43% | 0.45 | 12.98 | 0 |
-| JSON, id from the path | nginx | 286,612 | 100% | 0.19 | 0.51 | 0 |
-| JSON, id from the path | Go net/http | 104,667 | 37% | 0.57 | 2.84 | 0 |
-| POST of 1000 bytes, echoed | Onion | 94,886 |  | 0.62 | 17.02 | 0 |
-| POST of 1000 bytes, echoed | Go net/http | 95,653 |  | 0.62 | 2.93 | 0 |
-| file of 100 KiB | Onion | 22,524 | 22% | 2.24 | 78.25 | 0 |
-| file of 100 KiB | nginx | 101,123 | 100% | 0.34 | 42.03 | 0 |
-| file of 100 KiB | Go net/http | 48,762 | 48% | 1.20 | 5.98 | 0 |
-| a new connection each time | Onion | 45,048 | 73% | 1.23 | 3.17 | 0 |
-| a new connection each time | nginx | 61,845 | 100% | 0.28 | 1.12 | 0 |
-| a new connection each time | Go net/http | 57,706 | 93% | 0.85 | 5.64 | 0 |
-| 1000 connections | Onion | 43,340 | 14% | 22.21 | 39.36 | 0 |
-| 1000 connections | nginx | 318,609 | 100% | 2.57 | 4.83 | 0 |
-| 1000 connections | Go net/http | 81,246 | 26% | 11.40 | 25.05 | 0 |
+| 13 bytes of text | Onion | 96,952 | 38% | 0.60 | 12.63 | 0 |
+| 13 bytes of text | nginx | 254,202 | 100% | 0.20 | 0.59 | 0 |
+| 13 bytes of text | Go net/http | 102,010 | 40% | 0.59 | 3.15 | 0 |
+| JSON, id from the path | Onion | 106,404 | 39% | 0.55 | 11.17 | 0 |
+| JSON, id from the path | nginx | 271,793 | 100% | 0.19 | 0.46 | 0 |
+| JSON, id from the path | Go net/http | 99,121 | 36% | 0.60 | 3.18 | 0 |
+| POST of 1000 bytes, echoed | Onion | 84,931 |  | 0.68 | 19.41 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 84,026 |  | 0.72 | 3.54 | 0 |
+| file of 100 KiB | Onion | 36,476 | 48% | 1.51 | 40.43 | 0 |
+| file of 100 KiB | nginx | 75,591 | 100% | 0.38 | 42.75 | 0 |
+| file of 100 KiB | Go net/http | 41,624 | 55% | 1.39 | 6.98 | 0 |
+| a new connection each time | Onion | 36,932 | 76% | 1.50 | 4.70 | 0 |
+| a new connection each time | nginx | 48,551 | 100% | 0.39 | 1.37 | 0 |
+| a new connection each time | Go net/http | 43,518 | 90% | 1.12 | 6.17 | 0 |
+| 1000 connections | Onion | 36,731 | 15% | 28.61 | 79.88 | 375 |
+| 1000 connections | nginx | 241,360 | 100% | 2.60 | 5.81 | 0 |
+| 1000 connections | Go net/http | 65,658 | 27% | 14.43 | 31.58 | 0 |
 
-- Onion answers short requests as often as Go or more. Its slowest answers take longer than Go's.
-- Go is still well ahead with files and with 1000 connections.
+- Onion answers short requests about as often as Go. Its slowest answers take longer than Go's.
+- Go is still well ahead with 1000 connections.
+- With 1000 connections and JDK 21, some requests take over 2 seconds in about one run of three. JDK 25 has not shown that.
 - Threads of the system for the first 256 connections and virtual ones for the rest were tried with JDK 25.
   64 connections got about 20% more answers, but with 200 some requests took over 2 seconds.
 
-The same day with JDK 25. The machine was slower in that hour, so compare with Go in the same table:
+Earlier the same day with JDK 25, before files were sent by the system itself. The machine was slower in that hour, so compare with Go in the same table:
 
 | Traffic | Server | Requests/s | Median ms | 99% ms | Failures |
 |---|---|--:|--:|--:|--:|

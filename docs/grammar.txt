@@ -111,6 +111,7 @@ pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
                        | fqcn_or_id '(' [pattern (',' pattern)*] ')'                (* a record's components *)
                        | regex_literal ['(' id (',' id)* ')']
+                       | term ('..' | '..<') term                                   (* a value between the two *)
                        | term                                                       (* compared with ==; parenthesize a '|' *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block

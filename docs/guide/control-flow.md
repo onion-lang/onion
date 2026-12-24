@@ -196,14 +196,36 @@ day match {
 
 ```onion
 val grade: String = score match {
-  case 90 | 91 | 92 | 93 | 94 | 95 | 96 | 97 | 98 | 99 | 100 =>
+  case 90..100 =>
     "A"
-  case 80 | 81 | 82 | 83 | 84 | 85 | 86 | 87 | 88 | 89 =>
+  case 80..<90 =>
     "B"
   case _ =>
     "F"
 }
 ```
+
+### Ranges
+
+`case 90..100 =>` takes every value between the bounds, both included. `80..<90` leaves the end out.
+
+```onion
+def kind(c: Char): String = c match {
+  case 'a'..'z' | 'A'..'Z' => "letter"
+  case '0'..'9' => "digit"
+  case _ => "other"
+}
+
+def level(load: Double): String = load match {
+  case 0.0..<0.5 => "low"
+  case 0.5..<0.9 => "busy"
+  case _ => "full"
+}
+```
+
+- The bounds are compared as `<=` and `<` do, so a `String` or a `LocalDate` works too: `case start..end =>`.
+- A `null` is in no range.
+- Ranges cover no type completely, so a `match` used as a value still needs `case _ =>`.
 
 ### Multiple Values Per Case
 

@@ -37,6 +37,7 @@ bob left: no reason
 | `p.x` on a data class | `p.x()` |
 | `p.copy(y = 9)` | the same |
 | `when (v) { 1 -> a; else -> b }` | `v match { case 1 => a case _ => b }` |
+| `when (v) { in 1..9 -> a }` | `v match { case 1..9 => a }` |
 | `when (e) { is Joined -> ... }` | `e match { case j: Joined => ... }` |
 | `x as Dog`, `x is Dog` | the same. `x as Dog` throws when it is not one |
 | `"$name ${a + b}"` | `"#{name} #{a + b}"` |

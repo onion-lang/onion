@@ -519,8 +519,11 @@ public:
     val l0 = typed(node.lhs(), context)
     val r0 = typed(node.rhs(), context)
     if l0 == null || r0 == null { return Absent::noTerm() }
-    val leftRaw = l0 as TypedAST.Term
-    val rightRaw = r0 as TypedAST.Term
+    return comparison(node, kind, l0 as TypedAST.Term, r0 as TypedAST.Term)
+  }
+
+  /** `<`, `<=`, `>` or `>=` of two typed sides; null when they do not compare (reported at `node`). */
+  def comparison(node: AST.BinaryExpression, kind: Object, leftRaw: TypedAST.Term, rightRaw: TypedAST.Term): TypedAST.Term {
     // `a < b` on a Comparable is `a.compareTo(b) < 0`, as in Kotlin.
     val call = comparableCall(leftRaw, rightRaw)
     if call != null { return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, call as TypedAST.Term, new TypedAST.IntValue(0)) }

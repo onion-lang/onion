@@ -37,6 +37,7 @@ bob left: no reason
 | data class の `p.x` | `p.x()` |
 | `p.copy(y = 9)` | 同じ |
 | `when (v) { 1 -> a; else -> b }` | `v match { case 1 => a case _ => b }` |
+| `when (v) { in 1..9 -> a }` | `v match { case 1..9 => a }` |
 | `when (e) { is Joined -> ... }` | `e match { case j: Joined => ... }` |
 | `x as Dog`, `x is Dog` | 同じ。`x as Dog` は、違う型なら例外を投げます |
 | `"$name ${a + b}"` | `"#{name} #{a + b}"` |

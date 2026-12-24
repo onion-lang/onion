@@ -41,6 +41,7 @@ foreach (key, value) in ["a=1", "b=2"].map { s -> s.split("=") } { println(key) 
 ```onion
 value match {
 case 1 | 2 | 3 => handleSmall()
+case 4..99 => handleMedium()             // 範囲（両端を含む。4..<100 なら終わりを含まない）
 case s: String => handleString(s)        // 型パターン（名前: 型）
 case Point(x, y) => handlePoint(x, y)      // レコード分解
 case n if n > 0 => handlePositive(n)     // ガード
@@ -48,6 +49,30 @@ case re"(\d+)" (num) => handleNumber(num)  // 正規表現パターン（コン�
 case _ => handleOther()
 }
 ```
+
+### 範囲
+
+`case 90..100 =>` は、両端を含む範囲の値に一致します。`80..<90` は終わりを含みません。
+
+```onion
+def kind(c: Char): String = c match {
+  case 'a'..'z' | 'A'..'Z' => "letter"
+  case '0'..'9' => "digit"
+  case _ => "other"
+}
+
+def level(load: Double): String = load match {
+  case 0.0..<0.5 => "low"
+  case 0.5..<0.9 => "busy"
+  case _ => "full"
+}
+```
+
+- 両端とは `<=` や `<` で比べます。そのため、`String` や `LocalDate` でも `case start..end =>` と書けます。
+- `null` はどの範囲にも入りません。
+- 範囲は型のすべての値を網羅しません。値として使う `match` には `case _ =>` が必要です。
+
+### 型と分解
 
 パターンは入れ子にできます。型パターンも同様で、成分をその場で絞り込んで
 絞り込んだ型のまま使えます。

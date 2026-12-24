@@ -158,7 +158,7 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-Supported formats are `json` and `yaml`. An unrecognised name is a compile error (E0076).
+Supported formats are `json`, `yaml` and `config`. An unrecognised name is a compile error (E0076).
 
 ### Lists, nested records and absent keys
 

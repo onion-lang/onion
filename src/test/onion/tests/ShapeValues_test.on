@@ -1,0 +1,120 @@
+import { regression.ShellSuite }
+
+/** Dates, exact numbers, enums, UUIDs and maps as components of a document shape. */
+class ShapeValues extends ShellSuite {
+  static val HEAD: String = "import { java.math.BigDecimal; java.math.BigInteger; java.net.URI; java.time.*; java.util.UUID }\n"
+
+  def prints(source: String, expected: String): void {
+    assertSuccess(expected, runScript(HEAD + source.replace("'", "\\\""), "None"))
+  }
+
+public:
+  def this {
+    test("a post reads and prints its date, state, price and counts") {
+      prints("""
+        enum State { DRAFT, LIVE }
+        record Post(title: String, date: LocalDate, state: State, price: BigDecimal, counts: Map[String, Int], tags: List[State]) {
+          shape doc = json
+          shape front = yaml
+          shape conf = toml
+        }
+        def main(args: String[]): String {
+          val text = "{'title':'a','date':'2026-01-31','state':'LIVE','price':12345678901234567.89,'counts':{'x':1,'y':2},'tags':['DRAFT','LIVE']}"
+          val p = Post::doc().parse(text).get()
+          val same = [Post::doc(), Post::front(), Post::conf()].map { s -> s.parse(s.print(p)).get() == p }
+          return p.date().plusDays(1L).toString() + " " + p.price().toPlainString() + " " + p.counts()["y"] + " " + (p.state() == State::LIVE) + " " + same + (Post::doc().print(p) == text)
+        }
+      """, "2026-02-01 12345678901234567.89 2 true [true, true, true]true")
+    }
+
+    test("money keeps every digit, in a list and beside a defect too") {
+      prints("""
+        record Item(price: BigDecimal) {
+          shape doc = json
+          shape front = yaml
+        }
+        def main(args: String[]): String {
+          val many = Item::doc().list().parse("[{'price':12345678901234567.89}]".replace("'", "\"")).get()
+          val bad = Item::doc().parse("{'price':'x'}".replace("'", "\""))
+          return many[0].price().toPlainString() + " " + Item::front().parse("price: 0.10\n").get().price() + " " + bad.isOk()
+        }
+      """, "12345678901234567.89 0.10 false")
+    }
+
+    test("every other value class goes there and back") {
+      prints("""
+        record R(a: LocalTime, b: LocalDateTime, c: OffsetDateTime, d: Instant, e: Duration, f: BigInteger, g: UUID, h: URI, i: LocalDate?, j: DayOfWeek) {
+          shape doc = json
+          shape front = yaml
+          shape conf = toml
+        }
+        def main(args: String[]): String {
+          val r = new R(LocalTime::of(9, 30), LocalDateTime::of(2026, 1, 31, 9, 30), OffsetDateTime::parse("2026-01-31T09:30:00+09:00"),
+            Instant::parse("2026-01-31T09:30:00Z"), Duration::ofMinutes(90L), new BigInteger("5"),
+            UUID::fromString("123e4567-e89b-12d3-a456-426614174000"), URI::create("https://example.com/a"), null, DayOfWeek::MONDAY)
+          return "" + [R::doc(), R::front(), R::conf()].map { s -> s.parse(s.print(r)).get() == r }
+        }
+      """, "[true, true, true]")
+    }
+
+    test("a defect names the place and what fits there") {
+      prints("""
+        enum State { DRAFT, LIVE }
+        record P(date: LocalDate, state: State, id: UUID, prices: Map[String, BigDecimal], n: BigInteger) { shape doc = json }
+        def main(args: String[]): String {
+          val bad = P::doc().parse("{'date':'2026-02-30','state':'live','id':'1-1-1-1-1','prices':{'a':1.5,'b':'x'},'n':1.5}")
+          return bad.defects().map { d -> d.path() + ": " + d.expected() }.join("; ")
+        }
+      """,
+        "date: a date such as 2026-01-31; state: \"DRAFT\" or \"LIVE\"; id: a UUID; prices.b: a decimal number; n: a whole number")
+    }
+
+    test("the JSON Schema says date, enum and additionalProperties") {
+      prints("""
+        enum State { DRAFT, LIVE }
+        record P(date: LocalDate, state: State?, m: Map[String, BigDecimal]) { shape doc = json }
+        def main(args: String[]): String = P::doc().jsonSchema()
+      """, """{"type":"object","properties":{"date":{"type":"string","format":"date"},"state":{"anyOf":[{"type":"string","enum":["DRAFT","LIVE"]},{"type":"null"}]},"m":{"type":"object","additionalProperties":{"type":"number"}}},"required":["date","m"],"additionalProperties":false}""")
+    }
+
+    test("a map holds records, and a default stands in for an absent date") {
+      prints("""
+        record Host(port: Int) { shape doc = yaml }
+        record Fleet(hosts: Map[String, Host], since: LocalDate = LocalDate::of(2020, 1, 1)) { shape doc = yaml }
+        def main(args: String[]): String {
+          val f = Fleet::doc().parse("hosts:\n  web:\n    port: 80\n  db:\n    port: 5432\n").get()
+          val bad = Fleet::doc().parse("hosts:\n  web:\n    port: x\n")
+          return f.hosts().keySet() + " " + f.hosts()["db"]?.port() + " " + f.since() + " " + bad.defects()[0].path()
+        }
+      """, "[web, db] 5432 2020-01-01 hosts.web.port")
+    }
+
+    test("a record of the user's own may be named like a value class") {
+      assertSuccess("7", runScript("""
+        record Duration(n: Int) { shape doc = json }
+        record P(d: Duration) { shape doc = json }
+        def main(args: String[]): String = "" + P::doc().parse("{'d':{'n':7}}".replace("'", "\"")).get().d().n()
+      """, "None"))
+    }
+
+    test("a Double component reads what it printed, a negative zero too") {
+      prints("""
+        record P(xs: List[Double], f: Float, n: Long) {
+          shape doc = json
+          shape front = yaml
+          shape conf = toml
+        }
+        def main(args: String[]): String {
+          val p = new P([-0.0, 0.1, 1.0E300, 4.9E-324], 0.1f, 5L)
+          return "" + [P::doc(), P::front(), P::conf()].map { s -> s.parse(s.print(p)).get() == p }
+        }
+      """, "[true, true, true]")
+    }
+
+    test("a class with no place in a document is E0061") {
+      assertEquals(["E0061"], errorCodes("record P(t: Thread) { shape doc = json }", "Test.on", 10))
+      assertEquals(["E0061"], errorCodes("record P(t: Map[Int, String]) { shape doc = json }", "Test.on", 10))
+    }
+  }
+}
+new ShapeValues().run()

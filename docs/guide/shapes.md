@@ -21,9 +21,9 @@ Both turn a record into JSON and back. They differ in reach and in what a failur
 
 | | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Components | scalars and `T?` of a scalar | scalars, `T?`, `List`, nested records |
+| Components | scalars and `T?` of a scalar | scalars, dates, enums, `T?`, `List`, `Map`, nested records |
 | Failure | `null` | `Outcome` with every defect and its path |
-| Formats | JSON and YAML | JSON only |
+| Formats | JSON and YAML | JSON; also `= yaml`, `= toml` |
 | Call | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, laws |
 
@@ -169,6 +169,9 @@ components may be:
 - `R`, a record that declares a json, yaml or toml shape of its own — a nested object
 - `List[R]` of such a record — an array of objects
 - an enum with `case`s that declares a json shape — [one of several objects](#one-of-several)
+- an enum without `case`s — the name of a constant
+- a `java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI` — [see below](#dates-money-and-enums)
+- `Map[String, T]` of any of these — an object with any keys
 - `T?` of any of these — the key may be absent or `null`, and the component is then `null`
 
 ```onion
@@ -212,6 +215,39 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+### Dates, money and enums
+
+These need no shape of their own:
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| Component | In the document |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 text; a date of its own in TOML |
+| `Duration` | ISO 8601 text such as `PT1H30M` |
+| `BigDecimal`, `BigInteger` | a number, read with every digit; a text with a number in it is read too |
+| an enum | the constant's name, exactly |
+| `UUID`, `URI` | text |
 
 ### Default values
 

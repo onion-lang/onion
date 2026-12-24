@@ -92,6 +92,13 @@ public:
   internal static def parse(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws YamlParseException =
     only(new YamlReader(text, positions))
 
+  /** `parse`, in which a number with a fraction keeps every digit. */
+  internal static def parseExactly(text: String): Object throws YamlParseException {
+    val reader = new YamlReader(text)
+    reader.exact = true
+    return only(reader)
+  }
+
   /** Parses a stream of documents separated by `---`. A document with nothing in it is left out. */
   static def parseAll(text: String?): List[Object] throws YamlParseException =
     new YamlReader(text ?: "").documents(false)

@@ -28,6 +28,8 @@ public:
  *   tags: List[String]        List[String]
  *   owner: Action             Nested     (a record with its own json shape)
  *   acts: List[Action]?       List[Nested]?
+ *   due: LocalDate            Nested     (likewise an enum, a BigDecimal, a UUID ...)
+ *   counts: Map[String, Int]  Map[Int]
  *
  * A component's written type is classified before names resolve, its resolved type during
  * typing. The two must agree (E0061 otherwise). Null means the type cannot be read.
@@ -65,6 +67,17 @@ final class OnionComponentTags extends ComponentTags {
     return p.paramsList().get(0)
   }
 
+  /** The value type of `Map[String, e]`, or null. */
+  static def mapElement(desc: AST.TypeDescriptor): AST.TypeDescriptor? {
+    if !(desc is AST.ParameterizedType) { return null }
+    val p = desc as AST.ParameterizedType
+    val component: Object = p.component()
+    if !(component is AST.ReferenceType) { return null }
+    val name = (component as AST.ReferenceType).name()
+    if (name != "Map" && name != "java.util.Map") || p.paramsList().size() != 2 { return null }
+    return if scalarOfDesc(p.paramsList().get(0)) == "String" { p.paramsList().get(1) } else { null }
+  }
+
   static def elementTagOfDesc(desc: AST.TypeDescriptor): String? {
     if desc is AST.NullableType { return null } // List[String?] is not supported: absence is per key
     val scalar = scalarOfDesc(desc)
@@ -83,12 +96,17 @@ final class OnionComponentTags extends ComponentTags {
       val tag = elementTagOfDesc(element)
       return if tag == null { null } else { "List[" + tag + "]" }
     }
+    val value = mapElement(desc)
+    if value != null {
+      val tag = elementTagOfDesc(value)
+      return if tag == null { null } else { "Map[" + tag + "]" }
+    }
     return elementTagOfDesc(desc)
   }
 
   static def strip(desc: AST.TypeDescriptor): AST.TypeDescriptor {
     if desc is AST.NullableType { return strip((desc as AST.NullableType).inner()) }
-    val element = listElement(desc)
+    val element = listElement(desc) ?: mapElement(desc)
     return if element == null { desc } else { strip(element) }
   }
 
@@ -107,12 +125,26 @@ final class OnionComponentTags extends ComponentTags {
     }
   }
 
+  /** A class whose values a document holds without a shape being declared: the ones `onion.ValueShape` reads. */
+  static def isValueClass(tp: TypedAST.Type): Boolean {
+    if !(tp is TypedAST.ClassType) { return false }
+    if java.lang.reflect.Modifier::isInterface((tp as TypedAST.ClassType).modifier()) { return false }
+    if onion.compiler.Modifier::isEnum((tp as TypedAST.ClassType).modifier()) { return true }
+    (tp as TypedAST.Type).name() match {
+      case "java.time.LocalDate" | "java.time.LocalTime" | "java.time.LocalDateTime" | "java.time.OffsetDateTime" |
+           "java.time.Instant" | "java.time.Duration" | "java.math.BigDecimal" | "java.math.BigInteger" |
+           "java.util.UUID" | "java.net.URI" => return true
+      case _ => return false
+    }
+  }
+
   def elementTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     val scalar = scalarOfType(tp)
     if scalar != null { return scalar }
     val boxed = boxedTag(tp)
     if boxed != null { return boxed }
     if tp is TypedAST.AppliedClassType { return null }
+    if isValueClass(tp) { return "Nested" }
     if tp is TypedAST.ClassType && records.isJsonRecord(tp as TypedAST.ClassType) { return "Nested" }
     return null
   }
@@ -123,6 +155,11 @@ final class OnionComponentTags extends ComponentTags {
       if (ap.raw() as TypedAST.Type).name() == "java.util.List" && ap.typeArguments().length == 1 {
         val tag = elementTagOfType(ap.typeArguments()[0], records)
         return if tag == null { null } else { "List[" + tag + "]" }
+      }
+      if (ap.raw() as TypedAST.Type).name() == "java.util.Map" && ap.typeArguments().length == 2 &&
+         scalarOfType(ap.typeArguments()[0]) == "String" {
+        val tag = elementTagOfType(ap.typeArguments()[1], records)
+        return if tag == null { null } else { "Map[" + tag + "]" }
       }
     }
     return elementTagOfType(tp, records)

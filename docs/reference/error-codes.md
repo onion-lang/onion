@@ -714,9 +714,10 @@ still gets. `T?` is only accepted when the inner type `T` is itself a supported 
 `Inner?` for an unsupported `Inner` is still E0061. `derive!(Json, Yaml)` accepts `T?`
 too, with the same null-for-absent semantics — see E0062.
 
-A `shape name = json`, `yaml` or `toml` clause reads more: besides the scalars, `List[S]` of a scalar, a
-record `R` that declares a json, yaml or toml shape of its own, `List[R]`, and `T?` of any of these.
-Anything else is still E0061 for it — a `Map`, an array, `List[List[S]]`, `List[S?]`, a
+A `shape name = json`, `yaml` or `toml` clause reads more: besides the scalars, an enum, a `java.time`
+value, `BigDecimal`, `BigInteger`, `UUID`, `URI`, a
+record `R` that declares a json, yaml or toml shape of its own, `List[T]` and `Map[String, T]` of these, and `T?` of any of these.
+Anything else is still E0061 for it — a `Map` with other keys, an array, `List[List[S]]`, `List[S?]`, a
 record with no json shape, or a type alias standing for one of the accepted types:
 
 ```onion

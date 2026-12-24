@@ -365,9 +365,10 @@ wrongly-typed value is a defect, and a malformed document reports the line it
 failed on — the position `Json.JsonParseException` carries and the `derive!`
 path discards. An unrecognised format name is **E0076**.
 
-A `json`, `yaml` or `toml` shape's components may go beyond the scalars: `List[S]` of a scalar, a record
+A `json`, `yaml` or `toml` shape's components may go beyond the scalars: an enum, a
+`java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI`, a record
 or `case` enum that declares such a shape of its own (read through its first json shape, or else its first yaml or toml one),
-`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
+`List[T]` and `Map[String, T]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
 key takes the component's default if it has one, also in `config`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
 documents a `json` shape reads as a JSON Schema. Other formats and regex shapes keep to the

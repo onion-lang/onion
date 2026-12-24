@@ -485,6 +485,7 @@ onion.prelude.Extension$short_Array#*=pure
 onion.Shape#*=pure
 onion.Shapes#*=pure
 onion.UnionShape#*=pure
+onion.ValueShape#*=pure
 onion.Stats#*=pure
 # the built-in Numeric type class and its instances (RFC #2760); a call that passes
 # one as a dictionary also constructs it, so the constructors are pure too

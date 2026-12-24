@@ -4,7 +4,7 @@ This guide covers the fundamental syntax elements of the Onion programming langu
 
 ## Comments
 
-Currently, Onion supports C-style comments:
+Comments are written as in C and Java:
 
 <!-- onion-example: fragment reason="Only comments" -->
 ```onion
@@ -154,19 +154,17 @@ a || b  // true  (logical OR)
 var x: Int = 10
 
 x = 20       // Simple assignment
-x = x + 5    // Add and assign (no += syntax yet)
-x = x - 3    // Subtract and assign
-x = x * 2    // Multiply and assign
+x += 5       // Add and assign
+x -= 3       // Subtract and assign
+x *= 2       // Multiply and assign
 ```
 
 ### Increment/Decrement
 
 ```onion
 var count: Int = 0
-count = count + 1  // Increment
-// Or use post-increment (in some contexts)
-count++
-count--
+count++      // 1
+count--      // 0
 ```
 
 ### Type Casting Operator

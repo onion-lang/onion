@@ -881,7 +881,7 @@ public:
       if catchAllSeen { host.warnUnreachable(if cases[i].isEmpty() { thenBlock.location() } else { cases[i][0].location() }) }
       val wildcardBefore = wildcard[0]
       val p = processPatterns(cases[i], conditionType, bind, context)
-      if p.hasWildcard() { wildcard[0] = true }
+      if p.hasWildcard() && p.guard() == null { wildcard[0] = true }
       if p.cond() == null { return Absent::noTerm() }
       var combined = p.cond() as TypedAST.Term
       val binding = p.binding()

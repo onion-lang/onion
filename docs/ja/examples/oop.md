@@ -179,7 +179,7 @@ import {
 }
 
 class ExampleBean conforms Serializable {
-  var name: String
+  var name: String = ""
   var value: Int
 
   public:
@@ -255,7 +255,7 @@ import {
 class Calculator extends JFrame conforms ActionListener {
   val text: JTextField
   var currentValue: Long
-  var operator: String
+  var operator: String?
 
   public:
     def this {

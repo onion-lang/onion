@@ -9,7 +9,7 @@ class Calculator extends JFrame conforms ActionListener {
 	val text: JTextField
 	var left: Long
 	var right: Long
-	var operator: String
+	var operator: String?
 	var isError: Boolean
 public:
 	def setValue(value : Long) : void { this.text.setText(JLong::toString(value)); }

@@ -38,7 +38,7 @@ public:
     test("does not fire for the correct `def` form") {
       val msgs = messages("""
 class Point {
-  val x: Int
+  val x: Int = 0
 public:
   def method(): void {
   }

@@ -1398,3 +1398,28 @@ foreach (name, age) in names.zip(ages) { println(name + (age + 1)) }
 - **Only at run time:** `foreach p: Object in ...` with `p as List` inside still compiles and throws a `ClassCastException`. Search for `.zip(` to find these.
 - **Fix:** destructure the pair, or write `p.first()` for `p[0]` and `p.second()` for `p[1]`.
 - **Unchanged:** `xs.zip(ys) { x, y -> ... }`, and a `Pair` class of your own, which wins over `onion.Pair`.
+
+## A field left without a value is an error
+
+A field that no constructor set was read as `null`, even when its type was `String`. It is E0130 now.
+
+```onion
+// Before: new User().name.length() failed at run time
+class User {
+  var name: String        // null
+public:
+  def this { }
+}
+
+// Now
+class User {
+  var name: String = ""
+public:
+  def this { }
+}
+```
+
+- **Affected:** every `val`, and every `var` whose type does not allow `null`.
+- **What you see:** E0130, naming the field.
+- **Fix:** give the value at the declaration, set it on every path of every constructor, or declare the type as `T?`.
+- **Unchanged:** `var n: Int` starts at `0`, and `var b: Boolean` at `false`. Local variables are not checked.

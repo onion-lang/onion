@@ -499,7 +499,7 @@ private:
   }
 
   def finish(t: Token): Token {
-    t.specialToken = pendingSpecial as Token
+    t.specialToken = pendingSpecial
     pendingSpecial = null
     return t
   }

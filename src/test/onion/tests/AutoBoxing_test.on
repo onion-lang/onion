@@ -393,7 +393,7 @@ public:
       val result = runScript("""
 class Test {
 public:
-  var obj: Object
+  var obj: Object = ""
 
   static def main(args: String[]): String {
     val t = new Test

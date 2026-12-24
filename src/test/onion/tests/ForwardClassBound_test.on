@@ -22,7 +22,7 @@ public:
     }
 
     test("is accepted in a field type") {
-      val r = runScript("class Y { public: var b: Box[MyNum2] }\n" + num + "def main(args: String[]): Int { return 2 }", "None")
+      val r = runScript("class Y { public: var b: Box[MyNum2]? }\n" + num + "def main(args: String[]): Int { return 2 }", "None")
       assertSuccess(2, r)
     }
 
@@ -32,7 +32,7 @@ public:
     }
 
     test("still rejects a class that does not meet the bound") {
-      val r = runScript("class Y { public: var b: Box[String] }\n" + num + "def main(args: String[]): Int { return 4 }", "None")
+      val r = runScript("class Y { public: var b: Box[String]? }\n" + num + "def main(args: String[]): Int { return 4 }", "None")
       assertFailure(-1, r)
     }
   }

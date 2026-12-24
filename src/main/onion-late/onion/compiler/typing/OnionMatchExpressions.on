@@ -1061,7 +1061,7 @@ public:
       // An unreachable fallback, so the JVM verifier sees the result assigned.
       elseStatement = new TypedAST.VerifierResultInit(new TypedAST.SetLocal(resultVar as ClosureLocalBinding, sel.defaultValue(rt)))
     } else if elseBlock == null {
-      elseStatement = null
+      elseStatement = if isExhaustive && !caseTerms.isEmpty() { new TypedAST.NeverReached(node.location()) } else { null }
     } else if resultVar == null {
       elseStatement = host.termToStatement(elseBlock as AST.BlockExpression, elseTerm as TypedAST.Term)
     } else {

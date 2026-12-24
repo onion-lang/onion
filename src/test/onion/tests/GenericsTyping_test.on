@@ -44,7 +44,8 @@ public:
 class Box[T extends Object] {
   var value: T
 public:
-  def this {
+  def this(v: T) {
+    this.value = v
   }
 
   def set(v: T) : void {
@@ -59,7 +60,7 @@ public:
 class UseBox {
 public:
   static def main(args: String[]): String {
-    val box: Box[String] = new Box[String]
+    val box: Box[String] = new Box[String]("")
     box.set("hello")
     return box.get()
   }

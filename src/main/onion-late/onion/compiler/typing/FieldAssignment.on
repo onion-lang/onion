@@ -1,0 +1,246 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.List
+  java.util.Set
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+}
+
+/**
+ * The fields surely assigned after a statement of a constructor. A null set stands for a
+ * place that is never reached: nothing after `throw` can miss an assignment.
+ */
+final class AssignedFields {
+  val definition: TypedAST.ClassDefinition
+  /** What is assigned where the constructor ends, by a `return` or at its end. */
+  var atEnd: Set[Object]? = null
+  /** What is assigned at each `break` seen in the loops around. A label is not told apart. */
+  var atBreak: Set[Object]? = null
+  var atContinue: Set[Object]? = null
+  /** What is assigned where a guarded `case` that was taken ends. */
+  var atTaken: Set[Object]? = null
+
+  internal static def both(a: Set[Object]?, b: Set[Object]?): Set[Object]? {
+    if a == null { return b }
+    if b == null { return a }
+    val common = new HashSet[Object](a)
+    common.retainAll(b)
+    return common
+  }
+
+  static def either(a: Set[Object], b: Set[Object]?): Set[Object] {
+    val all = new HashSet[Object](a)
+    if b != null { all.addAll(b) }
+    return all
+  }
+
+  static def isTrue(condition: TypedAST.Term?): Boolean =
+    condition == null || condition is TypedAST.BoolValue && (condition as TypedAST.BoolValue).value()
+
+  def assigns(node: TypedAST.SetField): Boolean =
+    node.target() is TypedAST.This && node.field().affiliation() === definition
+
+  def terms(nodes: TypedAST.Term[], start: Set[Object]): Set[Object]? {
+    var now: Set[Object]? = start
+    foreach node in nodes {
+      if now != null { now = term(node, now) }
+    }
+    return now
+  }
+
+  /** Assignments an expression surely makes. One in a rarer place is not seen, and so has to be written elsewhere. */
+  def term(node: TypedAST.Term?, start: Set[Object]): Set[Object]? {
+    if node == null { return start }
+    if node is TypedAST.SetField {
+      val store = node as TypedAST.SetField
+      val value = term(store.value(), start)
+      if value == null || !assigns(store) { return value }
+      val more = new HashSet[Object](value)
+      more.add(store.field().name())
+      return more
+    }
+    if node is TypedAST.Begin { return terms((node as TypedAST.Begin).terms(), start) }
+    if node is TypedAST.StatementTerm { return statement((node as TypedAST.StatementTerm).statement(), start) }
+    if node is TypedAST.SynchronizedTerm { return term((node as TypedAST.SynchronizedTerm).body(), start) }
+    if node is TypedAST.AsInstanceOf { return term((node as TypedAST.AsInstanceOf).target(), start) }
+    if node is TypedAST.NonNullAssert { return term((node as TypedAST.NonNullAssert).target(), start) }
+    if node is TypedAST.UnaryTerm { return term((node as TypedAST.UnaryTerm).operand(), start) }
+    if node is TypedAST.BinaryTerm {
+      val binary = node as TypedAST.BinaryTerm
+      val left = term(binary.lhs(), start)
+      val kind = binary.kind().toString()
+      if left == null || kind == "LOGICAL_AND" || kind == "LOGICAL_OR" || kind == "ELVIS" { return left }
+      return term(binary.rhs(), left)
+    }
+    if node is TypedAST.Call {
+      val call = node as TypedAST.Call
+      val target = term(call.target(), start)
+      return if target == null { null } else { terms(call.parameters(), target) }
+    }
+    if node is TypedAST.SetLocal { return term((node as TypedAST.SetLocal).value(), start) }
+    if node is TypedAST.SetStaticField { return term((node as TypedAST.SetStaticField).value(), start) }
+    if node is TypedAST.CallStatic { return terms((node as TypedAST.CallStatic).parameters(), start) }
+    if node is TypedAST.NewObject { return terms((node as TypedAST.NewObject).parameters(), start) }
+    return start
+  }
+
+  def loop(node: TypedAST.ConditionalLoop, start: Set[Object]): Set[Object]? {
+    val outer = atBreak
+    val outerContinue = atContinue
+    atBreak = null
+    atContinue = null
+    var exit: Set[Object]? = null
+    if node.isPostTest() {
+      val once = both(statement(node.stmt(), start), atContinue)
+      if !isTrue(node.condition()) && once != null { exit = term(node.condition(), once) }
+    } else {
+      val tested = term(node.condition(), start)
+      if tested != null { statement(node.stmt(), tested) }
+      if !isTrue(node.condition()) { exit = tested }
+    }
+    val after = both(exit, atBreak)
+    // A label may name the outer loop.
+    atBreak = both(outer, atBreak)
+    atContinue = both(outerContinue, atContinue)
+    return after
+  }
+
+  /** `taken = false; if pattern { if guard { taken = true; body } }; if !taken { the other cases }` */
+  def guardedCase(node: TypedAST.GuardedCaseBlock, start: Set[Object]): Set[Object]? {
+    val outer = atTaken
+    atTaken = null
+    val parts = node.statements()
+    val missed = statement(parts[1], start)
+    val taken = atTaken
+    atTaken = outer
+    if parts.length < 3 || missed == null { return both(taken, missed) }
+    return both(taken, statement((parts[2] as TypedAST.IfStatement).thenStatement(), missed))
+  }
+
+  def attempt(node: TypedAST.Try, start: Set[Object]): Set[Object]? {
+    var after = statement(node.tryStatement(), start)
+    foreach handler in node.catchStatements() { after = both(after, statement(handler, start)) }
+    val cleanup: TypedAST.ActionStatement? = node.finallyStatement()
+    if cleanup == null { return after }
+    val always = statement(cleanup, start)
+    if always == null || after == null { return null }
+    return either(always, after)
+  }
+
+public:
+  def this(definition: TypedAST.ClassDefinition) { this.definition = definition }
+
+  def statement(node: TypedAST.ActionStatement?, start: Set[Object]): Set[Object]? {
+    if node == null { return start }
+    if node is TypedAST.GuardedCaseBlock { return guardedCase(node as TypedAST.GuardedCaseBlock, start) }
+    if node is TypedAST.StatementBlock {
+      var now: Set[Object]? = start
+      foreach each in (node as TypedAST.StatementBlock).statements() {
+        if now != null { now = statement(each, now) }
+      }
+      if !(node is TypedAST.GuardedBody) { return now }
+      atTaken = both(atTaken, now)
+      return null
+    }
+    if node is TypedAST.ExpressionActionStatement {
+      val value = (node as TypedAST.ExpressionActionStatement).term()
+      val after = term(value, start)
+      return if value.`type`().isBottomType() { null } else { after }
+    }
+    if node is TypedAST.IfStatement {
+      val branch = node as TypedAST.IfStatement
+      val tested = term(branch.condition(), start)
+      if tested == null { return null }
+      val other: TypedAST.ActionStatement? = branch.elseStatement()
+      // The fallback of a `match` that covers every value is there for the JVM verifier only.
+      val otherwise = if other is TypedAST.VerifierResultInit { null } else { statement(other, tested) }
+      return both(statement(branch.thenStatement(), tested), otherwise)
+    }
+    if node is TypedAST.ConditionalLoop { return loop(node as TypedAST.ConditionalLoop, start) }
+    if node is TypedAST.Try { return attempt(node as TypedAST.Try, start) }
+    if node is TypedAST.Synchronized { return statement((node as TypedAST.Synchronized).statement(), start) }
+    if node is TypedAST.Return {
+      atEnd = both(atEnd, start)
+      return null
+    }
+    if node is TypedAST.Break {
+      atBreak = both(atBreak, start)
+      return null
+    }
+    if node is TypedAST.Continue {
+      atContinue = both(atContinue, start)
+      return null
+    }
+    if node is TypedAST.Throw || node is TypedAST.NeverReached { return null }
+    return start
+  }
+
+  /** The names of the fields a constructor leaves assigned; null when it never ends normally. */
+  static def after(constructor: TypedAST.ConstructorDefinition, definition: TypedAST.ClassDefinition): Set[Object]? {
+    val walk = new AssignedFields(definition)
+    val last = walk.statement(constructor.block(), new HashSet[Object]())
+    return both(walk.atEnd, last)
+  }
+}
+
+/**
+ * E0130: a field that is still without a value when its object is built. A `val` could never
+ * get one, and a `var` whose type is not nullable would hold a null its type denies:
+ *
+ *   class User { val name: String }        E0130
+ *   class User { var age: Int }            fine, it starts at 0
+ *   class User { var nick: String? }       fine, it starts as null
+ */
+final class FieldAssignment {
+  /** Whether a field of the type needs a value: the default of any other type is one of its values. */
+  static def needsValue(modifiers: Int, tp: TypedAST.Type): Boolean {
+    if Modifier::isFinal(modifiers) { return true }
+    if tp is TypedAST.BasicType || tp is TypedAST.NullableType { return false }
+    return !(tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable)
+  }
+
+  static def initializerOf(member: AST.MemberDeclaration): AST.Expression? {
+    if member is AST.FieldDeclaration { return (member as AST.FieldDeclaration).init() }
+    return (member as AST.DelegatedFieldDeclaration).init()
+  }
+
+public:
+  def this {}
+
+  static def check(host: DeclarationBodyAccess, members: List[AST.MemberDeclaration], definition: TypedAST.ClassDefinition): void {
+    val open = new ArrayList[AST.MemberDeclaration]()
+    foreach member in members {
+      if (member is AST.FieldDeclaration || member is AST.DelegatedFieldDeclaration) && initializerOf(member) == null {
+        val field = host.kernelOf(member)
+        if field is TypedAST.FieldDefinition && needsValue(member.modifiers(), (field as TypedAST.FieldDefinition).`type`()) { open.add(member) }
+      }
+    }
+    if open.isEmpty() { return }
+    var assigned: Set[Object]? = null
+    foreach candidate: Object in host.constructorsOf(definition) {
+      if candidate is TypedAST.ConstructorDefinition {
+        val constructor = candidate as TypedAST.ConstructorDefinition
+        val start: TypedAST.Super? = constructor.superInitializer()
+        if start == null || !start.selfDelegation() {
+          assigned = AssignedFields::both(assigned, AssignedFields::after(constructor, definition))
+        }
+      }
+    }
+    foreach member in open {
+      val field = host.kernelOf(member) as TypedAST.FieldDefinition
+      val isStatic = Modifier::isStatic(member.modifiers())
+      if isStatic || assigned != null && !assigned.contains(field.name()) {
+        val items = new Object[3]
+        items[0] = field.name()
+        items[1] = field.`type`()
+        items[2] = isStatic
+        host.report(SemanticError::FIELD_WITHOUT_VALUE, member, items)
+      }
+    }
+  }
+}

@@ -121,6 +121,7 @@ public:
     items[2] = parent.constructors()
     support.bodyContext().report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, items)
   }
+  def problemCount(): Int = typing.problemCount()
   def report(e: onion.compiler.SemanticError, node: AST.Node, items: Object[]): void {
     support.bodyContext().report(e, node, items)
   }

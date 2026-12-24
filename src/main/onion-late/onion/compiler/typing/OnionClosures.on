@@ -118,7 +118,10 @@ final class OnionClosures {
 
     var producesOnlyNull = false
     var inferredReturnType: TypedAST.Type? = null
-    if (inferredTarget == null || needsReturnTypeInference) && relaxed {
+    if !Objects::isNull(node.returns()) {
+      // A local `def` declared `void`: whatever its last expression gives is dropped.
+      inferredReturnType = TypedAST.BasicType::VOID
+    } else if (inferredTarget == null || needsReturnTypeInference) && relaxed {
       val template = typeSlot(samReturnTemplate)
       val key = host.inferenceKey(node, argTypes, template, context)
       val cached: Object? = returnInferenceMemo.get(key)

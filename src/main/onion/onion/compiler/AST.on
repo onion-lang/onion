@@ -107,14 +107,19 @@ public:
     }
     return true
   }
+  static def isVoid(node: TypeNode): Boolean =
+    node.desc() is PrimitiveType && (node.desc() as PrimitiveType).kind() == K_VOID()
+
   static def localFunction(location: Location, name: String, args: List[Argument], returns: TypeNode, body: BlockExpression): LocalVariableDeclaration {
     val result: TypeDescriptor = if returns == null { new PrimitiveType(K_VOID()) } else { returns.desc() }
     val params = new ArrayList[TypeDescriptor]()
     foreach a: Argument in args { params.add(a.typeRef().desc()) }
     val signature = new TypeNode(location, new FunctionType(params, result), false)
     val closure = new TypeNode(location, new ReferenceType("onion.Function" + args.size(), true), true)
+    // A function type has no `void`, so the closure says itself that it gives no value.
+    val nothing: TypeNode? = if returns == null || isVoid(returns) { new TypeNode(location, new PrimitiveType(K_VOID()), false) } else { null }
     return new LocalVariableDeclaration(location, M_FINAL() | M_LOCAL_DEF(), name, signature,
-      new ClosureExpression(location, closure, "call", args, null, body))
+      new ClosureExpression(location, closure, "call", args, nothing, body))
   }
 
   static def regexShapeClause(location: Location, name: String, pattern: String): ShapeClause =

@@ -56,6 +56,36 @@ public:
 public:
   def this {
     // a def in a block
+    test("a void function may return early and end in an expression with a value") {
+      assertSuccess("[1, 2]", runScript("""
+def main(args: String[]): String {
+  val seen = new HashSet[Int]()
+  val out: List[Int] = []
+  def visit(n: Int): void {
+    if !seen.add(n) { return }
+    out << n
+  }
+  foreach n in [1, 2, 1] { visit(n) }
+  return out.toString()
+}
+""", "None"))
+    }
+
+    test("a void function that calls itself may return early") {
+      assertSuccess("0123", runScript("""
+def main(args: String[]): String {
+  val out = new StringBuilder()
+  def visit(n: Int): void {
+    if n > 3 { return }
+    out.append(n)
+    visit(n + 1)
+  }
+  visit(0)
+  return out.toString()
+}
+""", "None"))
+    }
+
     test("declares a function that sees the enclosing locals and may call itself") {
       // 120 + 6 + 7 + (8 + 13 + 21) + (11 + 12 + 13) + 5 + 2 + 6 + 1000
       assertSuccess(1224, runScript(program, "LocalFunctions.on"))

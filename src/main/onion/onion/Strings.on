@@ -14,12 +14,25 @@ import {
  * A `null` string is read as the empty string (or as "not found") rather than thrown on.
  */
 final class Strings {
+  static val LINE_END: Pattern = re"\r?\n"
+  static val SPACES: Pattern = re"\s+"
+
 public:
   // Splitting and joining
 
   static def split(str: String?, delimiter: String): List[String] {
     if str == null { return new ArrayList[String]() }
-    return Regex::split(str, Pattern::compile(Pattern::quote(delimiter)))
+    if delimiter.isEmpty() { return Regex::split(str, Pattern::compile(Pattern::quote(delimiter))) }
+    val parts = new ArrayList[String]()
+    var from = 0
+    var at = str.indexOf(delimiter)
+    while at >= 0 {
+      parts.add(str.substring(from, at))
+      from = at + delimiter.length()
+      at = str.indexOf(delimiter, from)
+    }
+    parts.add(str.substring(from))
+    return parts
   }
 
   /** The parts between the matches of `pattern`: `"a, b".split(re",\s*")`. */
@@ -27,7 +40,7 @@ public:
 
   static def splitRegex(str: String?, regex: String): List[String] {
     if str == null { return new ArrayList[String]() }
-    return Regex::split(str, Pattern::compile(regex))
+    return Regex::split(str, Regex::known(regex))
   }
 
   static def join[T](parts: List[T]?, delimiter: String): String {
@@ -218,7 +231,7 @@ public:
 
   static def lines(str: String?): List[String] {
     if str == null { return new ArrayList[String]() }
-    return listOf(str.split("\\r?\\n"))
+    return listOf(LINE_END.split(str))
   }
 
   static def reverse(str: String?): String {
@@ -382,7 +395,7 @@ public:
     if str == null { return new ArrayList[String]() }
     val trimmed = str.trim()
     if trimmed.isEmpty() { return new ArrayList[String]() }
-    return listOf(trimmed.split("\\s+"))
+    return listOf(SPACES.split(trimmed))
   }
 
   /** Returns each character as a single-character string; a surrogate pair (an emoji) stays one entry. */

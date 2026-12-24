@@ -15,7 +15,8 @@ import {
  * All methods are static and can be used without import.
  */
 final class Regex {
-  /** Compiled-pattern cache for matchGroups (patterns come from literals, so this stays small). */
+  /** Patterns given as text, compiled. Most come from literals; `known` keeps their number down. */
+  static val MOST_KNOWN: Int = 500
   static val MATCH_CACHE: ConcurrentHashMap[String, Pattern] = new ConcurrentHashMap[String, Pattern]()
 
 public:
@@ -27,7 +28,7 @@ public:
    */
   static def matchGroups(input: String?, pattern: String?): List[String]? {
     if input == null || pattern == null { return null }
-    val m = cached("matchGroups", pattern).matcher(input)
+    val m = compile("matchGroups", pattern).matcher(input)
     if !m.matches() { return null }
     val result: List[String] = new ArrayList[String]()
     for var i = 1; i <= m.groupCount(); i += 1 {
@@ -46,7 +47,7 @@ public:
    */
   static def captureGroup(input: String?, pattern: String?, group: Int): String? {
     if input == null || pattern == null { return null }
-    val m = cached("captureGroup", pattern).matcher(input)
+    val m = compile("captureGroup", pattern).matcher(input)
     if group < 0 || group > m.groupCount() {
       throw new IllegalArgumentException("Regex::captureGroup: group " + group +
         " does not exist; pattern \"" + pattern + "\" has " + m.groupCount() + " group(s)")
@@ -61,7 +62,7 @@ public:
   static def matches(input: String?, pattern: String?): Boolean {
     if input == null || pattern == null { return false }
     try {
-      return input.matches(pattern)
+      return known(pattern).matcher(input).matches()
     } catch e: PatternSyntaxException {
       throw invalidPattern("matches", pattern, e)
     }
@@ -150,7 +151,7 @@ public:
   static def split(input: String?, pattern: String?): List[String] {
     if input == null || pattern == null { return new ArrayList[String]() }
     try {
-      return splitKeepingTrailing(input, Pattern::compile(pattern))
+      return splitKeepingTrailing(input, known(pattern))
     } catch e: PatternSyntaxException {
       throw invalidPattern("split", pattern, e)
     }
@@ -160,7 +161,7 @@ public:
   static def split(input: String?, pattern: String?, limit: Int): List[String] {
     if input == null || pattern == null { return new ArrayList[String]() }
     try {
-      return new ArrayList[String](Arrays::asList(input.split(pattern, limit)))
+      return new ArrayList[String](Arrays::asList(known(pattern).split(input, limit)))
     } catch e: PatternSyntaxException {
       throw invalidPattern("split", pattern, e)
     }
@@ -252,15 +253,6 @@ public:
 private:
   def this { }
 
-  static def cached(caller: String, pattern: String): Pattern {
-    val known = MATCH_CACHE.get(pattern)
-    if known != null { return known }
-    val compiled = compile(caller, pattern)
-    val raced = MATCH_CACHE.putIfAbsent(pattern, compiled)
-    if raced != null { return raced }
-    return compiled
-  }
-
   static def allMatches(matcher: Matcher): List[String] {
     val found: List[String] = new ArrayList[String]()
     while matcher.find() { found.add(matcher.group()) }
@@ -300,9 +292,19 @@ private:
     return parts
   }
 
+  /** The compiled pattern, which a loop asks for again and again. A bad one throws as Java's does. */
+  internal static def known(pattern: String): Pattern {
+    val found = MATCH_CACHE.get(pattern)
+    if found != null { return found }
+    val compiled = Pattern::compile(pattern)
+    if MATCH_CACHE.size() >= MOST_KNOWN { MATCH_CACHE.clear() }
+    MATCH_CACHE.put(pattern, compiled)
+    return compiled
+  }
+
   static def compile(caller: String, pattern: String): Pattern {
     try {
-      return Pattern::compile(pattern)
+      return known(pattern)
     } catch e: PatternSyntaxException {
       throw invalidPattern(caller, pattern, e)
     }

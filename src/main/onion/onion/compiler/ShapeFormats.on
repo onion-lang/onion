@@ -21,6 +21,7 @@ public:
   static val all: List[ShapeFormat] = List::copyOf([
     new ShapeFormat("json", "json"),
     new ShapeFormat("yaml", "yaml"),
+    new ShapeFormat("toml", "toml"),
     new ShapeFormat("config", "config")
   ])
   static def factoryFor(format: String): String? {

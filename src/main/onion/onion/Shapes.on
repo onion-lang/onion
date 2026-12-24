@@ -99,6 +99,15 @@ public:
                      build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
     new MappedShape[T](MappedShape::YAML, names, tags, nested, build, explode)
 
+  /** A shape over a TOML document. A component that is null has no entry, since TOML has no null. */
+  static def toml[T](names: List[String], tags: List[String], nested: List[Object]?,
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::TOML, names, tags, nested, build, explode)
+
+  static def toml[T](names: List[String], tags: List[String],
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::TOML, names, tags, build, explode)
+
   /** A shape over a YAML document whose components are scalars. */
   static def yaml[T](names: List[String], tags: List[String],
                      build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =

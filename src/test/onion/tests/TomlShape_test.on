@@ -1,0 +1,32 @@
+import { regression.ShellSuite }
+
+/** `shape doc = toml` over tables, and the lines its defects name. */
+class TomlShapeSpec extends ShellSuite {
+  static val PACKAGE: String = """
+record Dep(version: String, features: List[String] = []) { shape doc = toml }
+record Bin(name: String, path: String?) { shape doc = toml }
+record Pkg(name: String, serde: Dep, bin: List[Bin] = []) { shape doc = toml }
+"""
+
+  def out(program: String): String = captureScript(PACKAGE + program, "None", []).output()
+
+public:
+  def this {
+    test("tables, lists of tables, defaults and an absent key") {
+      assertEquals(out("""
+val p = Pkg::doc().parse("name = 'x'\n[serde]\nversion = '1'\n[[bin]]\nname = 'b'\n").get()
+println(p)
+println(Pkg::doc().parse(Pkg::doc().print(p)).get() == p)
+"""), "Pkg(name=x, serde=Dep(version=1, features=[]), bin=[Bin(name=b, path=null)])\ntrue\n")
+    }
+
+    test("a defect names the line of its entry, and so does a text that is no TOML") {
+      assertEquals(out("""
+Pkg::doc().parse("name = 1\n[serde]\n\nversion = 2\n").defects().forEach { d -> println("" + d.origin() + " " + d.path()) }
+println(Pkg::doc().parse("name = 'a'\nx = y\n").defects()[0].origin())
+"""), "<input>:1 name\n<input>:4 serde.version\n<input>:2\n")
+    }
+  }
+}
+
+new TomlShapeSpec().run()

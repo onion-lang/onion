@@ -1,0 +1,170 @@
+module onion
+
+import {
+  java.time.LocalDateTime
+  java.time.LocalTime
+  java.time.OffsetDateTime
+  java.time.format.DateTimeFormatter
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Reads and writes TOML 1.0, the format of `onion.toml`, `Cargo.toml` and `pyproject.toml`, and
+ * what 1.1 adds to it. `TomlReader` does the reading.
+ *
+ * A table is a LinkedHashMap[String, Object], a list an ArrayList[Object], and a value a String, a
+ * Long, a Double, a Boolean, or a LocalDate, LocalTime, LocalDateTime or OffsetDateTime.
+ *
+ * Usage:
+ *   val data = Toml::parse("[server]\nport = 8080\n")
+ *   val toml = Toml::stringify(data)
+ */
+final class Toml {
+public:
+  /** Thrown when a text is not TOML. */
+  final class TomlParseException extends Exception {
+    val text: String
+    val line: Int
+
+  public:
+    def this(message: String?, line: Int) {
+      this.text = message + " at line " + line
+      this.line = line
+    }
+
+    override def getMessage(): String = text
+
+    /** The 1-based line where reading stopped. */
+    def getLine(): Int = line
+  }
+
+  /** Parses a TOML document. Throws TomlParseException, with the line, if the text is not TOML. */
+  static def parse(text: String?): Map[String, Object] throws TomlParseException =
+    new TomlReader(text ?: "", null).document()
+
+  /** `parse`, which also notes the character offset at which each entry begins. */
+  internal static def parse(
+    text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]
+  ): Map[String, Object] throws TomlParseException = new TomlReader(text, positions).document()
+
+  /** Parses a TOML document, returning null instead of throwing. */
+  static def parseOrNull(text: String?): Map[String, Object]? {
+    try {
+      return parse(text)
+    } catch e: TomlParseException {
+      return null
+    }
+  }
+
+  /**
+   * Writes a Map as a TOML document. A nested Map becomes a `[table]`, a List of Maps `[[tables]]`,
+   * and the plain values of a table come before them. TOML has no null: an entry whose value is null
+   * is left out, and a null in a List throws `IllegalArgumentException`.
+   */
+  static def stringify(table: Map[String, ?]): String {
+    val sb = new StringBuilder()
+    writeTable(table as Map[Object, Object], "", sb)
+    return sb.toString()
+  }
+
+private:
+  def this { }
+
+  static def writeTable(table: Map[Object, Object], path: String, sb: StringBuilder): void {
+    foreach (key, value) in table {
+      if value != null && !isTable(value) && !isTables(value) {
+        sb.append(keyText(key)).append(" = ").append(inline(value)).append('\n')
+      }
+    }
+    foreach (key, value) in table {
+      val name = if path.isEmpty() { keyText(key) } else { path + "." + keyText(key) }
+      if isTable(value) {
+        // A header with nothing below it but other headers says nothing.
+        if needsHeader(value as Map[Object, Object]) { writeHeader("[" + name + "]", sb) }
+        writeTable(value as Map[Object, Object], name, sb)
+      } else if isTables(value) {
+        foreach item in value as List[Object] {
+          writeHeader("[[" + name + "]]", sb)
+          writeTable(item as Map[Object, Object], name, sb)
+        }
+      }
+    }
+  }
+
+  static def writeHeader(header: String, sb: StringBuilder): void {
+    if sb.length() > 0 { sb.append('\n') }
+    sb.append(header).append('\n')
+  }
+
+  static def needsHeader(table: Map[Object, Object]): Boolean {
+    var nested = false
+    foreach value: Object? in table.values() {
+      if isTable(value) || isTables(value) { nested = true } else if value != null { return true }
+    }
+    return !nested
+  }
+
+  static def isTable(value: Object?): Boolean = value is Map
+
+  static def isTables(value: Object?): Boolean {
+    if !(value is List) || (value as List[Object]).isEmpty() { return false }
+    foreach item: Object? in value as List[Object] { if !(item is Map) { return false } }
+    return true
+  }
+
+  static def inline(value: Object?): String {
+    if value == null {
+      throw new IllegalArgumentException("Toml::stringify cannot write a null inside a List: TOML has no null")
+    }
+    if value is JBoolean { return value.toString() }
+    if value is JDouble || value is JFloat {
+      val number = (value as Number).doubleValue()
+      if JDouble::isNaN(number) { return "nan" }
+      if JDouble::isInfinite(number) { return if number > 0.0 { "inf" } else { "-inf" } }
+      return value.toString()
+    }
+    if value is Number { return value.toString() }
+    // Their own toString leaves out seconds that are zero, which TOML 1.0 does not allow.
+    if value is LocalTime { return DateTimeFormatter::ISO_LOCAL_TIME.format(value as LocalTime) }
+    if value is LocalDateTime { return DateTimeFormatter::ISO_LOCAL_DATE_TIME.format(value as LocalDateTime) }
+    if value is OffsetDateTime { return DateTimeFormatter::ISO_OFFSET_DATE_TIME.format(value as OffsetDateTime) }
+    if value is java.time.LocalDate || value is java.time.Instant { return value.toString() }
+    val parts = new ArrayList[String]()
+    if value is List {
+      foreach item: Object? in value as List[Object] { parts.add(inline(item)) }
+      return "[" + String::join(", ", parts) + "]"
+    }
+    if value is Map {
+      foreach (key, item) in value as Map[Object, Object] {
+        if item != null { parts.add(keyText(key) + " = " + inline(item)) }
+      }
+      return if parts.isEmpty() { "{}" } else { "{ " + String::join(", ", parts) + " }" }
+    }
+    return quoted(value.toString())
+  }
+
+  static def keyText(key: Object): String {
+    val name = key.toString()
+    return if name.matches("[A-Za-z0-9_-]+") { name } else { quoted(name) }
+  }
+
+  static def quoted(text: String): String {
+    val sb = new StringBuilder("\"")
+    foreach i in 0..<text.length() {
+      val c = text.charAt(i)
+      c match {
+        case '"' => sb.append("\\\"")
+        case '\\' => sb.append("\\\\")
+        case '\n' => sb.append("\\n")
+        case '\r' => sb.append("\\r")
+        case '\t' => sb.append("\\t")
+        case _ =>
+          if c < ' ' || (c as Int) == 0x7F { sb.append(String::format("\\u%04X", c as Int)) } else { sb.append(c) }
+      }
+    }
+    return sb.append('"').toString()
+  }
+}

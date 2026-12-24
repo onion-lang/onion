@@ -47,6 +47,9 @@ public:
   /** File parsed as one YAML document (see `Yaml::parse`). */
   def yaml(): Object throws Exception = Yaml::parse(text())
 
+  /** File parsed as a TOML document (see `Toml::parse`). */
+  def toml(): Map[String, Object] throws Exception = Toml::parse(text())
+
   /** File parsed as CSV rows (see `Csv::parse`). */
   def csv(): List[List[String]] throws IOException = Csv::parse(text())
 

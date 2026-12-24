@@ -158,15 +158,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-Supported formats are `json`, `yaml` and `config`. An unrecognised name is a compile error (E0076).
+Supported formats are `json`, `yaml`, `toml` and `config`. An unrecognised name is a compile error (E0076).
 
 ### Lists, nested records and absent keys
 
-A `json` or `yaml` shape reads structure, not just scalars. Beyond the scalar component types, its
+A `json`, `yaml` or `toml` shape reads structure, not just scalars. Beyond the scalar component types, its
 components may be:
 
 - `List[S]` for a scalar `S` — a JSON array of that scalar
-- `R`, a record that declares a json or yaml shape of its own — a nested object
+- `R`, a record that declares a json, yaml or toml shape of its own — a nested object
 - `List[R]` of such a record — an array of objects
 - an enum with `case`s that declares a json shape — [one of several objects](#one-of-several)
 - `T?` of any of these — the key may be absent or `null`, and the component is then `null`
@@ -189,7 +189,7 @@ public:
 ```
 
 A nested record is read through its **first** json shape in declaration order, or its first yaml
-shape when it has no json one. The record may be declared
+or toml one when it has no json shape. The record may be declared
 anywhere, and may even contain itself (`record Node(name: String, kids: List[Node])`).
 
 Failures still accumulate, and each names the whole path to where it happened. A bad
@@ -202,7 +202,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-A yaml shape reads a workflow or a compose file the same way, and a defect names the line:
+A `yaml` shape reads a workflow or a compose file the same way, a `toml` shape a `Cargo.toml`, and a defect names the line:
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -215,7 +215,7 @@ job.defects().forEach { d -> println(d) }
 
 ### Default values
 
-A component's default is used when its key is absent, in a `json`, `yaml` or `config` document:
+A component's default is used when its key is absent, in a `json`, `yaml`, `toml` or `config` document:
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -238,11 +238,11 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### What each format reads
 
-Only `json` and `yaml` reach this far. A regex or `config` shape keeps to the scalars, and
+Only `json`, `yaml` and `toml` reach this far. A regex or `config` shape keeps to the scalars, and
 because every shape of a record reads the same components, a record that mixes them does
 too — E0061 names the clause that cannot read the component.
 
-A regex or `config` shape does accept `T?` of a scalar, the same as `json` and `yaml`: an
+A regex or `config` shape does accept `T?` of a scalar, the same as the others: an
 absent key, or a capture group that did not participate in the match, reads as `null`
 instead of the non-null sentinel a missing non-nullable component gets (`""` for a
 `String`). `derive!(Json, Yaml)` accepts `T?` too: a missing/JSON-null key reads as
@@ -425,7 +425,7 @@ check that does not run must not look like one that passed.
 
 ## Writing your own shape
 
-The shipped derivations (`re""`, `json`, `yaml`, `config`) are a closed set on purpose —
+The shipped derivations (`re""`, `json`, `yaml`, `toml`, `config`) are a closed set on purpose —
 their laws come with them. For a format the compiler has never heard of — fixed-width
 records, binary framing, a bespoke wire protocol — implement `onion.Shape[T]` directly:
 
@@ -471,6 +471,7 @@ ordinary API, for a shape over a type you did not declare:
   component tags (`List[Int]`, `Nested`, a trailing `?`) and one nested-shape thunk per
   component
 - `Shapes::yaml` — the `yaml` form
+- `Shapes::toml` — the `toml` form
 - `Shapes::config` — the `config` form, lossless (`parseLossless`/`printLossless`) like
   `shape name = config`
 

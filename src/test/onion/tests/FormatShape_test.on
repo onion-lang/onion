@@ -191,7 +191,7 @@ public:
     test("is rejected at compile time, listing what is supported") {
       val r = runScript("""
 record Pt(x: Int, y: Int) {
-  shape doc = toml
+  shape doc = xml
 }
 class Test {
 public:

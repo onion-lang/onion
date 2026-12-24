@@ -1,0 +1,529 @@
+module onion
+
+import {
+  java.time.DateTimeException
+  java.time.LocalDate
+  java.time.LocalDateTime
+  java.time.LocalTime
+  java.time.OffsetDateTime
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Reads the text of a TOML document for `Toml::parse`, character by character.
+ *
+ * TOML lets a table be written once, in one way. `made` remembers, for each table, how it came
+ * about, which decides what may still be added to it.
+ */
+internal final class TomlReader {
+  /** A table only named on the way to another, as `a` in `[a.b]`: its own header may follow. */
+  static val PASSED: String = "passed"
+  static val HEADER: String = "header"
+  /** A table made by a dotted key, as `a` in `a.b = 1`: more dotted keys may follow. */
+  static val DOTTED: String = "dotted"
+  /** An inline table or a list in brackets: complete as written. */
+  static val CLOSED: String = "closed"
+  static val TABLES: String = "tables"
+
+  static val DEEPEST: Int = 200
+
+  static val DATE: String = "\\d{4}-\\d{2}-\\d{2}"
+  static val TIME: String = "\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?"
+
+  val text: String
+  val positions: IdentityHashMap[Object, Map[Object, JInteger]]?
+  val made: IdentityHashMap[Object, String] = new IdentityHashMap[Object, String]()
+  val root: Map[String, Object] = new LinkedHashMap[String, Object]()
+  var pos: Int = 0
+  var depth: Int = 0
+
+public:
+  def this(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]?) {
+    this.text = text
+    this.positions = positions
+  }
+
+  def document(): Map[String, Object] {
+    var table = root
+    if text.startsWith("\uFEFF") { pos = 1 }
+    while true {
+      skipBlank()
+      if pos >= text.length() { return root }
+      if text.startsWith("[[", pos) {
+        val start = pos
+        pos += 2
+        val path = dottedKey()
+        expect("]]", "the end of the `[[...]]` header")
+        table = nextOfTables(path, start)
+      } else if peek() == '[' {
+        val start = pos
+        pos += 1
+        val path = dottedKey()
+        expect("]", "the end of the `[...]` header")
+        table = tableAt(path, start)
+      } else {
+        entry(table)
+      }
+      endOfLine()
+    }
+    return root
+  }
+
+private:
+  // ========== Characters ==========
+
+  def failure(message: String, at: Int): Toml.TomlParseException {
+    var line = 1
+    foreach i in 0..<Math::min(at, text.length()) { if text.charAt(i) == '\n' { line += 1 } }
+    return new Toml.TomlParseException(message, line)
+  }
+
+  /** The character at the cursor, or a NUL at the end. */
+  def peek(): Char = if pos < text.length() { text.charAt(pos) } else { '\0' }
+
+  def expect(token: String, what: String): void {
+    skipSpace()
+    if !text.startsWith(token, pos) { throw failure("Expected " + what + " but found " + here(), pos) }
+    pos += token.length()
+  }
+
+  /** What stands at the cursor, for a message. */
+  def here(): String {
+    if pos >= text.length() { return "the end of the text" }
+    var end = pos
+    while end < text.length() && end < pos + 20 && text.charAt(end) != '\n' && text.charAt(end) != '\r' { end += 1 }
+    return if end == pos { "the end of the line" } else { "`" + text.substring(pos, end) + "`" }
+  }
+
+  def skipSpace(): void { while peek() == ' ' || peek() == '\t' { pos += 1 } }
+
+  /** Moves past spaces, line breaks and comments. */
+  def skipBlank(): void {
+    while pos < text.length() {
+      skipSpace()
+      skipComment()
+      if !skipLineBreak() { return }
+    }
+  }
+
+  def skipLineBreak(): Boolean {
+    if text.startsWith("\r\n", pos) {
+      pos += 2
+      return true
+    }
+    if peek() != '\n' { return false }
+    pos += 1
+    return true
+  }
+
+  def skipComment(): void {
+    if peek() != '#' { return }
+    while pos < text.length() && peek() != '\n' && !text.startsWith("\r\n", pos) {
+      if isControl(peek()) { throw failure("A control character in a comment", pos) }
+      pos += 1
+    }
+  }
+
+  static def isControl(c: Char): Boolean = (c < ' ' && c != '\t') || (c as Int) == 0x7F
+
+  def endOfLine(): void {
+    skipSpace()
+    skipComment()
+    if pos < text.length() && !skipLineBreak() { throw failure("Expected the end of the line but found " + here(), pos) }
+  }
+
+  // ========== Tables ==========
+
+  /** The table a header's path leads to, up to its last name; a list of tables stands for its last one. */
+  def parentOf(path: List[String], start: Int): Map[String, Object] {
+    var table = root
+    foreach i in 0..<path.size() - 1 {
+      val name = path.get(i)
+      val found = table.get(name)
+      if found == null {
+        val next = new LinkedHashMap[String, Object]()
+        made.put(next, PASSED)
+        table.put(name, next)
+        locate(table, name, start)
+        table = next
+      } else if found is Map && made.get(found) != CLOSED {
+        table = found as Map[String, Object]
+      } else if found is List && made.get(found) == TABLES {
+        table = (found as List[Object]).getLast() as Map[String, Object]
+      } else {
+        throw failure("`" + name + "` is a value already, not a table that can hold more", start)
+      }
+    }
+    return table
+  }
+
+  def tableAt(path: List[String], start: Int): Map[String, Object] {
+    val parent = parentOf(path, start)
+    val name = path.getLast()
+    val found = parent.get(name)
+    if found == null {
+      val table = new LinkedHashMap[String, Object]()
+      made.put(table, HEADER)
+      parent.put(name, table)
+      locate(parent, name, start)
+      return table
+    }
+    if found is Map && made.get(found) == PASSED {
+      made.put(found, HEADER)
+      return found as Map[String, Object]
+    }
+    throw failure("The table `" + String::join(".", path) + "` is defined twice", start)
+  }
+
+  def nextOfTables(path: List[String], start: Int): Map[String, Object] {
+    val parent = parentOf(path, start)
+    val name = path.getLast()
+    var tables = parent.get(name)
+    if tables == null {
+      tables = new ArrayList[Object]()
+      made.put(tables as Object, TABLES)
+      parent.put(name, tables as Object)
+      locate(parent, name, start)
+    } else if made.get(tables as Object) != TABLES {
+      throw failure("`" + String::join(".", path) + "` is defined already, and is no list of `[[...]]` tables", start)
+    }
+    val table = new LinkedHashMap[String, Object]()
+    made.put(table, HEADER)
+    val list = tables as List[Object]
+    locate(list, list.size(), start)
+    list.add(table)
+    return table
+  }
+
+  /** `a.b = value`, into `table`. */
+  def entry(table: Map[String, Object]): void {
+    val start = pos
+    val path = dottedKey()
+    expect("=", "`=` after the key")
+    skipSpace()
+    val value = value()
+    var at = table
+    foreach i in 0..<path.size() - 1 {
+      val name = path.get(i)
+      val found = at.get(name)
+      if found == null {
+        val next = new LinkedHashMap[String, Object]()
+        made.put(next, DOTTED)
+        at.put(name, next)
+        locate(at, name, start)
+        at = next
+      } else if found is Map && made.get(found) == DOTTED {
+        at = found as Map[String, Object]
+      } else {
+        throw failure("`" + name + "` is defined already, and a dotted key cannot add to it", start)
+      }
+    }
+    val name = path.getLast()
+    if at.containsKey(name) { throw failure("Duplicate key `" + String::join(".", path) + "`", start) }
+    at.put(name, value)
+    locate(at, name, start)
+  }
+
+  def locate(container: Object, key: Object, at: Int): void {
+    val known = positions
+    if known == null { return }
+    var places = known.get(container)
+    if places == null {
+      places = new HashMap[Object, JInteger]()
+      known.put(container, places as Map[Object, JInteger])
+    }
+    (places as Map[Object, JInteger]).put(key, at)
+  }
+
+  // ========== Keys ==========
+
+  def dottedKey(): List[String] {
+    val names = new ArrayList[String]()
+    while true {
+      skipSpace()
+      names.add(simpleKey())
+      skipSpace()
+      if peek() != '.' { return names }
+      pos += 1
+    }
+    return names
+  }
+
+  def simpleKey(): String {
+    val c = peek()
+    if c == '"' || c == '\'' {
+      if text.startsWith("\"\"\"", pos) || text.startsWith("'''", pos) {
+        throw failure("A key cannot be a text in triple quotes", pos)
+      }
+      return if c == '"' { basicString() } else { literalString() }
+    }
+    val start = pos
+    while isKeyCharacter(peek()) { pos += 1 }
+    if pos == start { throw failure("Expected a key but found " + here(), pos) }
+    return text.substring(start, pos)
+  }
+
+  static def isKeyCharacter(c: Char): Boolean =
+    (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
+
+  // ========== Values ==========
+
+  def value(): Object {
+    val c = peek()
+    if c == '"' { return if text.startsWith("\"\"\"", pos) { longBasicString() } else { basicString() } }
+    if c == '\'' { return if text.startsWith("'''", pos) { longLiteralString() } else { literalString() } }
+    if c == '[' || c == '{' {
+      depth += 1
+      if depth > DEEPEST { throw failure("Nested more than " + DEEPEST + " deep", pos) }
+      val nested: Object = if c == '[' { list() } else { inlineTable() }
+      made.put(nested, CLOSED)
+      depth -= 1
+      return nested
+    }
+    return bareValue()
+  }
+
+  def list(): Object {
+    val start = pos
+    val items = new ArrayList[Object]()
+    pos += 1
+    while true {
+      nextInBrackets("This list is never closed", start)
+      if peek() == ']' { break }
+      val at = pos
+      items.add(value())
+      locate(items, items.size() - 1, at)
+      nextInBrackets("This list is never closed", start)
+      if peek() == ',' { pos += 1 } else if peek() != ']' {
+        throw failure("Expected `,` or `]` but found " + here(), pos)
+      }
+    }
+    pos += 1
+    return items
+  }
+
+  def inlineTable(): Object {
+    val start = pos
+    val table = new LinkedHashMap[String, Object]()
+    pos += 1
+    while true {
+      nextInBrackets("This table in braces is never closed", start)
+      if peek() == '}' { break }
+      entry(table)
+      nextInBrackets("This table in braces is never closed", start)
+      if peek() == ',' { pos += 1 } else if peek() != '}' {
+        throw failure("Expected `,` or `}` but found " + here(), pos)
+      }
+    }
+    pos += 1
+    foreach nested in table.values() { if nested is Map { made.put(nested, CLOSED) } }
+    return table
+  }
+
+  def nextInBrackets(message: String, start: Int): void {
+    skipBlank()
+    if pos >= text.length() { throw failure(message, start) }
+  }
+
+  /** A boolean, a number or a date: everything up to a separator. */
+  def bareValue(): Object {
+    val start = pos
+    while pos < text.length() && (isKeyCharacter(peek()) || "+.:".indexOf(peek() as Int) >= 0) { pos += 1 }
+    var word = text.substring(start, pos)
+    // A date and its time may be apart: 1979-05-27 07:32:00
+    if word.matches(DATE) && peek() == ' ' && pos + 3 < text.length() && text.substring(pos + 1, pos + 4).matches("\\d\\d:") {
+      pos += 1
+      while pos < text.length() && (isKeyCharacter(peek()) || "+.:".indexOf(peek() as Int) >= 0) { pos += 1 }
+      word = text.substring(start, pos)
+    }
+    if word.isEmpty() { throw failure("Expected a value but found " + here(), pos) }
+    if word == "true" { return JBoolean::TRUE }
+    if word == "false" { return JBoolean::FALSE }
+    val value = number(word, start) ?: dateOrTime(word, start)
+    if value == null {
+      val numeric = "+-.0123456789".indexOf(word.charAt(0) as Int) >= 0
+      throw failure("`" + word + (if numeric { "` is no number, date or time of TOML" } else { "` is no value: a text needs quotes" }), start)
+    }
+    return value as Object
+  }
+
+  def number(word: String, start: Int): Object? {
+    if word.matches("[+-]?(0|[1-9](_?\\d)*)") {
+      try {
+        return JLong::valueOf(word.replace("_", ""))
+      } catch e: NumberFormatException {
+        throw failure("The integer " + word + " does not fit 64 bits", start)
+      }
+    }
+    if word.matches("0x[0-9a-fA-F](_?[0-9a-fA-F])*") { return whole(word, 16, start) }
+    if word.matches("0o[0-7](_?[0-7])*") { return whole(word, 8, start) }
+    if word.matches("0b[01](_?[01])*") { return whole(word, 2, start) }
+    if word.matches("[+-]?(0|[1-9](_?\\d)*)(\\.\\d(_?\\d)*)?([eE][+-]?\\d(_?\\d)*)?") {
+      return JDouble::valueOf(word.replace("_", ""))
+    }
+    word match {
+      case "inf" | "+inf" => return JDouble::valueOf(JDouble::POSITIVE_INFINITY)
+      case "-inf" => return JDouble::valueOf(JDouble::NEGATIVE_INFINITY)
+      case "nan" | "+nan" | "-nan" => return JDouble::valueOf(JDouble::NaN)
+      case _ => return null
+    }
+  }
+
+  def whole(word: String, radix: Int, start: Int): Object {
+    try {
+      return JLong::valueOf(word.substring(2).replace("_", ""), radix)
+    } catch e: NumberFormatException {
+      throw failure("The integer " + word + " does not fit 64 bits", start)
+    }
+  }
+
+  def dateOrTime(word: String, start: Int): Object? {
+    try {
+      if word.matches(DATE) { return LocalDate::parse(word) }
+      if word.matches(TIME) { return LocalTime::parse(word) }
+      if word.matches(DATE + "[Tt ]" + TIME) { return LocalDateTime::parse(joined(word)) }
+      if word.matches(DATE + "[Tt ]" + TIME + "([Zz]|[+-]\\d{2}:\\d{2})") { return OffsetDateTime::parse(joined(word)) }
+      return null
+    } catch e: DateTimeException {
+      throw failure("`" + word + "` is no date or time that exists", start)
+    }
+  }
+
+  /** `1979-05-27 07:32:00z` as java.time reads it. */
+  static def joined(word: String): String = word.substring(0, 10) + "T" + word.substring(11).toUpperCase(java.util.Locale::ROOT)
+
+  // ========== Texts ==========
+
+  def basicString(): String {
+    val start = pos
+    val sb = new StringBuilder()
+    pos += 1
+    while true {
+      inText(start, false)
+      val c = peek()
+      if c == '"' { break }
+      if c == '\\' { escape(sb) } else {
+        sb.append(c)
+        pos += 1
+      }
+    }
+    pos += 1
+    return sb.toString()
+  }
+
+  def literalString(): String {
+    val start = pos
+    pos += 1
+    while true {
+      inText(start, false)
+      if peek() == '\'' { break }
+      pos += 1
+    }
+    pos += 1
+    return text.substring(start + 1, pos - 1)
+  }
+
+  /** Checks that the cursor stands on a character a text may hold. */
+  def inText(start: Int, long: Boolean): void {
+    if pos >= text.length() { throw failure("This text is never closed", start) }
+    val c = peek()
+    if c == '\n' || text.startsWith("\r\n", pos) {
+      if long { return }
+      throw failure("This text is not closed on its line (triple quotes hold several lines)", start)
+    }
+    if isControl(c) { throw failure("A control character in a text: write it as an escape", pos) }
+  }
+
+  def longBasicString(): String {
+    val start = pos
+    val sb = new StringBuilder()
+    pos += 3
+    skipLineBreak()
+    while true {
+      inText(start, true)
+      if text.startsWith("\"\"\"", pos) { break }
+      if peek() == '\\' {
+        if !continuesLine() { escape(sb) }
+      } else {
+        sb.append(peek())
+        pos += 1
+      }
+    }
+    return closed(sb, '"')
+  }
+
+  def longLiteralString(): String {
+    val start = pos
+    val sb = new StringBuilder()
+    pos += 3
+    skipLineBreak()
+    while true {
+      inText(start, true)
+      if text.startsWith("'''", pos) { break }
+      sb.append(peek())
+      pos += 1
+    }
+    return closed(sb, '\'')
+  }
+
+  /** Moves past the closing quotes; one or two more before them belong to the text. */
+  def closed(sb: StringBuilder, quote: Char): String {
+    pos += 3
+    foreach i in 1..2 {
+      if peek() == quote {
+        sb.append(quote)
+        pos += 1
+      }
+    }
+    return sb.toString()
+  }
+
+  /** A backslash at the end of a line takes the break and the space after it away. */
+  def continuesLine(): Boolean {
+    val before = pos
+    pos += 1
+    skipSpace()
+    if !skipLineBreak() {
+      pos = before
+      return false
+    }
+    skipSpace()
+    while skipLineBreak() { skipSpace() }
+    return true
+  }
+
+  def escape(sb: StringBuilder): void {
+    val at = pos
+    pos += 1
+    val c = peek()
+    pos += 1
+    c match {
+      case '"' | '\\' => sb.append(c)
+      case 'n' => sb.append('\n')
+      case 't' => sb.append('\t')
+      case 'r' => sb.append('\r')
+      case 'b' => sb.appendCodePoint(0x08)
+      case 'f' => sb.appendCodePoint(0x0C)
+      case 'e' => sb.appendCodePoint(0x1B)
+      case 'x' => sb.appendCodePoint(hex(2, at))
+      case 'u' => sb.appendCodePoint(hex(4, at))
+      case 'U' => sb.appendCodePoint(hex(8, at))
+      case _ => throw failure("Unknown escape " + text.substring(at, Math::min(at + 2, text.length())) + " (a text in '...' has no escapes)", at)
+    }
+  }
+
+  def hex(digits: Int, at: Int): Int {
+    val end = pos + digits
+    val word = if end <= text.length() { text.substring(pos, end) } else { "" }
+    if !word.matches("[0-9a-fA-F]+") { throw failure("The escape needs " + digits + " hex digits", at) }
+    val code = JLong::parseLong(word, 16)
+    if code > 0x10FFFFL || (code >= 0xD800L && code <= 0xDFFFL) { throw failure("The escape names no Unicode character", at) }
+    pos = end
+    return code as Int
+  }
+}

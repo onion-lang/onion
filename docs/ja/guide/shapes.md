@@ -156,15 +156,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-サポートしているのは `json`、`yaml`、`config` です。未知の名前はコンパイルエラー（E0076）です。
+サポートしているのは `json`、`yaml`、`toml`、`config` です。未知の名前はコンパイルエラー（E0076）です。
 
 ### リスト・入れ子のレコード・欠けてよいキー
 
-`json` と `yaml` の shape はスカラーだけでなく構造も読みます。スカラーの成分型に加えて、
+`json`、`yaml`、`toml` の shape はスカラーだけでなく構造も読みます。スカラーの成分型に加えて、
 成分には次の型が使えます。
 
 - スカラー `S` の `List[S]` — そのスカラーの JSON 配列
-- 自身も json か yaml の shape を宣言したレコード `R` — 入れ子のオブジェクト
+- 自身も json か yaml か toml の shape を宣言したレコード `R` — 入れ子のオブジェクト
 - そのようなレコードの `List[R]` — オブジェクトの配列
 - json shape を宣言した `case` つきの enum — [いくつかのうちの 1 つのオブジェクト](#one-of-several)
 - これらすべての `T?` — キーが欠けていても `null` でもよく、そのとき成分は `null`
@@ -186,7 +186,7 @@ public:
 }
 ```
 
-入れ子のレコードは、宣言順で**最初の** json shape を通して読まれます。json shape がなければ、最初の yaml shape を使います。json shape を複数
+入れ子のレコードは、宣言順で**最初の** json shape を通して読まれます。json shape がなければ、最初の yaml か toml の shape を使います。json shape を複数
 持つレコードは、入れ子で使わせたいものを先頭に書きます。レコードの宣言位置は問わず、
 自分自身を含むこともできます（`record Node(name: String, kids: List[Node])`）。
 
@@ -200,7 +200,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-yaml の shape は、ワークフローや compose ファイルも同じように読みます。欠陥は行番号を示します。
+`yaml` の shape はワークフローや compose ファイルを、`toml` の shape は `Cargo.toml` を、同じように読みます。欠陥は行番号を示します。
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -213,7 +213,7 @@ job.defects().forEach { d -> println(d) }
 
 ### 既定値
 
-`json`・`yaml`・`config` の文書では、キーがないときに成分の既定値を使います。
+`json`・`yaml`・`toml`・`config` の文書では、キーがないときに成分の既定値を使います。
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -235,11 +235,11 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### フォーマットごとの違い
 
-ここまで読めるのは `json` と `yaml` だけです。正規表現・`config` の shape はスカラーに
+ここまで読めるのは `json` と `yaml` と `toml` だけです。正規表現・`config` の shape はスカラーに
 留まり、レコードの shape はすべて同じ成分を読むので、それらを混在させたレコードも
 同様です —— E0061 は成分を読めない句を名指しします。
 
-正規表現・`config` の shape も、`json` や `yaml` と同様にスカラーの `T?` を受け付けます
+正規表現・`config` の shape も、ほかと同様にスカラーの `T?` を受け付けます
 —— キーが欠けている、またはマッチに参加しなかったキャプチャグループは、非 null の成分が
 欠けたときの代替値（`String` なら `""`）ではなく `null` になります。`derive!(Json, Yaml)`
 も `T?` を受け付けます —— キーが欠けている、または JSON/YAML の `null` は `null` として
@@ -422,7 +422,7 @@ public:
 
 ## 自分の shape を書く
 
-同梱の導出（`re""`、`json`、`yaml`、`config`）は意図的に閉じた集合です —— 法則が
+同梱の導出（`re""`、`json`、`yaml`、`toml`、`config`）は意図的に閉じた集合です —— 法則が
 導出と一緒に付いてくるからです。コンパイラが知らないフォーマット —— 固定幅レコード、
 バイナリフレーミング、独自ワイヤプロトコル —— には `onion.Shape[T]` を直接実装します：
 
@@ -467,6 +467,7 @@ def fixedWidthL1(): Boolean
 - `Shapes::json` — `json` 形式。5 引数のオーバーロードは拡張された成分タグ
   （`List[Int]`、`Nested`、末尾の `?`）と、成分ごとの入れ子 shape のサンクを受け取る
 - `Shapes::yaml` — `yaml` 形式
+- `Shapes::toml` — `toml` 形式
 - `Shapes::config` — `config` 形式。`shape name = config` と同様に lossless
   （`parseLossless`/`printLossless`）
 

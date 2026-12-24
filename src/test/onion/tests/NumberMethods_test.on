@@ -1,0 +1,60 @@
+import { regression.CompilerSuite }
+
+/** Arithmetic written as methods of a number. */
+class NumberMethodsSpec extends CompilerSuite {
+  def overflows(compute: () -> Object): Boolean {
+    try { compute(); return false } catch e: ArithmeticException { return true }
+  }
+
+public:
+  def this {
+    test("whole numbers") {
+      assertEquals([(-3).abs(), 10.min(3), 10.max(3), 120.clamp(0, 100), (-5).clamp(0, 100), 7.clamp(0, 100)], [3, 3, 10, 100, 0, 7])
+      assertEquals([(-3L).abs(), 10L.min(3L), 10L.max(3L), 120L.clamp(0L, 100L)], [3L, 3L, 10L, 100L])
+      assertEquals([2.pow(0), 2.pow(10), 2.pow(30), (-2).pow(31), (-3).pow(3), 0.pow(0)], [1, 1024, 1073741824, Integer::MIN_VALUE, -27, 1])
+      assertEquals(2L.pow(62), 4611686018427387904L)
+      assertEquals([255.toRadix(16), (-255).toRadix(2), 255L.toRadix(16)], ["ff", "-11111111", "ff"])
+    }
+
+    test("a result that does not fit is an error, not a wrong number") {
+      assert(overflows(() -> 2.pow(31)))
+      assert(overflows(() -> 2L.pow(63)))
+      assert(overflows(() -> 2.pow(-1)))
+      assert(overflows(() -> Integer::MIN_VALUE.abs()))
+      assert(overflows(() -> JLong::MIN_VALUE.abs()))
+    }
+
+    test("decimals") {
+      assertEquals([2.345.round(2), 1.005.round(2), (-2.345).round(2), 1234.5.round(-2), 2.0.round(3)], [2.35, 1.01, -2.35, 1200.0, 2.0])
+      assertEquals([2.5.round(), (-2.5).round()], [3L, -2L])
+      assertEquals([2.0.pow(3.0), 9.0.sqrt(), 2.7.floor(), 2.1.ceil(), (-1.5).abs(), 1.5.clamp(0.0, 1.0)], [8.0, 3.0, 2.0, 3.0, 1.5, 1.0])
+      assert((0.0 / 0.0).round(1).isNaN())
+      assertEquals((1.0 / 0.0).round(1), 1.0 / 0.0)
+    }
+
+    test("two types give the wider one") {
+      val a: Double = 5.max(2.5)
+      val b: Long = 5.max(7L)
+      val c: Double = 2.5.min(5)
+      val d: Long = 5L.min(7)
+      assertEquals(a, 5.0)
+      assertEquals(b, 7L)
+      assertEquals(c, 2.5)
+      assertEquals(d, 5L)
+    }
+
+    test("in a pipeline, on a nullable and on a boxed value") {
+      assertEquals([-1, 2, -3].map { x -> x.abs() }.max(), 3)
+      val none: Int? = null
+      assertEquals(none?.abs() ?: 0, 0)
+      val boxed: JInteger = JInteger::valueOf(4)
+      assertEquals(boxed.max(9), 9)
+    }
+
+    test("an extension of one's own wins") {
+      assertEquals(errorCodes("extension Int { def max(o: Int): String = \"mine\" }\nval s: String = 1.max(2)\n", "Test.on", 10), [])
+    }
+  }
+}
+
+new NumberMethodsSpec().run()

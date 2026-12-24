@@ -13,7 +13,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
-| **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
+| **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
 | **Encoding** | `Codec` (base64/hex/url), `Hash` (md5/sha256/…) |
 | **Functional** | `Option`, `Result`, `Future`, `Outcome` + `Defect` (reading external data) |
@@ -273,6 +273,27 @@ val tangent: Double = Math::tan(Math::PI / 4) // 1.0
 val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
+
+## Number Methods {: #number-methods }
+
+`Int`, `Long` and `Double` have the common arithmetic as methods, so it reads in a chain.
+
+```onion
+(-3).abs()              // 3
+10.max(3)               // 10, also min
+120.clamp(0, 100)       // 100, the nearest value of the range
+2.pow(10)               // 1024, an Int
+255.toRadix(16)         // "ff"
+2.345.round(2)          // 2.35, a half away from zero
+2.5.round()             // 3, a Long
+2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
+```
+
+- `abs` and `pow` of an `Int` or a `Long` throw `ArithmeticException` when the result does not fit.
+- `min` and `max` of two types give the wider one: `5.max(2.5)` is a `Double`.
+- `-3.abs()` is `-(3.abs())`. Put a negative literal in parentheses.
+- Convert with `as`: `(d as Int)` drops the fraction.
+- For money, use `BigDecimal`: `round(2)` still gives a binary `Double`.
 
 ## OnionMath Module
 

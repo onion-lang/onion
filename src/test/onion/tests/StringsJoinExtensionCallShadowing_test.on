@@ -42,14 +42,14 @@ public:
 
     test("docs/reference/stdlib.md's Strings Module section warns about join() shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
-      foreach marker in ["join", "onion.Colls", "NullPointerException"] {
+      foreach marker in ["parts.join(", "Strings::join(", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Strings section warns about join() shadowing") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
-      foreach marker in ["join", "onion.Colls", "NullPointerException"] {
+      foreach marker in ["parts.join(", "Strings::join(", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }
     }

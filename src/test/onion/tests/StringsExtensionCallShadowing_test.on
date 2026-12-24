@@ -67,14 +67,14 @@ public:
 
     test("docs/reference/stdlib.md's Strings Module section warns about the five shadowed methods") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
-      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "java.lang.String"] {
+      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "`String`"] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Strings section warns about the five shadowed methods") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
-      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "java.lang.String"] {
+      foreach marker in ["s.split(", "s.substring(", "s.lines()", "s.chars()", "s.repeat(", "`String`"] {
         assert(doc.contains(marker), marker)
       }
     }

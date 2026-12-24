@@ -567,16 +567,15 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 `shape name = yaml` の糖衣構文の裏にある lossless shape を、それぞれ `Shape[T]` の値として
 直接組み立てます。
 
-`config` 形式は行単位です:各行は `key = value`(最初の `=` で分割し、周りの空白は
-自由)、trim した先頭が `#` の行は行全体がコメント、空行は無視されます。行内コメントの
-構文はありません——値と同じ行の `#` 以降もその値の一部として読まれ、取り除かれません
-(`host = example.com  # primary` は `host` を `"example.com  # primary"` と解釈します)。
-コメントは必ず別の行に書いてください。`String` 成分の値も、ほかのスカラーと同様に
-trim されます。ただし二重引用符で囲まれた値は例外で、`name = "  padded  "` は
-`  padded  ` と読みます。`print` は、前後に空白があるか `"` で始まる `String` の値を
-引用符で囲みます。それ以外の値は引用符なしで書きます。引用符の中のエスケープは `\"` と
-`\\` だけなので、`\n` は 2 文字のまま残ります。閉じる `"` のない値や、中に裸の `"` が
-ある値は `Defect` になります。
+`config` のテキストは、1 行に 1 つの `key = value` です。
+
+- 最初の `=` で分けます。前後の空白は自由で、空行は無視します。
+- `#` で始まる行はコメントです。値の後ろにコメントは書けません。`host = a.com  # main` は `host` を
+  `"a.com  # main"` と読みます。
+- 値の前後の空白は取り除きます。残すには二重引用符で囲みます: `name = "  padded  "`。引用符の中の
+  エスケープは `\"` と `\\` だけなので、`\n` は 2 文字のままです。
+- `print` が引用符を付けるのは、前後に空白があるテキストと、`"` で始まるテキストだけです。
+- 閉じる `"` のない値と、中に裸の `"` がある値は `Defect` です。
 
 ### 構造化 JSON と JSON Schema
 
@@ -1730,99 +1729,20 @@ Strings::toIntOr("nope", 0)              // 0
 
 `toDoubleOrNull` が受け付けるのは通常の小数・指数表記(`3.14`、`-2.5e10`)だけです。`1d`、`0x1p3`、`NaN`、`Infinity` のような Java リテラル形式は `null` になります。
 
-`Strings` の大半のメソッド（`upper`、`lower`、`capitalize`、`reverse`
-など）は拡張メソッドのメソッドチェーン（`s.upper()`、`s.reverse()`
-など）としても静的呼び出しと同じ挙動で使えます。**例外は
-`split`・`substring`・`lines`・`chars`・`repeat` の5つ**です。
-`java.lang.String` にはすでに同名のメソッドが定義されており、同名の
-インスタンスメソッドは常に拡張メソッドより優先されるため、
-`s.split(",")`、`s.substring(1)`、`s.lines()`、`s.chars()`、`s.repeat(3)`
-は `onion.Strings` 側ではなく **JDK 標準の同名メソッド** を暗黙のうちに
-呼び出します。そのため `s.split(",")` は `List` ではなく `String[]` を
-返し、`s.substring(10)` は範囲外の開始位置で `""` を返す代わりに例外を
-投げ、`s.lines()` / `s.chars()` は `List` ではなく JDK の `Stream` /
-`IntStream` を返し、`s.repeat(-1)` は `""` を返す代わりに例外を投げます。
-これら5つのメソッドについて `onion.Strings` の List を返す・例外を
-投げない挙動を得るには、`Strings::` の静的呼び出し形式（例:
-`Strings::split(...)`、`Strings::substring(...)`）を使ってください。
+ほとんどは文字列のメソッドとしても呼べます: `s.capitalize()`、`s.padLeft(8, '0')`。
+Java の `String` にも同じ名前のメソッドがあるものは、値に対して呼ぶと Java のほうが動きます。
 
-**`join` も遮蔽されますが、JDK ではなく `onion.Colls` によるものです**:
-`String` に `join` というインスタンスメソッドはありませんが、
-`onion.Colls` も同じ消去シグネチャの `join(List, String)` 拡張メソッド
-（`mkString` の別名。後述の[コレクションのメソッド](#コレクションのメソッド一覧)を参照）を宣言しており、
-組み込み拡張コンテナのリストで `Colls` が `Strings` より先に登録されて
-いるため、`parts.join(sep)` は常に **`onion.Colls`** 側の実装に到達し、
-`onion.Strings` の `join` は拡張呼び出し構文からは一切到達できません。
-両者は `null` 要素の扱いが異なります: `xs.join` は文字列
-`"null"` をそのまま連結しますが、`Strings::join` は
-`NullPointerException` を投げます。例外を投げる挙動が必要なら
-`Strings::join(...)` の静的呼び出し形式を使ってください（あるいは
-`null` 要素で例外を投げない `Colls` の `xs.join(sep)` /
-`xs.mkString(sep)` をそのまま使う手もあります）。
+| 値に対する呼び出し | 動作 | `Strings::` の形 |
+|---|---|---|
+| `s.split(",")` | 引数は正規表現。`String[]` を返し、末尾の空フィールドを捨てる | 引数は普通のテキスト。`List` を返し、残す |
+| 終端を越えた `s.substring(10)` | 例外を投げる | `""` を返す |
+| `s.lines()`、`s.chars()` | Java のストリームを返す | `List` を返す |
+| `s.repeat(-1)` | 例外を投げる | `""` を返す |
+| `s.isBlank()` | U+2003 など、Unicode の空白をすべて空白とみなす | `trim()` が取り除くものだけを空白とみなす |
+| `s.isEmpty()`、`s.trim()`、`s.contains(x)`、`s.startsWith(x)`、`s.endsWith(x)`、`s.indexOf(x)`、`s.lastIndexOf(x)`、`s.replace(a, b)`、`s.equalsIgnoreCase(x)` | `s` が Java から来た `null` なら `NullPointerException` を投げる | `null` を空、または存在しないテキストとして扱う |
 
-**`contains` と `isEmpty` も遮蔽されますが、プラットフォーム型の
-`null` を渡したときだけ挙動差が見えます**: `java.lang.String` には
-すでに `contains`・`isEmpty` というインスタンスメソッドが定義されて
-いるため、`s.contains(x)` と `s.isEmpty()` も上の5つと同様に
-`onion.Strings` 側ではなく **JDK 標準の同名メソッド** を暗黙のうちに
-呼び出します。`null` でない `String` に対しては両者は同じ JDK ロジック
-に行き着くため通常のコードでは見分けが付きません。差が表面化するのは、
-型引数を持たない Java 相互運用から読み戻した値 -- コンパイル時の
-null 安全性チェックが及ばない「プラットフォーム」型の値 -- が実行時に
-`null` だった場合です: このとき `s.isEmpty()` / `s.contains(x)` は
-JDK 側のメソッドから `NullPointerException` を投げますが、
-`onion.Strings` の版は null 安全（`Strings::isEmpty(null) == true`、
-`Strings::contains(null, x) == false`）です。受け手が未検査の
-プラットフォーム `null` になり得る場合は `Strings::contains(...)` /
-`Strings::isEmpty(...)` の静的呼び出し形式を使ってください。
-
-**`trim`・`startsWith`・`endsWith`・`indexOf`・`replace` も同様に遮蔽され
-ます**: `java.lang.String` にはすでに `trim()`・`startsWith(String)`・
-`endsWith(String)`・`indexOf(String)`・`replace(CharSequence,
-CharSequence)` というインスタンスメソッドが定義されているため、
-`s.trim()`・`s.startsWith(x)`・`s.endsWith(x)`・`s.indexOf(x)`・
-`s.replace(a, b)` も `onion.Strings` 側ではなく **JDK 標準の同名メソッド**
-を暗黙のうちに呼び出します。上の `contains`/`isEmpty` と同様、`null`
-でない `String` では見分けが付かず、差が表面化するのはプラットフォーム型の
-`null` を受け手にした場合だけです: このとき JDK 側のメソッドは
-`NullPointerException` を投げますが、`onion.Strings` の版は null 安全です
-（`Strings::trim(null) == ""`、`Strings::startsWith(null, x) == false`、
-`Strings::endsWith(null, x) == false`、`Strings::indexOf(null, x) ==
--1`、`Strings::replace(null, a, b) == ""`）。受け手が未検査の
-プラットフォーム `null` になり得る場合は `Strings::trim(...)` /
-`Strings::startsWith(...)` / `Strings::endsWith(...)` /
-`Strings::indexOf(...)` / `Strings::replace(...)` の静的呼び出し形式を
-使ってください。
-
-**`isBlank` も遮蔽されますが、`null` を渡さない通常の `String` でも
-挙動差が表面化します**: `java.lang.String` には Java 11 以降
-`isBlank()` というインスタンスメソッドが定義されているため、
-`s.isBlank()` も上記と同様に `onion.Strings` 側ではなく **JDK 標準の
-同名メソッド** を暗黙のうちに呼び出します。`contains`/`isEmpty` とは
-異なり、この差はプラットフォーム型の `null` がなくても現れます:
-`onion.Strings::isBlank` は `str.trim().isEmpty()` として実装されて
-おり、`String::trim` は `U+0020` 以下の文字しか取り除きません。一方
-ネイティブの `String::isBlank` は `Character.isWhitespace` を満たす
-すべての文字を空白とみなすため、EM SPACE（U+2003）のような `trim()`
-では取り除かれない Unicode の空白文字も対象になります。そのため
-EM SPACE だけからなる文字列は `s.isBlank()`（拡張呼び出し構文）では
-空白扱いになりますが、`Strings::isBlank(s)`（静的呼び出し構文）では
-空白扱いになりません。`trim()` ベースの ASCII 空白の意味論が必要な
-場合は `Strings::isBlank(...)` の静的呼び出し形式を使ってください。
-
-**`equalsIgnoreCase` と `lastIndexOf` も、上の
-`trim`・`startsWith`・`endsWith`・`indexOf`・`replace` と同様に遮蔽され
-ます**: `java.lang.String` にはすでに `equalsIgnoreCase(String)`・
-`lastIndexOf(String)` というインスタンスメソッドが定義されているため、
-`s.equalsIgnoreCase(x)` と `s.lastIndexOf(x)` も `onion.Strings` 側では
-なく **JDK 標準の同名メソッド** を暗黙のうちに呼び出します。上と同様、
-`null` でない `String` では見分けが付かず、差が表面化するのはプラット
-フォーム型の `null` を受け手にした場合だけです: このとき JDK 側の
-メソッドは `NullPointerException` を投げますが、`onion.Strings` の版は
-null 安全です（`Strings::equalsIgnoreCase(null, x) == false`、
-`Strings::lastIndexOf(null, x) == -1`）。受け手が未検査のプラット
-フォーム `null` になり得る場合は `Strings::equalsIgnoreCase(...)` /
-`Strings::lastIndexOf(...)` の静的呼び出し形式を使ってください。
+`parts.join("-")` は `null` の要素を `null` と書きます。`Strings::join(parts, "-")` は
+`NullPointerException` を投げます。
 
 ## Map のメソッド
 
@@ -1984,13 +1904,7 @@ def isFromPartner(body: String, signature: String, key: String): Boolean =
 "x".base64Encode().sha256().substring(0, 8)   // 下の Codec とチェーン可能
 ```
 
-どの関数も引数は `String?` ではなく `String` です。内部の Java 実装は `null` を
-`""` として扱いますが、Onion には「この Java 側パラメータだけ null 安全で、他は
-デフォルトで non-null」という区別を表す仕組みがまだなく、nullable な値（`Map`
-のルックアップや `Option` から来た値など）をハッシュ化する前には
-`Hash::md5(maybe ?: "")` のように書く必要があります
-（[#2180](https://github.com/onion-lang/onion/issues/2180)、
-[#2213](https://github.com/onion-lang/onion/issues/2213) で追跡）。
+`Hash::sha256(text)` などのダイジェストは、`null` のテキストを空のテキストとして扱います。
 
 ## Codec モジュール
 
@@ -2059,14 +1973,8 @@ Stats::variance(xs) / Stats::stddev(xs)
 
 `sum` が使えるのは `Int`・`Long`・`Double`・`Float`・`BigInteger`・`BigDecimal` のリストです（`onion.typeclass.Numeric` を使います）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます。`BigDecimal` は正確で、`null` の要素は読み飛ばします。ほかの要素型（`Short`、`Number`）は E0119 です。`xs.sumBy { x -> x.doubleValue() }` と書いてください。`Int` のリストを `Double` で受け取るには `(xs.sum() as Double)` と書きます。
 
-**`min`/`max` は例外です**: `onion.Colls` にも消去後シグネチャが同じ
-`min(List)`/`max(List)` 拡張メソッドがあり、`onion.Stats` より先に登録される
-ため、`xs.min()` と `xs.max()` は常に *`onion.Colls`* 側に到達し、
-`onion.Stats` 側には到達しません。つまり `xs.min()` はリストの要素型そのまま
-（`List[Int]` なら精度の落ちない `Int`）を返し、**空リストでは `0.0` を返す
-代わりに `NoSuchElementException` を投げます**。`Double` の結果と空リストに
-安全な `0.0` フォールバックが必要な場合は `Stats::min`/`Stats::max` の静的
-呼び出し形式を使ってください:
+`xs.min()` と `xs.max()` は別のメソッドで、リスト自身のものです。要素の型のまま返し、空のリストでは
+`NoSuchElementException` を投げます。`Stats::min` と `Stats::max` は `Double` を返し、空のリストでは `0.0` です。
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
@@ -2549,14 +2457,9 @@ parsed.positional()                     // オプション以外の引数の Lis
 
 ## Cli モジュール
 
-`onion.Cli` は、コンパイラの **auto-CLI** 機能（トップレベルの `def main(...)`
-や `tool` 宣言 — [ツール・ケーパビリティ・エフェクト](../guide/tools.md) 参照）
-が生成するコードから呼ばれる、より低レベルのランタイムです。カンマ区切りの
-spec 文字列を解析済みの値へ変換し、各フラグを宣言された型に変換し、spec から
-使い方（usage）表示を組み立てます。通常は自分で呼び出す必要はありません —
-手書きの引数パースには上記の `Args` を使ってください — が、生成コードと全く
-同じ spec 文字列パースをスクリプト側から使いたい場合のために public かつ
-import 可能になっています:
+トップレベルの `def main(...)` と `tool` が引数を読むのに使うものです（`onion.Cli`。
+[ツール・ケーパビリティ・エフェクト](../guide/tools.md)を参照）。自分で引数を読むには、上の `Args` を使います。
+`Cli` は、生成されるコードと同じ規則で読みたいスクリプトのためのものです。
 
 ```onion
 import { onion.Cli; }
@@ -2578,9 +2481,7 @@ Cli::kebab("makeSample")                // "make-sample": usage に表示する�
 フラグの要素は、名前そのものと kebab-case の綴りの両方に一致します。
 `"makeSample?"` は `--make-sample` と `--makeSample` を受け付けます。
 
-`Cli::tryParse(args, specString)` は `parse` の非終了版です。stderr への出力や
-`System::exit` を行わず、代わりに `Outcome[String[]]` を返すので、呼び出し側で
-パース失敗を自分で処理したい場合に使えます。
+`Cli::tryParse(args, specString)` は `Outcome[String[]]` を返します。何も表示せず、終了もしません。
 
 ## コレクションのメソッド一覧
 
@@ -2665,15 +2566,8 @@ m.containsKey("key")              // "key" というエントリがあれば tru
 args.toList                       // Java配列（例: main の String[]）を List に変換
 ```
 
-`contains`・`isEmpty`・`size`・`get`・`containsKey` は `List`/`Set`/`Map` 自体のインスタンス
-メソッドでもあり、インスタンスメソッドは常に同名の拡張メソッドより優先される
-ため、この5つの呼び出しはネイティブ側のメソッドに届く。
-
-`forEach` も同じ理由でシャドーイングされる: `List` は（`Iterable` 経由で）同じ形の1引数
-インスタンスメソッド `forEach(Consumer)`（Java 8 以降の default メソッド）を
-宣言しているため、`xs.forEach(action)` は常に**ネイティブの**メソッドに到達し、
-拡張メソッドには到達しない。null なプラットフォーム型の `List` に対しては
-`NullPointerException` が発生する。`xs` が null になりうるなら `xs?.forEach(action)` と書く。
+`contains`、`isEmpty`、`size`、`get`、`containsKey`、`forEach` は、コレクション自身の Java のメソッドです。
+Java から来たリストが `null` かもしれないときは、`xs?.forEach(action)` と書きます。
 
 ### バッチ化・ウィンドウ化・セレクタ集計
 
@@ -3895,39 +3789,21 @@ Regex::quote(literal): String    // 特殊文字をエスケープ
 Regex::isValid(pattern): Boolean
 ```
 
-### 拡張呼び出しでのシャドーイング
+### 文字列に対する呼び出し
 
-`matches`、`replace`、`replaceFirst`、`split` は拡張呼び出しのメソッドチェーン
-（`s.matches(p)`、`s.replace(p, r)` など）としても書けるが、`java.lang.String`
-にはこれと同名・同じ引数の数のインスタンスメソッドが既にあり、インスタンス
-メソッドは常に同名の拡張メソッドより優先される -- `Strings`/`Colls`
-で既に説明している問題と同じ現象。`find`、`findAll`、`findFirst`、
-`groups`、`groupsAll`、`quote`、`isValid`、`matchGroups` はこの衝突が無く、
-シャドーイングされない。
+`Regex` の関数は、文字列のメソッドとしては呼べません。`s.findAll(p)` ではなく `Regex::findAll(s, p)` と
+書きます。Java の `String` には、ここの関数と同じ名前のメソッドが4つあり、動作が違います。
 
-この1つのシャドーイング機構の裏に、性質の異なる2つの罠がある:
+| 値に対する呼び出し | 動作 | `Regex::` の形 |
+|---|---|---|
+| `s.replace(a, b)` | `a` を普通のテキストとして扱う | `a` を正規表現として扱う |
+| `s.split(p)` | `String[]` を返し、末尾の空フィールドを捨てる | `List` を返し、残す |
+| `s.matches(p)`、`s.replaceFirst(p, r)` | `s` が Java から来た `null` なら `NullPointerException` を投げる | `false` と `""` を返す |
 
-- **`replace` は null 安全性だけでなく意味そのものが変わってしまう。**
-  `String.replace(CharSequence, CharSequence)` は**リテラル**な部分文字列
-  置換であるのに対し、`onion.Regex::replace` は第2引数を**正規表現**として
-  扱う。そのため `s.replace(pattern, replacement)` はリテラル版のネイティブ
-  メソッドに到達し、`s` が非 null の通常の値であっても誤った結果になる:
-  ```
-  "a1b22c333".replace("\\d+", "-")          // "a1b22c333" -- リテラル "\d+" は含まれないので変化なし
-  Regex::replace("a1b22c333", "\\d+", "-")  // "a-b-c-"    -- \d+ が正規表現としてマッチ
-  ```
-  パターンが正規表現である場合は `s.replace(...)` ではなく必ず
-  `Regex::replace(...)` を明示的に使うこと。
-
-- **`matches`/`replaceFirst`/`split` が到達するネイティブメソッドは既に正規表現
-  として動作するため、非 null な受信者では結果が一致する -- 違いが表面化する
-  のは `null` なプラットフォーム型の受信者のときだけ**（CLAUDE.md の通り、
-  型パラメータ無しの Java 相互運用から得た値）。その場合、拡張呼び出しが到達
-  するネイティブメソッドは `NullPointerException` を投げるが、`onion.Regex`
-  なら null 安全な結果（`matches` は `false`、`replaceFirst` は `""`、`split`
-  は `[]`）を返す。`split` には非 null な受信者でも起きるもう1つの問題があり、
-  `s.split(pattern)` は他のコレクションを返す標準ライブラリメソッドが約束する
-  `List[String]` ではなく、生の `String[]` 配列を返してしまう。
+```
+"a1b22c333".replace("\\d+", "-")          // "a1b22c333"。\d+ というテキストは含まれない
+Regex::replace("a1b22c333", "\\d+", "-")  // "a-b-c-"
+```
 
 ### アンカー付きマッチ
 
@@ -3935,32 +3811,20 @@ Regex::isValid(pattern): Boolean
 Regex::matchGroups(input, pattern): List[String]
 ```
 
-`input` **全体**が `pattern` にマッチしたときだけマッチしたとみなし（`find`/`findAll`
-のようにどこかにマッチすれば良いのではなくアンカー付き）、マッチしなければ `null` を
-返す。マッチした場合はキャプチャグループを返す(インデックス0がグループ1)。マッチに
-参加しなかったグループは `null` ではなく `""` になる。これは `case re"..." (a, b) =>`
-という match パターン（CLAUDE.md の「Regex literals」を参照）を支える基本操作で、
-コンパイラはアンカー付き正規表現パターンを `matchGroups` 呼び出しと null チェックに
-脱糖する。
+`input` **全体**が一致したときはグループのリストを、しなければ `null` を返します。添字 0 がグループ 1 です。
+一致に加わらなかったグループは `""` になります。`case re"..." (a, b) =>` というパターンが使っています。
 
 ```
 Regex::captureGroup(input, pattern, group): String?
 ```
 
-同じアンカー付きマッチを、1-based なグループ1つ分だけ、`""` への置き換え無しで返す:
-マッチ全体が失敗した場合と、`group` がマッチに参加しなかった場合のどちらも `null` を
-返すので、「無い」と「あるが空文字列」を区別できる — 非 null な束縛しか持てない
-`matchGroups` にはできない区別である。これは `record ... from re"..."`
-（CLAUDE.md の「Shape-First Scripting」を参照）の nullable (`T?`) な成分を支える基本
-操作で、マッチしなかった省略可能なグループはそこでは実際の `null` になり、非 null な
-成分は従来どおり `""` のままになる。
+入力全体が一致したときに、1 から数えたグループを1つ返します。入力が一致しないときも、グループが一致に
+加わらなかったときも `null` です。そのため、ないグループと空のグループを区別できます。
+`record ... from re"..."` の `T?` のコンポーネントが使っています。
 
 ### Pattern リテラルのオーバーロード
 
-`re"..."` リテラルは `String` ではなく `java.util.regex.Pattern` にコンパイルされます。
-上記のマッチング／抽出／置換／分割の各メソッドには、コンパイル済み `Pattern` を直接
-受け取るオーバーロードも用意されており、`re"..."` リテラルを `String` パターンを
-経由せずそのまま渡せます:
+`re"..."` リテラルは `java.util.regex.Pattern` です。上のどのメソッドも、テキストの代わりに受け取れます。
 
 ```
 Regex::matches(input, pattern: Pattern): Boolean

@@ -60,14 +60,14 @@ public:
 
     test("docs/reference/stdlib.md's Strings Module section warns about contains()/isEmpty() shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
-      foreach marker in ["s.contains(", "s.isEmpty()", "platform", "NullPointerException"] {
+      foreach marker in ["s.contains(", "s.isEmpty()", "came from Java", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Strings section warns about contains()/isEmpty() shadowing") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## Strings モジュール")
-      foreach marker in ["s.contains(", "s.isEmpty()", "プラットフォーム", "NullPointerException"] {
+      foreach marker in ["s.contains(", "s.isEmpty()", "Java から来た", "NullPointerException"] {
         assert(doc.contains(marker), marker)
       }
     }

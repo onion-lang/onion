@@ -36,7 +36,7 @@ public:
 
     test("docs/reference/stdlib.md's Strings Module section warns about isBlank() shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Strings Module")
-      foreach marker in ["isBlank", "trim", "U+2003", "EM SPACE"] {
+      foreach marker in ["isBlank", "trim", "U+2003"] {
         assert(doc.contains(marker), marker)
       }
     }

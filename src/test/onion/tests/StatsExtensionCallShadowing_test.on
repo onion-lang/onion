@@ -62,14 +62,14 @@ public:
 
     test("docs/reference/stdlib.md's Stats Module section warns about min()/max() shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Stats Module")
-      foreach marker in ["xs.min(", "xs.max(", "onion.Colls", "NoSuchElementException"] {
+      foreach marker in ["xs.min(", "xs.max(", "Stats::min", "NoSuchElementException"] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Stats section warns about min()/max() shadowing") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## Stats モジュール")
-      foreach marker in ["xs.min(", "xs.max(", "onion.Colls", "NoSuchElementException"] {
+      foreach marker in ["xs.min(", "xs.max(", "Stats::min", "NoSuchElementException"] {
         assert(doc.contains(marker), marker)
       }
     }

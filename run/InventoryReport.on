@@ -224,10 +224,7 @@ println("  combos: " + restockCombos.toString())
 // zip items with restock recommendations and print
 val restockAmounts = [50, 20, 100, 500, 200, 100, 30, 200, 60, 50]
 val restocked = items.zip(restockAmounts)
-foreach pair: Object in restocked {
-  val p = pair as List
-  val item = p[0] as Item
-  val amount = p[1] as Int
+foreach (item, amount) in restocked {
   val newStock = item.stock() + amount
   println("  #{item.sku()} restock +#{amount} → #{newStock} total")
 }

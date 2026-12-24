@@ -293,9 +293,8 @@ val second = eco.history().drop(half)
 val zipped = first.zip(second)
 IO::println("Paired steps: #{zipped.size}")
 val growing = zipped.count { pair ->
-  val p = pair as List[Object]
-  val a = (p[0] as PopSnapshot).preyPop()
-  val b = (p[1] as PopSnapshot).preyPop()
+  val a = (pair.first() as PopSnapshot).preyPop()
+  val b = (pair.second() as PopSnapshot).preyPop()
   b > a
 }
 IO::println("Steps where prey grew from first→second half: #{growing}")

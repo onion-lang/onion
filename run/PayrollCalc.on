@@ -107,11 +107,7 @@ val grades: List[PayGrade] = [
 
 // ── Generate all stubs using index ───────────────────────────────────────────
 
-val stubs: List[PayStub] = employees.zip(grades).map { pair ->
-  val emp   = (pair as List)[0] as Employee
-  val grade = (pair as List)[1] as PayGrade
-  makeStub(emp, grade)
-}
+val stubs: List[PayStub] = employees.zip(grades) { emp, grade -> makeStub(emp, grade) }
 
 IO::println("=== Payroll Report ===")
 IO::println("Employees: " + employees.size)

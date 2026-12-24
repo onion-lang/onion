@@ -290,7 +290,7 @@ val indices = new ArrayList[Int]()
 var rank = 1
 foreach _: FileCoverage in ranked { indices.add(rank); rank = rank + 1 }
 val zipped = ranked.zip(indices)
-val lowest = (zipped.get(0) as List).get(0) as FileCoverage
+val lowest = zipped[0].first()
 IO::println("Lowest-coverage file: " + lowest.path() + " (" + lowest.pct().fmtPct() + ")")
 
 // try/catch safe division

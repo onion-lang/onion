@@ -500,9 +500,8 @@ val yearList    = sortedBooks.map { b -> "" + (b as Book).year() }
 val titleYears  = titleList.zip(yearList)
 IO::println("")
 IO::println("--- Alphabetical Title → Year " + sep(43))
-foreach pair: Object in titleYears {
-  val tup = pair as List[Object]
-  IO::println("  #{(tup[0] as String).padRight(35)} #{tup[1]}")
+foreach pair in titleYears {
+  IO::println("  #{pair.first().padRight(35)} #{pair.second()}")
 }
 IO::println("")
 

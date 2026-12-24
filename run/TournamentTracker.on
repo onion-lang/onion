@@ -445,9 +445,8 @@ val goalLines = gAIds.map { id ->
 }
 val rankNums: List[Int] = [1, 2, 3, 4]
 val zipped = rankNums.zip(goalLines)
-foreach pair: Object in zipped {
-  val pairList = pair as List
-  IO::println("  #{pairList[0]}. #{pairList[1]}")
+foreach pair in zipped {
+  IO::println("  #{pair.first()}. #{pair.second()}")
 }
 
 // try/catch error demo

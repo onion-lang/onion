@@ -1379,3 +1379,22 @@ val name = names.find { n -> n.startsWith("a") } ?: "nobody"
 - **What you see:** E0070 where a value that is never null is needed.
 - **Fix:** `?:` for a default, `?.` to call a method, or `if x != null`. When the value must exist, write `xs[0]` or add `!!`.
 - **Unchanged:** `min()` and `max()` throw on an empty list.
+
+## `zip` gives typed pairs
+
+`xs.zip(ys)` gave a `List[List[Object]]`, so every use needed a cast. It is a `List[Pair[A, B]]` now, and `Pair` is a record with `first()` and `second()`.
+
+```onion
+// Before
+foreach pair: List[Object] in names.zip(ages) {
+  println((pair[0] as String) + ((pair[1] as Int) + 1))
+}
+
+// Now
+foreach (name, age) in names.zip(ages) { println(name + (age + 1)) }
+```
+
+- **What you see:** E0000 where a `List[Object]` is expected, and E0005 for `pair[0]`.
+- **Only at run time:** `foreach p: Object in ...` with `p as List` inside still compiles and throws a `ClassCastException`. Search for `.zip(` to find these.
+- **Fix:** destructure the pair, or write `p.first()` for `p[0]` and `p.second()` for `p[1]`.
+- **Unchanged:** `xs.zip(ys) { x, y -> ... }`, and a `Pair` class of your own, which wins over `onion.Pair`.

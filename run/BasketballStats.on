@@ -322,10 +322,10 @@ def scoringDuel(players: List[Player]): void {
     if i < 6 { topSix.add(p) } else if i < 12 { botSix.add(p) }
     i++
   }
-  val pairs: List[Object] = topSix.zip(botSix) as List[Object]
-  foreach pair: Object in pairs {
-    val a: Player = (pair as List[Object]).get(0) as Player
-    val b: Player = (pair as List[Object]).get(1) as Player
+  val pairs = topSix.zip(botSix)
+  foreach pair in pairs {
+    val a: Player = pair.first() as Player
+    val b: Player = pair.second() as Player
     IO::println("  #{a.name().padR(16)} #{a.ppg().fmt().padR(5)} vs #{b.ppg().fmt().padR(5)} #{b.name()}")
   }
 }

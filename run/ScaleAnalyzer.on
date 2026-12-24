@@ -424,10 +424,7 @@ def main(): void {
   val gMajNotes: List[NoteName] = buildScale(NoteName::G, ScaleMode::MAJOR)
   val degreeLabels: List[String] = ["1st", "2nd", "3rd", "4th", "5th", "6th", "7th"]
   val zipped = gMajNotes.zip(degreeLabels)
-  foreach pair: Object in zipped {
-    val p = pair as List[Object]
-    val n: NoteName = p[0] as NoteName
-    val deg: String = p[1] as String
+  foreach (n, deg) in zipped {
     val iv: Int = intervalBetween(NoteName::G, n)
     println("  #{deg} (#{intervalName(iv)}) = #{noteName(n)}")
   }

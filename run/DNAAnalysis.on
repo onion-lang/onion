@@ -258,10 +258,9 @@ def main(): void {
   IO::println("--- ID / GC% zip ---")
   val ids: List[Object] = sequences.map { s -> (s as Sequence).id() }
   val pcts: List[Object] = sequences.map { s -> (s as Sequence).gcPct() }
-  val zipped: List[List[Object]] = ids.zip(pcts)
-  foreach pair: Object in zipped {
-    val p: List[Object] = pair as List[Object]
-    IO::println("  #{p[0]}: #{p[1]}%")
+  val zipped = ids.zip(pcts)
+  foreach pair in zipped {
+    IO::println("  #{pair.first()}: #{pair.second()}%")
   }
 
   // ── 11. Fold: total base-pair count ────────────────────────────────────────

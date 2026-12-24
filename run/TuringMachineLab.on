@@ -337,14 +337,8 @@ IO::println("  Accepted: #{passedList.size}, Rejected: #{failedList.size}")
 IO::println("\n-- Palindrome: input-to-verdict pairs (non-empty) --")
 val palInputs = palCases.map { tc -> (tc as TestCase).input() }
 val palVerdicts = palResults.map { r -> verdict(r as RunResult) }
-val zipped = palInputs.zip(palVerdicts).filter { pair ->
-  val p = pair as List[Object]
-  (p[0] as String).length() > 0
-}
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  val inp = p[0] as String
-  val v   = p[1] as String
+val zipped = palInputs.zip(palVerdicts).filter { pair -> pair.first().length() > 0 }
+foreach (inp, v) in zipped {
   IO::println("  #{inp}: #{v}")
 }
 

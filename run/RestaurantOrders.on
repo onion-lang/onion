@@ -310,9 +310,8 @@ val tNames  = top4.map { m -> (m as MenuItem).name() }
 val tPrices = top4.map { m -> "$" + (m as MenuItem).price().fmt() }
 val zipped  = tNames.zip(tPrices)
 IO::println("\n-- Top 4 items by price --")
-foreach pair: Object in zipped {
-  val p  = pair as List[Object]
-  IO::println("  " + p[0] + "  " + p[1])
+foreach pair in zipped {
+  IO::println("  " + pair.first() + "  " + pair.second())
 }
 
 // Sorted menu overview (cheapest first)

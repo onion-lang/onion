@@ -232,6 +232,7 @@ Source Files (.on)
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...)
 - `Outcome`, `Defect` - Reading external data: a value, or every reason it could not be read
+- `Pair` - Two values with their own types, `record Pair[A, B](first: A, second: B)`; what `xs.zip(ys)` gives
 - `Origin` - Where a value came from, in the text it was read out of
 - `Shape`, `Shapes` - Bidirectional correspondence between external text and a typed value
 - `Scalars` - Strict scalar parsing for boundary derivations

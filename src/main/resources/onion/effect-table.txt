@@ -440,6 +440,7 @@ onion.Option$None#*=pure
 onion.OnionRecordMarker#*=pure
 onion.OrElseShape#*=pure
 onion.Origin#*=pure
+onion.Pair#*=pure
 onion.Outcome#*=pure
 onion.Outcome$Ok#*=pure
 onion.Outcome$Bad#*=pure

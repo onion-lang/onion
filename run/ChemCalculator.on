@@ -211,9 +211,8 @@ val mws:   List[Double] = compounds.map { c -> (c as Compound).molecularWeight()
 IO::println("")
 IO::println("=== Name ↔ MW (zip) ===")
 val zipped = names.zip(mws)
-foreach pair: Object in zipped {
-  val p = pair as List
-  IO::println("  " + p.get(0) + " → " + round2(p.get(1) as Double))
+foreach pair in zipped {
+  IO::println("  " + pair.first() + " → " + round2(pair.second() as Double))
 }
 
 // ── Section 7: elements with Z ≤ 10, via while loop ──

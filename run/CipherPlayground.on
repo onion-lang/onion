@@ -454,11 +454,11 @@ def main(): void {
     val enc2: String = (c as Cipher).encipher(longText, new Encrypt())
     indexOfCoincidence(enc2) as Object
   }
-  val pairs: List[List[Object]] = cipherNames.zip(ics)
+  val pairs = cipherNames.zip(ics)
   IO::println("\n  IC for each cipher on the test text:")
-  foreach p: List[Object] in pairs {
-    val cname: String = p[0] as String
-    val ic: Double = p[1] as Double
+  foreach p in pairs {
+    val cname: String = p.first() as String
+    val ic: Double = p.second() as Double
     IO::println("    #{cname.padR(22)} IC = #{ic}")
   }
 

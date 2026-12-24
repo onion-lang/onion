@@ -598,10 +598,7 @@ val devNames = topFive.map { s -> (s as UsageSummary).deviceName() }
 val devPeaks = topFive.map { s -> (s as UsageSummary).peakWatts() }
 val pairs = devNames.zip(devPeaks)
 IO::println("  Top devices peak vs name:")
-foreach p: Object in pairs {
-  val pair   = p as List[Object]
-  val dname  = pair.get(0) as String
-  val peakW  = pair.get(1) as Int
+foreach (dname, peakW) in pairs {
   IO::println("    " + Strings::padRight(dname, 22, ' ') + "  " + peakW + "W actual peak")
 }
 

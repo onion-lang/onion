@@ -293,7 +293,7 @@ public:
   }
 }
 """, "PipelineZip.on")
-      assertSuccess("[[a, x], [b, y]]", result)
+      assertSuccess("[Pair(first=a, second=x), Pair(first=b, second=y)]", result)
     }
 
     test("concatenates two lists") {

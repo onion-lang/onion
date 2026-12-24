@@ -338,9 +338,7 @@ def printSeasonalAvailability(catalogue: PlantCatalogue): void {
   val seasons: List[Season] = [Season::SPRING, Season::SUMMER, Season::AUTUMN, Season::WINTER]
   val labels: List[String] = ["Spring", "Summer", "Autumn", "Winter"]
   val pairs = seasons.zip(labels)
-  foreach pair: List in pairs {
-    val season = pair.get(0) as Season
-    val label  = pair.get(1) as String
+  foreach (season, label) in pairs {
     val names: List[String] = catalogue.forSeason(season).map { pl -> (pl as Plant).name() }
     IO::println("  #{label.padRight(8)}: #{names.join(", ")}")
   }
@@ -423,9 +421,7 @@ printHeader("Spacing-to-Height Ratio")
 val spacings: List[Int] = fullSunPlants.map { p -> (p as Plant).spacingCm() }
 val heights:  List[Int] = fullSunPlants.map { p -> (p as Plant).heightCm() }
 val pairs2 = spacings.zip(heights)
-foreach pair2: List in pairs2 {
-  val spacing: Int = pair2.get(0) as Int
-  val height:  Int = pair2.get(1) as Int
+foreach (spacing, height) in pairs2 {
   val ratio: Double = height as Double / spacing as Double
   IO::println("  #{spacing}cm spacing / #{height}cm height → ratio #{ratio}")
 }

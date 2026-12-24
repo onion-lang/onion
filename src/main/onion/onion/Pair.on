@@ -1,0 +1,12 @@
+module onion
+
+/**
+ * Two values together, each with its own type: what `xs.zip(ys)` gives, and a result for a
+ * function with two of them.
+ *
+ *   val (name, age) = new Pair("Ann", 30)
+ *   foreach (x, y) in xs.zip(ys) { println(x + y) }
+ *
+ * When the two have a meaning of their own, a record that names them reads better.
+ */
+record Pair[A, B](first: A, second: B)

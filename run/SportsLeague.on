@@ -319,11 +319,9 @@ def main(): void {
     val rMatches: List[Object] = league.roundMatches(r as Int)
     rMatches.fold(0) { acc, m -> acc + (m as Match).total() } as Object
   }
-  val roundPairs: List[List[Object]] = rounds.zip(roundGoals)
+  val roundPairs = rounds.zip(roundGoals)
   IO::println("\n  Goals per round:")
-  foreach pair: List[Object] in roundPairs {
-    val r: Int = pair[0] as Int
-    val g: Int = pair[1] as Int
+  foreach (r, g) in roundPairs {
     IO::println("    Round #{r}  :  #{g} goals")
   }
 

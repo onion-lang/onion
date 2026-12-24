@@ -407,10 +407,7 @@ IO::println("\n── Thread Summary Table ────────────�
 IO::println("  #{"ID".padEnd(4)} #{"Title".padEnd(38)} #{"Posts".padEnd(6)} Score")
 val scores: List[Int] = board.threads.map { t -> board.threadScore(t.id()) }
 val zipped = board.threads.zip(scores)
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  val th: Thread = (p[0] as Thread)
-  val sc: Int = (p[1] as Int)
+foreach (th, sc) in zipped {
   val pc: Int = board.postsFor(th.id()).size
   val pin: String = if th.pinned() { "*" } else { " " }
   IO::println("  #{("" + th.id()).padEnd(4)} #{(pin + th.title()).truncate(38).padEnd(38)} #{("" + pc).padEnd(6)} #{sc.signed()}")

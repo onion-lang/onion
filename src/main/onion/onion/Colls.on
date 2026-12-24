@@ -361,19 +361,11 @@ public:
    */
   static def bind[T, U](list: List[T], f: T -> List[U]): List[U] = flatMap(list, f)
 
-  /**
-   * Zips two lists into a list of pairs, each a list of two elements. The longer list's
-   * remaining elements are left out.
-   */
-  static def zip[T, U](list1: List[T], list2: List[U]): List[List[Object]] {
+  /** The elements at the same position, as pairs. The longer list's remaining elements are left out. */
+  static def zip[T, U](list1: List[T], list2: List[U]): List[Pair[T, U]] {
     val size = Math::min(list1.size(), list2.size())
-    val result: List[List[Object]] = new ArrayList[List[Object]](size)
-    for var i = 0; i < size; i++ {
-      val pair: List[Object] = new ArrayList[Object](2)
-      pair.add(list1.get(i))
-      pair.add(list2.get(i))
-      result.add(pair)
-    }
+    val result: List[Pair[T, U]] = new ArrayList[Pair[T, U]](size)
+    for var i = 0; i < size; i++ { result.add(new Pair[T, U](list1.get(i), list2.get(i))) }
     return result
   }
 

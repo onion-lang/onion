@@ -291,9 +291,9 @@ val paired = cpuSorted.zip(memSorted)
 IO::println("")
 IO::println("CPU vs Memory (first 5 paired samples):")
 foreach i: Int in 0..<5 {
-  val pair = paired.get(i) as List
-  val cpu = (pair.get(0) as Sample).value().round2()
-  val mem = (pair.get(1) as Sample).value().round2()
+  val pair = paired.get(i)
+  val cpu = pair.first().value().round2()
+  val mem = pair.second().value().round2()
   IO::println("  cpu=#{cpu}%  mem=#{mem}%")
 }
 

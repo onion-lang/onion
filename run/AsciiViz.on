@@ -259,7 +259,7 @@ def main(): void {
   val labels = sales.map { pt: DataPoint -> pt.label() }
   val values = sales.map { pt: DataPoint -> fmt1(pt.value()) }
   val zipped = labels.zip(values).take(3)
-  foreach pair: List in zipped {
-    IO::println("  #{pair.get(0) as String} => #{pair.get(1) as String}")
+  foreach pair in zipped {
+    IO::println("  #{pair.first()} => #{pair.second()}")
   }
 }

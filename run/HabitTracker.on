@@ -423,6 +423,6 @@ val names   = allHabits.sortedBy { h -> (h as Habit).name() }.map { h -> (h as H
 val streaks = allHabits.sortedBy { h -> (h as Habit).name() }.map { h -> tracker.longestStreakFor((h as Habit).id()) }
 val pairs   = names.zip(streaks)
 println("Best streaks by habit:")
-foreach pair: List[Object] in pairs {
-  println("  #{(pair[0] as String).padEnd(18)} #{pair[1]}")
+foreach pair in pairs {
+  println("  #{pair.first().padEnd(18)} #{pair.second()}")
 }

@@ -329,11 +329,9 @@ def main(): void {
   }
 
   // zip: pair rule number with fingerprint; compute sum of rule*fp products
-  val paired: List[List[Object]] = allRules.zip(fps)
+  val paired = allRules.zip(fps)
   var sumProduct: Long = 0L
-  foreach pair: List[Object] in paired {
-    val r:  Int = pair.get(0) as Int
-    val fp: Int = pair.get(1) as Int
+  foreach (r, fp) in paired {
     sumProduct = sumProduct + (r as Long) * (fp as Long)
   }
   IO::println("Sum of rule*fingerprint over all rules: #{sumProduct}")

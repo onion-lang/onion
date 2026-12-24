@@ -403,10 +403,7 @@ println("── Monthly breakdown ───────────────�
 val monthCols: List[String] = ["B", "C", "D"]
 val monthNames: List[String] = ["January ", "February", "March   "]
 val zipped = monthCols.zip(monthNames)
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  val col: String  = p.get(0) as String
-  val name: String = p.get(1) as String
+foreach (col, name) in zipped {
   val income: String  = sheet.get(col + "4").display()
   val expense: String = sheet.get(col + "9").display()
   val net: String     = sheet.get(col + "10").display()
@@ -417,16 +414,9 @@ foreach pair: Object in zipped {
 // ── Sort months by net savings ────────────────────────────────────────────────
 println("")
 println("── Months ranked by net savings ───────────────────────────")
-val ranked = zipped.sortedBy { pair ->
-  val p = pair as List[Object]
-  val col: String = p.get(0) as String
-  -(sheet.get(col + "10").numValue())
-}
+val ranked = zipped.sortedBy { pair -> -(sheet.get(pair.first() + "10").numValue()) }
 var rank: Int = 1
-foreach pair: Object in ranked {
-  val p = pair as List[Object]
-  val col: String  = p.get(0) as String
-  val name: String = p.get(1) as String
+foreach (col, name) in ranked {
   println("  #{rank}. #{name.trim()}: #{sheet.get(col + "10").display()}")
   rank++
 }

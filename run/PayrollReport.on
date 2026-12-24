@@ -221,9 +221,8 @@ IO::println("\n--- Monthly vs Annual (first 3) ---")
 val first3monthly = payroll.take(3).map { p -> (p as EmployeePayroll).monthlyCost() }
 val first3annual  = payroll.take(3).map { p -> (p as EmployeePayroll).annualCost() }
 val zipped = first3monthly.zip(first3annual)
-foreach pair: Object in zipped {
-  val row = pair as List
-  IO::println("monthly=" + row[0] + " annual=" + row[1])
+foreach pair in zipped {
+  IO::println("monthly=" + pair.first() + " annual=" + pair.second())
 }
 
 // ======================================================================

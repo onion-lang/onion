@@ -364,9 +364,8 @@ IO::println("=== Algorithms with complexity ===")
 val algNames: List[String] = ["Bubble","Insertion","Selection","Merge","Quick","Counting"]
 val complexity: List[String] = ["O(n^2)","O(n^2)","O(n^2)","O(n log n)","O(n log n)","O(n+k)"]
 val zipped = algNames.zip(complexity)
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  IO::println("  #{p[0]}: #{p[1]}")
+foreach pair in zipped {
+  IO::println("  #{pair.first()}: #{pair.second()}")
 }
 
 // ── Recursion: Fibonacci ──────────────────────────────────────────────────────

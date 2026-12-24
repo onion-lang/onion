@@ -395,10 +395,7 @@ IO::println("── Purchase Year → Hold Years ──────────�
 val pYears: List[Object]  = entries.map { e -> (e as CollectionEntry).purchaseYear() }
 val pHolds: List[Object]  = entries.map { e -> (e as CollectionEntry).holdYears() }
 val zipped = pYears.zip(pHolds)
-foreach pair: Object in zipped {
-  val p = pair as List
-  val yr:  Int = p.get(0) as Int
-  val hd:  Int = p.get(1) as Int
+foreach (yr, hd) in zipped {
   IO::println("  bought " + yr + "  →  held " + hd + " year(s)")
 }
 IO::println("")

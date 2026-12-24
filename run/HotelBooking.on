@@ -320,6 +320,6 @@ val roomNos   = hotel.rooms.map { r -> (r as Room).number() }
 val roomRates = hotel.rooms.map { r -> (r as Room).nightly() }
 val zipped    = roomNos.zip(roomRates)
 IO::println("\nFirst 4 room-rate pairs:")
-foreach pair: List in zipped.take(4) {
-  IO::println("  Room #{pair[0]}: #{(pair[1] as Int).usd()}/night")
+foreach pair in zipped.take(4) {
+  IO::println("  Room #{pair.first()}: #{pair.second().usd()}/night")
 }

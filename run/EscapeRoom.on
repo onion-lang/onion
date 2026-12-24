@@ -386,11 +386,9 @@ IO::println("  Average penalty: #{avgPenalty.toMinSec()}")
 
 // Zip puzzles with their difficulty for a summary
 val difficulties: List[Int] = puzzles.map { p -> p.difficulty() }
-val zipped: List[List[Object]] = puzzles.zip(difficulties)
+val zipped = puzzles.zip(difficulties)
 IO::println("\n  Puzzle difficulties:")
-foreach pair: List[Object] in zipped {
-  val pz: Puzzle   = pair.get(0) as Puzzle
-  val diff: Object = pair.get(1)
+foreach (pz, diff) in zipped {
   IO::println("    #{pz.title().rpad(20)} diff=#{diff}")
 }
 

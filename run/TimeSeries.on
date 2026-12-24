@@ -305,10 +305,7 @@ def main(): void {
     val maxWindows = cpuSeries.windowedAgg(10000L, AggType::MAX)
     // zip avg and max together for combined report
     val zipped = avgWindows.zip(maxWindows)
-    foreach pair: Object in zipped {
-      val pairList = pair as List
-      val avg = pairList[0] as AggResult
-      val mx  = pairList[1] as AggResult
+    foreach (avg, mx) in zipped {
       println("  t=#{avg.windowStart()}..#{avg.windowEnd()}: avg=#{avg.value()} max=#{mx.value()}")
     }
   }

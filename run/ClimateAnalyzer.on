@@ -227,8 +227,7 @@ def main(): void {
   val northPrecip = northReads.map  { m -> (m as Measurement).precipMm() }
   val pairs = northTemps.zip(northPrecip)
   val warmWet = pairs.filter { p ->
-    val pair = p as List[Object]
-    (pair[0] as Double) > 10.0 && (pair[1] as Double) > 50.0
+    p.first() > 10.0 && p.second() > 50.0
   }
   println("  Warm(>10C) AND wet(>50mm) months in NORTH: " + warmWet.size + " of " + pairs.size)
   println("")

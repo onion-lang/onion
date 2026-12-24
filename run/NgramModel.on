@@ -320,11 +320,8 @@ IO::println("  len<4:  " + shortW.map { e -> e.key() }.toString())
 section("Zip: unigram-bigram pairs (top 5)")
 val top5w: List[FreqEntry] = topN(tokens, 5)
 val top5b: List[FreqEntry] = topN(bigramKeys, 5)
-val zipped: List[List[Object]] = top5w.zip(top5b)
-foreach z: List[Object] in zipped {
-  val pair: List[Object] = z
-  val fw: FreqEntry = pair.get(0) as FreqEntry
-  val fb: FreqEntry = pair.get(1) as FreqEntry
+val zipped = top5w.zip(top5b)
+foreach (fw, fb) in zipped {
   IO::println("  [" + fw.key().rpad(10) + "] + [" + fb.key() + "]")
 }
 

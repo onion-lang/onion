@@ -329,10 +329,7 @@ def analyzeEvents(events: List[UserEvent]): void {
   }
   val paired = events.zip(seqNums)
   IO::println("\nEvent timeline (first 5):")
-  foreach pair: Object in paired.take(5) {
-    val p = pair as List[Object]
-    val ev = p[0] as UserEvent
-    val n = p[1] as Int
+  foreach (ev, n) in paired.take(5) {
     IO::println("  #{n.zeroPad(2)}. [#{ev.label().padRight(9)}] user #{ev.userId()}")
   }
 }

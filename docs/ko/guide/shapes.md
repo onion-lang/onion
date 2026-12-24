@@ -16,16 +16,16 @@
 
 요약하면, 일치한 결과만 필요하면 `from`, 나머지도 중요하면 `shape`입니다.
 
-<!-- en: 548ebb3708 -->
+<!-- en: d902db8ff1 -->
 ## `derive!(Json, Yaml)`인가 `shape doc = json`인가? {#derive-or-json-shape}
 
 둘 다 레코드를 JSON으로 바꾸고 되돌립니다. 차이는 다룰 수 있는 범위와 실패했을 때 주는 것입니다.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 구성 요소 | 스칼라와 스칼라의 `T?` | 스칼라, `T?`, `List`, 중첩된 레코드 |
+| 구성 요소 | 스칼라와 스칼라의 `T?` | 스칼라, 날짜, enum, `T?`, `List`, `Map`, 중첩된 레코드 |
 | 실패 | `null` | 모든 결함과 그 경로를 담은 `Outcome` |
-| 형식 | JSON과 YAML | JSON만 |
+| 형식 | JSON과 YAML | JSON. `= yaml`, `= toml`도 가능 |
 | 호출 | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | 추가 기능 | `toMap` / `fromMap` | `jsonSchema()`, 법칙 |
 
@@ -154,7 +154,7 @@ Person::doc().parse("{\"age\": 30}")
 
 지원하는 형식은 `json`, `yaml`, `toml`, `config`입니다. 알 수 없는 이름은 컴파일 오류입니다(E0076).
 
-<!-- en: c9b248ab11 -->
+<!-- en: d1e2b8041e -->
 ### 리스트, 중첩된 레코드, 없는 키
 
 `json`, `yaml`, `toml` shape는 스칼라뿐 아니라 구조도 읽습니다. 스칼라 타입 외에 구성 요소로 쓸 수 있는 것은 다음과 같습니다.
@@ -163,6 +163,9 @@ Person::doc().parse("{\"age\": 30}")
 - 자신의 json, yaml 또는 toml shape를 선언한 레코드 `R`: 중첩된 객체
 - 그런 레코드의 `List[R]`: 객체의 배열
 - `case`가 있고 json shape를 선언한 열거형: [여러 객체 중 하나](#one-of-several)
+- `case`가 없는 enum: 상수의 이름
+- `java.time`의 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`: [아래 참고](#dates-money-and-enums)
+- 이들의 `Map[String, T]`: 키가 정해지지 않은 객체
 - 이들의 `T?`: 키가 없거나 `null`일 수 있으며, 그러면 구성 요소는 `null`입니다
 
 ```onion
@@ -203,6 +206,40 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+<!-- en: 00953a184b -->
+### 날짜, 금액, enum
+
+이 타입들은 따로 shape가 필요하지 않습니다.
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| 구성 요소 | 문서에서의 표현 |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 텍스트. TOML에서는 전용 날짜 타입 |
+| `Duration` | `PT1H30M` 같은 ISO 8601 텍스트 |
+| `BigDecimal`, `BigInteger` | 숫자. 모든 자릿수를 그대로 읽습니다. 숫자가 적힌 텍스트도 읽습니다 |
+| enum | 상수의 이름과 정확히 일치해야 함 |
+| `UUID`, `URI` | 텍스트 |
 
 <!-- en: 5c7ade45af -->
 ### 기본값

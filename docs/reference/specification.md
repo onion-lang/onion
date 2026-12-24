@@ -8,14 +8,16 @@ current compiler. The authority on syntax is the parser, `OnionFastParser.on`.
 ### Keywords
 
 ```
-abstract    break       case        catch       class       continue
-def         do          else        enum        extends     extension
-false       final       finally     for         foreach     forward
-if          import      interface   is          module      new
-null        override    private     protected   public      record
-return      sealed      self          static      super
-synchronized this        throw       true        try         type
-val         var         while
+abstract     and          as           break        case         catch
+class        const        continue     def          do           else
+enum         extends      extension    false        final        finally
+for          foreach      forward      goto         if           import
+instance     interface    internal     is           module       new
+null         or           override     private      protected    public
+record       return       sealed       self         static       super
+synchronized this         throw        throws       trait        true
+try          type         val          var          volatile     while
+yield
 ```
 
 Keywords can be used as identifiers by escaping with backticks: `` `class` ``.
@@ -131,7 +133,7 @@ Type-parameter nullability follows Kotlin:
 ### Type Conversions
 
 Widening (`Byte → Short → Int → Long → Float → Double`, `Char → Int`) is
-automatic. Narrowing requires `as` (or the legacy `$`):
+automatic. Narrowing requires `as`:
 
 ```onion
 val i: Int = (3.14 as Int)
@@ -163,8 +165,7 @@ def generic[T](x: T): T { ... }                     // method type params
 Call sites may pass arguments by name (`f(b = 2, a = 1)`); omitted
 parameters fill from defaults. Methods, constructors and records all
 support named arguments and defaults.
-Arguments run in the order they are written, `copy(..)` included;
-`extends A(..)` and `: this(..)` still run them in parameter order (#2801).
+Arguments run in the order they are written.
 
 ### Classes
 
@@ -359,11 +360,9 @@ record Person(name: String, age: Int) {
 }
 ```
 
-Here the component names are the document keys. A missing key is a defect
-(`derive!(Json)`'s `fromJson` returns `null` for the whole record instead), a
-wrongly-typed value is a defect, and a malformed document reports the line it
-failed on — the position `Json.JsonParseException` carries and the `derive!`
-path discards. An unrecognised format name is **E0076**.
+Here the component names are the document keys. A missing key and a value of the wrong type are
+defects, and a malformed document reports the line it failed on. An unknown format name is
+**E0076**.
 
 A `json`, `yaml` or `toml` shape's components may go beyond the scalars: an enum, a
 `java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI`, a record
@@ -374,27 +373,19 @@ inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` des
 documents a `json` shape reads as a JSON Schema. Other formats and regex shapes keep to the
 scalars (**E0061**, naming the clause).
 
-A record may carry **several** shapes, in any mix of forms — the thing
-`from re"..."` and `derive!` structurally cannot do, since each allows one
-pattern or one static per format. For the regex form, the component types,
-the group-count check (**E0060**) and the regex validity check (**E0059**) are
-the same as for `from`.
+A record may carry **several** shapes, of any formats. For a regex shape, the component types, the
+group count (**E0060**) and the regex (**E0059**) are checked as for `from`.
 
 What a shape gives that `from` does not:
 
-- **Failure is a value with a position.** `parse` returns
-  `Outcome[R]`, so a non-match and a broken field are distinguishable — the
-  first carries an empty `path` because it belongs to the whole text — and
-  every defect knows where it came from. `from`'s `parse` returns `null` for
-  both.
-- **Every bad field at once.** Reading `"abc,def"` as two `Int`s reports two
-  defects, not the first.
-- **No silently dropped lines.** `eachLine` returns one `Outcome` per line;
-  `Outcome::values` and `Outcome::defects` recover the rows *and* the lines
-  that failed, with their line numbers. `parseAll` drops them without trace.
-- **An honest answer about printing.** `canPrint()` is `false` when the
-  pattern has no unique rendering (a `\s+` separator, say), instead of the
-  printing method simply not existing.
+- **A failure is a value with a position.** `parse` returns `Outcome[R]`, and every defect says
+  where it came from. When the whole text does not match, the defect's `path` is empty.
+  `from`'s `parse` returns `null` for every failure.
+- **Every bad field at once.** Reading `"abc,def"` as two `Int`s reports two defects.
+- **No lost lines.** `eachLine` returns one `Outcome` per line. `Outcome::values` gives the rows,
+  and `Outcome::defects` the lines that failed, with their numbers. `parseAll` drops those lines.
+- **It says whether it can print.** `canPrint()` is `false` when the pattern has no single
+  rendering, as with a `\s+` separator.
 
 The shape is rebuilt on each call, so bind it to a `val` when reading many
 inputs. `onion.Shapes::regex` is the same construction as ordinary API, for a
@@ -402,10 +393,8 @@ shape over a type you did not declare.
 
 #### `derive!` — record serde derivation
 
-Adding `derive!(Format, ...)` after a record's component list (or after a
-`from re"..."` clause, before any `conforms` supertypes) instructs the compiler to
-synthesize serialization methods from the record's shape. The `!` suffix
-signals macro-style expansion rather than a type-class constraint.
+`derive!(Format, ...)` after a record's component list makes the compiler write its serialization
+methods. It comes after a `from re"..."` clause, and before `conforms`.
 
 ```onion
 record User(name: String, age: Int) derive!(Json)
@@ -424,33 +413,19 @@ record:
 | `Yaml` | `R::fromYaml(s: String): R?` | `R::toYaml(v: R): String` |
 
 The derived methods are static. A call on the value, `v.toJson()`, runs `R::toJson(v)`, and so for
-`toYaml` and `toMap`. A method, a component or an extension of that name comes first. A component may share a name with one of them. In
+`toYaml` and `toMap`. A method, a component or an extension of that name comes first. In
 `record P(toJson: Int, n: Int) derive!(Json)`, `p.toJson()` is the component's accessor
-and `P::toJson(p)` is the serializer; both compile, as any static method and same-named
-accessor do.
+and `P::toJson(p)` is the serializer.
 
-`Json` additionally synthesizes `R::fromJsonList(s: String): List[R]`, and `Yaml`
-`R::fromYamlList(s: String): List[R]`, each reading a top-level sequence (a JSON array,
-or a YAML block sequence of flat mappings) and converting each element through the same
-rule `fromJson`/`fromYaml` uses — skipping (not failing on) any element that isn't an
-object/mapping or doesn't convert, the same "skip what doesn't fit" contract
-`from re"..."`'s `parseAll` has. Malformed input or a non-sequence top level yields an
-empty list, never `null`.
+`Json` also gives `R::fromJsonList(s: String): List[R]`, and `Yaml` gives
+`R::fromYamlList(s: String): List[R]`. Each reads a top-level list. An element that does not fit
+is skipped. Malformed text, or a top level that is not a list, gives an empty list.
 
-All four formats share a single internal `toMap` / `fromMap` core: `toJson`
-and `toYaml` both call `toMap` and forward the resulting `Map` to
-`Json::stringify` or `Yaml::stringify`; `fromJson` and `fromYaml` parse the
-text into an intermediate `Map` (via `Json::parse` or `Yaml::parse`) and pass
-it to `fromMap`. This means the core serialization logic is written once and
-adding a new format requires only registering its `parse` / `stringify` pair
-in the stdlib — the macro itself does not change.
-
-`from-R?` methods return `null` on parse failure or a type-conversion error;
-they never throw. `to-R` methods produce a well-formed string, except that `toYaml`
-throws `IllegalArgumentException` for a NaN or infinite component, which YAML cannot read back.
-`toJson` does not throw there: it writes `null` for that component, and `fromJson` of the
-result returns `null`. Round-trips hold for scalar components with finite values:
-`fromJson(toJson(v)) == v`.
+- `fromJson` and `fromYaml` return `null` when the text does not parse or a value does not
+  convert. They never throw.
+- For a NaN or infinite component, `toYaml` throws `IllegalArgumentException`, because YAML cannot
+  read it back. `toJson` writes `null` there, and `fromJson` of the result returns `null`.
+- For finite values, a round trip gives the same value: `fromJson(toJson(v)) == v`.
 
 Supported component types are the eight scalar primitives: `String`, `Int`,
 `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. A component of any
@@ -504,9 +479,8 @@ public:
 }
 ```
 
-The purpose is to bring specifications — not just documentation, but machine-verified
-contracts — inside the language itself. The `parse∘format == id` property above is checked on
-every compile, so a grammar change that breaks the round-trip fails the build immediately.
+The property is checked on every compile. A change to the pattern that breaks the round trip
+fails the build.
 
 ### Enums
 
@@ -768,27 +742,21 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` is sugar for the unqualified call `prefix("raw")` for **any
-identifier prefix**, not only the built-in `re`/`file`/`http` (which resolve
-through the default static imports `onion.Resources`). Defining a function of
-that name gives you a custom prefix — `sql"SELECT ..."` calls `sql("SELECT ...")`
-— with no new machinery. The literal and the function form (`file(path)` for
-dynamic values) are equivalent. The body is raw — backslashes pass through
-verbatim; `\"` escapes a quote without consuming the backslash.
+`prefix"raw"` means the call `prefix("raw")`, for **any identifier**. `re`, `file` and `http` are
+functions of `onion.Resources`, which is imported by default. Define a function to make your own
+prefix: `sql"SELECT ..."` calls `sql("SELECT ...")`. For a value that is not a literal, call the
+function: `file(path)`.
 
-The identifier must be immediately adjacent to the quote: `prefix"..."` is a
-scheme literal, while `prefix "..."` (with a space) is an identifier followed by
-a string. A reserved keyword immediately followed by a string is **not** a
-scheme literal — `return"x"` re-lexes as `return "x"`, never `return("x")`. An
-undefined prefix is a normal "method not found" error, not a lexer error.
+- The body is raw: a backslash stands for itself. `\"` is a quote, and keeps its backslash.
+- No space may stand between the prefix and the quote.
+- A keyword is never a prefix: `return"x"` means `return "x"`.
+- An undefined prefix is the usual "method not found" error.
 
 #### Reading a resource through a shape
 
-`file"…"` and `http"…"` each expose a fixed menu — `text`, `lines`, `json`,
-`yaml`, `toml`, `xml`, `csv`, `csvRows` for `file"…"`; `get`, `getJson`, `post`, `postJson`, `put`,
-`delete` for `http"…"` — so the parse step is chosen by which getter you call
-and the set of things a resource can be read as is closed. `read(shape)` opens
-it:
+`file"…"` has fixed getters: `text`, `lines`, `json`, `yaml`, `toml`, `xml`, `csv` and `csvRows`.
+`http"…"` has `get`, `getJson`, `post`, `postJson`, `put` and `delete`. To read a resource as a
+type of your own, pass a shape to `read`:
 
 ```onion
 record Pt(x: Int, y: Int) {
@@ -801,11 +769,8 @@ val many = file"points.txt".eachLine(Pt::line())   // List[Outcome[Pt]]
 val api  = http"https://example.com/p".read(Pt::doc())
 ```
 
-Every defect carries the file path or URL, so a failure says *which* resource.
-An unreadable file or a failed request is a defect too, not an exception —
-reading something that might not be there is the ordinary case at a boundary.
-
-The method is `read`, not `as`: `as` is the cast keyword.
+Every defect names the file or URL. A file that cannot be read, or a request that fails, is a
+defect too, not an exception.
 
 ### Pipeline Operator
 
@@ -825,7 +790,7 @@ between assignment and `||` in precedence.
 Precedence (highest first):
 
 1. Member access / static access / indexing: `.` `?.` `::` `[]` `?[]`
-2. Postfix: `++` `--` `!!` / cast `as`, `$`
+2. Postfix: `++` `--` `!!` / cast `as`
 3. Unary: `!` `-` `+` `~`
 4. Multiplicative: `*` `/` `%`
 5. Additive: `+` `-`
@@ -893,40 +858,28 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 // $ onion greet.on world --count 5 --loud
 ```
 
-Required parameters are positional; defaulted parameters become `--name`
-flags (`Boolean` defaults become presence switches). A camelCase name is
-also accepted in kebab-case (`makeSample: Boolean = false` answers to
-`--make-sample` and `--makeSample`), and the usage line shows the kebab-case
-spelling; two parameters whose flags would coincide (`parseURL` and
-`parseUrl`, both `--parse-url`) are a compile error (`E0093`). Values are converted
-to the declared types, default expressions are evaluated when the flag is
-absent, and a usage line is derived from the signature on error.
-When `main` returns an `Int`, that is the program's exit code; `onion run` and a
-packaged jar exit with `1` for any nonzero value.
-Everything after the script file on the `onion` command line is passed to
-the script verbatim.
+- A parameter without a default is positional. One with a default becomes a `--name` flag, and a
+  `Boolean` one a switch.
+- A camelCase name also works in kebab-case: `makeSample` answers to `--make-sample` and
+  `--makeSample`. Two parameters with the same flag, such as `parseURL` and `parseUrl`, are
+  **E0093**.
+- Values are converted to the declared types. A default is computed when the flag is absent. An
+  error prints a usage line.
+- When `main` returns an `Int`, that is the exit code. `onion run` and a packaged jar exit with
+  `1` for any nonzero value.
+- Everything after the script file on the `onion` command line goes to the script.
 
-Two more parameter shapes are also accepted, alongside the all-scalar form
-above:
+Two more forms take arrays:
 
 ```onion
 def main(args: String[]): void { ... }              // raw argv, unparsed
 def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest collector
 ```
 
-A single `String[]` parameter receives the raw, unparsed command-line
-arguments (the conventional Java-style entry point). A `String[]` parameter
-at the *end* of an otherwise-scalar parameter list instead collects every
-remaining argument after the required leading ones are consumed. A
-`String[]` parameter anywhere else — first with more parameters after it,
-or in the middle — is a compile error: it must be either the only
-parameter (raw argv) or the last one (rest collector).
-
-The rest collector may also be written `List[String]`
-(`def main(cmd: String, files: List[String])`); it collects the same
-arguments as a list. Like `String[]`, it may be the only parameter
-(`def main(files: List[String])` receives every argument), and it must
-have no default. A misplaced or defaulted one is E0095.
+- A single `String[]` receives the command line as it is.
+- A `String[]` at the end collects every argument after the required ones.
+- Either may be written `List[String]`, and then it is a list.
+- Such a parameter anywhere else, or with a default, is **E0095**.
 
 ## Class Files
 
@@ -1031,9 +984,8 @@ a non-nullable type.
 
 ## Current Limitations
 
-1. Generics are erasure-based (type arguments are invariant — no variance,
-   wildcards, or reified type info), though type-parameter nullability is
-   tracked at compile time
+1. Generics are erased: there is no type information at run time. Type arguments are
+   invariant, and wildcards stand in for variance
 2. Tail-call optimization covers direct and mutual self-recursion; not
    general CPS
 3. Some diagnostics are still reported later in the pipeline than ideal

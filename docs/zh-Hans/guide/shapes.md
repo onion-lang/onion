@@ -16,16 +16,16 @@
 
 简单地说：只关心匹配结果时用 `from`，也关心其余部分时用 `shape`。
 
-<!-- en: 548ebb3708 -->
+<!-- en: d902db8ff1 -->
 ## `derive!(Json, Yaml)` 还是 `shape doc = json`？ {#derive-or-json-shape}
 
 两者都能把记录转换成 JSON 再转换回来，区别在于适用范围和失败时给你什么。
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 组件 | 标量，以及标量的 `T?` | 标量、`T?`、`List`、嵌套的记录 |
+| 组件 | 标量，以及标量的 `T?` | 标量、日期、枚举、`T?`、`List`、`Map`、嵌套记录 |
 | 失败 | `null` | `Outcome`，包含每个缺陷及其路径 |
-| 格式 | JSON 和 YAML | 仅 JSON |
+| 格式 | JSON 和 YAML | JSON；也可以用 `= yaml`、`= toml` |
 | 调用 | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | 附加功能 | `toMap` / `fromMap` | `jsonSchema()`、定律 |
 
@@ -154,7 +154,7 @@ Person::doc().parse("{\"age\": 30}")
 
 支持的格式有 `json`、`yaml`、`toml` 和 `config`。无法识别的名字是编译错误（E0076）。
 
-<!-- en: c9b248ab11 -->
+<!-- en: d1e2b8041e -->
 ### 列表、嵌套的记录和缺少的键
 
 `json`、`yaml` 或 `toml` shape 读取的是结构，不只是标量。除了标量类型，它的组件还可以是：
@@ -163,6 +163,9 @@ Person::doc().parse("{\"age\": 30}")
 - `R`，即自己声明了 json、yaml 或 toml shape 的记录：嵌套的对象
 - 这种记录的 `List[R]`：对象数组
 - 带有 `case` 并声明了 json shape 的枚举：[多种对象之一](#one-of-several)
+- 没有 `case` 的枚举：常量的名字
+- `java.time` 的值、`BigDecimal`、`BigInteger`、`UUID` 或 `URI`：[见下文](#dates-money-and-enums)
+- 以上任何类型的 `Map[String, T]`：键不固定的对象
 - 以上任意一种的 `T?`：键可以缺少或为 `null`，此时组件为 `null`
 
 ```onion
@@ -203,6 +206,40 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+<!-- en: 00953a184b -->
+### 日期、金额和枚举
+
+这些类型不需要自己的 shape：
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| 组件 | 在文档中 |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 文本；在 TOML 中是专门的日期类型 |
+| `Duration` | ISO 8601 文本，例如 `PT1H30M` |
+| `BigDecimal`, `BigInteger` | 数字，每一位都会保留；内容是数字的文本也能读取 |
+| 枚举 | 常量的名字，必须完全一致 |
+| `UUID`, `URI` | 文本 |
 
 <!-- en: 5c7ade45af -->
 ### 默认值

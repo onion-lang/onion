@@ -7,14 +7,16 @@
 ### キーワード
 
 ```
-abstract    break       case        catch       class       continue
-def         do          else        enum        extends     extension
-false       final       finally     for         foreach     forward
-if          import      interface   is          module      new
-null        override    private     protected   public      record
-return      sealed      self          static      super
-synchronized this        throw       true        try         type
-val         var         while
+abstract     and          as           break        case         catch
+class        const        continue     def          do           else
+enum         extends      extension    false        final        finally
+for          foreach      forward      goto         if           import
+instance     interface    internal     is           module       new
+null         or           override     private      protected    public
+record       return       sealed       self         static       super
+synchronized this         throw        throws       trait        true
+try          type         val          var          volatile     while
+yield
 ```
 
 キーワードはバッククォートでエスケープすれば識別子として使えます: `` `class` ``。
@@ -125,7 +127,7 @@ Collections::sort(nums, new IntComparator())
 ### 型変換
 
 拡大（`Byte → Short → Int → Long → Float → Double`、`Char → Int`）は自動です。
-縮小には `as`（またはレガシーな `$`）が必要。
+縮小には `as` が必要です。
 
 ```onion
 val i: Int = (3.14 as Int)
@@ -157,8 +159,7 @@ def generic[T](x: T): T { ... }                     // メソッド型パラメ�
 呼び出し側は名前付き引数を渡せます（`f(b = 2, a = 1)`）。省略されたパラメータは
 デフォルトから埋められます。メソッド、コンストラクタ、records はすべて
 名前付き引数とデフォルトをサポートします。
-引数は書いた順に評価されます。`copy(..)` も同じです。ただし `extends A(..)` と
-`: this(..)` では、まだパラメータ順に評価されます（#2801）。
+引数は書いた順に評価されます。
 
 ### クラス
 
@@ -345,11 +346,8 @@ record Person(name: String, age: Int) {
 }
 ```
 
-この場合、成分名が文書のキーになります。キーの欠落は defect です
-（`derive!(Json)` の `fromJson` は、レコード全体として `null` を返します）。
-型の不一致も defect で、文書が壊れている場合は失敗した行を報告します——
-`Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
-未知のフォーマット名は **E0076** です。
+この場合、成分名が文書のキーになります。キーがないことも、値の型が違うことも defect です。文書が
+壊れているときは、失敗した行を報告します。未知のフォーマット名は **E0076** です。
 
 `json`、`yaml`、`toml` の shape の成分はスカラーを超えられます。enum、`java.time` の値、`BigDecimal`、
 `BigInteger`、`UUID`、`URI`、自身もそのような shape を
@@ -359,33 +357,27 @@ record Person(name: String, age: Int) {
 （`actions[2].owner`）、`jsonSchema()` は `json` の shape が読む文書を JSON Schema として
 記述します。ほかのフォーマットと正規表現の shape はスカラーのままです（句を名指しする **E0061**）。
 
-1つのレコードが**複数の** shape を、形式を混ぜて持てます。`from re"..."` も `derive!` も
-1パターン・フォーマットごとに固定名の静的メソッド1つしか許さないため、構造的にできなかった
-ことです。正規表現形式の成分型、グループ数検査（**E0060**）、妥当性検査（**E0059**）は
-`from` と同じです。
+1つのレコードが**複数の** shape を持てます。形式は混ぜても構いません。正規表現の shape では、
+成分の型、グループ数（**E0060**）、正規表現（**E0059**）を `from` と同じように検査します。
 
-`from` にはない点:
+`from` にはない利点は次のとおりです。
 
-- **失敗が位置を持つ値になる。** `parse` は `Outcome[R]` を返すので、不一致と
-  壊れたフィールドを区別できます（前者は文書全体に属するので `path` が空）。
-  `from` の `parse` はどちらも `null` です。
-- **壊れたフィールドを一度に全部報告する。** `"abc,def"` を `Int` 2つとして読むと
-  defect は2件です。1件目だけではありません。
-- **行が黙って消えない。** `eachLine` は行ごとに `Outcome` を返し、
-  `Outcome::values` と `Outcome::defects` で読めた行と失敗した行（行番号つき）の
-  両方が取れます。`parseAll` は痕跡なく捨てます。
-- **書き戻せるかを正直に答える。** パターンに一意な書き戻し方が無い場合
-  （`\s+` 区切りなど）`canPrint()` が `false` になります。メソッドが単に存在しない、
-  という形にはしません。
+- **失敗が、位置を持つ値になります。** `parse` は `Outcome[R]` を返し、どの defect も出どころを
+  示します。テキスト全体が一致しなかったときは、defect の `path` が空です。`from` の `parse` は、
+  どの失敗でも `null` を返します。
+- **壊れたフィールドを一度に報告します。** `"abc,def"` を `Int` 2つとして読むと、defect は2件です。
+- **行がなくなりません。** `eachLine` は行ごとに `Outcome` を返します。`Outcome::values` で読めた行を、
+  `Outcome::defects` で失敗した行を番号つきで取り出せます。`parseAll` は失敗した行を捨てます。
+- **書き戻せるかが分かります。** `\s+` 区切りのように書き戻し方が一つに決まらないパターンでは、
+  `canPrint()` が `false` になります。
 
 shape は呼び出しごとに再構築されるので、多くの入力を読むときは `val` に束ねてください。
 自分で宣言していない型に対する shape は、同じ構築を `onion.Shapes::regex` で書けます。
 
 #### `derive!` — record serde 導出
 
-record のコンポーネントリストの後（または `from re"..."` 節の後、`conforms` スーパータイプの前）に
-`derive!(Format, ...)` を追加すると、コンパイラは record の形状からシリアライズメソッドを
-合成します。`!` 接尾辞は、型クラス制約ではなくマクロスタイルの展開を示します。
+record のコンポーネントリストの後に `derive!(Format, ...)` を書くと、コンパイラがシリアライズの
+メソッドを作ります。`from re"..."` 節の後、`conforms` の前に書きます。
 
 ```onion
 record User(name: String, age: Int) derive!(Json)
@@ -404,30 +396,18 @@ record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json, Yaml)
 
 合成されるメソッドは static です。値に対する呼び出し `v.toJson()` は `R::toJson(v)` を実行します。`toYaml` と `toMap` も同じです。
 同じ名前のメソッド、コンポーネント、拡張メソッドがあれば、そちらが優先されます。
-コンポーネントがこれらと同じ名前を持っても構いません。
 `record P(toJson: Int, n: Int) derive!(Json)` では、`p.toJson()` はコンポーネントのアクセサ、
 `P::toJson(p)` はシリアライザです。
-static メソッドと同名のアクセサは常に共存できるので、どちらもコンパイルされます。
 
-`Json` はさらに `R::fromJsonList(s: String): List[R]` を、`Yaml` は
-`R::fromYamlList(s: String): List[R]` を合成します。それぞれトップレベルのシーケンス
-（JSON 配列、または flat mapping の YAML block シーケンス）を読み、各要素を
-`fromJson`/`fromYaml` と同じ規則で変換します — オブジェクト/マッピングでない要素や
-変換に失敗した要素は失敗ではなく読み飛ばします。これは `from re"..."` の `parseAll` が
-持つ「合わないものは読み飛ばす」という契約と同じです。入力が壊れている場合やトップ
-レベルがシーケンスでない場合は `null` ではなく空の list を返します。
+`Json` は `R::fromJsonList(s: String): List[R]` も、`Yaml` は `R::fromYamlList(s: String): List[R]` も
+作ります。どちらもトップレベルのリストを読みます。合わない要素は読み飛ばします。テキストが壊れているとき、
+またはトップレベルがリストでないときは、空のリストを返します。
 
-4つの形式はすべて、単一の内部 `toMap` / `fromMap` コアを共有します。`toJson` と `toYaml` は
-両方とも `toMap` を呼び出し、結果の `Map` を `Json::stringify` または `Yaml::stringify` に
-渡します。`fromJson` と `fromYaml` はテキストを中間 `Map` にパースし（`Json::parse` または
-`Yaml::parse` 経由）、それを `fromMap` に渡します。つまり、コアシリアライズロジックは
-一度だけ記述され、新しい形式を追加するには stdlib でその `parse` / `stringify` ペアを
-登録するだけで済みます — マクロ自体は変更する必要がありません。
-
-`from-R?` メソッドは、パース失敗または型変換エラー時に `null` を返し、例外は投げません。
-`to-R` メソッドは整形式の文字列を生成します。ただし `toYaml` は、NaN または無限大の成分があると `IllegalArgumentException` を投げます。YAML ではそれを読み戻せないためです。
-`toJson` はこの場合も例外を投げず、その成分を `null` と書きます。その結果を `fromJson` で読むと `null` が返ります。
-有限の値を持つスカラー成分に対しては、ラウンドトリップが成立します: `fromJson(toJson(v)) == v`。
+- `fromJson` と `fromYaml` は、テキストを読めないときや値を変換できないときに `null` を返します。
+  例外は投げません。
+- NaN または無限大の成分があると、`toYaml` は `IllegalArgumentException` を投げます。YAML では
+  読み戻せないためです。`toJson` はその成分を `null` と書き、それを `fromJson` で読むと `null` が返ります。
+- 有限の値なら、往復しても同じ値になります: `fromJson(toJson(v)) == v`。
 
 サポートされるコンポーネント型は8つのスカラー primitive です: `String`、`Int`、
 `Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。それ以外の型の成分は **E0062** です。
@@ -478,9 +458,7 @@ public:
 }
 ```
 
-目的は、仕様 — ドキュメントではなく機械検証される契約 — を言語の内側に持ち込むことです。
-上の `parse∘format == id` の性質はコンパイルのたびに検査されるので、文法の変更で往復が壊れると、
-ビルドがすぐに失敗します。
+この性質は、コンパイルのたびに検査されます。パターンを変えて往復が壊れると、ビルドが失敗します。
 
 ### Enums
 
@@ -734,24 +712,21 @@ val rows = file"data.csv".csvRows()           // Map（ヘッダ -> 値）の Li
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` は、**任意の識別子接頭辞**に対する修飾なし呼び出し `prefix("raw")` の
-糖衣です。組み込みの `re`/`file`/`http`（デフォルト static import `onion.Resources` で解決）
-だけでなく、その名前の関数を定義すれば独自の接頭辞を作れます — `sql"SELECT ..."` は
-`sql("SELECT ...")` を呼び出します（新しい機構は不要）。リテラル形式と関数形式（動的値の
-場合の `file(path)`）は等価です。本体は raw です — バックスラッシュはそのまま通過し、
-`\"` はバックスラッシュを消費せずに引用符をエスケープします。
+`prefix"raw"` は、`prefix("raw")` という呼び出しの意味です。**どの識別子でも**接頭辞になります。
+`re`、`file`、`http` は、デフォルトで import される `onion.Resources` の関数です。関数を定義すれば、
+自分の接頭辞を作れます。`sql"SELECT ..."` は `sql("SELECT ...")` を呼びます。リテラルでない値には、
+関数を呼びます: `file(path)`。
 
-識別子は引用符に直接隣接している必要があります。`prefix"..."` はスキームリテラルですが、
-`prefix "..."`（空白あり）は識別子＋文字列です。予約語に直接続く文字列はスキームリテラルに
-**なりません** — `return"x"` は `return("x")` ではなく `return "x"` として再字句解析されます。
-未定義の接頭辞は lexer エラーではなく通常の「メソッドが見つかりません」エラーです。
+- 本体は raw です。バックスラッシュはそのままの文字です。`\"` は引用符で、バックスラッシュも残ります。
+- 接頭辞と引用符の間に空白は置けません。
+- キーワードは接頭辞になりません。`return"x"` は `return "x"` の意味です。
+- 未定義の接頭辞は、通常の「メソッドが見つかりません」エラーです。
 
 #### shape でリソースを読む
 
-`file"…"` と `http"…"` はそれぞれ固定のメニューを持ちます —— `file"…"` は
-`text`、`lines`、`json`、`yaml`、`toml`、`xml`、`csv`、`csvRows`、`http"…"` は `get`、`getJson`、
-`post`、`postJson`、`put`、`delete` —— どのゲッタを呼ぶかでパース方法が決まるため、
-読み方の集合が閉じています。`read(shape)` はこれを開きます。
+`file"…"` には決まったゲッタがあります: `text`、`lines`、`json`、`yaml`、`toml`、`xml`、`csv`、`csvRows`。
+`http"…"` には `get`、`getJson`、`post`、`postJson`、`put`、`delete` があります。リソースを自分の型として
+読むには、`read` に shape を渡します。
 
 ```onion
 record Pt(x: Int, y: Int) {
@@ -764,11 +739,8 @@ val many = file"points.txt".eachLine(Pt::line())   // List[Outcome[Pt]]
 val api  = http"https://example.com/p".read(Pt::doc())
 ```
 
-すべての defect がファイルパスまたは URL を持つので、失敗が*どの*リソースのものか
-分かります。ファイルが読めない、リクエストが失敗した場合も例外ではなく defect です。
-存在しないかもしれないものを読むのは、境界では普通のことだからです。
-
-メソッド名が `as` ではなく `read` なのは、`as` がキャスト用のキーワードだからです。
+どの defect も、ファイル名か URL を示します。読めないファイルや失敗したリクエストも、例外ではなく
+defect になります。
 
 ### パイプライン演算子
 
@@ -788,7 +760,7 @@ xs.map { x -> x * 2 }
 優先順位（高い順）:
 
 1. メンバーアクセス / static アクセス / インデックス: `.` `?.` `::` `[]` `?[]`
-2. 後置: `++` `--` `!!` / キャスト `as`、`$`
+2. 後置: `++` `--` `!!` / キャスト `as`
 3. 単項: `!` `-` `+` `~`
 4. 乗算: `*` `/` `%`
 5. 加算: `+` `-`
@@ -855,37 +827,28 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 // $ onion greet.on world --count 5 --loud
 ```
 
-必須パラメータは位置引数です。デフォルト付きパラメータは `--name` フラグになります
-（`Boolean` のデフォルトはプレゼンススイッチになります）。camelCase の名前は kebab-case
-でも受け付け（`makeSample: Boolean = false` は `--make-sample` と `--makeSample` の
-どちらでも指定できます）、使用法の行には kebab-case の綴りを表示します。フラグが一致して
-しまう2つのパラメータ（`parseURL` と `parseUrl` はどちらも `--parse-url`）はコンパイル
-エラー（`E0093`）です。値は宣言型に変換され、
-フラグがない場合はデフォルト式が評価され、エラー時はシグネチャから使用法の行が
-導出されます。`main` が `Int` を返すと、それがプログラムの終了コードになります。
-`onion run` とパッケージした jar は、0 以外のどの値でも `1` で終了します。`onion` コマンドラインでは、スクリプトファイル以降のすべてが
-そのままスクリプトに渡されます。
+- 既定値のないパラメータは位置引数です。既定値のあるものは `--name` フラグになり、`Boolean` なら
+  スイッチになります。
+- camelCase の名前は kebab-case でも指定できます。`makeSample` は `--make-sample` と `--makeSample` の
+  どちらでも受け付けます。`parseURL` と `parseUrl` のように、同じフラグになる2つのパラメータは
+  **E0093** です。
+- 値は宣言した型に変換されます。フラグがないときは既定値を計算します。エラーのときは使用法を1行で
+  表示します。
+- `main` が `Int` を返すと、それが終了コードになります。`onion run` とパッケージした jar は、0 以外の
+  どの値でも `1` で終了します。
+- `onion` のコマンドラインで、スクリプトファイルより後ろはすべてスクリプトに渡されます。
 
-上記のスカラー限定の形に加えて、次の2つのパラメータ形も受け付けられます:
+配列を受け取る形が、さらに2つあります。
 
 ```onion
 def main(args: String[]): void { ... }              // 生の argv（未パース）
 def main(cmd: String, files: String[]): void { ... } // スカラーの接頭列 + rest コレクタ
 ```
 
-単一の `String[]` パラメータは、パースされていない生のコマンドライン引数を
-受け取ります（従来の Java 流のエントリーポイント）。それ以外がスカラーである
-パラメータ列の *末尾* にある `String[]` パラメータは、代わりに必須の先頭パラメータを
-消費したあとの残りの引数すべてを集めます。それ以外の位置にある `String[]`
-パラメータ — 後ろにさらにパラメータが続く先頭や、途中にあるもの — はコンパイル
-エラーです。唯一のパラメータ（生の argv）か、最後のパラメータ（rest コレクタ）の
-どちらかでなければなりません。
-
-rest コレクタは `List[String]` とも書けます
-（`def main(cmd: String, files: List[String])`）。集める引数は同じで、
-リストとして受け取ります。`String[]` と同じく、唯一のパラメータにもできます
-（`def main(files: List[String])` はすべての引数を受け取ります）。
-既定値は付けられません。位置が違うもの・既定値付きのものは E0095 です。
+- 唯一のパラメータが `String[]` なら、コマンドラインをそのまま受け取ります。
+- 末尾の `String[]` は、必須の引数より後ろの引数をすべて集めます。
+- どちらも `List[String]` と書けます。その場合はリストで受け取ります。
+- ほかの位置にあるもの、既定値の付いたものは **E0095** です。
 
 ## クラスファイル
 
@@ -990,8 +953,8 @@ TypeArgument   ::= '*' | '+' Type | '-' Type | Type
 
 ## 現在の制限
 
-1. ジェネリクスは消去ベース（型引数は不変 — 変性・ワイルドカード・reified 型情報は
-   なし）。ただし、型パラメータの null 性はコンパイル時に追跡される
+1. ジェネリクスは消去されます。実行時に型引数の情報はありません。型引数は不変で、変性の代わりに
+   ワイルドカードを使います
 2. 末尾呼び出し最適化は直接自己再帰と相互自己再帰をカバー。一般的な CPS は対象外
 3. 一部の診断メッセージは理想的にはパイプラインのより早い段階で報告されるべき
 

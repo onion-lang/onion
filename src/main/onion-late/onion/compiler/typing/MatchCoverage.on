@@ -1,0 +1,278 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/**
+ * Which values a `match` leaves out when its record patterns look into the components:
+ *
+ *   case Add(l, n: Num) =>          leaves `Add(_, Add)`
+ *   case Bin("+", l, r) =>          leaves `Bin(_, _, _)`
+ *   case Flag(true), case Flag(false) =>   leaves nothing
+ *
+ * The cases are rows of patterns, one column for the value matched. A column is split into the
+ * forms its type can take (the subtypes of a sealed type, a record's components, an enum's
+ * constants, true and false, null); a type with no such list (`Int`, `String`, an open class)
+ * is covered only by a pattern that takes every value.
+ */
+final class MatchCoverage {
+  val matching: OnionMatchExpressions
+  val sel: MatchReach
+  /** Splits left before giving up: a match this large is taken to be exhaustive. */
+  var budget: Int = 20000
+
+  /**
+   * One form a value can take: a class (with its components when it is a record), a constant,
+   * or, for the part of a `T?` that is not null, any value of the type `open`.
+   */
+  record Form(name: String, cls: TypedAST.ClassType?, components: List[TypedAST.Type], open: TypedAST.Type?)
+
+  static def constant(name: String): Form = new Form(name, null, new ArrayList[TypedAST.Type](), null)
+
+  static def rawClass(t: TypedAST.Type): TypedAST.ClassType? {
+    val raw = OnionMatchExpressions::rawOf(t)
+    return if isClassType(raw) { asClassType(raw) } else { null }
+  }
+
+  static def shortName(ct: TypedAST.ClassType): String {
+    val name = asType(ct).name()
+    return name.substring(Math::max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1)
+  }
+
+  static def isRecord(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
+    if ct is TypedAST.ClassDefinition { return (ct as TypedAST.ClassDefinition).recordComponents().isPresent() }
+    return sel.isRecordClass(ct)
+  }
+
+  /** A value of an open type, as the message writes it: a type pattern. */
+  static def valueText(t: TypedAST.Type): String = "_: " + onion.compiler.toolbox.OnionTypeForms::sourceForm(t)
+
+  /** `ct` as a form, its components typed by the arguments of `whole`. */
+  def classForm(ct: TypedAST.ClassType, whole: TypedAST.Type): Form {
+    val components: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+    if isRecord(sel, ct) {
+      val applied = AppliedTypeViews::specializeFromScrutinee(asType(ct), whole)
+      foreach f in OnionMatchExpressions::componentsOf(ct) { components.add(TypeSubst::withClassOnly(f.`type`(), applied)) }
+    }
+    return new Form(shortName(ct), ct, components, null)
+  }
+
+  internal static def isSealedType(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
+    if ct is TypedAST.ClassDefinition { return (ct as TypedAST.ClassDefinition).isSealed() }
+    return !sel.permittedNames(ct).isEmpty()
+  }
+
+  /** The subtypes of a sealed type, a sealed one replaced by its own; false when one cannot be loaded. */
+  def addSubtypes(ct: TypedAST.ClassType, whole: TypedAST.Type, out: List[Form]): Boolean {
+    if ct is TypedAST.ClassDefinition {
+      foreach subtype in (ct as TypedAST.ClassDefinition).sealedSubtypes() { if !addSubtype(subtype, whole, out) { return false } }
+      return true
+    }
+    foreach name in sel.permittedNames(ct) {
+      val loaded = sel.loadOrNull(name)
+      if loaded == null || !addSubtype(loaded as TypedAST.ClassType, whole, out) { return false }
+    }
+    return true
+  }
+
+  def addSubtype(ct: TypedAST.ClassType, whole: TypedAST.Type, out: List[Form]): Boolean {
+    val open = ct.isInterface() || Modifier::isAbstract(ct.modifier())
+    if open && isSealedType(sel, ct) { return addSubtypes(ct, whole, out) }
+    out.add(classForm(ct, whole))
+    return true
+  }
+
+  /** Every form a value of `t` can take, or null when they cannot be listed. */
+  def formsOf(t: TypedAST.Type): List[Form]? {
+    val out: List[Form] = new ArrayList[Form]()
+    if isNullable(t) {
+      val present = asType(innerOf(t))
+      val inner = formsOf(present)
+      out.add(constant("null"))
+      if inner != null { out.addAll(inner as List[Form]) } else { out.add(new Form(valueText(present), null, new ArrayList[TypedAST.Type](), present)) }
+      return out
+    }
+    if sel.boxedName(t) == "java.lang.Boolean" {
+      out.add(constant("true"))
+      out.add(constant("false"))
+      return out
+    }
+    val found = rawClass(t)
+    if found == null { return null }
+    val ct = found as TypedAST.ClassType
+    if OnionMatchExpressions::isEnumClass(ct) {
+      // A Java enum may grow without its users being compiled again.
+      if !(ct is TypedAST.ClassDefinition) && !ct.isOnionOrigin() { return null }
+      foreach name in OnionMatchExpressions::enumConstants(ct) { out.add(constant(name)) }
+      return out
+    }
+    if isSealedType(sel, ct) { return if addSubtypes(ct, t, out) && !out.isEmpty() { out } else { null } }
+    if isRecord(sel, ct) {
+      out.add(classForm(ct, t))
+      return out
+    }
+    return null
+  }
+
+  // ---------------------------------------------------------------- patterns
+
+  static def takesAll(p: AST.Pattern): Boolean = p is AST.WildcardPattern || p is AST.BindingPattern
+
+  /** Whether a type pattern takes every value of `t`; null is one of a `T?`. */
+  def typeCovers(p: AST.TypePattern, t: TypedAST.Type): Boolean {
+    if isNullable(t) { return false }
+    val written = sel.mapFrom(p.typeRef())
+    if written == null { return true }
+    val m = written as TypedAST.Type
+    if isBasic(m) || isBasic(t) { return sel.boxedName(m) == sel.boxedName(t) || nameOf(m) == "java.lang.Object" }
+    return TypedAST.TypeRules::isSuperType(OnionMatchExpressions::rawOf(m), OnionMatchExpressions::rawOf(t))
+  }
+
+  /** Whether `p` can fail on a value of `t`. */
+  def canFail(p: AST.Pattern, t: TypedAST.Type): Boolean {
+    if takesAll(p) { return false }
+    if p is AST.TypePattern { return !typeCovers(p as AST.TypePattern, t) }
+    if !(p is AST.DestructuringPattern) { return true }
+    val dp = p as AST.DestructuringPattern
+    val cls = matching.resolveRecordClass(dp, dp.constructor())
+    if cls == null { return false }
+    val ct = cls as TypedAST.ClassType
+    val own = rawClass(t)
+    if isNullable(t) || own == null || !TypedAST.TypeRules::isSuperType(asType(ct), asType(own)) { return true }
+    return looksInside(dp, t)
+  }
+
+  /** Whether a component of a record pattern can fail, given that the value is that record. */
+  def looksInside(dp: AST.DestructuringPattern, whole: TypedAST.Type): Boolean {
+    val cls = matching.resolveRecordClass(dp, dp.constructor())
+    if cls == null { return false }
+    val types = classForm(cls as TypedAST.ClassType, whole).components()
+    val parts = sel.fieldPatterns(dp)
+    for var i: Int = 0; i < parts.size() && i < types.size(); i++ { if canFail(parts[i], types[i]) { return true } }
+    return false
+  }
+
+  /** The components' patterns when `p` can take `form`; null when it cannot. */
+  def partsFor(p: AST.Pattern, form: Form): List[AST.Pattern]? {
+    val any: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    foreach c in form.components() { any.add(new AST.WildcardPattern(p.location())) }
+    if takesAll(p) { return any }
+    val open = form.open()
+    if open != null { return if canFail(p, open as TypedAST.Type) { null } else { any } }
+    val cls = form.cls()
+    if cls == null {
+      if p is AST.TypePattern { return if form.name() == "null" { null } else { any } }
+      return if p is AST.ExpressionPattern && constantName((p as AST.ExpressionPattern).expr()) == form.name() { any } else { null }
+    }
+    if p is AST.TypePattern {
+      val written = sel.mapFrom((p as AST.TypePattern).typeRef())
+      if written == null { return any }
+      return if OnionMatchExpressions::isSubtypeMatch(sel, written as TypedAST.Type, cls as TypedAST.ClassType) { any } else { null }
+    }
+    if p is AST.DestructuringPattern {
+      val dp = p as AST.DestructuringPattern
+      val named = matching.resolveRecordClass(dp, dp.constructor())
+      if named == null { return any }
+      if asType(named as TypedAST.ClassType).name() != asType(cls as TypedAST.ClassType).name() { return null }
+      return sel.fieldPatterns(dp)
+    }
+    return null
+  }
+
+  static def constantName(e: AST.Expression): String {
+    if e is AST.BooleanLiteral { return "" + (e as AST.BooleanLiteral).value() }
+    if e is AST.NullLiteral { return "null" }
+    if e is AST.StaticMemberSelection { return (e as AST.StaticMemberSelection).name() }
+    return ""
+  }
+
+  static def tail(xs: List[AST.Pattern]): List[AST.Pattern] = xs.subList(1, xs.size())
+
+  static def joined[T](first: List[T], rest: List[T]): List[T] {
+    val out: List[T] = new ArrayList[T](first)
+    out.addAll(rest)
+    return out
+  }
+
+  /** The first value no row takes, a text for each column; null when the rows take every value. */
+  def uncovered(rows: List[List[AST.Pattern]], types: List[TypedAST.Type]): List[String]? {
+    if rows.isEmpty() {
+      val any: List[String] = new ArrayList[String]()
+      foreach t in types { any.add("_") }
+      return any
+    }
+    budget -= 1
+    if types.isEmpty() || budget < 0 { return null }
+    val t = types[0]
+    val rest = types.subList(1, types.size())
+    var split = false
+    foreach row in rows { if canFail(row[0], t) { split = true } }
+    val forms: List[Form]? = if split { formsOf(t) } else { null }
+    if forms == null {
+      val general: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
+      foreach row in rows { if !canFail(row[0], t) { general.add(tail(row)) } }
+      val left = uncovered(general, rest)
+      if left == null { return null }
+      return joined(["_"], left as List[String])
+    }
+    foreach form in forms as List[Form] {
+      val left = uncoveredForm(form, rows, rest)
+      if left != null { return left }
+    }
+    return null
+  }
+
+  /** As `uncovered`, for the values whose first column has this form. */
+  def uncoveredForm(form: Form, rows: List[List[AST.Pattern]], rest: List[TypedAST.Type]): List[String]? {
+    val narrowed: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
+    foreach row in rows {
+      val parts = partsFor(row[0], form)
+      if parts != null { narrowed.add(joined(parts as List[AST.Pattern], tail(row))) }
+    }
+    val found = uncovered(narrowed, joined(form.components(), rest))
+    if found == null { return null }
+    val left = found as List[String]
+    val n = form.components().size()
+    val inner = left.subList(0, n)
+    val text = if n == 0 || narrowed.isEmpty() { form.name() } else { form.name() + "(" + String::join(", ", inner) + ")" }
+    return joined([text], left.subList(n, left.size()))
+  }
+
+public:
+  def this(matching: OnionMatchExpressions, sel: MatchReach) {
+    this.matching = matching
+    this.sel = sel
+  }
+
+  /** Whether a record pattern takes only some values of its record. */
+  def isPartial(dp: AST.DestructuringPattern, whole: TypedAST.Type): Boolean = looksInside(dp, whole)
+
+  /** What the unguarded `patterns` leave out of `t`, one text for each form of it. */
+  def missing(patterns: List[AST.Pattern], t: TypedAST.Type): List[String] {
+    val rows: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
+    foreach p in patterns {
+      val row: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+      row.add(p)
+      rows.add(row)
+    }
+    val out: List[String] = new ArrayList[String]()
+    val forms = formsOf(t)
+    val none: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+    if forms == null {
+      none.add(t)
+      val left = uncovered(rows, none)
+      if left != null { out.addAll(left as List[String]) }
+      return out
+    }
+    foreach form in forms as List[Form] {
+      val left = uncoveredForm(form, rows, none)
+      if left != null { out.addAll(left as List[String]) }
+    }
+    return out
+  }
+}

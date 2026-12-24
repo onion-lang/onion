@@ -1776,6 +1776,16 @@ val r: String = v match { case 1 => "a" }   // E0129
 
 対処: `case _ => ...` を加えます。sealed 型の全 case を並べた `match` には不要です（足りなければ E0042）。
 
+成分の中まで調べるレコードのパターンは、一致する値だけを扱います。扱っていない値の例がメッセージに出ます。
+
+```onion
+record Flags(a: Boolean, b: Boolean)
+
+val n: Int = flags match {     // E0129: 扱っていない値: Flags(false, _)
+  case Flags(true, _) => 1
+}
+```
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の

@@ -1,0 +1,60 @@
+import { regression.CompilerSuite }
+
+/** What a `match` covers when its record patterns look into the components. */
+class NestedPatternCoverageSpec extends CompilerSuite {
+  static val EXPR: String = "sealed interface E {}\nrecord Num(n: Int) conforms E\nrecord Add(l: E, r: E) conforms E\n"
+  static val PAIR: String = "record F(a: Boolean, b: Boolean)\n"
+  static val OPT: String = "enum Opt[T] { case Some(value: T); case Nothing }\nrecord B(o: Opt[String])\n"
+
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+  def text(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("a component narrowed by a type leaves the other values out") {
+      val w = "record W(x: Object)\ndef f(w: W): Int = w match { case W(s: String) => 5"
+      assert(codes(w + " }") == ["E0129"])
+      assert(text(w + " }").contains("W(_)"))
+      assert(codes(w + " case W(o) => 6 }") == [])
+    }
+
+    test("a sealed type names the form left out") {
+      val f = EXPR + "def f(e: E): Int = e match { case Num(n) => n "
+      assert(codes(f + "case Add(n: Num, r) => 1 }") == ["E0042"])
+      assert(text(f + "case Add(n: Num, r) => 1 }").contains("Add(Add, _)"))
+      assert(text(f + "case Add(Num(a), Num(b)) => 1 case Add(Add(a, b), r) => 2 }").contains("Add(Num(_), Add)"))
+    }
+
+    test("cases that cover a record together need no default") {
+      assert(codes(EXPR + "def f(e: E): Int = e match { case Num(n) => n case Add(n: Num, r) => 1 case Add(a: Add, r) => 2 }") == [])
+      assert(codes(OPT + "def f(b: B): String = b match { case B(Some(v)) => v case B(n: Nothing) => \"none\" }") == [])
+      assert(codes(OPT + "def f(b: B): String = b match { case B(Some(v)) => v }") == ["E0129"])
+    }
+
+    test("true and false, and the constants of an enum") {
+      assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, _) => 1 case F(false, true) => 2 case F(false, false) => 3 }") == [])
+      assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, _) | F(false, true) => 1 case F(false, false) => 3 }") == [])
+      assert(text(PAIR + "def f(e: F): Int = e match { case F(true, _) => 1 case F(false, true) => 2 }").contains("F(false, false)"))
+      val color = "enum C { RED, BLUE }\nrecord P(c: C, n: Int)\ndef f(p: P): Int = p match { case P(C::RED, n) => n"
+      assert(codes(color + " case P(C::BLUE, n) => -n }") == [])
+      assert(text(color + " }").contains("P(BLUE, _)"))
+    }
+
+    test("a type pattern does not take null") {
+      val p = "record P(s: String?, n: Int)\ndef f(p: P): Int = p match { case P(s: String, n) => n"
+      assert(codes(p + " }") == ["E0129"])
+      assert(codes(p + " case P(null, n) => 9 }") == [])
+    }
+
+    test("a guarded case covers nothing") {
+      assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, x) if x => 1 case F(false, y) => 5 }") == ["E0129"])
+      assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, x) if x => 1 case F(true, _) => 4 case F(false, y) => 5 }") == [])
+    }
+
+    test("a statement on a plain record may leave values out") {
+      assert(codes("record W(x: Object)\nnew W(1) match { case W(s: String) => println(s) }") == [])
+    }
+  }
+}
+
+new NestedPatternCoverageSpec().run()

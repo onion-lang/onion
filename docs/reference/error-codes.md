@@ -1793,6 +1793,16 @@ val r: String = v match { case 1 => "a" }   // E0129
 
 Fix: add `case _ => ...`. A `match` on a sealed type that lists every case needs none (E0042 otherwise).
 
+A record pattern that looks into a component covers only the values it takes. The message names one it leaves out:
+
+```onion
+record Flags(a: Boolean, b: Boolean)
+
+val n: Int = flags match {     // E0129: not covered: Flags(false, _)
+  case Flags(true, _) => 1
+}
+```
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous

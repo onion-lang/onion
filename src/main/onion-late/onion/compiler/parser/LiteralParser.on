@@ -283,7 +283,9 @@ protected:
   }
 
   /** The expression of one `#{...}`, parsed as a term at its position in the enclosing file. */
-  def interpolatedTerm(exprStr: String, origin: Location): AST.Expression {
+  def interpolatedTerm(text: String, origin: Location): AST.Expression {
+    val colon = Interpolation::formatStart(text)
+    val exprStr = if colon < 0 { text } else { text.substring(0, colon) }
     val sub = new OnionFastParser(exprStr, origin.line() - 1, origin.column() - 1)
     sub.syntaxImported = syntaxImported
     sub.syntaxWords = syntaxWords
@@ -291,7 +293,8 @@ protected:
     var parsed: AST.Expression? = null
     try {
       val t = sub.term()
-      parsed = Interpolation::withWidth(t, sub.requireEnd())
+      val width = sub.requireEnd()
+      parsed = Interpolation::withWidth(if colon < 0 { t } else { Interpolation::withFormat(t, text.substring(colon + 1).trim()) }, width)
     } catch e: Exception {
       parsed = null
     }
@@ -398,6 +401,11 @@ protected:
       next()
     }
     val k = kind(1)
+    if k == K::COLON {
+      val at = p(peek(1))
+      adoptFailure(new Location(at.line(), at.column()), OnionParser::InterpolationFormatMarker(), new LinkedHashSet[JInteger]())
+      throw fail()
+    }
     if k != K::EOF && k != K::EOL {
       recordExpected(K::EOF)
       throw fail()

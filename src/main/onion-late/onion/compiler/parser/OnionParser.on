@@ -42,6 +42,7 @@ public:
   static def ByteLiteralOutOfRangeMarker(): String = "<byte-lit-range>"
   static def ShortLiteralOutOfRangeMarker(): String = "<short-lit-range>"
   static def InterpolationWidthMarker(): String = "<interp-width>"
+  static def InterpolationFormatMarker(): String = "<interp-format>"
   static def MaxInterpBraceDepth(): Int = OnionLexer::MaxInterpBraceDepth
 
   static def isAvailable(): Boolean = available

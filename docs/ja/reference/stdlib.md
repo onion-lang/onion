@@ -2019,6 +2019,26 @@ Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"。java.time の値ならどれでも。date.format("...") とも書ける
 ```
 
+文字列の中では、コロンの後に書式を書きます。`printf` の書式から `%` を除いたものです。
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
+```
+
+| 文字 | 対象 |
+|---|---|
+| `f`、`e`、`%` | すべての数値。`%` は100倍します |
+| `d`、`x`、`X`、`o` | 整数。ほかの数値では `IllegalArgumentException` になります |
+
+書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。小数点は、ロケールによらず常に `.` です。
+
 いずれも数値レシーバの組み込み拡張メソッドとしても使えます（`integer`/`bytes`/
 `duration`/`ordinal` は `Long`、`number`/`fixed`/`percent` は `Double`）:
 

@@ -34,6 +34,38 @@ public:
     return group(intPart, negative) + fracPart
   }
 
+  /**
+   * A number by a format as `printf` has it, without the `%`: `",.2f"`, `"05d"`, `"x"`, and `".1%"` for a
+   * ratio. `#{x:.2f}` in a string means `Format::number(x, ".2f")`. The letter is `d`, `x`, `X` or `o` for
+   * a whole number, and `f`, `e`, `E` or `%` for any. Null gives "null"; a format that does not fit the
+   * number is an `IllegalArgumentException`.
+   */
+  static def number(value: Number?, spec: String): String {
+    val parts = NUMBER_SPEC.matcher(spec)
+    if !parts.matches() { throw new IllegalArgumentException("not a number format: \"" + spec + "\" (such as \".2f\", \",d\", \"05d\", \"x\", \".1%\")") }
+    val width = parts.group(2) ?: ""
+    if value == null { return if width.isEmpty() { "null" } else { Strings::padLeft("null", JInteger::parseInt(width)) } }
+    val letter = parts.group(4)
+    val whole = value is JInteger || value is JLong || value is JShort || value is JByte || value is java.math.BigInteger
+    if "dxXo".contains(letter) {
+      if !whole || parts.group(3) != null {
+        throw new IllegalArgumentException("the format \"" + spec + "\" is for whole numbers, and does not fit " + value)
+      }
+      return String::format(Locale::ROOT, "%" + spec, value)
+    }
+    val exact = value is java.math.BigDecimal
+    var n: Object = if exact { value as Object } else if whole { new java.math.BigDecimal(value.toString()) as Object } else { value.doubleValue() as Object }
+    var pattern = "%" + spec
+    if letter == "%" {
+      n = if n is JDouble { ((n as JDouble).doubleValue() * 100.0) as Object } else { (n as java.math.BigDecimal).movePointRight(2) as Object }
+      val room = if width.isEmpty() { 0 } else { JInteger::parseInt(width) - 1 }
+      pattern = "%" + (if room > 0 { parts.group(1) + room } else { parts.group(1).replace("-", "").replace("0", "") }) + (parts.group(3) ?: ".0") + "f%%"
+    }
+    val text = String::format(Locale::ROOT, pattern, n)
+    // -0.001 to two decimals is 0.00, as in `fixed`.
+    return if n is JDouble && text.contains("-") && isZeroText(text) { String::format(Locale::ROOT, pattern, 0.0) } else { text }
+  }
+
   /** Rounds to a fixed number of decimals (no grouping): (3.14159, 2) -> "3.14". */
   static def fixed(value: Double, decimals: Int): String {
     val d = Math::max(0, decimals)
@@ -141,6 +173,16 @@ public:
   }
 
 private:
+  static val NUMBER_SPEC: java.util.regex.Pattern = java.util.regex.Pattern::compile("([-,+ (0]*)([1-9]\\d*)?(\\.\\d+)?([dxXofeE%])")
+
+  /** Whether a formatted number has no digit but 0. */
+  static def isZeroText(text: String): Boolean {
+    for var i = 0; i < text.length(); i++ {
+      if text.charAt(i) >= '1' && text.charAt(i) <= '9' { return false }
+    }
+    return true
+  }
+
   static val NUMBER: String = "(\\d+(?:\\.\\d+)?)"
   static val DURATION: java.util.regex.Pattern = java.util.regex.Pattern::compile(
     "[+-]?(?=\\d)(?:" + NUMBER + "w\\s*)?(?:" + NUMBER + "d\\s*)?(?:" + NUMBER + "h\\s*)?(?:" + NUMBER + "m(?!s)\\s*)?(?:" +

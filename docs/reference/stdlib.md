@@ -2351,6 +2351,27 @@ Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
 
+Inside a string, write the format after a colon. It is `printf`'s, without the `%`:
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| Letter | For |
+|---|---|
+| `f`, `e`, `%` | any number; `%` multiplies by 100 |
+| `d`, `x`, `X`, `o` | whole numbers; any other number throws `IllegalArgumentException` |
+
+`Format::number(price, ",.2f")` is the same with a format held in a variable. The decimal point
+is always `.`, whatever the locale.
+
 Each is also a builtin extension method on its numeric receiver (`Long` for
 `integer`/`bytes`/`duration`/`ordinal`, `Double` for `number`/`fixed`/`percent`):
 

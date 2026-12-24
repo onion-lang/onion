@@ -224,6 +224,12 @@ keeps what the language offers in one file.
 - [x] `mapNotNull`, and `+` and `-` on sets and maps.
 - [x] The exit code of a typed `main`: `def main(url: String): Int`.
 
+## Ninth round: types that had to be written twice
+
+- [x] A number inside a typed list, map or `Option`: `val xs: List[Double] = [1, 2.5]`.
+- [ ] Two arguments that share a type: `pick(new Circle(1), new Square(2))`.
+- [ ] `xs.fold([]) { acc, x -> acc + [x] }` without a declared type.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

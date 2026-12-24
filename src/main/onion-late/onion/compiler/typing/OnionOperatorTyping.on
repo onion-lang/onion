@@ -370,7 +370,7 @@ public:
           host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, "add", host.types(params)))
           return Absent::noTerm()
         }
-        return new TypedAST.Call(left, method as TypedAST.Method, params)
+        return new TypedAST.Call(left, method as TypedAST.Method, host.widenedArguments(left, method as TypedAST.Method, params))
       }
       operandError(node, t, right.`type`())
       return Absent::noTerm()

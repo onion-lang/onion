@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/** An `Int` where a `List[Long]`, an `Option[Double]` or a `JLong` parameter takes its number: widened, as `val x: Long = 1` is. */
+class NumberIntoWiderSlotSpec extends ShellSuite {
+  def result(body: String): onion.tools.ShellOutcome = runScript(
+    "record Box[T](v: T)\ndef id[T](x: T): T = x\ndef main(args: String[]): String {\n" + body + "\n}", "None")
+
+  def rejected(source: String): void { assertFailure(-1, runScript(source, "None")) }
+
+public:
+  def this {
+    test("a list or map literal holds the numbers its type names") {
+      assertSuccess("[1, 2][1.0, 2.5]{a=[1.0]}", result("""  val longs: List[Long] = [1, 2]
+  val doubles: List[Double] = [1, 2.5]
+  val named: Map[String, List[Double]] = ["a": [1]]
+  return "" + longs + doubles + named"""))
+      assertSuccess("java.lang.Long", result("  val longs: List[Long] = [1]\n  return (longs[0] as Object).getClass().getName()"))
+    }
+
+    test("a small constant goes into a list of a narrower number, a large one does not") {
+      assertSuccess("[1]", result("  val bytes: List[Byte] = [1]\n  return \"\" + bytes"))
+      rejected("val bytes: List[Byte] = [300]")
+      rejected("val ints: List[Int] = [1L]")
+    }
+
+    test("a generic call and a constructor take the type that is expected") {
+      assertSuccess("Some(value=1.0)Some(value=[1.0, 2.0])Ok(value=1.0)Box(v=1.0)", result("""  val one: Option[Double] = Option::some(1)
+  val many: Option[List[Double]] = Option::some([1, 2])
+  val ok: Result[Double, String] = Result::ok(1)
+  val box: Box[Double] = new Box(1)
+  return "" + one + many + ok + box"""))
+      assertSuccess("1.0", result("  val d: Double = id(1)\n  return \"\" + d"))
+    }
+
+    test("a literal that fits what is expected keeps its own type") {
+      assertSuccess("java.lang.Integer", result("""  val o: Object = id([1])
+  return (o as List[Object])[0].getClass().getName()"""))
+    }
+
+    test("methods of a list, a map and an option take an Int for their Long or Double") {
+      assertSuccess("[1.0, 2.0]{a=3.0}4.0", result("""  val xs: List[Double] = []
+  xs << 1
+  xs.add(2)
+  val m: Map[String, Double] = [:]
+  m["a"] = 3
+  val none: Option[Double] = Option::none()
+  return "" + xs + m + none.getOrElse(4)"""))
+    }
+
+    test("an operator, an index and a property setter widen as a call does") {
+      assertSuccess("Long3L7", runScript("""class Cell {
+  var v: JLong = 0L
+public:
+  def plus(o: JLong): String = o.getClass().getSimpleName()
+  def setValue(o: JLong): void { v = o }
+  def getValue(): JLong = v
+  def set(i: Int, o: JLong): void { v = o }
+  def get(o: JLong): String = "" + (v + o)
+}
+def main(args: String[]): String {
+  val c = new Cell()
+  val name = c + 1
+  c.value = 3
+  val value = c.value + "L"
+  c[0] = 6
+  return name + value + c[1]
+}""", "None"))
+    }
+
+    test("an overload that takes the argument as it is still wins") {
+      assertSuccess("ooo", runScript("""def f(x: Object): String = "o"
+def f(x: JLong): String = "l"
+def g(x: Object): String = "o"
+def g(x: List[Long]): String = "l"
+def main(args: String[]): String = f(1) + g([1]) + g([1, 2.5])""", "None"))
+      assertSuccess("[1, 3]", result("  val xs: List[Long] = [1, 2, 3]\n  xs.remove(1)\n  return \"\" + xs"))
+    }
+  }
+}
+
+new NumberIntoWiderSlotSpec().run()

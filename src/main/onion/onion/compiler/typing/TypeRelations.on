@@ -249,6 +249,20 @@ public:
 
   static def sameClass(left: Object, right: Object): Boolean = left === right || nameOf(left) == nameOf(right)
 
+  /**
+   * Whether a number of type `actual` goes into a slot for the box of a wider one once it is
+   * widened: an `Int` where a `List[Long]` takes its element. Overload resolution asks this
+   * only when no method takes the arguments as they are.
+   */
+  static def widensIntoBox(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    if !actual.isBasicType() || actual === TypedAST.BasicType::VOID || actual === TypedAST.BasicType::BOOLEAN { return false }
+    val slot = if isNullable(expected) { innerOf(expected) } else { expected }
+    if !isClassType(slot) || isTypeVariable(slot) { return false }
+    val primitive = onion.compiler.toolbox.OnionBoxingRules::primitiveOfBoxName(nameOf(slot))
+    if primitive == null || primitive === actual { return false }
+    return TypedAST.TypeRules::isAssignable(asType(primitive), actual)
+  }
+
   static def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     isTypeVariable(tp) && asTypeVariable(tp).nullability() == TypedAST.Nullability::valueOf("Nullable")
 

@@ -268,7 +268,9 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     if !own.isEmpty() && mentionsOwn(formal, own) { return matches(formal, actual, own, false) }
     if writesIntoUnknown(formal, actual) { return false }
     if assignable(formal, actual) || TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
-    return narrowConstants && isBasic(formal) && OnionTypingChecks::fitsLiteral(asBasic(formal), params[index])
+    if !narrowConstants { return false }
+    if isBasic(formal) { return OnionTypingChecks::fitsLiteral(asBasic(formal), params[index]) }
+    return TypeRelations::widensIntoBox(formal, actual)
   }
 
   /** Each argument paired with its slot: a fixed one, or the varargs component. */
@@ -493,7 +495,8 @@ public:
              views: java.util.Map[TypedAST.ClassType, TypedAST.AppliedClassType], table: ClassTable): TypedAST.Method[] {
     val check = new OverloadCheck(views, params, table)
     // Java never narrows an int literal while resolving a call, so `println(75)` is
-    // println(int). Narrowing (`takesByte(100)`) only rescues a call nothing else accepts.
+    // println(int). Narrowing (`takesByte(100)`), and widening into a box (`longs.add(1)`),
+    // only rescue a call nothing else accepts.
     var found = new ArrayList[TypedAST.Method]()
     for var i: Int = 0; i < all.length; i++ {
       if check.applicable(all[i], false) { found.add(all[i]) }

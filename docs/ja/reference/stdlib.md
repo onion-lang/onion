@@ -13,7 +13,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
-| **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
+| **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
 | **エンコード** | `Codec`（base64/hex/url）, `Hash`（md5/sha256/…） |
 | **関数型** | `Option`, `Result`, `Future`, `Outcome`・`Defect`（外部データの読み取り） |
@@ -216,6 +216,27 @@ val tangent: Double = Math::tan(Math::PI / 4) // 1.0
 val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
+
+## 数値のメソッド {: #number-methods }
+
+`Int`、`Long`、`Double` は、よく使う計算をメソッドとして持ちます。続けて書けます。
+
+```onion
+(-3).abs()              // 3
+10.max(3)               // 10。min もあります
+120.clamp(0, 100)       // 100。範囲の中で最も近い値
+2.pow(10)               // 1024。Int のまま
+255.toRadix(16)         // "ff"
+2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
+2.5.round()             // 3。Long になります
+2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
+```
+
+- `Int` と `Long` の `abs` と `pow` は、結果が型に収まらないと `ArithmeticException` を投げます。
+- 型の違う `min` と `max` は、広いほうの型になります。`5.max(2.5)` は `Double` です。
+- `-3.abs()` は `-(3.abs())` です。負の数は括弧で囲みます。
+- 型の変換には `as` を使います。`(d as Int)` は小数部分を捨てます。
+- 金額には `BigDecimal` を使います。`round(2)` の結果は 2 進の `Double` のままです。
 
 ## OnionMath モジュール
 

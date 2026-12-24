@@ -199,6 +199,20 @@ extension[T] Iterable[T] {
     return out
   }
 
+  // The elements that are a `kind`, typed as one: `shapes.filterIsInstance(Circle::class)`.
+  def filterIsInstance[R](kind: Class[R]): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach x in this { if kind.isInstance(x) { out.add(kind.cast(x)) } }
+    return out
+  }
+
+  // The elements from the last to the first.
+  def reversed(): List[T] {
+    val out: List[T] = this.toList()
+    java.util.Collections::reverse(out)
+    return out
+  }
+
   // `f` of each element, as a new mutable list.
   def map[R](f: T -> R): List[R] {
     val out: List[R] = new ArrayList[R]()
@@ -497,6 +511,22 @@ extension[C extends Comparable] List[C] {
 
 // Grouping a List into a Map. The rest of a List's methods are still Java (onion.Colls).
 extension[T] List[T] {
+
+  // Java 21 gave `java.util.List` these four, and its own win there. Java 17 gets them here.
+  def addFirst(item: T): void { this.add(0, item) }
+  def addLast(item: T): void { this.add(item) }
+
+  // The first element, taken out. Throws NoSuchElementException when the list is empty.
+  def removeFirst(): T {
+    if this.isEmpty() { throw new NoSuchElementException("removeFirst of an empty list") }
+    return this.remove(0)
+  }
+
+  // The last element, taken out. Throws NoSuchElementException when the list is empty.
+  def removeLast(): T {
+    if this.isEmpty() { throw new NoSuchElementException("removeLast of an empty list") }
+    return this.remove(this.size() - 1)
+  }
 
   // The elements under each key, in first-seen key order.
   def groupBy[K](keyOf: T -> K): Map[K, List[T]] {

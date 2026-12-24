@@ -1045,6 +1045,8 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.indexOfFirst(x -> x > 3)                          // 3
 r.reverse()                                         // [5, 4, 3, 2, 1]
+r.reversed()                                        // the same; works on Java 17 too
+r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
@@ -2535,6 +2537,8 @@ xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
 xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
+xs.filterIsInstance(Circle::class) // the elements that are a Circle, as a List[Circle]
+xs.reversed()                     // from the last to the first; also (1..3).reversed()
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -3972,6 +3976,10 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted 
 ```onion
 xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are mutable
 xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
+xs.addFirst(item)                       // these four change xs itself
+xs.addLast(item)
+xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
+xs.removeLast()
 ```
 
 Keys appear in the order they are first seen. Both also work on an array.

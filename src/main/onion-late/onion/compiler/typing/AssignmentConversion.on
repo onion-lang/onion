@@ -118,6 +118,14 @@ final class AssignmentConversion(val host: BodyHost) {
                             owner == "onion.prelude.Extension" + "$" + "Iterable_T" && name == "foldl") {
       return boxed(args[1]) && args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
     }
+    // `m.getOrPut(key) { 2L }` gives a value of the map or the lambda's.
+    if args.length == 3 && owner == "onion.prelude.Extension" + "$" + "Map_K_V" && (name == "getOrPut" || name == "getOrElse") {
+      val tp: Object = args[0].`type`()
+      if !(tp is TypedAST.AppliedClassType) || javaMadeCollection(args[0]) { return false }
+      val held = (tp as TypedAST.AppliedClassType).typeArguments()
+      return held.length == 2 && nonNullArgument(held[1]) &&
+        args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
+    }
     return false
   }
 

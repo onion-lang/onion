@@ -92,6 +92,33 @@ public:
     return if negative { "-" + text } else { text }
   }
 
+  /** Human-readable length of time, down to milliseconds: "1h 30m", "2s 500ms", "0s". */
+  static def duration(length: java.time.Duration): String {
+    val whole = length.abs()
+    val seconds = whole.getSeconds()
+    val millis = whole.getNano() / 1000000
+    val text = if millis == 0 { duration(seconds) }
+      else if seconds == 0L { millis + "ms" }
+      else { duration(seconds) + " " + millis + "ms" }
+    return if length.isNegative() && text != "0s" { "-" + text } else { text }
+  }
+
+  /**
+   * The length of time a person wrote: "1h30m", "2d 4h", "1.5s", "250ms", or ISO 8601 ("PT1H30M").
+   * Units are w, d, h, m, s and ms, from large to small. A number without a unit gives null, as
+   * does any other text.
+   */
+  static def parseDuration(text: String?): java.time.Duration? {
+    if text == null { return null }
+    val trimmed = (text as String).trim()
+    try {
+      if DURATION.matcher(trimmed).matches() { return partsOf(trimmed) }
+      if trimmed.matches("[+-]?[Pp].*") { return java.time.Duration::parse(trimmed) }
+      return null
+    } catch e: java.time.format.DateTimeParseException { return null }
+    catch e: ArithmeticException { return null }
+  }
+
   /** English ordinal: 1 -> "1st", 2 -> "2nd", 3 -> "3rd", 11 -> "11th", 21 -> "21st". */
   static def ordinal(n: Long): String {
     val abs = Math::abs(n)
@@ -109,6 +136,32 @@ public:
   }
 
 private:
+  static val NUMBER: String = "(\\d+(?:\\.\\d+)?)"
+  static val DURATION: java.util.regex.Pattern = java.util.regex.Pattern::compile(
+    "[+-]?(?=\\d)(?:" + NUMBER + "w\\s*)?(?:" + NUMBER + "d\\s*)?(?:" + NUMBER + "h\\s*)?(?:" + NUMBER + "m(?!s)\\s*)?(?:" +
+    NUMBER + "s\\s*)?(?:" + NUMBER + "ms)?")
+
+  static def partsOf(text: String): java.time.Duration {
+    val m = DURATION.matcher(text)
+    m.matches()
+    val nanos: Long[] = new Long[6]
+    nanos[0] = 604800000000000L
+    nanos[1] = 86400000000000L
+    nanos[2] = 3600000000000L
+    nanos[3] = 60000000000L
+    nanos[4] = 1000000000L
+    nanos[5] = 1000000L
+    var total = java.math.BigDecimal::ZERO
+    for var i: Int = 0; i < 6; i++ {
+      val part = m.group(i + 1)
+      if part != null { total = total.add(new java.math.BigDecimal(part).multiply(java.math.BigDecimal::valueOf(nanos[i]))) }
+    }
+    val billion = java.math.BigInteger::valueOf(1000000000L)
+    val both = total.toBigInteger().divideAndRemainder(billion)
+    val length = java.time.Duration::ofSeconds(both[0].longValueExact(), both[1].longValueExact())
+    return if text.startsWith("-") { length.negated() } else { length }
+  }
+
   def this { }
 
   static def isAllZeroDigits(s: String): Boolean {

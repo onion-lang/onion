@@ -244,7 +244,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | Component | In the document |
 |---|---|
 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 text; a date of its own in TOML |
-| `Duration` | ISO 8601 text such as `PT1H30M` |
+| `Duration` | `1h30m`, `2d 4h`, `1.5s`, `250ms`, or ISO 8601 text such as `PT1H30M`. Written as ISO 8601 |
 | `BigDecimal`, `BigInteger` | a number, read with every digit; a text with a number in it is read too |
 | an enum | the constant's name, exactly |
 | `UUID`, `URI` | text |

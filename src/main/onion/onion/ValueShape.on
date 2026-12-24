@@ -57,7 +57,7 @@ internal final class ValueShape conforms Shape[Object] {
       case "java.time.LocalDateTime" => return "a date and time such as 2026-01-31T09:30:00"
       case "java.time.OffsetDateTime" => return "a date and time with an offset such as 2026-01-31T09:30:00+09:00"
       case "java.time.Instant" => return "an instant such as 2026-01-31T09:30:00Z"
-      case "java.time.Duration" => return "a duration such as PT1H30M"
+      case "java.time.Duration" => return "a duration such as 1h30m or PT1H30M"
       case "java.math.BigDecimal" => return "a decimal number"
       case "java.math.BigInteger" => return "a whole number"
       case "java.util.UUID" => return "a UUID"
@@ -133,7 +133,7 @@ internal final class ValueShape conforms Shape[Object] {
       case "java.time.LocalDateTime" => return java.time.LocalDateTime::parse(text)
       case "java.time.OffsetDateTime" => return java.time.OffsetDateTime::parse(text)
       case "java.time.Instant" => return java.time.OffsetDateTime::parse(text).toInstant()
-      case "java.time.Duration" => return java.time.Duration::parse(text)
+      case "java.time.Duration" => return Format::parseDuration(text)
       case "java.math.BigDecimal" => return if Scalars::isStrictDecimal(text) { new BigDecimal(text) } else { null }
       case "java.math.BigInteger" => return if text.matches("[+-]?\\d+") { new BigInteger(text) } else { null }
       case "java.net.URI" => return java.net.URI::create(text)

@@ -1,0 +1,69 @@
+import { onion.test.FunSuite }
+
+record Limits(timeout: java.time.Duration) { shape doc = json }
+
+/** Web addresses by their parts, and lengths of time as people write them. */
+class UrlSpec extends FunSuite {
+public:
+  def this {
+    test("reads the parts") {
+      val u = Url::of("HTTPS://API.example.com/v1/a%20b+c?x=1&x=2&y=a+b%26c&z#top")
+      assertEquals([u.scheme(), u.host(), u.port()], ["https", "api.example.com", 443])
+      assertEquals(u.segments(), ["v1", "a b+c"])
+      assertEquals(u.query(), ["x": "1", "y": "a b&c", "z": ""])
+      assertEquals(u.queryAll("x"), ["1", "2"])
+      assertEquals(u.query("no"), null)
+      assertEquals(u.fragment(), "top")
+    }
+
+    test("escapes what is put in, and keeps the rest as written") {
+      val u = Url::of("http://h/v1?y=a+b#f")
+      assertEquals(u.child("a b/c?").toString(), "http://h/v1/a%20b%2Fc%3F")
+      assertEquals(u.withQuery("q", "\u00e9&=").toString(), "http://h/v1?y=a+b&q=%C3%A9%26%3D#f")
+      assertEquals(u.addQuery("y", 2).withQuery("y", 3).toString(), "http://h/v1?y=3#f")
+      assertEquals(u.withoutQuery("y").withFragment(null).toString(), "http://h/v1")
+      assertEquals(u.toString(), "http://h/v1?y=a+b#f")
+    }
+
+    test("a child is never another place") {
+      foreach name in ["", ".", ".."] {
+        var refused = false
+        try { Url::of("http://h/a").child(name) } catch e: IllegalArgumentException { refused = true }
+        assert(refused, name)
+      }
+    }
+
+    test("resolves links as RFC 3986 lists them") {
+      val base = Url::of("http://a/b/c/d;p?q")
+      val expected = ["g": "http://a/b/c/g", "./g": "http://a/b/c/g", "g/": "http://a/b/c/g/", "/g": "http://a/g",
+        "//g": "http://g", "?y": "http://a/b/c/d;p?y", "g?y": "http://a/b/c/g?y", "#s": "http://a/b/c/d;p?q#s",
+        "": "http://a/b/c/d;p?q", ".": "http://a/b/c/", "..": "http://a/b/", "../g": "http://a/b/g",
+        "../..": "http://a/", "../../g": "http://a/g", "../../../g": "http://a/g"]
+      foreach (link, to) in expected { assertEquals(base.resolve(link).toString(), to) }
+      assertEquals(Url::of("http://h").resolve("a").toString(), "http://h/a")
+    }
+
+    test("parse gives null for what is not an address") {
+      foreach t in ["", "x", "/a", "mailto:a@b", "http://", "http://a b", "file:///x"] { assertEquals(Url::parse(t), null) }
+      assertEquals(Url::parse("http://h/a"), Url::of("http://h/a"))
+    }
+
+    test("reads and writes a length of time") {
+      val millis = ["1h30m": 5400000L, "2d 4h": 187200000L, "1.5s": 1500L, "250ms": 250L, "10m5ms": 600005L, "-5m": -300000L,
+        "PT1H30M": 5400000L, "1w": 604800000L]
+      foreach (text, length) in millis { assertEquals(Format::parseDuration(text)?.toMillis(), length) }
+      foreach t in ["", "90", "1m1h", "1h1h", "-", "5 m", "999999999999999999999w"] { assertEquals(Format::parseDuration(t), null) }
+      assertEquals(Format::duration(java.time.Duration::ofMillis(5400500L)), "1h 30m 500ms")
+      assertEquals(Format::duration(java.time.Duration::ofMillis(-250L)), "-250ms")
+    }
+
+    test("a record reads the same text") {
+      val doc = Limits::doc()
+      assertEquals(doc.parse("{\"timeout\": \"1m30s\"}").get().timeout().toSeconds(), 90L)
+      assert(doc.print(new Limits(java.time.Duration::ofSeconds(90L))).contains("PT1M30S"))
+      assert(!doc.parse("{\"timeout\": \"90\"}").isOk())
+    }
+  }
+}
+
+new UrlSpec().run()

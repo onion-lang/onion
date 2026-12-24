@@ -211,10 +211,11 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、stddev)
-- `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長)
+- `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長、`parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ
 - `Xml` - `Xml::parse(text)` が `Xml.Element`（`child`、`children`、`all`、`attribute`、`text`、`textOf`）を返す。`stringify`、`pretty`。テキストが指すファイルやアドレスは開かない
 - `Config` - パース済みJSONに対するドット記法での設定アクセス
+- `Url` - Webのアドレスを部品で扱う: `Url::of(base).child(name).withQuery("page", 2)`、`query(name)`、`resolve(link)`。`Url::parse` は不正なら null
 - `Codec` - Base64/hex/URLエンコード・デコード
 - `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)、`hmacSha256(key, text)`、時間が一定の比較 `same(a, b)`
 - `Crypt` - 共有の鍵による暗号化（`newKey`、`encrypt`、`decrypt`。鍵やテキストが違えば null）

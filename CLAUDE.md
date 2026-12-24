@@ -228,10 +228,11 @@ Source Files (.on)
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
-- `Format` - Locale-independent formatting (grouping, byte sizes, durations)
+- `Format` - Locale-independent formatting (grouping, byte sizes, durations; `parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
 - `Xml` - `Xml::parse(text)` gives an `Xml.Element` (`child`, `children`, `all`, `attribute`, `text`, `textOf`); `stringify`, `pretty`; never opens what the text names
 - `Config` - Dot-notation config access over parsed JSON
+- `Url` - A web address by its parts: `Url::of(base).child(name).withQuery("page", 2)`, `query(name)`, `resolve(link)`; `Url::parse` is null for bad text
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time
 - `Crypt` - Encryption with a shared key (`newKey`, `encrypt`, `decrypt`: null when the key or the text is wrong)

@@ -419,6 +419,7 @@ onion.Colls#*=pure
 onion.Csv#*=pure
 onion.Defect#*=pure
 onion.Format#*=pure
+onion.Url#*=pure
 onion.Hash#*=pure
 onion.Hash#password=rand
 onion.Crypt#*=pure

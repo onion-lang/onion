@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/** Choices, orders, runs and columns of a list, and a list without its nulls. */
+class ListToolsSpec extends ShellSuite {
+  def lines(source: String): List[String] {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    return captured.output().trim().split("\\R").toList
+  }
+
+public:
+  def this {
+    test("combinations and permutations keep the order of the list") {
+      assertEquals(lines("""println([1, 2, 3].combinations(2))
+println([1, 2].combinations(0))
+println([1].combinations(2))
+println((1..20).combinations(3).size)
+println(["a", "b", "a"].permutations())
+println((1..<1).permutations())"""), ["[[1, 2], [1, 3], [2, 3]]", "[[]]", "[]", "1140",
+        "[[a, b, a], [a, a, b], [b, a, a], [b, a, a], [a, a, b], [a, b, a]]", "[[]]"])
+    }
+
+    test("runs of neighbours, and what a predicate refuses") {
+      assertEquals(lines("""println([1, 2, 4, 5, 9].chunkWhile { a, b -> b == a + 1 })
+println((1..<1).chunkWhile { a, b -> true })
+println([1, 2, 3].filterNot { x -> x > 1 })
+println([1, 2, 2].isSorted() && !["b", "a"].isSorted() && (1..<1).isSorted())"""), ["[[1, 2], [4, 5], [9]]", "[]", "[1]", "true"])
+    }
+
+    test("the greatest and the smallest value of a function") {
+      assertEquals(lines("""val none: List[String] = []
+println(["a", "bbb"].maxOf { s -> s.length } ?: 0)
+println(["a", "bbb"].minOf { s -> s } ?: "")
+println(none.maxOf { s -> s.length })"""), ["3", "a", "null"])
+    }
+
+    test("filterNotNull gives a list whose type has no null") {
+      assertEquals(lines("""val ns: List[Int?] = [1, null, 3]
+val known: List[Int] = ns.filterNotNull()
+println(known.sum())
+println(["a", null].filterNotNull().map { s -> s.length() })
+println([1, 2].filterNotNull())"""), ["4", "[1]", "[1, 2]"])
+    }
+
+    test("a function of an Iterable[T?] takes a List[Int?]") {
+      assertEquals(lines("""def known[T extends Object](xs: Iterable[T?]): List[T] {
+  val out: List[T] = []
+  foreach x in xs { if x != null { out << x } }
+  return out
+}
+val ns: List[Int?] = [1, null]
+val cs: List[Char?] = ['a', null]
+val total: Int = known(ns).sum()
+println("" + total + known(cs))"""), ["1[a]"])
+    }
+
+    test("an extension of Iterable[Int?] stands beside one of Iterable[String?]") {
+      assertEquals(lines("""extension Iterable[Int?] { def kind(): String = "ints" }
+extension Iterable[String?] { def kind(): String = "strings" }
+val a: List[Int?] = [1, null]
+val b: List[String?] = ["x", null]
+println(a.kind() + b.kind())"""), ["intsstrings"])
+    }
+
+    test("the columns of a table, and an element that may be missing") {
+      assertEquals(lines("""val t: List[List[Int]] = [[1, 2, 3], [4, 5, 6]].transpose()
+println(t)
+println([1, 2].getOrNull(5) ?: -1)
+println([1, 2].getOrNull(-1))
+try { println([[1], [2, 3]].transpose()) } catch e: IllegalArgumentException { println("uneven") }"""), ["[[1, 4], [2, 5], [3, 6]]", "-1", "null", "uneven"])
+    }
+
+    test("gcd, a character's code and a number in another base") {
+      assertEquals(lines("""println("" + 12.gcd(18) + " " + 12L.gcd(-18L) + " " + 0.gcd(0))
+println('a'.code())
+println("ff".toInt(16))"""), ["6 6 0", "97", "255"])
+    }
+  }
+}
+
+new ListToolsSpec().run()

@@ -838,6 +838,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "findIndex" | "indexWhere" => return "indexOfFirst"
       case "findLastIndex" | "lastIndexWhere" => return "indexOfLast"
       case "uniqBy" | "uniqueBy" => return "distinctBy"
+      case "groupConsecutive" | "sliceWhen" | "splitWhen" => return "chunkWhile"
+      case "reject" => return "filterNot"
+      case "compact" => return "filterNotNull"
+      case "random" => return "Rand::choice(xs)"
       case "shuffled" => return "Rand::shuffle(xs)"
       case _ => return null
     }
@@ -858,7 +862,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "len" => return "length"
       case "find" => return "indexOf"
       case "includes" => return "contains"
-      case "title" => return "capitalizeWords"
+      case "title" | "titleCase" => return "capitalizeWords"
+      case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
+      case "gsub" => return "replaceAll"
       case _ => return null
     }
   }

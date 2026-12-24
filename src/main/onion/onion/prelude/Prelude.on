@@ -464,6 +464,88 @@ extension[T] Iterable[T] {
   // Each element under its position, from 0: `foreach (i, x) in xs.withIndex()`.
   def withIndex(): Map[Int, T] = this.toList().withIndex()
 
+  // The elements the predicate refuses.
+  def filterNot(p: T -> Boolean): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this { if !p(x) { out.add(x) } }
+    return out
+  }
+
+  // Runs of neighbours that belong together: a new list starts where `together` is false of an element and the next.
+  def chunkWhile(together: (T, T) -> Boolean): List[List[T]] {
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    val it = this.iterator()
+    if !it.hasNext() { return out }
+    var before: T = it.next()
+    var run: List[T] = new ArrayList[T]()
+    run.add(before)
+    while it.hasNext() {
+      val x: T = it.next()
+      if !together(before, x) {
+        out.add(run)
+        run = new ArrayList[T]()
+      }
+      run.add(x)
+      before = x
+    }
+    out.add(run)
+    return out
+  }
+
+  // Each way to choose `n` elements, in the order they stand here: `[1, 2, 3].combinations(2)` is [[1, 2], [1, 3], [2, 3]].
+  def combinations(n: Int): List[List[T]] {
+    if n < 0 { throw new IllegalArgumentException("combinations: " + n + " is negative") }
+    val xs = this.toList()
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    if n > xs.size() { return out }
+    val at = new Int[n]
+    for var i: Int = 0; i < n; i++ { at[i] = i }
+    while true {
+      val chosen: List[T] = new ArrayList[T](n)
+      for var i: Int = 0; i < n; i++ { chosen.add(xs.get(at[i])) }
+      out.add(chosen)
+      var last: Int = n - 1
+      while last >= 0 && at[last] == xs.size() - n + last { last-- }
+      if last < 0 { return out }
+      at[last] = at[last] + 1
+      for var i: Int = last + 1; i < n; i++ { at[i] = at[i - 1] + 1 }
+    }
+    return out
+  }
+
+  // Each order of the elements, `n!` lists: `[1, 2, 3].permutations()` starts with [1, 2, 3], [1, 3, 2], [2, 1, 3].
+  def permutations(): List[List[T]] {
+    val xs = this.toList()
+    var orders: List[List[Int]] = new ArrayList[List[Int]]()
+    orders.add(new ArrayList[Int]())
+    for var length: Int = 0; length < xs.size(); length++ {
+      val longer: List[List[Int]] = new ArrayList[List[Int]]()
+      foreach order in orders {
+        for var i: Int = 0; i < xs.size(); i++ {
+          if !order.contains(i) {
+            val next: List[Int] = new ArrayList[Int](order)
+            next.add(i)
+            longer.add(next)
+          }
+        }
+      }
+      orders = longer
+    }
+    val out: List[List[T]] = new ArrayList[List[T]](orders.size())
+    foreach order in orders {
+      val row: List[T] = new ArrayList[T](xs.size())
+      foreach i in order { row.add(xs.get(i)) }
+      out.add(row)
+    }
+    return out
+  }
+
+  // The greatest value of `f`, or null for no elements. `maxBy` gives the element instead.
+  def maxOf[R extends Comparable[R]](f: T -> R): R? = this.toList().map(f).maxOrNull()
+
+  // The smallest value of `f`, or null for no elements. `minBy` gives the element instead.
+  def minOf[R extends Comparable[R]](f: T -> R): R? = this.toList().map(f).minOrNull()
+
   // The first element for each value of `keyOf`.
   def distinctBy(keyOf: T -> ?): List[T] {
     val seen = new java.util.HashSet[Object?]()
@@ -566,6 +648,44 @@ extension[C extends Comparable[C]] Iterable[C] {
 
   // The greatest element, or null when there is none.
   def maxOrNull(): C? = this.toList().maxOrNull()
+
+  // Whether no element is greater than the one after it.
+  def isSorted(): Boolean {
+    var before: C? = null
+    foreach x in this {
+      if before != null && before!!.compareTo(x) > 0 { return false }
+      before = x
+    }
+    return true
+  }
+}
+
+// What an Iterable whose elements may be null can do.
+extension[T extends Object] Iterable[T?] {
+  // The elements that are not null, as a list whose type says so.
+  def filterNotNull(): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this { if x != null { out.add(x as T) } }
+    return out
+  }
+}
+
+// What a table, a list of rows, can do.
+extension[T] Iterable[List[T]] {
+  // The columns as rows: `[[1, 2], [3, 4]].transpose()` is [[1, 3], [2, 4]]. Every row must be as long as the first.
+  def transpose(): List[List[T]] {
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    var first = true
+    foreach row in this {
+      if first { foreach x in row { out.add(new ArrayList[T]()) } }
+      first = false
+      if row.size() != out.size() {
+        throw new IllegalArgumentException("transpose: a row has " + row.size() + " elements, the first one " + out.size())
+      }
+      for var i: Int = 0; i < row.size(); i++ { out.get(i).add(row.get(i)) }
+    }
+    return out
+  }
 }
 
 // What an Iterable of numbers can do. Its `sum` is `Stats::sum`.
@@ -632,6 +752,9 @@ extension[T] List[T] {
     if this.isEmpty() { throw new NoSuchElementException("removeLast of an empty list") }
     return this.remove(this.size() - 1)
   }
+
+  // The element at `index`, or null outside the list, where `xs[index]` throws.
+  def getOrNull(index: Int): T? = if index >= 0 && index < this.size() { this.get(index) } else { null }
 
   // The elements under each key, in first-seen key order.
   def groupBy[K](keyOf: T -> K): Map[K, List[T]] {
@@ -776,6 +899,9 @@ extension Char {
 
   // `'7'.digit()` is 7; -1 for a character that is no decimal digit.
   def digit(): Int = Character::digit(this, 10)
+
+  // The character's number: `'a'.code()` is 97.
+  def code(): Int = this as Int
 }
 
 // Arithmetic as methods, so that it reads in a pipeline: `(a - b).abs().max(1)`.
@@ -811,6 +937,9 @@ extension Int {
     }
     return result
   }
+
+  // The greatest common divisor, never negative: `12.gcd(18)` is 6.
+  def gcd(other: Int): Int = java.math.BigInteger::valueOf(this as Long).gcd(java.math.BigInteger::valueOf(other as Long)).intValueExact()
 
   // The digits in another base: `255.toRadix(16)` is "ff".
   def toRadix(radix: Int): String {
@@ -850,6 +979,9 @@ extension Long {
     }
     return result
   }
+
+  // The greatest common divisor, never negative: `12L.gcd(18L)` is 6.
+  def gcd(other: Long): Long = java.math.BigInteger::valueOf(this).gcd(java.math.BigInteger::valueOf(other)).longValueExact()
 
   // The digits in another base: `255L.toRadix(16)` is "ff".
   def toRadix(radix: Int): String {

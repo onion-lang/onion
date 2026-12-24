@@ -226,7 +226,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10。min もあります
 120.clamp(0, 100)       // 100。範囲の中で最も近い値
 2.pow(10)               // 1024。Int のまま
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"。逆は "ff".toInt(16)
+12.gcd(18)              // 6。最大公約数
 2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
@@ -1690,7 +1691,7 @@ Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 
 文字にも判定用のメソッドがあります。`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、
 `c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()` です。
-`c.digit()` は `'7'` の値を `Int` で返します（数字でなければ -1）。
+`c.digit()` は `'7'` の値を `Int` で返します（数字でなければ -1）。`'a'.code()` は 97 です。
 
 `toDoubleOrNull` が受け付けるのは通常の小数・指数表記(`3.14`、`-2.5e10`)だけです。`1d`、`0x1p3`、`NaN`、`Infinity` のような Java リテラル形式は `null` になります。
 
@@ -1768,6 +1769,7 @@ xs.addFirst(item)                       // この4つは xs 自身を変更し�
 xs.addLast(item)
 xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
 xs.removeLast()
+xs.getOrNull(9)                         // リストの外では null。xs[9] は例外になります
 ```
 
 キーは最初に現れた順に並びます。どちらも配列に対して使えます。
@@ -2208,6 +2210,12 @@ r.reversed()                                        // 同じ結果。Java 17 �
 r.filterIsInstance(Circle::class)                   // Circle である要素を List[Circle] で返します
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]。キーごとに最初の要素
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]。false になる所で新しいリストを始めます
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]。2個の選び方のすべてで、10通りです
+r.permutations()                                    // 要素の並べ方のすべて。n! 個になるので、要素が少ないときに使います
+r.maxOf(x -> x * 2)                                 // 10。要素ではなく値を返します（要素は maxBy）
+r.minOf(x -> x * 2)                                 // 2。maxOf と同じく、要素がなければ null
 r.toSet()                                           // 要素の Set
 r.any(x -> x > 4)                                   // true; exists と同じ
 r.all(x -> x > 4)                                   // false; forAll と同じ
@@ -2233,7 +2241,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true。次の要素より大きい要素があれば false
 r.average()             // 3.0
+```
+
+null になり得る要素と、表の行には次のメソッドがあります。
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]。行の長さが違うと例外になります
 ```
 
 ### List と Set での `map`、`filter`、`toList`

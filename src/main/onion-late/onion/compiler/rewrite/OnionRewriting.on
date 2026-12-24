@@ -224,6 +224,7 @@ protected:
     }
     if desc is AST.ArrayType { return mangleExtensionClassName((desc as AST.ArrayType).component()) + "_Array" }
     if desc is AST.PrimitiveType { return (desc as AST.PrimitiveType).kind().toString() }
+    if desc is AST.NullableType { return mangleExtensionClassName((desc as AST.NullableType).inner()) + "_OrNull" }
     return "Unknown"
   }
 

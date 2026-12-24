@@ -1203,6 +1203,8 @@ ys.add(9)            // Before: UnsupportedOperationException. Now: works, and x
 
 The literals are mutable, where `listOf`, `setOf` and `mapOf` were not.
 
+- **No `onion migrate` rule yet.** The E0003 message shows the rewrite at each call.
+
 ## `Server` refuses a request body over 10 MiB
 
 A body of any size used to be read into memory, so one request could exhaust it.
@@ -1215,6 +1217,8 @@ server.maxBodySize(100L * 1024L * 1024L)
 - **What you see:** the client gets a 413, and no handler runs.
 - **Also changed:** in a path given to `handle`, a segment that starts with `:` is now a
   parameter. It used to match only itself.
+- **No `onion migrate` rule and no hint:** every program still compiles. Only you know
+  how large a body your server should accept.
 
 ## A plain primary parameter wins in a field initializer
 

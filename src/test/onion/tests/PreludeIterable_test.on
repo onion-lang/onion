@@ -7,6 +7,8 @@ import {
 class PreludeIterableSpec extends ReferenceSuite {
   val IterableContainer: String = "onion.prelude.Extension$Iterable_T"
   val SortContainer: String = "onion.prelude.Extension$List_C"
+  val NaturalContainer: String = "onion.prelude.Extension$Iterable_C"
+  val NumberContainer: String = "onion.prelude.Extension$Iterable_N"
   val Setup: String = """    val r = 1..4
     val xs: List[Int] = [3, 1, 2]
     val al: ArrayList[Int] = new ArrayList[Int]([3, 1, 2])
@@ -252,13 +254,20 @@ public:
     test("finds the prelude's Iterable methods and the List's sort by reflection") {
       checkMethods(IterableContainer, ["toList", "map", "filter", "foldl", "exists", "forAll",
         "flatMap", "mapNotNull", "find", "count", "partition", "groupBy", "countBy", "associateBy", "associateWith",
-        "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join"])
+        "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join", "mkString", "first", "last",
+        "any", "all", "none", "reduce", "fold", "take", "drop", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
+        "chunked", "windowed", "zip", "withIndex", "mapIndexed", "forEachIndexed", "indexOfFirst", "averageBy",
+        "isEmpty", "isNotEmpty", "contains"])
+      checkMethods(NaturalContainer, ["sorted", "sortedDescending", "min", "max", "minOrNull", "maxOrNull"])
+      checkMethods(NumberContainer, ["average"])
       checkMethods(SortContainer, ["sort"])
     }
 
     test("docs/reference/stdlib.md documents the Iterable methods") {
       val doc = section(read("docs/reference/stdlib.md"), "## Iterable Methods")
       checkExamples(doc, "r", IterableContainer, [])
+      checkExamples(doc, "r", NaturalContainer, [])
+      checkExamples(doc, "r", NumberContainer, [])
       checkExamples(doc, "xs", SortContainer, [])
       assert(!doc.contains("Iterables::"))
     }
@@ -266,6 +275,8 @@ public:
     test("docs/ja/reference/stdlib.md documents the Iterable methods") {
       val doc = section(read("docs/ja/reference/stdlib.md"), "## Iterable のメソッド")
       checkExamples(doc, "r", IterableContainer, [])
+      checkExamples(doc, "r", NaturalContainer, [])
+      checkExamples(doc, "r", NumberContainer, [])
       checkExamples(doc, "xs", SortContainer, [])
       assert(!doc.contains("Iterables::"))
     }

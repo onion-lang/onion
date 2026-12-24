@@ -983,9 +983,50 @@ r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
+r.reduce((a, b) -> a * b)                           // 120
+r.fold(100, (a, x) -> a + x)                        // 115; the same as foldl
+r.first()                                           // 1
+r.last()                                            // 5
+r.take(2)                                           // [1, 2]
+r.drop(2)                                           // [3, 4, 5]
+r.takeWhile(x -> x < 3)                             // [1, 2]
+r.dropWhile(x -> x < 3)                             // [3, 4, 5]
+r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
+r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
+r.withIndex()                                       // {0=1, 1=2, ...}
+r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
+r.forEachIndexed((i, x) -> println(i + ": " + x))
+r.indexOfFirst(x -> x > 3)                          // 3
+r.reverse()                                         // [5, 4, 3, 2, 1]
+r.distinct()                                        // [1, 2, 3, 4, 5]
+r.toSet()                                           // the elements as a Set
+r.any(x -> x > 4)                                   // true; the same as exists
+r.all(x -> x > 4)                                   // false; the same as forAll
+r.none(x -> x > 9)                                  // true
+r.averageBy(x -> x * 2)                             // 6.0
+r.mkString("-")                                     // "1-2-3-4-5"
+r.contains(3)                                       // true
+r.isEmpty()                                         // false
+r.isNotEmpty()                                      // true
 ```
 
-`maxBy`, `minBy` and `find` return `T?` here: null when there is no such element.
+`maxBy`, `minBy`, `find`, `first`, `last` and `reduce` return `T?` here: null when there is no such element.
+`take`, `takeWhile` and `first` read no further than they need to.
+
+Elements with a natural order can be sorted, and numbers have an average.
+For no elements, `min` and `max` throw `NoSuchElementException` and `average` is `0.0`:
+
+```onion
+val r = 1..5
+r.sorted()              // [1, 2, 3, 4, 5]
+r.sortedDescending()    // [5, 4, 3, 2, 1]
+r.min()                 // 1
+r.max()                 // 5
+r.minOrNull()           // 1
+r.maxOrNull()           // 5
+r.average()             // 3.0
+```
 
 ### `map`, `filter` and `toList` on a List or a Set
 
@@ -1012,8 +1053,7 @@ ys.add(8)                           // ys is [2, 4, 6, 8]; xs is unchanged
 - **Java's own immutable factories are the exception.** What they return cannot change.
 - **For a read-only result,** wrap it: `java.util.Collections::unmodifiableList(xs.take(2))`.
 
-`exists`, `forAll` and `foldl` are the same for every receiver. `fold` is a `List` method:
-on any other iterable use `foldl`.
+`exists`, `forAll` and `foldl` are the same for every receiver.
 
 ### `fold`, `reduce` and `foldl` start from your value
 

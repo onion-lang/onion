@@ -1,0 +1,60 @@
+import { regression.ShellSuite }
+
+/** A range, a Set, a Deque and one's own Iterable answer as a List does. */
+class IterableLikeListSpec extends ShellSuite {
+  static val BAG: String = "class Bag(items: List[Int]) conforms Iterable[Int] {\n  val held: List[Int] = items\npublic:\n  def iterator(): java.util.Iterator[Int] = held.iterator()\n}\n"
+  static val NATURALS: String = "class Naturals conforms Iterable[Int], java.util.Iterator[Int] {\n  var next: Int = 0\npublic:\n  def iterator(): java.util.Iterator[Int] = this\n  def hasNext(): Boolean = true\n  def next(): Int { next += 1; return next }\n}\n"
+
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("the same answer as a List, for each receiver") {
+      val calls = ["reduce { a, b -> a - b }", "fold(9) { a, x -> a - x }", "first()", "last()", "any { x -> x > 2 }", "all { x -> x > 2 }",
+        "none { x -> x > 2 }", "take(2)", "take(0)", "take(9)", "drop(2)", "takeWhile { x -> x < 3 }", "dropWhile { x -> x < 3 }",
+        "reverse()", "distinct()", "toSet()", "chunked(2)", "chunked(0)", "windowed(2)", "windowed(9)", "zip([5, 6]) { a, b -> a * b }",
+        "withIndex()", "mapIndexed { i, x -> i * x }", "indexOfFirst { x -> x > 1 }", "indexOfFirst { x -> x > 9 }", "averageBy { x -> x * 2 }",
+        "mkString(\"-\")", "sorted()", "sortedDescending()", "min()", "max()", "minOrNull()", "maxOrNull()", "average()",
+        "contains(2)", "isEmpty()", "isNotEmpty()"]
+      val receivers = ["(1..4)", "new LinkedHashSet[Int]([1, 2, 3, 4])", "new java.util.ArrayDeque[Int]([1, 2, 3, 4])", "new Bag([1, 2, 3, 4])"]
+      val program = new StringBuilder(BAG)
+      foreach call in calls {
+        foreach receiver in receivers {
+          program.append("if \"\" + [1, 2, 3, 4]." + call + " != \"\" + " + receiver + "." + call + " { println('?') }\n")
+        }
+      }
+      program.append("println(\"done\")\n")
+      assert(output(program.toString()) == "done")
+    }
+
+    test("no elements") {
+      assert(output(BAG + """val none = new Bag([])
+println([none.first(), none.last(), none.reduce { a, b -> a + b }, none.minOrNull(), none.maxOrNull()])
+println(none.average() + " " + none.averageBy { x -> x } + " " + none.isEmpty() + " " + none.isNotEmpty() + " " + none.chunked(2))""") ==
+        "[null, null, null, null, null]\n0.0 0.0 true false []")
+    }
+
+    test("take, takeWhile, first and any stop early") {
+      assert(output(NATURALS + "println(new Naturals().take(3))\nprintln(new Naturals().takeWhile { x -> x < 4 })\nprintln(new Naturals().first())\nprintln(new Naturals().any { x -> x > 5 })") ==
+        "[1, 2, 3]\n[1, 2, 3]\n1\ntrue")
+    }
+
+    test("first, last and reduce say in their type that there may be nothing") {
+      assert(codes("println((1..3).first() + 1)") == ["E0070"])
+      assert(codes("println((1..3).reduce { a, b -> a + b } + 1)") == ["E0070"])
+    }
+
+    test("a class's own method of the same name wins, and so does a List's") {
+      assert(output("class Q conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [1].iterator()\n  def first(): Int = 42\n}\nprintln(new Q().first() + 1)") == "43")
+      assert(output("println([3, 4].first() + 1)\nprintln(new ArrayList[Int]([3, 4]).last() + 1)") == "4\n5")
+    }
+
+    test("the elements must be comparable, or numbers") {
+      assert(codes("val s: Set[Object] = [new Object()].toSet()\nprintln(s.min())").contains("E0005"))
+      assert(codes("val s: Set[String] = [\"a\"].toSet()\nprintln(s.average())").contains("E0005"))
+    }
+  }
+}
+
+new IterableLikeListSpec().run()

@@ -1,0 +1,76 @@
+module onion
+
+import {
+  java.util.concurrent.ThreadLocalRandom
+}
+
+/**
+ * Tries again what fails now and then, such as a call over the network:
+ *
+ *   val page = new Retry(3).run { download(url) }
+ *
+ * It waits between two tries, twice as long each time, and a little less at random so that many
+ * programs do not come back at the same moment. When the last try fails, its exception is thrown.
+ */
+final class Retry {
+  val attempts: Int
+  val waitMillis: Long
+  val maxWaitMillis: Long
+  val accepts: Exception -> Boolean
+
+public:
+  /** At most `attempts` tries, the first one included, with 200 ms before the second. */
+  def this(attempts: Int) : this(attempts, 200L) { }
+
+  /** With `waitMillis` before the second try, and no wait longer than 30 seconds. */
+  def this(attempts: Int, waitMillis: Long) : this(attempts, waitMillis, 30000L) { }
+
+  def this(attempts: Int, waitMillis: Long, maxWaitMillis: Long) :
+      this(attempts, waitMillis, maxWaitMillis, (e: Exception) -> true) { }
+
+  internal def this(attempts: Int, waitMillis: Long, maxWaitMillis: Long, accepts: Exception -> Boolean) {
+    if attempts < 1 { throw new IllegalArgumentException("Retry: at least one try is needed, got " + attempts) }
+    if waitMillis < 0L || maxWaitMillis < 0L {
+      throw new IllegalArgumentException("Retry: a wait cannot be negative, got " + Math::min(waitMillis, maxWaitMillis))
+    }
+    this.attempts = attempts
+    this.waitMillis = waitMillis
+    this.maxWaitMillis = maxWaitMillis
+    this.accepts = accepts
+  }
+
+  /** The same, but only for exceptions that the function accepts; another one is thrown at once. */
+  def onlyIf(accepts: Exception -> Boolean): Retry = new Retry(attempts, waitMillis, maxWaitMillis, accepts)
+
+  /** Runs the body until it returns, and gives what it returned. */
+  def run[T](body: () -> T): T = runUntil(body, (value: T) -> true)
+
+  /**
+   * Runs the body until it returns something that `done` accepts. After the last try it gives
+   * what came back, accepted or not. For a call that reports a failure in its result:
+   *
+   *   new Retry(3).runUntil(() -> Http::request("GET", url).send()) { r -> r.isOk() }
+   */
+  def runUntil[T](body: () -> T, done: T -> Boolean): T {
+    for var attempt = 1; attempt < attempts; attempt++ {
+      try {
+        val value = body.call()
+        if done.call(value) { return value }
+      } catch e: InterruptedException {
+        throw e
+      } catch e: Exception {
+        if !accepts.call(e) { throw e }
+      }
+      Thread::sleep(pause(attempt))
+    }
+    return body.call()
+  }
+
+private:
+  // Between half of the wait and all of it; the wait doubles after each try.
+  def pause(attempt: Int): Long {
+    var wait = Math::min(waitMillis, maxWaitMillis)
+    for var i = 1; i < attempt && wait < maxWaitMillis; i++ { wait = Math::min(wait * 2L, maxWaitMillis) }
+    return wait - ThreadLocalRandom::current().nextLong(wait / 2L + 1L)
+  }
+}

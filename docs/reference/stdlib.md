@@ -3467,6 +3467,55 @@ Full API:
 
 ---
 
+## Retry
+
+Tries again what fails now and then, such as a call over the network (`onion.Retry`).
+
+```onion
+val page = new Retry(3).run { download(url) }        // three tries at most
+```
+
+- When the last try fails, its exception is thrown.
+- It waits 200 ms before the second try, then twice as long each time, but never more than 30 seconds.
+- Each wait is up to half shorter at random, so many programs do not come back at the same moment.
+- `new Retry(5, 100L)` starts with 100 ms. `new Retry(5, 100L, 2000L)` waits two seconds at most.
+
+`onlyIf` says which exceptions are worth another try. Another one is thrown at once:
+
+```onion
+val text = new Retry(3).onlyIf((e) -> e is java.io.IOException).run { download(url) }
+```
+
+`runUntil` is for a call that returns its failure. After the last try it gives what came back:
+
+```onion
+val reply = new Retry(3).runUntil(() -> Http::request("GET", url).send()) { r -> r.isOk() }
+```
+
+Retry only what may safely run twice. An order may have arrived even when its answer did not.
+
+## Cache
+
+Keeps results that are slow to get (`onion.Cache`), up to a number of entries and for a limited time.
+
+```onion
+val users = new Cache[Long, String](1000, 60000L)    // 1000 entries, each for a minute
+val name = users.get(42L) { loadName(42L) }          // loads it only when it is not there
+```
+
+- Threads may share a cache. When several ask for a missing key at once, one loads and the others wait for its result.
+- When it is full, the entry not used for the longest time goes.
+- `new Cache[K, V](1000)`, without a time, keeps an entry until it is pushed out.
+- A load that throws is not kept, so the next `get` tries again.
+
+| Method | What it does |
+|---|---|
+| `cache.get(key) { ... }` | The value, loaded when it is missing or too old |
+| `cache.find(key)` | The value, or `null` when it is missing |
+| `cache.put(key, value)` | Keeps a value |
+| `cache.remove(key)`, `cache.clear()` | Forgets one key, or all |
+| `cache.size` | How many entries it holds |
+
 ## Db
 
 SQL over JDBC. The driver is not bundled — it is whatever the project declares:

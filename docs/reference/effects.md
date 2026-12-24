@@ -70,7 +70,7 @@ onion.Cli#parse=console,exec
 
 The table ships with the whole effectful surface of the standard library classified —
 `Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`,
-`DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Future`,
+`DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`,
 `Concurrent`, `Log`, `ToolCli`, and `getOrPut` among the built-in extension methods
 (`onion.prelude.Extension$Map_K_V`), which is `mutate` — plus the pure remainder of the stdlib (including the nested
 values its entry points hand back, such as `Proc`'s result, `Http`'s response and

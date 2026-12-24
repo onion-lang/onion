@@ -254,6 +254,7 @@ keeps what the language offers in one file.
 - [x] `[["a", 1], ["b", null]]` is a list of lists, not a `List[Object]`.
 - [x] `Yaml` reads and writes nested data: compose files, workflows, Kubernetes manifests.
 - [x] `shape doc = yaml` reads lists and nested records, and a defect names its line.
+- [x] `Retry` tries again with growing waits; `Cache` keeps slow results, loaded once across threads.
 - [x] `Crypt` encrypts with a key; `Hash::hmacSha256` signs; `Rand::token()` makes a secret.
 - [x] `Toml` reads and writes TOML; `shape doc = toml` reads it into records.
 - [x] A file with only imports or comments runs, and does nothing.

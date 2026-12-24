@@ -194,6 +194,8 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Option`, `Result`, `Future` - 関数型
 - `Db` - JDBCアクセス (connect, query, update, トランザクション)
 - `Archive` - Zip/gzipの作成と展開
+- `Retry` - `new Retry(3).run { download(url) }`。待ち時間を延ばしながらやり直します。`onlyIf { e -> }`、`runUntil(() -> call()) { r -> r.isOk() }`
+- `Cache` - `new Cache[Long, User](1000, 60000L)`。`get(key) { load }` は、複数のスレッドからでも1つのキーを1度だけ読み込みます。`find`、`put`、`remove`
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル
 - `Net` - TCPソケット (connect, listen)
 - `Server` - HTTPサーバー (ルーティング、リクエスト/レスポンス、`webSocket(path) { socket -> }`、`req.params(shape)`でクエリをrecordとして読む)

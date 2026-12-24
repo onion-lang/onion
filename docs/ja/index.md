@@ -1,7 +1,5 @@
 # Onion プログラミング言語
 
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
-
 **スクリプトのまま、本物のプログラムに育つ。** Onion は、JVM 上で動き、Java を直接呼べる静的型付き言語です。
 
 - **1つのファイルから始められます。** `onion hello.on` が型を検査して実行します。型付きの `main` は、そのまま `--help` つきのコマンドになります。

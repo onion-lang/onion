@@ -1,7 +1,5 @@
-<!-- en: 1466db9c49 -->
+<!-- en: ad4656d842 -->
 # Язык программирования Onion
-
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **Скрипты, которые вырастают в программы.** Onion — язык со статической типизацией. Он работает на JVM и напрямую вызывает Java.
 

@@ -1,7 +1,5 @@
-<!-- en: 1466db9c49 -->
+<!-- en: ad4656d842 -->
 # Onion 프로그래밍 언어
-
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **스크립트로 시작해 프로그램으로 자랍니다.** Onion은 JVM에서 실행되고 Java를 직접 호출하는 정적 타입 언어입니다.
 

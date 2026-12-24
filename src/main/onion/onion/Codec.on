@@ -10,8 +10,8 @@ import {
 
 /**
  * Text encoding and decoding for Onion programs: Base64, hex, and URL/percent
- * encoding. All methods operate on the UTF-8 bytes of a string and return a
- * string. Call as `Codec::base64Encode("text")`.
+ * encoding. The plain methods take the UTF-8 bytes of a string and return a
+ * string; the `...Bytes` variants take or return a byte array. Call as `Codec::base64Encode("text")`.
  */
 final class Codec {
 public:
@@ -27,8 +27,14 @@ public:
    *
    * @throws IllegalArgumentException on a non-Base64 character, or a bad length or padding
    */
-  static def base64Decode(encoded: String?): String {
-    if encoded == null || encoded.isEmpty() { return "" }
+  static def base64Decode(encoded: String?): String =
+    if encoded == null { "" } else { new String(base64DecodeBytes(encoded), StandardCharsets::UTF_8) }
+
+  /** Encodes bytes, such as a picture's, as a standard Base64 string. */
+  static def base64EncodeBytes(bytes: Byte[]): String = Base64::getEncoder().encodeToString(bytes)
+
+  /** Decodes a standard Base64 string to its bytes, under the rules of `base64Decode`. */
+  static def base64DecodeBytes(encoded: String): Byte[] {
     val sb = new StringBuilder(encoded.length())
     for var i = 0; i < encoded.length(); i++ {
       val c = encoded.charAt(i)
@@ -43,17 +49,39 @@ public:
       sb.append(c)
     }
     try {
-      return new String(Base64::getDecoder().decode(sb.toString()), StandardCharsets::UTF_8)
+      return Base64::getDecoder().decode(sb.toString())
     } catch e: IllegalArgumentException {
       throw new IllegalArgumentException(
         "invalid Base64 length or padding: " + sb.length() + " character(s) after removing whitespace", e)
     }
   }
 
+  /** Encodes the UTF-8 bytes of `text` as URL-safe Base64 without padding, as in a JWT. */
+  static def base64UrlEncode(text: String): String = base64UrlEncodeBytes(text.getBytes(StandardCharsets::UTF_8))
+
+  /** Decodes URL-safe Base64, padded or not, back to text (UTF-8). */
+  static def base64UrlDecode(encoded: String): String =
+    new String(base64UrlDecodeBytes(encoded), StandardCharsets::UTF_8)
+
+  /** Encodes bytes as URL-safe Base64 without padding. */
+  static def base64UrlEncodeBytes(bytes: Byte[]): String =
+    Base64::getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+  /**
+   * Decodes URL-safe Base64, padded or not, to its bytes.
+   *
+   * @throws IllegalArgumentException on another character, `+` and `/` included, or a bad length
+   */
+  static def base64UrlDecodeBytes(encoded: String): Byte[] = Base64::getUrlDecoder().decode(encoded)
+
   /** Encodes the UTF-8 bytes of `text` as a lowercase hex string. */
   static def hexEncode(text: String?): String {
     if text == null { return "" }
-    val bytes = text.getBytes(StandardCharsets::UTF_8)
+    return hexEncodeBytes(text.getBytes(StandardCharsets::UTF_8))
+  }
+
+  /** Encodes bytes as a lowercase hex string. */
+  static def hexEncodeBytes(bytes: Byte[]): String {
     val sb = new StringBuilder(bytes.length * 2)
     foreach b: Byte in bytes {
       sb.append(Character::forDigit((b >> 4) & 0xF, 16))
@@ -67,8 +95,11 @@ public:
    *
    * @throws IllegalArgumentException on odd length or a non-hex character
    */
-  static def hexDecode(hex: String?): String {
-    if hex == null || hex.isEmpty() { return "" }
+  static def hexDecode(hex: String?): String =
+    if hex == null { "" } else { new String(hexDecodeBytes(hex), StandardCharsets::UTF_8) }
+
+  /** Decodes a hex string to its bytes, under the rules of `hexDecode`. */
+  static def hexDecodeBytes(hex: String): Byte[] {
     val len = hex.length()
     if len % 2 != 0 {
       throw new IllegalArgumentException("hex string has odd length: " + len)
@@ -83,7 +114,7 @@ public:
       }
       bytes[i / 2] = ((hi << 4) + lo) as Byte
     }
-    return new String(bytes, StandardCharsets::UTF_8)
+    return bytes
   }
 
   /** URL/percent-encodes `text` (application/x-www-form-urlencoded, UTF-8). */

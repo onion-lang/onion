@@ -200,7 +200,7 @@ Source Files (.on)
 **Standard Library** (`src/main/onion/onion/*.on`, `module onion`):
 - `IO` - Console I/O (println, readLine)
 - `Strings` - String utilities
-- `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid)
+- `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid, `token()` for secrets)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)
 - `Timing` - Time measurement (nanos, millis, measure, time, sleep)
 - `Log` - Log lines on stderr with time and level, set by `ONION_LOG` / `ONION_LOG_FORMAT=json`
@@ -230,7 +230,8 @@ Source Files (.on)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
 - `Config` - Dot-notation config access over parsed JSON
 - `Codec` - Base64/hex/URL encoding and decoding
-- `Hash` - Cryptographic and checksum digests (md5, sha256, ...)
+- `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time
+- `Crypt` - Encryption with a shared key (`newKey`, `encrypt`, `decrypt`: null when the key or the text is wrong)
 - `Outcome`, `Defect` - Reading external data: a value, or every reason it could not be read
 - `Pair` - Two values with their own types, `record Pair[A, B](first: A, second: B)`; what `xs.zip(ys)` gives
 - `Origin` - Where a value came from, in the text it was read out of

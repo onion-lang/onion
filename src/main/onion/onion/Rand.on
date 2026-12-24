@@ -124,4 +124,15 @@ public:
 
   /** Generates a random UUID string. */
   static def uuid(): String = java.util.UUID::randomUUID().toString()
+
+  /** A secret nobody can guess, for a reset link or an API key: 256 random bits in 43 URL-safe characters. */
+  static def token(): String = token(32)
+
+  /** A secret of `bytes` random bytes, at least 16, as URL-safe Base64. */
+  static def token(bytes: Int): String {
+    if bytes < 16 { throw new IllegalArgumentException("Rand::token: a secret needs at least 16 bytes, not " + bytes) }
+    val secret = new Byte[bytes]
+    new java.security.SecureRandom().nextBytes(secret)
+    return Codec::base64UrlEncodeBytes(secret)
+  }
 }

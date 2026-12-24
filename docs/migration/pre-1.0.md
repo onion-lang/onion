@@ -1472,3 +1472,11 @@ def run(): String {
 
 - **What you see:** nothing at compile time, unless the types differ. Only a local function with the name of an outer one is affected.
 - **Fix:** to call the outer function, give the local one another name.
+
+## A name after `case null =>` is not null
+
+After `case null =>`, the `k` of `case k =>` is a `T`, no longer a `T?`.
+
+- **Applies to** a `match` on a `T?` whose `case null =>` has no `if` and comes first.
+- **What you see:** E0000 or E0005 where `val l = [k]`, now a `List[Int]`, goes to a `List[Int?]`. Comparing an `Int` `k` with `null` is E0001.
+- **Fix:** write the type, `val l: List[Int?] = [k]`, and drop the comparison.

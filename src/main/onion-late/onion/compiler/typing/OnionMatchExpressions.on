@@ -438,8 +438,11 @@ final class OnionMatchExpressions {
     return if nullable { sel.both(new TypedAST.InstanceOf(host.asReference(subject), present), within) } else { within }
   }
 
-  /** The patterns of one case, joined with `||`: the condition, what it binds, and its guard. */
-  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): Patterns {
+  /**
+   * The patterns of one case, joined with `||`: the condition, what it binds, and its guard.
+   * After an unguarded `case null` (`nullTaken`) a plain name is not null.
+   */
+  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, nullTaken: Boolean, bind: ClosureLocalBinding, context: LocalContext): Patterns {
     var binding = noBinding()
     var hasWildcard = false
     var guard: AST.Expression? = null
@@ -488,7 +491,7 @@ final class OnionMatchExpressions {
       } else if p is AST.BindingPattern {
         val bp = p as AST.BindingPattern
         hasWildcard = true
-        binding = single(bp.name(), conditionType)
+        binding = single(bp.name(), if nullTaken && isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType })
         conditions.add(new TypedAST.BoolValue(bp.location(), true))
       } else if p is AST.RegexPattern {
         val cond = regexPattern(p as AST.RegexPattern, conditionType, bind, context)
@@ -511,7 +514,7 @@ final class OnionMatchExpressions {
         val gp = p as AST.GuardedPattern
         val innerPatterns: List[AST.Pattern] = new ArrayList[AST.Pattern]()
         innerPatterns.add(gp.pattern())
-        val inner = processPatterns(innerPatterns, conditionType, bind, context)
+        val inner = processPatterns(innerPatterns, conditionType, nullTaken, bind, context)
         if inner.cond() == null { return failed() }
         binding = inner.binding()
         matched.addAll(inner.matched())
@@ -707,9 +710,13 @@ final class OnionMatchExpressions {
   /** Whether an unguarded case is `null`. */
   static def takesNull(cases: List[List[AST.Pattern]], data: List[CaseData]): Boolean {
     for var i: Int = 0; i < cases.size(); i++ {
-      if data[i].guard() != null { continue }
-      foreach p in cases[i] { if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.NullLiteral { return true } }
+      if data[i].guard() == null && hasNull(cases[i]) { return true }
     }
+    return false
+  }
+
+  static def hasNull(patterns: List[AST.Pattern]): Boolean {
+    foreach p in patterns { if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.NullLiteral { return true } }
     return false
   }
 
@@ -970,13 +977,15 @@ public:
 
     // After an unguarded catch-all (`_`, a bare name, a type covering the scrutinee), every case is dead (W0003, #3942).
     var catchAllSeen = false
+    var nullTaken = false
     for var i: Int = 0; i < cases.size(); i++ {
       val thenBlock = caseNodes[i]
       if catchAllSeen { host.warnUnreachable(if cases[i].isEmpty() { thenBlock.location() } else { cases[i][0].location() }) }
       val wildcardBefore = wildcard[0]
-      val p = processPatterns(cases[i], conditionType, bind, context)
+      val p = processPatterns(cases[i], conditionType, nullTaken, bind, context)
       if p.hasWildcard() && p.guard() == null { wildcard[0] = true }
       if p.cond() == null { return Absent::noTerm() }
+      if p.guard() == null && hasNull(cases[i]) { nullTaken = true }
       var combined = p.cond() as TypedAST.Term
       val binding = p.binding()
       if binding.kind() == MULTI {

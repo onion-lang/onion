@@ -541,8 +541,10 @@ final class OnionClosures {
                       template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
     val result = inferSettledReturnType(node, context, argTypes, template, expressionBody)
     // A lambda for `T -> U?` whose value is never null is still one: `{ k -> m[k] }` is a `K -> V?`.
-    if result == null || template == null || !isNullable(template) || !host.mentionsOpenVariable(template as TypedAST.Type) { return result }
+    if result == null || template == null || !isNullable(template) { return result }
     val r = result as TypedAST.Type
+    // So is one for `T -> T?` inside a method of `T`, whose variable is settled: `{ best, x -> x }`.
+    if !host.mentionsOpenVariable(template as TypedAST.Type) && !Objects::equals(innerOf(template as TypedAST.Type), r) { return result }
     if host.isVoid(r) || r.isNullType() || r.isBottomType() || isNullable(r) { return result }
     return TypedAST.NullableType::of(boxed(r))
   }

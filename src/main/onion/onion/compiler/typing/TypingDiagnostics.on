@@ -16,7 +16,7 @@ import {
  *  typing separately so a rejected candidate cannot look successful (#316). */
 final class TypingDiagnostics(val session: TypingSession) {
   var suppressed: Long = 0L
-  /** How often a name was read whose own declaration failed: an error tells of it already. */
+  /** How often something failed that an error tells of already: a name whose own declaration failed, a repeated error. */
   var accounted: Int = 0
   def enabled(): Boolean = session.currentContext().reportingSuppressed() == 0
   def file(): String = session.currentContext().unit.sourceFile()
@@ -39,8 +39,11 @@ public:
 
   def report(error: SemanticError, location: Location, items: Object[], note: String? = null): void {
     if !enabled() { suppressed++; return }
+    val before = problemCount()
     reporter().setSourceFile(file())
     reporter().report(error, location, items, note)
+    // A lambda typed again repeats its error, which is kept once: it accounts for this failure too.
+    if problemCount() == before { accounted++ }
   }
 
   /** A later pass may report a problem against a different source file (#2781). */

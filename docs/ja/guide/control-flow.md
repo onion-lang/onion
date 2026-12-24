@@ -80,7 +80,7 @@ def level(load: Double): String = load match {
 def label(n: Int?): String = n match {
   case null => "none"
   case 0 => "zero"
-  case k: Int => "#{k + 1}"
+  case k => "#{k + 1}"      // ここでの k は Int? ではなく Int
 }
 
 def show(p: Pair[Int, String]?): String = p match {

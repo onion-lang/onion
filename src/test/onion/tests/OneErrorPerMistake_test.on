@@ -1,0 +1,32 @@
+import { regression.CompilerSuite }
+
+/** One mistake is one error, and a missing type names the import that brings it in. */
+class OneErrorPerMistakeSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "test.on", 10)
+  def messagesOf(source: String): String = messages(source, "test.on", 10, "\n")
+
+public:
+  def this {
+    test("a mistake in a nested lambda does not blame the outer call") {
+      assertEquals(codes("val m = [[1], [2]]\nprintln(m.map { row -> row.map { n -> n.nope() } })"), ["E0005"])
+      assertEquals(codes("val m = [[1], [2]]\nprintln(m.map { row -> row.map { n -> n.nope() }.join(\"\") }.join(\"\"))"), ["E0005"])
+    }
+
+    test("two mistakes are two errors") {
+      assertEquals(codes("val m = [[1], [2]]\nprintln(m.map { row -> row.map { n -> n.nope() } })\nprintln(m.nope())"), ["E0005", "E0005"])
+    }
+
+    test("a T? carries through fold in a method of a bounded T") {
+      assertEquals(codes("def f[T extends Comparable[T]](xs: List[T], d: T?): T? = xs.fold(d) { best, x -> x }\nprintln(f([1, 2], null))"), [] as List[String])
+    }
+
+    test("a missing JDK class names its import") {
+      assertEquals(codes("val a: BigDecimal = null"), ["E0003"])
+      assert(messagesOf("val a: BigDecimal = null").contains("import { java.math.BigDecimal }"))
+      assert(messagesOf("val a: List[LocalDate?] = []").contains("import { java.time.LocalDate }"))
+      assert(!messagesOf("val a: Fooz = null").contains("import {"))
+    }
+  }
+}
+
+new OneErrorPerMistakeSpec().run()

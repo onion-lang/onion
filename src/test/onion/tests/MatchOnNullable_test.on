@@ -39,6 +39,20 @@ public:
 """, "MatchOnNullable.on"))
     }
 
+    test("a name after case null is not null") {
+      assertSuccess("-1 6 | -1 -1 4", runScript("""
+class Test {
+public:
+  static def f(n: Int?): Int = n match { case null => -1; case k => k + 1 }
+  static def g(s: String?): Int = s match { case null => -1; case k if k.length() > 2 => k.length(); case o => -o.length() }
+  static def main(args: String[]): String = f(null) + " " + f(5) + " | " + g(null) + " " + g("a") + " " + g("abcd")
+}
+""", "MatchOnNullable.on"))
+      // A guarded `case null` leaves some nulls, and so does one that comes later.
+      assertEquals(codes("def c(x: String?, b: Boolean): Int = x match { case null if b => 0; case k => k.length() }"), ["E0070"])
+      assertEquals(codes("def c(x: String?): Int = x match { case k if k.length() > 1 => 0; case null => 1; case _ => 2 }"), ["E0070"])
+    }
+
     test("what is left out is an error") {
       assertEquals(codes("def c(x: Color?): Int = x match { case null => 0; case RED => 1 }"), ["E0042"])
       assertEquals(codes("def c(x: S?): Int = x match { case null => 0; case a: S.A => 1 }"), ["E0042"])

@@ -235,7 +235,7 @@ def level(load: Double): String = load match {
 def label(n: Int?): String = n match {
   case null => "none"
   case 0 => "zero"
-  case k: Int => "#{k + 1}"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
 }
 
 def show(p: Pair[Int, String]?): String = p match {

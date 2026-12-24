@@ -108,9 +108,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return base + Systems::lineSeparator() + "  " + suggestion
   }
 
+  /** How many edits a guess may be away: at most three, and never more than half of a short name. */
+  static def reach(name: String): Int = Math::max(1, Math::min(3, name.length() / 2))
+
   /** "did you mean: x" for the candidate nearest to `name`; null when none is close. */
   static def formatSuggestion(name: String, candidates: List[String]): String? {
-    val similar = Similarity::nearest(name, candidates, 3)
+    val similar = Similarity::nearest(name, candidates, reach(name))
     if similar == null { return null }
     return format1(message("suggestion.didYouMean"), similar as String)
   }
@@ -513,6 +516,24 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return parts
   }
 
+  /** The packages of the JDK a program is likeliest to need, for the import a missing type asks for. */
+  static val COMMON_PACKAGES: List[String] = ["java.math", "java.time", "java.time.format", "java.time.temporal", "java.util.concurrent",
+    "java.util.concurrent.atomic", "java.util.concurrent.locks", "java.util.function", "java.util.regex", "java.util.stream",
+    "java.nio.file", "java.nio.charset", "java.net", "java.net.http", "java.text", "java.sql", "java.security"]
+
+  /** The full name of the JDK class called `name` in one of those packages; null when there is none. */
+  static def importFor(name: String): String? {
+    val simple = re"[\[?].*".matcher(name).replaceAll("")
+    if !simple.matches("[A-Z]\\w*") { return null }
+    foreach p in COMMON_PACKAGES {
+      try {
+        val found = Class::forName(p + "." + simple, false, ClassLoader::getPlatformClassLoader())
+        if java.lang.reflect.Modifier::isPublic(found.getModifiers()) { return found.getName() }
+      } catch e: ClassNotFoundException { }
+    }
+    return null
+  }
+
   static def classNotFound(items: Object[]): String {
     val name = str(items[0])
     val found = missingInstance(name)
@@ -535,7 +556,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         null
       }
-    return appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint)
+    val missingImport = if extensionHint == null { importFor(name) } else { null }
+    val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
+    return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
   }
 
   static def overrideTargetNotFound(items: Object[]): String {
@@ -1018,9 +1041,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     java.util.Collections::sort(applicable)
     java.util.Collections::sort(countOnly)
     java.util.Collections::sort(misfits)
-    if Similarity::nearest(name, applicable, 3) != null { return applicable }
-    if Similarity::nearest(name, countOnly, 3) != null { return countOnly }
-    if Similarity::nearest(name, misfits, 3) != null { return misfits }
+    if Similarity::nearest(name, applicable, reach(name)) != null { return applicable }
+    if Similarity::nearest(name, countOnly, reach(name)) != null { return countOnly }
+    if Similarity::nearest(name, misfits, reach(name)) != null { return misfits }
     return new ArrayList[String]()
   }
 

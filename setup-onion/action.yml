@@ -48,6 +48,15 @@ runs:
         ONION_VERSION: ${{ inputs.version }}
       run: '& "$env:GITHUB_ACTION_PATH\install.ps1"'
 
+    - name: Trial
+      if: runner.os != 'Windows'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/trial.sh"
+    - name: Trial on Windows
+      if: runner.os == 'Windows'
+      shell: powershell
+      run: '& "$env:GITHUB_ACTION_PATH\trial.ps1"'
+
     - name: Cache libraries
       if: inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

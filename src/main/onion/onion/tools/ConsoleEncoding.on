@@ -36,8 +36,10 @@ record ConsoleDecision(stdout: Boolean, stderr: Boolean)
  *  - `ONION_CONSOLE_ENCODING=native`: never change anything (the JVM's choice, as before).
  *  - `ONION_CONSOLE_ENCODING=utf-8`: write UTF-8 on every platform, console or not.
  *  - unset or `auto`: on Windows, a stream that is not attached to a console is written in
- *    UTF-8; a console keeps its code page. Other platforms are left alone (their native
- *    encoding is UTF-8 in practice, and a deliberately non-UTF-8 locale is respected).
+ *    UTF-8; a console keeps its code page. On other platforms, a stream the JVM would write
+ *    in ASCII is written in UTF-8: that is what it picks where no locale is set (a container,
+ *    cron, a service), and every other character became `?`. Any other encoding was chosen
+ *    by someone and is left alone.
  *
  * Whether a stream is a console is read from what the JVM itself decided at startup, so the
  * heuristic agrees with how the JVM encodes the stream:
@@ -96,7 +98,9 @@ public:
   static def decide(mode: ConsoleEncodingMode, osName: String, property: (String) -> String?, consoleIsTerminal: () -> Boolean): ConsoleDecision {
     if mode == ConsoleEncodingMode::NATIVE { return new ConsoleDecision(false, false) }
     if mode == ConsoleEncodingMode::UTF8 { return new ConsoleDecision(true, true) }
-    if !osName.startsWith("Windows") { return new ConsoleDecision(false, false) }
+    if !osName.startsWith("Windows") {
+      return new ConsoleDecision(isAscii(effectiveEncoding("stdout", property)), isAscii(effectiveEncoding("stderr", property)))
+    }
     return new ConsoleDecision(reencode("stdout", property, consoleIsTerminal), reencode("stderr", property, consoleIsTerminal))
   }
 
@@ -206,10 +210,14 @@ private:
     return found
   }
 
-  static def isUtf8(encoding: String?): Boolean {
+  static def isUtf8(encoding: String?): Boolean = names(encoding, StandardCharsets::UTF_8)
+
+  static def isAscii(encoding: String?): Boolean = names(encoding, StandardCharsets::US_ASCII)
+
+  static def names(encoding: String?, charset: Charset): Boolean {
     if encoding == null { return false }
     try {
-      return Charset::forName(encoding) == StandardCharsets::UTF_8
+      return Charset::forName(encoding) == charset
     } catch e: Exception {
       return false
     }

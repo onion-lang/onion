@@ -116,6 +116,12 @@ steps:
       Assert::equals("a:\n  - x: 1\n    y:\n      - 2\n  - - 3\n    - 4\nb: {}\n",
         Yaml::stringify(["a": [["x": 1L, "y": [2L]], [3L, 4L]], "b": [:]]))
     }
+
+    test("an integer beyond Long keeps its value") {
+      val text = "id: 123456789012345678901234567890\nn: 7\n"
+      Assert::equals(text, Yaml::stringify(Yaml::parse(text)))
+      Assert::equals(["n": 7L], Yaml::parse("n: 007"))
+    }
   }
 }
 

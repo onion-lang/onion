@@ -1379,7 +1379,7 @@ val tags = Json::asArray(Json::get(obj, "tags"))   // List。"tags" が配列で
 ## Yaml モジュール
 
 設定ファイルで使われる YAML 1.2 を読み書きします（`onion.Yaml`）。値は `Json` と同じです。
-マッピングは `LinkedHashMap`、シーケンスは `ArrayList` になり、スカラー（単独の値）は同じ Java の型になります。
+マッピングは `LinkedHashMap`、シーケンスは `ArrayList` になり、スカラー（単独の値）は同じ Java の型になります。`Long` に収まらない整数は `BigInteger` になります。
 
 | 読めるもの | 例 |
 |---|---|
@@ -1456,7 +1456,7 @@ println(Yaml::stringify(service))
 
 ### `derive!(Yaml)` の利用
 
-`derive!(Yaml)` は、スカラーの成分だけのレコードに `toYaml` と `fromYaml` を加えます。`fromYaml` は、合わないテキストに `null` を返します。[レコード — derive!](specification.md#derive-record-serde) も参照してください。
+`derive!(Yaml)` は、平らなレコードに `toYaml` と `fromYaml` を加えます。`fromYaml` は、合わないテキストに `null` を返します。[レコード — derive!](specification.md#derive-record-serde) も参照してください。
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -1607,7 +1607,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
 ```
 
-- レコードの項目はスカラーだけです。省略できるのは `T?` と既定値のある項目だけで、空の環境変数は設定されていないものとして扱います。
+- 項目に使えるのは、スカラー、日付、enum、`BigDecimal` などです。リストやレコードは使えません。省略できるのは `T?` と既定値のある項目だけで、空の環境変数は設定されていないものとして扱います。
 - 足りないものと型の合わないものを、`IllegalStateException` がすべて挙げます。
 - `Config::env(shape, variables)` は、代わりにマップを読みます。テストで使います。
 

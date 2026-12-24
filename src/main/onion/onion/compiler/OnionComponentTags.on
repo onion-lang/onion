@@ -125,19 +125,6 @@ final class OnionComponentTags extends ComponentTags {
     }
   }
 
-  /** A class whose values a document holds without a shape being declared: the ones `onion.ValueShape` reads. */
-  static def isValueClass(tp: TypedAST.Type): Boolean {
-    if !(tp is TypedAST.ClassType) { return false }
-    if java.lang.reflect.Modifier::isInterface((tp as TypedAST.ClassType).modifier()) { return false }
-    if onion.compiler.Modifier::isEnum((tp as TypedAST.ClassType).modifier()) { return true }
-    (tp as TypedAST.Type).name() match {
-      case "java.time.LocalDate" | "java.time.LocalTime" | "java.time.LocalDateTime" | "java.time.OffsetDateTime" |
-           "java.time.Instant" | "java.time.Duration" | "java.math.BigDecimal" | "java.math.BigInteger" |
-           "java.util.UUID" | "java.net.URI" => return true
-      case _ => return false
-    }
-  }
-
   def elementTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     val scalar = scalarOfType(tp)
     if scalar != null { return scalar }
@@ -167,6 +154,19 @@ final class OnionComponentTags extends ComponentTags {
 
 public:
   def this { }
+
+  /** A class whose values a document holds without a shape being declared: the ones `onion.ValueShape` reads. */
+  static def isValueClass(tp: TypedAST.Type): Boolean {
+    if !(tp is TypedAST.ClassType) { return false }
+    if java.lang.reflect.Modifier::isInterface((tp as TypedAST.ClassType).modifier()) { return false }
+    if onion.compiler.Modifier::isEnum((tp as TypedAST.ClassType).modifier()) { return true }
+    (tp as TypedAST.Type).name() match {
+      case "java.time.LocalDate" | "java.time.LocalTime" | "java.time.LocalDateTime" | "java.time.OffsetDateTime" |
+           "java.time.Instant" | "java.time.Duration" | "java.math.BigDecimal" | "java.math.BigInteger" |
+           "java.util.UUID" | "java.net.URI" => return true
+      case _ => return false
+    }
+  }
 
   override def scalarOfAst(typeRef: AST.TypeNode?): String? =
     if typeRef == null { null } else { scalarOfDesc(typeRef.desc()) }

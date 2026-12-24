@@ -331,8 +331,9 @@ Two static methods are synthesized:
 - `Access::parseAll(text: String): List[Access]` — splits `text` into lines,
   parses each, drops the `null`s, and returns the matches.
 
-Supported component types are `String` (identity) and the wrapper-parsable
-primitives `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`.
+Supported component types are the scalars `String`, `Int`, `Long`, `Double`, `Float`,
+`Boolean`, `Short`, `Byte`, an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID`, `URI`,
+and `T?` of any of these.
 The capture-group count must equal the component count and the regex must be
 valid — both are checked at compile time (group/count mismatch is **E0060**,
 a malformed regex is **E0059**), and an unsupported component type is
@@ -375,8 +376,8 @@ or `case` enum that declares such a shape of its own (read through its first jso
 `List[T]` and `Map[String, T]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
 key takes the component's default if it has one, also in `config`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
-documents a `json` shape reads as a JSON Schema. Other formats and regex shapes keep to the
-scalars (**E0061**, naming the clause).
+documents a `json` shape reads as a JSON Schema. A `config` or regex shape has no lists, maps or nested
+records (**E0061**, naming the clause).
 
 A record may carry **several** shapes, of any formats. For a regex shape, the component types, the
 group count (**E0060**) and the regex (**E0059**) are checked as for `from`.
@@ -432,8 +433,10 @@ is skipped. Malformed text, or a top level that is not a list, gives an empty li
   read it back. `toJson` writes `null` there, and `fromJson` of the result returns `null`.
 - For finite values, a round trip gives the same value: `fromJson(toJson(v)) == v`.
 
-Supported component types are the eight scalar primitives: `String`, `Int`,
-`Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. A component of any
+Supported component types are the scalars `String`, `Int`, `Long`, `Double`, `Float`,
+`Boolean`, `Short`, `Byte`, an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID`, `URI`,
+and `T?` of any of these. A date or an enum is written as a string, a
+`BigDecimal` as a number with every digit. A component of any
 other type is **E0062**. `derive!` may coexist with `from re"..."` on the
 same record; the two features are independent.
 

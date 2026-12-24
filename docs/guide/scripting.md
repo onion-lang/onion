@@ -144,7 +144,8 @@ Every format shares one `toMap` / `fromMap` core, so adding a format is just an
 stdlib type with `parse` / `stringify` over the shared `Map` — the macro is
 unchanged. `derive!(...)` and a `from re"..."` clause can coexist on one record.
 Supported component types are the scalars String / Int / Long / Double / Float /
-Boolean / Short / Byte, and `T?` of one; anything else is a compile error (E0062). An
+Boolean / Short / Byte, an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID`, `URI`,
+and `T?` of one; a list or a nested record is a compile error (E0062). An
 unknown marker is E0063.
 
 ## Checks the Build Runs

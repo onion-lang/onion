@@ -44,14 +44,16 @@ import {
 final class ConfigShape[T] conforms Shape[T] {
   val names: List[String]
   val tags: List[String]
+  val nested: List[Object]?
   val build: List[Object] -> T
   val explode: T -> List[Object]
 
 public:
-  def this(names: List[String], tags: List[String], build: List[Object] -> T,
+  def this(names: List[String], tags: List[String], nested: List[Object]?, build: List[Object] -> T,
            explode: (T -> List[Object])?) {
     this.names = names
     this.tags = tags
+    this.nested = nested
     this.build = build
     this.explode = explode as T -> List[Object]
   }
@@ -104,7 +106,7 @@ public:
       val read = if at == null {
         readAbsent(name, tags[c], keyToLine, source, origin)
       } else {
-        readSlot(name, baseTag(tags[c]), lines[at].valueRaw!!, Origin::atLine(source, at + 1))
+        readSlot(c, name, baseTag(tags[c]), lines[at].valueRaw!!, Origin::atLine(source, at + 1))
       }
       if read.isOk() { values.add(read.get()) } else { defects.addAll(read.defects()) }
     }
@@ -269,10 +271,10 @@ private:
   }
 
   /** A component read out of its value slot. */
-  static def readSlot(name: String, baseTag: String, valueRaw: String, at: Origin): Outcome[Object] {
+  def readSlot(index: Int, name: String, baseTag: String, valueRaw: String, at: Origin): Outcome[Object] {
     val spelled = valueForRead(baseTag, withoutComment(valueRaw), at, name)
     if spelled.isBad() { return Outcome::bad(spelled.defects()) }
-    return Scalars::read(baseTag, spelled.get(), at, name)
+    return ValueShape::readText(baseTag, nested, index, spelled.get(), at, name)
   }
 
   /**
@@ -418,7 +420,7 @@ private:
 
   static def render(v: Object, tag: String): String {
     if v is String && baseTag(tag) == "String" && needsQuoting(v) { return "\"" + escapeQuoted(v) + "\"" }
-    return String::valueOf(v)
+    return if baseTag(tag) == "Nested" { Shapes::writeText(v) } else { String::valueOf(v) }
   }
 
   /**

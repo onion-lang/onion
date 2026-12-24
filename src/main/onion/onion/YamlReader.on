@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.math.BigInteger
   java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
@@ -24,6 +25,9 @@ internal final class YamlReader {
 
   /** Deeper than any document a person writes, and well within the stack. */
   static val DEEPEST: Int = 200
+
+  /** Reading digits takes time that grows with the square of their number. */
+  static val MAX_DIGITS: Int = 1000
 
   val lines: List[String]
   val endsInNewline: Boolean
@@ -795,11 +799,11 @@ private:
     if raw == "true" { return JBoolean::TRUE }
     if raw == "false" { return JBoolean::FALSE }
     if Yaml::isIntegerText(raw) {
-      try {
-        return JLong::valueOf(raw)
-      } catch e: NumberFormatException {
-        throw failure("Invalid integer: " + raw, line)
-      }
+      if raw.length() < 19 { return JLong::valueOf(raw) }
+      if raw.length() > MAX_DIGITS { throw failure("Number too long (limit " + MAX_DIGITS + " digits)", line) }
+      // An integer beyond Long keeps its value, as in JSON.
+      val big = new BigInteger(raw)
+      return if big.bitLength() <= 63 { JLong::valueOf(big.longValue()) } else { big }
     }
     if Yaml::isFloatText(raw) { return JDouble::valueOf(raw) }
     return raw

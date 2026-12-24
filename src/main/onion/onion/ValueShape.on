@@ -35,6 +35,22 @@ internal final class ValueShape conforms Shape[Object] {
     return new ValueShape(kind)
   }
 
+  /**
+   * One component of a regex or config shape, out of its text: a scalar by its tag, or a value
+   * of the class whose shape `nested[index]` supplies.
+   */
+  internal static def readText(tag: String, nested: List[Object]?, index: Int, text: String,
+                               origin: Origin, path: String): Outcome[Object] {
+    if tag != "Nested" { return Scalars::read(tag, text, origin, path) }
+    return ((nested!!.get(index) as Function0[Object]).call() as ValueShape).readValue(text, origin, path)
+  }
+
+  /** What a document holds for `value`, whose class is one of these. */
+  internal static def documentForm(value: Object): Object {
+    if value is java.lang.Enum { return (value as java.lang.Enum).name() }
+    return new ValueShape(value.getClass()).writeValue(value)
+  }
+
   /** What `onion$$jsonShape()`, the method a declared shape adds, returns; null without one. */
   static def declaredShape(kind: Class[?]): Object? {
     val none: Class[?][] = new Class[?][0]

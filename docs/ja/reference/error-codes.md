@@ -661,8 +661,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner はサポ�
 
 | 句 | 読める成分の型 |
 |---|---|
-| `from re"..."`、`shape name = re"..."`、`shape name = config` | `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte` と、これらの `T?` |
-| `shape name = json`、`yaml`、`toml` | 上と同じ型。enum。`java.time` の値。`BigDecimal`、`BigInteger`、`UUID`、`URI`。自身もこうした shape を持つレコード。これらの `List[T]` と `Map[String, T]`。これらすべての `T?` |
+| `from re"..."`、`shape name = re"..."`、`shape name = config` | `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。enum。`java.time` の値。`BigDecimal`、`BigInteger`、`UUID`、`URI`。これらすべての `T?` |
+| `shape name = json`、`yaml`、`toml` | 上と同じ型。自身もこうした shape を持つレコード。これらの `List[T]` と `Map[String, T]`。これらすべての `T?` |
 
 `T?` の成分は、値がなければ `null` になります。次のものはどの句でも E0061 です。キーが文字列でない `Map`、配列、
 `List[List[S]]`、`List[S?]`、shape を持たないレコード。
@@ -679,8 +679,9 @@ record R(a: String, b: Inner) { shape doc = json }     // E0061: shape doc = jso
 
 ### `E0062` — `derive!` がサポートしないレコード成分型
 
-`derive!(Json)` と `derive!(Yaml)` が読み書きするのはスカラーの成分だけです。`String`、`Int`、`Long`、
-`Double`、`Float`、`Boolean`、`Short`、`Byte` と、これらの `T?` です。
+`derive!(Json)` と `derive!(Yaml)` が読み書きするのは、値が1つの成分です。`String`、`Int`、`Long`、
+`Double`、`Float`、`Boolean`、`Short`、`Byte`、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`、
+そしてこれらすべての `T?` です。
 
 ```onion
 record Inner(z: Int)
@@ -696,7 +697,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() は nul
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname が数値で存在している
 ```
 
-対処: スカラー型を使ってください。リストや入れ子のレコードには、`derive!` の代わりに `shape doc = json` を使います。
+対処: 上に挙げた型を使ってください。リストや入れ子のレコードには、`derive!` の代わりに `shape doc = json` を使います。
 
 ### `E0063` — 未知の `derive!` マーカー
 

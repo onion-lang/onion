@@ -320,8 +320,9 @@ record Access(time: String, method: String, path: String, status: Int)
 - `Access::parseAll(text: String): List[Access]` — `text` を行に分割し、
   各行をパースして `null` を落とし、マッチしたものを返します。
 
-サポートされるコンポーネント型は `String`（恒等）と、ラッパーでパース可能な
-プリミティブ `Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte` です。
+サポートされるコンポーネント型は、スカラーの `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、
+`Short`、`Byte` と、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`、
+そしてこれらすべての `T?` です。
 キャプチャグループ数はコンポーネント数と等しく、正規表現は有効である必要があります —
 両方ともコンパイル時にチェックされます（グループ/数の不一致は **E0060**、
 不正な正規表現は **E0059**）。サポートされていないコンポーネント型は **E0061** です。
@@ -359,7 +360,7 @@ record Person(name: String, age: Int) {
 これらすべての `T?`（キーが欠けても `null` でもよい）です。成分に既定値があれば、キーが欠けたときに
 使います（`config` も同じです）。構造の内側の欠陥はパスを持ち
 （`actions[2].owner`）、`jsonSchema()` は `json` の shape が読む文書を JSON Schema として
-記述します。ほかのフォーマットと正規表現の shape はスカラーのままです（句を名指しする **E0061**）。
+記述します。`config` と正規表現の shape は、リスト、マップ、入れ子のレコードを読めません（句を名指しする **E0061**）。
 
 1つのレコードが**複数の** shape を持てます。形式は混ぜても構いません。正規表現の shape では、
 成分の型、グループ数（**E0060**）、正規表現（**E0059**）を `from` と同じように検査します。
@@ -413,8 +414,10 @@ record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json, Yaml)
   読み戻せないためです。`toJson` はその成分を `null` と書き、それを `fromJson` で読むと `null` が返ります。
 - 有限の値なら、往復しても同じ値になります: `fromJson(toJson(v)) == v`。
 
-サポートされるコンポーネント型は8つのスカラー primitive です: `String`、`Int`、
-`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。それ以外の型の成分は **E0062** です。
+サポートされるコンポーネント型は、スカラーの `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、
+`Short`、`Byte` と、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`、
+そしてこれらすべての `T?` です。日付と enum は文字列、
+`BigDecimal` は全桁を保った数値として書き出します。それ以外の型の成分は **E0062** です。
 `derive!` は `from re"..."` と同じ record で共存できます。2つの機能は独立しています。
 
 #### 契約の述語 — コンパイル時仕様チェック

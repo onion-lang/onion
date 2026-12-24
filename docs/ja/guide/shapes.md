@@ -21,13 +21,13 @@
 
 | | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 成分 | スカラーと、スカラーの `T?` | スカラー、日付、enum、`T?`、`List`、`Map`、入れ子のレコード |
+| 成分 | スカラー、日付、enum、`T?` | スカラー、日付、enum、`T?`、`List`、`Map`、入れ子のレコード |
 | 失敗 | `null` | すべての欠陥とそのパスを持つ `Outcome` |
 | 形式 | JSON と YAML | JSON。`= yaml` と `= toml` も使えます |
 | 呼び出し | `u.toJson()`、`User::fromJson(s)` | `Doc::doc().print(d)`、`Doc::doc().parse(s)` |
 | 付随機能 | `toMap` / `fromMap` | `jsonSchema()`、法則（law） |
 
-- **`derive!(Json, Yaml)`:** スカラーだけの平らなレコードで、1 行で呼びたいとき、または YAML が必要なときです。
+- **`derive!(Json, Yaml)`:** 平らなレコードで、1 行で呼びたいとき、または YAML が必要なときです。
 - **`shape doc = json`:** リストや入れ子のレコードがあるとき、入力が失敗した理由を示したいとき、JSON Schema が必要なときです。
 
 ## 何を解決するのか
@@ -271,11 +271,24 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### フォーマットごとの違い
 
-ここまで読めるのは `json` と `yaml` と `toml` だけです。正規表現・`config` の shape はスカラーに
-留まり、レコードの shape はすべて同じ成分を読むので、それらを混在させたレコードも
+リスト、マップ、入れ子のレコードを読めるのは `json` と `yaml` と `toml` だけです。正規表現・`config` の shape は、
+成分ごとに1つの値を読みます。スカラー、日付、enum、`BigDecimal`、`UUID` などです。
+
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: その Level はない
+```
+
+レコードの shape はすべて同じ成分を読むので、それらを混在させたレコードも
 同様です —— E0061 は成分を読めない句を名指しします。
 
-正規表現・`config` の shape も、ほかと同様にスカラーの `T?` を受け付けます
+正規表現・`config` の shape も、ほかと同様に `T?` を受け付けます
 —— キーが欠けている、またはマッチに参加しなかったキャプチャグループは、非 null の成分が
 欠けたときの代替値（`String` なら `""`）ではなく `null` になります。`derive!(Json, Yaml)`
 も `T?` を受け付けます —— キーが欠けている、または JSON/YAML の `null` は `null` として

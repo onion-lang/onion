@@ -1908,7 +1908,7 @@ val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wa
 
 Reads and writes YAML 1.2 as configuration files use it (`onion.Yaml`). The values are those of
 `Json`: a mapping is a `LinkedHashMap`, a sequence an `ArrayList`, and scalars map to the same Java
-types.
+types. An integer beyond `Long` is a `BigInteger`.
 
 | It reads | Example |
 |---|---|
@@ -1987,7 +1987,7 @@ scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
 
 ### Usage with `derive!(Yaml)`
 
-`derive!(Yaml)` gives a record of scalar components `toYaml` and `fromYaml`, which is `null` for a text that does not fit.
+`derive!(Yaml)` gives a flat record `toYaml` and `fromYaml`, which is `null` for a text that does not fit.
 See [Records — derive!](specification.md#derive-record-serde-derivation).
 
 ```onion
@@ -2140,7 +2140,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
+- A field is a scalar, a date, an enum or a `BigDecimal`, not a list or a record. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
 - An `IllegalStateException` names every variable that is missing or does not fit.
 - `Config::env(shape, variables)` reads a map instead, for a test.
 

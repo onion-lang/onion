@@ -39,6 +39,18 @@ public:
   static def tagOfType(tp: TypedAST.Type, records: JsonRecords): String? =
     ComponentTags::inOnion.jsonTagOfType(tp, records)
   static def isPlainScalar(tag: String): Boolean = ScalarConversions::byTag(tag) != null
+  /** A type that a regex group, a config entry or a derived parser reads from one text: a scalar or a value class, or `T?` of one. */
+  static def isValue(tp: TypedAST.Type): Boolean {
+    val plain = if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+    return ScalarConversions::isDerivable(plain) || OnionComponentTags::isValueClass(plain)
+  }
+  /** The class to read such a component as when it is no scalar, as written; null for a scalar, a list or a map. */
+  static def valueClassOfAst(typeRef: AST.TypeNode): AST.TypeDescriptor? {
+    val tag = tagOfAst(typeRef)
+    return if tag == "Nested" || tag == "Nested?" { nestedRecordOfAst(typeRef) } else { null }
+  }
+  static def valueDescription(): String =
+    MessageBundle::apply("error.semantic.valueComponentTypes", ScalarConversions::supportedNames())
   static def supportedDescription(): String =
     MessageBundle::apply("error.semantic.jsonShapeComponentTypes", ScalarConversions::supportedNames())
 }

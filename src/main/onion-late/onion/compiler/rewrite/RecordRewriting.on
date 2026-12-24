@@ -196,7 +196,7 @@ protected:
     // read (E0061).
     val tags = new ArrayList[String]()
     foreach a in components {
-      val tag: String? = if JsonShapeComponents::readsStructure(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { scalarShapeTag(a.typeRef()) }
+      val tag: String? = if JsonShapeComponents::readsStructure(format) { JsonShapeComponents::tagOfAst(a.typeRef()) } else { valueShapeTag(a.typeRef()) }
       if tag == null { return null }
       tags.add(tag)
     }
@@ -226,23 +226,23 @@ protected:
     // list, whose entries are thunks so that a record may contain itself. Each entry is
     // cast to Object so the literal is a List[Object], which is what the runtime parameter
     // takes (type arguments are invariant).
-    if structured {
-      val objectType = typeOf(loc, "java.lang.Object")
-      val nested = new ArrayList[AST.Expression]()
-      foreach a in components {
-        val desc: AST.TypeDescriptor? = JsonShapeComponents::nestedRecordOfAst(a.typeRef())
-        if desc != null {
-          nested.add(syntheticCast(loc, nestedShapeThunk(loc, desc), objectType))
-        } else {
-          nested.add(syntheticCast(loc, new AST.NullLiteral(loc), objectType))
-        }
-      }
-      callArgs.add(new AST.ListLiteral(loc, nested))
-    }
+    if structured { callArgs.add(nestedShapes(loc, components)) }
     callArgs.add(defaultingBuildLambda(loc, declaration, recordType, tags))
     callArgs.add(explodeLambda)
     val built = staticCall(loc, typeOf(loc, "onion.Shapes"), factory, callArgs)
     return publicStatic(loc, clause.name(), noArgs(), shapeTypeOf(loc, declaration), block1(loc, new AST.ReturnExpression(loc, built)))
+  }
+
+  /** For each component a thunk of the shape that reads it, or null for a scalar. */
+  static def nestedShapes(loc: Location, components: List[AST.Argument]): AST.Expression {
+    val objectType = typeOf(loc, "java.lang.Object")
+    val nested = new ArrayList[AST.Expression]()
+    foreach a in components {
+      val desc: AST.TypeDescriptor? = JsonShapeComponents::nestedRecordOfAst(a.typeRef())
+      val shape = if desc != null { nestedShapeThunk(loc, desc) } else { new AST.NullLiteral(loc) as AST.Expression }
+      nested.add(syntheticCast(loc, shape, objectType))
+    }
+    return new AST.ListLiteral(loc, nested)
   }
 
   static def enumShapeFailure(loc: Location, key: String, values: List[Object]): CompilationException =
@@ -395,6 +395,10 @@ protected:
     return scalarKindOf(typeRef)
   }
 
+  /** The same, with "Nested" for a component that is no scalar: a date, an enum. Typing rejects the other types. */
+  static def valueShapeTag(typeRef: AST.TypeNode): String? =
+    scalarShapeTag(typeRef) ?: (if JsonShapeComponents::valueClassOfAst(typeRef) == null { null } else { JsonShapeComponents::tagOfAst(typeRef) })
+
   /** The chain `"" + a + b + ...` (or `a + b + ...` when `leadWithEmpty` is false). */
   static def concatenation(loc: Location, parts: List[AST.Expression], leadWithEmpty: Boolean): AST.Expression {
     var chain: AST.Expression = if leadWithEmpty { str(loc, "") } else { parts.get(0) }
@@ -423,7 +427,9 @@ protected:
       if s != null {
         parts.add(str(loc, s))
       } else {
-        parts.add(call(loc, id(loc, "__v"), components.get(next).name(), NO_EXPRS))
+        val read = call(loc, id(loc, "__v"), components.get(next).name(), NO_EXPRS)
+        val scalar = JsonShapeComponents::valueClassOfAst(components.get(next).typeRef()) == null
+        parts.add(if scalar { read } else { staticCall(loc, typeOf(loc, "onion.Shapes"), "writeText", exprs1(read)) })
         next += 1
       }
     }
@@ -439,7 +445,7 @@ protected:
     val tags = new ArrayList[String]()
     val names = new ArrayList[String]()
     foreach a in declaration.argsList() {
-      val tag = scalarShapeTag(a.typeRef())
+      val tag = valueShapeTag(a.typeRef())
       if tag == null { return null }
       tags.add(tag)
       names.add(a.name())
@@ -448,6 +454,7 @@ protected:
     callArgs.add(str(loc, pattern))
     callArgs.add(shapeStringList(loc, names))
     callArgs.add(shapeStringList(loc, tags))
+    if tags.contains("Nested") || tags.contains("Nested?") { callArgs.add(nestedShapes(loc, declaration.argsList())) }
     callArgs.add(shapeBuildLambda(loc, declaration, recordType, tags))
     // printer: { __v -> "" + lit + __v.c0() + lit + ... }, only when invertible. A
     // non-invertible pattern omits the argument rather than passing a literal `null`,
@@ -552,13 +559,13 @@ protected:
         val declRef = id(loc, declName)
         val kind = scalarKindOf(innerTypeRef)
         // an unsupported inner type is left as it is; typing reports the error
-        val converted = if kind != null { convertCapturedValue(loc, kind, declRef) } else { declRef }
+        val converted = if kind != null { convertCapturedValue(loc, kind, declRef) } else { convertedText(loc, innerTypeRef, declRef) }
         ctorArgs.add(new AST.IfExpression(loc, new AST.NotEqual(loc, declRef, new AST.NullLiteral(loc)),
           block1(loc, converted), block1(loc, new AST.NullLiteral(loc))))
       } else {
         val raw = id(loc, groupNames.get(idx))
         val kind = scalarKindOf(arg.typeRef())
-        ctorArgs.add(if kind != null { convertCapturedValue(loc, kind, raw) } else { raw })
+        ctorArgs.add(if kind != null { convertCapturedValue(loc, kind, raw) } else { convertedText(loc, arg.typeRef(), raw) })
       }
     }
     // Build to Name? so the match unifies cleanly with the `else: null` branch.
@@ -616,6 +623,24 @@ protected:
     return methods
   }
 
+  /** `(Shapes::readText(LocalDate::class, raw) as LocalDate)`; `raw` itself for a type typing rejects. */
+  static def convertedText(loc: Location, typeRef: AST.TypeNode, raw: AST.Expression): AST.Expression {
+    if JsonShapeComponents::valueClassOfAst(typeRef) == null { return raw }
+    return syntheticCast(loc, staticCall(loc, typeOf(loc, "onion.Shapes"), "readText", exprs2(new AST.ClassLiteral(loc, typeRef), raw)), typeRef)
+  }
+
+  /** The value of `key` in the map a derived parser reads, or null when it is absent or does not fit. */
+  static def derivedGetter(loc: Location, typeRef: AST.TypeNode, key: String): AST.Expression {
+    val args = exprs2(id(loc, "__m"), str(loc, key))
+    val kind = scalarKindOf(typeRef)
+    val jsonType = simpleType(loc, "Json")
+    if kind != null || JsonShapeComponents::valueClassOfAst(typeRef) == null {
+      return staticCall(loc, jsonType, if kind == null { "getString" } else { jsonGetterOf(kind) }, args)
+    }
+    val read = staticCall(loc, typeOf(loc, "onion.Shapes"), "readValue", exprs2(new AST.ClassLiteral(loc, typeRef), staticCall(loc, jsonType, "get", args)))
+    return syntheticCast(loc, read, new AST.TypeNode(loc, new AST.NullableType(typeRef.desc()), false))
+  }
+
   /** Maps a record component kind to its Json static getter. */
   static def jsonGetterOf(kind: String): String {
     // getString is also the fallback for an unsupported component; typing rejects those
@@ -663,7 +688,10 @@ protected:
     val toMapElems = new ArrayList[AST.BlockElement]()
     toMapElems.add(finalLocal(loc, "__m", mapType, staticCall(loc, jsonType, "object", NO_EXPRS)))
     foreach arg in components {
-      toMapElems.add(call(loc, id(loc, "__m"), "put", exprs2(str(loc, arg.name()), call(loc, id(loc, "__v"), arg.name(), NO_EXPRS))))
+      val read = call(loc, id(loc, "__v"), arg.name(), NO_EXPRS)
+      val scalar = JsonShapeComponents::valueClassOfAst(arg.typeRef()) == null
+      val value = if scalar { read } else { staticCall(loc, typeOf(loc, "onion.Shapes"), "writeValue", exprs1(read)) }
+      toMapElems.add(call(loc, id(loc, "__m"), "put", exprs2(str(loc, arg.name()), value)))
     }
     toMapElems.add(new AST.ReturnExpression(loc, id(loc, "__m")))
     val toMapMethod = publicStatic(loc, "toMap", args1(plainArg(loc, "__v", recordType)), mapType, block(loc, toMapElems))
@@ -684,10 +712,8 @@ protected:
         // typed getter returns null for both, so the raw value is read separately first,
         // only to tell the two apart.
         val innerTypeRef = new AST.TypeNode(arg.typeRef().location(), (desc as AST.NullableType).inner(), arg.typeRef().isRelaxed())
-        val kind = scalarKindOf(innerTypeRef)
-        val getter = if kind == null { "getString" } else { jsonGetterOf(kind) }
         val rawCall = staticCall(loc, jsonType, "get", exprs2(id(loc, "__m"), str(loc, arg.name())))
-        val getCall = staticCall(loc, jsonType, getter, exprs2(id(loc, "__m"), str(loc, arg.name())))
+        val getCall = derivedGetter(loc, innerTypeRef, arg.name())
         val rawTmp = "__raw" + nextTmp
         val gotTmp = "__got" + nextTmp
         nextTmp += 1
@@ -700,9 +726,7 @@ protected:
         getterStmts.add(new AST.IfExpression(loc, wrongType, block1(loc, throwStmt), null))
         ctorArgs.add(id(loc, gotTmp))
       } else {
-        val tag = scalarKindOf(arg.typeRef())
-        val getter = if tag == null { "getString" } else { jsonGetterOf(tag) }
-        val getCall = staticCall(loc, jsonType, getter, exprs2(id(loc, "__m"), str(loc, arg.name())))
+        val getCall = derivedGetter(loc, arg.typeRef(), arg.name())
         ctorArgs.add(new AST.NotNullAssertion(loc, getCall))
       }
     }
@@ -717,6 +741,17 @@ protected:
     methods.add(toMapMethod)
     methods.add(fromMapMethod)
     return methods
+  }
+
+  /** The document in `__s`: `Json::parse(__s)`, or a reading that keeps every digit for components such as `BigDecimal`. */
+  static def parsedDocument(declaration: AST.RecordDeclaration, typeName: String, method: String): AST.Expression {
+    val loc = declaration.location()
+    foreach a in declaration.argsList() {
+      if JsonShapeComponents::valueClassOfAst(a.typeRef()) != null {
+        return staticCall(loc, typeOf(loc, "onion.Shapes"), "readDocument", exprs2(str(loc, typeName), id(loc, "__s")))
+      }
+    }
+    return staticCall(loc, simpleType(loc, typeName), method, exprs1(id(loc, "__s")))
   }
 
   /**
@@ -734,7 +769,7 @@ protected:
     val fmtType = simpleType(loc, typeName)
 
     // fromXxx(s: String): Name?  ==  fromMap(Xxx::parse(s))
-    val fromMapCall = staticCall(loc, recordRef, "fromMap", exprs1(staticCall(loc, fmtType, "parse", exprs1(id(loc, "__s")))))
+    val fromMapCall = staticCall(loc, recordRef, "fromMap", exprs1(parsedDocument(declaration, typeName, "parse")))
     val fromCatchArg = plainArg(loc, "__e", simpleType(loc, "Exception"))
     val fromCatchBody = block1(loc, new AST.ReturnExpression(loc, new AST.NullLiteral(loc)))
     val fromTry = new AST.TryExpression(loc, Collections::emptyList[AST.LocalVariableDeclaration](), block1(loc, new AST.ReturnExpression(loc, fromMapCall)),
@@ -778,14 +813,13 @@ protected:
     val objectType = simpleType(loc, "Object")
     val stringType = simpleType(loc, "String")
     val jsonType = simpleType(loc, "Json")
-    val parseType = simpleType(loc, parseTypeName)
     val listType = applied1(loc, new AST.ReferenceType("List", false), recordDescriptor(declaration))
     val arrayListType = applied1(loc, new AST.ReferenceType("ArrayList", false), recordDescriptor(declaration))
     val objectsType = new AST.TypeNode(loc,
       new AST.NullableType(applied1(loc, new AST.ReferenceType("List", false), new AST.ReferenceType("Object", false)).desc()), false)
 
     val accDecl = finalLocal(loc, "__acc", listType, syntheticCast(loc, new AST.NewObject(loc, arrayListType, NO_EXPRS), listType))
-    val asArrayCall = staticCall(loc, jsonType, "asArray", exprs1(staticCall(loc, parseType, "parseOrNull", exprs1(id(loc, "__s")))))
+    val asArrayCall = staticCall(loc, jsonType, "asArray", exprs1(parsedDocument(declaration, parseTypeName, "parseOrNull")))
     val arrDecl = finalLocal(loc, "__arr", objectsType, asArrayCall)
 
     val rDecl = finalLocal(loc, "__r", nullableRecordType, staticCall(loc, recordRef, "fromMap", exprs1(id(loc, "__elem"))))

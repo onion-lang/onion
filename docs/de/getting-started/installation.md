@@ -3,35 +3,76 @@
 
 Diese Anleitung hilft Ihnen, die Programmiersprache Onion auf Ihrem System zu installieren und einzurichten.
 
-<!-- en: e5609ab74b -->
-## Voraussetzungen
+<!-- en: 6dfa0e0906 -->
+## Installieren
 
-Onion läuft auf der JVM und benötigt:
+Ein Befehl genügt. Er braucht weder Java noch Administratorrechte und funktioniert auch auf einem leeren Rechner.
 
-- **Java Development Kit (JDK) 17 oder neuer**
+**Linux und macOS**
 
-Das Bauen aus dem Quellcode braucht nichts weiter.
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-<!-- en: 6973cad77b -->
-## Installationsmethoden
+**Windows** (PowerShell)
 
-<!-- en: 78980b4e37 -->
-### Methode 1: fertige Binärdateien herunterladen (empfohlen)
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. Laden Sie die neueste Version von der [Release-Seite auf GitHub](https://github.com/onion-lang/onion/releases) herunter
+Öffnen Sie ein neues Terminal und probieren Sie es aus:
+
+```bash
+onion repl          # type Onion, see the result
+onion new hello     # start a project
+```
+
+Was das Installationsprogramm macht:
+
+- **Onion:** Es lädt die neueste Version herunter und vergleicht sie mit den Prüfsummen der Version. Sie erhalten `onion`, `onionc`, `onion-repl` und für Editoren `onion-lsp`.
+- **Java:** Es verwendet Ihr JDK 17 oder neuer. Fehlt eines, lädt es ein JDK ([Eclipse Temurin](https://adoptium.net/)) herunter, das nur Onion benutzt. Ihr eigenes Java bleibt, wie es ist.
+- **PATH:** Es nimmt die Befehle in den `PATH` auf, in der Startdatei Ihrer Shell oder in Ihren Windows-Benutzereinstellungen.
+
+|  | Linux und macOS | Windows |
+|---|---|---|
+| Installationsort | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| Aktualisieren | Den Befehl erneut ausführen | Den Befehl erneut ausführen |
+| Anderer Ort | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| Eine bestimmte Version | `--version=0.170.0` | `-Version 0.170.0` |
+| Kein JDK herunterladen | `--no-jdk` | `-NoJdk` |
+| Den `PATH` nicht ändern | `--no-modify-path` | `-NoModifyPath` |
+| Onion entfernen | `--uninstall` | `-Uninstall` |
+
+Optionen stehen am Ende:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+<!-- en: 87d4071324 -->
+## Andere Wege zur Installation
+
+<!-- en: 8dae5e9d9c -->
+### Das ZIP herunterladen
+
+Dafür brauchen Sie ein JDK 17 oder neuer.
+
+1. Laden Sie `onion-dist-<version>.zip` von der [Release-Seite](https://github.com/onion-lang/onion/releases) herunter.
 2. Entpacken Sie das Archiv:
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. Nehmen Sie das Verzeichnis `bin` in Ihren PATH auf:
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. Nehmen Sie dessen Verzeichnis `bin` in Ihren `PATH` auf.
 
-<!-- en: f890ea157c -->
-### Methode 2: aus dem Quellcode bauen
+<!-- en: d096ce56f4 -->
+### Aus dem Quellcode bauen
+
+Dafür brauchen Sie ein JDK 17 oder neuer, sonst nichts.
 
 1. Klonen Sie das Repository:
    ```bash
@@ -74,12 +115,12 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: 158625f527 -->
+<!-- en: e7fd8331bd -->
 ## Startzeit und JVM-Optionen
 
 Onion startet bei jedem Aufruf eine JVM, und das Laden des Compilers macht den größten Teil dieser Zeit aus. Teilt man diese Klassen über ein [AppCDS](https://openjdk.org/jeps/350)-Archiv, halbiert sie sich ungefähr: Gemessen mit JDK 25 sinkt `onion run/Hello.on` von 0,73 s auf 0,38 s.
 
-Das Installationsskript `curl | sh` legt das Archiv für Sie an. Haben Sie aus dem ZIP der Distribution installiert, erzeugen Sie es einmal nach dem Entpacken:
+Die Installationsprogramme legen das Archiv für Sie an. Haben Sie aus dem ZIP der Distribution installiert, erzeugen Sie es einmal nach dem Entpacken:
 
 ```bash
 ONION_GENERATE_CDS=1 onion run/Hello.on
@@ -127,7 +168,7 @@ Der Daemon beendet sich nach 30 Minuten ohne Arbeit selbst. Mit `java -cp onion.
 <!-- en: 663008ccfa -->
 ## IDE einrichten
 
-<!-- en: 2698772572 -->
+<!-- en: 30a7a1d37e -->
 ### Visual Studio Code
 
 Die Onion-Erweiterung färbt `.on`-Dateien ein und zeigt über den [Language Server](../tools/language-server.md) Fehler, Vervollständigung und Verweise an. Sie ist nicht im Marketplace. Bauen Sie sie einmal selbst; dafür brauchen Sie [Node.js](https://nodejs.org/) 20 oder neuer:
@@ -140,8 +181,8 @@ npm run package                                     # writes onion-lang-<version
 code --install-extension onion-lang-*.vsix
 ```
 
-- **Der Language Server** ist `bin/onion-lsp` aus der ZIP-Distribution oder aus einem Build aus dem Quellcode. Das Installationsskript `curl | sh` enthält ihn nicht. Ohne ihn bekommen Sie nur die Farben.
-- **Damit die Erweiterung ihn findet**, setzen Sie `ONION_HOME` auf das Verzeichnis, das `bin` enthält, oder in VS Code `onion.serverPath` auf den Pfad von `onion-lsp`.
+- **Der Language Server** ist `onion-lsp`; er ist bei jeder Art der Installation dabei. Die Erweiterung findet ihn über den `PATH`. Ohne ihn bekommen Sie nur die Farben.
+- **Liegt Onion an einem anderen Ort**, setzen Sie `ONION_HOME` auf das Verzeichnis, das `bin` enthält, oder in VS Code `onion.serverPath` auf den Pfad von `onion-lsp`.
 
 <!-- en: 2d5c74c8b5 -->
 ### Andere Editoren

@@ -184,7 +184,7 @@ Source Code (.on)
 
 1. **File Compilation** (`onionc`) - Produces `.class` files
 2. **Script Execution** (`onion`) - Compiles to memory and runs immediately
-3. **Interactive REPL** (`Shell`) - Evaluate expressions interactively
+3. **Interactive REPL** (`onion repl`) - Evaluate expressions interactively
 
 ## Syntax Highlights
 
@@ -260,13 +260,11 @@ value match {
 | Variable declarations | `Type variable` | `val/var variable[: Type] = value` |
 | Static access | `Class.method()` | `Class::method()` |
 | Type casting | `(Type) value` | `value as Type` |
-| Lambda syntax | `(x) -> x + 1` | `(x: Int) -> { return x + 1 }` |
+| Lambda syntax | `(x) -> x + 1` | `x -> x + 1` |
 | Pattern matching | `switch` (Java 14+) | `match` |
 | List append | `list.add(x)` | `list << x` |
 
 ## Current Limitations
-
-As documented in the README:
 
 1. **Robustness** - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro
 2. **Erasure generics** - No reified type info; type arguments are invariant (no variance or wildcards)

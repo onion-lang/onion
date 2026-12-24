@@ -3,35 +3,76 @@
 
 이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.
 
-<!-- en: e5609ab74b -->
-## 필요한 것
+<!-- en: 6dfa0e0906 -->
+## 설치하기
 
-Onion은 JVM에서 실행되며 다음이 필요합니다:
+명령 하나면 됩니다. Java도 관리자 권한도 필요 없고, 아무것도 없는 컴퓨터에서도 동작합니다.
 
-- **Java Development Kit(JDK) 17 이상**
+**Linux와 macOS**
 
-소스에서 빌드할 때도 그 밖에 필요한 것은 없습니다.
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-<!-- en: 6973cad77b -->
-## 설치 방법
+**Windows**(PowerShell)
 
-<!-- en: 78980b4e37 -->
-### 방법 1: 미리 빌드된 바이너리 내려받기(권장)
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. [GitHub 릴리스 페이지](https://github.com/onion-lang/onion/releases)에서 최신 릴리스를 내려받습니다
+새 터미널을 열고 사용해 보세요:
+
+```bash
+onion repl          # type Onion, see the result
+onion new hello     # start a project
+```
+
+설치 프로그램이 하는 일:
+
+- **Onion:** 최신 릴리스를 내려받아 릴리스의 체크섬과 대조합니다. `onion`, `onionc`, `onion-repl`, 그리고 편집기용 `onion-lsp`가 설치됩니다.
+- **Java:** 이미 있는 JDK 17 이상을 사용합니다. 없으면 Onion만 쓰는 JDK([Eclipse Temurin](https://adoptium.net/))를 내려받습니다. 기존 Java는 그대로 둡니다.
+- **PATH:** 셸의 시작 파일이나 Windows 사용자 설정에서 명령을 `PATH`에 추가합니다.
+
+|  | Linux와 macOS | Windows |
+|---|---|---|
+| 설치 위치 | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| 업데이트 | 명령을 다시 실행 | 명령을 다시 실행 |
+| 다른 위치 | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| 특정 릴리스 | `--version=0.170.0` | `-Version 0.170.0` |
+| JDK 내려받지 않기 | `--no-jdk` | `-NoJdk` |
+| `PATH`를 바꾸지 않기 | `--no-modify-path` | `-NoModifyPath` |
+| Onion 제거 | `--uninstall` | `-Uninstall` |
+
+옵션은 끝에 씁니다:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+<!-- en: 87d4071324 -->
+## 다른 설치 방법
+
+<!-- en: 8dae5e9d9c -->
+### ZIP 내려받기
+
+JDK 17 이상이 필요합니다.
+
+1. [릴리스 페이지](https://github.com/onion-lang/onion/releases)에서 `onion-dist-<version>.zip`을 내려받습니다.
 2. 압축을 풉니다:
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. `bin` 디렉터리를 PATH에 추가합니다:
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. 그 안의 `bin` 디렉터리를 `PATH`에 추가합니다.
 
-<!-- en: f890ea157c -->
-### 방법 2: 소스에서 빌드하기
+<!-- en: d096ce56f4 -->
+### 소스에서 빌드하기
+
+JDK 17 이상만 있으면 됩니다.
 
 1. 저장소를 복제합니다:
    ```bash
@@ -74,12 +115,12 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: 158625f527 -->
+<!-- en: e7fd8331bd -->
 ## 시작 시간과 JVM 옵션
 
 Onion은 실행할 때마다 JVM을 시작하며, 그 시간의 대부분은 컴파일러를 불러오는 데 쓰입니다. [AppCDS](https://openjdk.org/jeps/350) 아카이브로 이 클래스들을 공유하면 시간이 대략 절반으로 줄어듭니다. JDK 25에서 재 보면 `onion run/Hello.on`이 0.73초에서 0.38초가 됩니다.
 
-`curl | sh` 설치 스크립트는 아카이브를 대신 만들어 줍니다. 배포판 zip으로 설치했다면 압축을 푼 뒤 한 번 만드세요:
+설치 프로그램은 이 아카이브를 자동으로 만듭니다. 배포판 ZIP으로 설치했다면 압축을 푼 뒤 한 번 만드세요:
 
 ```bash
 ONION_GENERATE_CDS=1 onion run/Hello.on
@@ -127,7 +168,7 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 설정
 
-<!-- en: 2698772572 -->
+<!-- en: 30a7a1d37e -->
 ### Visual Studio Code
 
 Onion 확장은 `.on` 파일에 색을 입히고, [언어 서버](../tools/language-server.md)를 통해 오류, 자동 완성, 참조를 보여 줍니다. Marketplace에는 없습니다. 한 번 직접 빌드하세요. [Node.js](https://nodejs.org/) 20 이상이 필요합니다:
@@ -140,8 +181,8 @@ npm run package                                     # writes onion-lang-<version
 code --install-extension onion-lang-*.vsix
 ```
 
-- **언어 서버**는 ZIP 배포판이나 소스 빌드 결과에 있는 `bin/onion-lsp`입니다. `curl | sh` 설치 스크립트에는 들어 있지 않습니다. 언어 서버가 없으면 색만 입혀집니다.
-- **확장이 언어 서버를 찾게 하려면** `ONION_HOME`을 `bin`이 있는 디렉터리로 설정하거나, VS Code의 `onion.serverPath`를 `onion-lsp`의 경로로 설정하세요.
+- **언어 서버**는 `onion-lsp`이며, 어떤 방법으로 Onion을 설치해도 들어 있습니다. 확장은 `PATH`에서 언어 서버를 찾습니다. 언어 서버가 없으면 색만 입혀집니다.
+- **Onion이 다른 곳에 있다면** `ONION_HOME`을 `bin`이 있는 디렉터리로 설정하거나, VS Code의 `onion.serverPath`를 `onion-lsp`의 경로로 설정하세요.
 
 <!-- en: 2d5c74c8b5 -->
 ### 다른 편집기

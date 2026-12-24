@@ -3,35 +3,76 @@
 
 本指南帮助你在自己的系统上安装并设置 Onion 编程语言。
 
-<!-- en: e5609ab74b -->
-## 前提条件
+<!-- en: 6dfa0e0906 -->
+## 安装
 
-Onion 运行在 JVM 上，需要：
+只需一条命令。它不需要 Java，也不需要管理员权限，在一台全新的机器上就能运行。
 
-- **Java 开发工具包（JDK）17 或更高版本**
+**Linux 和 macOS**
 
-从源码构建也不需要其他东西。
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-<!-- en: 6973cad77b -->
-## 安装方法
+**Windows**（PowerShell）
 
-<!-- en: 78980b4e37 -->
-### 方法一：下载预编译版本（推荐）
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. 从 [GitHub 发布页面](https://github.com/onion-lang/onion/releases)下载最新版本
+打开一个新的终端试一试：
+
+```bash
+onion repl          # type Onion, see the result
+onion new hello     # start a project
+```
+
+安装程序会做这些事：
+
+- **Onion：**下载最新版本，并与该版本的校验和核对。你会得到 `onion`、`onionc`、`onion-repl`，以及供编辑器使用的 `onion-lsp`。
+- **Java：**使用你已有的 JDK 17 或更高版本。如果没有，就下载一个只供 Onion 使用的 JDK（[Eclipse Temurin](https://adoptium.net/)）。你自己的 Java 保持不变。
+- **PATH：**在 shell 的启动文件或 Windows 用户设置中，把这些命令加入 `PATH`。
+
+|  | Linux 和 macOS | Windows |
+|---|---|---|
+| 安装位置 | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| 更新 | 再次运行该命令 | 再次运行该命令 |
+| 换一个位置 | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| 指定版本 | `--version=0.170.0` | `-Version 0.170.0` |
+| 不下载 JDK | `--no-jdk` | `-NoJdk` |
+| 不修改 `PATH` | `--no-modify-path` | `-NoModifyPath` |
+| 卸载 Onion | `--uninstall` | `-Uninstall` |
+
+选项写在末尾：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+<!-- en: 87d4071324 -->
+## 其他安装方式
+
+<!-- en: 8dae5e9d9c -->
+### 下载 ZIP
+
+需要 JDK 17 或更高版本。
+
+1. 从[发布页面](https://github.com/onion-lang/onion/releases)下载 `onion-dist-<version>.zip`。
 2. 解压：
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. 把 `bin` 目录加入 PATH：
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. 把其中的 `bin` 目录加入 `PATH`。
 
-<!-- en: f890ea157c -->
-### 方法二：从源码构建
+<!-- en: d096ce56f4 -->
+### 从源码构建
+
+需要 JDK 17 或更高版本，除此之外什么都不需要。
 
 1. 克隆仓库：
    ```bash
@@ -74,12 +115,12 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: 158625f527 -->
+<!-- en: e7fd8331bd -->
 ## 启动时间与 JVM 参数
 
 Onion 每次运行都会启动一个 JVM，其中大部分时间用于加载编译器。通过 [AppCDS](https://openjdk.org/jeps/350) 归档共享这些类，启动时间大约减半：在 JDK 25 上实测，`onion run/Hello.on` 从 0.73 秒降到 0.38 秒。
 
-`curl | sh` 安装脚本会替你生成归档。如果你是用发行版 zip 安装的，解压后生成一次即可：
+安装程序会为你生成这个归档。如果你是用发行版 ZIP 安装的，请在解压后生成一次：
 
 ```bash
 ONION_GENERATE_CDS=1 onion run/Hello.on
@@ -127,7 +168,7 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 设置
 
-<!-- en: 2698772572 -->
+<!-- en: 30a7a1d37e -->
 ### Visual Studio Code
 
 Onion 扩展为 `.on` 文件着色，并通过[语言服务器](../tools/language-server.md)显示错误、补全和引用。它不在 Marketplace 上。请自行构建一次，需要 [Node.js](https://nodejs.org/) 20 或更高版本：
@@ -140,8 +181,8 @@ npm run package                                     # writes onion-lang-<version
 code --install-extension onion-lang-*.vsix
 ```
 
-- **语言服务器**是 ZIP 发行版或源码构建结果中的 `bin/onion-lsp`。`curl | sh` 安装脚本不包含它。没有它时只有着色功能。
-- **要让扩展找到它**，把 `ONION_HOME` 设为包含 `bin` 的目录，或在 VS Code 中把 `onion.serverPath` 设为 `onion-lsp` 的路径。
+- **语言服务器**是 `onion-lsp`，无论用哪种方式安装 Onion 都会包含它。扩展会在 `PATH` 中找到它。没有它时只有着色功能。
+- **如果 Onion 在别的位置**，把 `ONION_HOME` 设为包含 `bin` 的目录，或在 VS Code 中把 `onion.serverPath` 设为 `onion-lsp` 的路径。
 
 <!-- en: 2d5c74c8b5 -->
 ### 其他编辑器

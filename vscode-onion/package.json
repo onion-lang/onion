@@ -1,9 +1,10 @@
 {
   "name": "onion-lang",
   "displayName": "Onion Language",
-  "description": "Language support for Onion programming language",
+  "description": "Errors, completion, navigation and debugging for the Onion programming language",
   "version": "1.4.0",
   "publisher": "onion-lang",
+  "icon": "icon.png",
   "engines": {
     "vscode": "^1.91.0"
   },
@@ -267,7 +268,7 @@
     "watch": "npm run bundle -- --watch",
     "test": "node test/package.test.js",
     "lint": "eslint src --ext ts",
-    "package": "vsce package --skip-license"
+    "package": "vsce package"
   },
   "dependencies": {
     "vscode-languageclient": "^10.1.0"

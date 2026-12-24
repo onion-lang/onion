@@ -19,6 +19,9 @@ try {
     execFileSync('unzip', ['-q', vsix, '-d', directory]);
     const extension = path.join(directory, 'extension');
 
+    // The stores show these.
+    for (const file of [manifest.icon, 'readme.md', 'LICENSE.txt']) assert(fs.existsSync(path.join(extension, file)), file);
+
     const home = path.join(directory, 'onion home');
     fs.mkdirSync(path.join(home, 'bin'), { recursive: true });
     const server = path.join(home, 'bin', process.platform === 'win32' ? 'onion-lsp.bat' : 'onion-lsp');

@@ -1,35 +1,35 @@
-# Onion Language for VS Code
+# Onion for VS Code
 
-Language support for the [Onion programming language](https://github.com/onion-lang/onion).
+Write, run and debug [Onion](https://onion-lang.org), a statically typed language for the JVM.
+
+```onion
+record Point(x: Int, y: Int)
+
+val points = [new Point(1, 2), new Point(3, 4)]
+println("total: #{points.sumBy { p -> p.x() }}")
+```
+
+## Start
+
+1. Install this extension and open an `.on` file.
+2. Choose **Install Onion** when it offers to. That needs no Java and no administrator.
+3. Click in the margin to set a breakpoint, and press F5.
+
+If Onion is already there, the extension finds it: in `ONION_HOME/bin`, on the `PATH` or in the usual
+install locations. **Onion: Install Onion** also updates it.
 
 ## Features
 
-- **Syntax Highlighting** — TextMate-based highlighting for Onion source files
-  (`.on`): keywords, types, strings with `#{}` interpolation, numbers,
-  operators (including `as`, `?.`, `?:`, `!!`, `|>`, ranges), `match`/`case`, `do`/`yield` notation, records, enums, traits and instances,
-  backtick-quoted identifiers, and scheme-prefixed raw literals (`re"…"`,
-  `file"…"`, `http"…"`, and any prefix you define) — with `re"…"` bodies
-  highlighted as regular expressions.
+| | |
+|---|---|
+| Errors | as you type, for the whole project |
+| Completion and hover | members by type, signatures, inferred types, doc comments |
+| Navigation | definition, references, outline, symbols of the project |
+| Changes | rename across the project, quick fixes for imports, misspelled names, null checks and missing cases |
+| Inlay hints | inferred types, parameter names |
+| Debugging | scripts, projects and tests: breakpoints, stepping, variables, expressions |
 
-  Soft keywords (`tool`, `requires`, `ensures`, `invariant`, `history`, `shape`, `from`,
-  `derive`, `match`) are recognised only where the compiler treats them as keywords, so
-  a variable named `shape` stays a variable. The keyword set is checked against
-  the compiler's own grammar on every build, so this list cannot silently fall
-  behind the language.
-- **Editor Configuration** — Comment toggling, bracket matching, auto-closing
-  pairs, and indentation rules.
-
-Syntax highlighting and editor configuration work out of the box with no
-external dependencies — just install the extension and open a `.on` file.
-
-### With Onion Installed
-
-Errors, completion, navigation, quick fixes and debugging come from `onion-lsp`, which is part of
-Onion. When it is missing, the extension offers to install Onion as you open an `.on` file. That needs
-no Java and no administrator. The command **Onion: Install Onion** does the same, and updates it.
-
-The extension looks for `onion-lsp` in `ONION_HOME/bin`, on the `PATH` and in the usual install
-locations.
+Highlighting, bracket matching and indentation work without Onion installed.
 
 ## Debugging
 
@@ -68,26 +68,6 @@ Debugging needs an Onion release after 0.170.0.
   that none was found).
 - **Onion: Run Script** — Runs the current `.on` file with the Onion script runner.
 - **Onion: Debug File** — Debugs the current `.on` file, as F5 does without a `launch.json`.
-
-## Feature Status
-
-| Feature | Status |
-|---------|--------|
-| Syntax Highlighting | ✅ Supported |
-| Editor Configuration (brackets, comments, indent) | ✅ Supported |
-| Error Diagnostics | ✅ Supported with `onion-lsp` (the whole project, unsaved changes included) |
-| Code Completion | ✅ Supported with `onion-lsp` (members by type, keywords, builtins, user-defined symbols) |
-| Hover Documentation | ✅ Supported with `onion-lsp` (declarations, inferred types, doc comments) |
-| Go to Definition | ✅ Supported with `onion-lsp` (across the project) |
-| Find References, Highlights | ✅ Supported with `onion-lsp` (across the project, tests included) |
-| Document Symbols / Outline | ✅ Supported with `onion-lsp` (classes, interfaces, methods, enums) |
-| Workspace Symbols | ✅ Supported with `onion-lsp` (open documents and their projects) |
-| Signature Help | ✅ Supported with `onion-lsp` (method signatures while typing calls) |
-| Quick Fixes | ✅ Supported with `onion-lsp` (imports, misspelled names, null checks, missing cases and methods) |
-| Inlay Hints | ✅ Supported with `onion-lsp` (inferred types, parameter names of literal arguments) |
-| Rename Symbol | ✅ Supported with `onion-lsp` (by scope, across the project) |
-| Run Script | ✅ Supported |
-| Debugging | ✅ Supported with `onion-lsp` (scripts, projects and tests) |
 
 ## Development
 

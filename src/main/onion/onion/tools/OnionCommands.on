@@ -88,8 +88,9 @@ final class OnionCommands {
       command("db:setup", "Load the schema, then the seeds", ["onion db:setup [--database <url>]"], [DATABASE])
     ]),
     new CommandGroup("Share", [
-      command("package", "Write one jar that runs with java -jar", ["onion package [-o <file.jar>]"],
-        ["-o <file.jar>        Where to write it"]),
+      command("package", "Write one jar that runs with java -jar, or one native program", ["onion package [--native] [-o <file>]"],
+        ["--native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)",
+         "-o <file>            Where to write it"]),
       command("publish", "Publish the project's library on Maven Central", ["onion publish [--dry-run | --release]"],
         ["--dry-run            Check everything and send nothing", "--release            Release it too, which cannot be taken back"]),
       command("mcp", "Serve the compiler to an AI agent over MCP", ["onion mcp [--read-only]"],

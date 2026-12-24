@@ -289,8 +289,12 @@ public:
     }
     if command == "package" {
       val packaging: PackageArguments? = OnionCliArguments::packaging(tail)
-      if packaging != null { return projects.packageJar(cwd, packaging!!.output(), out, err) }
-      return OnionCliArguments::usageError(command, "package accepts only -o <file.jar>", err)
+      if packaging != null {
+        val given = packaging!!
+        if given.native() { return projects.packageNative(cwd, given.output(), out, err) }
+        return projects.packageJar(cwd, given.output(), out, err)
+      }
+      return OnionCliArguments::usageError(command, "package accepts only --native and -o <file>", err)
     }
     if command == "search" {
       foreach word in tail { if word.isEmpty() || word.startsWith("-") { return OnionCliArguments::usageError(command, "search expects words, not options", err) } }

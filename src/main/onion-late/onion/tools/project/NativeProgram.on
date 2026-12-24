@@ -1,0 +1,130 @@
+module onion.tools.project
+
+import {
+  java.io.File
+  java.io.IOException
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.Map
+  java.util.TreeSet
+  java.util.zip.ZipFile
+  onion.tools.PackagedProgram
+}
+
+/**
+ * `onion package --native`: the packaged jar, compiled ahead of time by GraalVM's `native-image`.
+ *
+ * `native-image` keeps only what it sees the program use. A class or a method found by its name at
+ * run time has to be listed, so the jar it reads carries those lists:
+ *
+ *   - the project's own classes, for the entry point and the migrations;
+ *   - the records of its dependencies, whose components `Json` reads by name;
+ *   - the JDK's virtual threads, which Onion looks up because Java 17 has none.
+ */
+final class NativeProgram(val tool: Path) {
+  static val RECORD: String = "OnionRecordMarker"
+  static val THREADS: List[String] = ["java.lang.Thread", "java.lang.Thread$Builder", "java.lang.Thread$Builder$OfVirtual",
+    "java.util.concurrent.Executors"]
+  static val CONFIGURATION: String = "META-INF/native-image/onion/"
+
+public:
+  static val WINDOWS: Boolean = File::separatorChar == '\\'
+  static val MISSING: String = "`onion package --native` needs GraalVM's native-image. Install GraalVM for JDK 21 or later " +
+    "(https://www.graalvm.org/downloads/) and set GRAALVM_HOME to it."
+
+  /** The `native-image` of GRAALVM_HOME, of JAVA_HOME or on the PATH, in this order. */
+  static def find(environment: Map[String, String]): Path? {
+    val directories: List[Path] = []
+    foreach name in ["GRAALVM_HOME", "JAVA_HOME"] {
+      val home = environment[name] ?: ""
+      if home != "" { directories << Path::of(home, "bin") }
+    }
+    foreach entry in (environment["PATH"] ?: environment["Path"] ?: "").split(File::pathSeparator) {
+      if entry != "" { directories << Path::of(entry) }
+    }
+    foreach directory in directories {
+      val file = directory.resolve(if WINDOWS { "native-image.cmd" } else { "native-image" })
+      if Files::isExecutable(file) { return file }
+    }
+    return null
+  }
+
+  /** The files that tell `native-image` what is found by name: their names in the jar and their text. */
+  static def metadata(classes: Path, dependencies: List[Path]): Map[String, String] {
+    val named = new TreeSet[String]()
+    val resources = new TreeSet[String]()
+    resources.add(PackagedProgram::DESCRIPTOR)
+    resources.add(Migrations::INDEX)
+    each(classes) { name, read ->
+      if name.endsWith(".class") { named.add(className(name)) } else { resources.add(name) }
+    }
+    foreach dependency in dependencies {
+      each(dependency) { name, read ->
+        if name.startsWith("META-INF/") { return }
+        if !name.endsWith(".class") {
+          resources.add(name)
+        } else if new String(read(), StandardCharsets::ISO_8859_1).contains(RECORD) { named.add(className(name)) }
+      }
+    }
+    val reflected: List[Map[String, Object]] = []
+    foreach name in THREADS { reflected << ["name": name, "allPublicMethods": true] }
+    foreach name in named { reflected << ["name": name, "allPublicMethods": true, "allPublicConstructors": true] }
+    val included: List[Map[String, String]] = []
+    foreach name in resources { included << ["pattern": java.util.regex.Pattern::quote(name)] }
+    return [CONFIGURATION + "reflect-config.json": Json::stringifyPretty(reflected) + "\n",
+            CONFIGURATION + "resource-config.json": Json::stringifyPretty(["resources": ["includes": included]]) + "\n"]
+  }
+
+  def write(build: ProjectBuild, mainClass: String, output: Path, err: PrintStream): void {
+    if Files::isDirectory(output) { throw ProjectGlue::failure("Package output is a directory: " + output) }
+    val work = Files::createTempDirectory("onion-native")
+    try {
+      val jar = work.resolve("program.jar")
+      new OnionProjectPackage().write(build, mainClass, jar, true)
+      Files::createDirectories(output.getParent())
+      err.println("Building " + output.getFileName() + " with native-image. This takes a minute or two.")
+      run(jar, work.resolve("program"), work.resolve("log"))
+      val made = work.resolve(if WINDOWS { "program.exe" } else { "program" })
+      Files::move(made, output, java.nio.file.StandardCopyOption::REPLACE_EXISTING)
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + output + ": " + error.getMessage(), error)
+    } finally {
+      onion.Files::deleteDir(work.toString())
+    }
+  }
+
+private:
+  def run(jar: Path, output: Path, log: Path): void {
+    val command = [tool.toString(), "--no-fallback", "--enable-url-protocols=http,https", "-H:+AddAllCharsets",
+      "-jar", jar.toString(), "-o", output.toString()]
+    val status = new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start().waitFor()
+    if status != 0 {
+      throw ProjectGlue::failure("native-image failed with exit code " + status + ":\n" + Files::readString(log).trim())
+    }
+  }
+
+  static def className(entry: String): String = entry.substring(0, entry.length() - ".class".length()).replace('/', '.')
+
+  /** Hands `see` the name of every file in a jar or a directory, and a way to read it. */
+  static def each(from: Path, see: (String, () -> Byte[]) -> void): void {
+    if Files::isDirectory(from) {
+      try (val walk = Files::walk(from)) {
+        val files = walk.iterator()
+        while files.hasNext() {
+          val file: Path = files.next()
+          if Files::isRegularFile(file) { see(from.relativize(file).toString().replace('\\', '/'), () -> Files::readAllBytes(file)) }
+        }
+      }
+      return
+    }
+    try (val zip = new ZipFile(from.toFile())) {
+      val files = zip.entries()
+      while files.hasMoreElements() {
+        val entry: java.util.zip.ZipEntry = files.nextElement()
+        if !entry.isDirectory() { see(entry.getName(), () -> zip.getInputStream(entry).readAllBytes()) }
+      }
+    }
+  }
+}

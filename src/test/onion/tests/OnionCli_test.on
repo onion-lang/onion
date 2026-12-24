@@ -63,6 +63,10 @@ public:
     events.add(new ProjectCall("add", cwd, false, [], directory))
     return 0
   }
+  def packageNative(cwd: Path, output: Path?, _out: PrintStream, _err: PrintStream): Int {
+    events.add(new ProjectCall("package --native", cwd, false, [], output))
+    return 0
+  }
   def packageJar(cwd: Path, output: Path?, _out: PrintStream, _err: PrintStream): Int {
     events.add(new ProjectCall("package", cwd, false, [], output))
     return 0
@@ -208,6 +212,9 @@ public:
       assertEquals(dispatch(["package"], scratch()).calls(), [new ProjectCall("package", scratch(), false, [], null)])
       assertEquals(dispatch(["package", "-o", "app.jar"], scratch()).calls(),
         [new ProjectCall("package", scratch(), false, [], Paths::get("app.jar"))])
+      assertEquals(dispatch(["package", "--native"], scratch()).calls(), [new ProjectCall("package --native", scratch(), false, [], null)])
+      assertEquals(dispatch(["package", "--native", "-o", "app"], scratch()).calls(),
+        [new ProjectCall("package --native", scratch(), false, [], Paths::get("app"))])
     }
     test("run accepts verbose before the separator and passes later arguments verbatim") {
       val args = ["--verbose", "new", "", "--"]

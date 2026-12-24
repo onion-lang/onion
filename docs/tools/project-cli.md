@@ -92,7 +92,7 @@ onion db:schema:load [--database <url>]
 onion db:schema:dump [--database <url>]
 onion db:seed [--database <url>]
 onion db:setup [--database <url>]
-onion package [-o <file.jar>]
+onion package [--native] [-o <file>]
 onion publish [--dry-run | --release]
 onion clean
 onion doc [-d <dir>] [<source.on>...]
@@ -107,13 +107,14 @@ onion migrate [--check] [-classpath <path>] <path>...
 
 ```text
 $ onion help package
-Write one jar that runs with java -jar.
+Write one jar that runs with java -jar, or one native program.
 
 Usage:
-  onion package [-o <file.jar>]
+  onion package [--native] [-o <file>]
 
 Options:
-  -o <file.jar>        Where to write it
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o <file>            Where to write it
 ```
 
 A mistyped command gets a suggestion, and exits with `2`:
@@ -414,6 +415,33 @@ Dependency jars are merged into the one jar:
 | `META-INF/services/*` | The provider lists are joined |
 | Any other file | The first one wins, in classpath order |
 | A jar's signature, manifest or `module-info.class` | Left out |
+
+#### A native program
+
+`onion package --native` writes one executable file that needs no Java and starts in milliseconds:
+
+```text
+$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+```
+
+It needs `native-image` from [GraalVM](https://www.graalvm.org/downloads/) for JDK 21 or later. Onion
+looks in `GRAALVM_HOME`, then in `JAVA_HOME`, then on the `PATH`.
+
+| | `onion package` | `onion package --native` |
+|---|---|---|
+| Runs on | Any system with Java 17 | The system and processor it was built on |
+| Start | About 0.1 seconds or more | A few milliseconds |
+| Long calculations | Faster: the JVM optimises while it runs | Often slower |
+| Good for | Servers, data jobs | Command-line tools, small containers |
+
+**A library that finds classes by name may fail at run time.** Many libraries bring the lists that
+`native-image` needs. For one that does not, see
+[its guide](https://www.graalvm.org/latest/reference-manual/native-image/metadata/). Onion's own
+library, records and JSON need nothing.
 
 ### `onion publish`
 

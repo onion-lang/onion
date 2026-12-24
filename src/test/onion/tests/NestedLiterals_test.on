@@ -1,0 +1,40 @@
+import {
+  regression.ShellSuite
+}
+
+/** What list and map literals written side by side hold together. */
+class NestedLiteralsSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("rows of mixed cells stay rows") {
+      assertEquals(out("val xs = [[\"a\", 1], [\"b\", null]]\nprintln(xs[1].size)\nprintln(xs[0][1])\n"), "2\n1\n")
+      assertEquals(out("val xs = [[1], [1.5]]\nprintln(xs[0].size)\n"), "1\n")
+    }
+
+    test("a null in one row makes the element nullable") {
+      assertEquals(out("val xs = [[1], [null]]\nval a: Int? = xs[1][0]\nprintln(a)\n"), "null\n")
+    }
+
+    test("maps side by side, and lists as the values of a map") {
+      assertEquals(out("val ms = [[\"a\": 1], [\"b\": \"x\"]]\nprintln(ms[1][\"b\"])\n"), "x\n")
+      assertEquals(out("val m = [\"a\": [1, 2], \"b\": [\"x\"]]\nprintln(m[\"a\"].size)\n"), "2\n")
+    }
+
+    test("literals inside literals inside literals") {
+      assertEquals(out("val xs = [[[\"a\"], [1]], [[2.5]]]\nprintln(xs[0][1].size)\n"), "1\n")
+    }
+
+    test("a declared type and a parameter still decide") {
+      assertEquals(out("val xs: List[Object] = [[1], [\"a\"]]\nprintln(xs)\n"), "[[1], [a]]\n")
+      assertEquals(out("def f(xs: List[Object]): Int = xs.size\nprintln(f([[1], [\"a\"]]))\n"), "2\n")
+    }
+
+    test("a list in a variable keeps its type") {
+      assertEquals(out("val a = [1]\nval xs = [a, [\"b\"]]\nprintln(xs.size)\n"), "2\n")
+    }
+  }
+}
+
+new NestedLiteralsSpec().run()

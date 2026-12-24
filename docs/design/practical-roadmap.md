@@ -251,6 +251,7 @@ keeps what the language offers in one file.
 - [x] A field that no constructor sets does not give a silent null.
 - [x] Arithmetic as methods: `n.abs()`, `a.max(b)`, `2.pow(10)`, `d.round(2)`.
 - [x] `Text::table(header, rows)` with numbers on the right; `date.format("yyyy-MM-dd")`.
+- [x] `[["a", 1], ["b", null]]` is a list of lists, not a `List[Object]`.
 - [x] `user.toJson()` on a `derive!(Json)` record; `pairs.toMap()`, `scan`, `"abc".take(2)`.
 - [x] Every Onion example in the documentation compiles, and a test keeps it so.
 

@@ -1423,3 +1423,11 @@ public:
 - **What you see:** E0130, naming the field.
 - **Fix:** give the value at the declaration, set it on every path of every constructor, or declare the type as `T?`.
 - **Unchanged:** `var n: Int` starts at `0`, and `var b: Boolean` at `false`. Local variables are not checked.
+
+## Lists of different literals stay lists of lists
+
+`val xs = [[1], ["a"]]` was a `List[Object]`. It is a `List[List[Object]]` now, so `xs[0].size` compiles.
+
+- **Applies to** list and map literals side by side whose types differ, with no expected type.
+- **What you see:** E0005 or E0000 where such a value, kept in a variable, goes to a `List[Object]`. A literal written there directly still fits.
+- **Fix:** write the type: `val xs: List[Object] = [[1], ["a"]]`.

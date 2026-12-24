@@ -238,7 +238,7 @@ dap.configurations.onion = {
 
 ## VSCode 連携
 
-`vscode-onion` 拡張をインストールしてください。`.on` ファイルを開くと `onion-lsp` が起動します。
+[Onion Language 拡張](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)をインストールしてください。`.on` ファイルを開くと `onion-lsp` が起動します。
 F5 キーを押すと、開いているファイルをデバッグします。プロジェクトの `src/` は `onion run`、`tests/` は
 `onion test`、それ以外のファイルはスクリプトとして動かします。入れ方は
 [インストール](../getting-started/installation.md#visual-studio-code)にあります。

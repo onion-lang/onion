@@ -198,8 +198,12 @@ own process, as always.
 
 ### Visual Studio Code
 
-With `--vscode`, the installer adds the Onion extension too. It works for Cursor, VSCodium and
-Windsurf as well.
+Search for "Onion Language" in the Extensions view, or open
+[its Marketplace page](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang).
+Open an `.on` file, and the extension offers to install Onion as well.
+
+From a terminal, `--vscode` makes the installer add the extension too. It works for Cursor, VSCodium
+and Windsurf as well.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
@@ -212,7 +216,6 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 Open an `.on` file, click left of a line number to set a breakpoint, and press F5. You get errors,
 completion, references and a debugger ([language server](../tools/language-server.md)).
 
-- **If you have only the extension,** it offers to install Onion when you open an `.on` file.
 - **If Onion is somewhere else,** set `ONION_HOME` to the directory that holds `bin`, or set
   `onion.serverPath` in VS Code to the path of `onion-lsp`.
 - **To add the extension by hand,** take `editors/onion-lang.vsix` out of the distribution, and run

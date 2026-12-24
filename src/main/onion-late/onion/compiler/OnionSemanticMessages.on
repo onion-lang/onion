@@ -797,7 +797,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "firstOrNull" => return "first"
       case "lastOrNull" => return "last"
       case "zipWithIndex" => return "withIndex"
-      case "indexed" => return "withIndex"
+      case "indexed" | "enumerate" => return "withIndex"
+      case "skip" => return "drop"
+      case "limit" => return "take"
+      case "some" => return "any"
+      case "every" => return "all"
+      case "sliding" => return "windowed"
+      case "pairwise" => return "zipWithNext"
+      case "findIndex" | "indexWhere" => return "indexOfFirst"
+      case "findLastIndex" | "lastIndexWhere" => return "indexOfLast"
+      case "uniqBy" | "uniqueBy" => return "distinctBy"
+      case "shuffled" => return "Rand::shuffle(xs)"
       case _ => return null
     }
   }

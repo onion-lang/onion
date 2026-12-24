@@ -116,6 +116,9 @@ extension[K, V] Map[K, V] {
     return this.toList().sumBy(ofEntry)
   }
 
+  // A copy whose entries stand in the order of their keys.
+  def sortedByKey(): Map[K, V] = this.sortedBy((k, v) -> k)
+
   // A copy whose entries stand in the order of `key(k, v)`, smallest first.
   def sortedBy(key: (K, V) -> ?): Map[K, V] {
     val out: Map[K, V] = new LinkedHashMap[K, V]()
@@ -423,6 +426,35 @@ extension[T] Iterable[T] {
     return out
   }
 
+  // Runs of `size` neighbours, each starting `step` after the one before.
+  def windowed(size: Int, step: Int): List[List[T]] {
+    val all = this.toList()
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    if size <= 0 || step <= 0 { return out }
+    for var i = 0; i + size <= all.size(); i += step { out.add(new ArrayList[T](all.subList(i, i + size))) }
+    return out
+  }
+
+  // Each element with the one after it.
+  def zipWithNext(): List[Pair[T, T]] = this.zipWithNext((a, b) -> new Pair[T, T](a, b))
+
+  // `f` of each element and the one after it.
+  def zipWithNext[R](f: (T, T) -> R): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    val it = this.iterator()
+    if !it.hasNext() { return out }
+    var before: T = it.next()
+    while it.hasNext() {
+      val x: T = it.next()
+      out.add(f(before, x))
+      before = x
+    }
+    return out
+  }
+
+  // The first `n` elements and the rest.
+  def splitAt(n: Int): Pair[List[T], List[T]] = new Pair[List[T], List[T]](this.take(n), this.drop(n))
+
   // The elements at the same position here and in `other`, as pairs, up to the shorter end.
   def zip[U](other: Iterable[U]): List[Pair[T, U]] = this.toList().zip(other.toList(), (a, b) -> new Pair[T, U](a, b))
 
@@ -432,6 +464,38 @@ extension[T] Iterable[T] {
   // Each element under its position, from 0: `foreach (i, x) in xs.withIndex()`.
   def withIndex(): Map[Int, T] = this.toList().withIndex()
 
+  // The first element for each value of `keyOf`.
+  def distinctBy(keyOf: T -> ?): List[T] {
+    val seen = new java.util.HashSet[Object?]()
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this {
+      if seen.add(keyOf.call(x)) { out.add(x) }
+    }
+    return out
+  }
+
+  // `f` of each element under its key, in first-seen key order.
+  def groupBy[K, V](keyOf: T -> K, f: T -> V): Map[K, List[V]] {
+    val out: Map[K, List[V]] = new LinkedHashMap[K, List[V]]()
+    foreach x in this {
+      val key: K = keyOf(x)
+      var bucket: List[V]? = out.get(key)
+      if bucket == null {
+        bucket = new ArrayList[V]()
+        out.put(key, bucket as List[V])
+      }
+      (bucket as List[V]).add(f(x))
+    }
+    return out
+  }
+
+  // Calls `f` with each element, and gives the elements on.
+  def onEach(f: T -> ?): List[T] {
+    val out = this.toList()
+    foreach x in out { f.call(x) }
+    return out
+  }
+
   // `f` of each position and element.
   def mapIndexed[R](f: (Int, T) -> R): List[R] = this.toList().mapIndexed(f)
 
@@ -440,6 +504,26 @@ extension[T] Iterable[T] {
 
   // The position of the first element `p` accepts, or -1.
   def indexOfFirst(p: T -> Boolean): Int = this.toList().indexOfFirst(p)
+
+  // The position of the last element `p` accepts, or -1.
+  def indexOfLast(p: T -> Boolean): Int {
+    var at = -1
+    var i = 0
+    foreach x in this {
+      if p(x) { at = i }
+      i += 1
+    }
+    return at
+  }
+
+  // The last element `p` accepts; null when there is none.
+  def findLast(p: T -> Boolean): T? {
+    var found: T? = null
+    foreach x in this {
+      if p(x) { found = x }
+    }
+    return found
+  }
 
   // The mean of `f` over the elements; 0.0 for none.
   def averageBy[R extends Number](f: T -> R): Double {
@@ -492,6 +576,17 @@ extension[N extends Number] Iterable[N] {
 
 // Pairs as a map: `names.zip(ages).toMap()`. A later pair replaces an earlier one with the same key.
 extension[K, V] Iterable[onion.Pair[K, V]] {
+  // The first values and the second ones, each in a list.
+  def unzip(): Pair[List[K], List[V]] {
+    val firsts: List[K] = new ArrayList[K]()
+    val seconds: List[V] = new ArrayList[V]()
+    foreach p in this {
+      firsts.add(p.first())
+      seconds.add(p.second())
+    }
+    return new Pair[List[K], List[V]](firsts, seconds)
+  }
+
   def toMap(): Map[K, V] {
     val out: Map[K, V] = new LinkedHashMap[K, V]()
     foreach p in this { out.put(p.first(), p.second()) }

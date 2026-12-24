@@ -257,7 +257,7 @@ public:
         "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join", "mkString", "first", "last",
         "any", "all", "none", "reduce", "fold", "scan", "take", "drop", "takeLast", "dropLast", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
         "chunked", "windowed", "zip", "withIndex", "mapIndexed", "forEachIndexed", "indexOfFirst", "averageBy",
-        "isEmpty", "isNotEmpty", "contains"])
+        "isEmpty", "isNotEmpty", "contains", "zipWithNext", "splitAt", "distinctBy", "onEach", "indexOfLast", "findLast"])
       checkMethods(NaturalContainer, ["sorted", "sortedDescending", "min", "max", "minOrNull", "maxOrNull"])
       checkMethods(NumberContainer, ["average"])
       checkMethods(SortContainer, ["sort"])

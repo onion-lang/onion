@@ -26,7 +26,7 @@ def main(): void {
 
 public:
   def this {
-    val cases = ["sortBy { x -> x }": "sortedBy", "sortByDescending { x -> x }": "sortedByDescending", "forall { x -> x > 0 }": "all", """joinToString(", ")""": "join", "foldLeft(0) { a, x -> a + x }": "fold", "inject(0) { a, x -> a + x }": "fold", "sumOf { x -> x }": "sumBy", "unique()": "distinct", "nonEmpty()": "isNotEmpty", "each { x -> println(x) }": "forEach", "collect { x -> x * 2 }": "map"]
+    val cases = ["sortBy { x -> x }": "sortedBy", "sortByDescending { x -> x }": "sortedByDescending", "forall { x -> x > 0 }": "all", """joinToString(", ")""": "join", "foldLeft(0) { a, x -> a + x }": "fold", "inject(0) { a, x -> a + x }": "fold", "sumOf { x -> x }": "sumBy", "unique()": "distinct", "nonEmpty()": "isNotEmpty", "each { x -> println(x) }": "forEach", "collect { x -> x * 2 }": "map", "skip(1)": "drop", "limit(1)": "take", "some { x -> x > 1 }": "any", "every { x -> x > 1 }": "all", "sliding(2)": "windowed", "findIndex { x -> x > 1 }": "indexOfFirst", "enumerate()": "withIndex", "shuffled()": "Rand::shuffle(xs)"]
 
     // a foreign collection method name on a List
     foreach (call, onionName) in cases {

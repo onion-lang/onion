@@ -1694,6 +1694,7 @@ Strings::contains(s, sub)
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
+Strings::times("=", 40)     // "=" * 40 と同じ
 ```
 
 大文字小文字と検査のヘルパー：
@@ -1715,6 +1716,10 @@ Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::substringBefore("a.tar.gz", ".")      // "a"。"a.tar.gz".substringBefore(".") とも書ける。区切りがなければ全体
+Strings::substringAfter("a.tar.gz", ".")       // "tar.gz"
+Strings::substringBeforeLast("a.tar.gz", ".")  // "a.tar"
+Strings::substringAfterLast("a.tar.gz", ".")   // "gz"
 Strings::take("2026-12-24", 4)           // "2026"。"2026-12-24".take(4) とも書ける。n は範囲内に丸められる
 Strings::drop("2026-12-24", 5)           // "12-24"
 Strings::takeLast("2026-12-24", 2)       // "24"
@@ -1807,6 +1812,7 @@ m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
 m.filterValues((v: Int) -> v > 0)              // 値で絞る。変更可能
 m.invert()                                     // キーと値を入れ替え。変更可能
+m.sortedByKey()                                // キーの順。変更可能
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
 m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
 m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
@@ -2225,6 +2231,7 @@ r.forAll((x: Int) -> x > 0)                 // すべての要素が条件を満
 ```onion
 val r = 1..5
 r.groupBy(x -> x % 2)                               // {1=[1, 3, 5], 0=[2, 4]}
+r.groupBy(x -> x % 2, x -> x * 10)                  // {1=[10, 30, 50], 0=[20, 40]}。2つ目の関数が、入れる値を作る
 r.countBy(x -> x % 2)                               // {1=3, 0=2}
 r.partition(x -> x > 3)                             // [[4, 5], [1, 2, 3]]
 r.sortedBy(x -> -x)                                 // [5, 4, 3, 2, 1]
@@ -2254,16 +2261,23 @@ r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
 r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.windowed(3, 2)                                    // [[1, 2, 3], [3, 4, 5]]。2つずつずらす
+r.zipWithNext((a, b) -> b - a)                      // [1, 1, 1, 1]。関数を省くと、隣どうしの組
+r.splitAt(2)                                        // Pair([1, 2], [3, 4, 5])
 r.zip(["a", "b"]).size                              // 組が2つ: Pair(1, a), Pair(2, b)
 r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
 r.withIndex()                                       // {0=1, 1=2, ...}
 r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
+r.onEach(x -> println(x))                           // 関数を呼んでから、要素をそのまま返す
 r.indexOfFirst(x -> x > 3)                          // 3
+r.indexOfLast(x -> x < 3)                           // 1。条件を満たす要素がなければ -1
+r.findLast(x -> x < 3)                              // 2。条件を満たす要素がなければ null
 r.reverse()                                         // [5, 4, 3, 2, 1]
 r.reversed()                                        // 同じ結果。Java 17 でも使えます
 r.filterIsInstance(Circle::class)                   // Circle である要素を List[Circle] で返します
 r.distinct()                                        // [1, 2, 3, 4, 5]
+r.distinctBy(x -> x % 2)                            // [1, 2]。キーごとに最初の要素
 r.toSet()                                           // 要素の Set
 r.any(x -> x > 4)                                   // true; exists と同じ
 r.all(x -> x > 4)                                   // false; forAll と同じ

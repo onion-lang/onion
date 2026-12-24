@@ -74,6 +74,16 @@ public:
 """ + "return Long::toString(lng)", "100")
     }
 
+    test("a text is cut at its first or last separator, and stays whole without one") {
+      run("""val f = "a.tar.gz"
+return f.substringBefore(".") + "|" + f.substringAfter(".") + "|" + f.substringBeforeLast(".") + "|" + f.substringAfterLast(".")""", "a|tar.gz|a.tar|gz")
+      run("""return "ab".substringBefore(".") + "ab".substringAfter(".") + "ab".substringBeforeLast(".") + "ab".substringAfterLast(".")""", "abababab")
+    }
+
+    test("a text times a number repeats it") {
+      run("""return "ab" * 2 + "-" * 3 + "x" * 0 + "y" * -1""", "abab---")
+    }
+
     test("toDoubleOrNull parses decimals") {
       run("""val d = Strings::toDoubleOrNull("3.5") ?: 0.0
 """ + "return Double::toString(d)", "3.5")

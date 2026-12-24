@@ -34,6 +34,8 @@ final class SyntaxHintRules {
   // a reserved word, so it parses as a bare identifier and the rest reads as
   // a stray second statement, same failure mode as LeadingLetDeclaration above.
   static val LeadingAutoDeclaration: Pattern = re"^\s*auto\s+[A-Za-z_]\w*\s*="
+  // JavaScript's `val [a, b] = xs` and `val {a, b} = p`: the names stand in parentheses.
+  static val BracketDestructure: Pattern = re"^\s*(val|var)\s*[\[{]\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*[\]}]\s*="
   static val RustStyleMutDeclaration: Pattern = re"^\s*(val|var)\s+mut\s+([A-Za-z_]\w*)"
   static val IfWhileLetBinding: Pattern = re"^\s*(if|while)\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*\{?\s*$"
   static val GuardLetElseBinding: Pattern = re"^\s*guard\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*else\b.*$"
@@ -571,6 +573,12 @@ public:
       // would otherwise misdiagnose it as a `cond ? a : b` mistake.
       if expected == "\"->\"" { return ["error.parsing.hint.nullable_grouped_type"] }
       return ["error.parsing.hint.ternary"]
+    }
+    if found == "[" || found == "{" {
+      val names = find(BracketDestructure, sourceLine)
+      if names != null && names.group(1).trim() == before.trim() {
+        return ["error.parsing.hint.bracket_destructure", names.group(1).trim(), names.group(2).trim()]
+      }
     }
     if found == "else" { return ["error.parsing.hint.dangling_else"] }
     // The parentheses rule below recognizes only the current `->` arrow.

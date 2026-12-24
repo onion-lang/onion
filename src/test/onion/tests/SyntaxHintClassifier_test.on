@@ -33,6 +33,15 @@ public:
       assertEquals(hint.arguments(), ["Int", "doubled"])
     }
 
+    test("names in brackets or braces are taken apart with parentheses") {
+      val list = classify(found = "[", expected = "<ID> or <QUOTED_ID>", context = "[a, b] = xs", sourceLine = "  val [a, b] = xs")
+      assertEquals(list.key(), "error.parsing.hint.bracket_destructure")
+      assertEquals(list.arguments(), ["val", "a, b"])
+      val braces = classify(found = "{", expected = "<ID> or <QUOTED_ID>", context = "{a} = p", sourceLine = "var {a} = p")
+      assertEquals(braces.arguments(), ["var", "a"])
+      assertEquals(classify(found = "[", context = "[a] = xs", sourceLine = "f [a] = xs").key(), null)
+    }
+
     test("prefers foreach-parentheses advice over generic old-for-in advice") {
       val hint = classify(found = "in", expected = "\",\"", sourceLine = "foreach (item in items) {")
       assertEquals(hint.key(), "error.parsing.hint.foreach_parens")

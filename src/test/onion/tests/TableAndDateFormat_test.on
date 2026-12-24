@@ -1,0 +1,48 @@
+import {
+  regression.ShellSuite
+}
+
+/** `Text::table` with a header, and `format` with a pattern on a `java.time` value. */
+class TableAndDateFormatSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("a header, a rule and numbers on the right") {
+      assertEquals(out("println(Text::table([\"Item\", \"Qty\"], [[\"Apple\", 5], [\"Melon\", 12]]))\n"),
+        "Item   Qty\n-----  ---\nApple    5\nMelon   12\n")
+    }
+
+    test("texts stay on the left, a short row is filled up, and no line ends in spaces") {
+      assertEquals(out("println(Text::table([\"a\", \"b\"], [[\"10\", \"x\"], [\"2\"]]))\n"), "a   b\n--  -\n10  x\n2\n")
+      assertEquals(out("println(Text::table([\"a\"], []))\n"), "a\n-\n")
+    }
+
+    test("a full-width character takes two columns") {
+      assertEquals(out("println(Text::table([\"名\", \"n\"], [[\"日本\", 1]]))\n"), "名    n\n----  -\n日本  1\n")
+    }
+
+    test("the table without a header stays as it was") {
+      assertEquals(out("println(Text::table([[\"a\", \"b\"], [\"cc\", \"d\"]]))\n"), "a   b\ncc  d\n")
+    }
+
+    test("a date and a time take a pattern") {
+      val time = "import { java.time.* }\n"
+      assertEquals(out(time + "println(LocalDate::of(2026, 12, 24).format(\"yyyy/MM/dd\"))\n"), "2026/12/24\n")
+      assertEquals(out(time + "println(LocalDateTime::of(2026, 12, 24, 9, 5).format(\"d MMM HH:mm\"))\n"), "24 Dec 09:05\n")
+      assertEquals(out(time + "val d: LocalDate? = LocalDate::of(2026, 12, 24)\nprintln(d?.format(\"MM\"))\n"), "12\n")
+    }
+
+    test("java.time's own format is still there") {
+      assertEquals(out("import { java.time.*; java.time.format.* }\nprintln(LocalDate::of(2026, 12, 24).format(DateTimeFormatter::ISO_DATE))\n"),
+        "2026-12-24\n")
+    }
+
+    test("the week-based year is refused, as in DateTime::format") {
+      assertEquals(out("import { java.time.* }\ntry { println(LocalDate::of(2026, 12, 28).format(\"YYYY\")) } catch e: IllegalArgumentException { println(\"refused\") }\n"),
+        "refused\n")
+    }
+  }
+}
+
+new TableAndDateFormatSpec().run()

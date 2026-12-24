@@ -2228,6 +2228,7 @@ Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::ordinal(21)               // "21st"
+Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
 
 Each is also a builtin extension method on its numeric receiver (`Long` for
@@ -2254,6 +2255,13 @@ Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
 // Name   Dept
 // Alice  Eng
 // Bob    Sales
+
+// With a header, cells may be of any type, and numbers line up on the right.
+Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
+// Item   Qty
+// -----  ---
+// Apple    5
+// Melon   12
 ```
 
 `wrap` and `table` measure width in terminal columns: a full-width (Japanese,

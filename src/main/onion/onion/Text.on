@@ -155,8 +155,57 @@ public:
     return sb.toString()
   }
 
+  /**
+   * A table with a header, a rule under it, and cells of any type: numbers line up on the
+   * right, a null is an empty cell. `Text::table(["name", "age"], people.map { p -> [p.name(), p.age()] })`.
+   */
+  static def table[T](header: List[String], rows: List[List[T]]): String {
+    var cols = header.size()
+    foreach row in rows { cols = Math::max(cols, row.size()) }
+    val lines: List[List[String]] = [padded(header, cols), new ArrayList[String]()]
+    foreach row in rows { lines.add(padded(row, cols)) }
+    val widths = new Int[cols]
+    foreach line in lines { for var c = 0; c < line.size(); c++ { widths[c] = Math::max(widths[c], displayWidth(line[c])) } }
+    for var c = 0; c < cols; c++ { lines[1].add("-".repeat(widths[c])) }
+    val numeric = new Boolean[cols]
+    for var c = 0; c < cols; c++ { numeric[c] = isNumeric(rows, c) }
+    val sb = new StringBuilder()
+    foreach line in lines {
+      if sb.length() > 0 { sb.append('\n') }
+      val text = new StringBuilder()
+      for var c = 0; c < cols; c++ {
+        val space = " ".repeat(widths[c] - displayWidth(line[c]))
+        if c > 0 { text.append("  ") }
+        text.append(if numeric[c] { space + line[c] } else { line[c] + space })
+      }
+      sb.append(text.toString().stripTrailing())
+    }
+    return sb.toString()
+  }
+
 private:
   def this { }
+
+  static def padded[T](row: List[T], cols: Int): List[String] {
+    val cells: List[String] = new ArrayList[String]()
+    for var c = 0; c < cols; c++ {
+      val cell: Object? = if c < row.size() { row[c] } else { null }
+      cells.add(if cell == null { "" } else { String::valueOf(cell) })
+    }
+    return cells
+  }
+
+  /** Whether column `c` holds a number, and nothing else but empty cells. */
+  static def isNumeric[T](rows: List[List[T]], c: Int): Boolean {
+    var seen = false
+    foreach row in rows {
+      val cell: Object? = if c < row.size() { row[c] } else { null }
+      if cell == null { continue }
+      if !(cell is Number) { return false }
+      seen = true
+    }
+    return seen
+  }
 
   // Splits one space-free word into the pieces a line may break between: a run of
   // narrow characters stays whole, and each full-width character is its own piece.

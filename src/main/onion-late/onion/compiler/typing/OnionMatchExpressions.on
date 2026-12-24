@@ -1031,7 +1031,18 @@ public:
         reportedNonExhaustive = true
       }
       // After E0042 or E0129 an expression match takes the expected type, so no second E0020 follows.
-      resultType = if reportedNonExhaustive && !asStatement && !discarded && !objectResult && branchExpected != null { branchExpected } else { TypedAST.BasicType::VOID }
+      // With nothing expected it takes what its cases share, so that `println(x match ..)` adds no E0005.
+      resultType = TypedAST.BasicType::VOID
+      if reportedNonExhaustive && !asStatement && !discarded && !objectResult {
+        if branchExpected != null {
+          resultType = branchExpected
+        } else {
+          val given: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+          foreach t in caseTerms { given.add(t.`type`()) }
+          val shared: TypedAST.Type? = sel.foldLubSilent(typeArray(given))
+          if shared != null && !(shared as TypedAST.Type).isBottomType() { resultType = shared }
+        }
+      }
     } else {
       val branchTypes: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
       foreach t in caseTerms { branchTypes.add(t.`type`()) }

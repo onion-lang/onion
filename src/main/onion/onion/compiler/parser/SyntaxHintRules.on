@@ -93,6 +93,7 @@ final class SyntaxHintRules {
   static val JsStyleForOfLoop: Pattern = re"^\s*for\s*\(\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s+of\s+(.+?)\s*\)\s*\{?\s*$"
   // `if 3 in xs`, `val b = 3 in xs`: Python's membership test, not a loop header.
   static val MembershipPosition: Pattern = re"^\s*(?:\}\s*)?(?:else\s+)?(?:if|while|val|var|return)\b"
+  static val InterfaceExtends: Pattern = re"^\s*(?:sealed\s+|internal\s+)*interface\s+([A-Za-z_]\w*)\s*(?:\[.*\])?\s*extends\s+([^{]+?)\s*(?:\{.*)?$"
   static val NotInOperator: Pattern = re"\bnot\s+in\b"
   static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
   static val JavaStyleImport: Pattern = re"^\s*import\s+(?!\{)\S"
@@ -397,6 +398,13 @@ public:
         return ["error.parsing.hint.catch_parens"]
       }
     }
+    if found == "extends" {
+      val extended = find(InterfaceExtends, sourceLine)
+      if extended != null { return ["error.parsing.hint.interface_extends", extended.group(1), extended.group(2).trim()] }
+    }
+    // `(1, "a")`: a call lists its arguments elsewhere, so only a parenthesized value stops here.
+    if found == "," && expected.trim() == "\")\"" && !before.trim().startsWith("for") { return ["error.parsing.hint.tuple"] }
+    if found == "for" && expected.contains("\"]\"") { return ["error.parsing.hint.list_comprehension"] }
     // Specific foreach syntax must win over the generic removed `for ... in` form.
     if found == "in" {
       if has(ForeachParenMistake, sourceLine) { return ["error.parsing.hint.foreach_parens"] }

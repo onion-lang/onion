@@ -308,7 +308,14 @@ final class OnionBlockElements {
     if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
     val r = returned as TypedAST.Term
     if r.`type`() == TypedAST.BasicType::VOID {
-      host.report(SemanticError::CANNOT_RETURN_VALUE, node, Items::of(returnType))
+      // For a method that returns nothing, the value is the mistake; else its absence is.
+      val body = node.result()
+      val withoutElse = body is AST.IfExpression && (body as AST.IfExpression).elseBlock() == null
+      if returnType == TypedAST.BasicType::VOID {
+        host.report(SemanticError::CANNOT_RETURN_VALUE, node, Items::of(returnType))
+      } else {
+        host.report(SemanticError::CANNOT_RETURN_VALUE, body, Items::of(returnType, JBoolean::valueOf(withoutElse)))
+      }
       return new TypedAST.Return(node.location(), termSlot(null))
     }
     val value: TypedAST.Term? = host.processAssignable(node.result(), returnType, r)

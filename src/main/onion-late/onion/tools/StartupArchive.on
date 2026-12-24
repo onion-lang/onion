@@ -37,6 +37,16 @@ println(entries.sortedBy { e -> e.name() })
 println(Files::exists(".") + " " + counts.size)
 """
 
+  /** A project's test, for `onion build`, `run` and `test`. */
+  static val SAMPLE_TEST: String = """
+import { onion.test.FunSuite }
+class SampleSpec extends FunSuite {
+public:
+  def this { test("adds") { assertEquals(1 + 1, 2) } }
+}
+new SampleSpec().run()
+"""
+
   static def java(): String = Paths::get(System::getProperty("java.home"), ["bin", "java"].toArray(new String[0])).toString()
 
   /** `onion.jar` and the jars shipped with it, without what the user's CLASSPATH added. */
@@ -105,6 +115,19 @@ println(Files::exists(".") + " " + counts.size)
     foreach i in 1..2 { OnionCli::run([good].toArray(new String[0]), Paths::get(work), System::out, System::err) }
     CompilerFrontend::runCommandLine(["-d", work, good].toArray(new String[0]))
     CompilerFrontend::runCommandLine(["-d", work, bad].toArray(new String[0]))
+    trainProject(work + File::separator + "sample")
+  }
+
+  static def trainProject(dir: String): void {
+    onion.Files::mkdirs(dir + "/src")
+    onion.Files::mkdirs(dir + "/tests")
+    onion.Files::writeText(dir + "/onion.toml", "[package]\nname = \"sample\"\nversion = \"0.1.0\"\n")
+    onion.Files::writeText(dir + "/src/main.on", "println(\"hello\")\n")
+    onion.Files::writeText(dir + "/tests/main_test.on", SAMPLE_TEST)
+    // `build` compiles, and the later ones find that nothing changed.
+    foreach command in ["build", "run", "test", "check"] {
+      OnionCli::run([command].toArray(new String[0]), Paths::get(dir), System::out, System::err)
+    }
   }
 
 public:

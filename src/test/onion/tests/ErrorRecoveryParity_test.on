@@ -94,11 +94,9 @@ public:
 """, new Err(3, 28, ""))
     }
 
-    test("an empty file") {
-      val found = recovered("")
-      assert(!found.isEmpty())
-      // It must land on EOF, which has an empty image.
-      assert(found[0].found() == "", "found=#{found[0]}")
+    test("an empty file has no error: it is a program that does nothing") {
+      assertEquals(recovered("").size, 0)
+      assertEquals(recovered("import { java.util.* }\n").size, 0)
     }
 
     // multi-error programs (exercising the sync-point skip more than once)

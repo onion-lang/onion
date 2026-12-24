@@ -1,0 +1,21 @@
+import { regression.ShellSuite }
+
+/** A file with nothing to run is a program that does nothing. */
+class EmptySourceSpec extends ShellSuite {
+public:
+  def this {
+    foreach source in ["", "// a comment\n", "import { java.util.* }\n", "module a.b\n", "/* x */\n\n"] {
+      test("nothing to run: " + source.trim()) {
+        val captured = captureScript(source, "None", [])
+        assertEquals(captured.output(), "")
+        assertEquals(errorCodes(source, "Test.on", 10).toString(), "[]")
+      }
+    }
+
+    test("an unclosed brace is still an error") {
+      assertFailure(-1, runScript("def f(): Int {\n", "None"))
+    }
+  }
+}
+
+new EmptySourceSpec().run()

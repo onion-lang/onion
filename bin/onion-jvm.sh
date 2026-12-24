@@ -16,6 +16,14 @@
 
 ONION_JVM_ARGS=""
 
+# Without a locale, as in a container, under cron or in a service, Java takes the system's text
+# for ASCII: arguments, file names and output lose every other character (`é.txt` becomes
+# `?.txt`). That is settled before any Onion code runs, so it is set here. A locale that
+# someone did set is left alone, `C` included.
+if [ -z "$LC_ALL$LC_CTYPE$LANG" ] && [ "$ONION_CONSOLE_ENCODING" != native ]; then
+    export LC_CTYPE=C.UTF-8
+fi
+
 # JDK 24 turned the `sun.misc.Unsafe` memory-access methods into a terminal deprecation
 # warning, and Scala 3.3's `LazyVals` calls one — so every single run printed four lines
 # of warnings to stderr, which lands in anything capturing a tool's output. The option

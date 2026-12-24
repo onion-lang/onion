@@ -1,4 +1,7 @@
-import { regression.ReferenceSuite }
+import {
+  java.nio.file.Path
+  regression.ReferenceSuite
+}
 
 class LauncherParitySpec extends ReferenceSuite {
   val posix: List[String] = ["bin/onion", "bin/onionc", "bin/onion-repl", "bin/onion-lsp"]
@@ -7,6 +10,16 @@ class LauncherParitySpec extends ReferenceSuite {
 
   def check(path: String, marker: String): void {
     assert(read(path).contains(marker), path + " is missing " + marker)
+  }
+
+  /** The character locale a program gets from the POSIX setup in this environment. */
+  def locale(env: Map[String, String]): String {
+    val command = new ProcessBuilder(["sh", "-c", ". ./bin/onion-jvm.sh; printf %s \"$LC_CTYPE\""])
+    command.directory(Path::of("../../..").toFile())
+    foreach name in ["LC_ALL", "LC_CTYPE", "LANG", "ONION_CONSOLE_ENCODING"] { command.environment().remove(name) }
+    command.environment().putAll(env)
+    val process = command.start()
+    return new String(process.getInputStream().readAllBytes(), "UTF-8")
   }
 
 public:
@@ -54,6 +67,15 @@ public:
 
     test("the POSIX setup names the archive") {
       check("bin/onion-jvm.sh", archive)
+    }
+
+    test("the POSIX setup chooses UTF-8 where no locale is set, and only there") {
+      if !System::getProperty("os.name").startsWith("Windows") {
+        assertEquals(locale([:]), "C.UTF-8")
+        assertEquals(locale(["LANG": "ja_JP.eucJP"]), "")
+        assertEquals(locale(["LC_ALL": "C"]), "")
+        assertEquals(locale(["ONION_CONSOLE_ENCODING": "native"]), "")
+      }
     }
 
     // Launchers of their own would drift apart from the ones above.

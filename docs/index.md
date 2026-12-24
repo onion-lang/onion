@@ -1,7 +1,5 @@
 # Onion Programming Language
 
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
-
 **Scripts that grow into programs.** Onion is a statically typed language that runs on the JVM and calls Java directly.
 
 - **Start with one file.** `onion hello.on` type-checks and runs it. A typed `main` is already a command line with `--help`.

@@ -87,7 +87,7 @@ When a source needs a newer feature, refresh the seed first ([how](bootstrap/see
 - `--print-classpath` - `onionc` only: print the classpath to run its output with (`-d` dir or `.`, then `-classpath`, then the jars the files' `//> using dep` directives resolve to), platform-separated on stdout, and exit without compiling
 - `--stacktrace` - Print the raw JVM trace for an uncaught runtime error (the default is a diagnostic-style report with the script's own frames only)
 - `ONION_DAEMON=1` (environment) - `onionc` and `onion script.on` compile through a resident daemon (`onion.tools.daemon`), started on first use; a script's classes come back and run in the caller's process; falls back to in-process compilation when the daemon cannot be reached. `java -cp onion.jar onion.tools.daemon.DaemonClient stop|status` controls it
-- `ONION_CONSOLE_ENCODING=auto|native|utf-8` (environment) - the launchers' stdout/stderr encoding (`onion.tools.ConsoleEncoding`). `auto` (default): on Windows a stream that is not a console (pipe, file, mintty) is written in UTF-8 and a console keeps its code page; other OSes unchanged. Stdin likewise: `onion.IO` decodes a pipe/file as UTF-8 and a Windows console in its code page (launcher-set `onion.stdin.encoding`; UTF-8 without a launcher). `onion.Files`/`file"…"` text is always UTF-8. Source files default to UTF-8 (`-encoding` overrides)
+- `ONION_CONSOLE_ENCODING=auto|native|utf-8` (environment) - the launchers' stdout/stderr encoding (`onion.tools.ConsoleEncoding`). `auto` (default): on Windows a stream that is not a console (pipe, file, mintty) is written in UTF-8 and a console keeps its code page; on other OSes UTF-8 replaces ASCII, which Java picks without a locale (`bin/onion-jvm.sh` sets `LC_CTYPE=C.UTF-8` there, for arguments and file names). Stdin likewise: `onion.IO` decodes a pipe/file as UTF-8 and a Windows console in its code page (launcher-set `onion.stdin.encoding`; UTF-8 without a launcher). `onion.Files`/`file"…"` text is always UTF-8. Source files default to UTF-8 (`-encoding` overrides)
 
 ## High-Level Architecture
 
@@ -200,7 +200,7 @@ Source Files (.on)
 **Standard Library** (`src/main/onion/onion/*.on`, `module onion`):
 - `IO` - Console I/O (println, readLine)
 - `Strings` - String utilities
-- `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid)
+- `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid, `token()` for secrets)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)
 - `Timing` - Time measurement (nanos, millis, measure, time, sleep)
 - `Log` - Log lines on stderr with time and level, set by `ONION_LOG` / `ONION_LOG_FORMAT=json`
@@ -230,7 +230,8 @@ Source Files (.on)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
 - `Config` - Dot-notation config access over parsed JSON
 - `Codec` - Base64/hex/URL encoding and decoding
-- `Hash` - Cryptographic and checksum digests (md5, sha256, ...)
+- `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time
+- `Crypt` - Encryption with a shared key (`newKey`, `encrypt`, `decrypt`: null when the key or the text is wrong)
 - `Outcome`, `Defect` - Reading external data: a value, or every reason it could not be read
 - `Pair` - Two values with their own types, `record Pair[A, B](first: A, second: B)`; what `xs.zip(ys)` gives
 - `Origin` - Where a value came from, in the text it was read out of

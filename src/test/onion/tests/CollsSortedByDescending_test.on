@@ -1,4 +1,7 @@
-import { regression.ShellSuite }
+import {
+  onion.tools.ShellOutcome
+  regression.ShellSuite
+}
 
 /**
  * Colls::sortedByDescending sorts a list by a key selector in descending order —
@@ -6,6 +9,9 @@ import { regression.ShellSuite }
  * plain sortedBy. Registered as a builtin extension, so it chains off a list.
  */
 class CollsSortedByDescendingSpec extends ShellSuite {
+  def returned(body: String): ShellOutcome =
+    runScript("static def main(args: String[]): String {\n" + body + "\n}\n", "None")
+
 public:
   def this {
     test("sorts by a key descending as a method chain") {
@@ -16,6 +22,28 @@ public:
  }
 """ + "      ", "None")
       assertSuccess("[9, 6, 5, 4, 3, 2, 1, 1]", result)
+    }
+
+    test("equal keys keep their order, in both directions") {
+      foreach key in ["w.length", "(\"\" + w.length)", "(w.length * 1.5)"] {
+        val result = returned("""
+val words = ["bb", "a", "cc", "d", "eee"]
+return "" + words.sortedBy { w -> KEY } + words.sortedByDescending { w -> KEY }""".replace("KEY", key))
+        assertSuccess("[a, d, bb, cc, eee][eee, bb, cc, a, d]", result)
+      }
+    }
+
+    test("the largest and smallest Int sort by their value") {
+      val list = "[3, 2147483647, -1, -2147483647 - 1, 0]"
+      assertSuccess("[-2147483648, -1, 0, 3, 2147483647][2147483647, 3, 0, -1, -2147483648]",
+        returned("return \"\" + #{list}.sortedBy { x -> x } + #{list}.sortedByDescending { x -> x }"))
+    }
+
+    test("the key of each element is asked for once") {
+      assertSuccess("100", returned("""
+var asked = 0
+(1..100).toList.sortedBy { x -> asked += 1; "" + x }
+return "" + asked"""))
     }
   }
 }

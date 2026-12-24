@@ -979,6 +979,15 @@ val hand: List[String] = Rand::sample(deck, 3)   // 重複しない3枚
 val id: String = Rand::uuid()   // 例: "3fa85f64-5717-4562-b3fc-2c963f66afa6"
 ```
 
+### Rand::token
+
+パスワード再設定のリンクや API キーのために、推測できない秘密のテキストを作ります:
+
+```onion
+val token: String = Rand::token()      // 43文字。URL にそのまま使えます。乱数は256ビットです
+val short: String = Rand::token(16)    // 16バイトの乱数から作ります。これが下限です
+```
+
 ## Assert モジュール
 
 `onion.Assert`によるテストアサーション。失敗時に`AssertionError`をスロー。
@@ -1911,6 +1920,16 @@ val stored = Hash::password("open sesame")       // 保存するテキスト
 Hash::checkPassword("open sesame", stored)       // true。stored が null なら false
 ```
 
+Webhook のように、共有の鍵でメッセージに署名するには `Hash::hmacSha256(key, text)` を使います。
+署名の比較には `Hash::same` を使います。どこで食い違っても、かかる時間が同じです:
+
+```onion
+def isFromPartner(body: String, signature: String, key: String): Boolean =
+  Hash::same(Hash::hmacSha256(key, body), signature)
+```
+
+`Hash::hmacSha256Bytes(key, bytes)` は、バイト列の鍵でバイト列に署名します。
+
 ダイジェストはいずれも `String` の組み込み拡張メソッドとしても使え、静的呼び出しの代わりに
 メソッドチェーンで書けます:
 
@@ -1938,7 +1957,16 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::base64UrlEncode("a?b>")            // "YT9iPg"。JWT と同じ形式で、Codec::base64UrlDecode で戻します
 ```
+
+画像などのバイト列には、名前が `Bytes` で終わる組を使います。
+
+| バイト列からテキストへ | テキストからバイト列へ |
+|---|---|
+| `Codec::base64EncodeBytes(bytes)` | `Codec::base64DecodeBytes(text)` |
+| `Codec::base64UrlEncodeBytes(bytes)` | `Codec::base64UrlDecodeBytes(text)` |
+| `Codec::hexEncodeBytes(bytes)` | `Codec::hexDecodeBytes(text)` |
 
 - `base64Decode` は空白文字を読み飛ばします。ファイル末尾の改行や、`base64` コマンドの 76 桁ごとの改行があってもそのままデコードできます。
   先頭のバイトオーダーマーク（BOM。「UTF-8 (BOM 付き)」で保存したファイルの先頭に付く印）も読み飛ばします。
@@ -1953,6 +1981,23 @@ Codec::urlDecode(s)
 "a b&c".urlEncode()
 s.urlDecode()
 ```
+
+## Crypt モジュール
+
+送り手と受け手が同じ鍵を持つ方式で、テキストやバイト列を暗号化します（`onion.Crypt`、AES-256-GCM）。
+
+```onion
+val key = Crypt::newKey()                       // 1度だけ作り、環境変数などで保管します
+val hidden = Crypt::encrypt(key, "4111-1111")   // "v1.l40MPCTK..."
+Crypt::decrypt(key, hidden)                     // "4111-1111"
+```
+
+- `Crypt::decrypt` は、鍵が違うときや、1文字でも書き換えられたときに `null` を返します。
+- `Crypt::encrypt` は呼ぶたびに違うテキストを返します。同じ秘密が2つあっても、見分けられません。
+- 結果は英数字と `.`、`-`、`_` だけです。Cookie、URL、データベースの列にそのまま入ります。
+- バイト列には `Crypt::encryptBytes(key, bytes)` と `Crypt::decryptBytes(key, hidden)` を使います。
+- 鍵でないテキストを渡すと `IllegalArgumentException` になります。
+- サインイン用のパスワードには `Hash::password` を使います。元に戻せない形で保存できます。
 
 ## Stats モジュール
 

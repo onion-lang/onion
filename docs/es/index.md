@@ -1,7 +1,5 @@
-<!-- en: 1466db9c49 -->
+<!-- en: ad4656d842 -->
 # Lenguaje de programación Onion
-
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **Scripts que crecen hasta ser programas.** Onion es un lenguaje de tipado estático que se ejecuta en la JVM y llama a Java directamente.
 

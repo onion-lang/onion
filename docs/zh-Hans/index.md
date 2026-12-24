@@ -1,7 +1,5 @@
-<!-- en: 1466db9c49 -->
+<!-- en: ad4656d842 -->
 # Onion 编程语言
-
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **脚本起步，长成程序。** Onion 是一门静态类型语言，运行在 JVM 上，可以直接调用 Java。
 

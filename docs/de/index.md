@@ -1,7 +1,5 @@
-<!-- en: 1466db9c49 -->
+<!-- en: ad4656d842 -->
 # Die Programmiersprache Onion
-
-![Build Status](https://github.com/onion-lang/onion/actions/workflows/build.yml/badge.svg?branch=main)
 
 **Skripte, die zu Programmen heranwachsen.** Onion ist eine statisch typisierte Sprache, die auf der JVM läuft und Java direkt aufruft.
 

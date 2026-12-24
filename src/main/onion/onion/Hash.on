@@ -6,8 +6,10 @@ import {
   java.security.NoSuchAlgorithmException
   java.security.SecureRandom
   java.util.Base64
+  javax.crypto.Mac
   javax.crypto.SecretKeyFactory
   javax.crypto.spec.PBEKeySpec
+  javax.crypto.spec.SecretKeySpec
 }
 
 /**
@@ -49,6 +51,28 @@ public:
 
   /** SHA-512 digest of raw bytes, as a 128-char hex string. */
   static def sha512Bytes(bytes: Byte[]): String = hexOf("SHA-512", bytes)
+
+  /**
+   * HMAC with SHA-256, as a 64-char hex string: a signature that only a holder of `key` can make.
+   * Check one that you received with `Hash::same`, not `==`.
+   */
+  static def hmacSha256(key: String, text: String): String =
+    hmacSha256Bytes(key.getBytes(StandardCharsets::UTF_8), text.getBytes(StandardCharsets::UTF_8))
+
+  /** `hmacSha256` of raw bytes with a raw key. */
+  static def hmacSha256Bytes(key: Byte[], bytes: Byte[]): String {
+    if key.length == 0 { throw new IllegalArgumentException("Hash::hmacSha256: the key is empty") }
+    val mac = Mac::getInstance("HmacSHA256")
+    mac.init(new SecretKeySpec(key, "HmacSHA256"))
+    return Codec::hexEncodeBytes(mac.doFinal(bytes))
+  }
+
+  /**
+   * Whether two secret texts are equal, taking the same time wherever they differ. With `==`,
+   * the time taken tells an attacker how much of a guess was right.
+   */
+  static def same(a: String, b: String): Boolean =
+    MessageDigest::isEqual(a.getBytes(StandardCharsets::UTF_8), b.getBytes(StandardCharsets::UTF_8))
 
   /**
    * Hashes a password for keeping: slow on purpose, with a salt of its own, so a stolen table
@@ -105,13 +129,7 @@ private:
   static def hexOf(algorithm: String, bytes: Byte[]): String {
     try {
       val md = MessageDigest::getInstance(algorithm)
-      val digest = md.digest(bytes)
-      val sb = new StringBuilder(digest.length * 2)
-      foreach b: Byte in digest {
-        sb.append(Character::forDigit((b >> 4) & 0xF, 16))
-        sb.append(Character::forDigit(b & 0xF, 16))
-      }
-      return sb.toString()
+      return Codec::hexEncodeBytes(md.digest(bytes))
     } catch e: NoSuchAlgorithmException {
       // Every JRE ships MD5/SHA-1/SHA-256/SHA-512, so this cannot happen for the
       // algorithms above; surface it rather than swallowing it.

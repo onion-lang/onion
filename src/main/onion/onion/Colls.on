@@ -189,21 +189,13 @@ public:
   }
 
   /** Returns a new list sorted by the given key: names.sortedBy { s -> s.length() } */
-  static def sortedBy[T](list: List[T]?, key: T -> ?): List[T] {
-    val copy = new ArrayList[T](list ?: Collections::emptyList())
-    Collections::sort(copy, (a: T, b: T) -> compareKeys(key.call(a), key.call(b)))
-    return copy
-  }
+  static def sortedBy[T](list: List[T]?, key: T -> ?): List[T] = sortedByKey(list, key, false)
 
   /**
    * Returns a new list sorted by the given key in DESCENDING order:
    * people.sortedByDescending { p -> p.age() }
    */
-  static def sortedByDescending[T](list: List[T]?, key: T -> ?): List[T] {
-    val copy = new ArrayList[T](list ?: Collections::emptyList())
-    Collections::sort(copy, (a: T, b: T) -> compareKeys(key.call(b), key.call(a)))
-    return copy
-  }
+  static def sortedByDescending[T](list: List[T]?, key: T -> ?): List[T] = sortedByKey(list, key, true)
 
   /** A new list with the comparable elements in ascending order. */
   static def sorted[T extends Comparable[T]](list: List[T]): List[T] {
@@ -611,4 +603,43 @@ private:
   }
 
   static def compareKeys(a: Object?, b: Object?): Int = (a as Comparable[Object?]).compareTo(b)
+
+  /** An element with its key, so that a sort asks for each key once. */
+  final class Keyed[T] {
+    internal val key: Object?
+    internal val item: T
+    internal def this(key: Object?, item: T) { this.key = key; this.item = item }
+  }
+
+  /** Elements with equal keys keep their order, in either direction. */
+  static def sortedByKey[T](list: List[T]?, key: T -> ?, descending: Boolean): List[T] {
+    val entries = new ArrayList[Keyed[T]]()
+    var ints = true
+    if list != null {
+      foreach item in list {
+        val made: Object? = key.call(item)
+        if !(made is JInteger) { ints = false }
+        entries.add(new Keyed[T](made, item))
+      }
+    }
+    val result = new ArrayList[T](entries.size())
+    if ints {
+      // Each number holds the key above the position, so sorting plain numbers sorts the elements.
+      val order = new Long[entries.size()]
+      for var i = 0; i < order.length; i++ {
+        val k = (entries.get(i).key as JInteger).longValue()
+        order[i] = (if descending { -1L - k } else { k }) * 4294967296L + i
+      }
+      Arrays::sort(order)
+      foreach packed in order { result.add(entries.get(packed as Int).item) }
+      return result
+    }
+    if descending {
+      Collections::sort(entries, (a: Keyed[T], b: Keyed[T]) -> compareKeys(b.key, a.key))
+    } else {
+      Collections::sort(entries, (a: Keyed[T], b: Keyed[T]) -> compareKeys(a.key, b.key))
+    }
+    foreach entry in entries { result.add(entry.item) }
+    return result
+  }
 }

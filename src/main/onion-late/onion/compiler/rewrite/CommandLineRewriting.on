@@ -399,6 +399,17 @@ protected:
     }
   }
 
+  /** The call of the user's `main`. An `Int` result is the exit code, as it is for `main(args: String[]): Int`. */
+  def mainCall(f: AST.FunctionDeclaration, arguments: List[AST.Expression]): AST.Expression {
+    val loc = f.location()
+    val called = new AST.UnqualifiedMethodCall(loc, "main", arguments, java.util.Collections::emptyList[AST.TypeNode]())
+    val result: AST.TypeNode? = f.returnType()
+    if result == null { return called }
+    val written: Object = (result as AST.TypeNode).desc()
+    if !(written is AST.PrimitiveType) || (written as AST.PrimitiveType).kind() !== AST::K_INT() { return called }
+    return staticCall(loc, typeOf(loc, "onion.Cli"), "exitCode", exprs1(called))
+  }
+
   def appendRestMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
     val loc = f.location()
     val args = f.argsList()
@@ -417,7 +428,7 @@ protected:
         argExprs.add(staticCall(loc, typeOf(loc, "onion.Cli"), rest, exprs2(id(loc, "args"), int(loc, k))))
       }
     }
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", argExprs, java.util.Collections::emptyList[AST.TypeNode]()))
+    toplevels.add(mainCall(f, argExprs))
   }
 
   def appendScalarMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
@@ -425,7 +436,7 @@ protected:
     val args = f.argsList()
     // Zero-arg main: emit a direct call with no CLI preamble
     if args.isEmpty() {
-      toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", NO_EXPRS, java.util.Collections::emptyList[AST.TypeNode]()))
+      toplevels.add(mainCall(f, NO_EXPRS))
       return
     }
     val collisions = flagSpellingCollisions("main", f.argsList())
@@ -459,7 +470,7 @@ protected:
     }
     toplevels.add(decl)
     toplevels.addAll(cliBindings(loc, f.argsList(), argExprs, bound))
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", cliFinalArgs(loc, argExprs, bound), java.util.Collections::emptyList[AST.TypeNode]()))
+    toplevels.add(mainCall(f, cliFinalArgs(loc, argExprs, bound)))
   }
 
   /**

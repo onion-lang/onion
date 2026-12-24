@@ -1154,3 +1154,11 @@ server.maxBodySize(100L * 1024L * 1024L)
   それが Java のものでない場合に限ります。
 - **表示されるエラー:** そのリストを `List[Object]` に渡すと E0000、`Shape` でないものを加えると E0005 になります。
 - **直し方:** 型を書きます。`val shapes: List[Object] = [new Circle(1), new Square(2)]` とします。
+
+## 型付きの `main` が返す `Int` は、終了コードになります
+
+`def main(path: String): Int { return 1 }` は、これまで 0 で終了していました。今は `def main(args: String[]): Int` と同じく、1 で終了します。
+
+- **対象:** `onion`、`onion run`、`onion test` と、パッケージした jar です。後ろの3つは、0 以外のどの値でも 1 で終了します。
+- **気づき方:** 件数などの結果を返しているスクリプトは、シェルや CI のジョブから失敗に見えます。
+- **直し方:** 戻り値を `void` にするか、成功したときに 0 を返してください。

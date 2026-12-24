@@ -17,7 +17,7 @@ public:
   def parse(text: String, origin: Origin): Outcome[List[T]] {
     var doc: Object? = null
     try {
-      doc = Json::parse(text)
+      doc = Json::parseExactly(text)
     } catch e: Json.JsonParseException {
       return Outcome::bad(Defect::at(origin, "", "valid JSON", e.getMessage() ?: "invalid text"))
     }

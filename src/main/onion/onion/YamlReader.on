@@ -35,12 +35,15 @@ internal final class YamlReader {
   var depth: Int = 0
   /** Where each entry of each collection begins, by its key or its index; null when nobody asks. */
   var positions: IdentityHashMap[Object, Map[Object, JInteger]]? = null
+  /** Whether a number with a fraction keeps every digit, for a shape whose component may be a BigDecimal. */
+  internal var exact: Boolean = false
   /** For each line, how many characters come before it. */
   val starts: List[JInteger] = new ArrayList[JInteger]()
 
 public:
   def this(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]) : this(text) {
     this.positions = positions
+    this.exact = true
     starts.add(0)
     foreach i in 0..<text.length() {
       val c = text.charAt(i)
@@ -775,7 +778,7 @@ private:
 
   /** `scalar`, but with every digit of a decimal when a shape reads, for its BigDecimal components. */
   def value(raw: String, line: Int): Object? =
-    if positions != null && Yaml::isFloatText(raw) { Scalars::exact(raw) } else { scalar(raw, line) }
+    if exact && Yaml::isFloatText(raw) { Scalars::exact(raw) } else { scalar(raw, line) }
 
   /** What an unquoted value stands for: null, a Boolean, a Long, a Double, or the text itself. */
   static def scalar(raw: String, line: Int): Object? {

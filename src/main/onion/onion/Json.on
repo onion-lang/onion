@@ -80,6 +80,13 @@ public:
     return new JsonParser(json, positions).parseDocument() as Object
   }
 
+  /** Parses like the public `parse`, but a number with a fraction keeps every digit. */
+  internal static def parseExactly(json: String): Object throws JsonParseException {
+    val parser = new JsonParser(json, null)
+    parser.exact = true
+    return parser.parseDocument() as Object
+  }
+
   /** Parses a JSON string, returning null on error instead of throwing. */
   static def parseOrNull(json: String?): Object? {
     var result: Object? = null
@@ -285,12 +292,15 @@ public:
 
     val json: String
     val positions: IdentityHashMap[Object, Map[Object, JInteger]]?
+    /** Whether a number with a fraction keeps every digit, for a shape whose component may be a BigDecimal. */
+    internal var exact: Boolean
     var position: Int
     var depth: Int
 
     internal def this(json: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]?) {
       this.json = json
       this.positions = positions
+      this.exact = positions != null
       this.position = 0
       this.depth = 0
     }
@@ -527,7 +537,7 @@ public:
         // read as Infinity and written back as null (#3323).
         if JDouble::isInfinite(d) { throw new JsonParseException("Number out of range: " + text, start) }
         // A shape reads the number as what its component is, and a BigDecimal wants every digit.
-        if positions != null { return Scalars::exact(text) }
+        if exact { return Scalars::exact(text) }
         return JDouble::valueOf(d)
       }
       if text.length() < 19 || (text.startsWith("-") && text.length() < 20) {

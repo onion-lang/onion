@@ -27,6 +27,20 @@ public:
       """, "2026-02-01 12345678901234567.89 2 true [true, true, true]true")
     }
 
+    test("money keeps every digit, in a list and beside a defect too") {
+      prints("""
+        record Item(price: BigDecimal) {
+          shape doc = json
+          shape front = yaml
+        }
+        def main(args: String[]): String {
+          val many = Item::doc().list().parse("[{'price':12345678901234567.89}]".replace("'", "\"")).get()
+          val bad = Item::doc().parse("{'price':'x'}".replace("'", "\""))
+          return many[0].price().toPlainString() + " " + Item::front().parse("price: 0.10\n").get().price() + " " + bad.isOk()
+        }
+      """, "12345678901234567.89 0.10 false")
+    }
+
     test("every other value class goes there and back") {
       prints("""
         record R(a: LocalTime, b: LocalDateTime, c: OffsetDateTime, d: Instant, e: Duration, f: BigInteger, g: UUID, h: URI, i: LocalDate?, j: DayOfWeek) {

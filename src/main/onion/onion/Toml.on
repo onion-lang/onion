@@ -50,6 +50,13 @@ public:
     text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]
   ): Map[String, Object] throws TomlParseException = new TomlReader(text, positions).document()
 
+  /** `parse`, in which a number with a fraction keeps every digit. */
+  internal static def parseExactly(text: String): Map[String, Object] throws TomlParseException {
+    val reader = new TomlReader(text, null)
+    reader.exact = true
+    return reader.document()
+  }
+
   /** Parses a TOML document, returning null instead of throwing. */
   static def parseOrNull(text: String?): Map[String, Object]? {
     try {

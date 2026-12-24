@@ -545,7 +545,7 @@ private:
 
   /** How a format reads text into a map and writes a map back out. */
   internal interface Codec {
-    /** Parses to a map, or throws with a character offset in the text. */
+    /** Parses to a map whose numbers keep every digit, or throws with a character offset in the text. */
     def read(text: String): Object throws Exception
 
     /**
@@ -569,7 +569,7 @@ private:
   public:
     def this { }
 
-    def read(text: String): Object throws Exception = Json::parse(text)
+    def read(text: String): Object throws Exception = Json::parseExactly(text)
 
     override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
       Json::parse(text, positions)
@@ -588,7 +588,7 @@ private:
   public:
     def this { }
 
-    def read(text: String): Object throws Exception = Yaml::parse(text)
+    def read(text: String): Object throws Exception = Yaml::parseExactly(text)
 
     override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
       Yaml::parse(text, positions)
@@ -606,7 +606,7 @@ private:
   public:
     def this { }
 
-    def read(text: String): Object throws Exception = Toml::parse(text)
+    def read(text: String): Object throws Exception = Toml::parseExactly(text)
 
     override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
       Toml::parse(text, positions)

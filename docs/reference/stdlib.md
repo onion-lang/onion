@@ -3742,9 +3742,9 @@ no part in the match is `""`. The pattern `case re"..." (a, b) =>` uses it.
 Regex::captureGroup(input, pattern, group): String?
 ```
 
-One group, counted from 1, when the whole input matches. It is `null` when the input does not match,
-and also when the group took no part, so an absent group differs from an empty one. A `T?` component
-of `record ... from re"..."` uses it.
+The text of a single group, or `null`. The first one has the number 1. It is `null` when the input does
+not match, and also when that part of the pattern is absent, so absent differs from empty. A `T?`
+component of `record ... from re"..."` uses it.
 
 ### Pattern literal overloads
 

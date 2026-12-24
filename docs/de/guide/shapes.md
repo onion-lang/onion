@@ -16,16 +16,16 @@ Beide leiten aus einem regulären Ausdruck einen Parser für einen Record ab. Si
 
 Kurz gesagt: `from`, wenn Sie nur die Treffer interessieren; `shape`, wenn auch der Rest zählt.
 
-<!-- en: 548ebb3708 -->
+<!-- en: d902db8ff1 -->
 ## `derive!(Json, Yaml)` oder `shape doc = json`? {#derive-or-json-shape}
 
 Beide wandeln einen Record in JSON um und zurück. Sie unterscheiden sich im Umfang und darin, was Sie bei einem Fehlschlag erhalten.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Komponenten | Skalare und `T?` eines Skalars | Skalare, `T?`, `List`, verschachtelte Records |
+| Komponenten | Skalare und `T?` eines Skalars | Skalare, Datumswerte, Enums, `T?`, `List`, `Map`, verschachtelte Records |
 | Fehlschlag | `null` | `Outcome` mit jedem Defekt und seinem Pfad |
-| Formate | JSON und YAML | nur JSON |
+| Formate | JSON und YAML | JSON; auch `= yaml`, `= toml` |
 | Aufruf | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, Gesetze |
 
@@ -154,7 +154,7 @@ Person::doc().parse("{\"age\": 30}")
 
 Unterstützt werden die Formate `json`, `yaml`, `toml` und `config`. Ein unbekannter Name ist ein Kompilierfehler (E0076).
 
-<!-- en: c9b248ab11 -->
+<!-- en: d1e2b8041e -->
 ### Listen, verschachtelte Records und fehlende Schlüssel
 
 Ein `json`-, `yaml`- oder `toml`-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen seine Komponenten sein:
@@ -163,6 +163,9 @@ Ein `json`-, `yaml`- oder `toml`-Shape liest Struktur und nicht nur Skalare. Neb
 - `R`, ein Record mit eigenem json-, yaml- oder toml-Shape: ein verschachteltes Objekt
 - `List[R]` eines solchen Records: ein Array von Objekten
 - ein Enum mit `case`, das einen json-Shape deklariert: [eines von mehreren Objekten](#one-of-several)
+- ein Enum ohne `case`: der Name einer Konstante
+- ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID` oder `URI`: [siehe unten](#dates-money-and-enums)
+- `Map[String, T]` von alledem: ein Objekt mit beliebigen Schlüsseln
 - `T?` von all diesen: Der Schlüssel darf fehlen oder `null` sein, und die Komponente ist dann `null`
 
 ```onion
@@ -203,6 +206,40 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+<!-- en: 00953a184b -->
+### Datumswerte, Geldbeträge und Enums
+
+Diese Typen brauchen kein eigenes Shape:
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| Komponente | Im Dokument |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | Text nach ISO 8601; in TOML ein eigener Datumstyp |
+| `Duration` | Text nach ISO 8601 wie `PT1H30M` |
+| `BigDecimal`, `BigInteger` | eine Zahl, mit allen Stellen gelesen; auch ein Text, der eine Zahl enthält, wird gelesen |
+| ein Enum | der genaue Name der Konstante |
+| `UUID`, `URI` | Text |
 
 <!-- en: 5c7ade45af -->
 ### Vorgabewerte

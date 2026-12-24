@@ -16,16 +16,16 @@ Les deux dérivent d'une expression régulière un analyseur pour un enregistrem
 
 En bref : `from` quand seules les correspondances vous intéressent ; `shape` quand le reste compte aussi.
 
-<!-- en: 548ebb3708 -->
+<!-- en: d902db8ff1 -->
 ## `derive!(Json, Yaml)` ou `shape doc = json` ? {#derive-or-json-shape}
 
 Les deux transforment un enregistrement en JSON et inversement. Ils diffèrent par leur portée et par ce qu'un échec vous donne.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Composants | scalaires et `T?` d'un scalaire | scalaires, `T?`, `List`, enregistrements imbriqués |
+| Composants | scalaires et `T?` d'un scalaire | scalaires, dates, enums, `T?`, `List`, `Map`, enregistrements imbriqués |
 | Échec | `null` | `Outcome` avec chaque défaut et son chemin |
-| Formats | JSON et YAML | JSON seulement |
+| Formats | JSON et YAML | JSON ; aussi `= yaml`, `= toml` |
 | Appel | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | En plus | `toMap` / `fromMap` | `jsonSchema()`, lois |
 
@@ -154,7 +154,7 @@ Person::doc().parse("{\"age\": 30}")
 
 Les formats pris en charge sont `json`, `yaml`, `toml` et `config`. Un nom inconnu est une erreur de compilation (E0076).
 
-<!-- en: c9b248ab11 -->
+<!-- en: d1e2b8041e -->
 ### Listes, enregistrements imbriqués et clés absentes
 
 Un shape `json`, `yaml` ou `toml` lit une structure, et pas seulement des scalaires. Outre les types scalaires, ses composants peuvent être :
@@ -163,6 +163,9 @@ Un shape `json`, `yaml` ou `toml` lit une structure, et pas seulement des scalai
 - `R`, un enregistrement qui déclare son propre shape json, yaml ou toml : un objet imbriqué
 - `List[R]` d'un tel enregistrement : un tableau d'objets
 - une énumération avec des `case` qui déclare un shape json : [un objet parmi plusieurs](#one-of-several)
+- un enum sans `case` : le nom d'une constante
+- une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID` ou `URI` : [voir plus bas](#dates-money-and-enums)
+- `Map[String, T]` de n'importe lequel d'entre eux : un objet aux clés quelconques
 - `T?` de n'importe lequel d'entre eux : la clé peut être absente ou `null`, et le composant vaut alors `null`
 
 ```onion
@@ -203,6 +206,40 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+<!-- en: 00953a184b -->
+### Dates, montants et enums
+
+Ces types n'ont pas besoin de leur propre shape :
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| Composant | Dans le document |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | texte ISO 8601 ; en TOML, une date propre au format |
+| `Duration` | texte ISO 8601 comme `PT1H30M` |
+| `BigDecimal`, `BigInteger` | un nombre, lu avec tous ses chiffres ; un texte qui contient un nombre est lu aussi |
+| un enum | le nom exact de la constante |
+| `UUID`, `URI` | texte |
 
 <!-- en: 5c7ade45af -->
 ### Valeurs par défaut

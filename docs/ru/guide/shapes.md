@@ -16,16 +16,16 @@
 
 Коротко: `from`, если важны только совпадения; `shape`, если важно и остальное.
 
-<!-- en: 548ebb3708 -->
+<!-- en: d902db8ff1 -->
 ## `derive!(Json, Yaml)` или `shape doc = json`? {#derive-or-json-shape}
 
 Оба превращают запись в JSON и обратно. Различаются они охватом и тем, что вы получаете при неудаче.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Компоненты | скаляры и `T?` от скаляра | скаляры, `T?`, `List`, вложенные записи |
+| Компоненты | скаляры и `T?` от скаляра | скаляры, даты, enum, `T?`, `List`, `Map`, вложенные записи |
 | Неудача | `null` | `Outcome` со всеми дефектами и путями к ним |
-| Форматы | JSON и YAML | только JSON |
+| Форматы | JSON и YAML | JSON; также `= yaml`, `= toml` |
 | Вызов | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Дополнительно | `toMap` / `fromMap` | `jsonSchema()`, законы |
 
@@ -154,7 +154,7 @@ Person::doc().parse("{\"age\": 30}")
 
 Поддерживаются форматы `json`, `yaml`, `toml` и `config`. Неизвестное имя — ошибка компиляции (E0076).
 
-<!-- en: c9b248ab11 -->
+<!-- en: d1e2b8041e -->
 ### Списки, вложенные записи и отсутствующие ключи
 
 Shape `json`, `yaml` или `toml` читает структуру, а не только скаляры. Помимо скалярных типов, его компонентами могут быть:
@@ -163,6 +163,9 @@ Shape `json`, `yaml` или `toml` читает структуру, а не то
 - `R` — запись с собственным json, yaml или toml shape: вложенный объект
 - `List[R]` из таких записей: массив объектов
 - перечисление с `case`, объявляющее json shape: [один из нескольких объектов](#one-of-several)
+- enum без `case`: имя константы
+- значение из `java.time`, `BigDecimal`, `BigInteger`, `UUID` или `URI`: [см. ниже](#dates-money-and-enums)
+- `Map[String, T]` из любых этих типов: объект с произвольными ключами
 - `T?` от любого из них: ключ может отсутствовать или быть `null`, и тогда компонент равен `null`
 
 ```onion
@@ -203,6 +206,40 @@ val job = Job::doc().parse(Files::readText("job.yaml"))
 job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
+
+<!-- en: 00953a184b -->
+### Даты, деньги и enum
+
+Этим типам не нужен собственный shape:
+
+```onion
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+}
+
+enum State { DRAFT, SENT, PAID }
+
+record Invoice(number: String, due: LocalDate, state: State, amounts: Map[String, BigDecimal]) {
+  shape doc = json
+}
+
+val text = """{"number": "A-1", "due": "2026-01-31", "state": "SENT", "amounts": {"JPY": 1200, "USD": 19.99}}"""
+val invoice = Invoice::doc().parse(text).get()
+println(invoice.due().plusDays(30L))       // 2026-03-02
+println(invoice.amounts()["USD"])          // 19.99
+
+Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> println(d) }
+// <input>:1: state: expected "DRAFT" or "SENT" or "PAID", found "sent"
+```
+
+| Компонент | В документе |
+|---|---|
+| `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | текст ISO 8601; в TOML — собственный тип даты |
+| `Duration` | текст ISO 8601, например `PT1H30M` |
+| `BigDecimal`, `BigInteger` | число, читается со всеми цифрами; текст с числом тоже читается |
+| enum | точное имя константы |
+| `UUID`, `URI` | текст |
 
 <!-- en: 5c7ade45af -->
 ### Значения по умолчанию

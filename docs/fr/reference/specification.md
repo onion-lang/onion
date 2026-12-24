@@ -247,7 +247,7 @@ public:
 
 Le corps peut aussi déclarer des champs. Un `static val` est une constante du type de l'enregistrement (`Fraction::ZERO`). Un champ d'instance est initialisé après le rangement des composants, à chaque construction, `copy` comprise. Ce n'est pas un composant : `equals`, `hashCode`, `toString`, `copy` et les motifs l'ignorent, et un champ qui porte le nom d'un composant donne E0009.
 
-<!-- en: 819eb2fc21 -->
+<!-- en: 6a7068fd9d -->
 #### Enregistrements avec motif (`from re"..."`)
 
 Un enregistrement peut obtenir un analyseur typé si un littéral d'expression régulière suit immédiatement la liste des composants (avant les supertypes de `conforms`). `from` est un mot-clé contextuel, reconnu seulement quand un littéral d'expression régulière le suit immédiatement ; il reste donc utilisable comme identificateur ordinaire :
@@ -262,9 +262,9 @@ Deux méthodes statiques sont générées :
 - `Access::parse(s: String): Access?` : correspondance ANCRÉE sur la chaîne entière. Chaque groupe de capture est converti dans le type déclaré de son composant, et l'enregistrement est renvoyé en cas de succès. Si rien ne correspond **ou** si une conversion échoue (par exemple un `status` non numérique), elle renvoie `null`, qui se combine bien avec les conversions intelligentes et l'opérateur Elvis.
 - `Access::parseAll(text: String): List[Access]` : découpe `text` en lignes, analyse chacune, écarte les `null` et renvoie les correspondances.
 
-Les types de composant acceptés sont `String` (tel quel) et les primitifs lisibles depuis un texte : `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. Le nombre de groupes de capture doit être égal au nombre de composants, et l'expression régulière doit être valide. Les deux sont vérifiés à la compilation (un nombre différent donne **E0060**, une expression mal formée **E0059**), et un type de composant non accepté donne **E0061**.
+Les types de composant acceptés sont les scalaires `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum, une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, et la forme `T?` de chacun. Le nombre de groupes de capture doit être égal au nombre de composants, et l'expression régulière doit être valide. Les deux sont vérifiés à la compilation (un nombre différent donne **E0060**, une expression mal formée **E0059**), et un type de composant non accepté donne **E0061**.
 
-<!-- en: a9ad69a772 -->
+<!-- en: ec0302bea4 -->
 #### `shape` : une frontière nommée pour un enregistrement
 
 Une clause `shape name = re"..."`, écrite dans le corps entre accolades d'un enregistrement, génère une méthode statique qui renvoie un `Shape[R]` : une correspondance entre texte et enregistrement, qui est une valeur comme une autre et peut fonctionner dans les deux sens. `shape` est un mot-clé contextuel, reconnu seulement à cet endroit ; il reste donc utilisable comme identificateur ordinaire.
@@ -289,7 +289,7 @@ record Person(name: String, age: Int) {
 
 Ici, les noms des composants sont les clés du document. Une clé absente et une valeur du mauvais type sont des défauts, et un document mal formé indique la ligne en cause. Un nom de format inconnu donne **E0076**.
 
-Les composants d'un shape `json`, `yaml` ou `toml` peuvent aller au-delà des scalaires : un enum ; une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID` ou `URI` ; un enregistrement ou un enum `case` qui déclare lui-même un tel shape (lu par son premier shape json ou, à défaut, par le premier yaml ou toml) ; `List[T]` et `Map[String, T]` de ceux-ci ; et `T?` de n'importe lequel, ce qui signifie que la clé peut être absente ou `null`. Une clé absente prend la valeur par défaut du composant s'il en a une, y compris dans `config`. Un défaut à l'intérieur d'une structure porte son chemin (`actions[2].owner`), et `jsonSchema()` décrit sous forme de JSON Schema les documents que lit un shape `json`. Les autres formats et les shapes d'expression régulière s'en tiennent aux scalaires (**E0061**, qui nomme la clause).
+Les composants d'un shape `json`, `yaml` ou `toml` peuvent aller au-delà des scalaires : un enum ; une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID` ou `URI` ; un enregistrement ou un enum `case` qui déclare lui-même un tel shape (lu par son premier shape json ou, à défaut, par le premier yaml ou toml) ; `List[T]` et `Map[String, T]` de ceux-ci ; et `T?` de n'importe lequel, ce qui signifie que la clé peut être absente ou `null`. Une clé absente prend la valeur par défaut du composant s'il en a une, y compris dans `config`. Un défaut à l'intérieur d'une structure porte son chemin (`actions[2].owner`), et `jsonSchema()` décrit sous forme de JSON Schema les documents que lit un shape `json`. Un shape `config` ou d'expression régulière n'accepte ni listes, ni maps, ni enregistrements imbriqués (**E0061**, qui nomme la clause).
 
 Un enregistrement peut porter **plusieurs** shapes, de n'importe quels formats. Pour un shape d'expression régulière, les types des composants, le nombre de groupes (**E0060**) et l'expression (**E0059**) sont vérifiés comme pour `from`.
 
@@ -302,7 +302,7 @@ Ce qu'un shape apporte et que `from` n'a pas :
 
 Le shape est reconstruit à chaque appel ; gardez-le dans un `val` quand vous lisez beaucoup d'entrées. `onion.Shapes::regex` est la même construction sous forme d'API ordinaire, pour un shape sur un type que vous n'avez pas déclaré.
 
-<!-- en: aed411e6ba -->
+<!-- en: be44eff58f -->
 #### `derive!` : sérialisation dérivée pour les enregistrements
 
 `derive!(Format, ...)`, après la liste des composants d'un enregistrement, fait écrire au compilateur ses méthodes de sérialisation. Il se place après une clause `from re"..."` et avant `conforms`.
@@ -329,7 +329,7 @@ Les méthodes dérivées sont statiques. Un appel sur la valeur, `v.toJson()`, e
 - Pour un composant NaN ou infini, `toYaml` lève `IllegalArgumentException`, car YAML ne saurait pas le relire. `toJson` écrit `null` à cet endroit, et `fromJson` du résultat renvoie `null`.
 - Pour des valeurs finies, l'aller-retour donne la même valeur : `fromJson(toJson(v)) == v`.
 
-Les types de composant acceptés sont les huit primitifs scalaires : `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. Un composant d'un autre type donne **E0062**. `derive!` peut coexister avec `from re"..."` sur le même enregistrement ; les deux fonctions sont indépendantes.
+Les types de composant acceptés sont les scalaires `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum, une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, et la forme `T?` de chacun. Une date ou un enum s'écrit comme une chaîne, et un `BigDecimal` comme un nombre avec tous ses chiffres. Un composant d'un autre type donne **E0062**. `derive!` peut coexister avec `from re"..."` sur le même enregistrement ; les deux fonctions sont indépendantes.
 
 <!-- en: 2869c2b6ee -->
 #### Prédicats de contrat : vérifier la spécification à la compilation

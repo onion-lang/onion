@@ -16,20 +16,20 @@ Entrambi derivano un parser per un record da un'espressione regolare. Cambia ci�
 
 In breve: `from` quando ti interessano solo le corrispondenze; `shape` quando ti interessa anche il resto.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` o `shape doc = json`? {#derive-or-json-shape}
 
 Entrambi trasformano un record in JSON e viceversa. Cambiano la portata e ciò che ottieni in caso di errore.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Componenti | scalari e `T?` di uno scalare | scalari, date, enum, `T?`, `List`, `Map`, record annidati |
+| Componenti | scalari, date, enum, `T?` | scalari, date, enum, `T?`, `List`, `Map`, record annidati |
 | Errore | `null` | `Outcome` con ogni difetto e il suo percorso |
 | Formati | JSON e YAML | JSON; anche `= yaml`, `= toml` |
 | Chiamata | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extra | `toMap` / `fromMap` | `jsonSchema()`, leggi |
 
-- **`derive!(Json, Yaml)`:** un record piatto di scalari, vuoi la chiamata in una riga, oppure ti serve YAML.
+- **`derive!(Json, Yaml)`:** un record piatto, vuoi la chiamata in una riga, oppure ti serve YAML.
 - **`shape doc = json`:** il record contiene liste o record annidati, devi dire *perché* un input non è valido, oppure ti serve un JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` scrive tutti i componenti. `parseLossless` e `printLossless` di una shape `config` non aggiungono righe per un valore predefinito usato. Una shape `config` non può scrivere `null` per un componente con valore predefinito e lancia `IllegalArgumentException`.
 - Una shape con espressione regolare e `derive!` non usano i valori predefiniti.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Che cosa legge ogni formato
 
-Solo `json`, `yaml` e `toml` arrivano a tanto. Una shape con espressione regolare o `config` si limita agli scalari e, poiché tutte le shape di un record leggono gli stessi componenti, lo stesso vale per un record che le mescola: E0061 nomina la clausola che non può leggere il componente.
+Solo `json`, `yaml` e `toml` leggono liste, map e record annidati. Una shape con espressione regolare o `config` legge un valore per componente: uno scalare, una data, un enum, un `BigDecimal`, un `UUID`:
 
-Una shape con espressione regolare o `config` accetta `T?` di uno scalare, come le altre: una chiave assente, o un gruppo di cattura che non ha partecipato alla corrispondenza, si legge come `null` invece del valore convenzionale non null di un componente mancante che non ammette null (`""` per una `String`). Anche `derive!(Json, Yaml)` accetta `T?`: una chiave mancante o un null JSON si legge come `null`, e un componente `null` viene scritto come vero `null` JSON/YAML, non come chiave omessa. In entrambi i casi, una chiave presente con il tipo sbagliato fa comunque fallire l'intero record.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Poiché tutte le shape di un record leggono gli stessi componenti, lo stesso vale per un record che le mescola: E0061 nomina la clausola che non può leggere il componente.
+
+Una shape con espressione regolare o `config` accetta `T?`, come le altre: una chiave assente, o un gruppo di cattura che non ha partecipato alla corrispondenza, si legge come `null` invece del valore convenzionale non null di un componente mancante che non ammette null (`""` per una `String`). Anche `derive!(Json, Yaml)` accetta `T?`: una chiave mancante o un null JSON si legge come `null`, e un componente `null` viene scritto come vero `null` JSON/YAML, non come chiave omessa. In entrambi i casi, una chiave presente con il tipo sbagliato fa comunque fallire l'intero record.
 
 <!-- en: c74b8c01ce -->
 ### Uno tra più {#one-of-several}

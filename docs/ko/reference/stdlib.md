@@ -1939,10 +1939,10 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 -->
+<!-- en: 0e54a302f9 -->
 ## Yaml 모듈
 
-설정 파일에서 쓰는 YAML 1.2를 읽고 씁니다(`onion.Yaml`). 값은 `Json`과 같습니다. 매핑은 `LinkedHashMap`, 시퀀스는 `ArrayList`이고, 스칼라는 같은 Java 타입이 됩니다.
+설정 파일에서 쓰는 YAML 1.2를 읽고 씁니다(`onion.Yaml`). 값은 `Json`과 같습니다. 매핑은 `LinkedHashMap`, 시퀀스는 `ArrayList`이고, 스칼라는 같은 Java 타입이 됩니다. `Long`을 넘는 정수는 `BigInteger`입니다.
 
 | 읽을 수 있는 것 | 예제 |
 |---|---|
@@ -2015,10 +2015,10 @@ println(Yaml::stringify(service))
 
 `Yaml::parse`가 준 모든 `Map`과 `List`에서 `Yaml::parse(Yaml::stringify(m))`은 `m`과 같습니다. `derive!(Yaml)`이 붙은 레코드에서는 `fromYaml(toYaml(v)) == v`입니다.
 
-<!-- en: df43e02663 -->
+<!-- en: 420b91fc2a -->
 ### `derive!(Yaml)`과 함께 쓰기
 
-`derive!(Yaml)`은 스칼라 구성 요소로 된 레코드에 `toYaml`과 `fromYaml`을 더합니다. `fromYaml`은 맞지 않는 텍스트에 `null`을 줍니다. [레코드 — derive!](specification.md#derive-record-serde-derivation)를 참고하세요.
+`derive!(Yaml)`은 평평한 레코드에 `toYaml`과 `fromYaml`을 더합니다. `fromYaml`은 맞지 않는 텍스트에 `null`을 줍니다. [레코드 — derive!](specification.md#derive-record-serde-derivation)를 참고하세요.
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -2122,7 +2122,7 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)`는 프로그램이 직접 조립하는 XML에 넣을 텍스트를 이스케이프합니다.
 - 주석과 처리 명령은 빠집니다.
 
-<!-- en: 3820af7481 -->
+<!-- en: 522157c278 -->
 ## Config 모듈
 
 점으로 구분한 경로로 JSON 설정을 읽고, 환경 변수로 덮어쓸 수 있습니다(`onion.Config`). YAML이나 TOML에는 [`Yaml`](#yaml-module)이나 [`Toml`](#toml-module)을 쓰세요.
@@ -2169,7 +2169,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- 레코드의 필드는 스칼라입니다. `T?`이거나 기본값이 있는 필드만 생략할 수 있고, 빈 환경 변수는 설정되지 않은 것으로 봅니다.
+- 필드는 스칼라, 날짜, enum, `BigDecimal`이며 리스트나 레코드는 쓸 수 없습니다. `T?`이거나 기본값이 있는 필드만 생략할 수 있고, 빈 환경 변수는 설정되지 않은 것으로 봅니다.
 - `IllegalStateException`이 없거나 맞지 않는 변수를 모두 알려 줍니다.
 - `Config::env(shape, variables)`는 대신 맵을 읽으며, 테스트에 씁니다.
 
@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 키 하나 또는 전부를 잊음 |
 | `cache.size` | 보관 중인 항목 수 |
 
-<!-- en: 3f6595362e -->
+<!-- en: 01a17a5ecd -->
 ## Db
 
 JDBC로 SQL을 씁니다. 드라이버는 들어 있지 않으며, 프로젝트가 선언한 것을 씁니다.
@@ -3581,7 +3581,7 @@ db.close()
 - List는 `in (?)`를 채웁니다. `db.query("... WHERE id IN (?)", ids)`는 `IN (?, ?, ?)`가 됩니다. 빈 List는 어떤 행과도 일치하지 않습니다. `not in (?)`에 빈 List를 주거나 다른 위치에 List를 쓰면 오류입니다.
 - enum 상수는 이름으로 기록되며, `queryAs`도 이름으로 다시 읽습니다.
 
-트랜잭션은 본문이 반환되면 커밋하고, 예외를 던지면 롤백한 뒤 다시 던집니다. 본문이 반환한 값을 반환합니다: `val id = db.transaction { t -> t.insert("...") }`. 잊어버릴 `begin`/`commit` 쌍이 없습니다. 직접 쓴 쌍 사이에서 예외가 나면 연결에 열린 트랜잭션이 남고, 다음에 오는 관계없는 문이 거기에 들어갑니다.
+트랜잭션은 본문이 반환되면 커밋하고, 예외를 던지면 롤백한 뒤 다시 던집니다. 본문이 반환한 값을 반환합니다: `val id = db.transaction { t -> t.insert("...") }`. `Result.Err`를 반환하는 본문도 롤백되며, 호출은 그 `Err`를 반환합니다. 잊어버릴 `begin`/`commit` 쌍이 없습니다. 직접 쓴 쌍 사이에서 예외가 나면 연결에 열린 트랜잭션이 남고, 다음에 오는 관계없는 문이 거기에 들어갑니다.
 
 행은 열 레이블에서 값으로 가는 `Map`이며, 조회한 순서를 따릅니다. 레이블이므로 `SELECT x AS y`는 `y`를 줍니다. 두 열의 레이블이 같으면 하나를 조용히 잃는 대신 오류가 됩니다. `AS`로 한쪽에 별칭을 붙이세요. 열은 대소문자를 가리지 않고 찾습니다. H2는 `select id`에 `ID`를 돌려주지만 `row["id"]`로 읽을 수 있습니다.
 

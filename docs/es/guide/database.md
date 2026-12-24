@@ -115,7 +115,7 @@ db.close()
 
 El nombre de una tabla o columna no puede ser un `?`. Si lo elige un usuario, búscalo en una lista tuya.
 
-<!-- en: 3dbfa9c83d -->
+<!-- en: a2d6a1594e -->
 ## Transacciones
 
 Todo lo que hay en el bloque ocurre, o no ocurre nada:
@@ -146,6 +146,7 @@ refused
 
 - Se confirma cuando termina el bloque y se deshace cuando lanza una excepción.
 - La llamada devuelve lo que devuelve el bloque: `val id = db.transaction { t -> t.insert("...") }`.
+- Un bloque que devuelve un `Result.Err` también se deshace, y la llamada devuelve ese `Err`.
 - Usa la conexión que recibe el bloque, aquí `t`, para todas sus sentencias.
 - Que sea breve. No llames a otro servicio mientras haya una transacción abierta.
 

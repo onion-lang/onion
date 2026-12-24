@@ -633,7 +633,7 @@ public:
 
 Correction : écartez d'abord `null` (`if b != null { ... }`, `b ?: default`, ou `b?.method()`/`b?[...]`) pour que le récepteur ait un type précis et non nullable.
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061` : type de composant non pris en charge par `from re"..."` ou une clause `shape`
 
 Une clause qui lit du texte et crée un enregistrement a rencontré un composant d'un type qu'elle ne sait pas lire.
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | Clause | Types de composants qu'elle lit |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, et leur forme `T?` |
-| `shape name = json`, `yaml`, `toml` | les mêmes ; un enum ; une valeur de `java.time` ; `BigDecimal`, `BigInteger`, `UUID`, `URI` ; un enregistrement avec son propre shape de ce type ; `List[T]` et `Map[String, T]` de tous ceux-ci ; et la forme `T?` de chacun |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` ; un enum ; une valeur de `java.time` ; `BigDecimal`, `BigInteger`, `UUID`, `URI` ; et la forme `T?` de chacun |
+| `shape name = json`, `yaml`, `toml` | les mêmes ; un enregistrement avec son propre shape de ce type ; `List[T]` et `Map[String, T]` de tous ceux-ci ; et la forme `T?` de chacun |
 
 Un composant `T?` absent vaut `null`. Voici ce qui donne E0061 dans toute clause : une `Map` avec d'autres clés, un tableau, `List[List[S]]`, `List[S?]` et un enregistrement sans shape :
 
@@ -659,10 +659,10 @@ Tous les shapes d'un enregistrement lisent les mêmes composants. Un enregistrem
 
 Correction : utilisez un type du tableau, ou donnez à l'enregistrement imbriqué son propre `shape doc = json`.
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062` : type de composant non pris en charge par `derive!`
 
-`derive!(Json)` et `derive!(Yaml)` ne lisent et n'écrivent que des composants scalaires : `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, et leur forme `T?`.
+`derive!(Json)` et `derive!(Yaml)` lisent et écrivent les composants formés d'une seule valeur : `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum, une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, et la forme `T?` de chacun.
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-Correction : utilisez un type scalaire. Pour des listes et des enregistrements imbriqués, utilisez `shape doc = json` au lieu de `derive!`.
+Correction : utilisez un type de la liste ci-dessus. Pour des listes et des enregistrements imbriqués, utilisez `shape doc = json` au lieu de `derive!`.
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063` : marqueur `derive!` inconnu

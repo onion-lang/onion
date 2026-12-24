@@ -16,20 +16,20 @@ Os dois derivam, de uma expressão regular, um analisador para um registro. A di
 
 Em resumo: `from` quando só importam as correspondências; `shape` quando o resto também importa.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` ou `shape doc = json`? {#derive-or-json-shape}
 
 Os dois transformam um registro em JSON e de volta. A diferença está no alcance e no que uma falha entrega a você.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Componentes | escalares e `T?` de um escalar | escalares, datas, enums, `T?`, `List`, `Map`, registros aninhados |
+| Componentes | escalares, datas, enums, `T?` | escalares, datas, enums, `T?`, `List`, `Map`, registros aninhados |
 | Falha | `null` | `Outcome` com todos os defeitos e seus caminhos |
 | Formatos | JSON e YAML | JSON; também `= yaml`, `= toml` |
 | Chamada | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, leis |
 
-- **`derive!(Json, Yaml)`:** um registro plano de escalares, você quer a chamada de uma linha ou precisa de YAML.
+- **`derive!(Json, Yaml)`:** um registro plano, você quer a chamada de uma linha ou precisa de YAML.
 - **`shape doc = json`:** o registro tem listas ou registros aninhados, você precisa dizer *por que* uma entrada falhou ou precisa de um JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` escreve todos os componentes. `parseLossless` e `printLossless` de um shape `config` não acrescentam linha por um padrão que foi usado. Um shape `config` não pode escrever `null` em um componente com valor padrão, e lança `IllegalArgumentException`.
 - Shapes de expressão regular e `derive!` não usam valores padrão.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### O que cada formato lê
 
-Só `json`, `yaml` e `toml` chegam tão longe. Um shape de expressão regular ou `config` fica nos escalares e, como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura também. E0061 nomeia a cláusula que não consegue ler o componente.
+Só `json`, `yaml` e `toml` leem listas, mapas e registros aninhados. Um shape de expressão regular ou `config` lê um valor por componente: um escalar, uma data, um enum, um `BigDecimal`, um `UUID`:
 
-Um shape de expressão regular ou `config` aceita `T?` de um escalar, como os demais: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura tem o mesmo limite. E0061 nomeia a cláusula que não consegue ler o componente.
+
+Um shape de expressão regular ou `config` aceita `T?`, como os demais: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
 
 <!-- en: c74b8c01ce -->
 ### Um entre vários {#one-of-several}

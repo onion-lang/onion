@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 Per sapere perché una riga non è stata letta, invece di ottenere `null`, usa una clausola `shape`. La guida alle shape ha una tabella su [quale usare](shapes.md#from-re-or-shape).
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## Derivare la serializzazione con `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` generano entrambe le direzioni di un formato dalla forma del record, senza serializzatori scritti a mano. `derive!` è una macro (il `!` segnala l'espansione nel punto d'uso), non una type class. Scrivi con `u.toJson()` e leggi con `User::fromJson(s)`.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Tutti i formati condividono un unico nucleo `toMap` / `fromMap`, quindi per aggiungere un formato basta un tipo della libreria standard con `parse` / `stringify` sulla `Map` condivisa: la macro non cambia. `derive!(...)` e una clausola `from re"..."` possono stare sullo stesso record. I tipi ammessi per i componenti sono gli scalari String / Int / Long / Double / Float / Boolean / Short / Byte e i rispettivi `T?`; tutto il resto è un errore di compilazione (E0062). Un marcatore sconosciuto è E0063.
+Tutti i formati condividono un unico nucleo `toMap` / `fromMap`, quindi per aggiungere un formato basta un tipo della libreria standard con `parse` / `stringify` sulla `Map` condivisa: la macro non cambia. `derive!(...)` e una clausola `from re"..."` possono stare sullo stesso record. I tipi ammessi per i componenti sono gli scalari String / Int / Long / Double / Float / Boolean / Short / Byte, un enum, un valore di `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, e i rispettivi `T?`; una lista o un record annidato è un errore di compilazione (E0062). Un marcatore sconosciuto è E0063.
 
 <!-- en: 57c99ab3eb -->
 ## Controlli eseguiti dalla build

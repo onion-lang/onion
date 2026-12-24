@@ -16,20 +16,20 @@
 
 簡單來說：只在意符合的部分時用 `from`，也在意其餘部分時用 `shape`。
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## 該用 `derive!(Json, Yaml)` 還是 `shape doc = json`？ {#derive-or-json-shape}
 
 兩者都能讓記錄與 JSON 互相轉換，差別在於能涵蓋的範圍，以及失敗時您能得到什麼。
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 組成部分 | 純量，以及純量的 `T?` | 純量、日期、enum、`T?`、`List`、`Map`、巢狀記錄 |
+| 組成部分 | 純量、日期、enum、`T?` | 純量、日期、enum、`T?`、`List`、`Map`、巢狀記錄 |
 | 失敗 | `null` | `Outcome`，包含每一個缺陷及其路徑 |
 | 格式 | JSON 與 YAML | JSON；另有 `= yaml`、`= toml` |
 | 呼叫 | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | 附加功能 | `toMap` / `fromMap` | `jsonSchema()`、定律 |
 
-- **`derive!(Json, Yaml)`：**記錄是由純量組成的平面結構、您想要一行就能呼叫，或需要 YAML。
+- **`derive!(Json, Yaml)`：**記錄是平面結構、您想要一行就能呼叫，或需要 YAML。
 - **`shape doc = json`：**記錄含有清單或巢狀記錄、必須說明輸入*為何*失敗，或需要 JSON Schema。
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` 會寫出每一個組成部分。`config` shape 的 `parseLossless` 與 `printLossless` 不會為使用了預設值的項目新增一行。`config` shape 無法為有預設值的組成部分寫出 `null`，會擲出 `IllegalArgumentException`。
 - 正規表示式 shape 與 `derive!` 不使用預設值。
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### 各種格式能讀取的內容
 
-只有 `json`、`yaml` 與 `toml` 能涵蓋這麼多。正規表示式或 `config` shape 僅限純量；由於一個記錄的所有 shape 都讀取相同的組成部分，混用它們的記錄也僅限純量。E0061 會指出無法讀取該組成部分的子句。
+只有 `json`、`yaml` 與 `toml` 會讀取清單、map 與巢狀記錄。正規表示式或 `config` shape 為每個組成部分讀取一個值：純量、日期、enum、`BigDecimal`、`UUID`：
 
-正規表示式或 `config` shape 和其他 shape 一樣接受純量的 `T?`：不存在的鍵，或未參與比對的擷取群組，會讀成 `null`，而不是不可為 null 的組成部分缺少時所得到的非 null 代表值（`String` 為 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的鍵或 JSON 的 null 會讀成 `null`，而 `null` 的組成部分會寫成真正的 JSON/YAML `null`，不會省略鍵。無論哪一種，存在但型別錯誤的鍵仍會讓整個記錄失敗。
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+由於一個記錄的所有 shape 都讀取相同的組成部分，混用它們的記錄也有相同的限制。E0061 會指出無法讀取該組成部分的子句。
+
+正規表示式或 `config` shape 和其他 shape 一樣接受 `T?`：不存在的鍵，或未參與比對的擷取群組，會讀成 `null`，而不是不可為 null 的組成部分缺少時所得到的非 null 代表值（`String` 為 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的鍵或 JSON 的 null 會讀成 `null`，而 `null` 的組成部分會寫成真正的 JSON/YAML `null`，不會省略鍵。無論哪一種，存在但型別錯誤的鍵仍會讓整個記錄失敗。
 
 <!-- en: c74b8c01ce -->
 ### 數種之一 {#one-of-several}

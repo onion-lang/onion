@@ -16,20 +16,20 @@ Bir **shape**, metin ile tipli bir değerin birbirine nasıl karşılık geldiğ
 
 Kısaca: yalnızca eşleşmeler önemliyse `from`, geri kalanı da önemliyse `shape`.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` mi, `shape doc = json` mu? {#derive-or-json-shape}
 
 İkisi de bir record'u JSON'a ve geri dönüştürür. Fark, neleri kapsadıkları ve başarısızlıkta size ne verdikleridir.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Bileşenler | skalerler ve bir skalerin `T?` biçimi | skalerler, tarihler, enum'lar, `T?`, `List`, `Map`, iç içe record'lar |
+| Bileşenler | skalerler, tarihler, enum'lar, `T?` | skalerler, tarihler, enum'lar, `T?`, `List`, `Map`, iç içe record'lar |
 | Başarısızlık | `null` | her kusuru ve yolunu içeren `Outcome` |
 | Biçimler | JSON ve YAML | JSON; ayrıca `= yaml`, `= toml` |
 | Çağrı | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Ekler | `toMap` / `fromMap` | `jsonSchema()`, yasalar |
 
-- **`derive!(Json, Yaml)`:** skalerlerden oluşan düz bir record'unuz var, tek satırlık çağrıyı istiyorsunuz veya YAML gerekiyor.
+- **`derive!(Json, Yaml)`:** düz bir record'unuz var, tek satırlık çağrıyı istiyorsunuz veya YAML gerekiyor.
 - **`shape doc = json`:** record'da listeler veya iç içe record'lar var, girdinin *neden* başarısız olduğunu söylemeniz gerekiyor veya JSON Schema gerekiyor.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` her bileşeni yazar. Bir `config` shape'inin `parseLossless` ve `printLossless`'i, kullanılan bir varsayılan için satır eklemez. `config` shape'i, varsayılanı olan bir bileşen için `null` yazamaz ve `IllegalArgumentException` fırlatır.
 - Düzenli ifade shape'i ve `derive!` varsayılanları kullanmaz.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Her biçim neyi okur
 
-Yalnızca `json`, `yaml` ve `toml` bu kadar ileri gider. Düzenli ifade veya `config` shape'i skalerlerle sınırlıdır; bir record'un tüm shape'leri aynı bileşenleri okuduğundan, bunları karıştıran bir record da öyledir. E0061, bileşeni okuyamayan bölümü belirtir.
+Listeleri, map'leri ve iç içe record'ları yalnızca `json`, `yaml` ve `toml` okur. Düzenli ifade veya `config` shape'i bileşen başına bir değer okur: bir skaler, tarih, enum, `BigDecimal` veya `UUID`:
 
-Düzenli ifade veya `config` shape'i de diğerleri gibi skalerin `T?` biçimini kabul eder: bulunmayan bir anahtar veya eşleşmeye katılmamış bir yakalama grubu, null olamayan eksik bir bileşenin aldığı null olmayan yer tutucu (`String` için `""`) yerine `null` olarak okunur. `derive!(Json, Yaml)` da `T?` kabul eder: eksik veya JSON null olan anahtar `null` okunur ve `null` bir bileşen, atlanmış bir anahtar değil, gerçek bir JSON/YAML `null`'ı olarak yazılır. Her iki durumda da bulunan ama yanlış tipteki bir anahtar tüm record'u başarısız kılar.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Bir record'un tüm shape'leri aynı bileşenleri okuduğundan, bunları karıştıran bir record için de aynısı geçerlidir. E0061, bileşeni okuyamayan bölümü belirtir.
+
+Düzenli ifade veya `config` shape'i de diğerleri gibi `T?` kabul eder: bulunmayan bir anahtar veya eşleşmeye katılmamış bir yakalama grubu, null olamayan eksik bir bileşenin aldığı null olmayan yer tutucu (`String` için `""`) yerine `null` olarak okunur. `derive!(Json, Yaml)` da `T?` kabul eder: eksik veya JSON null olan anahtar `null` okunur ve `null` bir bileşen, atlanmış bir anahtar değil, gerçek bir JSON/YAML `null`'ı olarak yazılır. Her iki durumda da bulunan ama yanlış tipteki bir anahtar tüm record'u başarısız kılar.
 
 <!-- en: c74b8c01ce -->
 ### Birkaçından biri {#one-of-several}

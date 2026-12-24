@@ -16,20 +16,20 @@
 
 简单地说：只关心匹配结果时用 `from`，也关心其余部分时用 `shape`。
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` 还是 `shape doc = json`？ {#derive-or-json-shape}
 
 两者都能把记录转换成 JSON 再转换回来，区别在于适用范围和失败时给你什么。
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 组件 | 标量，以及标量的 `T?` | 标量、日期、枚举、`T?`、`List`、`Map`、嵌套记录 |
+| 组件 | 标量、日期、枚举、`T?` | 标量、日期、枚举、`T?`、`List`、`Map`、嵌套记录 |
 | 失败 | `null` | `Outcome`，包含每个缺陷及其路径 |
 | 格式 | JSON 和 YAML | JSON；也可以用 `= yaml`、`= toml` |
 | 调用 | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | 附加功能 | `toMap` / `fromMap` | `jsonSchema()`、定律 |
 
-- **`derive!(Json, Yaml)`：** 记录是扁平的标量，你想要一行就能完成的调用，或者需要 YAML。
+- **`derive!(Json, Yaml)`：** 记录是扁平的，你想要一行就能完成的调用，或者需要 YAML。
 - **`shape doc = json`：** 记录中有列表或嵌套的记录，你必须说明输入*为什么*失败，或者需要 JSON Schema。
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` 会写出每个组件。`config` shape 的 `parseLossless` 和 `printLossless` 不会为使用了的默认值添加行。对有默认值的组件，`config` shape 无法写出 `null`，会抛出 `IllegalArgumentException`。
 - 正则 shape 和 `derive!` 不使用默认值。
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### 每种格式能读什么
 
-只有 `json`、`yaml` 和 `toml` 能做到这么多。正则和 `config` 的 shape 只支持标量；由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
+只有 `json`、`yaml` 和 `toml` 能读取列表、映射和嵌套记录。正则和 `config` 的 shape 为每个组件读取一个值：标量、日期、枚举、`BigDecimal`、`UUID`：
 
-正则和 `config` 的 shape 与其他格式一样接受标量的 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
+
+正则和 `config` 的 shape 与其他格式一样接受 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
 
 <!-- en: c74b8c01ce -->
 ### 多种对象之一 {#one-of-several}

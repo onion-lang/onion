@@ -115,7 +115,7 @@ db.close()
 
 Un nom de table ou de colonne ne peut pas être un `?`. Si un utilisateur le choisit, cherchez-le dans une liste à vous.
 
-<!-- en: 3dbfa9c83d -->
+<!-- en: a2d6a1594e -->
 ## Transactions
 
 Tout ce qui est dans le bloc a lieu, ou rien :
@@ -146,6 +146,7 @@ refused
 
 - Elle est validée à la fin du bloc et annulée quand il lève une exception.
 - L'appel renvoie ce que renvoie le bloc : `val id = db.transaction { t -> t.insert("...") }`.
+- Un bloc qui renvoie un `Result.Err` est annulé lui aussi, et l'appel renvoie cet `Err`.
 - Utilisez la connexion que reçoit le bloc, ici `t`, pour toutes ses instructions.
 - Restez bref. N'appelez pas un autre service pendant qu'une transaction est ouverte.
 

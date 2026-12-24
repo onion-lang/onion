@@ -16,20 +16,20 @@
 
 요약하면, 일치한 결과만 필요하면 `from`, 나머지도 중요하면 `shape`입니다.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)`인가 `shape doc = json`인가? {#derive-or-json-shape}
 
 둘 다 레코드를 JSON으로 바꾸고 되돌립니다. 차이는 다룰 수 있는 범위와 실패했을 때 주는 것입니다.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| 구성 요소 | 스칼라와 스칼라의 `T?` | 스칼라, 날짜, enum, `T?`, `List`, `Map`, 중첩된 레코드 |
+| 구성 요소 | 스칼라, 날짜, enum, `T?` | 스칼라, 날짜, enum, `T?`, `List`, `Map`, 중첩된 레코드 |
 | 실패 | `null` | 모든 결함과 그 경로를 담은 `Outcome` |
 | 형식 | JSON과 YAML | JSON. `= yaml`, `= toml`도 가능 |
 | 호출 | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | 추가 기능 | `toMap` / `fromMap` | `jsonSchema()`, 법칙 |
 
-- **`derive!(Json, Yaml)`:** 스칼라만 있는 평평한 레코드이고, 한 줄짜리 호출을 원하거나 YAML이 필요할 때.
+- **`derive!(Json, Yaml)`:** 평평한 레코드이고, 한 줄짜리 호출을 원하거나 YAML이 필요할 때.
 - **`shape doc = json`:** 레코드에 리스트나 중첩된 레코드가 있거나, 입력이 *왜* 실패했는지 알려야 하거나, JSON Schema가 필요할 때.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print`는 모든 구성 요소를 씁니다. `config` shape의 `parseLossless`와 `printLossless`는 쓰인 기본값에 대해 줄을 추가하지 않습니다. 기본값이 있는 구성 요소에는 `config` shape가 `null`을 쓸 수 없으며 `IllegalArgumentException`을 던집니다.
 - 정규식 shape와 `derive!`는 기본값을 쓰지 않습니다.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### 각 형식이 읽을 수 있는 것
 
-여기까지 할 수 있는 것은 `json`, `yaml`, `toml`뿐입니다. 정규식과 `config` shape는 스칼라만 다룹니다. 레코드의 모든 shape는 같은 구성 요소를 읽으므로 이들을 섞은 레코드도 마찬가지입니다. E0061이 그 구성 요소를 읽을 수 없는 절을 알려 줍니다.
+리스트, 맵, 중첩된 레코드를 읽는 것은 `json`, `yaml`, `toml`뿐입니다. 정규식과 `config` shape는 구성 요소마다 값 하나를 읽습니다. 스칼라, 날짜, enum, `BigDecimal`, `UUID`입니다.
 
-정규식과 `config` shape도 다른 형식처럼 스칼라의 `T?`는 받습니다. 키가 없거나 캡처 그룹이 일치에 참여하지 않았으면 `null`로 읽습니다. 널 비허용 구성 요소가 없을 때 얻는 null이 아닌 대체 값(`String`이면 `""`)이 아닙니다. `derive!(Json, Yaml)`도 `T?`를 받습니다. 없는 키나 JSON null은 `null`로 읽고, `null`인 구성 요소는 키를 생략하지 않고 실제 JSON/YAML `null`로 씁니다. 어느 쪽이든 키가 있는데 타입이 틀리면 레코드 전체가 실패합니다.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+레코드의 모든 shape는 같은 구성 요소를 읽으므로 이들을 섞은 레코드도 마찬가지입니다. E0061이 그 구성 요소를 읽을 수 없는 절을 알려 줍니다.
+
+정규식과 `config` shape도 다른 형식처럼 `T?`를 받습니다. 키가 없거나 캡처 그룹이 일치에 참여하지 않았으면 `null`로 읽습니다. 널 비허용 구성 요소가 없을 때 얻는 null이 아닌 대체 값(`String`이면 `""`)이 아닙니다. `derive!(Json, Yaml)`도 `T?`를 받습니다. 없는 키나 JSON null은 `null`로 읽고, `null`인 구성 요소는 키를 생략하지 않고 실제 JSON/YAML `null`로 씁니다. 어느 쪽이든 키가 있는데 타입이 틀리면 레코드 전체가 실패합니다.
 
 <!-- en: c74b8c01ce -->
 ### 여러 객체 중 하나 {#one-of-several}

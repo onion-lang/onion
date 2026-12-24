@@ -633,7 +633,7 @@ public:
 
 해결: 먼저 `null`을 제외해서(`if b != null { ... }`, `b ?: default`, `b?.method()`/`b?[...]`) 수신 객체가 확실한 널 불가 타입을 갖게 하세요.
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061`: `from re"..."`나 `shape` 절이 지원하지 않는 구성 요소 타입
 
 텍스트를 읽어 레코드를 만드는 절에 그 절이 읽을 수 없는 타입의 구성 요소가 있습니다.
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | 절 | 읽을 수 있는 구성 요소 타입 |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, 그리고 이들의 `T?` |
-| `shape name = json`, `yaml`, `toml` | 위와 같은 타입, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 이 종류의 shape를 직접 선언한 레코드, 이 모두의 `List[T]`와 `Map[String, T]`, 그리고 어느 것이든 그 `T?` |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 그리고 어느 것이든 그 `T?` |
+| `shape name = json`, `yaml`, `toml` | 위와 같은 타입, 이 종류의 shape를 직접 선언한 레코드, 이 모두의 `List[T]`와 `Map[String, T]`, 그리고 어느 것이든 그 `T?` |
 
 빠진 `T?` 구성 요소는 `null`입니다. 다음은 어느 절에서나 E0061입니다: 키가 다른 타입인 `Map`, 배열, `List[List[S]]`, `List[S?]`, shape가 없는 레코드.
 
@@ -659,10 +659,10 @@ record R(a: String, b: Inner) { shape doc = json }     // E0061: shape doc = jso
 
 해결: 표에 있는 타입을 쓰거나, 중첩된 레코드에 자체 `shape doc = json`을 선언하세요.
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062`: `derive!`가 지원하지 않는 구성 요소 타입
 
-`derive!(Json)`과 `derive!(Yaml)`은 스칼라 구성 요소만 읽고 씁니다: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, 그리고 이들의 `T?`.
+`derive!(Json)`과 `derive!(Yaml)`은 값 하나로 된 구성 요소를 읽고 씁니다: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 그리고 어느 것이든 그 `T?`.
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-해결: 스칼라 타입을 쓰세요. 리스트와 중첩된 레코드에는 `derive!` 대신 `shape doc = json`을 쓰세요.
+해결: 위 목록에 있는 타입을 쓰세요. 리스트와 중첩된 레코드에는 `derive!` 대신 `shape doc = json`을 쓰세요.
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063`: 알 수 없는 `derive!` 마커

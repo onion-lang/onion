@@ -323,6 +323,7 @@ final class OnionSyntaxResolution {
     foreach top in unit.toplevelsList() {
       if top is AST.GlobalVariableDeclaration { names.add((top as AST.GlobalVariableDeclaration).name()) }
       if top is AST.LocalVariableDeclaration { names.add((top as AST.LocalVariableDeclaration).name()) }
+      if top is AST.DestructuringDeclaration { names.addAll((top as AST.DestructuringDeclaration).namesList()) }
     }
     foreach part in d.partsList() { if !part.isWord() { names.remove(part.name() as String) } }
     if d.trailing() != null { names.remove((d.trailing() as AST.SyntaxPart).name() as String) }

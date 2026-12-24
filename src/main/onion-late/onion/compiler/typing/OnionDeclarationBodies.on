@@ -514,6 +514,7 @@ public:
     val topLevelVariables = new HashSet[String]()
     foreach toplevel: Object in toplevels {
       if toplevel is AST.LocalVariableDeclaration { topLevelVariables.add((toplevel as AST.LocalVariableDeclaration).name()) }
+      else if toplevel is AST.DestructuringDeclaration { topLevelVariables.addAll((toplevel as AST.DestructuringDeclaration).namesList()) }
       else if toplevel is AST.GlobalVariableDeclaration { topLevelVariables.add((toplevel as AST.GlobalVariableDeclaration).name()) }
     }
     val jobs = new ArrayList[DefaultJob]()

@@ -206,6 +206,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "ABSTRACT_METHOD_WITH_BODY" => return "error.semantic.abstractMethodWithBody|s0"
       case "MAP_NOT_DIRECTLY_ITERABLE" => return "error.semantic.mapNotDirectlyIterable|t0"
       case "FOREACH_PAIR_NOT_MAP" => return "error.semantic.foreachPairNotMap|t0"
+      case "DURATION_LITERAL_INVALID" => return "error.semantic.durationLiteralInvalid|s0"
       case "REGEX_PATTERN_INVALID" => return "error.semantic.regexPatternInvalid|s0"
       case "REGEX_GROUP_MISMATCH" => return "error.semantic.regexGroupMismatch|s0|s1|N0=capture group|B1=binding/was given/were given"
       case "RECORD_FROM_COMPONENT_UNSUPPORTED" => return "error.semantic.recordFromComponentUnsupported|s0|s1|s2|s3"

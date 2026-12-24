@@ -91,6 +91,16 @@ public:
     }
   }
 
+  /** Sleeps for `length`: `Timing::sleep(duration"1.5s")`. Zero or less returns immediately. */
+  static def sleep(length: java.time.Duration): void {
+    if length.isNegative() || length.isZero() { return }
+    try {
+      Thread::sleep(length.toMillis(), length.getNano() % 1000000)
+    } catch e: InterruptedException {
+      Thread::currentThread().interrupt()
+    }
+  }
+
   /**
    * Sleeps for the specified number of nanoseconds.
    * A zero or negative duration returns immediately.

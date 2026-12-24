@@ -11,7 +11,7 @@ module onion.compiler
  * Semantic Error Codes for the Onion Compiler
  *
  * This enum defines all semantic error types that can be reported during
- * type checking. Each error has a unique code (E0000-E0130) for identification
+ * type checking. Each error has a unique code (E0000-E0131) for identification
  * and i18n message lookup.
  *
  * == Error Categories ==
@@ -68,8 +68,8 @@ module onion.compiler
  *   - NON_EXHAUSTIVE_PATTERN_MATCH, MATCH_VALUE_NEEDS_DEFAULT, UNKNOWN_PARAMETER_NAME, DUPLICATE_ARGUMENT
  *   - POSITIONAL_AFTER_NAMED, WRONG_BINDING_COUNT, NOT_A_RECORD_TYPE
  *
- * '''Regex and Label Errors (E0058-E0060)'''
- *   - LABEL_NOT_FOUND, REGEX_PATTERN_INVALID, REGEX_GROUP_MISMATCH
+ * '''Regex and Label Errors (E0058-E0060, E0131)'''
+ *   - LABEL_NOT_FOUND, REGEX_PATTERN_INVALID, REGEX_GROUP_MISMATCH, DURATION_LITERAL_INVALID
  *
  * '''Record Errors (E0061-E0063, E0086)'''
  *   - RECORD_FROM_COMPONENT_UNSUPPORTED, RECORD_DERIVE_COMPONENT_UNSUPPORTED
@@ -449,7 +449,12 @@ enum SemanticError(code: Int) {
   IMPLEMENTATION_NOT_PUBLIC(128),
   MATCH_VALUE_NEEDS_DEFAULT(129),
   /** A field whose type does not allow its default value, left unassigned by a constructor. */
-  FIELD_WITHOUT_VALUE(130)
+  FIELD_WITHOUT_VALUE(130),
+
+  /**
+   * E0131: `duration"1x"`: the text is no length of time.
+   */
+  DURATION_LITERAL_INVALID(131)
 public:
   def errorCode(): String = String::format("E%04d", this.code())
 }

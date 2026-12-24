@@ -1259,6 +1259,19 @@ f.awaitTimeout(5000L)  // タイムアウト付きでブロック（ミリ秒）
 f.getOrElse(0)         // 結果を取得、失敗時はデフォルト値
 ```
 
+### 制限時間
+
+`f.timeout(limit)` は、時間内に `f` の結果が出なければ `TimeoutException` で失敗する Future です。
+`awaitTimeout` と違ってブロックしないので、続けて代わりの値を決められます。
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // timeout(2000L) のようにミリ秒でもよい
+  .recover { e -> 0 }
+```
+
+処理そのものは止まりません。結果を待つのをやめるだけです。
+
 ### ステータス照会
 
 ```onion
@@ -2410,18 +2423,33 @@ try (val watcher = Files::watch("src")) {
 ## Resources モジュール
 
 Onionのスキームプレフィックス文字列リテラルの実体（`onion.Resources`）。デフォルトの静的
-インポート対象なので、3つのファクトリ関数はすべて非修飾で解決する——リテラル糖衣構文と
+インポート対象なので、次のファクトリ関数はすべて非修飾で解決する——リテラル糖衣構文と
 まったく同じように:
 
 ```onion
 Resources::file(path)                  // file"path" / file(path) と同じ、FileResourceを返す
 Resources::http(url)                   // http"url" / http(url) と同じ、HttpResourceを返す
 Resources::re(pattern)                 // re"pattern" / re(pattern) と同じ、コンパイル済みPattern
+Resources::duration(text)              // duration"text" / duration(text) と同じ、java.time.Duration
 ```
 
 `file"x"` は非修飾呼び出し `file("x")` に脱糖される。動的なパスには関数形式をそのまま使う
 （`file(pathVariable)`）——リテラルと関数呼び出しは完全に等価。`http"…"` / `http(url)`、
 `re"…"` / `re(pattern)` も同様。
+
+`duration"1h30m"` は時間の長さです。単位は `w`、`d`、`h`、`m`、`s`、`ms` です。
+リテラルが時間の長さとして読めなければ、コンパイルエラー（E0131）になります。
+外から来た文字列には `Format::parseDuration` を使います。読めないときは例外ではなく `null` を返します。
+時間の長さを受け取るのは次の関数です。
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 ## FileResource
 

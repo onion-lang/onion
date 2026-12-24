@@ -414,6 +414,7 @@ onion.Concurrent$Channel#receiveTimeout=clock
 onion.Future#*=pure
 onion.Future#delay=clock
 onion.Future#awaitTimeout=clock
+onion.Future#timeout=clock
 onion.Future$ThrowingSupplier#*=pure
 
 # ---- randomness ------------------------------------------------------------

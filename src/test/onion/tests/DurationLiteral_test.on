@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+/** `duration"1m30s"`, and the library calls that take a length of time. */
+class DurationLiteralSpec extends ShellSuite {
+  def output(body: String): String = captureScript(body, "None", []).output().trim()
+
+public:
+  def this {
+    test("the literal and the function give a java.time.Duration") {
+      assertEquals(output("val d: java.time.Duration = duration\"1m30s\"\nprintln(d.toSeconds() + \" \" + duration(\"250\" + \"ms\").toMillis())"), "90 250")
+    }
+
+    test("a literal that is no length of time is E0131, and any other text throws") {
+      assertEquals(errorCodes("println(duration\"5 minutes\")", "Test.on", 10), ["E0131"])
+      assertEquals(output("val s = \"x\"\ntry { println(duration(s + s)) } catch e: IllegalArgumentException { println(e.message.contains(\"xx\")) }"), "true")
+    }
+
+    test("a function of one's own named duration wins") {
+      assertEquals(output("def duration(s: String): Int = s.length()\nprintln(duration\"abcd\")"), "4")
+    }
+
+    test("a Future with a time limit") {
+      assertEquals(output("""val slow = Future::async { Timing::sleep(duration"20s"); 1 }
+println(slow.timeout(duration"20ms").recover { e -> if e is java.util.concurrent.TimeoutException { -1 } else { -2 } }.await())
+println(Future::async { 4 }.timeout(20000L).map { x -> x + 1 }.await())
+println(Future::failed(new RuntimeException("no")).timeout(20000L).recover { e -> e.message }.await())
+println(slow.isCompleted())"""), "-1\n5\nno\nfalse")
+    }
+
+    test("sleep, delay, every and awaitTimeout") {
+      assertEquals(output("""val start = Timing::millis()
+Timing::sleep(duration"30ms")
+Timing::sleep(duration"-1s")
+Future::delay(duration"30ms").awaitTimeout(duration"20s")
+val runs = new java.util.concurrent.CountDownLatch(2)
+val work = Concurrent::every(duration"5ms") { runs.countDown() }
+println(runs.await(20L, java.util.concurrent.TimeUnit::SECONDS))
+work.close()
+println(Timing::millis() - start >= 60L)"""), "true\ntrue")
+    }
+
+    test("a request takes one, and refuses zero") {
+      assertEquals(output("println(Http::request(\"GET\", \"http://localhost:1\").timeout(duration\"20s\").send().isErr())\ntry { Http::request(\"GET\", \"http://localhost:1\").timeout(duration\"0s\") } catch e: IllegalArgumentException { println(\"zero\") }"), "true\nzero")
+    }
+  }
+}
+
+new DurationLiteralSpec().run()

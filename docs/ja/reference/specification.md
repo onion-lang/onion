@@ -717,7 +717,7 @@ val body = http"https://api.example.com".get() // HttpResource: get/getJson/post
 ```
 
 `prefix"raw"` は、`prefix("raw")` という呼び出しの意味です。**どの識別子でも**接頭辞になります。
-`re`、`file`、`http` は、デフォルトで import される `onion.Resources` の関数です。関数を定義すれば、
+`re`、`file`、`http`、`duration` は、デフォルトで import される `onion.Resources` の関数です。関数を定義すれば、
 自分の接頭辞を作れます。`sql"SELECT ..."` は `sql("SELECT ...")` を呼びます。リテラルでない値には、
 関数を呼びます: `file(path)`。
 

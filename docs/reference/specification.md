@@ -745,7 +745,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` means the call `prefix("raw")`, for **any identifier**. `re`, `file` and `http` are
+`prefix"raw"` means the call `prefix("raw")`, for **any identifier**. `re`, `file`, `http` and `duration` are
 functions of `onion.Resources`, which is imported by default. Define a function to make your own
 prefix: `sql"SELECT ..."` calls `sql("SELECT ...")`. For a value that is not a literal, call the
 function: `file(path)`.

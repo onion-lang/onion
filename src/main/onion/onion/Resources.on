@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.time.Duration
   java.util.regex.Pattern
 }
 
@@ -24,6 +25,19 @@ public:
 
   /** A compiled regular expression. */
   static def re(pattern: String): Pattern = Pattern::compile(pattern)
+
+  /**
+   * A length of time, as a person writes it: `duration"1h30m"`, `duration"250ms"`.
+   *
+   * Throws IllegalArgumentException for any other text; `Format::parseDuration` gives null there.
+   */
+  static def duration(text: String): Duration {
+    val length = Format::parseDuration(text)
+    if length == null {
+      throw new IllegalArgumentException("not a length of time: \"" + text + "\"; write it like \"1h30m\", \"1.5s\" or \"250ms\"")
+    }
+    return length as Duration
+  }
 
 private:
   def this { }

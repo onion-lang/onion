@@ -136,16 +136,47 @@ public:
       assertFailure(-1, result)
     }
 
-    test("takes no default value for a parameter") {
-      val result = runScript("""class Test1 {
-public:
-  static def main(args: String[]): Int {
-    def g(x: Int = 3): Int = x
-    return g()
+    test("a parameter may have a default value") {
+      val result = runScript("""def main(args: String[]): String {
+  var level = 1
+  val out = new java.util.ArrayList[String]()
+  def log(text: String, at: Int = level * 10, tag: String? = null, more: List[String] = []): void {
+    out.add(text + at + (tag ?: "-") + more.size)
   }
+  log("a")
+  level = 2
+  log("b")
+  log("c", 7)
+  log("d", 7, "t")
+  log("e", 7, "t", ["x"])
+  def total(n: Int, acc: Int = 0): Int {
+    if n == 0 { return acc }
+    return total(n - 1, acc + n)
+  }
+  def area(w: Int, h: Int = w): Int = w * h
+  def none(n: Int = 5): Int = n
+  val at = 100
+  def hidden(x: Int = at): Int = x
+  foreach i in 1..1 { val at = 3; out.add("" + hidden() + at) }
+  val f: (Int, Int) -> Int = total
+  return out.join(",") + " " + total(100000) + " " + area(3) + area(3, 4) + none() + f(2, 1)
 }
 """, "LocalFunctionDefault.on")
-      assertFailure(-1, result)
+      assertSuccess("a10-0,b20-0,c7-0,d7t0,e7t1,1003 705082704 91254", result)
+    }
+
+    test("a default value sees functions in the same row, and a do block") {
+      val result = runScript("""def main(args: String[]): String {
+  def a(n: Int = b()): Int = n + 1
+  def b(n: Int = 4, o: Option[Int] = do[Option] { x <- Option::some(1); yield x + 1 }): Int = n + o.get()
+  return "" + a() + b(1)
+}
+""", "LocalFunctionDefaultRow.on")
+      assertSuccess("73", result)
+    }
+
+    test("a required parameter cannot follow one with a default value") {
+      assertFailure(-1, runScript("def main(args: String[]): Int {\n  def g(x: Int = 3, y: Int): Int = x\n  return g(1, 2)\n}\n", "LocalFunctionDefaultFirst.on"))
     }
 
     test("functions in a row call each other, whichever comes first") {

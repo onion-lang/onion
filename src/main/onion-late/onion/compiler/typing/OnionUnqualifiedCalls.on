@@ -307,6 +307,11 @@ final class OnionUnqualifiedCalls {
     }
     // A block `def f` hides every outer `f`, whatever the arguments (#3684).
     if context.isLocalDef(node.name()) && !host.hasTypeArguments(node) {
+      val filled = AST::withDefaults(node.name(), host.args(node).length)
+      if context.isLocalDef(filled) && !host.hasNamedArguments(node) {
+        context.recordUsage(node.name())
+        return typeLocalDefCall(new AST.UnqualifiedMethodCall(node.location(), filled, node.argsList(), node.typeArgsList()), context, expected)
+      }
       return typeLocalDefCall(node, context, expected)
     }
     val unnamed = OnionAnonymousObjects::selfIn(context)

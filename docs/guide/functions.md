@@ -225,8 +225,10 @@ def total(xs: List[Int]): Int {
   cannot take are a compile error; the outer function is not tried.
 - It is a function value, so it can be passed on: `val f: (Int) -> Int = fact`.
 - The parentheses are required, also with no parameters: `def now(): Long = ...`.
-- Parameters take no default value and no varargs. There are no type parameters, but
-  the enclosing method's are in scope.
+- Its last parameters may have default values: `def log(text: String, level: Int = 1): void { ... }`.
+  A default value is computed at each call that leaves it out.
+- Its arguments are given in order, not by name. It takes no varargs and no type parameters, but
+  the enclosing method's type parameters are in scope.
 - A self-call in return position is [a loop](#tail-recursion), as in a
   method: it does not grow the stack.
 

@@ -43,7 +43,9 @@ protected:
       throw fail()
     }
     while blockElementFollows() {
-      elements.add(blockElement())
+      val element = blockElement()
+      elements.add(element)
+      elements.addAll(LocalFunctionDefaults::hiddenFor(element))
       semicolonAfterBlock()
       eols()
     }

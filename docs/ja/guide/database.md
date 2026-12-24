@@ -72,6 +72,7 @@ bob: age unknown
 - **列は、同じ名前の要素に入ります。** `created_at` は `createdAt` に入ります。
 - **NULL になりうる列**には、`?` の付いた要素が要ります。それ以外の所に NULL が来ると、列の名前を示す
   エラーになります。
+- **列のない要素**には、既定値が要ります。例：`tags: List[String] = []`
 
 ## 値から SQL を組み立てない
 
@@ -88,6 +89,28 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // 正しい
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // 誤り: 値が SQL になる
+db.close()
+```
+<!-- onion-output: stdout -->
+```text
+1
+```
+
+List は、長さに関係なく `in (?)` に渡せます。enum の定数は、名前で書き込みます。
+
+<!-- onion-example: run -->
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 <!-- onion-output: stdout -->

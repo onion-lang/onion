@@ -1,0 +1,26 @@
+import { regression.CompilerSuite }
+
+/** What a wrong call or a wrong default value of a local function reports, and how often. */
+class LocalFunctionDefaultsSpec extends CompilerSuite {
+  def codes(body: String): List[String] = errorCodes("def main(args: String[]): void {\n" + body + "\n}\n", "Test.on", 10)
+
+public:
+  def this {
+    test("a default value that does not fit is one error, however many calls leave it out") {
+      assertEquals(["E0000"], codes("def g(a: Int, x: Int = \"no\", y: Int = 2): Int = x\nprintln(g(1) + g(1, 2) + g(2))"))
+    }
+
+    test("too few, too many or wrong arguments name the function's type") {
+      foreach call in ["g()", "g(1, 2, 3)", "g(\"a\")"] {
+        val source = "def main(args: String[]): void {\n  def g(a: Int, b: Int = 1): Int = a + b\n  " + call + "\n}\n"
+        assertEquals(["E0005"], errorCodes(source, "Test.on", 10))
+        assert(messages(source, "Test.on", 10, "\n").contains("(Int, Int) -> Int") || call == "g(\"a\")")
+      }
+    }
+
+    test("getInt on a row says how to read it") {
+      assert(messages("val row: Map[String, Object] = [:]\nprintln(row.getInt(\"n\"))\n", "Test.on", 10, "\n").contains("m[\"key\"] as Int"))
+    }
+  }
+}
+new LocalFunctionDefaultsSpec().run()

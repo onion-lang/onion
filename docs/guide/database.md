@@ -72,6 +72,7 @@ bob: age unknown
 - **A column fills the component of the same name.** `created_at` fills `createdAt`.
 - **A column that may be NULL** needs a component with `?`. A NULL anywhere else is an error that names
   the column.
+- **A component without a column** needs a default value: `tags: List[String] = []`.
 
 ## Never build SQL from values
 
@@ -89,6 +90,28 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // right
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL
+db.close()
+```
+<!-- onion-output: stdout -->
+```text
+1
+```
+
+A List fills `in (?)`, whatever its length. An enum constant is written by its name:
+
+<!-- onion-example: run -->
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 <!-- onion-output: stdout -->

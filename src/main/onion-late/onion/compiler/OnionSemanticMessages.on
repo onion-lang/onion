@@ -1352,12 +1352,26 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def nullableArgumentHint(found: Object[]): String =
     format(message("suggestion.nullableArgument"), [String::valueOf((found[0] as JInteger).intValue() + 1), typeName(found[2]), typeName(found[1])])
 
+  /** `row.getInt("n")`, as on a JDBC result: the type to read the value of a `Map` as. */
+  static def mapValueRead(targetType: Object, name: String): String? {
+    if !isClassNamed(targetType, "java.util.Map") { return null }
+    val read = if name.startsWith("get") { name.substring(3) } else { "" }
+    val known = ["Int", "Long", "Double", "Boolean", "String"]
+    return if known.contains(read) { read } else { null }
+  }
+
+  static def isFunctionType(t: Object?): Boolean =
+    t != null && isClassType(t) && rawName(asClassType(t as Object)).matches("onion\\.Function\\d+")
+
   static def methodNotFound(items: Object[]): String {
     val targetType: Object? = items[0]
     val name = str(items[1])
     val argTypes = typeArray(items[2])
     // Set only where the arguments were not all typed (a lambda or named argument, #3538).
     val args = if items.length > 10 && items[10] != null { str(items[10]) } else { typeNames(argTypes) }
+    if name == "call" && isFunctionType(targetType) {
+      return format(message("error.semantic.functionValueArguments"), [typeName(targetType), args])
+    }
     val isUnqualifiedCall = items.length > 3 && isTrue(items[3])
     val calledStatically = items.length > 6 && isTrue(items[6])
     val enclosingStaticOwner: String? = if items.length > 7 && items[7] != null { str(items[7]) } else { null }
@@ -1402,6 +1416,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
       suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
+    } else if mapValueRead(targetType, name) != null {
+      suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {
       suggestion = format1(message("suggestion.recordPosition"), accessors(componentsOf(targetType)))
     } else if !sameName.isEmpty() {

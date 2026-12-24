@@ -1,0 +1,30 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.Absent
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+/**
+ * `derive!(Json, Yaml)` writes the statics `User::toJson(user)`, `toYaml` and `toMap`.
+ * `user.toJson()` finds the same static here. It is asked last, so a method, a component or an
+ * extension of that name keeps its meaning.
+ */
+final class DerivedConversions {
+  static def isConversion(name: String): Boolean = name == "toJson" || name == "toYaml" || name == "toMap"
+
+  static def rawOf(t: Object): Object =
+    if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
+
+public:
+  /** The public static of `receiver`'s class that takes exactly the receiver; null when there is none. */
+  static def find(receiver: TypedAST.ObjectType, name: String): TypedAST.Method? {
+    if !isConversion(name) { return null }
+    foreach m in receiver.methods(name) {
+      if !CallBits::isStatic(m) || !Modifier::isPublic(m.modifier()) || m.arguments().length != 1 { continue }
+      if rawOf(m.arguments()[0]) === rawOf(receiver) { return m }
+    }
+    return null
+  }
+}

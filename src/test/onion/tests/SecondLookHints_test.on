@@ -1,0 +1,65 @@
+import { regression.HintSuite }
+
+/** Errors that named the wrong fix, or none, for a common slip. */
+class SecondLookHintsSpec extends HintSuite {
+  def text(source: String): String = messages(source, "test.on", 10, "\n")
+
+  def codes(source: String): List[String?] = allCodes(source, "test.on", 10)
+
+  def hinted(source: String, key: String): Boolean =
+    text(source).contains(english().getString(key)) || text(source).contains(japanese().getString(key))
+
+public:
+  def this {
+    test("a text where a number is wanted names the conversion") {
+      assert(text("val a: Int = \"3\"\n").contains("`.toInt()`"))
+      assert(text("val a: Double = \"3\"\n").contains("`.toDoubleOrNull()`"))
+      assertEquals(codes("val a: Int = \"3\"\n"), ["E0000"])
+    }
+
+    test("a wider number names the cast, and a number where a text is wanted the interpolation") {
+      assert(text("val a: Long = 3\nval b: Int = a\n").contains("(n as Int)"))
+      assert(text("val s: String = 3\n").contains("\"\" + n"))
+    }
+
+    test("other pairs of types get no such hint") {
+      assert(!text("val b: Boolean = \"true\"\n").contains(".to"))
+      assert(!text("val xs: List[Int] = [\"a\"]\n").contains(".to"))
+    }
+
+    test("an if without else as a body says so") {
+      val source = "def f(n: Int): String = if n > 0 { \"a\" }\n"
+      assertEquals(codes(source), ["E0020"])
+      assert(hinted(source, "suggestion.ifWithoutElse"))
+      assert(!hinted("def f(n: Int): String = println(n)\n", "suggestion.ifWithoutElse"))
+    }
+
+    test("a method that returns nothing keeps its own message") {
+      assert(hinted("def f(n: Int): void { return println(n) }\n", "error.semantic.cannotReturnValue"))
+    }
+
+    test("a match that leaves a case out is one error") {
+      val color = "enum Color { RED, GREEN }\nval c = Color::RED\n"
+      assertEquals(codes(color + "println(c match { case RED => 1 })\n"), ["E0042"])
+      assertEquals(codes(color + "val x = c match { case RED => 1 }\nprintln(x + 1)\n"), ["E0042"])
+    }
+
+    test("an implicit lambda parameter asks for a name") {
+      assert(text("println([1].map { it * 2 })\n").contains("{ x -> ... }"))
+      assert(text("println([\"a\"].map(_.trim()))\n").contains("{ x -> ... }"))
+    }
+
+    test("a tuple, a list comprehension and an extending interface show the Onion form") {
+      assert(hinted("val t = (1, \"a\")\n", "error.parsing.hint.tuple"))
+      assert(hinted("val xs = [x * 2 for x in [1, 2]]\n", "error.parsing.hint.list_comprehension"))
+      assert(text("interface A { def a(): Int }\ninterface B extends A { def b(): Int }\n").contains("interface B conforms A"))
+    }
+
+    test("a record read by position or assigned names the accessors and copy") {
+      assert(text("val p = new Pair(1, 2)\nprintln(p[0])\n").contains("`first()`, `second()`"))
+      assert(text("record P(x: Int)\nval p = new P(1)\np.x = 3\n").contains("r.copy(x = ...)"))
+    }
+  }
+}
+
+new SecondLookHintsSpec().run()

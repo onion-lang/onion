@@ -359,6 +359,50 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
   // ---- Errors with their own wording or hints ----
 
+  /** A record's component names, in source or compiled; empty for any other class. */
+  static def componentsOf(t: Object?): List[String] {
+    val none: List[String] = new ArrayList[String]()
+    if t == null || !isClassType(t) { return none }
+    val c: Object = if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
+    if !(c is TypedAST.ClassDefinition) { return (c as TypedAST.ClassType).compiledRecordComponents() }
+    val components = (c as TypedAST.ClassDefinition).recordComponents()
+    if components.isPresent() { foreach component in components.get() { none.add(component.name()) } }
+    return none
+  }
+
+  /** `first(), second()`: how the components of a record are read. */
+  static def accessors(components: List[String]): String {
+    val text = new StringBuilder()
+    foreach name in components {
+      if text.length() > 0 { text.append(", ") }
+      text.append("`").append(name).append("()`")
+    }
+    return text.toString()
+  }
+
+  /** The conversion that a text or a wider number needs; null for any other pair of types. */
+  static def conversionHint(expected: Object?, actual: Object?): String? {
+    if expected == null || actual == null { return null }
+    val wanted = conversionName(strip(expected))
+    if isClassNamed(actual, "java.lang.String") {
+      if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }
+      return null
+    }
+    if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
+    if isClassNamed(expected, "java.lang.String") && conversionName(strip(actual)) != null { return message("suggestion.numberToText") }
+    return null
+  }
+
+  static def conversionName(t: Object?): String? {
+    if t === TypedAST.BasicType::INT { return "Int" }
+    if t === TypedAST.BasicType::LONG { return "Long" }
+    if t === TypedAST.BasicType::DOUBLE { return "Double" }
+    if t === TypedAST.BasicType::FLOAT { return "Float" }
+    if t === TypedAST.BasicType::SHORT { return "Short" }
+    if t === TypedAST.BasicType::BYTE { return "Byte" }
+    return null
+  }
+
   static def variableNotFound(items: Object[]): String {
     val name = str(items[0])
     val baseMessage = format1(message("error.semantic.variableNotFound"), name)
@@ -369,6 +413,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         message("suggestion.jsTemplateLiteral")
       } else if name == "console" {
         message("suggestion.jsConsoleLog")
+      } else if name == "it" || name == "_" {
+        format1(message("suggestion.lambdaParameterName"), name)
       } else if name == "ret" {
         // The pre-1.0 do-notation keyword: name the new spelling.
         message("suggestion.retRenamedToYield")
@@ -1284,6 +1330,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
       suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
+    } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {
+      suggestion = format1(message("suggestion.recordPosition"), accessors(componentsOf(targetType)))
     } else if !sameName.isEmpty() {
       // A sibling whose name extends this one and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null
@@ -1697,14 +1745,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val primitiveTypeArgumentNull = (extra === SemanticErrorReporter::PrimitiveTypeArgumentNullHint)
     val doBindErrorType = (extra === SemanticErrorReporter::DoBindErrorTypeHint)
     val voidInitializer = if extra is SemanticErrorReporter.VoidInitializerHint { extra as SemanticErrorReporter.VoidInitializerHint } else { null }
-    val noCast = castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
+    val conversion: String? = if extra == null { conversionHint(expected, actual) } else { null }
+    val noCast = conversion != null || castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null
     val expectedText = if castArray != null && isArray(expected) { OnionTypeForms::arrayWrittenForm(asArray(expected as Object)) } else { typeName(expected) }
     val actualText = if castArray != null && isArray(actual) { OnionTypeForms::arrayWrittenForm(asArray(actual as Object)) } else { typeName(actual) }
     val baseMessage = format(message(if noCast { "error.semantic.incompatibleType.noCast" } else { "error.semantic.incompatibleType" }),
       [expectedText, actualText + (if sourceNullable { "?" } else { "" })])
-    var hint: String? = null
-    if contractClause != null {
+    var hint: String? = conversion
+    if conversion != null {
+      hint = conversion
+    } else if contractClause != null {
       hint = format1(message("suggestion.contractClauseBoolean"), contractClause.keyword())
     } else if (extra === SemanticErrorReporter::HexDigitBHint) {
       hint = message("suggestion.hexDigitB")
@@ -1798,6 +1849,11 @@ public:
         return missingReturn(items)
       case "CANNOT_RETURN_VALUE" =>
         val hint: String? = if items.length > 0 && isJavaLangVoidClass(items[0]) { message("suggestion.voidClassReturnType") } else { null }
+        // `= if c { 1 }`: the body gives nothing, which is not the method's fault.
+        if hint == null && items.length > 1 {
+          return appendSuggestion(format1(message("error.semantic.bodyHasNoValue"), typeName(items[0])),
+            if isTrue(items[1]) { message("suggestion.ifWithoutElse") } else { null })
+        }
         return appendSuggestion(message("error.semantic.cannotReturnValue"), hint)
       case "LVALUE_REQUIRED" =>
         return lvalueRequired(items)
@@ -1809,6 +1865,9 @@ public:
         return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
       case "FIELD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.fieldNotAccessible"), [classTypeName(items[0]), str(items[1]), classTypeName(items[2])])
+        if componentsOf(items[0]).contains(str(items[1])) {
+          return appendSuggestion(baseMessage, format1(message("suggestion.recordComponentAssignment"), str(items[1])))
+        }
         return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
       case "DUPLICATE_METHOD" =>
         val text = duplicateRecordMethod(items)

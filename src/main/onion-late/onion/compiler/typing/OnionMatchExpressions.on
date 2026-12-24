@@ -348,6 +348,9 @@ final class OnionMatchExpressions {
 
   /** The condition of a value pattern (`case 1 =>`) over `subject`; null when it fails (reported). */
   def expressionPattern(expr: AST.Expression, conditionType: TypedAST.Type, subject: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    if isRangeLiteral(expr) && !TypedAST.TypeRules::isAssignable(conditionType, asType(host.load("onion.Range"))) {
+      return rangePattern(expr as AST.NewObject, conditionType, subject, context)
+    }
     val typedLabel = typed(expr, context)
     if typedLabel == null { return null }
     val label = typedLabel as TypedAST.Term
@@ -402,6 +405,36 @@ final class OnionMatchExpressions {
     }
     val compared: TypedAST.Term = if narrowableIntLabel { new TypedAST.AsInstanceOf(scrutinee, asType(TypedAST.BasicType::INT)) } else { scrutinee }
     return sel.equal(compared, normalized)
+  }
+
+  /** `a..b` or `a..<b`, which the parser writes as `new onion.Range(a, b, inclusive)`. */
+  static def isRangeLiteral(e: AST.Expression): Boolean {
+    if !(e is AST.NewObject) { return false }
+    val made = (e as AST.NewObject).typeRef().desc()
+    return made is AST.ReferenceType && (made as AST.ReferenceType).name() == "onion.Range" && (e as AST.NewObject).argsList().size() == 3
+  }
+
+  def boxedPresent(t: TypedAST.Type): TypedAST.Type = if isBasic(t) && !host.isVoid(t) { asType(host.boxedType(t as TypedAST.BasicType)) } else { t }
+
+  /** `case 1..3 =>`: the value lies between the bounds, compared as `<=` and `<` do. Null matches none. */
+  def rangePattern(range: AST.NewObject, conditionType: TypedAST.Type, subject: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    val bounds = range.argsList()
+    val low = typed(bounds[0], context)
+    val high = typed(bounds[1], context)
+    if low == null || high == null { return null }
+    val nullable = isNullable(conditionType)
+    val present: TypedAST.Type = if nullable { boxedPresent(innerOf(conditionType)) } else { conditionType }
+    val value: TypedAST.Term = if nullable { new TypedAST.AsInstanceOf(subject, present) } else { subject }
+    val inclusive = isBooleanLabel(new AST.ExpressionPattern(bounds[2]), true)
+    val upper: Object = if inclusive { TypedAST.BinaryTerm.Kind::LESS_OR_EQUAL } else { TypedAST.BinaryTerm.Kind::LESS_THAN }
+    val atLeast = host.comparison(new AST.LessOrEqual(bounds[0].location(), bounds[0], bounds[0]), TypedAST.BinaryTerm.Kind::GREATER_OR_EQUAL,
+      value, low as TypedAST.Term)
+    if atLeast == null { return null }
+    val atMost = host.comparison(new AST.LessOrEqual(bounds[1].location(), bounds[1], bounds[1]), upper,
+      value, high as TypedAST.Term)
+    if atMost == null { return null }
+    val within = sel.both(atLeast as TypedAST.Term, atMost as TypedAST.Term)
+    return if nullable { sel.both(new TypedAST.InstanceOf(host.asReference(subject), present), within) } else { within }
   }
 
   /** The patterns of one case, joined with `||`: the condition, what it binds, and its guard. */

@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/** `case 1..9 =>` and `case 1..<10 =>`: a value between two bounds. */
+class RangePatternSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+  def matching(of: String, cases: String, values: String): String =
+    output("def f(x: " + of + "): String = x match { " + cases + " case _ => \"-\" }\nprintln([" + values + "].map { v -> f(v) })")
+
+public:
+  def this {
+    test("both ends, and an end left out") {
+      assert(matching("Int", "case 1..9 => \"a\" case 10..<20 => \"b\"", "0, 1, 9, 10, 19, 20") == "[-, a, a, b, b, -]")
+      assert(matching("Int", "case -5..-1 => \"a\" case 3..1 => \"b\"", "-6, -5, -1, 2") == "[-, a, a, -]")
+    }
+
+    test("the other numbers, and Char") {
+      assert(matching("Long", "case 1..3 => \"a\"", "0L, 3L, 4L") == "[-, a, -]")
+      assert(matching("Double", "case 0.0..<0.5 => \"a\" case 0.5..1 => \"b\"", "0.0, 0.49, 0.5, 1.0, 1.1") == "[a, a, b, b, -]")
+      assert(matching("Byte", "case 1..3 => \"a\"", "1B, 4B") == "[a, -]")
+      assert(matching("Char", "case 'a'..'z' | 'A'..'Z' => \"a\" case '0'..'9' => \"b\"", "'q', 'Q', '7', '!'") == "[a, a, b, -]")
+    }
+
+    test("anything `<=` compares") {
+      assert(matching("String", "case \"a\"..\"m\" => \"a\"", "\"hello\", \"zoo\"") == "[a, -]")
+      assert(output("import { java.time.LocalDate }\nval a = LocalDate::of(2026, 1, 1)\nval b = LocalDate::of(2026, 12, 31)\nprintln([a, b, LocalDate::of(2027, 1, 1)].map { d -> d match { case a..b => 1 case _ => 0 } })") == "[1, 1, 0]")
+    }
+
+    test("null is in no range") {
+      assert(output("def f(x: Int?): String = x match { case 1..3 => \"a\" case _ => \"-\" }\nprintln(f(2) + f(null) + f(9))") == "a--")
+    }
+
+    test("with a guard, and inside a record") {
+      assert(matching("Int", "case 1..3 if x != 2 => \"a\" case 1..5 => \"b\"", "1, 2, 5, 6") == "[a, b, b, -]")
+      assert(output("record P(x: Int, y: Int)\ndef f(p: P): String = p match { case P(0..9, y) => \"near\" + y case P(x, _) => \"far\" + x }\nprintln(f(new P(3, 4)) + f(new P(30, 4)))") == "near4far30")
+    }
+
+    test("a range covers no type, and its bounds must compare with the value") {
+      assert(codes("def f(n: Int): String = n match { case 1..3 => \"x\" }") == ["E0129"])
+      assert(codes("def f(s: String): String = s match { case 1..3 => \"x\" case _ => \"y\" }") == ["E0001"])
+    }
+
+    test("a Range value is still compared as a value") {
+      assert(output("val r = 1..3\nprintln(r match { case 1..3 => \"same\" case _ => \"other\" })") == "same")
+      assert(output("val r: Object = 1..3\nprintln(r match { case 1..3 => \"same\" case _ => \"other\" })") == "same")
+    }
+  }
+}
+
+new RangePatternSpec().run()

@@ -27,6 +27,8 @@ public:
     body.operators().reportNullableOperandIfPresent(node, left, right)
   def numericAddition(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     body.operators().processNumericExpression(TypedAST.BinaryTerm.Kind::ADD, node, left, right)
+  def comparison(node: AST.BinaryExpression, kind: Object, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? =
+    body.operators().comparison(node, kind, left, right)
   def isNumeric(bt: TypedAST.BasicType): Boolean =
     (bt === TypedAST.BasicType::BYTE) || (bt === TypedAST.BasicType::SHORT) || (bt === TypedAST.BasicType::CHAR) || (bt === TypedAST.BasicType::INT) ||
       (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)

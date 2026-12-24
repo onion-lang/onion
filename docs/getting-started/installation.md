@@ -115,21 +115,19 @@ java -jar onion.jar --help
 
 ## Startup Time and JVM Flags
 
-Onion starts a JVM per invocation, and loading the compiler accounts for most of that.
-Sharing those classes through an [AppCDS](https://openjdk.org/jeps/350) archive roughly
-halves it — measured on JDK 25, `onion run/Hello.on` goes from 0.73s to 0.38s.
+Onion starts a JVM per invocation, and loading the compiler takes much of that time. Onion
+keeps those classes in a startup archive
+([class-data sharing](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)),
+which cuts the time to run `run/Hello.on` from about 0.32s to 0.15s (JDK 21).
 
-The installers build the archive for you. If you installed from the
-distribution zip, build it once after unpacking:
+You do not have to do anything for it:
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- The first run makes the archive in the background. It takes about two seconds.
+- After an upgrade of Onion or the JDK, the next run makes a new one.
+- It is `lib/onion.jsa` (about 20 MB) next to `onion.jar`. When you cannot write there, it goes
+  to Onion's cache directory (`$ONION_CACHE_DIR`, or `~/.cache/onion` on Linux).
 
-That writes `lib/onion.jsa` (about 15 MB) next to `onion.jar`. Generation goes through the
-launcher on purpose: an archive is only usable when the classpath matches the one it was
-built with. Rebuild it after upgrading Onion or switching JDKs — until you do, the JVM
-quietly refuses the stale archive and runs normally, just without the speedup.
+`ONION_CDS_ARCHIVE=<path>` puts the archive elsewhere, and `ONION_CDS_ARCHIVE=off` turns it off.
 
 Extra JVM flags go in `ONION_JAVA_OPTS`:
 

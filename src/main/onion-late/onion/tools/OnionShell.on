@@ -149,6 +149,7 @@ final class OnionCli {
 public:
   static def main(args: String[]): void {
     ConsoleEncoding::install()
+    StartupArchive::refresh()
     val exitCode = run(args, java.nio.file.Paths::get("").toAbsolutePath(), System::out, System::err)
     if exitCode != 0 { System::exit(exitCode) }
   }

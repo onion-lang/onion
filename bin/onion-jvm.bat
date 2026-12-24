@@ -5,8 +5,7 @@ rem Expects ONION_HOME. Leaves the flags to pass before -classpath in ONION_JVM_
 rem the user's own flags stay in ONION_JAVA_OPTS.
 rem
 rem   ONION_JAVA_OPTS     extra JVM flags (heap, an agent, ...)
-rem   ONION_CDS_ARCHIVE   override the archive location
-rem   ONION_GENERATE_CDS  write the archive instead of using it (install-time only)
+rem   ONION_CDS_ARCHIVE   override the archive location; off turns it off
 rem   ONION_DEBUG_STARTUP show what the JVM thinks of the archive rather than silencing it
 
 set "ONION_JVM_ARGS="
@@ -19,10 +18,11 @@ if errorlevel 1 set "ONION_JVM_ARGS=-XX:+UseParallelGC"
 
 if not defined ONION_CDS_ARCHIVE set "ONION_CDS_ARCHIVE=%ONION_HOME%\lib\onion.jsa"
 
-if defined ONION_GENERATE_CDS (
-    set "ONION_JVM_ARGS=%ONION_JVM_ARGS% -XX:ArchiveClassesAtExit=%ONION_CDS_ARCHIVE%"
-    goto :eof
-)
+if /I "%ONION_CDS_ARCHIVE%"=="off" goto :eof
+
+rem Where onion.tools.StartupArchive makes the archive, in the background, when it is missing
+rem or out of date (see bin/onion-jvm.sh).
+set "ONION_JVM_ARGS=%ONION_JVM_ARGS% "-Donion.startup.archive=%ONION_CDS_ARCHIVE%""
 
 if not exist "%ONION_CDS_ARCHIVE%" goto :eof
 
@@ -30,7 +30,7 @@ rem -Xshare:auto means an archive from another JDK, or from an install that has 
 rem moved, is refused and the JVM carries on normally -- but it says so on stderr every
 rem run, which would leak into anything capturing a tool's output. Silence unless asked.
 if defined ONION_DEBUG_STARTUP (
-    set "ONION_JVM_ARGS=%ONION_JVM_ARGS% -XX:SharedArchiveFile=%ONION_CDS_ARCHIVE% -Xshare:auto"
+    set "ONION_JVM_ARGS=%ONION_JVM_ARGS% "-XX:SharedArchiveFile=%ONION_CDS_ARCHIVE%" -Xshare:auto"
 ) else (
-    set "ONION_JVM_ARGS=%ONION_JVM_ARGS% -XX:SharedArchiveFile=%ONION_CDS_ARCHIVE% -Xshare:auto -Xlog:cds=off -Xlog:cds+dynamic=off"
+    set "ONION_JVM_ARGS=%ONION_JVM_ARGS% "-XX:SharedArchiveFile=%ONION_CDS_ARCHIVE%" -Xshare:auto -Xlog:cds=off -Xlog:cds+dynamic=off"
 )

@@ -1,0 +1,49 @@
+import {
+  java.io.File
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
+  regression.TempSuite
+}
+
+/** The archive of loaded classes that a launcher passes to the JVM (`onion.tools.StartupArchive`). */
+class StartupArchiveSpec extends TempSuite {
+  val onion: String = System::getProperty("java.class.path").split(File::pathSeparator)[0]
+
+  def java(args: List[String]): String {
+    val command = [Paths::get(System::getProperty("java.home")) + File::separator + "bin" + File::separator + "java"] + args
+    val process = new ProcessBuilder(command).redirectErrorStream(true).start()
+    val output = new String(process.getInputStream().readAllBytes(), StandardCharsets::UTF_8)
+    assert(process.waitFor() == 0, output)
+    return output
+  }
+
+  def make(archive: Path): void { java(["-cp", onion, "onion.tools.StartupArchive", "make", archive.toString()]) }
+
+public:
+  def this {
+    test("the JVM accepts the archive, and it is made again only when it is out of date") {
+      val archive = scratch().resolve("onion.jsa")
+      val key = scratch().resolve("onion.jsa.key")
+      val script = scratch().resolve("Hello.on")
+      Files::writeString(script, "println(\"Hello\")\n")
+      make(archive)
+      // -Xshare:on makes a refused archive an error.
+      val output = java(["-Xshare:on", "-Xlog:class+load", "-XX:SharedArchiveFile=" + archive, "-cp", onion,
+        "onion.tools.OnionCli", script.toString()])
+      assert(output.contains("Hello"), output)
+      assert(output.lines().toList().any { line -> line.contains("onion.compiler.OnionCompiler ") && line.contains("shared objects file") }, output)
+
+      val made = Files::getLastModifiedTime(archive)
+      make(archive)
+      assertEquals(Files::getLastModifiedTime(archive), made)
+      Files::writeString(key, "another JDK")
+      make(archive)
+      assert(Files::getLastModifiedTime(archive) != made)
+      assert(Files::readString(key) != "another JDK")
+    }
+  }
+}
+
+new StartupArchiveSpec().run()

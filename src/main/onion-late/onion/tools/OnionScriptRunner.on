@@ -332,6 +332,7 @@ public:
 
   static def main(args: String[]): void {
     ConsoleEncoding::install()
+    StartupArchive::refresh()
     val exitCode = runMain(args)
     if exitCode != 0 { System::exit(exitCode) }
   }
@@ -369,6 +370,7 @@ public:
 
   static def main(args: String[]): void {
     ConsoleEncoding::install()
+    StartupArchive::refresh()
     val exitCode = OnionCompilerFrontend::main(args)
     if exitCode != 0 { System::exit(exitCode) }
   }

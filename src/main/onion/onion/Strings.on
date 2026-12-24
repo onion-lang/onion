@@ -253,6 +253,22 @@ public:
     return "" + Character::toLowerCase(str.charAt(0)) + str.substring(1)
   }
 
+  /** `user_name`, `user-name`, `user name` and `UserName` as `userName`. */
+  static def toCamelCase(str: String?): String = decapitalize(toPascalCase(str))
+
+  /** `user_name`, `user-name`, `user name` and `userName` as `UserName`. */
+  static def toPascalCase(str: String?): String {
+    val sb = new StringBuilder()
+    foreach part in nameParts(str) { sb.append(capitalize(part)) }
+    return sb.toString()
+  }
+
+  /** `userName`, `UserName`, `user-name` and `user name` as `user_name`. */
+  static def toSnakeCase(str: String?): String = String::join("_", nameParts(str))
+
+  /** `userName`, `UserName`, `user_name` and `user name` as `user-name`. */
+  static def toKebabCase(str: String?): String = String::join("-", nameParts(str))
+
   /** Capitalizes the first letter of each whitespace-separated word. */
   static def capitalizeWords(str: String?): String {
     if str == null { return "" }
@@ -487,6 +503,33 @@ public:
   }
 
 private:
+  /**
+   * The words of an identifier, in small letters. A word ends at anything but a letter or a digit, before a
+   * capital that follows a small letter or a digit, and before the last capital of a run: `HTTPServer2Port`
+   * is `http`, `server2`, `port`.
+   */
+  static def nameParts(str: String?): List[String] {
+    val parts = new ArrayList[String]()
+    if str == null { return parts }
+    val word = new StringBuilder()
+    for var i = 0; i < str.length(); i++ {
+      val c = str.charAt(i)
+      val inWord = Character::isLetterOrDigit(c) || Character::isSurrogate(c) || Character::getType(c) == (Character::NON_SPACING_MARK as Int)
+      var begins = false
+      if inWord && i > 0 && Character::isUpperCase(c) {
+        val before = str.charAt(i - 1)
+        begins = !Character::isUpperCase(before) || (i + 1 < str.length() && Character::isLowerCase(str.charAt(i + 1)))
+      }
+      if (!inWord || begins) && word.length() > 0 {
+        parts.add(word.toString().toLowerCase(java.util.Locale::ROOT))
+        word.setLength(0)
+      }
+      if inWord { word.append(c) }
+    }
+    if word.length() > 0 { parts.add(word.toString().toLowerCase(java.util.Locale::ROOT)) }
+    return parts
+  }
+
   def this { }
 
   static def within(str: String, n: Int): Int = Math::max(0, Math::min(n, str.length()))

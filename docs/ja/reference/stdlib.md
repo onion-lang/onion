@@ -1641,6 +1641,10 @@ Strings::times("=", 40)     // "=" * 40 と同じ
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; `user-name`、`user name`、`UserName` からも変換する
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::containsIgnoreCase(s, sub)
 Strings::equalsIgnoreCase(a, b)
 Strings::count("banana", "a")            // 3

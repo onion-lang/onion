@@ -133,6 +133,9 @@ println(c.total())   // 15
 
 抽象メソッドが 1 つのインターフェースなら、ラムダのほうが短く書けます。
 
+`{` の後ろが引数と矢印なら、ラムダになります。コンストラクタの最後の引数です。
+`new Handler("log") { event -> println(event) }` は `new Handler("log", (event) -> println(event))` と同じ意味です。
+
 ## 継承とインターフェースの組み合わせ
 
 `extends` と `conforms` を組み合わせて使えます：

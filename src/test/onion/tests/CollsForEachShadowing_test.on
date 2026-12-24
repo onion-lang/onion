@@ -39,14 +39,14 @@ public:
 
     test("docs/reference/stdlib.md's Colls Module section warns about forEach() shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Collection methods")
-      foreach marker in ["xs.forEach(", "forEach", "native", "NullPointerException"] {
+      foreach marker in ["`forEach`", "Java methods", "xs?.forEach("] {
         assert(doc.contains(marker), marker)
       }
     }
 
     test("docs/ja/reference/stdlib.md's Colls section warns about forEach() shadowing") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## コレクションのメソッド一覧")
-      foreach marker in ["xs.forEach(", "forEach", "ネイティブ", "NullPointerException"] {
+      foreach marker in ["`forEach`", "Java のメソッド", "xs?.forEach("] {
         assert(doc.contains(marker), marker)
       }
     }

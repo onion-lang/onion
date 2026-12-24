@@ -81,15 +81,13 @@ public:
 
     test("docs/reference/stdlib.md's Regex module section warns about extension-call shadowing") {
       val doc = moduleSection("docs/reference/stdlib.md", "## Regex")
-      assert(doc.contains("shadow"), "docs/reference/stdlib.md's Regex section does not mention extension-call shadowing at all")
-      assert(doc.contains("`replace`") && doc.contains("`matches`"), "docs/reference/stdlib.md's Regex section does not name the shadowed methods")
+      assert(doc.contains("s.split(") && doc.contains("s.matches("), "docs/reference/stdlib.md's Regex section does not name the shadowed methods")
       assert(doc.contains("s.replace("), "docs/reference/stdlib.md's Regex section is missing an s.replace(...) shadowing example")
     }
 
     test("docs/ja/reference/stdlib.md's Regex section warns about extension-call shadowing") {
       val doc = moduleSection("docs/ja/reference/stdlib.md", "## Regex")
-      assert(doc.contains("シャドー") || doc.contains("shadow"), "docs/ja/reference/stdlib.md's Regex section does not mention extension-call shadowing at all")
-      assert(doc.contains("`replace`") && doc.contains("`matches`"), "docs/ja/reference/stdlib.md's Regex section does not name the shadowed methods")
+      assert(doc.contains("s.split(") && doc.contains("s.matches("), "docs/ja/reference/stdlib.md's Regex section does not name the shadowed methods")
       assert(doc.contains("s.replace("), "docs/ja/reference/stdlib.md's Regex section is missing an s.replace(...) shadowing example")
     }
   }

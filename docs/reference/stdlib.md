@@ -628,16 +628,15 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 behind `shape name = config` / `shape name = yaml` -- all four for when you want the
 `Shape[T]` value directly instead of the sugar.
 
-The `config` format is line-based: each line is `key = value` (the first `=` splits,
-spacing around it is free), a line whose trimmed text starts with `#` is a whole-line
-comment, and a blank line is ignored. There is no inline-comment syntax -- a `#` after
-a value on the same line is read as part of that value, not stripped (`host =
-example.com  # primary` parses `host` as `"example.com  # primary"`). Put a comment on
-its own line instead. A `String` component's value is trimmed like any other scalar,
-unless it is in double quotes: `name = "  padded  "` reads as `  padded  `. `print`
-quotes a `String` value when it is padded or starts with `"`, and writes every other
-value unquoted. Inside the quotes only `\"` and `\\` are escapes, so `\n` stays two
-characters. A quoted value with no closing `"`, or a bare `"` inside, is a `Defect`.
+A `config` text has one `key = value` a line:
+
+- The first `=` splits the line. Spacing around it is free, and a blank line is ignored.
+- A line that starts with `#` is a comment. There is no comment after a value: `host = a.com  # main`
+  reads `host` as `"a.com  # main"`.
+- A value is trimmed. Double quotes keep the spaces: `name = "  padded  "`. Inside them only `\"` and
+  `\\` are escapes, so `\n` stays two characters.
+- `print` puts quotes around a text only when it is padded or starts with `"`.
+- A quoted value with no closing `"`, or with a bare `"` inside, is a `Defect`.
 
 ### Structured JSON and JSON Schema
 
@@ -1631,92 +1630,20 @@ Strings::toIntOr("nope", 0)              // 0
 
 `toDoubleOrNull` accepts only a plain decimal or scientific-notation number (`3.14`, `-2.5e10`); Java literal forms such as `1d`, `0x1p3`, `NaN` and `Infinity` give `null`.
 
-Most `Strings` methods (`upper`, `lower`, `capitalize`, `reverse`, ...) also
-work as extension-call method chains (`s.upper()`, `s.reverse()`, ...) with
-identical behavior to the static form. **`split`, `substring`, `lines`,
-`chars` and `repeat` are the exception**: `java.lang.String` already defines
-methods with these same names, and an instance method always wins over an
-extension method of the same name, so `s.split(",")`, `s.substring(1)`,
-`s.lines()`, `s.chars()` and `s.repeat(3)` silently call the *native JDK
-method* instead of `onion.Strings`'s. That means `s.split(",")` returns a
-`String[]` (not a `List`), `s.substring(10)` throws on an out-of-range start
-instead of returning `""`, `s.lines()` / `s.chars()` return a JDK
-`Stream`/`IntStream` (not a `List`), and `s.repeat(-1)` throws instead of
-returning `""`. Use the `Strings::` static-call form (e.g. `Strings::split(...)`,
-`Strings::substring(...)`) for these five methods to get `onion.Strings`'s
-List-returning, exception-safe behavior.
+Most of these are also methods of a string: `s.capitalize()`, `s.padLeft(8, '0')`.
+Java's `String` has some methods of the same name. A call on the value runs Java's:
 
-**`join` is shadowed too, but by `onion.Colls`, not the JDK**: `String` has
-no native `join` instance method, but `onion.Colls` also declares a
-`join(List, String)` extension (an alias for `mkString`, see
-[Collection methods](#collection-methods) below) with the same erased signature, and `Colls` is
-registered ahead of `Strings` in the builtin extension container list, so
-`parts.join(sep)` always reaches *`onion.Colls`*'s version --
-`onion.Strings`'s `join` is never reachable by extension-call syntax at
-all. The two disagree on a `null` element: `xs.join` appends the
-literal `"null"`, while `Strings::join` throws `NullPointerException`. Use
-the `Strings::join(...)` static-call form to get the throwing behavior (or
-just rely on `Colls`'s `xs.join(sep)` / `xs.mkString(sep)`, which never
-throws on a `null` element).
+| Call on a value | What it does | The `Strings::` form |
+|---|---|---|
+| `s.split(",")` | takes a regex, gives a `String[]`, drops trailing empty fields | takes plain text, gives a `List`, keeps them |
+| `s.substring(10)` past the end | throws | gives `""` |
+| `s.lines()`, `s.chars()` | give a Java stream | give a `List` |
+| `s.repeat(-1)` | throws | gives `""` |
+| `s.isBlank()` | counts every Unicode space as blank, such as U+2003 | counts only what `trim()` removes |
+| `s.isEmpty()`, `s.trim()`, `s.contains(x)`, `s.startsWith(x)`, `s.endsWith(x)`, `s.indexOf(x)`, `s.lastIndexOf(x)`, `s.replace(a, b)`, `s.equalsIgnoreCase(x)` | throw `NullPointerException` when `s` came from Java and is `null` | take `null` as an empty or absent text |
 
-**`contains` and `isEmpty` are shadowed too, but only observably for a
-platform-typed `null`**: `java.lang.String` already defines `contains`
-and `isEmpty` instance methods, so `s.contains(x)` and `s.isEmpty()` also
-silently reach the *native JDK method* instead of `onion.Strings`'s, same
-as the five methods above. For a non-null `String` the two agree (both
-end up running the same JDK logic), so this is invisible in ordinary
-code. It becomes observable for a value read back from unparameterized
-Java interop -- a platform type carries no compile-time nullability
-tracking, so Onion's null-safety checking does not force a null check
-before the call -- and that value happens to be `null` at runtime:
-`s.isEmpty()` / `s.contains(x)` then throw `NullPointerException` from
-the native method, while `onion.Strings`'s versions are null-safe
-(`Strings::isEmpty(null) == true`, `Strings::contains(null, x) ==
-false`). Use the `Strings::contains(...)` / `Strings::isEmpty(...)`
-static-call form when the receiver may be an unchecked platform `null`.
-
-**`trim`, `startsWith`, `endsWith`, `indexOf` and `replace` are shadowed the
-same way**: `java.lang.String` already defines `trim()`,
-`startsWith(String)`, `endsWith(String)`, `indexOf(String)` and
-`replace(CharSequence, CharSequence)` instance methods, so `s.trim()`,
-`s.startsWith(x)`, `s.endsWith(x)`, `s.indexOf(x)` and `s.replace(a, b)`
-also silently reach the *native JDK method* instead of `onion.Strings`'s.
-As with `contains`/`isEmpty` above, this is invisible for a non-null
-`String` and only becomes observable for a platform-typed `null` receiver,
-where the native methods throw `NullPointerException` while
-`onion.Strings`'s versions are null-safe (`Strings::trim(null) == ""`,
-`Strings::startsWith(null, x) == false`, `Strings::endsWith(null, x) ==
-false`, `Strings::indexOf(null, x) == -1`, `Strings::replace(null, a, b) ==
-""`). Use the `Strings::trim(...)` / `Strings::startsWith(...)` /
-`Strings::endsWith(...)` / `Strings::indexOf(...)` / `Strings::replace(...)`
-static-call form when the receiver may be an unchecked platform `null`.
-
-**`isBlank` is shadowed too, and observably so even on an ordinary non-null
-`String`**: `java.lang.String` has defined an `isBlank()` instance method
-since Java 11, so `s.isBlank()` also silently reaches the *native JDK
-method* instead of `onion.Strings`'s. Unlike `contains`/`isEmpty` above, the
-two disagree without needing a platform-typed `null`: `onion.Strings::isBlank`
-is implemented as `str.trim().isEmpty()`, and `String::trim` only strips
-characters `<= U+0020`, while native `String::isBlank` treats every
-character satisfying `Character.isWhitespace` as blank -- including Unicode
-space separators like EM SPACE (U+2003) that `trim()` does not strip. So a
-string consisting only of an EM SPACE is blank under `s.isBlank()`
-(extension-call syntax) but not blank under `Strings::isBlank(s)`
-(static-call syntax). Use the `Strings::isBlank(...)` static-call form for
-`trim()`-based, ASCII-whitespace semantics.
-
-**`equalsIgnoreCase` and `lastIndexOf` are shadowed the same way as
-`trim`/`startsWith`/`endsWith`/`indexOf`/`replace` above**:
-`java.lang.String` already defines `equalsIgnoreCase(String)` and
-`lastIndexOf(String)` instance methods, so `s.equalsIgnoreCase(x)` and
-`s.lastIndexOf(x)` also silently reach the *native JDK method* instead of
-`onion.Strings`'s. As above, this is invisible for a non-null `String` and
-only becomes observable for a platform-typed `null` receiver, where the
-native methods throw `NullPointerException` while `onion.Strings`'s
-versions are null-safe (`Strings::equalsIgnoreCase(null, x) == false`,
-`Strings::lastIndexOf(null, x) == -1`). Use the
-`Strings::equalsIgnoreCase(...)` / `Strings::lastIndexOf(...)` static-call
-form when the receiver may be an unchecked platform `null`.
+`parts.join("-")` writes a `null` element as `null`. `Strings::join(parts, "-")` throws
+`NullPointerException` for it.
 
 ## Files Module
 
@@ -2241,12 +2168,7 @@ method chain instead of a static call:
 "x".base64Encode().sha256().substring(0, 8)   // chains with Codec below
 ```
 
-Every parameter is `String`, not `String?`: a value from a nullable boundary (a `Map`
-lookup, an `Option`) needs `Hash::md5(maybe ?: "")` before hashing, even though the
-underlying Java code already treats `null` as `""` internally — Onion has no mechanism
-yet for a Java-declared parameter that is null-safe while every other one stays non-null
-by default (tracked in [#2180](https://github.com/onion-lang/onion/issues/2180) and
-[#2213](https://github.com/onion-lang/onion/issues/2213)).
+`Hash::sha256(text)` and the other digests take a `null` text as an empty one.
 
 ## Codec Module
 
@@ -2321,14 +2243,9 @@ overflow, `BigDecimal` is exact, and a `null` element is skipped. A list of any 
 element type (`Short`, `Number`) is E0119; write `xs.sumBy { x -> x.doubleValue() }`.
 For a `Double` total of an `Int` list, write `(xs.sum() as Double)`.
 
-**`min`/`max` are the exception**: `onion.Colls` also declares a
-`min(List)`/`max(List)` extension with the same erased signature, and it is
-registered ahead of `onion.Stats`, so `xs.min()` and `xs.max()` always reach
-*`onion.Colls`'s* versions, never `onion.Stats`'s. That means `xs.min()`
-returns the list's exact element type (an `Int` for `List[Int]`, not a lossy
-`Double`) and **throws `NoSuchElementException` on an empty list** instead of
-returning `0.0`. Use the `Stats::min`/`Stats::max` static-call form when you
-need the `Double` result and the empty-list-safe `0.0` fallback:
+`xs.min()` and `xs.max()` are other methods, the list's own. They give the element type, and throw
+`NoSuchElementException` for an empty list. `Stats::min` and `Stats::max` give a `Double`, and `0.0` for
+an empty list:
 
 ```onion
 val xs: List[Int] = [10, 20, 30, 40]
@@ -2459,14 +2376,9 @@ positional, and it is decided when asked. A `positional()` read earlier lacks th
 
 ## Cli Module
 
-`onion.Cli` is the lower-level runtime that the compiler's **auto-CLI**
-feature (a top-level `def main(...)` or a `tool` declaration — see
-[Tools, capabilities and effects](../guide/tools.md)) generates calls to: it
-turns a comma-separated spec string into parsed values, converts each flag to
-its declared scalar type, and prints a usage line derived from the spec. You
-normally never call it yourself — `Args` (above) is the module meant for
-hand-written argument parsing — but it is public and importable when a script
-wants the exact same spec-string parsing the generated code uses:
+What a top-level `def main(...)` and a `tool` use to read their arguments (`onion.Cli`; see
+[Tools, capabilities and effects](../guide/tools.md)). To read arguments by hand, use `Args` above.
+`Cli` is for a script that wants the same rules as the generated code:
 
 ```onion
 import { onion.Cli; }
@@ -2488,9 +2400,7 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 A flag entry matches both its own name and its kebab-case spelling, so
 `"makeSample?"` accepts `--make-sample` and `--makeSample`.
 
-`Cli::tryParse(args, specString)` is the non-exiting counterpart to `parse`:
-it returns an `Outcome[String[]]` instead of printing to stderr and calling
-`System::exit`, for callers that want to handle a parse failure themselves.
+`Cli::tryParse(args, specString)` returns an `Outcome[String[]]`. It neither prints nor exits.
 
 ## Collection methods
 
@@ -2575,15 +2485,8 @@ m.containsKey("key")              // true if the map has a "key" entry
 args.toList                       // a Java array (e.g. main's String[]) as a List
 ```
 
-`contains`, `isEmpty`, `size`, `get` and `containsKey` are also plain instance methods on
-`List`/`Set`/`Map`, which always win over an extension method of the same name --
-so these five calls reach the native methods.
-
-`forEach` shadows the same way: `List` (via `Iterable`)
-already declares a matching one-arg instance `forEach(Consumer)` (a default
-method since Java 8), so `xs.forEach(action)` reaches the *native* method,
-never an extension. On a null platform `List` it throws `NullPointerException`;
-write `xs?.forEach(action)` when `xs` may be null.
+`contains`, `isEmpty`, `size`, `get`, `containsKey` and `forEach` are the collection's own Java methods.
+When a list came from Java and may be `null`, write `xs?.forEach(action)`.
 
 ### Batching, windowing, and selector aggregation
 
@@ -3812,39 +3715,21 @@ Regex::quote(literal): String    // Escape special characters
 Regex::isValid(pattern): Boolean
 ```
 
-### Extension-call shadowing
+### Calls on a string
 
-`matches`, `replace`, `replaceFirst` and `split` also work as extension-call
-method chains (`s.matches(p)`, `s.replace(p, r)`, ...), but `java.lang.String`
-already declares instance methods with these exact names and arities, and an
-instance method always wins over an extension method of the same name -- the
-same hazard already documented for `Strings`/`Colls`.
-`find`, `findAll`, `findFirst`, `groups`, `groupsAll`, `quote`, `isValid` and
-`matchGroups` have no such collision and are not shadowed.
+`Regex` adds no methods to a string: write `Regex::findAll(s, p)`, not `s.findAll(p)`. Java's `String`
+has four methods with the same names as functions here, and they differ:
 
-Two different traps hide behind that one shadowing mechanism:
+| Call on a value | What it does | The `Regex::` form |
+|---|---|---|
+| `s.replace(a, b)` | takes `a` as plain text | takes `a` as a regex |
+| `s.split(p)` | gives a `String[]`, drops trailing empty fields | gives a `List`, keeps them |
+| `s.matches(p)`, `s.replaceFirst(p, r)` | throw `NullPointerException` when `s` came from Java and is `null` | give `false` and `""` |
 
-- **`replace` silently changes meaning, not just null-safety.**
-  `String.replace(CharSequence, CharSequence)` is a **literal** substring
-  replacement, while `onion.Regex::replace` treats its second argument as a
-  **regex**. So `s.replace(pattern, replacement)` reaches the literal native
-  method and gives the wrong answer even for an ordinary non-null `s`:
-  ```
-  "a1b22c333".replace("\\d+", "-")     // "a1b22c333" -- no literal "\d+" substring, unchanged
-  Regex::replace("a1b22c333", "\\d+", "-")  // "a-b-c-"   -- \d+ matched as a regex
-  ```
-  Use `Regex::replace(...)` explicitly whenever the pattern is a regex, not
-  `s.replace(...)`.
-
-- **`matches`/`replaceFirst`/`split` reach a native method that already uses
-  regex semantics, so results agree on a non-null receiver -- the divergence
-  only shows up on a `null` platform-typed receiver** (a value from
-  unparameterized Java interop, per CLAUDE.md), where the native method
-  extension-call syntax reaches throws `NullPointerException` instead of the
-  null-safe result `onion.Regex` would give (`false` for `matches`, `""` for
-  `replaceFirst`, `[]` for `split`). `split` has a second gap even for a
-  non-null receiver: `s.split(pattern)` returns a raw `String[]` array, not
-  the `List[String]` every other stdlib collection-returning method promises.
+```
+"a1b22c333".replace("\\d+", "-")          // "a1b22c333": there is no text \d+ in it
+Regex::replace("a1b22c333", "\\d+", "-")  // "a-b-c-"
+```
 
 ### Anchored match
 
@@ -3852,30 +3737,20 @@ Two different traps hide behind that one shadowing mechanism:
 Regex::matchGroups(input, pattern): List[String]
 ```
 
-Matches only if the **whole** `input` matches `pattern` (anchored, unlike `find`/
-`findAll`, which match anywhere); returns `null` otherwise. On a match, returns the
-capture groups (index 0 is group 1); a group that did not participate in the match
-yields `""` rather than `null`. This is the primitive behind the `case re"..." (a, b) =>`
-match pattern (see "Regex literals" in CLAUDE.md) — the compiler desugars an anchored
-regex pattern into a `matchGroups` call plus a null check.
+The groups when the **whole** `input` matches, else `null`. Index 0 is group 1, and a group that took
+no part in the match is `""`. The pattern `case re"..." (a, b) =>` uses it.
 
 ```
 Regex::captureGroup(input, pattern, group): String?
 ```
 
-The same anchored match, for a single 1-based group, without the `""` substitution:
-returns `null` both when the whole match fails and when `group` did not participate in
-it, so it distinguishes "absent" from "present but empty" — unlike `matchGroups`, whose
-non-null bindings can't. This is the primitive behind a nullable (`T?`) component in
-`record ... from re"..."` (see "Shape-First Scripting" in CLAUDE.md): an unmatched
-optional group becomes a real `null` there, while a non-nullable component keeps `""`.
+The text of a single group, or `null`. The first one has the number 1. It is `null` when the input does
+not match, and also when that part of the pattern is absent, so absent differs from empty. A `T?`
+component of `record ... from re"..."` uses it.
 
 ### Pattern literal overloads
 
-A `re"..."` literal compiles to a `java.util.regex.Pattern`, not a `String`.
-Every matching/extraction/replacement/splitting method above also has an
-overload that takes a compiled `Pattern` directly, so a `re"..."` literal can
-be passed straight in without going through a `String` pattern:
+A `re"..."` literal is a `java.util.regex.Pattern`. Each method above takes one in place of the text:
 
 ```
 Regex::matches(input, pattern: Pattern): Boolean

@@ -14,7 +14,8 @@ final class InferenceHost(val typing: Typing, val call: AST.Node, val reportErro
                           val classSubst: Subst[String, TypedAST.Type], val expected: TypedAST.Type) {
 public:
   def callNode(): AST.Node = call
-  def expectedReturn(): TypedAST.Type = expected
+  /** What the call's result must be. A place that drops the result, such as the end of a `Runnable`, asks for nothing. */
+  def expectedReturn(): TypedAST.Type? = if expected === TypedAST.BasicType::VOID { null } else { expected }
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def table(): ClassTable = typing.table_()
   def boxed(tp: TypedAST.Type): TypedAST.Type = typing.boxedTypeArgument(tp)

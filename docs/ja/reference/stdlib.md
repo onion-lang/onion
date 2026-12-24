@@ -1077,6 +1077,14 @@ Timing::sleepNanos(500000L) // 500,000ナノ秒スリープ
 
 0 以下の時間を渡すと、待たずにすぐ戻ります。そのため、期限を過ぎた後に `Timing::sleep(deadline - Timing::millis())` を呼んでも安全です。
 
+**Java 21 以降では、`Future::async` のタスクごとに仮想スレッドを使います。** 数万のタスクが同時に
+待てます。タスクの中から、自分が始めた別のタスクを `await` しても構いません。
+
+- Java 21 より前では、コアの数ほどのスレッドをタスクが共有します。その場合は、互いに待つタスクを
+  少なくするか、`Concurrent::pool` を使ってください。
+- `ONION_JAVA_OPTS=-Donion.future.virtualThreads=false` で、共有スレッドに戻せます。
+- `Future::delay` は、どのバージョンでも待つ間スレッドを使いません。
+
 ### 関数実行時間の計測
 
 ```onion
@@ -3465,7 +3473,7 @@ API 一覧:
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - 何か届くまでブロック
   (クローズ済みで空になったら null) / タイムアウト後は null を返す
 - `chan.size()` / `chan.isEmpty()`
-- `chan.close()` / `chan.isClosed()` - 以降の送信を拒否する。既にキューにあるものは受信でき、その後 `receive()` は null を返す
+- `chan.close()` / `chan.isClosed()` - 以降の送信を拒否する。空きを待っている送信も拒否する。既にキューにあるものは受信でき、その後 `receive()` は null を返す
 - `chan.drain()` - 現在キューにあるもの全てを取り出し、チャネルを空にする
 
 ---

@@ -10,6 +10,8 @@ import {
   java.util.concurrent.CompletionException
   java.util.concurrent.CompletionStage
   java.util.concurrent.ExecutionException
+  java.util.concurrent.Executor
+  java.util.concurrent.Executors
   java.util.concurrent.TimeUnit
   java.util.concurrent.TimeoutException
 }
@@ -24,6 +26,23 @@ final class Future[T] {
   /** How many `flatMap` callbacks may nest on one stack before the chain moves to a fresh one. */
   static val MAX_SYNC_DEPTH: Int = 128
   static val SYNC_DEPTH: ThreadLocal[Int[]] = ThreadLocal::withInitial(() -> new Int[1])
+
+  /**
+   * Where `async` runs its work. From Java 21 on each task has a virtual thread, so any number of
+   * them may wait at once. Before that they share the JVM's common pool, which has about one
+   * thread for each core. `-Donion.future.virtualThreads=false` chooses that pool on any version.
+   */
+  static val BACKGROUND: Executor = background()
+
+  static def background(): Executor {
+    if Runtime::version().feature() >= 21 && System::getProperty("onion.future.virtualThreads") != "false" {
+      try {
+        // By reflection, since Onion's class files are for Java 17.
+        return Executors::class.getMethod("newVirtualThreadPerTaskExecutor").invoke(null) as Executor
+      } catch e: ReflectiveOperationException { }
+    }
+    return new CompletableFuture[Object]().defaultExecutor()
+  }
 
   val delegate: CompletableFuture[T]
 
@@ -58,7 +77,7 @@ public:
 
   /** Runs `operation` on a background thread. */
   static def async[T](operation: () -> T): Future[T] =
-    new Future[T](CompletableFuture::supplyAsync(() -> operation.call()))
+    new Future[T](CompletableFuture::supplyAsync(() -> operation.call(), BACKGROUND))
 
   /** Runs `operation`, which may throw anything, on a background thread. */
   static def asyncThrowing[T](operation: ThrowingSupplier[T]): Future[T] {
@@ -69,7 +88,7 @@ public:
       } catch t: Throwable {
         cf.completeExceptionally(t)
       }
-    })
+    }, BACKGROUND)
     return new Future[T](cf)
   }
 
@@ -95,7 +114,7 @@ public:
         depth[0] = depth[0] - 1
       }
     }
-    return new Future[U](if depth[0] >= MAX_SYNC_DEPTH { delegate.thenComposeAsync(step) } else { delegate.thenCompose(step) })
+    return new Future[U](if depth[0] >= MAX_SYNC_DEPTH { delegate.thenComposeAsync(step, BACKGROUND) } else { delegate.thenCompose(step) })
   }
 
   /** The bind of do-notation: `do[Future] { x <- task; ... }`. */
@@ -290,14 +309,9 @@ public:
   static def delay(delayMs: Long): Future[Void] {
     val nothing: Void? = null
     if delayMs <= 0L { return successful(nothing as Void) }
-    return new Future[Void](CompletableFuture::supplyAsync(() -> {
-      try {
-        Thread::sleep(delayMs)
-      } catch e: InterruptedException {
-        Thread::currentThread().interrupt()
-      }
-      return nothing as Void
-    }))
+    // A timer completes it, so a waiting delay holds no thread.
+    return new Future[Void](CompletableFuture::supplyAsync(() -> nothing as Void,
+      CompletableFuture::delayedExecutor(delayMs, TimeUnit::MILLISECONDS)))
   }
 
   override def toString(): String {

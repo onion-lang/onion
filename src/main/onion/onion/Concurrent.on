@@ -3,14 +3,13 @@ module onion
 import {
   java.util.ArrayList
   java.util.List
-  java.util.concurrent.ArrayBlockingQueue
-  java.util.concurrent.BlockingQueue
   java.util.concurrent.CompletableFuture
   java.util.concurrent.CountDownLatch
   java.util.concurrent.ExecutorService
   java.util.concurrent.Executors
   java.util.concurrent.TimeUnit
   java.util.concurrent.atomic.AtomicLong
+  java.util.concurrent.locks.Condition
   java.util.concurrent.locks.ReentrantLock
 }
 
@@ -36,7 +35,8 @@ import {
  *   val cleanup = Concurrent::every(60000L) { store.purge() }
  *   cleanup.close()
  *
- * Virtual threads are deliberately absent: they need Java 21 and Onion targets 17.
+ * A pool has ordinary threads, for work that computes. `Future::async` is for work that waits:
+ * from Java 21 on, each has a virtual thread.
  */
 final class Concurrent {
 public:
@@ -302,73 +302,154 @@ public:
 
   /** A bounded hand-off queue between threads. */
   final class Channel[T] {
-    val queue: BlockingQueue[T]
+    val lock: ReentrantLock = new ReentrantLock()
+    val arrived: Condition = lock.newCondition()
+    val freed: Condition = lock.newCondition()
+    /** A ring: `count` items from `head` on. */
+    val items: Object?[]
+    var head: Int = 0
+    var count: Int = 0
+    var receivers: Int = 0
+    var senders: Int = 0
     volatile var closed: Boolean
 
-    internal def this(capacity: Int) { this.queue = new ArrayBlockingQueue[T](capacity) }
+    internal def this(capacity: Int) { this.items = new Object?[capacity] }
 
-    def requireSendable(item: T): void {
-      // A null would be indistinguishable from "nothing arrived" on the way out.
-      if item == null { throw new IllegalArgumentException("Concurrent: cannot send null on a channel") }
+    // The methods below that touch the ring are called with the lock held.
+
+    def storeItem(item: T): void {
+      var at = head + count
+      if at >= items.length { at -= items.length }
+      items[at] = item
+      count += 1
+      if receivers > 0 { arrived.signal() }
+    }
+
+    def nextItem(): T {
+      val item = items[head] as T
+      items[head] = null
+      head = if head + 1 == items.length { 0 } else { head + 1 }
+      count -= 1
+      if senders > 0 { freed.signal() }
+      return item
+    }
+
+    def requireOpen(): void {
       if closed { throw new IllegalStateException("Concurrent: the channel is closed") }
     }
 
+    def requireItem(item: T): void {
+      // A null would be indistinguishable from "nothing arrived" on the way out.
+      if item == null { throw new IllegalArgumentException("Concurrent: cannot send null on a channel") }
+    }
+
+    def interrupted(doing: String, e: InterruptedException): RuntimeException {
+      Thread::currentThread().interrupt()
+      return new RuntimeException("Concurrent: interrupted while " + doing, e)
+    }
+
   public:
-    /** Blocks while the channel is full. */
+    /** Blocks while the channel is full. Throws when the channel is closed, also while it waits. */
     def send(item: T): void {
-      requireSendable(item)
+      requireItem(item)
+      lock.lock()
       try {
-        queue.put(item)
+        requireOpen()
+        while count == items.length {
+          senders += 1
+          try { freed.await() } finally { senders -= 1 }
+          requireOpen()
+        }
+        storeItem(item)
       } catch e: InterruptedException {
-        Thread::currentThread().interrupt()
-        throw new RuntimeException("Concurrent: interrupted while sending", e)
+        throw interrupted("sending", e)
+      } finally {
+        lock.unlock()
       }
     }
 
     /** Returns false rather than blocking when the channel is full. */
     def trySend(item: T): Boolean {
-      requireSendable(item)
-      return queue.offer(item)
+      requireItem(item)
+      lock.lock()
+      try {
+        requireOpen()
+        if count == items.length { return false }
+        storeItem(item)
+        return true
+      } finally {
+        lock.unlock()
+      }
     }
 
     /** Blocks until something arrives; returns null once the channel is closed and drained. */
     def receive(): T? {
+      lock.lock()
       try {
-        while true {
-          val item = queue.poll(25L, TimeUnit::MILLISECONDS)
-          if item != null { return item }
-          // Read the flag first: anything sent before close() is already queued by now.
-          if closed { return queue.poll() }
+        while count == 0 {
+          if closed { return null }
+          receivers += 1
+          try { arrived.await() } finally { receivers -= 1 }
         }
+        return nextItem()
       } catch e: InterruptedException {
-        Thread::currentThread().interrupt()
-        throw new RuntimeException("Concurrent: interrupted while receiving", e)
+        throw interrupted("receiving", e)
+      } finally {
+        lock.unlock()
       }
     }
 
-    /** Waits up to the timeout, then returns null. */
+    /** Waits up to the timeout, then returns null. Returns at once when the channel is closed and drained. */
     def receiveTimeout(timeoutMillis: Long): T? {
+      var left = TimeUnit::MILLISECONDS.toNanos(Math::max(0L, timeoutMillis))
+      lock.lock()
       try {
-        return queue.poll(Math::max(0L, timeoutMillis), TimeUnit::MILLISECONDS)
+        while count == 0 {
+          if closed || left <= 0L { return null }
+          receivers += 1
+          try { left = arrived.awaitNanos(left) } finally { receivers -= 1 }
+        }
+        return nextItem()
       } catch e: InterruptedException {
-        Thread::currentThread().interrupt()
-        throw new RuntimeException("Concurrent: interrupted while receiving", e)
+        throw interrupted("receiving", e)
+      } finally {
+        lock.unlock()
       }
     }
 
-    def size(): Int = queue.size()
+    def size(): Int {
+      lock.lock()
+      try { return count } finally { lock.unlock() }
+    }
 
-    def isEmpty(): Boolean = queue.isEmpty()
+    def isEmpty(): Boolean = size() == 0
 
-    /** Refuses further sends. What is already queued can still be received; then receive() returns null. */
-    def close(): void { closed = true }
+    /**
+     * Refuses further sends, and wakes everyone who waits. What is already queued can still be
+     * received; then receive() returns null.
+     */
+    def close(): void {
+      lock.lock()
+      try {
+        closed = true
+        arrived.signalAll()
+        freed.signalAll()
+      } finally {
+        lock.unlock()
+      }
+    }
 
     def isClosed(): Boolean = closed
 
     /** Everything queued right now, leaving the channel empty. */
     def drain(): List[T] {
       val out = new ArrayList[T]()
-      queue.drainTo(out)
+      lock.lock()
+      try {
+        while count > 0 { out.add(nextItem()) }
+      } finally {
+        lock.unlock()
+      }
       return out
     }
   }

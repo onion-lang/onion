@@ -235,7 +235,8 @@ Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage
 
 ```text
 $ onion check
-src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。キャストや戻り型を確認してください。
+src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。
+  ヒント: 文字列から数値を読むには `.toInt()` を使ってください。数値でないこともあるなら `.toIntOrNull()` を使います。
   3 | val x: Int = "s"
     |              ~~~
 Checked 12 file(s): 1 error(s), 0 warning(s)
@@ -791,7 +792,7 @@ URL の `http`・`https`・`file` のみです。相対パスやスペルミス�
 `package.repositories` になってしまいます。テーブルヘッダならファイル中のどこに書いても
 同じ意味になります。
 
-### まだ対応していないこと
+### ライブラリの保存場所
 
 記録したクラスパスを再利用できない場合、Onion は Apache Ivy で依存を解決します。
 リポジトリを宣言順に調べ、最後に Maven Central を検索します。ダウンロードしたファイルは

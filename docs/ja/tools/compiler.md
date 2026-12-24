@@ -197,19 +197,12 @@ onionc --effects MyProgram.on
 
 ### `-g:none`
 
-生成するクラスファイルから LocalVariableTable を省きます。
-
-これが無くても JVM デバッガは `.on` のソースをステップ実行できます（行番号は常に出力されます）が、
-**変数の値が一切表示されません**。値を見られないステップ実行はほとんど用をなしません。テーブルは
-既定で出力され、メソッドあたり数バイトのコストです。クラスファイルを小さくしたい場合の逃げ道が
-このオプションです。
+ローカル変数の名前を省いて、クラスファイルを小さくします。デバッガはソースを1行ずつ進められますが、
+変数の値は表示できません。
 
 ```bash
 onionc -g:none MyProgram.on
 ```
-
-`onion` でスクリプトを実行する場合は常にテーブルを出力します。スクリプトはメモリ上で
-コンパイルされ、小さく保つべき成果物が存在しないためです。
 
 ### `--print-classpath`
 
@@ -276,7 +269,8 @@ classpath を表示します。[プロジェクト](project-cli.md)（`onion run
 onionc Hello.on
 ```
 
-これにより、カレントディレクトリに `Hello.class` が作成されます。
+クラスファイルはカレントディレクトリに書き出されます。`class Hello` を宣言したファイルからは
+`Hello.class` が、クラスの外に文を書いたファイルからは `HelloMain.class` ができます。
 
 ### 複数ファイルのコンパイル
 
@@ -318,28 +312,19 @@ onionc \
 
 ## コンパイル後の実行
 
-コンパイル後は、Javaで実行します。
+コンパイル後は、Javaで実行します。実行には `onion.jar` が必要です。Onion をインストールした
+ディレクトリにあります。Windows では `:` の代わりに `;` と書きます。
 
 ```bash
 # コンパイル
 onionc -d build Main.on
 
 # Javaで実行
-java -cp build Main
+java -cp "/path/to/onion.jar:build" Main
 ```
 
-またはJARで実行します。
-
-```bash
-# コンパイル
-onionc -d build Main.on Helper.on
-
-# JARの作成
-jar cvfe program.jar Main -C build .
-
-# JARの実行
-java -jar program.jar
-```
+`java -jar` で動くJARを1つにまとめて配るには、[プロジェクト](project-cli.md)にして
+`onion package` を使います。ライブラリと Onion のランタイムもJARに入ります。
 
 ## モジュール構成
 
@@ -369,40 +354,38 @@ build/com/example/myapp/MyClass.class
 
 実行:
 ```bash
-java -cp build com.example.myapp.MyClass
+java -cp "/path/to/onion.jar:build" com.example.myapp.MyClass
 ```
 
 ## コンパイルエラー
 
-### よくあるエラー
+エラーには、ファイル名、行、列、コードと、ソースのその行が出ます。多くの場合、ヒントも付きます。
 
-**型の不一致:**
-```
-Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:10
+```text
+$ onionc BadProgram.on
+BadProgram.on:5:18: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  5 |     val n: Int = "a"
+    |                  ~~~
+BadProgram.on:6:13: [E0002] local variable count is not found.
+  hint: `count` is a function. Call it with its arguments, or use it where a function type is written: `val f: A -> B = count`, `xs.map(count)`.
+  6 |     println(count)
+    |             ~~~~~
+BadProgram.on:7:13: [E0005] a method applicable for P.getValue() is not found. Check spelling and argument types.
+  7 |     new P().getValue()
+    |             ~~~~~~~~~~
+3 errors. Start with the first one.
 ```
 
-**未定義の変数:**
-```
-Error: Undefined variable 'count'
-  at MyProgram.on:15
-```
-
-**メソッドが見つからない:**
-```
-Error: Method 'getValue()' not found in class Person
-  at MyProgram.on:23
-```
+`onion explain E0000` は、そのコードを例とともに説明します。
+[エラーコード](../reference/error-codes.md)も参照してください。
 
 ## インクリメンタルコンパイル
 
 `onionc` は指定したファイルを毎回すべてコンパイルします。大規模プロジェクトでは以下を検討してください。
 
-1. 変更されたファイルのみをコンパイルする
-2. ビルドツールを使う（Make、Gradleなど）
-3. コードをモジュールに分割する
+1. [プロジェクト](project-cli.md)にする。`onion build` がソースとライブラリを自分で見つけます
+2. [後で説明するように](#分割コンパイルとリンク)、部分ごとにコンパイルする
 
 ## ビルドツールとの統合
 
@@ -423,7 +406,7 @@ clean:
 	rm -rf $(OUT_DIR)
 
 run: compile
-	java -cp $(OUT_DIR) Main
+	java -cp "/path/to/onion.jar:$(OUT_DIR)" Main
 ```
 
 ### シェルスクリプトの例
@@ -433,17 +416,18 @@ run: compile
 
 SRC_DIR="src"
 OUT_DIR="build/classes"
-CLASSPATH="lib/*"
+LIBRARY="lib/gson-2.11.0.jar"
+ONION_JAR="/path/to/onion.jar"
 
 mkdir -p "$OUT_DIR"
 
 echo "Compiling Onion sources..."
-onionc -d "$OUT_DIR" -classpath "$CLASSPATH" "$SRC_DIR"/*.on
+onionc -d "$OUT_DIR" -classpath "$LIBRARY" "$SRC_DIR"/*.on
 
 if [ $? -eq 0 ]; then
     echo "Compilation successful"
     echo "Running program..."
-    java -cp "$OUT_DIR:$CLASSPATH" Main
+    java -cp "$ONION_JAR:$OUT_DIR:$LIBRARY" Main
 else
     echo "Compilation failed"
     exit 1
@@ -459,19 +443,13 @@ fi
 ```bash
 $ onionc Hello.on
 $ ls
-Hello.class  Hello.on
+HelloMain.class  Hello.on
 ```
 
 ### コンパイルエラー
 
-エラーは標準エラー出力に書き出されます。
-
-```bash
-$ onionc BadProgram.on
-Error: Type mismatch at BadProgram.on:5
-Error: Undefined variable at BadProgram.on:10
-Compilation failed with 2 errors
-```
+エラーと警告は標準エラー出力に書き出され、終了コードは0以外になります。エラーがあると、
+クラスファイルは書き出されません。
 
 ## 分割コンパイルとリンク
 

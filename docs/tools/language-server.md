@@ -144,42 +144,23 @@ To turn them off in VS Code, set `"editor.inlayHints.enabled": "off"`.
 
 ### Semantic tokens
 
-This is the colouring a TextMate grammar cannot produce. A grammar decides what a word is
-from the shape of the line around it, so `Greeter`, `greet` and `count` all look alike — they
-are words. The server classifies each identifier by what the document actually declares it
-to be: class, interface, enum, record, method, field, or local.
+An editor's own colouring goes by the look of a word, so `Greeter`, `greet` and `count` look alike.
+The server colours each name by what the document declares it to be: a class, interface, enum,
+record, method, field or local variable.
 
-**It emits nothing it is unsure of.** An identifier the document does not declare produces no
-token at all, and the editor falls back to the TextMate grammar for it. Semantic tokens
-override the grammar, so a guess would replace a right answer with a wrong one. Soft keywords
-are left alone for the same reason: `conforms` reaches the server as an identifier, because
-only the parser's lookahead decides whether it is a keyword there — colouring it from the
-lexer alone would light up a method named `conforms`.
-
-Keyword and operator kinds are read from the generated parser's own token table rather than
-listed in the server, so a keyword added to the grammar is classified without anyone
-remembering to update it. That is the duplication that let the TextMate grammar rot to 70%
-coverage; here there is nothing to keep in step. Onion's primitive types are the capitalised
-entries in that same table, which is how `Int` is coloured as a type rather than a keyword.
-
-Your theme has to opt in. In VS Code, semantic highlighting is on by default for themes that
-declare support; `"editor.semanticHighlighting.enabled": true` forces it on for any theme.
+- **A name it is unsure of keeps the editor's colour.** That includes a word that is a keyword only
+  in some places, such as `conforms`.
+- **Your theme must support it.** In VS Code, `"editor.semanticHighlighting.enabled": true` turns it
+  on for any theme.
 
 ### Formatting
 
-The formatting provider calls the same code as `onion fmt`, so an editor and a CI check can
-never disagree about what formatted means — a difference there shows up as a file that
-changes every time it crosses between the two.
+The editor formats a file exactly as `onion fmt` does, so an editor and a CI check always agree.
 
-It tightens punctuation. It does not reindent, does not move a line break, does not collapse
-runs of spaces used for alignment, and does not touch tabs; the reasoning is in
-[the `onion fmt` section of the project CLI page](project-cli.md#onion-fmt).
-
-The result is one edit replacing the whole document. A minimal diff would preserve editor
-decorations better, but computing one from two strings risks producing an edit that does not
-reconstruct the formatted text, and a formatter that corrupts a buffer on save is worse than
-one that scrolls it. Before any edit is offered the formatted text is re-lexed and compared
-token for token against the original; if they differ, no edit is offered at all.
+- It tightens punctuation. It does not reindent, move a line break or touch tabs.
+  [Why](project-cli.md#onion-fmt)
+- Before it changes the file, it checks that the new text has the same tokens as the old. If not,
+  the file stays as it is.
 
 ### Classpath and script dependencies (`//> using`)
 
@@ -190,12 +171,8 @@ a standalone script, validated against `.` plus the jars its
 parser, resolver and cache as `onion script.on` and `onionc`, so the editor sees the
 classpath a run sees.
 
-- **Resolution never blocks the editor.** A directive set already in the cache is used at
-  once. A cold one is resolved on a background thread; until it finishes, the server
-  **holds** the script's diagnostics and shows a single information note on the directive
-  lines instead, then validates the file again on its own. Holding was chosen over
-  validating without the jars, which would underline every type the dependency provides
-  as not found for the length of a download.
+- **A download never blocks the editor.** Until the libraries have arrived, a note on the directive
+  lines says so, and the errors of the script are held back. Then the file is checked again.
 - **A malformed directive** is an error at its line and column, with the message
   `onion` and `onionc` print. The rest of the file is still validated, against the jars
   the script last resolved.

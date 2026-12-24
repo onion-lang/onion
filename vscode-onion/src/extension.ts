@@ -6,6 +6,7 @@ import {
     TransportKind
 } from 'vscode-languageclient/node';
 import { registerDebugging } from './debug';
+import { registerInstaller } from './install';
 import { commandLine, findTool } from './tools';
 
 let client: LanguageClient | undefined;
@@ -14,11 +15,16 @@ let runOutputChannel: vscode.OutputChannel | undefined;
 export function activate(context: vscode.ExtensionContext) {
     console.log('Onion Language extension is now active');
 
-    // Syntax highlighting works purely from the TextMate grammar and language
-    // configuration -- no running process required. The language server
-    // (onion-lsp) is optional: we only start it when an executable is actually
-    // present, so highlighting-only users never see "server not found" errors.
-    startLanguageClient();
+    const installer = registerInstaller(context, () => {
+        if (!client) {
+            startLanguageClient();
+        }
+    });
+
+    // Highlighting comes from the TextMate grammar and needs no program. The rest needs Onion.
+    if (!startLanguageClient()) {
+        void installer.offerOnce();
+    }
 
     const restartCommand = vscode.commands.registerCommand('onion.restartServer', async () => {
         if (client) {
@@ -29,9 +35,7 @@ export function activate(context: vscode.ExtensionContext) {
         if (started) {
             vscode.window.showInformationMessage('Onion Language Server restarted');
         } else {
-            vscode.window.showWarningMessage(
-                'Onion Language Server not found. Install Onion, or set onion.serverPath or ONION_HOME. Syntax highlighting still works without it.'
-            );
+            await installer.offer('The language server');
         }
     });
 
@@ -54,9 +58,7 @@ export function activate(context: vscode.ExtensionContext) {
         const scriptPath = document.fileName;
         const onionPath = findTool('onion');
         if (!onionPath) {
-            vscode.window.showWarningMessage(
-                'Onion runner (onion) not found. Install Onion, or set ONION_HOME.'
-            );
+            await installer.offer('Running a script');
             return;
         }
 
@@ -102,14 +104,13 @@ export function activate(context: vscode.ExtensionContext) {
     });
 
     context.subscriptions.push(restartCommand, runScriptCommand);
-    registerDebugging(context);
+    registerDebugging(context, installer);
 }
 
 /** Start the language client if a server executable exists. Returns true if started. */
 function startLanguageClient(): boolean {
     const serverPath = findTool('onion-lsp');
     if (!serverPath) {
-        // No server available -- highlighting-only mode. Stay quiet.
         console.log('Onion: no onion-lsp executable found; running in syntax-highlighting-only mode.');
         return false;
     }

@@ -22,6 +22,7 @@ export function findTool(name: 'onion' | 'onion-lsp'): string | undefined {
         ...(process.env['PATH'] ?? '').split(path.delimiter),
         ...(windows ? [] : ['/usr/local/bin', '/usr/bin']),
         home === '' ? '' : path.join(home, '.local', 'bin'),
+        windows && process.env['LOCALAPPDATA'] ? path.join(process.env['LOCALAPPDATA'], 'Onion', 'bin') : '',
     ];
     return directories.filter(d => d !== '').map(d => path.join(d, file)).find(p => fs.existsSync(p));
 }

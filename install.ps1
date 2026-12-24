@@ -7,6 +7,7 @@
 #
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
 #
+#   -VSCode            add the extension to VS Code, and to the editors built on it
 #   -Version 0.171.0   a release other than the latest
 #   -NoJdk             never download a JDK
 #   -NoModifyPath      leave the PATH alone
@@ -19,6 +20,7 @@
 # Windows PowerShell 5.1 runs this too. Keep the file ASCII: 5.1 reads it in the system's code page.
 param(
     [string]$Version = $(if ($env:ONION_VERSION) { $env:ONION_VERSION } else { 'latest' }),
+    [switch]$VSCode,
     [switch]$NoJdk,
     [switch]$NoModifyPath,
     [switch]$Uninstall
@@ -155,6 +157,26 @@ function Install-Onion {
         return $true
     }
 
+    function Add-Extension {
+        $extension = Join-Path $homeDir 'editors\onion-lang.vsix'
+        $editors = @('code', 'code-insiders', 'codium', 'cursor', 'windsurf' |
+            ForEach-Object { Get-Command "$_.cmd" -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1 } |
+            ForEach-Object { $_.Path })
+        if (-not $VSCode) {
+            if ($editors -and (Test-Path -LiteralPath $extension)) {
+                Write-Host "`nFor VS Code: run this installer with -VSCode, or`n`n  code --install-extension `"$extension`""
+            }
+            return
+        }
+        if (-not (Test-Path -LiteralPath $extension)) { throw 'Onion is installed, but this release has no VS Code extension. The first one is 0.171.0.' }
+        if (-not $editors) { throw 'Onion is installed, but VS Code was not found. Install it, open a new terminal, then run this again.' }
+        foreach ($editor in $editors) {
+            $log = Get-Output $env:ComSpec "/d /c `"`"$editor`" --install-extension `"$extension`" --force`""
+            if ($log -notmatch 'successfully installed') { throw "Onion is installed, but $editor did not take the extension.`n$log" }
+            Write-Host "Added the Onion extension to $editor."
+        }
+    }
+
     if ($Uninstall) {
         if (-not (Test-Path -LiteralPath (Join-Path $homeDir 'onion.jar'))) { throw "There is no Onion in $prefix." }
         foreach ($directory in $homeDir, $jdkDir) {
@@ -207,6 +229,7 @@ function Install-Onion {
         }
         if (($env:Path -split ';') -notcontains $binDir) { $env:Path = "$binDir;$env:Path" }
     }
+    Add-Extension
     Write-Host "`nThen try it:`n`n  onion repl          # type Onion, see the result`n  onion new hello     # start a project"
 }
 

@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as vscode from 'vscode';
+import { Installer } from './install';
 import { commandLine, findTool } from './tools';
 
 /** The directory at or above `directory` that has an onion.toml. */
@@ -70,9 +71,12 @@ class OnionDebugConfigurations implements vscode.DebugConfigurationProvider {
 }
 
 class OnionDebugAdapters implements vscode.DebugAdapterDescriptorFactory {
+    constructor(private readonly installer: Installer) { }
+
     createDebugAdapterDescriptor(): vscode.DebugAdapterDescriptor {
         const server = findTool('onion-lsp');
         if (server === undefined) {
+            void this.installer.offer('Debugging');
             throw new Error('Debugging needs onion-lsp, which was not found. Install Onion, or set onion.serverPath or ONION_HOME.');
         }
         const { command, args } = commandLine(server, ['--debug-adapter']);
@@ -89,10 +93,10 @@ async function debugScript(): Promise<void> {
     await vscode.debug.startDebugging(vscode.workspace.getWorkspaceFolder(document.uri), configurationFor(document.fileName));
 }
 
-export function registerDebugging(context: vscode.ExtensionContext): void {
+export function registerDebugging(context: vscode.ExtensionContext, installer: Installer): void {
     context.subscriptions.push(
         vscode.debug.registerDebugConfigurationProvider('onion', new OnionDebugConfigurations()),
-        vscode.debug.registerDebugAdapterDescriptorFactory('onion', new OnionDebugAdapters()),
+        vscode.debug.registerDebugAdapterDescriptorFactory('onion', new OnionDebugAdapters(installer)),
         vscode.commands.registerCommand('onion.debugScript', debugScript)
     );
 }

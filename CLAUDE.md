@@ -33,7 +33,7 @@ Run these from the root of the checkout. On Windows, write
 | Command | What it does |
 |---|---|
 | `./build.on build` | Builds the compiler and tools into `target/standalone/dist` (about 15 seconds) |
-| `./build.on dist` | The same, plus the ZIP: `target/standalone/onion-dist.zip` |
+| `./build.on dist` | The same, plus the ZIP, `target/standalone/onion-dist.zip`, with the VS Code extension if npm is there |
 | `./build.on assembly` | One executable jar with the dependencies: `target/standalone/onion-assembly.jar` |
 | `./build.on test` | Everything: scripts, core suite, LLM battery (about 8 minutes on 4 cores) |
 | `./build.on test-onion` | The core suite only, which includes the bootstrap check |

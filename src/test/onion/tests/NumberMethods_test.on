@@ -51,6 +51,20 @@ public:
       assertEquals(boxed.max(9), 9)
     }
 
+    test("toInt, toLong and toDouble convert, and throw when the value does not fit") {
+      assertEquals([2.9.toInt(), (-2.9).toInt(), 5L.toInt(), 2147483647.9.toInt()], [2, -2, 5, 2147483647])
+      assertEquals(2.9.toLong() + 5.toLong(), 7L)
+      assertEquals(1.toDouble() / 2L.toDouble(), 0.5)
+      val tooBig: List[() -> Object] = [
+        () -> 3000000000L.toInt(), () -> 2147483648.0.toInt(), () -> (0.0 / 0.0).toInt(), () -> 1e19.toLong()
+      ]
+      foreach f in tooBig {
+        var thrown = false
+        try { f() } catch e: ArithmeticException { thrown = true }
+        assert(thrown)
+      }
+    }
+
     test("an extension of one's own wins") {
       assertEquals(errorCodes("extension Int { def max(o: Int): String = \"mine\" }\nval s: String = 1.max(2)\n", "Test.on", 10), [])
     }

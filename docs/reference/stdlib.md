@@ -287,12 +287,14 @@ val e: Double = Math::E         // 2.71828...
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
+2.9.toInt()             // 2, also toLong, toDouble
 ```
 
 - `abs` and `pow` of an `Int` or a `Long` throw `ArithmeticException` when the result does not fit.
 - `min` and `max` of two types give the wider one: `5.max(2.5)` is a `Double`.
 - `-3.abs()` is `-(3.abs())`. Put a negative literal in parentheses.
-- Convert with `as`: `(d as Int)` drops the fraction.
+- `toInt` and `toLong` drop the fraction, and throw `ArithmeticException` when the type cannot hold the value.
+  `(n as Int)` never throws: it gives the nearest or the wrapped value.
 - For money, use `BigDecimal`: `round(2)` still gives a binary `Double`.
 
 ## OnionMath Module
@@ -3977,6 +3979,10 @@ Each returns a new mutable map and leaves the receiver unchanged.
 m.merge(other)                                 // other's value wins for a key in both
 m + other                                      // the same; also m.plus(other), and m += other for a var
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // a key in both gets combine(m's, other's)
+m.maxBy((k: String, v: Int) -> v)              // the entry with the greatest value; null for an empty map
+m.minBy((k: String, v: Int) -> v)              // the entry with the smallest
+m.sumBy((k: String, v: Int) -> v)              // the sum over the entries
+m.sortedBy((k: String, v: Int) -> -v)          // a copy in that order; mutable
 m.update("a", (v: Int) -> v + 1)               // one value replaced; a plain copy when the key is absent
 ```
 

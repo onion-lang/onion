@@ -56,6 +56,17 @@ public:
     if dateTime == null || dateTime.isEmpty() {
       throw new IllegalArgumentException("cannot parse an empty date-time string")
     }
+    // An attempt that fails costs far more than one that succeeds, so the text's form picks the first.
+    if hasOffset(dateTime) {
+      try {
+        return OffsetDateTime::parse(dateTime, DateTimeFormatter::ISO_OFFSET_DATE_TIME).toInstant().toEpochMilli()
+      } catch e: DateTimeParseException { }
+    }
+    if dateTime.length() == 10 {
+      try {
+        return startOfDate(LocalDate::parse(dateTime, DateTimeFormatter::ISO_LOCAL_DATE), LOCAL)
+      } catch e: DateTimeParseException { }
+    }
     try {
       return toMillis(LocalDateTime::parse(dateTime, ISO_FORMAT))
     } catch notLocal: DateTimeParseException {
@@ -274,6 +285,10 @@ private:
     LocalDateTime::ofInstant(Instant::ofEpochMilli(epochMillis), LOCAL)
 
   static def at(epochMillis: Long, zone: ZoneId): ZonedDateTime = Instant::ofEpochMilli(epochMillis).atZone(zone)
+
+  /** Whether a zone letter or an offset seems to follow the time. */
+  static def hasOffset(text: String): Boolean =
+    text.endsWith("Z") || text.lastIndexOf("+") > 10 || text.lastIndexOf("-") > 10
 
   static def toMillis(local: LocalDateTime): Long = local.atZone(LOCAL).toInstant().toEpochMilli()
 

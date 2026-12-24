@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** `case Bin("+", l, r) =>`: a component of a record pattern compared with a value. */
+class ValueInRecordPatternSpec extends ShellSuite {
+  static val EXPR: String = "sealed interface Expr {}\nrecord Num(n: Int) conforms Expr\nrecord Bin(op: String, l: Expr, r: Expr) conforms Expr\n"
+  static val POINT: String = "record P(x: Int, y: Int)\n"
+
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("a literal component, at any depth") {
+      assert(output(EXPR + """def ev(e: Expr): Int = e match {
+  case Num(n) => n
+  case Bin("+", l, r) => ev(l) + ev(r)
+  case Bin("*", _, Num(0)) => 0
+  case Bin("*", l, r) => ev(l) * ev(r)
+  case Bin(op, _, _) => throw new Exception(op)
+}
+println(ev(new Bin("+", new Num(2), new Bin("*", new Num(3), new Num(4)))))
+println(ev(new Bin("*", new Num(5), new Num(0))))""") == "14\n0")
+    }
+
+    test("numbers, negative ones, and alternatives that bind nothing") {
+      assert(output(POINT + """def f(p: P): String = p match {
+  case P(0, 0) => "origin"
+  case P(0, y) => "y" + y
+  case P(-1, _) | P(-2, _) => "neg"
+  case P(x, _) => "x" + x
+}
+println(f(new P(0, 0)) + f(new P(0, 2)) + f(new P(-2, 2)) + f(new P(5, 2)))""") == "originy2negx5")
+    }
+
+    test("true, a Double, a Char, null, a boxed and an enum component") {
+      assert(output("record R(b: Boolean, d: Double, c: Char)\nprintln(new R(true, 1.5, 'x') match {\n  case R(false, _, _) => 1\n  case R(true, 1.5, 'x') => 7\n  case _ => 2\n})") == "7")
+      assert(output("record R(s: Int?)\ndef f(r: R): Int = r match {\n  case R(1) => 1\n  case R(null) => 7\n  case _ => 2\n}\nprintln(\"\" + f(new R(null)) + f(new R(1)) + f(new R(3)))") == "712")
+      assert(output("record B[T](v: T)\nval b: B[Int] = new B[Int](3)\nprintln(b match {\n  case B(2) => 1\n  case B(3) => 7\n  case _ => 2\n})") == "7")
+      assert(output("enum C { RED, BLUE }\nrecord R(c: C, n: Int)\nprintln(new R(C::BLUE, 1) match {\n  case R(C::RED, n) => n\n  case R(C::BLUE, n) => n + 5\n  case _ => 2\n})") == "6")
+    }
+
+    test("an expression, and a guard after it") {
+      assert(output(POINT + "val limit = 3\nprintln(new P(4, 1) match {\n  case P(limit + 1, y) if y == 1 => 1\n  case _ => 2\n})") == "1")
+    }
+
+    test("a case with a value does not cover its record") {
+      assert(codes(EXPR + "def ev(e: Expr): Int = e match {\n  case Num(n) => n\n  case Bin(\"+\", l, r) => 1\n}") == ["E0042"])
+      assert(codes(EXPR + "def ev(e: Expr): Int = e match {\n  case Num(1) => 1\n  case Bin(_, _, _) => 1\n}") == ["E0042"])
+      assert(codes(POINT + "val s: String = new P(1, 1) match {\n  case P(0, y) => \"zero\"\n}") == ["E0129"])
+    }
+
+    test("a value of another type is E0000, and a name alone still binds") {
+      assert(codes(POINT + "println(new P(1, 1) match {\n  case P(\"a\", y) => 1\n  case _ => 2\n})") == ["E0000"])
+      assert(output(POINT + "val x = 9\nprintln(new P(1, 2) match {\n  case P(x, y) => x + y\n})") == "3")
+    }
+  }
+}
+
+new ValueInRecordPatternSpec().run()

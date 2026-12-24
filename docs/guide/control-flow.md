@@ -294,6 +294,25 @@ w match {
 }
 ```
 
+A component can also be a value, compared with `==`: a literal, `null`,
+`Color::RED`, or an expression such as `limit + 1`:
+
+```onion
+sealed interface Expr {}
+record Lit(n: Int) conforms Expr
+record Bin(op: String, l: Expr, r: Expr) conforms Expr
+
+def eval(e: Expr): Int = e match {
+  case Lit(n) => n
+  case Bin("+", l, r) => eval(l) + eval(r)
+  case Bin("*", l, r) => eval(l) * eval(r)
+  case Bin(op, _, _) => throw new Exception("unknown operator: " + op)
+}
+```
+
+- Such a case does not cover its record: without the last `case`, this `match` is E0042.
+- A name alone always binds, so write a constant qualified: `Color::RED`.
+
 When the matched value's type is a `sealed` interface, the compiler
 checks exhaustiveness (E0042) and lists any uncovered subtypes — a
 `case _` is unnecessary once every case is handled.

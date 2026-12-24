@@ -401,8 +401,9 @@ protected:
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
+    // A regex and `yield` are no values here; `expect` says what fits.
     val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::K_IS
-    if (isId(kind(1)) && nameOnly) || kind(1) == K::RE_STRING {
+    if (isId(kind(1)) && nameOnly) || kind(1) == K::RE_STRING || kind(1) == K::K_YIELD {
       val t = expect(K::ID)
       return new AST.BindingPattern(p(t), c(t))
     }

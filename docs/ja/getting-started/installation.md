@@ -41,6 +41,7 @@ onion new hello     # プロジェクトを始める
 | 別の場所に入れる | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
 | 特定のリリース | `--version=0.170.0` | `-Version 0.170.0` |
 | JDK をダウンロードしない | `--no-jdk` | `-NoJdk` |
+| VS Code の拡張機能も入れる | `--vscode` | `-VSCode` |
 | `PATH` を変えない | `--no-modify-path` | `-NoModifyPath` |
 | 削除 | `--uninstall` | `-Uninstall` |
 
@@ -196,22 +197,25 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 
 ### Visual Studio Code
 
-Onion の拡張機能は `.on` ファイルに色を付けます。[言語サーバー](../tools/language-server.md)を通して、
-エラー、補完、参照も表示します。Marketplace にはありません。一度だけビルドしてください。
-[Node.js](https://nodejs.org/) 20 以降が必要です。
+インストーラーに `--vscode` を付けると、Onion の拡張機能も入ります。Cursor、VSCodium、Windsurf
+でも同じです。
 
 ```bash
-git clone https://github.com/onion-lang/onion.git
-cd onion/vscode-onion
-npm ci
-npm run package                                     # onion-lang-<version>.vsix ができる
-code --install-extension onion-lang-*.vsix
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 ```
 
-- **言語サーバー**は `onion-lsp` です。どの方法で Onion を入れても付いてきます。拡張機能は `PATH`
-  から見つけます。無いときは、色だけが付きます。
-- **Onion が別の場所にあるときは**、`bin` のあるディレクトリを `ONION_HOME` に設定します。
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+```
+
+`.on` ファイルを開き、行番号の左をクリックしてブレークポイントを置き、F5 を押します。エラー、補完、
+参照、デバッガーが使えます（[言語サーバー](../tools/language-server.md)）。
+
+- **拡張機能だけを先に入れたとき**は、`.on` ファイルを開くと Onion をインストールするか聞きます。
+- **Onion が別の場所にあるとき**は、`bin` のあるディレクトリを `ONION_HOME` に設定します。
   VS Code の設定 `onion.serverPath` に `onion-lsp` のパスを書いても構いません。
+- **手で入れるとき**は、配布物の中の `editors/onion-lang.vsix` を使います。
+  コマンドは `code --install-extension onion-lang.vsix` です。0.171.0 から入っています。
 
 ### その他のエディタ
 

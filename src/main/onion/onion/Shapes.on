@@ -95,6 +95,11 @@ public:
     new ConfigShape[T](names, tags, build, explode)
 
   /** A shape over a flat YAML document. */
+  static def yaml[T](names: List[String], tags: List[String], nested: List[Object]?,
+                     build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new MappedShape[T](MappedShape::YAML, names, tags, nested, build, explode)
+
+  /** A shape over a YAML document whose components are scalars. */
   static def yaml[T](names: List[String], tags: List[String],
                      build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
     new MappedShape[T](MappedShape::YAML, names, tags, build, explode)

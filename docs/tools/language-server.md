@@ -264,5 +264,5 @@ cover the classes, methods and fields in the other files of an open document's p
 
 Install the `vscode-onion` extension. It starts `onion-lsp` when you open an `.on` file, and debugs
 the file when you press F5: a project's `src/` as `onion run`, its `tests/` as `onion test`, and any
-other file as a script. Its
-[README](https://github.com/onion-lang/onion/tree/main/vscode-onion#readme) says how to install it.
+other file as a script.
+[Installation](../getting-started/installation.md#visual-studio-code) says how to get it.

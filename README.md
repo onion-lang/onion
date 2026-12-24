@@ -93,7 +93,8 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
 ```
 
-Run it again to update. [Options, other ways to install, and how to remove
+Run it again to update. With `| sh -s -- --vscode`, it adds the VS Code extension: errors, completion
+and a debugger on F5. [Options, other ways to install, and how to remove
 it](https://onion-lang.org/getting-started/installation/).
 
 Once installed, run scripts directly — shebang scripts work too:

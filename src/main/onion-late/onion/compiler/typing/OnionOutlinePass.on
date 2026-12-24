@@ -402,19 +402,14 @@ final class OnionOutlinePass {
 
   // ----- records -----
 
-  static def isJsonClause(run: OutlineRun, sc: AST.ShapeClause): Boolean {
+  static def isStructuredClause(run: OutlineRun, sc: AST.ShapeClause): Boolean {
     val source: Object = sc.source()
-    return source is AST.FormatSource && JsonShapeComponents::isJsonFormat((source as AST.FormatSource).format())
+    return source is AST.FormatSource && JsonShapeComponents::readsStructure((source as AST.FormatSource).format())
   }
 
   static def isRegexClause(sc: AST.ShapeClause): Boolean {
     val source: Object = sc.source()
     return source is AST.RegexSource
-  }
-
-  static def isYamlClause(sc: AST.ShapeClause): Boolean {
-    val source: Object = sc.source()
-    return source is AST.FormatSource && (source as AST.FormatSource).format().equalsIgnoreCase("yaml")
   }
 
   static def isConfigClause(sc: AST.ShapeClause): Boolean {
@@ -430,7 +425,7 @@ final class OnionOutlinePass {
   }
 
   /**
-   * A record or an enum a json shape can nest: it declares a json shape of its own (and so gets the
+   * A record or an enum a json or yaml shape can nest: it declares such a shape of its own (and so gets the
    * hidden `onion$$jsonShape()`), and has no type parameters. A record of this run is judged
    * by its declaration; a class from the classpath by the hidden method itself.
    */
@@ -522,14 +517,14 @@ final class OnionOutlinePass {
     val jsonReadable = !aliasStringShadowed && resolved != null && java.util.Objects::equals(resolved, JsonShapeComponents::tagOfAst(synthesized))
     val shapes = node.shapesList()
     var anyJson = false
-    foreach sc in shapes { if isJsonClause(run, sc) { anyJson = true } }
+    foreach sc in shapes { if isStructuredClause(run, sc) { anyJson = true } }
     if ScalarConversions::isDerivable(argType) && (jsonReadable || !anyJson) { return null }
     // A nullable scalar is readable by a regex shape (an unmatched optional group is null),
-    // and by a yaml or config shape (a missing key reads as null) (#1967, #1969).
+    // and by a config shape (a missing key reads as null) (#1967, #1969).
     val scalarReadable = ScalarConversions::isDerivableOrNullable(argType)
     foreach sc in shapes {
-      val readable = (jsonReadable && isJsonClause(run, sc)) || (scalarReadable && isRegexClause(sc)) ||
-        (scalarReadable && isYamlClause(sc)) || (scalarReadable && isConfigClause(sc))
+      val readable = (jsonReadable && isStructuredClause(run, sc)) || (scalarReadable && isRegexClause(sc)) ||
+        (scalarReadable && isConfigClause(sc))
       if !readable { return sc }
     }
     return null
@@ -708,7 +703,7 @@ final class OnionOutlinePass {
         for var k: Int = 0; k < unreadableArgs.size; k++ {
           val i: Int = unreadableArgs[k]
           val sc = unreadableClauses[k]
-          val supported = if isJsonClause(run, sc) { host.jsonSupportedDescription() } else { host.scalarNames() }
+          val supported = if isStructuredClause(run, sc) { host.jsonSupportedDescription() } else { host.scalarNames() }
           host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i],
             Items::of(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
         }

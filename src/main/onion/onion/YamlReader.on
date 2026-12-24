@@ -1,0 +1,859 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+}
+
+/**
+ * Reads the text of a YAML stream for `Yaml::parse` and `Yaml::parseAll`.
+ *
+ * It works on whole lines, with a cursor (`row`) that every method leaves on the first line it
+ * did not use. An item written after its marker (`- a: 1`) is read by blanking the marker out,
+ * so that what follows is a block of its own at its own column. Collections in brackets run over
+ * lines, so they are read character by character from (`row`, `column`).
+ */
+internal final class YamlReader {
+  /** What follows a `|` or a `>`: how deep the text is, and what happens to its last line breaks. */
+  static val BLOCK_HEADER: String = "[|>]([-+][1-9]?|[1-9][-+]?)?"
+
+  /** Deeper than any document a person writes, and well within the stack. */
+  static val DEEPEST: Int = 200
+
+  val lines: List[String]
+  val endsInNewline: Boolean
+  val anchors: Map[String, Object?] = new HashMap[String, Object?]()
+  var row: Int = 0
+  var column: Int = 0
+  /** The first line that is not of the document being read. */
+  var end: Int = 0
+  var depth: Int = 0
+  /** Where each entry of each collection begins, by its key or its index; null when nobody asks. */
+  var positions: IdentityHashMap[Object, Map[Object, JInteger]]? = null
+  /** For each line, how many characters come before it. */
+  val starts: List[JInteger] = new ArrayList[JInteger]()
+
+public:
+  def this(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]) : this(text) {
+    this.positions = positions
+    starts.add(0)
+    foreach i in 0..<text.length() {
+      val c = text.charAt(i)
+      if c == '\n' || (c == '\r' && !(i + 1 < text.length() && text.charAt(i + 1) == '\n')) { starts.add(i + 1) }
+    }
+  }
+
+  def this(text: String) {
+    val read = new ArrayList[String]()
+    foreach line: String in text.split("\r\n|\r|\n", -1) { read.add(line) }
+    this.endsInNewline = read.size() > 1 && read.get(read.size() - 1).isEmpty()
+    if endsInNewline { read.remove(read.size() - 1) }
+    this.lines = read
+  }
+
+  /**
+   * The documents of the stream; one with nothing in it is left out. With `onlyOne`, the line
+   * that starts a second document is an error.
+   */
+  def documents(onlyOne: Boolean): List[Object] {
+    val found = new ArrayList[Object]()
+    skipDirectives()
+    while row < lines.size() {
+      blankMarker()
+      end = row
+      while end < lines.size() && (end == row || !isDocumentStart(lines.get(end))) && !isDocumentEnd(lines.get(end)) {
+        end += 1
+      }
+      val start = nextContent()
+      if start < end {
+        if onlyOne && !found.isEmpty() {
+          throw failure("Multiple documents: Yaml::parse reads one, use Yaml::parseAll for a stream of them", start)
+        }
+        found.add(document())
+      }
+      row = end
+      if row < lines.size() && isDocumentEnd(lines.get(row)) {
+        row += 1
+        skipDirectives()
+      }
+    }
+    return found
+  }
+
+private:
+  // ========== Documents ==========
+
+  static def isDocumentStart(line: String): Boolean = line.stripTrailing() == "---" || line.startsWith("--- ")
+
+  static def isDocumentEnd(line: String): Boolean = line.stripTrailing() == "..." || line.startsWith("... ")
+
+  /** Moves past `%YAML 1.2` and `%TAG ...`, which may stand before a `---`. */
+  def skipDirectives(): void {
+    while row < lines.size() {
+      val line = lines.get(row)
+      if !isBlank(line) && !line.startsWith("%YAML ") && !line.startsWith("%TAG ") { return }
+      row += 1
+    }
+  }
+
+  def blankMarker(): void {
+    if row < lines.size() && isDocumentStart(lines.get(row)) { lines.set(row, "   " + lines.get(row).substring(3)) }
+  }
+
+  def document(): Object {
+    anchors.clear()
+    val start = row
+    val value = blockNode(-1)
+    if nextContent() < end {
+      val line = lines.get(row)
+      throw if isItem(line.trim()) {
+        failure("A sequence item where the value above has already ended: " + line.trim(), row)
+      } else {
+        failure("This line does not line up with the ones above: " + line.trim(), row)
+      }
+    }
+    if value == null { throw failure("Expected a mapping or a sequence but found null", start) }
+    return value as Object
+  }
+
+  // ========== Lines ==========
+
+  /** A blank line, or a whole-line `# comment`, carries no data. */
+  static def isBlank(line: String): Boolean {
+    val text = line.trim()
+    return text.isEmpty() || text.charAt(0) == '#'
+  }
+
+  static def isItem(text: String): Boolean = text == "-" || text.startsWith("- ") || text.startsWith("-\t")
+
+  static def isSpace(c: Char): Boolean = c == ' ' || c == '\t'
+
+  static def indentOf(line: String): Int {
+    var i = 0
+    while i < line.length() && isSpace(line.charAt(i)) { i += 1 }
+    return i
+  }
+
+  /** Moves to the next line with data, and answers it; `end` when there is none. */
+  def nextContent(): Int {
+    while row < end && isBlank(lines.get(row)) { row += 1 }
+    return row
+  }
+
+  static def failure(message: String, line: Int): Yaml.YamlParseException = new Yaml.YamlParseException(message, line + 1)
+
+  /** Notes that the entry of `container` under `key` begins on `line`. */
+  def locate(container: Object, key: Object, line: Int): void {
+    val known = positions
+    if known == null || line >= starts.size() { return }
+    var places = known.get(container)
+    if places == null {
+      places = new HashMap[Object, JInteger]()
+      known.put(container, places as Map[Object, JInteger])
+    }
+    (places as Map[Object, JInteger]).put(key, starts.get(line))
+  }
+
+  def deeper(): void {
+    depth += 1
+    if depth > DEEPEST { throw failure("Nested more than " + DEEPEST + " deep", row) }
+  }
+
+  // ========== Blocks ==========
+
+  /** The value on the lines from the cursor on, all of them indented more than `parent`. */
+  def blockNode(parent: Int): Object? {
+    val line = lines.get(row)
+    val indent = indentOf(line)
+    val text = line.substring(indent).stripTrailing()
+    deeper()
+    var value: Object? = null
+    if isItem(text) {
+      value = sequence(indent)
+    } else if !startsFlow(text) && (keySeparator(text) >= 0 || isMarkedKey(text)) {
+      value = mapping(indent)
+    } else {
+      if parent < 0 && !startsFlow(text) && !text.startsWith("&") {
+        throw failure("Expected 'key: value' but found no colon: " + text, row)
+      }
+      value = inlineNode(indent, parent, true)
+    }
+    depth -= 1
+    return value
+  }
+
+  def sequence(indent: Int): List[Object?] {
+    val items = new ArrayList[Object?]()
+    while nextContent() < end {
+      val line = lines.get(row)
+      val at = indentOf(line)
+      if at < indent || (at == indent && !isItem(line.trim())) { return items }
+      if at > indent { throw failure("This line is indented deeper than the item above: " + line.trim(), row) }
+      val rest = line.substring(at + 1)
+      locate(items, items.size(), row)
+      if isBlank(rest) {
+        row += 1
+        items.add(if nextContent() < end && indentOf(lines.get(row)) > indent { blockNode(indent) } else { null })
+      } else {
+        lines.set(row, line.substring(0, at) + " " + rest)
+        items.add(blockNode(indent))
+      }
+    }
+    return items
+  }
+
+  def mapping(indent: Int): Map[String, Object?] {
+    val entries = new LinkedHashMap[String, Object?]()
+    val own = new HashSet[String]()
+    while nextContent() < end {
+      val line = lines.get(row)
+      val at = indentOf(line)
+      val text = line.substring(at).stripTrailing()
+      if at < indent || (at == indent && isItem(text)) { return entries }
+      if at > indent { throw failure("This line is indented deeper than the key above: " + text, row) }
+      if startsFlow(text) {
+        throw failure("Expected 'key: value' but found a collection in brackets: " + text, row)
+      }
+      if isMarkedKey(text) {
+        val start = row
+        val key = markedKey(at)
+        put(entries, own, "?", key, markedValue(at), start)
+        continue
+      }
+      val separator = keySeparator(text)
+      if separator < 0 { throw failure("Expected 'key: value' but found no colon: " + text, row) }
+      val start = row
+      val written = text.substring(0, separator).trim()
+      val key = keyOf(written, start)
+      val value = valueOf(at + separator + 1, indent)
+      put(entries, own, written, key, value, start)
+    }
+    return entries
+  }
+
+  static def isMarkedKey(text: String): Boolean = text == "?" || text.startsWith("? ")
+
+  /** The key after a `?`, which a long text or one of several lines needs. */
+  def markedKey(indent: Int): String {
+    val start = row
+    return keyText(markedNode(indent), start)
+  }
+
+  /** The value after the `:` on a line of its own, below a key marked with `?`. */
+  def markedValue(indent: Int): Object? {
+    if nextContent() >= end || indentOf(lines.get(row)) != indent { return null }
+    val text = lines.get(row).trim()
+    return if text == ":" || text.startsWith(": ") { markedNode(indent) } else { null }
+  }
+
+  /** What follows a one-character marker at `indent`: on its line, or in the block below. */
+  def markedNode(indent: Int): Object? {
+    val line = lines.get(row)
+    val rest = line.substring(indent + 1)
+    if isBlank(rest) {
+      row += 1
+      return below(indent)
+    }
+    lines.set(row, line.substring(0, indent) + " " + rest)
+    return blockNode(indent)
+  }
+
+  /** The value after `key:`, on the same line or on the ones below. */
+  def valueOf(from: Int, indent: Int): Object? {
+    val line = lines.get(row)
+    if !isBlank(line.substring(from)) { return inlineNode(from, indent, false) }
+    row += 1
+    return below(indent)
+  }
+
+  /** The block below a `key:`; a sequence may stand at the column of the key itself. */
+  def below(indent: Int): Object? {
+    if nextContent() >= end { return null }
+    val at = indentOf(lines.get(row))
+    if at > indent { return blockNode(indent) }
+    if at == indent && isItem(lines.get(row).trim()) { return sequence(indent) }
+    return null
+  }
+
+  static def keyOf(written: String, line: Int): String {
+    if written.isEmpty() { return "" }
+    val first = written.charAt(0)
+    if "!&*".indexOf(first as Int) >= 0 {
+      throw failure("Tags/anchors/aliases on a key are out of scope (quote the key to keep it as text): " + written, line)
+    }
+    return if first == '"' || first == '\'' { unquoted(written, line) } else { written }
+  }
+
+  /** Stores an entry. A key may appear once; what `<<` merges in gives way to the keys beside it. */
+  def put(
+    entries: Map[String, Object?], own: HashSet[String], written: String, key: String, value: Object?, line: Int
+  ): void {
+    if written == "<<" && mergeInto(entries, value) { return }
+    if !own.add(key) {
+      throw failure(
+        "Duplicate key '" + key + "' (a key may appear once; the first value would be silently dropped)", line)
+    }
+    entries.put(key, value)
+    locate(entries, key, line)
+  }
+
+  /** Adds the entries of a mapping, or of each mapping in a list. False for any other value. */
+  static def mergeInto(entries: Map[String, Object?], value: Object?): Boolean {
+    if value is Map {
+      foreach (key, merged) in value as Map[String, Object?] {
+        if !entries.containsKey(key) { entries.put(key, merged) }
+      }
+      return true
+    }
+    if !(value is List) { return false }
+    foreach part: Object? in value as List[Object?] { if !(part is Map) { return false } }
+    foreach part: Object? in value as List[Object?] { mergeInto(entries, part) }
+    return true
+  }
+
+  // ========== Values that start on a line ==========
+
+  /**
+   * The value that starts at `from` on the cursor's line, and may go on over lines indented
+   * more than `parent`. An item (`ofItem`) may hold a mapping after an anchor on its own line only.
+   */
+  def inlineNode(from: Int, parent: Int, ofItem: Boolean): Object? {
+    val start = row
+    val line = lines.get(row)
+    val at = from + indentOf(line.substring(from))
+    val text = line.substring(at)
+    val first = text.charAt(0)
+    if first == '&' {
+      val name = nameAt(text)
+      if name.isEmpty() { throw failure("An anchor needs a name: " + text, start) }
+      val rest = at + 1 + name.length()
+      var value: Object? = null
+      if isBlank(line.substring(rest)) {
+        row += 1
+        value = if ofItem && parent < 0 {
+          if nextContent() < end { blockNode(parent) } else { null }
+        } else { below(parent) }
+      } else {
+        val after = line.substring(rest).trim()
+        if ofItem && !startsFlow(after) && keySeparator(after) >= 0 {
+          throw failure("Tags/anchors/aliases on a key are out of scope (put the anchor on a line above): " + text, start)
+        }
+        value = inlineNode(rest, parent, ofItem)
+      }
+      anchors.put(name, value)
+      return value
+    }
+    if first == '*' {
+      val name = nameAt(text)
+      onlyCommentAfter(line.substring(at + 1 + name.length()), start)
+      row += 1
+      return aliased(name, start)
+    }
+    if first == '!' { throw failure("Tags are out of scope (quote the value to keep it as text): " + text, start) }
+    if first == '[' || first == '{' {
+      column = at
+      val value = flowNode()
+      onlyCommentAfter(lines.get(row).substring(column), row)
+      row += 1
+      return value
+    }
+    if first == '"' || first == '\'' {
+      column = at
+      val value = quoted()
+      onlyCommentAfter(lines.get(row).substring(column), row)
+      row += 1
+      return value
+    }
+    val written = withoutComment(text)
+    if written.trim().matches(BLOCK_HEADER) { return blockScalar(written.trim(), parent) }
+    row += 1
+    if written.length() < text.length() { return scalar(written.trim(), start) }
+    return plain(written.trim(), parent, start)
+  }
+
+  /** The name after the `&` or the `*` that `text` starts with. */
+  static def nameAt(text: String): String {
+    var i = 1
+    while i < text.length() && !isSpace(text.charAt(i)) && ",[]{}".indexOf(text.charAt(i) as Int) < 0 { i += 1 }
+    return text.substring(1, i)
+  }
+
+  def aliased(name: String, line: Int): Object? {
+    if !anchors.containsKey(name) {
+      throw failure("No anchor `&" + name + "` above this alias (quote the value to keep it as text): *" + name, line)
+    }
+    return anchors.get(name)
+  }
+
+  static def onlyCommentAfter(rest: String, line: Int): void {
+    if !isBlank(rest) { throw failure("Unexpected text after the value: " + rest.trim(), line) }
+    if !rest.isEmpty() && rest.charAt(0) == '#' {
+      throw failure("A comment needs a space before its `#`: " + rest.trim(), line)
+    }
+  }
+
+  /** An unquoted text; the lines below that are indented more than `parent` continue it. */
+  def plain(first: String, parent: Int, start: Int): Object? {
+    var joined: StringBuilder? = null
+    var scan = row
+    var blanks = 0
+    while scan < end {
+      val line = lines.get(scan)
+      val text = line.trim()
+      if text.isEmpty() {
+        blanks += 1
+        scan += 1
+        continue
+      }
+      if text.charAt(0) == '#' || indentOf(line) <= parent { break }
+      if keySeparator(text) >= 0 {
+        throw failure("This line is indented deeper than the value above, which has already ended: " + text, scan)
+      }
+      val sb = joined ?: new StringBuilder(first)
+      joined = sb
+      sb.append(if blanks == 0 { " " } else { "\n".repeat(blanks) })
+      val written = withoutComment(line)
+      sb.append(written.trim())
+      blanks = 0
+      scan += 1
+      row = scan
+      if written.length() < line.length() { break }
+    }
+    return if joined == null { scalar(first, start) } else { joined.toString() }
+  }
+
+  /** The text below a `|` (line breaks stay) or a `>` (lines are joined). */
+  def blockScalar(header: String, parent: Int): String {
+    val folded = header.charAt(0) == '>'
+    val keep = header.indexOf("+") >= 0
+    val strip = header.indexOf("-") >= 0
+    var indent = -1
+    foreach i in 1..<header.length() {
+      if Character::isDigit(header.charAt(i)) {
+        indent = (if parent < 0 { 0 } else { parent }) + Character::digit(header.charAt(i), 10)
+      }
+    }
+    row += 1
+    val body = new ArrayList[String]()
+    var used = 0
+    var last = -1
+    while row + used < end {
+      val line = lines.get(row + used)
+      val at = indentOf(line)
+      if at == line.length() {
+        body.add(if indent >= 0 && at > indent { line.substring(indent) } else { "" })
+      } else {
+        if indent < 0 && at > parent { indent = at }
+        if indent < 0 || at < indent { break }
+        body.add(line.substring(indent))
+        last = used
+      }
+      used += 1
+    }
+    val lastRow = row + last
+    row += used
+    val sb = new StringBuilder()
+    if folded { fold(body, last, sb) } else {
+      foreach i in 0..last {
+        if i > 0 { sb.append('\n') }
+        sb.append(body.get(i))
+      }
+    }
+    if strip { return sb.toString() }
+    if last >= 0 && (endsInNewline || lastRow + 1 < lines.size()) { sb.append('\n') }
+    if keep { sb.append("\n".repeat(body.size() - last - 1)) }
+    return sb.toString()
+  }
+
+  /** Joins lines with a space; blank lines and lines indented further keep their breaks. */
+  static def fold(body: List[String], last: Int, sb: StringBuilder): void {
+    var blanks = 0
+    var started = false
+    var deepBefore = false
+    foreach i in 0..last {
+      val line = body.get(i)
+      if line.isEmpty() {
+        blanks += 1
+        continue
+      }
+      val deep = isSpace(line.charAt(0))
+      if !started {
+        sb.append("\n".repeat(blanks))
+      } else if deep || deepBefore {
+        sb.append("\n".repeat(blanks + 1))
+      } else {
+        sb.append(if blanks == 0 { " " } else { "\n".repeat(blanks) })
+      }
+      sb.append(line)
+      started = true
+      deepBefore = deep
+      blanks = 0
+    }
+  }
+
+  // ========== Collections in brackets ==========
+
+  static def startsFlow(text: String): Boolean = !text.isEmpty() && (text.charAt(0) == '{' || text.charAt(0) == '[')
+
+  /** Moves to the next character that is not space, a line break or a comment, and answers it. */
+  def flowNext(start: Int): Char {
+    while row < end {
+      val line = lines.get(row)
+      while column < line.length() && isSpace(line.charAt(column)) { column += 1 }
+      if column < line.length() && !(line.charAt(column) == '#' && (column == 0 || isSpace(line.charAt(column - 1)))) {
+        return line.charAt(column)
+      }
+      row += 1
+      column = 0
+    }
+    throw failure("This collection in brackets is never closed", start)
+  }
+
+  def flowNode(): Object? {
+    val start = row
+    val first = flowNext(start)
+    if first == '[' { return flowSequence() }
+    if first == '{' { return flowMapping() }
+    if first == '"' || first == '\'' { return quoted() }
+    val text = lines.get(row).substring(column)
+    if first == '!' { throw failure("Tags are out of scope (quote the value to keep it as text): " + text, row) }
+    if first == '*' {
+      val name = nameAt(text)
+      column += 1 + name.length()
+      return aliased(name, row)
+    }
+    if first == '&' {
+      val name = nameAt(text)
+      column += 1 + name.length()
+      val next = flowNext(start)
+      val value: Object? = if next == ',' || next == ']' || next == '}' { null } else { flowNode() }
+      anchors.put(name, value)
+      return value
+    }
+    val at = row
+    return scalar(flowPlain(), at)
+  }
+
+  /** An unquoted text in brackets, up to a `,`, a bracket, a `: ` or a comment. */
+  def flowPlain(): String {
+    val sb = new StringBuilder()
+    while row < end {
+      val line = lines.get(row)
+      val from = column
+      var closed = false
+      while column < line.length() && !closed {
+        val c = line.charAt(column)
+        if ",[]{}".indexOf(c as Int) >= 0 || (c == ':' && endsFlowKey(line, column + 1)) {
+          closed = true
+        } else if c == '#' && column > 0 && isSpace(line.charAt(column - 1)) {
+          closed = true
+        } else {
+          column += 1
+        }
+      }
+      val part = line.substring(from, column).trim()
+      if !part.isEmpty() {
+        if sb.length() > 0 { sb.append(' ') }
+        sb.append(part)
+      }
+      if closed { return sb.toString() }
+      row += 1
+      column = 0
+    }
+    return sb.toString()
+  }
+
+  static def endsFlowKey(line: String, next: Int): Boolean =
+    next >= line.length() || isSpace(line.charAt(next)) || ",[]{}".indexOf(line.charAt(next) as Int) >= 0
+
+  /** Moves past the `?` that may mark a key in brackets. */
+  def skipKeyMarker(start: Int): Char {
+    val next = flowNext(start)
+    val line = lines.get(row)
+    if next != '?' || (column + 1 < line.length() && !isSpace(line.charAt(column + 1))) { return next }
+    column += 1
+    return flowNext(start)
+  }
+
+  def flowSequence(): List[Object?] {
+    val start = row
+    val items = new ArrayList[Object?]()
+    deeper()
+    column += 1
+    while true {
+      val next = skipKeyMarker(start)
+      if next == ']' { break }
+      if next == ',' { throw failure("A `,` with no item before it", row) }
+      val quote = next == '"' || next == '\''
+      val at = row
+      val from = column
+      locate(items, items.size(), at)
+      val item = flowNode()
+      if flowNext(start) == ':' && (quote || endsFlowKey(lines.get(row), column + 1)) {
+        // [a: 1] is a list of one mapping
+        val written = if quote || row != at { keyText(item, at) } else { lines.get(at).substring(from, column).trim() }
+        column += 1
+        val single = new LinkedHashMap[String, Object?]()
+        single.put(written, flowValue(start))
+        items.add(single)
+      } else {
+        items.add(item)
+      }
+      endOfFlowEntry(']', start)
+    }
+    column += 1
+    depth -= 1
+    return items
+  }
+
+  def flowMapping(): Map[String, Object?] {
+    val start = row
+    val entries = new LinkedHashMap[String, Object?]()
+    val own = new HashSet[String]()
+    deeper()
+    column += 1
+    while true {
+      val next = skipKeyMarker(start)
+      if next == '}' { break }
+      if next == ',' { throw failure("A `,` with no entry before it", row) }
+      val at = row
+      val quote = next == '"' || next == '\''
+      val written = if quote { "" } else { flowPlain() }
+      val key = if quote { quoted() } else { keyOf(written, at) }
+      if !quote && written.isEmpty() && flowNext(start) != ':' {
+        throw failure("A key of a mapping in brackets must be a text: " + lines.get(row).substring(column), row)
+      }
+      var value: Object? = null
+      if flowNext(start) == ':' {
+        column += 1
+        value = flowValue(start)
+      }
+      put(entries, own, written, key, value, at)
+      endOfFlowEntry('}', start)
+    }
+    column += 1
+    depth -= 1
+    return entries
+  }
+
+  static def keyText(item: Object?, line: Int): String {
+    if item is Map || item is List { throw failure("A mapping or a sequence as a key is out of scope", line) }
+    return if item == null { "null" } else { item.toString() }
+  }
+
+  /** What follows the `:` in brackets; nothing is null. */
+  def flowValue(start: Int): Object? {
+    val next = flowNext(start)
+    return if next == ',' || next == '}' || next == ']' { null } else { flowNode() }
+  }
+
+  def endOfFlowEntry(close: Char, start: Int): void {
+    val next = flowNext(start)
+    if next == ',' {
+      column += 1
+    } else if next != close {
+      throw failure("Expected `,` or `" + close + "` but found: " + lines.get(row).substring(column).trim(), row)
+    }
+  }
+
+  // ========== Texts ==========
+
+  /** The quoted text at the cursor, which may run over lines; leaves the cursor after its quote. */
+  def quoted(): String {
+    val start = row
+    val open = lines.get(row).substring(column)
+    val quote = open.charAt(0)
+    val close = closingQuote(open, 0)
+    if close < open.length() {
+      column += close + 1
+      return unquoted(open.substring(0, close + 1), start)
+    }
+    val sb = new StringBuilder()
+    sb.append(open.stripTrailing())
+    var blanks = 0
+    row += 1
+    while row < end {
+      val line = lines.get(row)
+      val text = line.trim()
+      if text.isEmpty() {
+        blanks += 1
+      } else {
+        // A backslash at the end of a line takes the line break away.
+        if quote == '"' && endsInBackslash(sb) {
+          sb.setLength(sb.length() - 1)
+          sb.append("\n".repeat(blanks))
+        } else {
+          sb.append(if blanks == 0 { " " } else { "\n".repeat(blanks) })
+        }
+        blanks = 0
+        val from = indentOf(line)
+        val stop = closingQuote(quote + line.substring(from), 0) - 1
+        if from + stop < line.length() {
+          column = from + stop + 1
+          return unquoted(sb.toString() + line.substring(from, from + stop + 1), start)
+        }
+        sb.append(line.substring(from).stripTrailing())
+      }
+      row += 1
+    }
+    throw failure(
+      (if quote == '"' { "Malformed quoted string: " } else { "Malformed single-quoted string: " }) + open, start)
+  }
+
+  /** Whether an odd number of backslashes ends the text. */
+  static def endsInBackslash(text: CharSequence): Boolean {
+    var count = 0
+    while count < text.length() && text.charAt(text.length() - 1 - count) == '\\' { count += 1 }
+    return count % 2 == 1
+  }
+
+  /**
+   * The index of the quote that closes the one at `open`, or the text's length when it is
+   * never closed. Skips a backslash escape in a "..." region and a doubled '' in a '...' one.
+   */
+  static def closingQuote(text: String, open: Int): Int {
+    val quote = text.charAt(open)
+    var i = open + 1
+    while i < text.length() {
+      val c = text.charAt(i)
+      if c == quote {
+        val doubled = quote == '\'' && i + 1 < text.length() && text.charAt(i + 1) == quote
+        if !doubled { return i }
+        i += 2
+      } else if c == '\\' && quote == '"' {
+        i += 2
+      } else {
+        i += 1
+      }
+    }
+    return text.length()
+  }
+
+  /**
+   * An unquoted value without its trailing `# comment`. A `#` starts one only at the start or
+   * after a space, and not between two quotes; a lone quote, as in `it's`, is a character.
+   */
+  static def withoutComment(raw: String): String {
+    var i = 0
+    while i < raw.length() {
+      val c = raw.charAt(i)
+      if c == '"' || c == '\'' {
+        val close = closingQuote(raw, i)
+        if close < raw.length() { i = close }
+      } else if c == '#' && (i == 0 || isSpace(raw.charAt(i - 1))) {
+        return raw.substring(0, i)
+      }
+      i += 1
+    }
+    return raw
+  }
+
+  /**
+   * The index of the ':' that ends a key, or -1: a colon before a space, or at the very end.
+   * Skips what is inside "..." anywhere, and inside '...' when the line starts with it.
+   */
+  static def keySeparator(line: String): Int {
+    var i = 0
+    while i < line.length() {
+      val c = line.charAt(i)
+      if c == '"' || (c == '\'' && i == 0) {
+        i = closingQuote(line, i)
+      } else if c == ':' && (i + 1 == line.length() || isSpace(line.charAt(i + 1))) {
+        return i
+      } else if c == '#' && i > 0 && isSpace(line.charAt(i - 1)) {
+        return -1
+      }
+      i += 1
+    }
+    return -1
+  }
+
+  /** What an unquoted value stands for: null, a Boolean, a Long, a Double, or the text itself. */
+  static def scalar(raw: String, line: Int): Object? {
+    if raw.isEmpty() || raw == "null" || raw == "~" { return null }
+    if raw == "true" { return JBoolean::TRUE }
+    if raw == "false" { return JBoolean::FALSE }
+    if raw.matches(Yaml::INTEGER) {
+      try {
+        return JLong::valueOf(raw)
+      } catch e: NumberFormatException {
+        throw failure("Invalid integer: " + raw, line)
+      }
+    }
+    if Yaml::isFloatText(raw) { return JDouble::valueOf(raw) }
+    return raw
+  }
+
+  /** The text inside a pair of quotes, with its escapes read. */
+  static def unquoted(raw: String, line: Int): String {
+    val quote = raw.charAt(0)
+    if raw.length() < 2 || closingQuote(raw, 0) != raw.length() - 1 {
+      throw failure(
+        (if quote == '"' { "Malformed quoted string: " } else { "Malformed single-quoted string: " }) + raw, line)
+    }
+    val inner = raw.substring(1, raw.length() - 1)
+    return if quote == '\'' { inner.replace("''", "'") } else { unescaped(inner, raw, line) }
+  }
+
+  /** Reads the escapes of YAML 1.2, the hexadecimal x, u and U ones included. */
+  static def unescaped(inner: String, raw: String, line: Int): String {
+    val sb = new StringBuilder()
+    var i = 0
+    while i < inner.length() {
+      val c = inner.charAt(i)
+      i += 1
+      if c != '\\' {
+        sb.append(c)
+        continue
+      }
+      if i >= inner.length() { throw failure("Unterminated escape in: " + raw, line) }
+      val escape = inner.charAt(i)
+      i += 1
+      escape match {
+        case '"' | '\\' | '/' | ' ' => sb.append(escape)
+        case 'n' => sb.append('\n')
+        case 'r' => sb.append('\r')
+        case 't' | '\t' => sb.append('\t')
+        case '0' => sb.appendCodePoint(0x00)
+        case 'a' => sb.appendCodePoint(0x07)
+        case 'b' => sb.appendCodePoint(0x08)
+        case 'v' => sb.appendCodePoint(0x0B)
+        case 'f' => sb.appendCodePoint(0x0C)
+        case 'e' => sb.appendCodePoint(0x1B)
+        case 'N' => sb.appendCodePoint(0x85)
+        case '_' => sb.appendCodePoint(0xA0)
+        case 'L' => sb.appendCodePoint(0x2028)
+        case 'P' => sb.appendCodePoint(0x2029)
+        case 'x' | 'u' | 'U' =>
+          val digits = if escape == 'x' { 2 } else if escape == 'u' { 4 } else { 8 }
+          sb.appendCodePoint(hexEscape(inner, i, digits, escape, raw, line))
+          i += digits
+        case _ => throw failure("Unknown escape \\" + escape + " in: " + raw, line)
+      }
+    }
+    return sb.toString()
+  }
+
+  /** The code point that the `digits` hex digits at `start` name. */
+  static def hexEscape(
+    inner: String, start: Int, digits: Int, escape: Char, raw: String, line: Int
+  ): Int {
+    val end = start + digits
+    val hex = if end <= inner.length() { inner.substring(start, end) } else { "" }
+    if !hex.matches("[0-9a-fA-F]+") {
+      throw failure(
+        "Escape \\" + escape + " needs " + digits + " hex digits in: " + raw, line)
+    }
+    val codePoint = JLong::parseLong(hex, 16)
+    if codePoint > 0x10FFFFL {
+      throw failure(
+        "Escape \\" + escape + hex + " is not a Unicode character in: " + raw, line)
+    }
+    return codePoint as Int
+  }
+}

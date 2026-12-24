@@ -19,6 +19,9 @@ try {
     execFileSync('unzip', ['-q', vsix, '-d', directory]);
     const extension = path.join(directory, 'extension');
 
+    // The stores show these.
+    for (const file of [manifest.icon, 'readme.md', 'LICENSE.txt']) assert(fs.existsSync(path.join(extension, file)), file);
+
     const home = path.join(directory, 'onion home');
     fs.mkdirSync(path.join(home, 'bin'), { recursive: true });
     const server = path.join(home, 'bin', process.platform === 'win32' ? 'onion-lsp.bat' : 'onion-lsp');
@@ -27,6 +30,7 @@ try {
     const registered = [];
     const debug = {};
     let serverPath = '/no/such/onion-lsp';
+    const offers = [];
     // Any class, function or namespace of the API, as far as loading the extension needs one.
     const anything = () => new Proxy(class {}, {
         get: (target, name) => name in target ? target[name] : (name === Symbol.toPrimitive ? () => 0 : anything()),
@@ -35,7 +39,11 @@ try {
     const vscode = new Proxy({
         commands: { registerCommand: name => { registered.push(name); return { dispose() {} }; } },
         workspace: { getConfiguration: () => ({ get: () => serverPath }) },
-        window: { activeTextEditor: undefined, showWarningMessage() {} },
+        window: {
+            activeTextEditor: undefined,
+            showWarningMessage() {},
+            showInformationMessage: async (message, ...answers) => { offers.push({ message, answers }); return answers.find(a => a !== 'Install Onion'); },
+        },
         debug: {
             registerDebugConfigurationProvider: (_type, provider) => { debug.provider = provider; return { dispose() {} }; },
             registerDebugAdapterDescriptorFactory: (_type, factory) => { debug.factory = factory; return { dispose() {} }; },
@@ -45,12 +53,19 @@ try {
 
     const load = Module._load;
     Module._load = (name, ...rest) => name === 'vscode' ? vscode : load(name, ...rest);
-    require(path.join(extension, manifest.main)).activate({ subscriptions: [] });
+    const state = new Map();
+    const globalState = { get: key => state.get(key), update: async (key, value) => { state.set(key, value); } };
+    require(path.join(extension, manifest.main)).activate({ subscriptions: [], globalState });
 
     assert.deepStrictEqual(registered.sort(), manifest.contributes.commands.map(c => c.command).sort());
 
+    // Without Onion it offers to install it, until the user says never.
+    assert.deepStrictEqual(offers.map(o => o.answers), [['Install Onion', 'Never Ask']]);
+    setImmediate(() => assert.deepStrictEqual([...state.values()], [true]));
+
     // The debugger is `onion-lsp --debug-adapter`, wherever Onion is installed.
     assert.throws(() => debug.factory.createDebugAdapterDescriptor(), /onion-lsp/);
+    assert.match(offers.at(-1).message, /Debugging needs Onion/);
     serverPath = '';
     fs.writeFileSync(server, '');
     const adapter = debug.factory.createDebugAdapterDescriptor();

@@ -356,7 +356,22 @@ public:
     merged(tree, FRONTEND, Disk::OUT.resolve("onion-assembly.jar"))
   }
 
-  def distribution(): void {
+  // `required` is for a release; elsewhere a ZIP without the extension will do.
+  def distribution(required: Boolean): void {
+    val npm = if System::getProperty("os.name").startsWith("Windows") { "npm.cmd" } else { "npm" }
+    if dependencies.offline || !runs([npm, "--version"]) {
+      if required { throw new BuildFailure("npm (Node.js 20 or later) packages the VS Code extension; it was not found") }
+      println("No npm, or --offline: the ZIP has no VS Code extension")
+    } else {
+      val source = Path::of("vscode-onion")
+      // The lock file pins every package by checksum, and none of them needs its install script.
+      foreach command in [[npm, "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+                          [npm, "run", "package", "--", "--out", work.resolve("onion-lang.vsix").toAbsolutePath().toString()]] {
+        val status = new ProcessBuilder(command).directory(source.toFile()).inheritIO().start().waitFor()
+        if status != 0 { throw new BuildFailure(String::join(" ", command) + " exited with status " + status) }
+      }
+      Disk::copy(work.resolve("onion-lang.vsix"), DIST.resolve("editors/onion-lang.vsix"))
+    }
     jar(COMPILER, ["cfM", Disk::OUT.resolve("onion-dist.zip"), "-C", DIST, "."])
   }
 
@@ -444,6 +459,12 @@ public:
   }
 
 private:
+  static def runs(command: List[String]): Boolean {
+    try {
+      return new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect::DISCARD).start().waitFor() == 0
+    } catch missing: java.io.IOException { return false }
+  }
+
   def suite(name: String, sources: List[Path], mains: List[String]): void {
     val classes = directory("scripts-" + name)
     Jdk::java(words(["-cp", SEED, FRONTEND, "-d", classes, sources]))
@@ -517,7 +538,7 @@ def perform(task: String, withMaven: Boolean, version: String, dependencies: Dep
       return
     }
     if ["assembly", "release"].contains(task) { build.assembly() }
-    if ["dist", "release"].contains(task) { build.distribution() }
+    if ["dist", "release"].contains(task) { build.distribution(task == "release") }
     if task == "test-bootstrap" { build.bootstrapTest() }
     if ["test-onion", "test", "release"].contains(task) { build.test() }
     if ["test-llm", "test", "maven", "release"].contains(task) { build.testBattery() }

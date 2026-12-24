@@ -1,0 +1,122 @@
+import {
+  onion.Yaml
+  onion.test.FunSuite
+}
+
+/** YAML as configuration files are written. */
+class YamlDocumentsSpec extends FunSuite {
+  def read(text: String): String = Json::stringify(Yaml::parse(text))
+
+  def failure(text: String): String {
+    try { return "read " + Yaml::parse(text) } catch e: Yaml.YamlParseException { return e.getLine() + ": " + e.getMessage() }
+  }
+
+public:
+  def this {
+    test("a compose file: anchors, merges, lists and collections in brackets") {
+      val text = """x-common: &common
+  restart: always
+  environment: &env
+    A: 1
+services:
+  web:
+    <<: *common
+    image: nginx:latest   # the front
+    ports:
+      - "80:80"
+      - 443:443
+    command: ["npm", "run", 'x y']
+  db:
+    restart: never
+    <<: [*common, {image: a, k: v}]
+"""
+      Assert::equals("""{"restart":"always","environment":{"A":1},"image":"nginx:latest","ports":["80:80","443:443"],"command":["npm","run","x y"]}""",
+        Json::stringify((Yaml::parse(text) as Map[String, Map[String, Object]])["services"]!!["web"]))
+      Assert::equals("""{"restart":"never","environment":{"A":1},"image":"a","k":"v"}""",
+        Json::stringify((Yaml::parse(text) as Map[String, Map[String, Object]])["services"]!!["db"]))
+    }
+
+    test("a workflow: items at the column of their key, and block texts") {
+      val text = """on: push
+steps:
+- uses: actions/checkout@v4
+- name: Test
+  run: |
+    echo "a: b"
+    # stays
+      deeper
+
+- run: >-
+    one
+    two
+
+    three
+"""
+      Assert::equals("{\"on\":\"push\",\"steps\":[{\"uses\":\"actions/checkout@v4\"}," +
+        "{\"name\":\"Test\",\"run\":\"echo \\\"a: b\\\"\\n# stays\\n  deeper\\n\"},{\"run\":\"one two\\nthree\"}]}", read(text))
+    }
+
+    test("the last line breaks of a block text: one, none or all") {
+      Assert::equals("""{"a":"x\n","b":"x","c":"x\n\n","d":"  x\n"}""",
+        read("a: |\n  x\n\nb: |-\n  x\n\nc: |+\n  x\n\nd: |2\n    x\n"))
+    }
+
+    test("texts over several lines") {
+      Assert::equals("""{"a":"one two\nthree","b":"one two","c":"it's here"}""",
+        read("a: one\n  two\n\n  three\nb: \"one\n  two\"\nc: 'it''s\n  here'\n"))
+    }
+
+    test("a collection in brackets runs over lines, with comments") {
+      Assert::equals("""{"a":[1,{"b":null,"c":"x y"},{"k":"v"}],"d":{"e":"http://x.y:80/z"}}""",
+        read("a: [\n  1, # one\n  {b, c: x y},\n  k: v,\n]\nd: {\"e\":http://x.y:80/z}\n"))
+    }
+
+    test("JSON is YAML") {
+      Assert::equals("""{"a":{"b":[1,2.5,true,null]},"c":[],"d":{}}""", read("""{"a": {"b": [1, 2.5, true, null]},
+ "c": [], "d": {}}"""))
+    }
+
+    test("lists in lists, and an item with nothing in it") {
+      Assert::equals("""[["a","b"],[["deep"]],null,{"x":1,"y":["z"]}]""",
+        read("- - a\n  - b\n- - - deep\n-\n- x: 1\n  y:\n    - z\n"))
+    }
+
+    test("a long key marked with `?`") {
+      Assert::equals("""{"a b":["c"],"d":null}""", read("? a\n  b\n: - c\n? d\n"))
+    }
+
+    test("a lone apostrophe does not hide a comment") {
+      Assert::equals("""{"a":"it's"}""", read("a: it's # note\n"))
+    }
+
+    test("parseAll reads a stream; parse reads one document") {
+      Assert::equals("""[{"kind":"A"},{"kind":"B"},[1]]""",
+        Json::stringify(Yaml::parseAll("kind: A\n---\nkind: B\n---\n# nothing\n---\n- 1\n...\n")))
+      Assert::equals("[]", Json::stringify(Yaml::parseAll("")))
+      Assert::isTrue(failure("a: 1\n---\nb: 2\n").contains("parseAll"))
+      Assert::equals("{\"a\":1}", read("%YAML 1.2\n---\na: 1\n"))
+    }
+
+    test("an error names its line") {
+      foreach (text, line) in [["a:\n  b: 1\n c: 2\n", "3"], ["a: [1, 2\nb: 3\n", "1"], ["a: 'open\nb: 2\n", "1"],
+          ["a: 1\nb: \"x\" y\n", "2"], ["- a\nb: 1\n", "2"], ["a: 1\nb: {c: 1, c: 2}\n", "2"], ["a: [1,,2]\n", "1"],
+          ["a: 1\nb: *nope\n", "2"], ["a: !Ref x\n", "1"], ["a: b\n  c: d\n", "2"]] {
+        Assert::isTrue(failure(text).startsWith(line + ": "), text + failure(text))
+      }
+    }
+
+    test("brackets nested without end are an error, not a stack overflow") {
+      Assert::isTrue(failure("a: " + "[".repeat(100000)).contains("Nested"))
+    }
+
+    test("stringify writes nested data that reads back") {
+      val value: Object = ["name": "x", "tags": ["a: b", "- c", 1L, null], "none": [], "empty": [:],
+        "deep": [["a": [1L, [2L, 3L]], "b": ["c": "multi\nline"]], ["d"]], "<<": ["k": "v"]]
+      Assert::equals(value, Yaml::parse(Yaml::stringify(value)))
+      Assert::equals("a:\n  - x: 1\n    y:\n      - 2\n  - - 3\n    - 4\nb: {}\n",
+        Yaml::stringify(["a": [["x": 1L, "y": [2L]], [3L, 4L]], "b": [:]]))
+    }
+  }
+}
+
+new YamlDocumentsSpec().run()

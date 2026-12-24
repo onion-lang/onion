@@ -699,18 +699,18 @@ record Inner(x: Int)
 record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner はサポートされていない成分型
 ```
 
-`shape name = ...` 句（正規表現、`yaml`、`config`）も同じ方法で成分を読むため、
+`shape name = ...` 句（正規表現、`config`）も同じ方法で成分を読むため、
 同じ制限がかかります。メッセージには成分を作れなかった句（`shape line = re"..."`、`from re"..."`）が表示されます。
 
-`from re"..."` と正規表現/`yaml`/`config` の shape は、これらスカラーの `T?` も受け付けます
+`from re"..."` と正規表現/`config` の shape は、これらスカラーの `T?` も受け付けます
 —— キャプチャグループ（またはキー）が欠けていてもよく、その場合は成分が非 null の代替値
 （`String` なら `""`）ではなく `null` になります。`T?` が受け付けられるのは内側の型 `T` 自体が
 サポートされるスカラーの場合だけで、サポートされない `Inner` に対する `Inner?` は依然 E0061
 です。`derive!(Json, Yaml)` も同じ「欠けていれば null」という意味論で `T?` を受け付けます
 —— 詳細は E0062 を参照してください。
 
-`shape name = json` 句はそれより多くを読みます。スカラーに加えて、スカラーの `List[S]`、
-自身も json shape を宣言したレコード `R`、`List[R]`、およびこれらすべての `T?` です。
+`shape name = json` 句と `yaml` 句はそれより多くを読みます。スカラーに加えて、スカラーの `List[S]`、
+自身も json か yaml の shape を宣言したレコード `R`、`List[R]`、およびこれらすべての `T?` です。
 それ以外は json 句でも E0061 のままです —— `Map`、配列、`List[List[S]]`、`List[S?]`、
 json shape を持たないレコード、受け付ける型を指す型エイリアスなど。
 

@@ -1,6 +1,6 @@
 import { regression.ShellSuite }
 
-/** #2806: `Yaml::stringify` refuses what `Yaml::parse` could not read back (or reads as a String). */
+/** #2806: `Yaml::stringify` refuses what `Yaml::parse` could not read back (or reads as a String), and writes the rest. */
 class YamlStringifyRefusalSpec extends ShellSuite {
   def refusal(expr: String): onion.tools.ShellOutcome =
     runScript("""
@@ -21,12 +21,20 @@ public:
 public:
   def this {
     // Yaml::stringify refusals
-    test("refuses a scalar element of a List") {
-      assertSuccess("refused", refusal("[\"apple\", \"banana\"]"))
+    test("writes a List of scalars") {
+      assertSuccess("no error", refusal("[\"apple\", \"banana\"]"))
     }
 
-    test("refuses an empty Map element of a List") {
-      assertSuccess("refused", refusal("[[\"x\": 1L], [:]]"))
+    test("writes an empty Map and an empty List inside a List") {
+      assertSuccess("- x: 1|- {}|- []|", runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val items: List[Object] = [["x": 1L], [:], []]
+    return Yaml::stringify(items).replace("\n", "|")
+  }
+}
+""", "None"))
     }
 
     test("refuses NaN and an infinity") {
@@ -34,26 +42,25 @@ public:
       assertSuccess("refused", refusal("[\"b\": Double::POSITIVE_INFINITY]"))
     }
 
-    test("suggests a fix that round-trips: wrap each element in a Map") {
+    test("a refusal suggests a Map") {
       val result = runScript("""
 class Test {
 public:
   static def main(args: String[]): String {
     var hint = ""
-    try { Yaml::stringify(["apple"]) } catch e: IllegalArgumentException { hint = e.getMessage() }
-    val back = Yaml::parse(Yaml::stringify([["v": "apple"], ["v": "banana"]]))
-    return hint.contains("Map") + " " + hint.contains("Json") + " " + back
+    try { Yaml::stringify("apple") } catch e: IllegalArgumentException { hint = e.getMessage() }
+    return hint.contains("Map") + ""
   }
 }
 """, "None")
-      assertSuccess("true true [{v=apple}, {v=banana}]", result)
+      assertSuccess("true", result)
     }
 
-    test("#3881: refuses a top-level scalar, null and an empty List") {
+    test("#3881: refuses a top-level scalar and null") {
       assertSuccess("refused", refusal("\"hello\""))
       assertSuccess("refused", refusal("42L"))
       assertSuccess("refused", refusal("null"))
-      assertSuccess("refused", refusal("[] as Object"))
+      assertSuccess("no error", refusal("[] as Object"))
     }
 
     test("#3881: an empty Map still writes, and reads back as an empty Map") {

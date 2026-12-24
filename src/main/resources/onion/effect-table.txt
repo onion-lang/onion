@@ -77,6 +77,7 @@ onion.FileResource#eachLine=read
 onion.FileResource#csv=read
 onion.FileResource#csvRows=read
 onion.FileResource#json=read
+onion.FileResource#yaml=read
 onion.FileResource#write=write
 onion.FileResource#append=write
 
@@ -488,6 +489,7 @@ onion.Strings#*=pure
 onion.Text#*=pure
 onion.XmapShape#*=pure
 onion.Yaml#*=pure
+onion.YamlReader#*=pure
 onion.Yaml$YamlParseException#*=pure
 
 # invoking a function value is charged where the closure was created

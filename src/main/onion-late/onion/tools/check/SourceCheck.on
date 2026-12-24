@@ -1,6 +1,8 @@
 module onion.tools.check
 
 import {
+  java.io.BufferedOutputStream
+  java.io.File
   java.io.IOException
   java.io.PrintStream
   java.nio.charset.StandardCharsets
@@ -8,6 +10,9 @@ import {
   java.nio.file.Path
   java.util.ArrayList
   java.util.LinkedHashSet
+  java.util.zip.Deflater
+  java.util.zip.ZipEntry
+  java.util.zip.ZipOutputStream
   onion.compiler.CompileError
   onion.compiler.CompileWarning
   onion.compiler.CompiledClass
@@ -103,6 +108,31 @@ final class SourceCheck {
     foreach e in result.diagnostics().allErrors() { add(e, true, DiagnosticRenderer::formatError(e)) }
   }
 
+  /**
+   * Puts `classes` where the compiler can find them, below the empty `directory`: in one archive,
+   * as thousands of files take longer to write and delete than to check. Windows cannot delete an
+   * archive that a class loader still has open, so there they are files.
+   */
+  static def place(classes: List[CompiledClass], directory: Path): Path {
+    if File::separatorChar == '\\' {
+      val written = CompiledClassWriter::writeAll(into(classes, directory)).error()
+      if written != null { throw ProjectGlue::failure(written!!.message(), written!!.cause()) }
+      return directory
+    }
+    val archive = directory.resolve("classes.jar")
+    try (val out = new ZipOutputStream(new BufferedOutputStream(Files::newOutputStream(archive), 1 << 16))) {
+      out.setLevel(Deflater::NO_COMPRESSION)
+      foreach c in classes {
+        out.putNextEntry(new ZipEntry(c.className().replace('.', '/') + ".class"))
+        out.write(c.content())
+        out.closeEntry()
+      }
+    } catch error: IOException {
+      throw ProjectGlue::failure("Could not write " + archive + ": " + error, error)
+    }
+    return archive
+  }
+
   static def into(classes: List[CompiledClass], directory: Path): List[CompiledClass] {
     val out = new ArrayList[CompiledClass]()
     foreach c in classes { out.add(new CompiledClass(c.className(), directory.toString(), c.content())) }
@@ -156,10 +186,8 @@ public:
     val forTests = new OnionTestDependencies().add(ProjectBuilder::system(), paths, manifest, dependencies, progress)
     val classes = Files::createTempDirectory("onion-check-").toRealPath()
     try {
-      val written = CompiledClassWriter::writeAll(into(main.classes(), classes)).error()
-      if written != null { throw ProjectGlue::failure(written!!.message(), written!!.cause()) }
       val classpath = new ArrayList[String]()
-      classpath.add(classes.toString())
+      classpath.add(place(main.classes(), classes).toString())
       foreach entry in forTests.resolved().classpath() { classpath.add(entry.toString()) }
       val units = ProjectBuilder::requireParsedUnits(main.debugArtifacts().parsedUnitsOrNull())
       val functions = new ArrayList[String](new OnionEntryPoints().topLevelClasses(paths.root(), units))

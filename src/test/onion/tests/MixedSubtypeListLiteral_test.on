@@ -15,6 +15,16 @@ public:
       assertSuccess(3, runScript(decls + "def main(args: String[]): Int { val es: List[Event] = [new Click(1, 2), new Key(3), new Click(4, 5)]\n return es.size() }", "None"))
     }
 
+    test("with no expected type the elements' shared type is the element type") {
+      assertSuccess(2, runScript(decls + "def main(args: String[]): Int { val es = [new Click(1, 2), new Key(3)]\n val typed: List[Event] = es\n return typed.size() }", "None"))
+      assertSuccess(2, runScript(decls + "def main(args: String[]): Int { val m = [\"a\": new Click(1, 2), \"b\": new Key(3)]\n val typed: Map[String, Event] = m\n return typed.size() }", "None"))
+    }
+
+    test("an annotated List[Object] and elements that share only a Java type stay as they were") {
+      assertSuccess(2, runScript(decls + "def main(args: String[]): Int { val es: List[Object] = [new Click(1, 2), new Key(3)]\n return es.size() }", "None"))
+      assertSuccess(2, runScript("def main(args: String[]): Int { val es = [\"a\", 1]\n val typed: List[Object] = es\n return typed.size() }", "None"))
+    }
+
     test("still infers a homogeneous element type with no expected type") {
       assertSuccess(3, runScript("def main(args: String[]): Int { val xs = [1, 2, 3]\n return xs.size() }", "None"))
     }

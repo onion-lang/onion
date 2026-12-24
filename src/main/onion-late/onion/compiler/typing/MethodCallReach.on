@@ -243,6 +243,30 @@ public:
   def soleTypeFailed(): Object = Items::of(null)
 
   // ---- instance calls and their fallbacks
+  /**
+   * `parser.run(x)` where `run` is a field that holds a function: the field's value, on which the
+   * call is `call(x)`. Null when a method, an extension or a getter could be meant, or the function
+   * takes another number of arguments.
+   */
+  def heldFunction(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
+    val name = node.name()
+    val count = node.argsList().size()
+    if targetType.isArrayType() || !node.typeArgsList().isEmpty() || hasNamedArguments(node.argsList()) { return null }
+    val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
+    if field == null { return null }
+    val f = field as TypedAST.FieldRef
+    if (f.modifier() & AST::M_STATIC()) != 0 || !isAccessibleVia(f, definition(), target.`type`()) { return null }
+    val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), f.affiliation(), TypeSubstitution::isSelfReceiver(target))
+    val held = TypeSubst::withCast(new TypedAST.RefField(target, f), TypeSubst::result(f.`type`(), subst, TypeSubstitution::noSubst()))
+    val t = held.`type`()
+    if !(t is TypedAST.ClassType) || !(t as TypedAST.ClassType).name().startsWith("onion.Function") { return null }
+    val calls = (t as TypedAST.ClassType).methods("call")
+    if calls.length == 0 || calls[0].arguments().length != count { return null }
+    if candidatesOf(targetType, name).length > 0 || this.calls.extensions().collect(targetType, name, target).length > 0 { return null }
+    if count == 0 && (candidatesOf(targetType, getter(name)).length > 0 || candidatesOf(targetType, getterBoolean(name)).length > 0) { return null }
+    return held
+  }
+
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = calls.normalizeMethodCallTarget(node, target)
   def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term): Boolean =
     calls.extensions().hasErasureTwinExtension(targetType, name, target)

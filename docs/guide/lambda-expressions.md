@@ -137,6 +137,15 @@ println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
 ```
 
+So is a field that holds a function. A method or an extension method of that name comes first:
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
+```
+
 ## Function Types
 
 Lambdas can be typed using the arrow type syntax `(A, B) -> R`. For a single parameter, parentheses are optional (`A -> R`):

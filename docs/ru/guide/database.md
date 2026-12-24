@@ -31,7 +31,7 @@ db.close()
 | SQLite | `org.xerial:sqlite-jdbc` | `jdbc:sqlite:file.db` |
 | H2, для тестов | `com.h2database:h2` | `jdbc:h2:mem:name` |
 
-<!-- en: 9feb68466c -->
+<!-- en: a42fbfa521 -->
 ## Чтение и запись
 
 ```onion
@@ -70,8 +70,9 @@ bob: age unknown
 
 - **Столбец заполняет одноимённый компонент.** `created_at` заполняет `createdAt`.
 - **Столбцу, который может быть NULL,** нужен компонент с `?`. NULL в любом другом месте — ошибка, в которой назван столбец.
+- **Компоненту без столбца** нужно значение по умолчанию: `tags: List[String] = []`.
 
-<!-- en: bb2f66301e -->
+<!-- en: 0b5edb2ef6 -->
 ## Никогда не собирайте SQL из значений
 
 Пишите `?` и передавайте значение. Драйвер отправляет его отдельно от SQL, поэтому никакое значение не может изменить запрос:
@@ -86,6 +87,26 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // right
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL
+db.close()
+```
+```text
+1
+```
+
+List заполняет `in (?)` при любой длине. Константа enum записывается по имени:
+
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 ```text

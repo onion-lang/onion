@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 忘记一个键，或全部 |
 | `cache.size` | 其中有多少条目 |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 通过 JDBC 使用 SQL。驱动不随附，由项目自己声明：
@@ -3578,11 +3578,14 @@ db.close()
 
 值总是**绑定**的，从不拼接到 SQL 中，因此 `WHERE name = ?` 对任何名称都是安全的，也不会不小心拼出 SQL 字符串。
 
+- List 可以填充 `in (?)`：`db.query("... WHERE id IN (?)", ids)` 会变成 `IN (?, ?, ?)`。空 List 不匹配任何行。对 `not in (?)` 使用空 List，或在其他任何位置使用 List，都是错误。
+- 枚举常量按其名称写入，`queryAs` 也按名称读回。
+
 代码块返回时事务提交，抛出异常时事务回滚并重新抛出。它返回代码块的返回值：`val id = db.transaction { t -> t.insert("...") }`。没有可能忘记配对的 `begin`/`commit`：如果手动配对之间的代码抛出异常，连接会留着未结束的事务，之后无关的语句就会加入其中。
 
 一行是从列标签到值的 `Map`，按查询的顺序排列。用的是标签，因此 `SELECT x AS y` 得到 `y`。两列标签相同会报错，而不是悄悄丢掉一列；请用 `AS` 为其中一列取别名。列名不区分大小写：H2 对 `select id` 报告 `ID`，`row["id"]` 仍能读取。
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### 把行读成记录
 
 `queryAs` 把每一行读入记录，`queryOneAs` 读取第一行，没有时返回 null：
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - 组件读取同名的列，忽略大小写和 `_`：`createdAt` 读取 `created_at`。其他列会被忽略。
-- 以下情况是错误，并会指出列和组件：没有这样的列；不是 `T?` 的组件遇到 NULL；值与类型不符（`Int` 遇到 3000000000）。
+- 没有对应列的组件取其默认值：`tags: List[String] = []`。
+- 以下情况是错误，并会指出列和组件：既没有这样的列，也没有默认值；不是 `T?` 的组件遇到 NULL；值与类型不符（`Int` 遇到 3000000000）。
 - 组件可以是数字、`String`、`Boolean`（0 和 1 也可以，用于 SQLite）、按名称读取的枚举、`LocalDate`、`LocalDateTime`、`Instant`，或驱动自己的类型。
 
 <!-- en: 406eb23575 -->

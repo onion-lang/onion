@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Esquece uma chave, ou todas |
 | `cache.size` | Quantas entradas ele contém |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 SQL sobre JDBC. O driver não vem incluído: é o que o projeto declarar:
@@ -3578,11 +3578,14 @@ db.close()
 
 Os valores são sempre **vinculados**, nunca colados no SQL, então `WHERE name = ?` é seguro com qualquer nome e não há como montar a string por acidente.
 
+- Uma List preenche `in (?)`: `db.query("... WHERE id IN (?)", ids)` vira `IN (?, ?, ?)`. Uma List vazia não corresponde a nenhuma linha. Uma List vazia para `not in (?)`, e uma List em qualquer outro lugar, é um erro.
+- Uma constante de enum é gravada pelo nome, como `queryAs` a lê de volta.
+
 Uma transação é confirmada quando o bloco retorna, e desfeita quando ele lança uma exceção, que é relançada. Ela devolve o que o bloco devolve: `val id = db.transaction { t -> t.insert("...") }`. Não há um par `begin`/`commit` para esquecer: se o código entre os dois lança uma exceção, a conexão fica com uma transação aberta, e a próxima instrução, sem relação nenhuma, entra nela.
 
 Uma linha é um `Map` do rótulo da coluna para o valor, na ordem da consulta. É o rótulo, então `SELECT x AS y` dá `y`. Duas colunas com o mesmo rótulo são um erro, em vez de uma se perder em silêncio; dê um alias a uma com `AS`. Uma coluna é encontrada sem distinguir maiúsculas: o H2 informa `ID` para `select id`, e `row["id"]` a lê mesmo assim.
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### Linhas como registros
 
 `queryAs` lê cada linha em um registro, e `queryOneAs` lê a primeira ou devolve null:
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - Um componente lê a coluna de mesmo nome, ignorando maiúsculas e `_`: `createdAt` lê `created_at`. As outras colunas são ignoradas.
-- Estes são erros que citam a coluna e o componente: não existe tal coluna, um NULL para um componente que não é `T?`, e um valor que não cabe no tipo (3000000000 para um `Int`).
+- Um componente sem coluna recebe seu valor padrão: `tags: List[String] = []`.
+- Estes são erros que citam a coluna e o componente: não existe tal coluna nem valor padrão, um NULL para um componente que não é `T?`, e um valor que não cabe no tipo (3000000000 para um `Int`).
 - Um componente pode ser um número, `String`, `Boolean` (0 e 1 também valem, por causa do SQLite), um enum lido pelo nome, `LocalDate`, `LocalDateTime`, `Instant` ou o tipo próprio do driver.
 
 <!-- en: 406eb23575 -->

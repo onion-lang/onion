@@ -203,7 +203,7 @@ Kısa fonksiyonlarda `=` ile yazılan ifade gövdesini yeğleyin:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: f20a24262e -->
+<!-- en: 140bbbf7d8 -->
 ## Yerel Fonksiyonlar
 
 Bir metodun veya herhangi bir bloğun içindeki `def`, yalnızca o bloğun gördüğü bir fonksiyon bildirir:
@@ -227,7 +227,8 @@ def total(xs: List[Int]): Int {
 - Bloğun içinde aynı adlı her fonksiyonu veya metodu gizler. Kabul edemeyeceği argümanlar derleme hatasıdır; dıştaki fonksiyon denenmez.
 - Bir fonksiyon değeridir, bu yüzden aktarılabilir: `val f: (Int) -> Int = fact`.
 - Parametre olmasa da parantezler zorunludur: `def now(): Long = ...`.
-- Parametreler varsayılan değer alamaz ve değişken sayıda olamaz. Tip parametresi yoktur, ama çevreleyen metodunkiler geçerlidir.
+- Son parametrelerinin varsayılan değeri olabilir: `def log(text: String, level: Int = 1): void { ... }`. Varsayılan değer, onu atlayan her çağrıda hesaplanır.
+- Argümanları adla değil, sırayla verilir. Değişken sayıda argüman ve tip parametresi almaz, ama çevreleyen metodun tip parametreleri kullanılabilir.
 - Dönüş konumunda kendini çağırmak, metotta olduğu gibi [bir döngüdür](#tail-recursion): yığını büyütmez.
 
 <!-- en: da65e290b9 -->

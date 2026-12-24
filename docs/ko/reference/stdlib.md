@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 키 하나 또는 전부를 잊음 |
 | `cache.size` | 보관 중인 항목 수 |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 JDBC로 SQL을 씁니다. 드라이버는 들어 있지 않으며, 프로젝트가 선언한 것을 씁니다.
@@ -3578,11 +3578,14 @@ db.close()
 
 값은 항상 **바인딩**되며 SQL에 이어 붙이지 않습니다. 그래서 `WHERE name = ?`는 어떤 이름에도 안전하고, 실수로 문자열을 조립할 길도 없습니다.
 
+- List는 `in (?)`를 채웁니다. `db.query("... WHERE id IN (?)", ids)`는 `IN (?, ?, ?)`가 됩니다. 빈 List는 어떤 행과도 일치하지 않습니다. `not in (?)`에 빈 List를 주거나 다른 위치에 List를 쓰면 오류입니다.
+- enum 상수는 이름으로 기록되며, `queryAs`도 이름으로 다시 읽습니다.
+
 트랜잭션은 본문이 반환되면 커밋하고, 예외를 던지면 롤백한 뒤 다시 던집니다. 본문이 반환한 값을 반환합니다: `val id = db.transaction { t -> t.insert("...") }`. 잊어버릴 `begin`/`commit` 쌍이 없습니다. 직접 쓴 쌍 사이에서 예외가 나면 연결에 열린 트랜잭션이 남고, 다음에 오는 관계없는 문이 거기에 들어갑니다.
 
 행은 열 레이블에서 값으로 가는 `Map`이며, 조회한 순서를 따릅니다. 레이블이므로 `SELECT x AS y`는 `y`를 줍니다. 두 열의 레이블이 같으면 하나를 조용히 잃는 대신 오류가 됩니다. `AS`로 한쪽에 별칭을 붙이세요. 열은 대소문자를 가리지 않고 찾습니다. H2는 `select id`에 `ID`를 돌려주지만 `row["id"]`로 읽을 수 있습니다.
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### 행을 레코드로 읽기
 
 `queryAs`는 각 행을 레코드로 읽고, `queryOneAs`는 첫 행을 읽거나 null을 반환합니다.
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - 구성 요소는 대소문자와 `_`를 무시하고 같은 이름의 열을 읽습니다. `createdAt`은 `created_at`을 읽습니다. 다른 열은 무시합니다.
-- 다음은 열과 구성 요소를 알려 주는 오류입니다. 그런 열이 없음, `T?`가 아닌 구성 요소에 온 NULL, 타입에 맞지 않는 값(`Int`에 3000000000).
+- 열이 없는 구성 요소는 기본값을 가집니다: `tags: List[String] = []`.
+- 다음은 열과 구성 요소를 알려 주는 오류입니다. 그런 열도 기본값도 없음, `T?`가 아닌 구성 요소에 온 NULL, 타입에 맞지 않는 값(`Int`에 3000000000).
 - 구성 요소로는 숫자, `String`, `Boolean`(SQLite를 위해 0과 1도 됨), 이름으로 읽는 열거형, `LocalDate`, `LocalDateTime`, `Instant`, 드라이버 고유의 타입을 쓸 수 있습니다.
 
 <!-- en: 406eb23575 -->

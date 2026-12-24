@@ -203,7 +203,7 @@ Für kurze Funktionen eignet sich ein Ausdruck als Rumpf, mit `=`:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: f20a24262e -->
+<!-- en: 140bbbf7d8 -->
 ## Lokale Funktionen
 
 Ein `def` in einer Methode oder einem beliebigen Block deklariert eine Funktion, die nur dieser Block sieht:
@@ -227,7 +227,8 @@ def total(xs: List[Int]): Int {
 - Im Block verdeckt sie jede gleichnamige Funktion oder Methode. Argumente, die sie nicht annimmt, sind ein Kompilierfehler; die äußere Funktion wird nicht versucht.
 - Sie ist ein Funktionswert und lässt sich weitergeben: `val f: (Int) -> Int = fact`.
 - Die Klammern sind Pflicht, auch ohne Parameter: `def now(): Long = ...`.
-- Parameter haben weder Vorgabewerte noch variable Argumente. Eigene Typparameter gibt es nicht, die der umgebenden Methode sind aber sichtbar.
+- Ihre letzten Parameter dürfen Standardwerte haben: `def log(text: String, level: Int = 1): void { ... }`. Ein Standardwert wird bei jedem Aufruf berechnet, der ihn weglässt.
+- Ihre Argumente werden der Reihe nach angegeben, nicht mit Namen. Sie nimmt weder Varargs noch Typparameter, aber die Typparameter der umgebenden Methode sind sichtbar.
 - Ein Selbstaufruf in Rückgabeposition ist wie bei einer Methode [eine Schleife](#tail-recursion): Der Stack wächst nicht.
 
 <!-- en: da65e290b9 -->

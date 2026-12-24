@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Oublie une clé, ou toutes |
 | `cache.size` | Nombre d'entrées qu'il contient |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 SQL par JDBC. Le pilote n'est pas fourni : c'est celui que le projet déclare :
@@ -3578,11 +3578,14 @@ db.close()
 
 Les valeurs sont toujours **liées**, jamais collées dans le SQL ; `WHERE name = ?` est donc sûr avec n'importe quel nom, et on ne peut pas composer la chaîne par mégarde.
 
+- Une List remplit `in (?)` : `db.query("... WHERE id IN (?)", ids)` devient `IN (?, ?, ?)`. Une List vide ne correspond à aucune ligne. Une List vide pour `not in (?)`, ou une List à tout autre endroit, est une erreur.
+- Une constante d'enum est écrite par son nom, tel que `queryAs` la relit.
+
 Une transaction est validée quand le bloc se termine, et annulée quand il lève une exception, qui est relancée. Elle renvoie ce que renvoie le bloc : `val id = db.transaction { t -> t.insert("...") }`. Il n'y a pas de paire `begin`/`commit` à oublier : si le code entre les deux lève une exception, la connexion garde une transaction ouverte, et l'instruction suivante, sans aucun rapport, s'y joint.
 
 Une ligne est un `Map` du libellé de colonne vers la valeur, dans l'ordre de la sélection. C'est le libellé : `SELECT x AS y` donne donc `y`. Deux colonnes de même libellé sont une erreur, plutôt que d'en perdre une en silence ; donnez un alias à l'une avec `AS`. Une colonne se trouve sans tenir compte de la casse : H2 indique `ID` pour `select id`, et `row["id"]` la lit quand même.
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### Des lignes en enregistrements
 
 `queryAs` lit chaque ligne dans un enregistrement, et `queryOneAs` lit la première ou renvoie null :
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - Un composant lit la colonne du même nom, sans tenir compte de la casse ni de `_` : `createdAt` lit `created_at`. Les autres colonnes sont ignorées.
-- Voici des erreurs qui nomment la colonne et le composant : une colonne inexistante, un NULL pour un composant qui n'est pas `T?`, et une valeur qui ne tient pas dans le type (3000000000 pour un `Int`).
+- Un composant sans colonne prend sa valeur par défaut : `tags: List[String] = []`.
+- Voici des erreurs qui nomment la colonne et le composant : une colonne inexistante sans valeur par défaut, un NULL pour un composant qui n'est pas `T?`, et une valeur qui ne tient pas dans le type (3000000000 pour un `Int`).
 - Un composant peut être un nombre, `String`, `Boolean` (0 et 1 comptent, pour SQLite), une énumération lue par son nom, `LocalDate`, `LocalDateTime`, `Instant`, ou le type propre au pilote.
 
 <!-- en: 406eb23575 -->

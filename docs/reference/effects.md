@@ -1,65 +1,60 @@
 # Effects
 
-Onion tracks what a call can do to the world outside the program. Every method has an
-*effect set*, computed without running anything, and `--effects` prints it:
+An effect is something a call can do to the world outside the program, such as reading a
+file or using the network. The compiler works out the effects of every method, and
+`--effects` prints them:
 
 ```bash
-$ onion --effects report.on
-Report#readCfg(java.lang.String): read
+$ onionc --effects Report.on
 Report#main(java.lang.String[]): console,read
+Report#readCfg(java.lang.String): read
+Report#<init>(): pure
 ```
 
-This page is the reference for the vocabulary, where the facts come from, and exactly
-what the analysis does and does not promise. The capability layer built on top of it
-(`tool` declarations, `requires`, `--plan`) is described in the
-[tools guide](../guide/tools.md); this data layer shipped first, and the capability
-layer now builds on it.
+`onionc --effects` compiles and prints. `onion --effects` prints, and then runs the script.
+
+This page lists the effects, says where they come from, and says what the analysis does and
+does not promise. A `tool` uses them to declare what it may do: see the
+[tools guide](../guide/tools.md).
 
 ## The vocabulary
 
-An effect names one way of touching the outside world. A call has a *set* of them; the
-empty set prints as `pure`.
+A method has a set of effects. The empty set prints as `pure`.
 
-`read` is a filesystem read and `write` a filesystem write — an operation that does
-both, such as `Files::copy`, carries both. `net` is network traffic in either
-direction. `exec` covers starting, replacing or terminating a process, which is why
-`System::exit` carries it as well as `Proc::run`. `env` is a read of the process
-environment: environment variables, system properties, the working directory, JVM
-statistics. `clock` covers both reading the clock and blocking on it, so `Timing::sleep`
-and `DateTime::now` share it. `rand` is a draw from a random source, and `console` is
-any use of the attached stdin, stdout or stderr.
+| Effect | What the call can do |
+|---|---|
+| `read` | Read the file system |
+| `write` | Write the file system. `Files::copy` has both `read` and `write` |
+| `net` | Use the network, in either direction |
+| `exec` | Start, replace or end a process: `Proc::run`, and `System::exit` too |
+| `env` | Read the process environment: environment variables, system properties, the working directory, JVM statistics |
+| `clock` | Read the clock or wait on it: `DateTime::now`, `Timing::sleep` |
+| `rand` | Draw from a random source |
+| `console` | Use stdin, stdout or stderr |
+| `unknown` | Anything: the compiler has no facts about this call |
 
-The ninth member is different in kind: `unknown` means *the table cannot vouch for this
-call*. An unlisted Java method is not known to be pure, and pretending otherwise would
-make every guarantee built on this vocabulary a lie. `unknown` is therefore an effect
-that propagates like any other, and the capability layer treats it as "needs an
-explicit allow", never as "harmless".
+A Java method that nobody has classified is `unknown`, not `pure`. A `tool` that makes such a
+call must allow `unknown` explicitly.
 
-One more effect is *internal*: `mutate` means *the call writes memory that outlives it* —
-a field, an array element, a collection, a `StringBuilder`. It describes the program's own
-state, not the outside world, so it is not a capability. A `tool` never declares it
-(`requires { mutate }` is E0079), and the capability check never asks for it. It appears
-in `--effects` and in the effect table, and it is what lets a contract expression say it
-is pure: an expression that writes is not.
+One more effect, `mutate`, is internal. It means that the call writes memory that outlives it:
+a field, an array element, a collection, a `StringBuilder`. It is about the program's own
+state, so a `tool` never declares it (`requires { mutate }` is E0079). A
+[contract](specification.md) expression must be free of it.
 
 ```
 $ onionc --effects Counter.on
+Counter#set(int): mutate
 Counter#get(): pure
-Counter#set(Int): mutate
-Counter#<init>(Int): pure
+Counter#<init>(int): pure
 ```
 
-A constructor that fills in its own `this` is not a mutation: nobody else holds the object
-yet, so `new C(1)` stays `pure`. Writing to any other object is.
+A constructor that fills in its own `this` does not mutate anything, because nobody else
+holds the object yet. So `new Counter(1)` is `pure`.
 
 ## Where the facts come from
 
-Effects cannot ride on annotations in this compiler — Java methods reach the type
-checker without theirs, nothing is emitted to bytecode, and the optimizer rebuilds
-methods without them — so the facts live out of band, in a resource shipped with the
-compiler (`onion/effect-table.txt`). Each line classifies one method, or a whole class
-via a wildcard, and a specific entry beats its class's wildcard, which is how a
-mostly-pure class declares its exceptions:
+The compiler ships with a table, `onion/effect-table.txt`. Each line classifies one method,
+or a whole class with `*`. A line for one method beats the line for its class:
 
 ```
 onion.DateTime#*=pure
@@ -68,122 +63,96 @@ onion.Files#copy=read,write
 onion.Cli#parse=console,exec
 ```
 
-The table ships with the whole effectful surface of the standard library classified —
-`Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`,
-`DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`,
-`Concurrent`, `Log`, `ToolCli`, and `getOrPut` among the built-in extension methods
-(`onion.prelude.Extension$Map_K_V`), which is `mutate` — plus the pure remainder of the stdlib (including the nested
-values its entry points hand back, such as `Proc`'s result, `Http`'s response and
-`Json::value`), a pure baseline for common JDK value and collection types and for
-`java.time` (whose `now` methods are `clock`), JDK file I/O (`java.io` file
-streams and `File`, `java.nio.file.Files`; stream wrappers such as `BufferedReader`
-stay `unknown` because they may wrap `System.in` or a socket), and the JDK's well-known
-effect points (`System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep`,
-`PrintStream` as the type of `System::out`).
+The table covers:
 
-Classes that hold changeable state — `List`, `Map`, `Set` and their implementations,
-`StringBuilder`, `Iterator`, `Matcher`, `StringJoiner` — are listed the other way round:
-the default is `mutate`, and only the methods known to leave the receiver alone are
-`pure`. A method added in a later JDK is therefore a mutation until someone lists it, never
-a false `pure`. Their constructors are `pure`.
+- **The standard library, all of it.** The classes with effects are `Files`, `FileResource`,
+  `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`,
+  `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`,
+  `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`,
+  `Log` and `ToolCli`. Among the built-in extension methods, `getOrPut` on a `Map`
+  (`onion.prelude.Extension$Map_K_V`) is `mutate`.
+- **Common JDK values and collections**, and `java.time`, whose `now` methods are `clock`.
+- **JDK file access**: the file streams and `File` in `java.io`, and `java.nio.file.Files`.
+  Wrappers such as `BufferedReader` stay `unknown`, because they may wrap a socket or `System.in`.
+- **Well-known JDK calls with effects**: `System::getenv`, `System::exit`, `Runtime::exec`,
+  `Thread::sleep`, and `PrintStream`, the type of `System::out`.
 
-Granularity is per-type, not per-instance. A `PrintStream` over a file would be a
-`write`, but in Onion code a `PrintStream` is `System::out` or `System::err`, so the
-type is classified `console`. When that distinction matters, the stdlib's own entry
-points (`Files`, `IO`) are the precise path.
+For classes that hold changeable state, such as `List`, `Map`, `Set`, `StringBuilder`,
+`Iterator`, `Matcher` and `StringJoiner`, the default is `mutate`. Only the methods known to
+leave the object alone are listed as `pure`, and so are the constructors. A method that a
+later JDK adds is therefore never `pure` by mistake.
+
+The table knows types, not objects. A `PrintStream` counts as `console` even when it writes
+to a file. When that matters, use `Files` and `IO`.
 
 ## Libraries can classify their own calls
 
-A library jar does not have to leave its calls `unknown`. A jar on the **compile
-classpath** — `-classpath`, the jars of a script's `//> using dep` directives, a
-project's `[dependencies]` — may ship its own table at
+A library's jar may carry its own table, in the same format, at:
 
 ```text
 META-INF/onion/effect-table.txt
 ```
 
-in the same format as the built-in one, and the compiler merges it in for that
-compilation. A `tool` that calls the library then declares the real effects
-(`requires { net, env }`) instead of `unknown`.
+The compiler reads it from every jar on the compile classpath: `-classpath`, a script's
+`//> using dep` lines, and a project's `[dependencies]`. A `tool` that calls the library then
+declares the real effects, such as `requires { net, env }`, instead of `unknown`.
 
-An effect in any table line may carry a **fixed operand**, `effect:operand`:
+An effect may name a fixed operand, `effect:operand`:
 
 ```text
 # Class#method=effect[:operand][,effect[:operand]...]   or   Class#method=pure
-onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
-onion.llm.Llm#text=pure
+onion.llm.Claude#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#claude=pure
 ```
 
-The operand is everything after the first `:` up to the next `,`, trimmed; it may not be
-empty, and `pure` and `unknown` take none. A bare `net` still means "no operand", as
-before. A fixed operand is shown by `--plan` and listed in `--contract`'s
-`staticOperands` for every call of that method, exactly like an operand read off a
-literal argument (see [Operands the source spells out](../guide/tools.md#operands-the-source-spells-out)); it
-adds to those, it does not replace them. So a tool calling `Llm::ask(...)` plans as
-`net api.anthropic.com` and `env ANTHROPIC_API_KEY`. The built-in table may use the
-syntax too.
+- The operand is everything from the first `:` to the next `,`, without the spaces around it.
+- It may not be empty, and `pure` and `unknown` take none.
+- `--plan` shows it, and `--contract` lists it in `staticOperands`, for every call of that
+  method. It adds to the operands read from the call itself (see
+  [Operands the source spells out](../guide/tools.md#operands-the-source-spells-out)).
 
-The rules a library table is held to:
+The compiler holds a library's table to these rules:
 
-- **Only its own classes.** A line counts only if the class's file
-  (`a/b/C$D.class` for `a.b.C$D`) is in the same jar. Lines naming any other class are
-  ignored, with one warning per jar, **W0018**, naming the jar, the line, and the classes.
-- **The built-in table wins for `onion.*` and `java.*`.** For a class in either
-  namespace, a built-in entry (specific or wildcard) beats the library's; a library may
-  still classify an `onion.*` class the built-in table does not cover, such as
-  `onion.llm.Llm`.
-- **First on the classpath owns a class.** When two jars both classify a class, the one
-  earlier on the classpath — the one the JVM loads the class from — is used, and the
-  other's lines for that class are not consulted.
-- **A malformed table is ignored whole.** A line that does not parse makes the entire
-  table count for nothing (dropping a single line could leave a looser wildcard in
-  charge of its method), reported as **W0017** with the jar and the line. Calls into the
-  jar are then `unknown` again, so a tool fails with E0077 unless it admits `unknown`.
+- **Only its own classes.** A line counts only if the class's file is in the same jar. Other
+  lines are ignored, with one warning per jar, **W0018**.
+- **The built-in table wins for `onion.*` and `java.*`.** A library may still classify an
+  `onion.*` class that the built-in table does not cover, such as `onion.llm.Llm`.
+- **The first jar on the classpath owns a class.** When two jars classify the same class, only
+  the lines of the first one count.
+- **A malformed table is ignored whole.** Warning **W0017** names the jar and the line. Calls
+  into the jar are `unknown` again, so a `tool` that uses it fails with E0077.
 
-Library tables are read only when a program declares a `tool` (and for `--effects`),
-and each jar's parsed table is cached by path, size and modification time, so the
-resident daemon and the language server pay for a jar once. Directories on the
-classpath are not consulted. Both warnings can be silenced with `--Wno W0017,W0018`.
+The compiler reads these tables only for a program that declares a `tool`, or with
+`--effects`. It does not look in directories on the classpath. `--Wno W0017,W0018` silences
+both warnings.
 
 ## How a method's set is computed
 
-For a method defined in your program, the compiler walks the typed body and takes the
-union over every call in it: the table's verdict for external calls, and the callee's
-own inferred set for calls to other methods in the program, joined transitively.
-Recursion and mutual recursion converge by fixed point. Constructors participate the
-same way — `new Loud()` carries whatever `Loud`'s constructor does, including its
-superclass chain.
+The compiler looks at every call in the body and joins their effects:
 
-Two rules are deliberate over-approximations, chosen to be sound for boundary checking
-rather than maximally precise. A closure's body is charged to the method that *creates*
-the closure, not the one that eventually invokes it — invoking a function value is
-`pure` in the table — because the creation site is the one the checker can always see.
-And any call that neither the table nor the compiled sources can account for
-contributes `unknown` rather than being dropped.
+- A call to a library takes its effects from the table.
+- A call to a method or constructor of your program takes the effects computed for that one,
+  through any number of calls, recursion included.
+- A call that neither accounts for is `unknown`.
 
-A default argument works the same way. Its effects are charged to each caller that
-omits the argument, not to the method that declares it, so `--effects` has no line for
-the default itself: with `def f(n: Long = System::currentTimeMillis())`, `f` is `pure`
-and a caller of `f()` carries `clock`.
+Two cases may surprise you:
 
-The result is an over-approximation in the other direction too: the analysis reports
-what a body *can* do, not what it will do on a given run. A branch that never executes
-still contributes its effects. That is the correct direction for the question the
-vocabulary exists to answer — "what do I authorize when I run this?" — where missing an
-effect would be a hole and listing an extra one is merely conservative.
+- **A lambda** counts for the method that creates it, not for the one that calls it.
+- **A default argument** counts for each caller that omits it. With
+  `def f(n: Long = System::currentTimeMillis())`, `f` is `pure` and a caller of `f()` has `clock`.
+
+The result says what a method *can* do, not what it will do in one run. A branch that never
+runs still counts. The question is "what do I allow when I run this?", so an extra effect is
+harmless and a missing one is not.
 
 ## What this does not promise
 
-Reflection, `ClassLoader` tricks and native code are outside the model; they surface as
-`unknown` at the call that reaches them, not as clairvoyance about what they do. The
-table classifies the stdlib as shipped — a user-supplied class named `onion.Files` is
-not consulted against its source. And an effect set is not a security sandbox: nothing
-stops a program from running; the set is the honest input to the layers that decide
-whether it *should*.
-
-The same walk also records, for `--plan`, the operands it can read off the source — a
-literal URL's host, a `Proc` command with its literal arguments, a
-`System::getenv` variable name, a literal path (see [Operands the source spells out](../guide/tools.md#operands-the-source-spells-out)).
-Those are a lower bound in the opposite sense from the effect set: every operand listed
-is one the program can reach, but an operand that is not a literal is reported as
-`(operand not statically known)`, never guessed.
+- **It is not a sandbox.** Nothing stops a program from running. The effects are there so that
+  you, or a `tool`, can decide whether it should.
+- **Reflection, class loaders and native code are not followed.** The call that reaches them is
+  `unknown`.
+- **The table describes the standard library as shipped.** If you supply your own class named
+  `onion.Files`, the table still answers for it.
+- **Operands are incomplete.** `--plan` also shows operands it can read in the source: the host
+  of a literal URL, a `Proc` command, the name given to `System::getenv`, a literal path. An
+  operand that is not a literal prints as `(operand not statically known)`, and is never guessed.

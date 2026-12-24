@@ -37,9 +37,8 @@ back as defects with paths such as `actions[1].owner`, not as an exception.
 ## Install
 
 Releases are published to Maven Central as `org.onion-lang:onion-llm`, at the same
-version as Onion itself (from the first release made after Central publishing was set
-up; see [Releasing](../RELEASING.md#publishing-to-maven-central)). A script needs only
-the `//> using dep` line (see the [script runner](../tools/script-runner.md)):
+version as Onion itself. A script needs only the `//> using dep` line (see the
+[script runner](../tools/script-runner.md)):
 
 ```onion
 //> using dep "org.onion-lang:onion-llm:<version>"
@@ -166,9 +165,8 @@ Each call checks the response in a fixed order:
 
 ## Errors
 
-`LlmError` is a sealed Java interface with five records nested in it. Onion names
-nested Java types with dots in patterns and checks a sealed scrutinee for
-exhaustiveness, so the `match` at the top of this page needs no `case _`, and leaving a
+`LlmError` is a sealed interface with five records nested in it. A pattern names a
+nested type with a dot, and a `match` on a sealed type is checked for exhaustiveness. So the `match` at the top of this page needs no `case _`, and leaving a
 case out is a compile error (E0042).
 
 | Case | Components | When |
@@ -203,22 +201,31 @@ onion.llm.LlmError#*=pure
 Building a client is `pure`. `ask` and `text` are `net` (to `api.anthropic.com`) and
 `env` (they read `ANTHROPIC_API_KEY`). The error values are `pure`.
 
-!!! note "Depends on library effect tables"
-    The compiler reads effect tables from classpath jars, and the `effect:operand`
-    syntax above, once the *library effect tables* change (branch
-    `feat/library-effect-tables`) is merged. Until then the compiler does not see this
-    table, so a call into the battery is `unknown` (see the
-    [effects reference](../reference/effects.md)), and a `tool` that uses it must say so:
+The compiler reads this table from the jar on the classpath (see the
+[effects reference](../reference/effects.md)). So a `tool` that calls Claude declares the
+real effects, and leaving out `net` or `env` is an error (E0077):
 
-    ```onion
-    tool summarize(notes: String, out: String): Int
-      requires { read(notes), write(out), console, unknown }
-    { ... }
-    ```
+```onion
+tool summarize(notes: String, out: String): Int
+  requires { read(notes), write(out), net, env, console } {
+  Llm::claude().ask(Summary::doc(), Files::readText(notes)) match {
+    case Result.Ok(s) => Files::writeText(out, s.title()); return 0
+    case Result.Err(e) => println(e.describe()); return 1
+  }
+}
+```
 
-    With the table loaded, the same tool declares `requires { read(notes), write(out),
-    net, env, console }`, and `--plan` lists `net api.anthropic.com` and
-    `env ANTHROPIC_API_KEY` alongside the file operands, without calling the API.
+`--plan` shows what the tool would touch, without calling the API:
+
+```
+$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+```
 
 ## Testing without an API key
 
@@ -238,7 +245,7 @@ def summarizeAgainst(fixture: String): Result[Summary, LlmError] {
     val claude: Claude = Llm::claude().baseUrl("http://127.0.0.1:" + server.port()).apiKey("test-key")
     return claude.ask(Summary::doc(), "notes")
   } finally {
-    server.stop()   // the JDK's HTTP dispatcher thread is not a daemon
+    server.stop()
   }
 }
 ```

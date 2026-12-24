@@ -23,35 +23,43 @@ export PATH="$PWD/target/standalone/dist/bin:$PATH"
 onion benchmarks/server/Compare.on --seconds 5 --rounds 3
 ```
 
-2026-12-22, commit `d9bb44d`, a virtual machine with 4 processors: 2 for the server and 2 for
-`wrk`. Compare the rows with each other, not with other machines. nginx and Go are from the run
-with JDK 21; "of nginx" compares with nginx in the same run.
+2026-12-24, JDK 21, a virtual machine with 4 processors: 2 for the server and 2 for `wrk`, the
+median of 3 runs. Compare the rows with each other, not with other machines.
 
 | Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |
 |---|---|--:|--:|--:|--:|--:|
-| 13 bytes of text | Onion, JDK 21 | 74,741 | 28% | 0.81 | 21.89 | 0 |
-| 13 bytes of text | Onion, JDK 25 | 36,026 | 15% | 1.67 | 8.69 | 0 |
-| 13 bytes of text | nginx | 268,578 | 100% | 0.21 | 0.56 | 0 |
-| 13 bytes of text | Go net/http | 102,760 | 38% | 0.58 | 2.80 | 0 |
-| JSON, id from the path | Onion, JDK 21 | 74,295 | 27% | 0.81 | 21.12 | 0 |
-| JSON, id from the path | Onion, JDK 25 | 38,258 | 15% | 1.58 | 6.61 | 0 |
-| JSON, id from the path | nginx | 271,200 | 100% | 0.22 | 0.51 | 0 |
-| JSON, id from the path | Go net/http | 97,533 | 36% | 0.62 | 2.67 | 0 |
-| POST of 1000 bytes, echoed | Onion, JDK 21 | 53,222 |  | 1.06 | 31.33 | 0 |
-| POST of 1000 bytes, echoed | Onion, JDK 25 | 32,781 |  | 1.86 | 7.55 | 0 |
-| POST of 1000 bytes, echoed | Go net/http | 84,255 |  | 0.71 | 3.11 | 0 |
-| file of 100 KiB | Onion, JDK 21 | 19,462 | 21% | 2.64 | 85.36 | 0 |
-| file of 100 KiB | Onion, JDK 25 | 13,904 | 16% | 3.93 | 22.12 | 0 |
-| file of 100 KiB | nginx | 91,507 | 100% | 0.34 | 42.29 | 0 |
-| file of 100 KiB | Go net/http | 44,357 | 48% | 1.31 | 5.89 | 0 |
-| a new connection each time | Onion, JDK 21 | 30,975 | 57% | 1.80 | 5.35 | 0 |
-| a new connection each time | Onion, JDK 25 | 23,606 | 43% | 2.21 | 8.39 | 0 |
-| a new connection each time | nginx | 54,729 | 100% | 0.38 | 1.23 | 0 |
-| a new connection each time | Go net/http | 44,895 | 82% | 1.10 | 6.16 | 0 |
-| 1000 connections | Onion, JDK 21 | 35,374 | 16% | 28.17 | 334.08 | 153 |
-| 1000 connections | Onion, JDK 25 | 38,559 | 15% | 25.01 | 37.51 | 0 |
-| 1000 connections | nginx | 226,718 | 100% | 2.84 | 6.92 | 0 |
-| 1000 connections | Go net/http | 76,561 | 34% | 12.15 | 26.27 | 0 |
+| 13 bytes of text | Onion | 131,672 | 39% | 0.43 | 16.95 | 0 |
+| 13 bytes of text | nginx | 338,668 | 100% | 0.15 | 0.34 | 0 |
+| 13 bytes of text | Go net/http | 118,386 | 35% | 0.51 | 2.67 | 0 |
+| JSON, id from the path | Onion | 124,559 | 43% | 0.45 | 12.98 | 0 |
+| JSON, id from the path | nginx | 286,612 | 100% | 0.19 | 0.51 | 0 |
+| JSON, id from the path | Go net/http | 104,667 | 37% | 0.57 | 2.84 | 0 |
+| POST of 1000 bytes, echoed | Onion | 94,886 |  | 0.62 | 17.02 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 95,653 |  | 0.62 | 2.93 | 0 |
+| file of 100 KiB | Onion | 22,524 | 22% | 2.24 | 78.25 | 0 |
+| file of 100 KiB | nginx | 101,123 | 100% | 0.34 | 42.03 | 0 |
+| file of 100 KiB | Go net/http | 48,762 | 48% | 1.20 | 5.98 | 0 |
+| a new connection each time | Onion | 45,048 | 73% | 1.23 | 3.17 | 0 |
+| a new connection each time | nginx | 61,845 | 100% | 0.28 | 1.12 | 0 |
+| a new connection each time | Go net/http | 57,706 | 93% | 0.85 | 5.64 | 0 |
+| 1000 connections | Onion | 43,340 | 14% | 22.21 | 39.36 | 0 |
+| 1000 connections | nginx | 318,609 | 100% | 2.57 | 4.83 | 0 |
+| 1000 connections | Go net/http | 81,246 | 26% | 11.40 | 25.05 | 0 |
+
+- Onion answers short requests as often as Go or more. Its slowest answers take longer than Go's.
+- Go is still well ahead with files and with 1000 connections.
+
+JDK 25 was last measured on 2026-12-22, commit `d9bb44d`, before requests became cheaper. Both
+columns are from that day:
+
+| Traffic | JDK 21, requests/s | 99% ms | JDK 25, requests/s | 99% ms |
+|---|--:|--:|--:|--:|
+| 13 bytes of text | 74,741 | 21.89 | 36,026 | 8.69 |
+| JSON, id from the path | 74,295 | 21.12 | 38,258 | 6.61 |
+| POST of 1000 bytes, echoed | 53,222 | 31.33 | 32,781 | 7.55 |
+| file of 100 KiB | 19,462 | 85.36 | 13,904 | 22.12 |
+| a new connection each time | 30,975 | 5.35 | 23,606 | 8.39 |
+| 1000 connections | 35,374 | 334.08 | 38,559 | 37.51 |
 
 - On JDK 24 or later, connections get virtual threads. The slowest answers come sooner, and 1000
   connections lose no request. In exchange, 64 busy connections get about half as many answers.

@@ -1560,7 +1560,7 @@ public:
       val given: String? = if proxied { exchange.getRequestHeaders().getFirst("X-Request-Id") } else { null }
       if given != null && given.matches("[A-Za-z0-9._-]{1,64}") { return given }
       val random = java.util.concurrent.ThreadLocalRandom::current().nextLong()
-      return String::format("%016x", random)
+      return java.util.HexFormat::of().toHexDigits(random)
     }
 
     def done(exchange: HttpWire.Exchange, status: Int, whole: Boolean): void {
@@ -2092,7 +2092,7 @@ private:
 
   /** `%41` to `A`. Unlike a form or a query, a path or a cookie keeps its `+`. */
   internal static def percentDecode(text: String): String =
-    URLDecoder::decode(text.replace("+", "%2B"), StandardCharsets::UTF_8)
+    if text.indexOf("%") < 0 { text } else { URLDecoder::decode(text.replace("+", "%2B"), StandardCharsets::UTF_8) }
 
   /** What reads a query: a JSON shape whose parts all have a place in one. */
   internal static def queryShape[T](shape: Shape[T]): MappedShape[T] {
@@ -2138,11 +2138,13 @@ private:
   internal final class Route {
     internal val method: String? // null: every method
     internal val pattern: List[String]
+    val whole: String
     internal val handler: Handler
 
     internal def this(method: String?, path: String, handler: Handler) {
       this.method = method
       this.pattern = path.substring(1).split("/", -1).toList
+      this.whole = path
       this.handler = handler
     }
 
@@ -2154,7 +2156,7 @@ private:
       return out
     }
 
-    internal def path(): String = "/" + String::join("/", pattern)
+    internal def path(): String = whole
 
     static def isName(segment: String): Boolean = segment.length() > 1 && segment.startsWith(":")
 

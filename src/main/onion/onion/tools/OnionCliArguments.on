@@ -32,39 +32,9 @@ final class OnionCliArguments {
 
 public:
   static def usage(): String =
-    "Usage:\n" +
-    "  onion new [--web] <name>\n" +
-    "  onion init [--web] [<name>]\n" +
-    "  onion build [--verbose]\n" +
-    "  onion run [--verbose] [-- <arguments...>]\n" +
-    "  onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]\n" +
-    "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
-    "  onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test\n" +
-    "  onion explain <code>\n" +
-    "  onion search [<word>...]\n" +
-    "  onion add [--test] <group:artifact[:version]>\n" +
-    "  onion add --path <dir>\n" +
-    "  onion add --git <url> [--tag <tag> | --rev <commit>]\n" +
-    "  onion remove <name>...\n" +
-    "  onion outdated\n" +
-    "  onion update [--major] [<name>...]\n" +
-    "  onion generate migration <Name> [<column>:<type>...]\n" +
-    "  onion generate seeds\n" +
-    "  onion db:migrate [--to <version>] [--no-dump] [--database <url>]\n" +
-    "  onion db:rollback [--steps <n>] [--no-dump] [--database <url>]\n" +
-    "  onion db:migrate:redo [--steps <n>] [--no-dump] [--database <url>]\n" +
-    "  onion db:migrate:status [--database <url>]\n" +
-    "  onion db:schema:load | db:schema:dump [--database <url>]\n" +
-    "  onion db:seed | db:setup [--database <url>]\n" +
-    "  onion package [-o <file.jar>]\n" +
-    "  onion publish [--dry-run | --release]\n" +
-    "  onion clean\n" +
-    "  onion doc [-d <dir>] [<source.on>...]\n" +
-    "  onion fmt [--check] [<path>...]\n" +
-    "  onion migrate [--check] [-classpath <path>] <path>...\n" +
-    "  onion mcp [--read-only]\n" +
-    "  onion repl [repl-options...]\n" +
-    "  onion [script-runner-options...] <source.on> [arguments...]\n"
+    "Usage:\n" + OnionCommands::forms() +
+    "  onion [script-runner-options...] <source.on> [arguments...]\n" +
+    "\n`onion help` says what each command does, and `onion help <command>` explains one.\n"
 
   /** `new <name>`: exactly one name, not an option. */
   static def projectName(args: String[]): String? {
@@ -198,11 +168,21 @@ public:
     return Arrays::asList(args)
   }
 
-  /** Prints `error: <message>`, a blank line and the usage text; the exit code is 2. */
-  static def usageError(message: String, err: PrintStream): Int {
+  /** Whether the user asks for a command's help: `--help` or `-h` before any `--`. */
+  static def asksForHelp(args: String[]): Boolean {
+    foreach each in args {
+      if each == "--" { return false }
+      if each == "--help" || each == "-h" { return true }
+    }
+    return false
+  }
+
+  /** Prints `error: <message>` and how `command` is written (every command when it is unknown); the exit code is 2. */
+  static def usageError(command: String, message: String, err: PrintStream): Int {
+    val help = OnionCommands::find(command)
     err.println("error: " + message)
     err.println()
-    err.print(usage())
+    err.print(if help != null { OnionCommands::usageOf(help!!) } else { usage() })
     return 2
   }
 }

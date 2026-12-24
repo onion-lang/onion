@@ -10,6 +10,7 @@ module onion.tools
 import {
   onion.compiler.CompilerConfig
   onion.compiler.exceptions.ScriptException
+  onion.compiler.toolbox.MessageBundle
   onion.tools.daemon.CompilerWork
   onion.tools.daemon.DaemonClient
   onion.tools.option.CommandLineParser
@@ -49,6 +50,24 @@ public:
     return i
   }
 
+  /**
+   * 0 when `script` can be read as a file; else the exit code, after saying what is wrong. A word
+   * that is no path (`onion buidl`) was meant to be a command.
+   */
+  static def missingScript(script: String): Int {
+    val file = new File(script)
+    if file.isDirectory() {
+      System::err.println(MessageBundle::apply("error.command.scriptIsDirectory", script))
+      return -1
+    }
+    if file.exists() { return 0 }
+    if script.indexOf(".") < 0 && script.indexOf("/") < 0 && script.indexOf(File::separator) < 0 {
+      return OnionCompilerOptions::unknownCommand(script, System::err)
+    }
+    System::err.println(MessageBundle::apply("error.command.noSuchFile", script))
+    return -1
+  }
+
   static def runMain(args: String[]): Int {
     // Only the runner-option prefix (before the script file) is inspected;
     // flags after the script path are the script's own arguments.
@@ -61,6 +80,10 @@ public:
     if prefix.contains("-v") || prefix.contains("--version") {
       System::out.println("Onion Script Runner version " + OnionVersion::value())
       return 0
+    }
+    if si < args.length {
+      val problem = missingScript(args[si])
+      if problem != 0 { return problem }
     }
     val verbose = prefix.contains("--verbose")
     val watch = prefix.contains("--watch")
@@ -125,6 +148,11 @@ public:
     // script verbatim (so script flags like --count are never parsed here).
     val si = scriptIndex(commandLine)
     if si >= commandLine.length {
+      val given = new CommandLineParser(OnionCompilerOptions::sharedOptionConfigs()).parse(commandLine)
+      if given is ParseFailure {
+        OnionCompilerOptions::printFailure(given as ParseFailure)
+        return new ScriptPreparation(-1, null)
+      }
       printUsage()
       return new ScriptPreparation(-1, null)
     }
@@ -178,6 +206,10 @@ public:
       "Onion Script Runner version " + OnionVersion::value() + "\n" +
       "\n" +
       "Usage: onion [options] <source_file> [arguments...]\n" +
+      "       onion <command> [arguments...]\n" +
+      "\n" +
+      OnionCommands::summaries() +
+      "`onion help <command>` explains one command.\n" +
       "\n" +
       "Options:\n" +
       "  -classpath <path>           Specify classpath\n" +

@@ -1,6 +1,7 @@
 import {
   java.util.TreeSet
   java.util.regex.Pattern
+  onion.tools.OnionCliArguments
   regression.ReferenceSuite
 }
 
@@ -26,11 +27,8 @@ class CliReferenceSpec extends ReferenceSuite {
     foreach flag in flags { assert(doc.contains("`" + flag), flag) }
   }
 
-  def subcommands(): TreeSet[String] {
-    val source = read("src/main/onion/onion/tools/OnionCliArguments.on")
-    val usage = source.substring(source.indexOf("\"Usage:"), source.indexOf("/** `new <name>`"))
-    return names(usage, "\"\\s+onion (\\w+)")
-  }
+  def subcommands(): TreeSet[String] =
+    names(OnionCliArguments::usage(), "(?m)^\\s+onion (\\w+)")
 
   def afterHeading(page: String, heading: String): Int {
     val matcher = Pattern::compile("(?m)^## (" + heading + ")$").matcher(page)

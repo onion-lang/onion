@@ -159,6 +159,9 @@ public:
   }
 
   /** Whether the name is a function's, which is a value only where a function is expected. */
+  /** Whether neither a variable nor a function of this name is in reach. */
+  def isFreeName(name: String, context: LocalContext): Boolean =
+    !references.isVariable(name, context) && references.functionsNamed(name, context).isEmpty()
   def namesFunction(node: AST.Id, context: LocalContext): Boolean = references.namesFunction(node, context)
 
   /** The type parameters of `method` that the arguments in `given` settle; a null slot says nothing. */

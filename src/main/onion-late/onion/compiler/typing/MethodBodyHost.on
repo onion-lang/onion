@@ -104,7 +104,7 @@ public:
     return context
   }
   def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, init: TypedAST.Super, node: AST.ConstructorDeclaration, context: LocalContext): void =
-    pass.methodBodies().finishConstructorBody(constructor, init, node.block(), context, node.primary())
+    pass.methodBodies().finishConstructorBody(constructor, init, node.block(), context, if node.primary() { node.primaryAssignments() } else { -1 })
   def reportConstructorOnly(context: LocalContext): void =
     typing.reportUnusedVariables(context)
   def superInitsOf(node: AST.ConstructorDeclaration): AST.Expression[] =

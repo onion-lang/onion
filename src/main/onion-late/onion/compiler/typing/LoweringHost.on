@@ -6,6 +6,7 @@ import {
   onion.compiler.ClassTable
   onion.compiler.ClosureLocalBinding
   onion.compiler.LocalContext
+  onion.compiler.Modifier
   onion.compiler.Location
   onion.compiler.SemanticError
   onion.compiler.SemanticErrorReporter
@@ -196,6 +197,9 @@ public:
     new TypedAST.Try(location, TypedAST::resources(bindings, inits), tryStatement, catchBindings, catchStatements, finallyStatement)
   def isDoBinding(modifiers: Int): Boolean =
     AST::hasModifier(modifiers, AST::M_DO_BINDING())
+  /** A `val` of a written type that holds a lambda, where its name means nothing else yet. */
+  def isRecursiveLambda(node: AST.LocalVariableDeclaration, context: LocalContext): Boolean =
+    Modifier::isFinal(node.modifiers()) && node.init() is AST.ClosureExpression && body.isFreeName(node.name(), context)
   def isLocalDef(modifiers: Int): Boolean =
     AST::hasModifier(modifiers, AST::M_LOCAL_DEF())
   def pairForeachTarget(node: AST.ForeachExpression): AST.Expression {

@@ -26,7 +26,7 @@ def main(): void {
 
 public:
   def this {
-    val cases = ["sortBy { x -> x }": "sortedBy", "sortByDescending { x -> x }": "sortedByDescending", "forall { x -> x > 0 }": "all", """joinToString(", ")""": "join", "foldLeft(0) { a, x -> a + x }": "fold", "inject(0) { a, x -> a + x }": "fold", "sumOf { x -> x }": "sumBy", "unique()": "distinct", "nonEmpty()": "isNotEmpty", "each { x -> println(x) }": "forEach", "collect { x -> x * 2 }": "map"]
+    val cases = ["sortBy { x -> x }": "sortedBy", "sortByDescending { x -> x }": "sortedByDescending", "forall { x -> x > 0 }": "all", """joinToString(", ")""": "join", "foldLeft(0) { a, x -> a + x }": "fold", "inject(0) { a, x -> a + x }": "fold", "sumOf { x -> x }": "sumBy", "unique()": "distinct", "nonEmpty()": "isNotEmpty", "each { x -> println(x) }": "forEach", "collect { x -> x * 2 }": "map", "skip(1)": "drop", "limit(1)": "take", "some { x -> x > 1 }": "any", "every { x -> x > 1 }": "all", "sliding(2)": "windowed", "findIndex { x -> x > 1 }": "indexOfFirst", "enumerate()": "withIndex", "shuffled()": "Rand::shuffle(xs)"]
 
     // a foreign collection method name on a List
     foreach (call, onionName) in cases {
@@ -46,6 +46,12 @@ public:
       }
     }
 
+    test("a call with the wrong arguments shows what an extension takes, each form once") {
+      assert(messagesOf(program("chunked(\"a\")")).contains(": chunked(Int)\n") || messagesOf(program("chunked(\"a\")")).endsWith(": chunked(Int)"), messagesOf(program("chunked(\"a\")")))
+      assert(messagesOf(program("filterIsInstance()")).contains("filterIsInstance(Class[R])"))
+      assert(messagesOf("extension String { def shout(n: Int): String = this + n }\nprintln(\"a\".shout(\"x\"))").contains("shout(Int)"))
+    }
+
     test("does not fire on a receiver that is not a List") {
       val src = """
 class Box {
@@ -58,6 +64,21 @@ def main(): void {
 """
       assert(codesOf(src).contains("E0005"), "expected E0005, got: #{codesOf(src)}")
       assert(!messagesOf(src).contains("sortedBy"), "hint should not fire off a List, got: #{messagesOf(src)}")
+    }
+
+    test("a range takes the hint, and `sb << x` names append") {
+      assert(messagesOf("println((0..<3).sumOf { k -> k })").contains("sumBy"))
+      assert(messagesOf("val sb = new StringBuilder\nsb << 'c'").contains("append"))
+    }
+
+    test("the names other languages use on Result and Future") {
+      assert(messagesOf("val r = Result::of { 1 }").contains("trying"))
+      assert(messagesOf("val r = Future::supplyAsync { 1 }").contains("async"))
+      assert(messagesOf("val r = Future::completed(1)").contains("successful"))
+    }
+
+    test("an error inside a constructor's lambda is reported alone") {
+      assertEquals(codesOf("class M(val n: Int, f: (Int, Int) -> Double)\nval a = new M(1, (i, j) -> i.nope())"), ["E0005"])
     }
   }
 }

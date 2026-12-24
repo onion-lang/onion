@@ -152,6 +152,18 @@ public:
 """, ["E0003", "Boolean"])
     }
 
+    test("an array has the size() of a List") {
+      assertSuccess(3, runScript("""
+class Test {
+public:
+  static def main(args: String[]): Int {
+    val arr: Int[] = new Int[3];
+    return arr.size();
+  }
+}
+""", "None"))
+    }
+
     test("hints that length is a property, not a method") {
       failsWithSuggestion("""
 class Test {
@@ -162,18 +174,6 @@ public:
   }
 }
 """, ["E0005", "(length)"])
-    }
-
-    test("hints that size is a property, not a method") {
-      failsWithSuggestion("""
-class Test {
-public:
-  static def main(args: String[]): Int {
-    val arr: Int[] = new Int[3];
-    return arr.size();
-  }
-}
-""", ["E0005", "(size)"])
     }
 
     test("hints this.<field> for a bare field reference") {

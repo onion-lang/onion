@@ -109,8 +109,6 @@ public:
     return AppliedTypeViews::appliedType(ap.raw(), boundArray)
   }
   def noTypeArguments(): java.util.List[AST.TypeNode] = java.util.Collections::emptyList()
-  def toListCall(node: AST.MethodCall): AST.MethodCall =
-    new AST.MethodCall(node.location(), node.target(), "toList", java.util.Collections::emptyList(), java.util.Collections::emptyList())
 
   // Building calls.
   /** `container.method(staticArgs)` with its arguments checked; `fillDefaults` fills left-out

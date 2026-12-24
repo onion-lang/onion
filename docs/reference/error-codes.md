@@ -1785,6 +1785,8 @@ public:
 
 Fix: add the delegation: `def this(x: Int) : this(x, 0) { }`.
 
+One `def this { ... }` without parameters is allowed. It runs after the fields are set; a second one is E0087.
+
 ### `E0088` — Constructor delegation cycle
 
 Two or more constructors delegate to each other in a cycle, so no path ever

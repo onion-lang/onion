@@ -223,6 +223,10 @@ public:
    * is a `Some[String]` (#311). Anything not solved that way keeps the type as written.
    */
   static def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type): TypedAST.Type {
+    // `case Pair(a, b)` on a `Pair[Int, String]?`: a value that matched is not null.
+    if scrutinee is TypedAST.NullableType {
+      return AppliedTypeViews::specializeFromScrutinee(matched, (scrutinee as TypedAST.NullableType).innerType())
+    }
     if !isClassType(matched) || isApplied(matched) || !isApplied(scrutinee) { return matched }
     val raw = asClassType(matched)
     val parameters = TypeSubstitution::parameterNames(raw)

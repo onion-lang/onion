@@ -79,6 +79,71 @@ public:
       assertFailure(-1, result)
     }
 
+    test("private val, private var and internal val keep the field from the outside") {
+      assertSuccess("ann 2", runScript("""
+class Session(val user: String, private val key: String, private var hits: Int = 0, internal val id: Int = 1) {
+public:
+  def touch(): Int { hits += key.length(); return hits }
+}
+class Test {
+public:
+  static def main(args: String[]): String {
+    val s = new Session("ann", key = "k")
+    s.touch()
+    return s.user + " " + (s.touch() * s.id)
+  }
+}
+""", "PrivateParameter.on"))
+      assertFailure(-1, runScript("""
+class Session(private val key: String)
+println(new Session("k").key)
+""", "PrivateParameter.on"))
+    }
+
+    test("def this without parameters runs after the fields are set, on every construction") {
+      assertSuccess("12 6 7 0", runScript("""
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+  val size: Int
+public:
+  def this(n: Int) : this(n, n, (r, c) -> 7) { }
+  def this {
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+    size = rows * cols
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+  def count(): Int = size
+}
+class Clamped(var n: Int) { public: def this { if n < 0 { n = 0 } } }
+class Test {
+public:
+  static def main(args: String[]): String {
+    val g = new Grid(2, 3, (r, c) -> r * 10 + c)
+    return g.at(1, 2) + " " + g.count() + " " + new Grid(2).at(1, 1) + " " + new Clamped(-3).n
+  }
+}
+""", "InitBlock.on"))
+    }
+
+    test("def this without parameters beside extends(args), with throws") {
+      assertSuccess("8 no", runScript("""
+class Base(val x: Int)
+class Sub extends Base(4) {
+  var y: Int = 2
+public:
+  def this { y = x * y }
+  def get(): Int = y
+}
+class Fails(val x: Int) { public: def this throws java.io.IOException { throw new java.io.IOException("no") } }
+class Test {
+public:
+  static def main(args: String[]): String {
+    try { new Fails(1); return "?" } catch e: java.io.IOException { return new Sub().get() + " " + e.message }
+  }
+}
+""", "InitExtends.on"))
+    }
+
     test("classic def this constructors keep working") {
       val result = runScript("""
 class Legacy {

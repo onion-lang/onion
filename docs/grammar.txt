@@ -50,7 +50,7 @@ class_decl            ::= modifiers 'class' id type_params?
                          ['extends' type ['(' terms? ')']]
                          ['conforms' type (',' type)*]
                          ('{' default_section? access_section* '}' | ';' | )
-primary_param         ::= ('val' | 'var')? argument
+primary_param         ::= ((access | 'internal')? ('val' | 'var'))? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
                          '{' (interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'

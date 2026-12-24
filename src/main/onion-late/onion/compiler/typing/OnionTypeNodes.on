@@ -105,6 +105,29 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     }
   }
 
+  /** The first part of a type that names nothing: `LocalDate` in `List[LocalDate?]`; the type itself when each part is known. */
+  static def missingPart(d: AST.TypeDescriptor, mapper: TypeNameResolver): AST.TypeDescriptor {
+    val parts = new ArrayList[AST.TypeDescriptor]()
+    if d is AST.ParameterizedType {
+      val p = d as AST.ParameterizedType
+      parts.add(p.component())
+      parts.addAll(p.paramsList())
+    } else if d is AST.ArrayType {
+      parts.add((d as AST.ArrayType).component())
+    } else if d is AST.FunctionType {
+      val f = d as AST.FunctionType
+      parts.addAll(f.paramsList())
+      parts.add(f.result())
+    } else if d is AST.NullableType {
+      parts.add((d as AST.NullableType).inner())
+    }
+    foreach part in parts {
+      val found: Object? = mapper.map(part)
+      if found == null { return missingPart(part, mapper) }
+    }
+    return d
+  }
+
   static def nestedSimpleName(mapper: TypeNameResolver): String {
     val n = asType(mapper.ownerClass()).name()
     return n.substring(n.lastIndexOf("$") + 1)
@@ -347,7 +370,8 @@ public:
           return Absent::noType()
         }
       }
-      host.report(SemanticError::CLASS_NOT_FOUND, typeNode, items([typeNode.desc().toString(), mapper.getCandidateClassNames(typeNode.desc())]))
+      val missing = missingPart(typeNode.desc(), mapper)
+      host.report(SemanticError::CLASS_NOT_FOUND, typeNode, items([missing.toString(), mapper.getCandidateClassNames(missing)]))
       return Absent::noType()
     }
     val found = mappedType as TypedAST.Type

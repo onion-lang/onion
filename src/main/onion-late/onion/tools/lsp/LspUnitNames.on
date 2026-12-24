@@ -533,6 +533,13 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       return
     }
     typeNode(v.typeRef(), scope)
+    val value = if v.init() == null { null } else { unwrap(bound(v.init()), { each -> each is TypedAST.NewClosure }, 0) }
+    // `val f: (Int) -> Int = n -> ... f(n - 1)`: the lambda sees its own name.
+    if value is TypedAST.NewClosure && (value as TypedAST.NewClosure).localDefSlot() >= 0 {
+      declareVariable(v, scope)
+      visit(v.init(), scope)
+      return
+    }
     visit(v.init(), scope)
     declareVariable(v, scope)
   }

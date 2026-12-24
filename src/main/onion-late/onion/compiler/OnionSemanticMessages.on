@@ -27,8 +27,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return wildcard.lowerBoundOrNull()
   }
 
-  static def isArrayPipeline(name: String): Boolean = Typing::isArrayPipeline(name)
-
   // ---- Reading items ----
 
   static def str(item: Object): String {
@@ -110,9 +108,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return base + Systems::lineSeparator() + "  " + suggestion
   }
 
+  /** How many edits a guess may be away: at most three, and never more than half of a short name. */
+  static def reach(name: String): Int = Math::max(1, Math::min(3, name.length() / 2))
+
   /** "did you mean: x" for the candidate nearest to `name`; null when none is close. */
   static def formatSuggestion(name: String, candidates: List[String]): String? {
-    val similar = Similarity::nearest(name, candidates, 3)
+    val similar = Similarity::nearest(name, candidates, reach(name))
     if similar == null { return null }
     return format1(message("suggestion.didYouMean"), similar as String)
   }
@@ -515,6 +516,24 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return parts
   }
 
+  /** The packages of the JDK a program is likeliest to need, for the import a missing type asks for. */
+  static val COMMON_PACKAGES: List[String] = ["java.math", "java.time", "java.time.format", "java.time.temporal", "java.util.concurrent",
+    "java.util.concurrent.atomic", "java.util.concurrent.locks", "java.util.function", "java.util.regex", "java.util.stream",
+    "java.nio.file", "java.nio.charset", "java.net", "java.net.http", "java.text", "java.sql", "java.security"]
+
+  /** The full name of the JDK class called `name` in one of those packages; null when there is none. */
+  static def importFor(name: String): String? {
+    val simple = re"[\[?].*".matcher(name).replaceAll("")
+    if !simple.matches("[A-Z]\\w*") { return null }
+    foreach p in COMMON_PACKAGES {
+      try {
+        val found = Class::forName(p + "." + simple, false, ClassLoader::getPlatformClassLoader())
+        if java.lang.reflect.Modifier::isPublic(found.getModifiers()) { return found.getName() }
+      } catch e: ClassNotFoundException { }
+    }
+    return null
+  }
+
   static def classNotFound(items: Object[]): String {
     val name = str(items[0])
     val found = missingInstance(name)
@@ -537,7 +556,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         null
       }
-    return appendSuggestion(appendSuggestion(baseMessage, suggestion), extensionHint)
+    val missingImport = if extensionHint == null { importFor(name) } else { null }
+    val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
+    return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
   }
 
   static def overrideTargetNotFound(items: Object[]): String {
@@ -769,6 +790,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return all
   }
 
+  /** The parameters' classes alone, so that `T -> U` and `T -> R` are one. */
+  static def erasedArguments(m: TypedAST.Method): String {
+    val text = new StringBuilder()
+    foreach t in shownArguments(m) {
+      text.append(if isClassType(t) && !isTypeVariable(t) { rawName(asClassType(t)) } else { t.name() }).append(";")
+    }
+    return text.toString()
+  }
+
   /** `name(T1, T2)` with the parameters as written. */
   static def signature(prefix: String, m: TypedAST.Method): String {
     val shown = shownArguments(m)
@@ -796,8 +826,19 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "collect" => return "map"
       case "firstOrNull" => return "first"
       case "lastOrNull" => return "last"
+      case "reduceOrNull" | "reduceLeft" => return "reduce"
       case "zipWithIndex" => return "withIndex"
-      case "indexed" => return "withIndex"
+      case "indexed" | "enumerate" => return "withIndex"
+      case "skip" => return "drop"
+      case "limit" => return "take"
+      case "some" => return "any"
+      case "every" => return "all"
+      case "sliding" => return "windowed"
+      case "pairwise" => return "zipWithNext"
+      case "findIndex" | "indexWhere" => return "indexOfFirst"
+      case "findLastIndex" | "lastIndexWhere" => return "indexOfLast"
+      case "uniqBy" | "uniqueBy" => return "distinctBy"
+      case "shuffled" => return "Rand::shuffle(xs)"
       case _ => return null
     }
   }
@@ -831,11 +872,26 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556), and JUnit's assertions in a `FunSuite` (#4020). */
+  /** Other languages' names for a function of `Result` or `Future`, mapped to Onion's. */
+  static def foreignStaticName(t: Object?, name: String): String? {
+    if t == null || !isClassType(t) { return null }
+    val owner = rawName(asClassType(t as Object))
+    if owner == "onion.Result" && ["of", "attempt", "catching", "runCatching", "try", "from"].contains(name) { return "trying" }
+    if owner == "onion.Future" {
+      if ["run", "supplyAsync", "runAsync", "submit", "start", "spawn", "launch"].contains(name) { return "async" }
+      if name == "completed" || name == "completedFuture" || name == "resolve" { return "successful" }
+      if name == "sequence" || name == "allOf" { return "all" }
+    }
+    return null
+  }
+
   static def foreignMemberName(t: Object?, name: String): String? {
     if t == null { return null }
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
     if !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
+    // `sb << x` is `sb.add(x)`, and a StringBuilder has no `add`.
+    if owner == "java.lang.StringBuilder" && name == "add" { return "append" }
     if owner == "onion.Concurrent" + DOLLAR + "Channel" {
       name match {
         case "take" => return "receive"
@@ -935,20 +991,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return false
   }
 
-  /** The builtin array pipelines take a `T[]`, which a primitive array is not (#2458). */
-  static def primitiveArrayPipelineHint(t: Object?, name: String): String? {
-    if !isArray(t) { return null }
-    val at = asArray(t as Object)
-    if at.dimension() != 1 || !at.component().isBasicType() || !isArrayPipeline(name) { return null }
-    val component: Object = at.component()
-    if component === TypedAST.BasicType::INT || component === TypedAST.BasicType::LONG || component === TypedAST.BasicType::DOUBLE {
-      val conversion = "java.util.Arrays::stream(xs).boxed().toList()"
-      val snippet = if name == "toList" { conversion } else { conversion + "." + name + "(...)" }
-      return format(message("suggestion.primitiveArrayPipeline"), [typeName(at), snippet])
-    }
-    return format(message("suggestion.primitiveArrayPipelineCopy"), [typeName(at), typeName(at.component())])
-  }
-
   static def fieldNamed(targetType: Object?, name: String): Boolean {
     if !isObjectType(targetType) { return false }
     val fields = asObjectType(targetType as Object).fields()
@@ -999,9 +1041,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     java.util.Collections::sort(applicable)
     java.util.Collections::sort(countOnly)
     java.util.Collections::sort(misfits)
-    if Similarity::nearest(name, applicable, 3) != null { return applicable }
-    if Similarity::nearest(name, countOnly, 3) != null { return countOnly }
-    if Similarity::nearest(name, misfits, 3) != null { return misfits }
+    if Similarity::nearest(name, applicable, reach(name)) != null { return applicable }
+    if Similarity::nearest(name, countOnly, reach(name)) != null { return countOnly }
+    if Similarity::nearest(name, misfits, reach(name)) != null { return misfits }
     return new ArrayList[String]()
   }
 
@@ -1314,21 +1356,20 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     val streamHint = streamToListHint(targetType, name)
-    val arrayHint = primitiveArrayPipelineHint(targetType, name)
     val stringName = foreignStringName(name)
     val memberName = foreignMemberName(targetType, name)
     val collectionName = foreignCollectionName(name)
     var suggestion: String? = null
     if streamHint != null {
       suggestion = streamHint
-    } else if arrayHint != null {
-      suggestion = arrayHint
     } else if enclosingStaticOwner != null {
       suggestion = format1(message("suggestion.didYouMean"), (enclosingStaticOwner as String) + "::" + name)
     } else if !calledStatically && stringName != null && isClassNamed(targetType, "java.lang.String") {
       suggestion = format1(message("suggestion.didYouMean"), stringName as String)
     } else if !calledStatically && argTypes.length == 0 && isForeignExitCodeName(name) && isClassNamed(targetType, "onion.Proc" + DOLLAR + "Result") {
       suggestion = format1(message("suggestion.didYouMean"), "status")
+    } else if calledStatically && foreignStaticName(targetType, name) != null {
+      suggestion = format1(message("suggestion.didYouMean"), foreignStaticName(targetType, name) as String)
     } else if !calledStatically && memberName != null {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
@@ -1360,6 +1401,16 @@ final class OnionSemanticMessages conforms SemanticMessageText {
           if iterablePassedForList(targetType, name, argTypes) { candidates + Systems::lineSeparator() + "  " + message("suggestion.iterableToList") }
           else { candidates }
       }
+    } else if items.length > 13 && items[13] != null && (items[13] as TypedAST.ExtensionMethodDefinition[]).length > 0 {
+      // The method is an extension's, and takes other arguments.
+      val extensions = items[13] as TypedAST.ExtensionMethodDefinition[]
+      val signatures = new ArrayList[String]()
+      val seen = new java.util.HashSet[String]()
+      foreach m in extensions {
+        // A List's own method and the one of every Iterable read the same: once is enough.
+        if signatures.size() < 3 && seen.add(erasedArguments(m)) { signatures.add(signature("", m)) }
+      }
+      suggestion = format1(message("error.suggestion.candidates"), String::join(", ", signatures))
     } else if !extensionCandidates.isEmpty() {
       val signatures = new StringBuilder()
       for var i: Int = 0; i < extensionCandidates.size() && i < 3; i++ {
@@ -1396,7 +1447,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if isUnqualifiedCall && findOwner("never", name, argTypes) != null {
       // `sum(xs)`, `sha256(s)`: pure helpers that never were default-imported (#2723).
       suggestion = format(message("suggestion.stdlibNotDefaultImported"), [findOwner("never", name, argTypes) as String, name])
-    } else if collectionName != null && isListType(targetType) {
+    } else if collectionName != null && (isListType(targetType) || isIterableNotList(targetType)) {
       suggestion = format1(message("suggestion.didYouMean"), collectionName as String)
     } else if !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.lang.Object") {
       suggestion = message("suggestion.onlyObject")

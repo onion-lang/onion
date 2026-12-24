@@ -56,6 +56,35 @@ println(m.entrySet().sortedBy { e -> e.value }.map { e -> e.key })
 println(m.values().maxBy { v -> v })""") == ["[b, a]", "3"])
     }
 
+    test("neighbours, windows and halves") {
+      assert(lines("""println((1..4).zipWithNext { a, b -> b * a })
+println((1..3).zipWithNext())
+println((1..1).zipWithNext())
+println((1..5).windowed(3, 2))
+println((1..5).windowed(3, 0))
+val (l, r) = [1, 2, 3].splitAt(2)
+println("" + l + r)
+println([1, 2].splitAt(9).second())""") == ["[2, 6, 12]", "[Pair(first=1, second=2), Pair(first=2, second=3)]", "[]", "[[1, 2, 3], [3, 4, 5]]", "[]", "[1, 2][3]", "[]"])
+    }
+
+    test("distinctBy, onEach and searches from the end") {
+      assert(lines("""println(["a", "bb", "cc"].distinctBy { s -> s.length() })
+println((1..3).onEach { x -> print(x) }.size)
+println((1..5).indexOfLast { x -> x < 3 })
+println((1..5).indexOfLast { x -> x > 9 })
+println((1..5).findLast { x -> x < 3 })
+println((1..5).findLast { x -> x > 9 })""") == ["[a, bb]", "1233", "1", "-1", "2", "null"])
+      assert(errorCodes("println([\"a\"].findLast { s -> true }.length())", "Test.on", 10) == ["E0070"])
+    }
+
+    test("groupBy with a value, unzip and a map in key order") {
+      assert(lines("""val m: Map[Int, List[Int]] = (1..5).groupBy({ x -> x % 2 }, { x -> x * 10 })
+println(m)
+val (ns, ss) = [1, 2].zip(["a", "b"]).unzip()
+println("" + (ns[0] + 1) + ss[1].length())
+println(["b": 1, "a": 2].sortedByKey())""") == ["{1=[10, 30, 50], 0=[20, 40]}", "21", "{a=2, b=1}"])
+    }
+
     test("a List's, a class's and an extension of one's own still win") {
       assert(output("val xs = new java.util.ArrayList[String]([\"bb\", \"a\"])\nprintln(\"\" + xs.maxBy { x -> x.length() }?.length() + xs.sumBy { x -> x.length() } + xs.sortedBy { x -> x })") == "23[a, bb]")
       assert(output("class Own conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [1].iterator()\n  def count(p: Int -> Boolean): Int = 42\n}\nprintln(new Own().count { x -> true })") == "42")

@@ -1380,6 +1380,22 @@ val name = names.find { n -> n.startsWith("a") } ?: "nobody"
 - **Fix:** `?:` for a default, `?.` to call a method, or `if x != null`. When the value must exist, write `xs[0]` or add `!!`.
 - **Unchanged:** `min()` and `max()` throw on an empty list.
 
+## A List's `reduce` is nullable
+
+`xs.reduce { a, b -> ... }` gives `null` for an empty list, but its type did not say so. It is a `T?` now, as on a range or a `Set`.
+
+```onion
+// Before
+val total: Int = xs.reduce { a, b -> a + b }
+
+// Now
+val total = xs.reduce(0) { a, b -> a + b }
+```
+
+- **What you see:** E0070 where a value that is never null is needed.
+- **Fix:** give a start value, as above. When there is none, use `?:`, `?.` or `!!`.
+- **Unchanged:** `xs.reduce(start) { ... }` and `xs.fold(start) { ... }`.
+
 ## `zip` gives typed pairs
 
 `xs.zip(ys)` gave a `List[List[Object]]`, so every use needed a cast. It is a `List[Pair[A, B]]` now, and `Pair` is a record with `first()` and `second()`.
@@ -1456,3 +1472,11 @@ def run(): String {
 
 - **What you see:** nothing at compile time, unless the types differ. Only a local function with the name of an outer one is affected.
 - **Fix:** to call the outer function, give the local one another name.
+
+## A name after `case null =>` is not null
+
+After `case null =>`, the `k` of `case k =>` is a `T`, no longer a `T?`.
+
+- **Applies to** a `match` on a `T?` whose `case null =>` has no `if` and comes first.
+- **What you see:** E0000 or E0005 where `val l = [k]`, now a `List[Int]`, goes to a `List[Int?]`. Comparing an `Int` `k` with `null` is E0001.
+- **Fix:** write the type, `val l: List[Int?] = [k]`, and drop the comparison.

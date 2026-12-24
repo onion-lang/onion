@@ -34,6 +34,8 @@ final class SyntaxHintRules {
   // a reserved word, so it parses as a bare identifier and the rest reads as
   // a stray second statement, same failure mode as LeadingLetDeclaration above.
   static val LeadingAutoDeclaration: Pattern = re"^\s*auto\s+[A-Za-z_]\w*\s*="
+  // JavaScript's `val [a, b] = xs` and `val {a, b} = p`: the names stand in parentheses.
+  static val BracketDestructure: Pattern = re"^\s*(val|var)\s*[\[{]\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*[\]}]\s*="
   static val RustStyleMutDeclaration: Pattern = re"^\s*(val|var)\s+mut\s+([A-Za-z_]\w*)"
   static val IfWhileLetBinding: Pattern = re"^\s*(if|while)\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*\{?\s*$"
   static val GuardLetElseBinding: Pattern = re"^\s*guard\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*else\b.*$"
@@ -113,6 +115,8 @@ final class SyntaxHintRules {
   // lookahead), since a declaration with `def` is never the Java-style "Type
   // name(...)" mistake it catches -- so this is the one case it never reaches.
   static val ModifierBeforeDefDeclaration: Pattern = re"^\s*(public|private|protected)\s+def\s+([A-Za-z_]\w*)"
+  // The same before a field, or with `static` in between: `private static var made: Int = 0`.
+  static val ModifierBeforeMember: Pattern = re"^\s*(public|private|protected)\s+((?:(?:static|final|override|synchronized|internal)\s+)*(?:def|val|var)\s+[A-Za-z_]\w*)"
   static val MissingParameterType: Pattern = re"\bdef\s+[A-Za-z_]\w*(?:\[[^\]]*\])?\s*\(\s*(?:(?:val|var)\s+)?([A-Za-z_]\w*)\s*[,)]"
   static val JavaStyleFieldDeclaration: Pattern = re"^\s*(?:public|private|protected)?\s*([A-Z][A-Za-z0-9_]*(?:\[[^\]]*\])?\??)\s+([A-Za-z_]\w*)\s*(?:=|;|$)"
   // `final` is itself a valid Onion modifier (for classes/methods, via `modifiers()`
@@ -507,6 +511,10 @@ public:
       val modified = find(ModifierBeforeDefDeclaration, sourceLine)
       if modified != null { return ["error.parsing.hint.modifier_before_def", modified.group(1), modified.group(2)] }
     }
+    if expected == "\":\"" {
+      val modified = find(ModifierBeforeMember, sourceLine)
+      if modified != null { return ["error.parsing.hint.modifier_before_member", modified.group(1), modified.group(2)] }
+    }
     val memberExpected = expected == "\":\"" || expected.contains("\"def\"")
     if memberExpected && has(JavaStyleMethodDeclaration, sourceLine) { return ["error.parsing.hint.java_style_method"] }
     if found == "constructor" && expected.contains("\"def\"") && has(JsStyleConstructorDeclaration, sourceLine) {
@@ -571,6 +579,12 @@ public:
       // would otherwise misdiagnose it as a `cond ? a : b` mistake.
       if expected == "\"->\"" { return ["error.parsing.hint.nullable_grouped_type"] }
       return ["error.parsing.hint.ternary"]
+    }
+    if found == "[" || found == "{" {
+      val names = find(BracketDestructure, sourceLine)
+      if names != null && names.group(1).trim() == before.trim() {
+        return ["error.parsing.hint.bracket_destructure", names.group(1).trim(), names.group(2).trim()]
+      }
     }
     if found == "else" { return ["error.parsing.hint.dangling_else"] }
     // The parentheses rule below recognizes only the current `->` arrow.

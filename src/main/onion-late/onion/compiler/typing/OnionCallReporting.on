@@ -80,7 +80,8 @@ public:
   }
 
   def reportMethodNotFound(node: AST.Node, targetType: Object, name: String, argTypes: TypedAST.Type[], isUnqualifiedCall: Boolean,
-                           extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean, argDisplay: String): void {
+                           extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean, argDisplay: String,
+                           extensions: Object): void {
     // `R::x()` where the clause `shape x = ...` clashed with component `x`: E0026 at the
     // clause already says what to rename (#2531).
     if targetType is TypedAST.ClassDefinition && argTypes.length == 0 &&
@@ -134,7 +135,7 @@ public:
       return
     }
     val displayOrNull: String? = argDisplay
-    val items = new Object[13]
+    val items = new Object[14]
     items[0] = targetType
     items[1] = name
     items[2] = argTypes
@@ -148,6 +149,7 @@ public:
     items[10] = displayOrNull
     items[11] = inaccessibleSameName
     items[12] = if isUnqualifiedCall && host.namesCreatableClass(name) { name } else { null }
+    items[13] = extensions
     host.report(SemanticError::METHOD_NOT_FOUND, node, items)
   }
 

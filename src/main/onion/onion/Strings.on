@@ -118,6 +118,33 @@ public:
     return str.substring(range.start(), range.endExclusive())
   }
 
+  /** The text before the first `separator`; all of it when there is none. */
+  static def substringBefore(str: String, separator: String): String {
+    val at = str.indexOf(separator)
+    return if at < 0 { str } else { str.substring(0, at) }
+  }
+
+  /** The text after the first `separator`; all of it when there is none. */
+  static def substringAfter(str: String, separator: String): String {
+    val at = str.indexOf(separator)
+    return if at < 0 { str } else { str.substring(at + separator.length()) }
+  }
+
+  /** The text before the last `separator`; all of it when there is none. */
+  static def substringBeforeLast(str: String, separator: String): String {
+    val at = str.lastIndexOf(separator)
+    return if at < 0 { str } else { str.substring(0, at) }
+  }
+
+  /** The text after the last `separator`; all of it when there is none. */
+  static def substringAfterLast(str: String, separator: String): String {
+    val at = str.lastIndexOf(separator)
+    return if at < 0 { str } else { str.substring(at + separator.length()) }
+  }
+
+  /** `"ab" * 3` is `"ababab"`; nothing for zero or less, as `repeat`. */
+  static def times(str: String, n: Int): String = repeat(str, n)
+
   /** The first `n` characters: `"abc".take(2)` is "ab"; the whole text when it has no more than that. */
   static def take(str: String, n: Int): String = str.substring(0, within(str, n))
 

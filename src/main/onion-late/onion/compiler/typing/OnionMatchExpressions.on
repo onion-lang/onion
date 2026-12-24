@@ -296,14 +296,15 @@ final class OnionMatchExpressions {
 
   /** `case CONST =>` over an enum scrutinee, unless a local of that name shadows it, is `EnumType::CONST`. */
   def rewriteBareEnumConstants(patterns: List[AST.Pattern], conditionType: TypedAST.Type, context: LocalContext): List[AST.Pattern] {
-    val raw = rawOf(conditionType)
+    val nullable = isNullable(conditionType)
+    val raw = rawOf(if nullable { asType(innerOf(conditionType)) } else { conditionType })
     if !isEnumClass(raw) { return patterns }
     val enumName = nameOf(raw)
     val constants = enumConstants(asClassType(raw))
     val out: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     foreach p in patterns {
       var rewritten: AST.Pattern = p
-      if p is AST.BindingPattern && constants.contains((p as AST.BindingPattern).name()) {
+      if p is AST.BindingPattern && !nullable && constants.contains((p as AST.BindingPattern).name()) {
         // A constant written in small letters is still the constant, not a new name.
         rewritten = sel.enumConstantPattern((p as AST.BindingPattern).location(), enumName, (p as AST.BindingPattern).name())
       } else if p is AST.ExpressionPattern {
@@ -437,8 +438,11 @@ final class OnionMatchExpressions {
     return if nullable { sel.both(new TypedAST.InstanceOf(host.asReference(subject), present), within) } else { within }
   }
 
-  /** The patterns of one case, joined with `||`: the condition, what it binds, and its guard. */
-  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): Patterns {
+  /**
+   * The patterns of one case, joined with `||`: the condition, what it binds, and its guard.
+   * After an unguarded `case null` (`nullTaken`) a plain name is not null.
+   */
+  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, nullTaken: Boolean, bind: ClosureLocalBinding, context: LocalContext): Patterns {
     var binding = noBinding()
     var hasWildcard = false
     var guard: AST.Expression? = null
@@ -487,7 +491,7 @@ final class OnionMatchExpressions {
       } else if p is AST.BindingPattern {
         val bp = p as AST.BindingPattern
         hasWildcard = true
-        binding = single(bp.name(), conditionType)
+        binding = single(bp.name(), if nullTaken && isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType })
         conditions.add(new TypedAST.BoolValue(bp.location(), true))
       } else if p is AST.RegexPattern {
         val cond = regexPattern(p as AST.RegexPattern, conditionType, bind, context)
@@ -510,7 +514,7 @@ final class OnionMatchExpressions {
         val gp = p as AST.GuardedPattern
         val innerPatterns: List[AST.Pattern] = new ArrayList[AST.Pattern]()
         innerPatterns.add(gp.pattern())
-        val inner = processPatterns(innerPatterns, conditionType, bind, context)
+        val inner = processPatterns(innerPatterns, conditionType, nullTaken, bind, context)
         if inner.cond() == null { return failed() }
         binding = inner.binding()
         matched.addAll(inner.matched())
@@ -703,16 +707,34 @@ final class OnionMatchExpressions {
     return false
   }
 
-  /** As `exhaustiveness`, when a record pattern looks into its components: they are weighed together. */
-  def exhaustivenessInside(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
+  /** Whether an unguarded case is `null`. */
+  static def takesNull(cases: List[List[AST.Pattern]], data: List[CaseData]): Boolean {
+    for var i: Int = 0; i < cases.size(); i++ {
+      if data[i].guard() == null && hasNull(cases[i]) { return true }
+    }
+    return false
+  }
+
+  static def hasNull(patterns: List[AST.Pattern]): Boolean {
+    foreach p in patterns { if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.NullLiteral { return true } }
+    return false
+  }
+
+  /** The values of `conditionType` that no unguarded case takes, as patterns. */
+  def missingFrom(conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): List[String] {
     val unguarded: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     for var i: Int = 0; i < cases.size(); i++ {
       if data[i].guard() == null { unguarded.addAll(cases[i]) }
     }
-    val missing = coverage().missing(unguarded, conditionType)
+    return coverage().missing(unguarded, conditionType)
+  }
+
+  /** As `exhaustiveness`, when a record pattern looks into its components: they are weighed together. */
+  def exhaustivenessInside(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
+    val missing = missingFrom(conditionType, cases, data)
     if missing.isEmpty() { return 1 }
-    val raw = rawOf(conditionType)
-    if !isClassType(raw) || !MatchCoverage::isSealedType(sel, asClassType(raw)) {
+    val raw = rawOf(if isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType })
+    if !isClassType(raw) || !isEnumClass(raw) && !MatchCoverage::isSealedType(sel, asClassType(raw)) {
       leftOut = String::join(", ", missing)
       return 0
     }
@@ -725,8 +747,9 @@ final class OnionMatchExpressions {
    * is exhaustive, 2 when it reported E0042 (or the null-safety error), 0 otherwise.
    */
   def exhaustiveness(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
-    // A nullable scrutinee is never exhaustive: no pattern matches null itself.
+    // A nullable scrutinee is exhaustive only beside a `case null =>`.
     if isNullable(conditionType) {
+      if takesNull(cases, data) { return exhaustivenessInside(node, conditionType, cases, data) }
       host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(),
         Items::of((conditionType as Object as TypedAST.NullableType).displayName(), "match"))
       return 2
@@ -954,13 +977,15 @@ public:
 
     // After an unguarded catch-all (`_`, a bare name, a type covering the scrutinee), every case is dead (W0003, #3942).
     var catchAllSeen = false
+    var nullTaken = false
     for var i: Int = 0; i < cases.size(); i++ {
       val thenBlock = caseNodes[i]
       if catchAllSeen { host.warnUnreachable(if cases[i].isEmpty() { thenBlock.location() } else { cases[i][0].location() }) }
       val wildcardBefore = wildcard[0]
-      val p = processPatterns(cases[i], conditionType, bind, context)
+      val p = processPatterns(cases[i], conditionType, nullTaken, bind, context)
       if p.hasWildcard() && p.guard() == null { wildcard[0] = true }
       if p.cond() == null { return Absent::noTerm() }
+      if p.guard() == null && hasNull(cases[i]) { nullTaken = true }
       var combined = p.cond() as TypedAST.Term
       val binding = p.binding()
       if binding.kind() == MULTI {

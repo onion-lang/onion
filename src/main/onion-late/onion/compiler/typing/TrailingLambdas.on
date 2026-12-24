@@ -2,8 +2,10 @@ module onion.compiler.typing
 
 import {
   java.util.ArrayList
+  java.util.LinkedHashSet
   java.util.List as JList
   onion.compiler.AST
+  onion.compiler.Modifier
   onion.compiler.TypedAST
 }
 
@@ -19,9 +21,26 @@ import {
  * overloads that need this do not agree on the name.
  */
 final class TrailingLambdas {
-  static def isFunction(tp: TypedAST.Type?): Boolean {
+  /** Whether a method is one every object has, which `Comparator` declares again. */
+  static def ofEveryObject(m: TypedAST.Method): Boolean =
+    (m.name() == "equals" && m.arguments().length == 1) || ((m.name() == "hashCode" || m.name() == "toString") && m.arguments().length == 0)
+
+  /** Whether a lambda can be of the type: an interface with one method to implement. A `List` is none. */
+  static def isFunction(tp: TypedAST.Type?): Boolean = takesLambda(tp, -1)
+
+  /** The same for a lambda of `arity` parameters; -1 for any. */
+  static def takesLambda(tp: TypedAST.Type?, arity: Int): Boolean {
     val inner = if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
-    return inner is TypedAST.ClassType && (inner as TypedAST.ClassType).isInterface()
+    if !(inner is TypedAST.ClassType) || !(inner as TypedAST.ClassType).isInterface() { return false }
+    val names = new LinkedHashSet[String]()
+    var fits = arity < 0
+    foreach m: TypedAST.Method in (inner as TypedAST.ClassType).methods() {
+      if Modifier::isAbstract(m.modifier()) && !ofEveryObject(m) {
+        names.add(m.name())
+        if m.arguments().length == arity { fits = true }
+      }
+    }
+    return names.size() == 1 && fits
   }
 
   /** The names written before the lambda. */
@@ -56,10 +75,11 @@ public:
     if !endsIn(args) { return }
     val before = args.size() - 1
     val names = writtenNames(args)
+    val arity = (args.get(before) as AST.ClosureExpression).argsList().size()
     var target: String? = null
     foreach params: TypedAST.MethodArgument[] in overloads {
       // In the written order the lambda is this parameter's, or an element of a vararg.
-      if names.isEmpty() && before < params.length && isFunction(params[before].argType()) { return }
+      if names.isEmpty() && before < params.length && takesLambda(params[before].argType(), arity) { return }
       if names.isEmpty() && params.length > 0 && params[params.length - 1].argType().isArrayType() && before >= params.length - 1 { return }
       val name = skipsTo(params, before, names)
       if name == null { continue }

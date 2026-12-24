@@ -595,9 +595,19 @@ public:
       failsWith("E0087", """
 class P(val x: Int) {
 public:
+  def this(s: String) { }
+}
+class Test { public: static def main(args: String[]): String { return "" + new P("").x } }
+""")
+    }
+
+    test("E0087 a second def this without parameters beside a primary constructor") {
+      failsWith("E0087", """
+class P(val x: Int) {
+public:
+  def this { }
   def this { }
 }
-class Test { public: static def main(args: String[]): String { return "" + new P().x } }
 """)
     }
 

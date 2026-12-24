@@ -84,7 +84,7 @@ public:
    * Combines elements left-to-right: reduce([1,2,3]) { a, b -> a + b }.
    * Returns null for an empty or null list.
    */
-  static def reduce[T](list: List[T]?, f: (T, T) -> T): T {
+  static def reduce[T](list: List[T]?, f: (T, T) -> T): T? {
     if list == null || list.isEmpty() { return null }
     var acc = list.get(0)
     for var i = 1; i < list.size(); i++ { acc = f.call(acc, list.get(i)) }

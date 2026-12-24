@@ -190,12 +190,6 @@ public:
   }
 
   static def ArrayExtensionReceiver(): String = "<array>"
-  static def isArrayPipeline(name: String): Boolean {
-    foreach method in PlatformExtensions::methodsOf(ArrayExtensionReceiver()) {
-      if method.name() == name { return true }
-    }
-    return false
-  }
 
   def boxedClass(tp: TypedAST.BasicType): TypedAST.ClassType = PrimitiveClasses::boxed(table_(), tp)
   def boxedTypeArgument(arg: TypedAST.Type): TypedAST.Type {

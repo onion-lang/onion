@@ -229,6 +229,9 @@ public:
     return frame.behindWall(() -> body.call(fresh))
   }
 
+  /** Runs `body` with these locals of the method not visible, so the fields of those names are. */
+  def withoutNames[A](hidden: java.util.Set[String], body: java.util.function.Supplier[A]): A = frame.withoutNames(hidden, body)
+
   def withoutLoopContext[A](body: java.util.function.Supplier[A]): A {
     val savedDepth = loopDepth
     val savedLabels = labelStack

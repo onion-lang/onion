@@ -33,6 +33,15 @@ public:
       assertEquals(hint.arguments(), ["Int", "doubled"])
     }
 
+    test("names in brackets or braces are taken apart with parentheses") {
+      val list = classify(found = "[", expected = "<ID> or <QUOTED_ID>", context = "[a, b] = xs", sourceLine = "  val [a, b] = xs")
+      assertEquals(list.key(), "error.parsing.hint.bracket_destructure")
+      assertEquals(list.arguments(), ["val", "a, b"])
+      val braces = classify(found = "{", expected = "<ID> or <QUOTED_ID>", context = "{a} = p", sourceLine = "var {a} = p")
+      assertEquals(braces.arguments(), ["var", "a"])
+      assertEquals(classify(found = "[", context = "[a] = xs", sourceLine = "f [a] = xs").key(), null)
+    }
+
     test("prefers foreach-parentheses advice over generic old-for-in advice") {
       val hint = classify(found = "in", expected = "\",\"", sourceLine = "foreach (item in items) {")
       assertEquals(hint.key(), "error.parsing.hint.foreach_parens")
@@ -139,6 +148,14 @@ public:
 
     test("does not misread `private`/`public`/`protected` as a modifier-before-def prefix when def isn't next") {
       assertNotEquals(classify(found = "def", expected = "\":\"", context = "", sourceLine = "private val x: Int").key(), "error.parsing.hint.modifier_before_def")
+    }
+
+    test("recognizes an access modifier before a field, or before static") {
+      val field = classify(found = "val", expected = "\":\"", sourceLine = "  private val x: Int")
+      assertEquals(field.key(), "error.parsing.hint.modifier_before_member")
+      assertEquals(field.arguments(), ["private", "val x"])
+      val method = classify(found = "static", expected = "\":\"", sourceLine = "  public static def main(): void { }")
+      assertEquals(method.arguments(), ["public", "static def main"])
     }
 
     test("recognizes an old arrow in a parenthesized trailing lambda") {

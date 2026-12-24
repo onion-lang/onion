@@ -1133,10 +1133,12 @@ public:
     if !constructorAccessible(node, ctor) { return host.reported() }
     val formals = host.substitutedFormals(typeRef, ctor)
     val finalParams = new TypedAST.Term[args.length]
+    val problemsBefore = host.problemCount()
     for var i: Int = 0; i < args.length; i++ {
       if contains(indices, i) {
         val t: TypedAST.Term? = host.typed(args[i], context, formals[i])
-        if t == null { return null }
+        // The lambda's own error is the one to fix: no word about its parameters' types after it.
+        if t == null { return if host.problemCount() > problemsBefore { host.reported() } else { null } }
         // A slot that mentions a class type variable takes the assignment rule (#3018).
         if !host.lambdaSlotFits(formals[i], t as TypedAST.Term) { return null }
         finalParams[i] = t as TypedAST.Term

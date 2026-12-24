@@ -130,8 +130,8 @@ def step(bodies: ArrayList[Body], dt: Double): void {
 def hr(): void { IO::println("-".repeat(72)) }
 
 def statsRow(label: String, values: List[Double]): void {
-  val mn: Double = values.reduce { a, b -> if (a as Double) < (b as Double) { a } else { b } }
-  val mx: Double = values.reduce { a, b -> if (a as Double) > (b as Double) { a } else { b } }
+  val mn: Double = values.reduce { a, b -> if a < b { a } else { b } } ?: 0.0
+  val mx: Double = values.reduce { a, b -> if a > b { a } else { b } } ?: 0.0
   val sumV: Double = values.fold(0.0) { acc, v -> (acc as Double) + (v as Double) }
   val avg: Double = sumV / values.size
   IO::println("  #{label}  min=#{Format::number(mn, 3)}  max=#{Format::number(mx, 3)}  avg=#{Format::number(avg, 3)}")

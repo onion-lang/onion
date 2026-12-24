@@ -124,6 +124,7 @@ public:
   }
   def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =
     typing.checkInferredTypeArgumentBounds(node.typeRef(), applied as TypedAST.AppliedClassType)
+  def problemCount(): Int = typing.accountedCount()
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: TypedAST.Type[], context: LocalContext): void =

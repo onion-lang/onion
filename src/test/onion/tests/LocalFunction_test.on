@@ -185,6 +185,16 @@ foreach i in 1..2 {
       assertEquals(errorCodes("def f(): Int {\n  def a(): Int = 1\n  def a(): Int = 2\n  return a()\n}", "Test.on", 10).size, 1)
     }
 
+    test("a val of a written function type holds a lambda that calls itself") {
+      val fact = "val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }\n"
+      assertSuccess("120", runScript("class T {\npublic:\n  static def main(args: String[]): String {\n" + fact + "return \"\" + fact(5)\n}\n}", "None"))
+      assert(captureScript(fact + "println(fact(4))\n[3].forEach { x ->\nval gcd: (Int, Int) -> Int = (a, b) -> if b == 0 { a } else { gcd(b, a % b) }\nprintln(gcd(x * 4, 8)) }", "None", []).output().trim().lines().toList() == ["24", "4"])
+      // A function of that name is still the one meant, and a value is no function.
+      assert(captureScript("def f(n: Int): Int = 100\nval g: () -> Int = () -> {\nval f: (Int) -> Int = n -> f(n) + 1\nf.call(1) }\nprintln(g())", "None", []).output().trim() == "101")
+      assertEquals(errorCodes("val x: Int = x + 1", "Test.on", 10), ["E0002"])
+      assertEquals(errorCodes("val f: (Int) -> Int = n -> f(\"a\")", "Test.on", 10).size, 1)
+    }
+
     test("leaves a top-level def a function of the script") {
       val result = runScript("""def twice(x: Int): Int = x * 2
 def main(args: String[]): Int = twice(4)

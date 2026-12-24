@@ -43,6 +43,8 @@ println(none.average() + " " + none.averageBy { x -> x } + " " + none.isEmpty() 
     test("first, last and reduce say in their type that there may be nothing") {
       assert(codes("println((1..3).first() + 1)") == ["E0070"])
       assert(codes("println((1..3).reduce { a, b -> a + b } + 1)") == ["E0070"])
+      assert(codes("println([1, 2].reduce { a, b -> a + b } + 1)") == ["E0070"])
+      assert(output("val e: List[Int] = []\nprintln(e.reduce { a, b -> a + b } ?: -1)\nval n: Int = [1, 2].reduce(3) { a, b -> a + b }\nprintln(n)") == "-1\n6")
     }
 
     test("a class's own method of the same name wins, and so does a List's") {

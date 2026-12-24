@@ -7,6 +7,868 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.171.0] - 2026-12-24
+
+### Breaking
+
+- **`Db`'s `queryOne` and `queryValue` return nullable types.**
+  - Before: `Map[String, Object]` and `Object`; `db.queryOne(...).size()` compiled and failed at run time when no row matched.
+  - Now: `Map[String, Object]?` and `Object?`, so that call is E0070. Write `row?.size() ?: 0`, or `!!` where a row must exist.
+- **`sumBy` returns the selector's type, as `sum` does.**
+  - Before: `[1, 2].sumBy { x -> x }` was `3.0`, and a `Long` total above 2^53 was rounded.
+  - Now: `3`, an `Int`, and a `Long` total is exact. `xs.sumBy { … } / n` divides as integers: write `xs.averageBy { … }` for a mean, or `(xs.sumBy { … } as Double) / n` (`docs/migration/pre-1.0.md`).
+- **A collection method returns a new collection you can change.**
+  - Before: `xs.take(2).add(9)` or `s.union(t).add(9)` threw `UnsupportedOperationException`; `m.filterValues { ... }` did not.
+  - Now: every one works, and the receiver never changes.
+- **`Colls::` is gone. Call the method on the value.**
+  - Before: `Colls::map(xs, f)`, `Colls::listOf(1, 2)`. Now: E0003; write `xs.map(f)`, `[1, 2]`.
+  - The table of replacements is in `docs/migration/pre-1.0.md`.
+- **In a field initializer, a plain primary parameter wins over a field of the same name.**
+  - Before: `class C(n: Int) extends P(n) { val m: Int = n }` read `n` from a field that `P` declares.
+  - Now: it reads the constructor's parameter, as in Scala and Kotlin. Write `this.n` for the field.
+- **A field left without a value is an error, E0130.**
+  - Before: `class A { val name: String }` compiled, and `name` was null.
+  - Now: give it a value at the declaration or in every constructor, or declare it `String?`. `var n: Int` still starts at 0.
+- **`Server` answers 413 to a request body over 10 MiB.**
+  - Before: a body of any size was read into memory.
+  - Fix: `server.maxBodySize(bytes)` sets another limit.
+- **In a path given to `server.handle`, a segment that starts with `:` is a parameter.**
+  - Before: `:id` matched only the text `:id`.
+- **`Server.Request.headers()` and `params()` return `Map[String, String]`.** They returned a raw `Map`, which could be assigned to a `Map[String, Object]`; that is now E0000.
+- **`Result.Ok`, `Option.Some`, `Outcome.Ok` and the other library records no longer extend `java.lang.Record`.** This affects Java callers only: read the value with its accessor (`ok.value()`) in place of a Java record pattern.
+- **A top-level `internal def` can be called in its module only.** Before, every module could call it. Remove `internal` if others may. See [the migration guide](docs/migration/pre-1.0.md).
+- **Pattern matching is written `value match { case ... => ... }`, as in Scala; `select` is removed.**
+  - Before: `select x { case 1, 2: a() case s is String when s.length() > 3: b(s) else: c() }`
+  - Now: `x match { case 1 | 2 => a() case s: String if s.length() > 3 => b(s) case _ => c() }`
+  - `onion migrate` rewrites old code. An old `select` is a syntax error that shows the new form.
+- **A small-letter name in a `case` binds the value.** Write `` case `limit` => `` to compare with a variable. `onion migrate` adds the quotes.
+- **`[new Circle(1), new Square(2)]` is a `List[Shape]` when both are a `Shape`.**
+  - Before: a `List[Object]`, so `match` and method calls on the elements needed an annotation.
+  - Now: the class or interface they share, in map literals too. Write `val xs: List[Object] = ...` to keep the old type.
+- **`[["a", 1], ["b", null]]` is a `List[List[Object?]]`, so `xs[1].size` compiles.**
+  - Before: `List[Object]`, and E0004.
+  - Such a list in a variable no longer goes to a `List[Object]`: declare it as one.
+- **A `match` whose record patterns look into a component must cover the other values too.**
+  - Before: `w match { case W(s: String) => 5 }` compiled, and gave 0 or null for any other `W`.
+  - Now: E0129, or E0042 on a sealed type. The message names what is left out, such as `Add(Num(_), Add)`.
+  - Cases that cover a record together need no `case _`: `F(true, _)`, `F(false, true)`, `F(false, false)`.
+- **A library call that can return null has a nullable type.**
+  - Before: `req.header("X").trim()` compiled, and threw when the header was absent.
+  - Now: it is E0070. Write `req.header("X") ?: ""`, `?.trim()`, a null check, or `!!` where the value must exist.
+  - This covers `header` of a server request and a response, `Json`'s getters, `Config::get`, `Args`' `option(name)`, `Net`'s `readLine`, a channel's `receive`, `orNull()` and others: see the [null safety guide](docs/guide/null-safety.md#library-calls-that-can-return-null).
+- **A List's `find`, `first`, `last`, `maxBy` and `minBy` give a `T?`.**
+  - Before: `xs.find { ... }.length()` compiled and failed at run time when nothing matched.
+  - Now: E0070. Write `?.`, `?:` or `xs[0]` ([how to update](docs/migration/pre-1.0.md)).
+- **A class of your own library comes before the standard library's class of the same name.** With
+  `import { geo.* }`, `Server` is `geo.Server`.
+  - Before: it was silently `onion.Server`. A project's tests had the same problem with classes of `src/`.
+  - To use the standard one, write `import { onion.Server }`.
+  - Java packages are unchanged: after `import { java.nio.file.* }`, `Files` is still `onion.Files`.
+- **A field or a `def this` in the body of an enum with `case` cases is E0121.**
+  - Before: it was dropped without an error.
+  - Fix: make a constant a `static def`, and put per-case data in the case.
+- **A `json`, `yaml` or `config` shape uses a component's default when its key is absent.**
+  - Before: `record S(host: String, port: Int = 8080)` refused `{"host": "a"}`, and an absent `String? = "x"` was `null`.
+  - Now: `port` is 8080 and the string is `"x"`. The JSON Schema leaves both out of `required`.
+- **The `Int` that a typed `main` returns is the exit code.**
+  - Before: `def main(path: String): Int { return 1 }` exited with 0, so a CI job did not see the failure.
+  - Now: 1, as `def main(args: String[]): Int` always did. This holds for `onion`, `onion run`, `onion test` and a packaged jar.
+- **`xs.zip(ys)` gives a `List[Pair[A, B]]`, so both halves keep their types.**
+  - Before: a `List[List[Object]]`, and `(pair[1] as Int) + 1` for every use.
+  - Now: `foreach (name, age) in names.zip(ages) { println(age + 1) }`, or `pair.first()` and `pair.second()` ([how to update](docs/migration/pre-1.0.md)).
+
+### Added
+
+- **A `match` case after `case name =>` or `case _ =>` now warns W0003 (unreachable code).**
+  - Before: `case limit => ...; case 3 => ...` compiled silently, and `case 3` never ran.
+  - Now: each later case gets W0003. To compare with a local, write `` case `limit` => ``.
+- **`Hash::sha256Bytes(Files::readBytes(p))` hashes a file's bytes; the digest matches `sha256sum`.**
+  - Before: `Hash` only hashed a string's UTF-8 bytes, and the JDK workaround printed a wrong digest.
+  - Now: `md5Bytes`, `sha1Bytes`, `sha256Bytes` and `sha512Bytes` take a `Byte[]`.
+- **A `Concurrent` channel carries one element type.**
+  - Before: `receive()` returned `Object`, so every value needed `as String`, and `ch.send(42)` on a string channel failed later, on the consumer's thread.
+  - Now: `val ch: Concurrent.Channel[String] = Concurrent::channel(4)` (or `Concurrent::channel[String](4)`) gives a `String?` from `receive()` and rejects `ch.send(42)` at compile time. An unannotated `channel(n)` still takes any value.
+- **`tests/*_test.on` can call a top-level function from `src/`.**
+  - Before: `twice(21)` was E0005 in a test, unless `twice` was a static method of a class.
+  - Now: it resolves. A function in the test file wins; two that fit in `src/` are still E0005.
+- **A plugin teaches Claude Code, Codex and Antigravity to write Onion.**
+  - It brings the language on one page as a skill, and the tools of `onion mcp`.
+  - In Claude Code and Codex, `onion check` runs after each edit and hands the errors to the agent.
+  - Setup: [Onion with an AI Agent](docs/tools/ai-agents.md).
+- **`onion check --hook` checks the files that an agent just edited.** It reads the agent's event as JSON on standard input.
+- **`+ - * / %` and unary `-` work on `BigDecimal` and `BigInteger`.**
+  - `total += price * 3`; the right side may also be an `Int` or a `Long`.
+  - `/` on a `BigDecimal` keeps 34 significant digits instead of throwing on `10 / 3`.
+- **Unary `-a` calls `a.negate()` on any object that has it.**
+- **`-Donion.bootstrap.classpathFirst=true`: a class on `-classpath` wins over the compiler's own.**
+  - For building the compiler with a released compiler; `onion.*` and `scala.*` included.
+  - Off by default: nothing changes for a program.
+- **`Type::class` gives a type's `java.lang.Class` object.**
+  - `String::class` is a `Class[String]`, like Java's `String.class`; `Map.Entry::class` and `java.util.List::class` work too.
+  - `Int::class` is `java.lang.Integer`; use `JInteger::TYPE` for `int.class`.
+- **`Concurrent::every(60000L) { ... }` repeats work until it is closed.**
+  - A run that throws is logged, and the next one still takes place. Java's `scheduleAtFixedRate` stops silently.
+  - `close()` waits for the run in progress. `awaitClose(5000L)` waits no longer than that.
+- **`Config::env(Settings::doc())` reads the environment into a record.**
+  - The component `databaseUrl: String` reads `DATABASE_URL`. A `T?`, or a component with a default, may be left out.
+  - The program stops at the start with every missing or wrong variable named, not only the first.
+- **`new Lru(2, (k: String) -> k.length())` needs no type arguments.**
+  - Before: E0066, so it had to be `new Lru[String, Int](...)`.
+  - Now: a lambda that declares its parameter types gives them, as in a generic call.
+- **`Crypt::encrypt(key, text)` and `Crypt::decrypt` keep a text secret** with AES-256-GCM; a changed text decrypts to `null`.
+- **`Hash::hmacSha256(key, text)` signs a message**, and `Hash::same(a, b)` compares signatures safely.
+- **`Rand::token()` makes a secret for a reset link or an API key.**
+- **`Codec` encodes bytes too**, such as `Codec::base64EncodeBytes(bytes)`, and URL-safe Base64 (`Codec::base64UrlEncode`).
+- **A project can change its database's schema with migrations, as in Rails.**
+  - `onion generate migration CreateUsers name:string` writes a class with `createTable("users") { t -> ... }` into `db/migrate`.
+  - `onion db:migrate` runs what the database has not had, and `onion db:rollback` takes it back. `db.migrate()` does the first from the program.
+- **`Db::connect` takes the address a hosting service gives**, such as `postgres://user:password@host/app`.
+- **A new database starts from `db/schema.on` and `db/seeds.on`, as with Rails' `schema.rb` and `seeds.rb`.**
+  - `onion db:migrate` writes `db/schema.on` from the tables. `onion generate seeds` creates `db/seeds.on`.
+  - `onion db:setup` makes the tables in an empty database and runs the seeds. A test calls `db.loadSchema()` and `db.seed()`.
+- **`db.queryAs(User::class, "SELECT ...")` reads rows as records.**
+  - `createdAt` reads the column `created_at`. `queryOneAs` returns one record or null.
+  - A missing column, an unexpected NULL or a value that does not fit is an error naming the component.
+- **`db.insert(sql, ...)` returns the generated key.**
+- **`Db::pool(url, user, password, size)` shares connections between threads.**
+  - A `Conn` and a `Pool` both conform to `Db.Session`.
+- **A `;` after a block is accepted: `if c { ... }; println(1)`.**
+  - Before: a syntax error with a hint to drop the `;`.
+- **Editors can debug Onion programs: `onion-lsp --debug-adapter`.**
+  - Breakpoints (with conditions and messages), stepping, variables, expressions and stops at exceptions, for scripts, `onion run` and `onion test`.
+  - It speaks the Debug Adapter Protocol, so Neovim, Emacs and others can use it.
+- **`user.toJson()` works on a record with `derive!(Json)`.**
+  - `toYaml()` and `toMap()` too, and `user?.toJson()` when the user may be null.
+  - Before: E0005; only `User::toJson(user)` compiled, and it still does.
+- **An enum with `case`s can have a JSON shape: `enum Event { shape doc = json; case Renamed(title: String); case Closed }`.**
+  - The key `type` holds the name of the case: `{"type":"Renamed","title":"Plan"}`.
+  - It works wherever a record's JSON shape does. `api.typescript()` writes a union, and `jsonSchema()` an `anyOf`.
+- **A record without components can have a JSON shape, which reads and writes `{}`.** Before: E0005 at the call.
+- **A field can leave out its type when the value names it: `val lock = new ReentrantLock()`.**
+  - Before: a syntax error; only a local variable could.
+  - Now: `new T(...)`, a literal or `(e as T)` gives the type. Any other value still needs it, and the error says so.
+- **`Files::eachLine(path) { line -> ... }` reads a file of any size, one line at a time.**
+  - `file"big.log".eachLine { line -> ... }` does the same.
+- **`Files::lastModified(path)` tells when a file was last changed.** It is in epoch milliseconds,
+  as `DateTime::format` takes, and 0 when the file does not exist.
+  - In a `tool` it needs only `read`. `java.io.File`'s own method needs `unknown`.
+- **`foreach (x, y) in points` takes apart records, entries, lists and arrays.**
+  - Before: E0103 for anything but a `Map`. Any number of names works: `foreach (x, y, z) in ps`.
+- **`memo.getOrPut(key) { compute() }` stores what it computes, and the block may use the map itself.**
+- **`Char` has `isDigit()`, `isLetter()`, `toUpperCase()`, `digit()` and more.**
+- **`xs.zip(ys) { x, y -> x * y }` combines two lists.**
+- **A function's name can be passed where a function is expected.** `xs.map(twice)`, `val f: Int -> Int = twice` and `xs.forEach(println)` work. Before, they were E0002, and you wrote `xs.map { x -> twice(x) }`. See [the guide](docs/guide/lambda-expressions.md#passing-a-function-or-method).
+- **A project can use a library from a git repository: `greeter = { git = "https://github.com/someone/greeter", tag = "v1.0.0" }`.**
+  - `onion add --git <url>` writes the entry, with the newest version tag.
+  - `onion.lock` records the commit, so a tag that is moved later changes nothing.
+- **`Http::isUrl(text)` tells whether `Http::request` takes a text as a URL.**
+  - Use it for a URL from a user or a file. `Http::request` still throws `IllegalArgumentException` for a wrong one.
+- **`server.get("/todos/:id") { req -> ... req.param("id") }` routes by method and path.**
+  - Also `post`, `put`, `delete`, `patch` and `route(method, ...)`. `/todos/new` wins over `/todos/:id`.
+  - A known path with another method answers 405 with `Allow`.
+- **`server.files("/assets", "public")` serves a directory.**
+  - Nothing outside it is served, nor any hidden file.
+- **`Server` handles bodies that are not text.** `req.bytes()`, `Server::bytes(content, type)` and `Server::file(path)`.
+- **`Server` reads and sets cookies.** `req.cookie("sid")`, `response.withCookie("sid", token)` and `Server::cookie(...)` for the attributes.
+- **`http"...".download("data.zip")` streams to disk, and `http"...".bytes()` reads bytes.**
+  - Both throw on a status other than 2xx, so an error page is never saved as the file.
+  - `Http.Response.bytes()` and `Http.Request.bodyBytes(...)` do the same for the request builder.
+- **An interface or trait can have `static def` methods.**
+  - `interface Shape { static def unit(): Shape = new Square(1) }`, called as `Shape::unit()`.
+- **`annotation` declares an annotation type for Java and reflection.**
+  - `annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention RUNTIME`
+  - A component or default the class file cannot hold is E0120.
+- **A module uses the package-private Java members of its package.**
+  - `module jp` calls `Hidden::twice(1)` on a Java `jp.Hidden` with no access modifier.
+  - Naming a non-public Java class from another package is E0015.
+- **A range, a `Set`, `m.values()` and your own `Iterable` have `groupBy`, `sortedBy`, `maxBy` and the like.**
+  - Before: E0005; only a `List` had them, so a call needed `.toList()` first.
+  - Now also: `sortedByDescending`, `minBy`, `sumBy`, `countBy`, `count`, `find`, `partition`, `flatMap`, `mapNotNull`, `associateBy`, `associateWith` and `join`. There, `maxBy` and `minBy` return `T?`.
+- **`xs.sortedWith { a, b -> b - a }` sorts a copy with a comparator**, on a `List` or any other `Iterable`.
+- **A range, a `Set`, a `Deque` and your own `Iterable` have what a `List` has.**
+  - Before: `(1..5).reduce { a, b -> a * b }` and `tags.sorted()` were E0005, so a call needed `.toList()` first.
+  - Now also: `fold`, `first`, `last`, `take`, `drop`, `takeWhile`, `dropWhile`, `chunked`, `windowed`, `zip`, `withIndex`, `mapIndexed`, `distinct`, `reverse`, `toSet`, `sorted`, `min`, `max`, `average` and more.
+  - `first`, `last` and `reduce` return `T?` there. `take` and `takeWhile` stop early, so an endless `Iterable` works.
+- **A record can check its components.** One `def this { ... }` without parameters runs on every construction, `copy` included:
+
+  ```onion
+  record Interval(lo: Int, hi: Int) {
+  public:
+    def this { if lo > hi { throw new IllegalArgumentException("lo > hi") } }
+  }
+  ```
+
+- **A record from a compiled Onion library destructures in `select`.** Write its dotted name: `case Interval.Closed(lo, hi): ...`.
+- **A trailing lambda takes a pair, a record or a list apart: `pairs.map { (a, b) -> a + b }`.**
+  - It mixes with other parameters: `xs.fold(0) { acc, (a, b) -> acc + a * b }`.
+  - Before: a syntax error, or `p -> p.first() + p.second()`.
+- **`_` may ignore several values: `val (_, _, c) = t`.** Before: E0007, `_` defined twice.
+- **Extension methods work across compiled code.** `import { geo.text.* }` brings in the extensions of
+  the library's module, with their defaults and named arguments.
+  - Before: E0005. A library could not offer an extension method.
+  - A project's tests see the extensions of its `src/`.
+- **`import { geo.* }` brings in the top-level functions and values of a compiled library.** Before, `area(3)` was E0005 and a value E0002, unless you imported `geo.geoMain::*`. See [the guide](docs/guide/variables-and-types.md#top-level-values-in-several-files).
+- **A `type` alias works across compiled code.** With `type Id = Long` in library `geo`, a program that
+  imports `geo.*` can write `Id`. Before: E0003.
+- **An alias can be imported by name: `import { geo.Names; geo.Table as T }`.** Before: E0003, even from
+  a source file.
+- **`match` takes the bare constants of any enum**, as `case DAYS =>` for a `TimeUnit`.
+  - Before: E0002 when the enum came from a class file.
+  - A `match` on an Onion library's enum that leaves out a constant is E0042, as in one compilation.
+- **`circles + squares` is a `List[Shape]` when both are a `Shape`.**
+  - Before: E0001 unless each list was annotated `List[Shape]`.
+  - Now: the sum is a list of the class or interface that both share. `circles + shapes` works too.
+  - Two lists that share only a Java type, such as `["a"] + [1]`, are still E0001.
+- **`shapes + circles` compiles when `Circle` is a `Shape`.** A `List[Shape]` takes a list of a
+  subtype with `+` and `+=`.
+  - Before: E0001.
+  - Now: the sum is a new `List[Shape]`; neither operand changes.
+- **A `def` inside a method declares a local function.**
+  - `def fact(k: Int): Int { ... }` in a block sees the locals around it and may call itself.
+  - It is a function value: pass it on as `(Int) -> Int`. No default values or varargs.
+- **`Log` writes lines with a time and a level to standard error.**
+  - `Log::info("listening", ["port": 8080])`, `Log::error("could not save", e)`
+  - `ONION_LOG=debug` sets the level, and `ONION_LOG_FORMAT=json` writes one JSON object per line.
+- **The editor shows inferred types and parameter names in the code (inlay hints).**
+  - `val ys = xs.map { … }` shows `val ys: List[Int]`; `connect("db", true)` shows what `true` is for.
+  - Lambda parameters, loop variables and destructured names show their types too.
+- **The editor completes members: `s.` lists what a `String` has.**
+  - Before: `.` and `::` offered keywords and names from the open documents.
+  - Now: they offer the methods, fields, extension methods and enum constants of the type before them, with parameters and types.
+- **The editor checks the whole project, unsaved changes included.**
+  - Before: each file was checked alone against the last build, so a change in another file showed up only after `onion build`.
+  - Now: every file under `src/` is checked together, and errors appear in the files that use what you changed, open or not.
+- **The editor offers corrections for an error (quick fixes).**
+  - It adds a missing import, corrects a misspelled name, and writes `?.` or `!!` where a value may be null.
+  - It adds missing `match` cases, a missing `return`, and the methods a class has to implement.
+- **The editor finds every reference to a name in the project, tests included.**
+  - An interface's method and its implementations count as one. Another class's method of the same name does not.
+  - The uses of the name at the cursor are highlighted in the file.
+- **`xs.mapNotNull { x -> f(x) }` maps a list and drops the nulls.** The result's elements are not nullable.
+- **`+` and `-` work on sets, and `+` on maps.** `a + b` is `a.union(b)` or `a.merge(b)`, and `a - b` is
+  `a.difference(b)`. Before, both were E0001.
+- **`select` and `when` are ordinary names again.** `match` is a keyword only between a value and `{`.
+- **`xs.maxBy` and `xs.minBy` take any ordered key.**
+  - Before: only a number; `bills.maxBy { b -> b.due() }` with a date was E0005.
+  - Now: dates, amounts and strings work, and large `Long`s are compared exactly.
+- **`xs.sortedDescending()` and `xs.associateWith { x -> ... }`.** The second makes a `Map` from each element to a value.
+- **A method can be passed where a function is expected.**
+  - Before: `xs.map(Json::parse)` was E0004, and a lambda was needed.
+  - Now: `xs.map(Json::parse)`, `xs.map(String::trim)` and `val f: (Int, Int) -> Int = Math::max` compile.
+- **A parameter list may break across lines, in a class body too.**
+  - Before: `def f(` followed by a line break was a syntax error for a method.
+  - Now: break after `(`, after a `,` and before `)`, as in a call.
+- **An interface body may declare types.**
+  - `sealed interface Res { record Ok(v: Int) conforms Res }` declares `Res.Ok`.
+  - Before: a syntax error. Such a type is public.
+- **A trait body may declare types, as an interface body does.**
+  - `trait Shape { record Circle(r: Int) conforms Shape }` declares `Shape.Circle`.
+  - Before: a syntax error.
+- **A class, record or enum body may declare types.**
+  - `class Parser { public: record Result(n: Int) }` declares `Parser.Result` (`Result` inside `Parser`).
+  - `class`, `record`, `interface` and `enum` are allowed. A nested type holds no outer instance, as a Java `static` nested class.
+  - A type in a `private:` section can be named only inside its outermost type (E0015).
+- **`Int`, `Long` and `Double` have `abs`, `min`, `max`, `clamp` and `pow`.**
+  - `2.pow(10)` is an `Int`, and throws when the result does not fit.
+  - Whole numbers also have `toRadix(16)`; a `Double` has `round(2)`, `round()`, `floor`, `ceil` and `sqrt`.
+- **`new L { ... }` implements an interface, or extends a class, on the spot.**
+  - Before: a syntax error; an interface with two methods needed a named class.
+  - Now: `new Iterator[Int] { def hasNext(): Boolean = ...; def next(): Int = ... }`. The body may hold fields, and uses the locals and private members around it.
+- **One command installs Onion on Windows too:** `irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex`
+- **The installers need no Java.** Without a JDK 17 or later, they download one that only Onion uses.
+- **`install.sh --uninstall` and `install.ps1 -Uninstall` remove Onion.**
+- **`onion add com.google.code.gson:gson` adds a dependency to `onion.toml`.**
+  - Without a version it takes the newest release. A library that cannot be resolved changes nothing.
+  - `onion add --path ../greeter` adds another Onion project.
+- **`onion check` finds the errors of a project, tests included, without running anything.**
+  - It also takes scripts and directories: `onion check scripts/`.
+  - `--format github` marks the lines of a pull request, `--format json` is for programs, and `--deny-warnings` fails on a warning.
+- **`onion explain E0066` says what an error or warning code means.** It needs no network.
+- **`onion debug` shows the variables of a running program in one report, without stepping.**
+  - An uncaught exception comes with the variables of every call; `--at 7` and `--at "total if n > 3"` report at a place.
+  - `--trace total` follows a function line by line, with what each line changed.
+  - A program that hangs is stopped and shown as it stands, with the owner of a contended lock.
+- **`onion mcp` has a `debug` tool,** so an AI agent can look inside a program instead of adding `println`.
+- **`onion help` lists the commands, and `onion help test` or `onion test --help` explains one.**
+  - Before: `onion --help` showed the options of a script and no command at all.
+- **A mistyped command gets a suggestion:** `onion buidl` answers "Did you mean `onion build`?".
+  - Before: "read error: cannot read file buidl".
+  - A wrong option is named, and a wrong use of a command shows how that one is written, not all 30.
+- **`onion init` makes the current directory a project.**
+  - It writes `onion.toml`, and a first source and test where there are none.
+  - Existing files are never changed; `.on` files outside `src/` are listed.
+- **`onion mcp` lets an AI agent check and run Onion code, and look up methods and documentation.**
+  - Claude Code: `claude mcp add onion -- onion mcp`. Codex: `codex mcp add onion -- onion mcp`.
+  - `--read-only` leaves out the tools that run code.
+  - The new page [Onion with an AI Agent](docs/tools/ai-agents.md) has the setup and the language on one page.
+- **`onion package` writes a project as one jar that runs with `java -jar`.**
+  - It holds the project, its dependencies and Onion's runtime library, so the machine that
+    runs it needs only Java 17.
+  - The file is `target/<name>-<version>.jar`; `-o <file.jar>` changes that.
+- **`onion publish` puts a library on Maven Central.**
+  - A `[publish]` table in `onion.toml` holds what Central asks for: group, description, license, repository and developer.
+  - It uploads and checks, and you press Publish on the page; `--release` does that too. `--dry-run` needs no account.
+- **Top-level functions of an Onion library from Maven can be called by name**, when `onion publish` made the library.
+- **`onion search <word>` finds Onion libraries**, and prints the `onion add` command for each.
+  - The list is `libraries.toml` in Onion's repository. Add your library with a pull request.
+- **`onion test "adds two"` runs only the tests whose name contains that text.**
+  - The name is what `onion test` prints, so a file or a suite can be given too.
+  - When nothing matches, the command fails.
+- **`onion outdated`, `onion update` and `onion remove` look after a project's dependencies.**
+  - `onion update` takes versions that should be compatible. `--major` takes the newest.
+- **`onion package --native` writes a program that needs no Java and starts in milliseconds.**
+  - It needs `native-image` from GraalVM for JDK 21 or later.
+  - `onion package` still writes a jar.
+- **A project can use another one by path: `greeter = { path = "../greeter" }` in `[dependencies]`.**
+  - Its classes and top-level functions can be used directly, and its own dependencies come along.
+  - `build`, `run`, `test` and `package` build it first, and rebuild when it changes.
+- **`Proc::command(...)` gives a command standard input, environment variables and a time limit.**
+  - `Proc::command("sort").input(text).env("LC_ALL", "C").timeoutSeconds(5).run()`
+- **`Regex::replace` takes a function that computes each replacement.**
+  - `Regex::replace(s, re"\d+") { g -> "<" + g[0] + ">" }`
+- **The VS Code extension is published to the Visual Studio Marketplace and Open VSX with each release.** Search for "Onion" in VS Code, VSCodium or Cursor. Before, it came only with Onion.
+- **`new Int[n][]` allocates an array of rows without sizing the rows.**
+  - Before: a syntax error; only `new Int[2][3]` worked.
+  - Now: each row is `null` until assigned, so rows can differ in length (`rows[0] = new Int[5]`).
+- **`s[1..3]` and `xs[1..<3]` take a part of a `String` or a `List`.**
+- **`val (key, value) = line.split("=", 2)` takes an array apart.**
+  - Before: E0047; only records, map entries and lists worked.
+- **A range is a pattern: `case 90..100 =>` and `case 80..<90 =>`.**
+  - Before: E0000 on a number, so every value had to be listed: `case 90 | 91 | 92 | ...`.
+  - It works on numbers, `Char`, and anything `<=` compares, such as a `String` or a `LocalDate`, also inside a record pattern: `case Point(0..9, y)`.
+- **A record or enum body may start with members, before any `public:`.** They are private, as in a class. Before, this was a syntax error.
+- **`new Retry(3).run { download(url) }` tries again what fails now and then**, with growing waits; `onlyIf` picks the exceptions, `runUntil` looks at the result.
+- **`new Cache[Long, User](1000, 60000L)` keeps slow results** with a limit on size and age. `cache.get(id) { load(id) }` loads a key once, however many threads ask.
+- **`Scalars::isStrictDecimal(text)` and `Scalars::integral(n, min, max)` are public.** They are the checks `Scalars::read` and `coerce` use.
+- **`server.accessLog()` logs every request**, with its status, time, size and client. `ONION_LOG_FORMAT=json` makes it JSON.
+- **`req.id()` names a request in the log.** An exception from a handler is logged with the same `id` and its stack trace.
+- **`server.metrics()` returns counts and timings by route, in Prometheus's format.**
+- **`Server::letsEncrypt(email, names, directory)` gets the server's certificate and renews it**, with `server.redirectHttp(80)` for the proof. `Server::acme` does the same with another authority.
+- **One HTTPS port can serve several names:** `Server::certificate(...) + Server::certificate(...)`.
+- **`server.limitRequests(600, 60L)` lets one client make 600 requests a minute.** Past that it gets a 429 with `Retry-After`.
+- **`server.maxConnectionsPerClient(n)` sets how many connections one client may hold.** The default is 2500 of the 10,000.
+- **`Server` answers a browser that has a file already with a 304.** Files carry `ETag`, `Last-Modified` and `Cache-Control: no-cache`.
+- **Parts of a file can be asked for (`Range`, 206).** A video can be wound forward, and a broken download goes on.
+- **Text, JSON and scripts are sent as gzip to clients that take it.** `server.compress(false)` turns it off.
+- **`req.form()` reads HTML forms and file uploads.** `form.file("photo")!!.saveTo(path)` keeps a file.
+- **A long request body no longer has to fit in memory.** Over 1 MiB it waits in a temporary file, and `req.open()` reads it as a stream.
+- **`server.maxBodySize("/videos", bytes)` sets the limit of one path.**
+- **`Server::stream("text/csv") { out -> ... }` writes an answer bit by bit.**
+- **A server in `await()` answers the requests in flight before SIGTERM or Ctrl-C ends it.** Before: they were cut off.
+- **`server.graceSeconds(n)` sets how long `stop()` waits for them.** The default is now 5 seconds; it was 1.
+- **`server.maxConcurrent(n)` sets how many handlers run at once.** The default is now 64; it was 8.
+- **`Server::startHttps` speaks HTTP/2.** Browsers choose it by themselves, and handlers stay as they are. `server.http2(false)` turns it off.
+- **`Server::startHttps(443, Server::certificate("fullchain.pem", "privkey.pem"))` serves HTTPS.** A renewed certificate is used without a restart.
+- **`server.redirectHttp(80)` sends plain HTTP to HTTPS**, and `server.strictTransport(seconds)` tells browsers to use nothing else.
+- **`req.isSecure()` tells whether the client used HTTPS.** `Sessions` then marks its cookie `Secure`.
+- **`server.onStop { db.close() }` runs after the last request is answered.**
+  - It also runs after SIGTERM and Ctrl-C while the program is in `server.await()`.
+  - Before, a shutdown hook of one's own ran at the same time as the last requests, and could close the database under them.
+- **A GitHub Actions step installs Onion: `uses: onion-lang/onion/setup-onion@v0.171.0`.**
+  - It installs a JDK, checks the release against its checksums and keeps downloaded libraries.
+  - The new page [Continuous Integration](https://onion-lang.org/tools/github-actions/) has a workflow to copy.
+- **`s[0]` and `foreach c in s` work on a String.** Both were errors; now they give the characters.
+- **`println()` prints an empty line.** It was E0005.
+- **`Proc::run`, `capture` and `exec` take the command as a List.** Before, it had to be turned into an array.
+- **`Files::createTempDir` and `Files::deleteDir`** make a temporary directory and remove one with its contents.
+- **A `case` list may continue on the next line after a comma.**
+- **Macros: `syntax(name)` defines new syntax that is type checked before it expands.**
+  - `syntax(seconds) n:Expr[Int] "s" : Duration = Duration::ofSeconds(n as Long)` makes `1s` an expression.
+  - `retry!(3 times) { ... }` takes a block; `return`, `break` and `continue` in it act on your code.
+  - A wrong use is an error where you wrote it (E0123-E0127), never in the expanded code.
+  - Define a syntax in one file and bring it in with `import syntax { timing.* }`, also from a jar.
+  - A template can choose by what was written: `n match { case k: Literal[Int] if k.value < 0 => error("...") case _ => ... }`.
+  - The language server hovers, completes and finds definitions of imported syntax.
+- **`Text::table(["Item", "Qty"], rows)` prints a table with a header.** Cells may be of any type, and numbers line up on the right.
+- **`date.format("yyyy-MM-dd")` works on a `java.time` value.** Before: E0005, and a `DateTimeFormatter` was needed.
+- **A list of pairs becomes a map: `names.zip(ages).toMap()`.** So does a list of a map's entries.
+- **A text has `take`, `drop`, `takeLast`, `dropLast`, `takeWhile`, `dropWhile` and `toList`.** `"2026-12-24".take(4)` is `"2026"`; a number past the end is no error.
+- **A list has `takeLast`, `dropLast` and `scan`.** `[1, 2, 3].scan(0) { acc, x -> acc + x }` is `[0, 1, 3, 6]`.
+- **`onion test --coverage` shows which lines the tests ran.**
+  - `target/coverage/index.html` is for people, `target/coverage/cobertura.xml` for CI.
+- **`[test-dependencies]` in `onion.toml` lists libraries that only the tests use.**
+  - `onion test`, `onion check` and the editor use them for `tests/`; `run`, `package` and `publish` leave them out.
+  - `onion add --test group:artifact` adds one, and `onion.lock` pins it.
+- **`Toml::parse`, `Toml::stringify` and `file"onion.toml".toml()` read and write TOML 1.0.**
+- **`shape doc = toml` reads a TOML document into records**, with nested tables, lists and defaults; a defect names its line.
+- **A `tool` takes an enum as a parameter.** `tool list(dir: String, order: Order = Order::SIZE)`
+  reads `--order name`.
+  - Before: E0081.
+  - Now: a wrong value lists the constants, and so do `--help` and `--contract` (`"choices"`).
+- **An enum parameter of a tool or of `main` may be declared in another file of the module.**
+  Before, `main` found only an enum of its own file (E0094).
+- **A top-level `val` or `var` is read by name from the other files of a project, and from its tests.** Before, only functions were; a value was E0002. See [the guide](docs/guide/variables-and-types.md#top-level-values-in-several-files).
+- **`retry(3) { ... }` works when parameters before the lambda have defaults.** With `def retry(times: Int, wait: Int = 100, body: () -> Int)`, you had to write `retry(3, body = () -> ...)`. `retry(times = 3) { ... }` works too; it was E0045. See [the guide](docs/guide/lambda-expressions.md#trailing-lambdas).
+- **`db.transaction { ... }` returns what its body returns.**
+  - Before: E0020, so a result had to go through a `var` outside the body.
+  - Now: `val id = db.transaction { t -> t.insert("...") }`, on a `Db.Conn`, a `Db.Pool` and a `Db.Session`.
+- **Query parameters are read as a record: `api.get("/todos").query(Search::doc()).returns(...) { req, search -> ... }`.**
+  - What does not fit is a 422 that names each parameter, and the TypeScript client checks them.
+  - `req.params(Search::doc())` does the same in any route, and `api.events(path, shape, query)` for a feed.
+- **`Pair[A, B]`, a record of two values.** It also serves a function with two results: `val (low, high) = minMax(xs)`.
+- **`zip` without a function works on a range, a `Set` and any `Iterable`.**
+- **A record pattern can compare a component with a value: `case Bin("+", l, r) =>`.**
+  - Before: a syntax error, so it took a guard: `case Bin(op, l, r) if op == "+" =>`.
+  - Now: a literal, `null`, `Color::RED` or an expression, at any depth. Such a case does not cover the record for E0042.
+- **The VS Code extension debugs Onion files: set a breakpoint and press F5.**
+  - No `launch.json` is needed. A project's `src/` runs as `onion run`, its `tests/` as `onion test`, and any other file as a script.
+- **`install.sh --vscode` and `install.ps1 -VSCode` add the VS Code extension.** It works for Cursor, VSCodium and Windsurf too. Before, you had to build it from source.
+- **The VS Code extension installs Onion.** Open an `.on` file without Onion, and it offers to. The command is **Onion: Install Onion**.
+- **The distribution ZIP has the extension:** `editors/onion-lang.vsix`.
+- **`server.api("/api")` is a typed JSON API for a single-page app.**
+  - `api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }` reads and answers records.
+  - A wrong field is a 422 that names it, and a change asked for by another site's page is a 403.
+- **`api.typescript()` writes the browser's client, typed from the records.** Without a build step, import `/api/client.js`.
+- **`api.events("/changes", Todo::doc())` pushes values to every page that listens.**
+- **`server.spa("web/dist")` serves a built app, with `index.html` for the addresses it routes itself.**
+- **`server.use { req, next -> ... }` runs around every request.**
+- **`throw Server::failure(404, "no such todo")` answers with that error.** Before: any exception was a 500.
+- **`Todo::doc().list()` is the shape of a JSON array.**
+- **`new Sessions[T]()` remembers who is signed in.** `start`, `find`, `require` (a 401 for anyone else) and `end`.
+- **`Hash::password(text)` and `Hash::checkPassword(text, stored)` keep and check passwords.**
+- **`onion new --web shop` and `onion init --web` start a web app**, with an API, a page and a test.
+- **One `api.events` feed can serve many rooms.** The path may name the room, and `send` takes a condition:
+  `changes.send(change) { page -> page.param("id") == id }`. Before: every page received everything.
+- **A feed says who comes and goes.** `onOpen { page -> page.send(state) }` sends one page the current state, and
+  `onClose { page -> ... }` runs when it is gone.
+- **`api.subscribe` takes `onLost`**, called when the connection breaks. It also connects again after an error
+  status, where the browser gives up by itself.
+- **`new RateLimit(10, 900L)` limits how often something may be tried, such as signing in.** `take(key)` answers 429 with `Retry-After` past the limit.
+- **`Sessions::database(db)` keeps sessions in a database, so a restart signs nobody out.**
+- **`req.clientAddress()` is the client's address**, also behind a proxy after `server.behindProxy(true)`.
+- **`Server::failure(...).withHeader(name, value)` adds a header to an error's answer.**
+- **`server.webSocket("/rooms/:id") { socket -> ... }` routes WebSockets.** `socket.send`, `onText`, `onBytes` and `onClose` do the rest.
+- **A web app works in any number of tabs.** `api.subscribe` listens over a WebSocket, and over server-sent events where a proxy lets none through.
+  - Before: a browser opened six streams to a server, and the seventh tab hung.
+  - A closed page now leaves its feed at once instead of after some seconds.
+  - Vite needs `ws: true` in its proxy setting.
+- **`Xml::parse`, `Xml::stringify` and `file"pom.xml".xml()` read and write XML.** `feed.all("item")` finds elements, `item.textOf("title")` reads one. XML from a stranger is safe: no file, address or entity that the text names is opened.
+- **`Yaml::parse` reads nested YAML: compose files, GitHub workflows, Kubernetes manifests.**
+  - Before: only flat `key: value` lines; anything nested was an error.
+  - Now also: `[a, b]` and `{x: 1}`, block texts (`|`, `>`), anchors, aliases and `<<` merges.
+- **`Yaml::stringify` writes nested maps and lists.** Before: `IllegalArgumentException`.
+- **`Yaml::parseAll(text)` reads every document of a stream; `file"a.yaml".yaml()` reads a file.**
+- **`shape doc = yaml` reads lists and nested records, as `json` does.**
+  - Before: E0061 for anything but scalars.
+  - A defect names the line of its entry: `<input>:4: steps[1].run: expected String, found 5`.
+
+### Changed
+
+- **A `match` used as a value with no `case _` now says so: E0129.**
+  - Before: E0027 "type void is not a boxable type", or E0020.
+  - Now: E0129 "this `match` is used as a value, so it needs a `case _ =>`".
+- **`println` of an `Option`, `Result` or `Outcome` prints like an Onion record.**
+  - Before: `Some[value=1]`, `None[]`, `Err[error=bad]`.
+  - Now: `Some(value=1)`, `None()`, `Err(error=bad)`, the same form as `Circle(radius=1.0)`.
+- **`--contracts runtime` reports the same history counterexample (E0112) as `check`.**
+  - Before: `history n >= old(n)` with `n = n + 1` was E0112 under `check` but compiled under `runtime`.
+  - Now: both modes report E0112 with the breaking state (`n = 2147483647`); `runtime` only adds guards.
+- **A `requires` violation under `--contracts runtime` shows the parameter values it read.**
+  - Before: `half() precondition failed: requires (x % 2) == 0`
+  - Now: `half() precondition failed: requires (x % 2) == 0    x = 5`
+- **W0015 warns for `f(l[0])` when a Java call made the list, and says how to fix it.**
+  - Before: `val l = Arrays::asList(new Integer[2])` then `f(l[0])` compiled silently and threw a `NullPointerException`.
+  - Now: it warns. With `--warn error` such a read is an error.
+- **`if x != null { f(x) }` settles W0015.** Before, `f(x)` still warned inside the check.
+- **Building Onion from source needs only a JDK.**
+  - Before: `python3 build.py dist`, with Python 3.10 or later.
+  - Now: `./build.on dist`. On Windows, `java -jar bootstrap/seed/onion-seed.jar build.on dist`.
+- **The documentation site is built by Onion itself.** Page addresses and heading links stay the same.
+- **`onionc` compiles a large program in about half the time.**
+  - 44,000 lines: 5.5s before, 2.8s now (JDK 21, 4 cores). 2,000 lines: 0.40s before, 0.33s now.
+  - The check of overriding methods searched the whole program for each one.
+- **On Java 21 or later, any number of `Future::async` tasks may wait at the same time.** Each has a virtual thread.
+  - Before: tasks shared one thread per core. 100,000 tasks that each slept 0.1s would take about an hour; they now take about a second.
+  - `Future::delay` no longer holds a thread while it waits, on any version.
+- **A compiled `sealed` type lists its subtypes in the class file, as Java's does.**
+  - A `select` in another module is now checked for missing cases (E0042).
+  - A class in another module, or a lambda, that implements a sealed interface is now E0018.
+- **An `internal` member is visible in its module only.**
+  - Before: `internal def f()` in a `public:` section was public; elsewhere it was private.
+  - Now: any class of the same module calls it; another module gets E0013. It is package-private on the JVM.
+- **An `internal class` is package-private on the JVM**, and naming it from another module is E0015.
+- **The whole of Onion is written in Onion.** The runtime library and `onion-llm` were the last Java sources. Programs and compiled classes keep working without changes, apart from the points under Breaking.
+- **The API pages in the Maven `-javadoc.jar` files come from `oniondoc`.**
+- **Reading a record through a `shape doc = json` takes about half the time.** 300,000 records to JSON and back now take about as long as in Go.
+- **A small channel passes items about 10 times as fast.** 200,000 items one by one, through `Concurrent::channel(1)`: 4.4s before, 0.3s now.
+- **JSON is read and written about 20% faster**, both as plain values and as records.
+- **Go to definition and hover follow what a name refers to, across the project.**
+  - Before: they looked for a declaration with the same name in the open documents.
+  - Now: `a.run()` leads to the `run` of `a`'s class, also in a file that is not open. Hover shows inferred types and doc comments.
+- **Workspace symbol search covers the whole project**, not only the open documents.
+- **Rename in the editor follows scopes and covers the whole project.**
+  - Before: it replaced every occurrence of the word in the open file, unrelated names included.
+  - Now: it changes only what refers to the same thing, in every file, tests included. A rename that would clash or change what the program means is refused with the reason.
+- **The `docs` tool of `onion mcp` answers in less than half the text, and finds more.**
+  - Before: five whole sections, up to 17 KB. Now: the fitting parts of the best three, and the names of five more.
+  - A page over 20,000 characters, such as `reference/stdlib` (150 KB), comes back as its headings. `section` reads one part.
+- **`install.sh` leaves nothing to set up by hand.**
+  - It adds the commands to the `PATH` (`--no-modify-path` turns that off) and checks the download against the release's checksums.
+  - It installs `onion-lsp` too, so editors get errors, completion and debugging.
+- **Errors name the fix for what people bring from other languages.**
+  - `P(1, 2)` for a class suggests `new P(...)`; `assert(...)` in a script suggests `Assert::isTrue`.
+  - `if 3 in xs` suggests `xs.contains(x)` (before: advice about `for` loops); `a and b` suggests `&&`.
+  - `n.toHexString()` suggests `toRadix(16)`.
+- **`foreach i in a..b` is as fast as the `for` loop that counts the same way.**
+  - Before: each element was a boxed `Integer` from an iterator. A matrix product took 4 times as long as in Java.
+  - Now: the loop counts in a local, and `i` is an `Int`. The values visited are the same.
+- **A failed comparison of several-line texts shows which lines differ.**
+  - Before: both texts in full, one after the other.
+- **A failed `FunSuite` test shows its message and your source line, not the JVM's frames.**
+  - `onion --stacktrace test.on` still prints the full trace.
+- **Running an unchanged script again takes about half the time.**
+  - Before: `onion script.on` compiled the script on every run.
+  - Now: it reuses the classes of the last run until the script, its options or something it uses changes. `ONION_SCRIPT_CACHE=off` turns this off.
+- **More errors say what to write instead.**
+  - `val n: Int = "3"` names `.toInt()`, and a wider number names `(n as Int)`.
+  - `= if c { "a" }` says that the `else` is missing. Before: "this method cannot return a value".
+  - `it`, `_.trim()`, `(1, "a")`, `[x for x in xs]`, `interface B extends A`, `pair[0]` and `record.x = 1` each show the Onion form.
+- **`onion.Archive`, `HttpResource`, `ContractViolation` and `Residue` are now written in Onion.** Results are unchanged.
+- **`http"...".get()` and the other `HttpResource` methods declare no checked exception.** Java callers no longer need `throws Exception`; a `catch` of a checked exception around them must go.
+- **`onion.Assert` and `onion.OnionMath` are now written in Onion.**
+  - Before: Java classes. Now: `src/main/onion/onion/Assert.on` and `OnionMath.on`, compiled by the build.
+  - Calls, results and JVM signatures are unchanged.
+- **`onion.Format` and `onion.Stats` are now written in Onion.**
+  - Before: Java classes. Now: `src/main/onion/onion/Format.on` and `Stats.on`, compiled by the build.
+  - Calls, results and JVM signatures are unchanged. The plan is in `docs/design/self-hosting.md`.
+- **`onion.Hash` and `onion.Text` are now written in Onion.**
+  - Before: Java classes. Now: `src/main/onion/onion/Hash.on` and `Text.on`, compiled by the build.
+  - Calls, results and JVM signatures are unchanged.
+- **`onion.Rand`, `Timing`, `Resources`, `Csv` and `Regex` are now written in Onion.** Results are unchanged.
+- **`onion.Strings` and `onion.Scalars` are now written in Onion.** Results are unchanged.
+- **The null-safe library methods take a nullable value.**
+  - Before: `Strings::trim(s)` with `s: String?` was E0005, although `Strings::trim(null)` returns `""`.
+  - Now: it compiles. The same holds for `Codec`, `Hash`, `Text`, `Stats` and `Scalars` methods that handle `null`.
+- **`onion.Codec` is now written in Onion.** Its methods and results are unchanged.
+- **Building Onion from source fetches the released compiler once.**
+  - The build compiles `src/main/onion` with `org.onion-lang:onion:0.170.0` first, so Java and Scala code can call classes written in Onion.
+  - `onion.jar` still ships the classes the new compiler produces; a test checks that recompiling them gives the same bytes.
+- **`Server` refuses an HTTP/1.1 request without exactly one `Host` header**, as the standard requires.
+- **On Java 24 or later, `Server` stays quick with a thousand connections at once.** On one core, the slowest 1% of answers took 1.2 s; now 0.1 s.
+- **`xs.sortedBy { x -> key }` and `sortedByDescending` ask for each key once.** Before, they asked again at every comparison.
+  - A sort by an `Int` or a `String` key takes about half the time.
+- **`onion` and `onionc` from the distribution ZIP start in about half the time, with no setup.**
+  - Before: `ONION_GENERATE_CDS=1 onion run/Hello.on` had to be run once, and again after each upgrade.
+  - Now: the first run makes the startup archive in the background. An upgrade of Onion or the JDK renews it.
+- **`onion test` says what to add when a test file never starts its suite.**
+  - Before: `Entrypoint class cart_testMain was not found`.
+  - Now: ``nothing runs here. End the file with `new CartSuite().run()`.``
+- **E0077 shows the calls that lead to an undeclared effect.**
+  - Before: `calling app.Scanner.files`, though a call inside `files` was the cause.
+  - Now: `calling app.Scanner.files -> onion.Files::walk`.
+- **`Server` speaks HTTP/1.1 itself instead of using the JDK's server.** A request with an ambiguous length or a malformed header is a 400.
+
+### Removed
+
+- **`-Donion.parser.javacc=true` is gone, and `onion.jar` no longer contains a JavaCC parser.**
+  - The compiler has one parser, written in Onion. It already read every program.
+  - The Maven artifact no longer depends on `net.java.dev.javacc:javacc`.
+
+### Fixed
+
+- **`assertTrue(x)` in a `FunSuite` now says what to write instead.**
+  - Before: E0005 with no hint.
+  - Now: `did you mean: assert(condition)`; `assertFalse` points at `assert(!condition)`, `assertEqual` at `assertEquals`.
+- **A guarded last case no longer counts as a `match` default.**
+  - Before: `n match { case 1 => "one"; case k if k > 1 => "big" }` compiled and returned `null` for `0`.
+  - Now: E0129, as for any value `match` with no `case _`.
+- **`Server` refuses an upload over the body limit before the client sends it.**
+  - Before: `Expect: 100-continue` got `100 Continue` at once, so curl sent the whole file, then got `413`.
+  - Now: the answer is `413` right away and nothing is uploaded; `100 Continue` comes only when the handler is about to read the body.
+- **A statement `match` whose last case is guarded and has no `case _` compiles.**
+  - Before: `def h(n: Int): void { n match { case k if k > 1 => println(k) } }` stopped with I0000.
+  - Now: when the guard fails, nothing runs.
+- **An `Int`, `Char`, `Double` or `Boolean` literal case matches a value typed `Object` or `Number`.**
+  - Before: `x match { case 1 => ... }` with `x: Object` was E0000 "type Object is expected, but type Int is used".
+  - Now: the literal is boxed and compared with `==`, as a `String` case is. `case 1` does not match `1L`.
+- **`server.graceSeconds(0).stop()` no longer answers a request it cuts off.**
+  - Before: the cut-off client sometimes got a 500 for the interrupted handler.
+  - Now: its connection closes with no answer, every time.
+- **`Yaml::parse` reads every YAML 1.2 escape in a double-quoted value.**
+  - Before: `name: "caf\u00e9"` failed with "Unknown escape", so a file from Python's `yaml.dump` could not be read.
+  - Now: `\xe9`, `\u00e9`, `\U0001F600` and the short escapes such as `\0` and `\/` give the character.
+- **`Yaml::stringify` refuses a top-level scalar, `null` or an empty `List`.**
+  - Before: it wrote `hello`, `null` or an empty text; `Yaml::parse` then failed, or read `[]` back as `{}`.
+  - Now: it throws `IllegalArgumentException` with a hint (wrap the value in a Map, e.g. `["v": x]`).
+- **Hover on a symbol shows its name.**
+  - Before: `**Class**: \`SymbolDefinition(Point,Class,...).name\``.
+  - Now: `**Class**: \`Point\``.
+- **A local `def` that calls itself in return position no longer overflows the stack.**
+  - Before: `def count(k: Int, acc: Int): Int` inside a method failed with `stack overflow` at tens of thousands of calls.
+  - Now: it is a loop, as in a method or a top-level function.
+- **A `def` inside a block now hides a top-level function or method of the same name.**
+  - Before: `label()` silently called the outer `label`, and the local one was reported as an unused variable (W0001).
+  - Now: the local `def` is called. Arguments it cannot take are a compile error, never a call to the outer function.
+- **Two overloads that tie are handled the same way in every compilation.**
+  - Before: E0006 could name the two candidates in either order, and a lambda whose arity fits neither overload could be reported against either one. It depended on what the compiler had compiled before in the same process (daemon, REPL, language server).
+  - Now: the order is fixed, so the same program always gets the same message.
+- **E0008 for two nested types of one name says `Dup.X`, not `Dup$X`.**
+  - Before: `duplicated class definition Dup$X.` (the JVM name).
+  - Now: `duplicated class definition Dup.X.`, as you write it in source.
+- **A nested type that uses its host's type parameter gets a hint instead of "did you mean: Int".**
+  - Before: `class Box[T] { record Holder(x: T) }` gave `E0003 type T is not found` and `did you mean: Int`.
+  - Now: E0003 says `T` belongs to `Box`, that nested types are static, and to declare `Holder[T]`.
+- **`Assert::equals(6, total)` with a `Long` total now says why it failed.**
+  - Before: `Expected <6> but was <6>`.
+  - Now: `Expected <6> (Integer) but was <6> (Long)`. Values that print differently keep the old message.
+- **`val t: Int = xs.sum()` no longer warns W0015 when Onion made the list.**
+  - Before: `sum()`, `max()` and `min()` of a list literal or range warned of a NullPointerException that cannot happen.
+  - Now: no warning. `max()`/`min()` of a list from Java still warn, since it may hold `null`.
+- **`case Tok(k, t):` destructures a nested record.**
+  - Before: E0047, "Tok is not a record type or does not exist", inside or outside the host.
+  - Now: the name resolves as in `new` and `case t is Tok:` (`Tok` inside, `Parser.Tok` outside), including the cases of a nested sealed interface or `case`-enum.
+- **A `--contracts runtime` violation shows a clause with a method call, a static call or `null` as written.**
+  - Before: `requires ... > 0`, `requires (s != ...) && !...`
+  - Now: `requires xs.size() > 0`, `requires (s != null) && !s.isEmpty()`, `requires Math::abs(x) < 10`
+- **A failed `requires` on a top-level function names just the function.**
+  - Before: `reproMain.half() precondition failed: ...` (the script's hidden class name).
+  - Now: `half() precondition failed: ...`. A method in a class keeps `Check.positive()`.
+- **`foreach s in [1, 2] { f(s) }` no longer warns W0015 when `f` takes an `Int`.**
+  - Before: a local holding an element of a `List[Int]` (a `foreach` variable, or `val n = xs[0]`) warned about a possible NullPointerException when unboxed.
+  - Now: no warning when Onion made the list (a literal, a range, an Onion method's result). A list from a Java call (`Arrays::asList(...)`) still warns: it may hold nulls.
+- **`onion mcp` asks for `directory` when an agent started it outside the project.** Before, it looked for the project in the plugin's folder.
+- **The `run`, `test` and `debug` tools of `onion mcp` leave out the JVM's "Picked up JAVA_TOOL_OPTIONS" lines.**
+- **`pick(new Circle(1), new Square(2))` compiles when both are a `Shape`.**
+  - Before: E0000. The first argument fixed `T`, and the second had to be the same type.
+  - Now: `T` is the type they share, or the wider number: `pick(1, 2.5)` is a `Double`. A literal beside a typed argument follows it, so `[1L] + [2]` is a `List[Long]`.
+- **Passing a primitive array to a Java method no longer compiles a needless cast.**
+  - `Arrays::copyOf(flags, n)` with a `Boolean[]` had a `checkcast` on the argument and the result.
+- **A debugger and a stack trace see every line of `if` and `match`.**
+  - Before: the condition of an `if` and a branch's value had no line of their own, so a
+    breakpoint there never stopped.
+  - Now: each condition, branch and `case` body has its line.
+- **A constructor can declare `throws`.**
+  - Before: `def this(path: String) throws IOException { ... }` was a syntax error.
+  - Now: it compiles, and Java callers see the exception. `throws java.io.IOException` works too, on methods as well.
+- **A field initializer can read a plain primary parameter.**
+  - Before: `class Counter(start: Int) { var n: Int = start }` was E0002.
+  - Now: it compiles. A method that reads `start` is still E0002.
+- **A lambda in a varargs position converts to the element type.**
+  - Before: `runAll(() -> a(), () -> b())` into `tasks: Runnable...` was E0000.
+  - Now: each lambda becomes a `Runnable`.
+- **A lambda passed to a superclass constructor converts to a Java interface.**
+  - Before: `class Job extends Task(() -> run())` into `Task(r: Runnable)` was E0021.
+  - Now: it compiles, as `new Task(() -> run())` does.
+- **A lambda whose value nobody takes may end in branches without a common type.**
+  - Before: `run { try { parse() } catch e: Exception { println(e) } }` was E0000 for a `Runnable` or `() -> void`.
+  - Now: it compiles, for `try`, `if` and `select`. A lambda whose result is used still needs a value in every branch.
+- **`f as (Int -> Int)` compiles.** A function type may be put in parentheses wherever a type is written.
+- **With `--contracts runtime`, a primary constructor checks its invariant after the field initializers.**
+  - Before: `class C(val x: Int) { var y: Int = 5; invariant y > 0 }` always failed, because `y` was still 0.
+  - Now: the check sees every field's initial value.
+- **A `module onion` source compiled together with the prelude can call prelude methods** such as `xs.map { ... }.sort()`.
+- **An error inside an argument of `new Box(...)` is reported as such.**
+  - Before: `new Box(nope)` said E0066, a missing type argument.
+  - Now: E0002, `nope` is not found.
+- **`row["id"]` works when the database reports the column as `ID`, as H2 and Oracle do.**
+  - Before: `null`.
+- **`Db::connect` finds a dependency's driver on any thread.**
+  - Before: `No suitable driver` inside a `Future` or a server handler.
+- **A refused connection gives the database's reason, such as a wrong password.**
+  - Before: `No suitable driver`, for a driver that came from `[dependencies]`.
+- **A JVM debugger can read `this` inside a lambda.** Before, asking for it failed with an internal error.
+- **A debugger shows the right variables and lines.**
+  - Before: listing variables could fail with `InconsistentDebugInfoException` in a loop, and a lambda showed none.
+  - Now: each variable is listed only where it has a value, lambdas and constructors included, and stepping through a `foreach` returns to its own line.
+  - [How to set a breakpoint](docs/tools/script-runner.md#debugging-with-breakpoints).
+- **`val y = { return 1 }` compiles.**
+  - Before: I0000, an internal compiler error. The same went for an initializer that always throws or breaks.
+- **The examples in the documentation compile.**
+  - Before: about 50 in the guide, the reference and the example pages were refused, most for a missing `: void`.
+  - Now: a test compiles every one, in English and Japanese.
+- **A nested type may stand before `throws` and before an operator.**
+  - Before: `def get(): Http.Response throws Exception` and `e is Map.Entry == true` were syntax errors at the dot.
+  - Now: both compile.
+- **E0077 and the other effect and contract errors name the right file.**
+  - Before: in a program of several files, a mistake in `lib.on` was reported in the last file, as `main.on:5:34`.
+  - Now: `lib.on:5:34`, with the source line. The same goes for E0078, E0079, E0106, E0110 and E0111.
+- **A file with only imports, only comments or nothing at all compiles, and running it does nothing.**
+  - Before: "unexpected end of file, a closing `}` or `)` is probably missing".
+- **`m[key] ?: []` compiles.** The empty literal takes the type of the left side.
+  - Before: E0001, "not applicable for type List[Int], List[Object]".
+  - Also `?: [:]`, `?: Option::none()`, and `[1, 2]` for a `List[Long]?`.
+- **An empty `[]` in one `case` or `catch` takes the type of the others.** Before, the result was a `List[?]`, and `xs[0] + 1` was E0001.
+- **`return Result::err(new Missing(name))` fits a `Result[Int, Problem]`.**
+  - Before: E0000, because the error type was read as `Missing`, not as its supertype `Problem`.
+  - Now: the expected type decides. It holds for every generic call, such as `Option::some(circle)`.
+- **A lambda picks the overload that takes a function over one that takes a `String`.**
+  - Before: `f("a") { x -> ... }` could be E0052 when `f(String, String)` existed too.
+- **`circle ?: new Square(2)` and `option.getOrElse(new Square(2))` compile when both are a `Shape`.**
+  - Before: E0001 and E0005. The fallback had to be a `Circle`.
+  - Now: the result is the type they share. `orElse`, `orElseGet`, `recover` and `recoverWith` do the same on an `Option`, a `Result`, an `Outcome` and a `Future`.
+- **A lambda in a `finally` block may capture a local declared in that block.**
+  - Before: when the `try` could also `return`, `break` or `continue`, the program failed to load with a `VerifyError`.
+- **`xs.fold([]) { acc, x -> acc + [x] }` compiles without a declared type.**
+  - Before: E0001 on `acc + [x]`, which named a type `R` the program never wrote.
+  - Now: the lambda says what the empty list or map holds. `foldl` and `reduce` do the same.
+- **`synchronized lock { ... }` compiles.**
+  - Before: a syntax error at the top level of a script, and `{ ... }` was read as an argument of `lock`.
+- **A `Future::async` task that awaits tasks it started no longer hangs the program** (Java 21 or later).
+- **Closing a channel wakes a `send` that waits for room.** It throws `IllegalStateException`; before, it waited forever. A waiting `receive()` now returns at once, not up to 25ms later.
+- **`Server` sends an empty body with `Content-Length: 0`.** Before: chunked.
+- **A `protected` or `internal` method that implements an interface's method is a compile error, E0128.**
+  - Before: the program compiled, and a call through the interface threw `IllegalAccessError`.
+  - Now: the error is at the method. Make it public.
+- **A class can implement a generic method that returns its own interface.**
+  - Before: `def map[U](f: T -> U): Box[U]` implementing the same signature was E0000.
+- **`"#{x,3000000000}"`, `"#{x,8L}"` and `"#{x,0x8}"` are syntax errors.**
+  - Before: the width was ignored without a word.
+- **Reflection works on a class with `throws E`, `E` a type parameter.**
+  - Before: `getMethods()` threw `NoClassDefFoundError: E`.
+  - Now: the class file names the bound of `E`.
+- **Reading a long list through a `shape doc = json` takes time in proportion to its length.**
+  - Before: a list of 20,000 records took 39 seconds, and twice the length took about four times as long.
+  - Now: 0.1 seconds.
+- **A lambda takes its parameter types from the other arguments of a generic call, lambdas included.**
+  - Before: in `chain(3, (x) -> x + 1) { y -> y > 3 }`, `y` had no type (E0001), and `check((n) -> n > 2) { 3 }` was E0005.
+  - Now: both compile. Arguments still run in the order they are written.
+- **`xs.flatMap { x -> [x] }` is a `List[Int]` when `x` is an `Int`.**
+  - Before: a `List[U]`, so `result[0] + 1` was E0001.
+  - Now: the lambda's result fixes the type, also when one branch is `[]`, `[:]`, `Option::none()`
+    or `Result::err(...)`.
+- **A compiled record or class keeps the defaults of its constructor.**
+  - Before: `new Endpoint("a")` for `record Endpoint(host: String, port: Int = 8080)` was E0021 when
+    `Endpoint` came from a library, or from `src/` in a test.
+  - Now: it compiles, as in one file. So do named arguments, `copy(port = 9)`, `new Pair("a", 1)`
+    without type arguments, and `val (a, b) = pair`.
+- **A function of another file or a library takes named arguments: `scale(by = 5, n = 2)`.** Before: E0005.
+- **It also takes a lambda without parameter types: `each2(xs) { x -> x + 1 }`.** Before: E0052.
+- **Two overloads that begin with the same parameters each keep their own default in a class file.**
+  Before: a call from another program could get the other overload's default.
+- **`p.copy(5, y = 9)` compiles.** Before: `copy` took only positional or only named arguments.
+- **A script with `internal val n: Int = 3` runs.** Before, the program stopped with `IncompatibleClassChangeError`.
+- **A lambda stored in a local can call itself by name.**
+  - Before: `fact = (k: Int) -> { ... fact(k - 1) ... }` failed at run time with a null function.
+  - Now: the call reaches the lambda.
+- **Hover and completion name a nested class with the class around it.** `Proc.Result` was shown as `Result`.
+- **`m[1] = v` works on a `Map[Long, V]`.** So does `m[1] += 2`.
+  - Before: E0005, although reading `m[1]` widened the key.
+- **`-(-128B)` is `128`.**
+  - Before: `-128`. `-(-32768S)` wrapped the same way.
+  - `-(-5B)` is now an `Int`, like any other `-b`. The literal `-128B` is still a `Byte`.
+- **`m[key] == x` is false when the key is absent.**
+  - Before: a NullPointerException, unless the type said `T?`. A `select` on such a value threw as well.
+  - Now: `null` equals only `null`, whatever the type says. This also covers a Java method that returned null, and a
+    boxed number or boolean against a primitive.
+- **`onion --effects` counts what `==` on a nullable operand calls.** Before: an `equals` that prints was missed there.
+- **`xs.first` and `xs.last` mean `xs.first()` and `xs.last()` on every Java.** On Java 21 the form without parentheses threw on an empty list.
+- **`val xs: List[Double] = [1, 2.5]` compiles, and so does `val o: Option[Long] = Option::some(1)`.**
+  - Before: E0000 or E0005. `val d: Double = 1` was fine, but a number inside a list, a map or an `Option` had to be written `1.0` or `1L`.
+  - Now: the `Int` is widened there too, also in `xs.add(1)`, `m["a"] = 1` and `new Box[Double](1)`.
+- **An Onion class can implement an `onion.*` interface whose method returns a Scala type.**
+  - Before: E0000, `List[...] is expected, but type List[...] is used`.
+  - Now: it compiles; `scala.` classes are one type wherever they are named.
+- **A debugger names the right line for the last statement of a function or script.** Before, a call there showed the line of its declaration, often line 1.
+- **`onion run` says where a program failed.**
+  - Before: `error: IllegalArgumentException: negative count`, with no file or line.
+  - Now: the file, the line and the calls that led there, as `onion script.on` does.
+- **`onion add` no longer takes a date for the newest version.**
+  - Before: `onion add commons-io:commons-io` chose `20030203.000550`.
+- **A call to an undefined `compile("a", "b")` is E0005, not an `IllegalAccessError` when it runs.**
+  - Before: a bare call could pick a private helper of a default static import, here `onion.Regex`.
+  - Now: only members the caller may use are considered.
+- **A `static val` in a record or an enum gets its value.**
+  - Before: `record A(x: Int) { public: static val E: String = "hey" }` compiled, and `A::E` was `null`.
+  - Now: `A::E` is `"hey"`. Instance fields are initialized too, after the components.
+- **An enum with an instance field runs.** Before, `val i: Int = 5` in an enum's body was a `VerifyError`.
+- **A `static val` of an enum's own type is no longer listed by `values()`.**
+- **`case A(x)` matches a record that has fields in its body.** Before, the body's fields counted as components.
+- **A field named like a record component or an enum constant is E0009.** Before, it was accepted.
+- **A `match` that leaves a case out reports one error.** `println(c match { case RED => 1 })` was E0042 and also E0005 on `println`.
+- **A runtime error raised inside the standard library is reported at your line, not at a library `.on` file.**
+  - Before: with a library class written in Onion, the report could point at a line of that class.
+  - Now: `onion.*` frames are never shown as your code, as with the Java classes.
+- **`new AssertionError("message")` compiles.**
+  - Before: E0013, because the private `AssertionError(String)` was chosen.
+  - Now: `new` picks among the accessible constructors, as Java does, so `AssertionError(Object)` is used.
+- **A method with a default argument or a `[T: Trait]` bound no longer shows a `name$default$N` helper to Java.**
+  - Before: the helper was an ordinary public method in reflection and to Java callers.
+  - Now: it is marked synthetic.
+- **The server turns down more malformed requests with a 400:** a `Host` that is not one host, control characters in headers, and raw non-ASCII bytes in the address.
+- **1000 clients that connect at the same moment are no longer dropped.** The queue for new connections grew from 128 to 4096.
+- **A WebSocket or feed that sends often no longer drops a listening client after 30 seconds.**
+- **A response header that holds a line break is a 500.** Before: the connection closed without an answer.
+- **The `Date` header is valid on the first nine days of a month.**
+- **Printing a server or listener shows where it is listening.**
+  - Before: `println(Server::start(8080))` printed `onion.Server$Instance@1e8b7643`.
+  - Now: `Server on port 8080`, or `Server on 127.0.0.1:8080` when it is bound to one address. `Net::listen(8080)` prints `Listener on port 8080`.
+- **The error for a used `xs.sort { a, b -> ... }` names `sortedBy`.** Before: only that `void` does not fit.
+- **A null check of a local `x` no longer changes the type of the field `this.x`.** Before: E0005 for a method that the field has. A checked field no longer changes a local that hides it either.
+- **`n.toLong()` on a number says to write `(n as Long)`.** The error had no hint.
+- **`catch e: java.io.IOException | OtherException` compiles.** A qualified name before `|` was a syntax error.
+- **`xs.sum` works without its parentheses.** Before: E0004, while `xs.sum()` compiled.
+- **An `extension[T] List[List[T]]` no longer claims a `List[String]`.** The error is E0005 alone, and another block of that name is found.
+- **`onion test` fails when a test calls `System::exit`.**
+  - Before: the run stopped there with the test's own exit code. `System::exit(0)` passed for a green run, even after a failure.
+  - Now: exit code 1, and the message names the file.
+- **`onion --help` and `onionc --help` give the right default for `--contracts`:** `check`, not `off`.
+- **`Files::walk` needs only `read` in a tool.** It was missing from the effect table, so a tool
+  that used it had to declare `unknown`.
+- **Functions see the names of a top-level `val (a, b) = ...`.**
+  - Before: `def f(): Int = a.size` was E0002, though it worked for `val a = ...`.
+  - Now: each name is a value of the script, for `var (a, b)` too.
+- **A script with a function no longer fails with `VerifyError` when a later top-level value reads such a name.**
+- **A function finds the top-level `val`s of its file set when another file calls it.**
+  - Before: with `val names = load()` and `def size(): Int = names.size` in one file, calling `size()` from another file or a test read `null` or `0`.
+  - Now: the values are set just before the first use. Warning W0032, which told of part of this, is no longer reported.
+- **A named lambda takes its parameter types from the other arguments of a generic function.** `show([1, 2], f = x -> x + 1)` was E0052.
+- **`val n: Int = db.transaction { t -> t.update("...") }` no longer warns W0015.**
+  - The same holds for `pool.withConnection { ... }`, and for a body that throws in one branch.
+  - A body that returns a value from Java, such as `map.get(key)`, still warns.
+- **A `catch` after `try (val r = ...)` can use the exception at its declared type.**
+  - Before: `catch e: IOException { describe(e) }`, with `describe(e: IOException)`, failed to load with `VerifyError`.
+  - Now: it runs.
+- **`é` stays `é` where no locale is set: in a container, under cron, in a service.**
+  - Before: `println("é")` printed `?`, an argument lost its letters, and `é.txt` was written as `?.txt`.
+  - `ONION_CONSOLE_ENCODING=native` keeps Java's choice.
+- **A null check narrows a `var` until the branch reassigns it.**
+  - Before: `if s == null { s = x } else { if s.length() > 1 { s = x } }` was E0070, because the branch assigns `s` further down.
+  - Now: `s` is non-null up to the reassignment.
+- **A `while v != null` body no longer treats `v` as non-null after a nested reassignment.**
+  - Before: `while p != null { if c { p = null }; p.length() }` compiled and threw a NullPointerException.
+  - Now: E0070 at `p.length()`.
+- **`JList::of[String[]](row)` works in a program that also uses `String[][]`.**
+  - Before: `ArrayStoreException` when it ran.
+- **A `volatile var` field is volatile.**
+  - Before: the modifier was accepted and dropped, so the class file had an ordinary field.
+  - Now: the field carries the JVM `volatile` flag, instance or static.
+- **The VS Code extension finds Onion on the `PATH`, and on Windows.** Before, it looked only in `ONION_HOME` and three Unix directories.
+- **The VS Code extension can be packaged again, and the package works.**
+  - Before: `npm run package` stopped on a version mismatch, and an older package lacked the
+    language client, so the extension failed to start.
+  - Now: `npm run package` writes a `.vsix` with everything inside.
+- **W0033, W0027 and W0014 name the file they are about.**
+  - Before: in a program of several files, W0033 could name another file, or none (`:1:8`).
+- **W0023 shows the name of the predicate the build did not run.**
+  - Before: the English text said `{0}`.
+- **The web server answers about a fifth more short requests per second, measured on Java 21.**
+  - A request without a body no longer takes a 16 KB buffer.
+  - The checks of its headers no longer compile their patterns each time.
+
+### Security
+
+- **Slow clients no longer stop a `Server`.**
+  - Before: eight clients that stopped halfway through a body, or did not read their answer, blocked everyone else.
+  - Now: only running handlers take a turn, and a client that sends or takes next to nothing is cut off.
+- **A request path without its leading slash is a 400.** Before: `GET admin/x` reached the route `/admin/x`, past a filter that looks for `/admin`.
+- **Unfinished uploads and WebSocket messages cannot fill the memory.** Past a quarter of the heap, a request is a 503.
+- **A 64 KB line between chunks is refused at once.** Before: it kept a processor busy for 15 seconds.
+- **`Json::parse` refuses an integer of more than 1000 digits.** Before: the time grew with the square of the length.
+- **A request cannot add lines to the server's error log.**
+
+### Documentation
+
+- **The documentation starts in seven more languages: Chinese, Spanish, Portuguese, Korean, French, German and Russian.**
+  - Translated so far: the home page, installation, Hello World, the quick start, the pages for Java, Kotlin and Python programmers, the whole language guide, the guides to testing, debugging, databases, production and style, and the examples. Other pages open in English.
+  - Where the English has changed since, the site shows the new English instead of an old translation.
+- **The documentation site is easier to read, above all in Japanese.**
+  - Before: the text used whatever font the system chose, which is thin or narrow for Japanese on Windows.
+  - Now: every system shows the same fonts: Inter, Noto Sans JP and JetBrains Mono. The site serves them itself.
+  - The text is larger with more room between lines, and the home page starts with the first steps.
+- **Onion's tagline is now "Scripts that grow into programs."**
+  - Before: "typed tools for a messy world", which described only reading external data.
+  - Now: the README grows one small script into a command-line tool, a web service and a jar.
+
 ## [0.170.0] - 2026-12-18
 
 ### Changed

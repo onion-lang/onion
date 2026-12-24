@@ -1747,6 +1747,7 @@ xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
 
 ```onion
 m.merge(other)                                 // 両方にあるキーは other の値が優先
+m + other                                      // 同じ。m.plus(other) や、var なら m += other も可
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // 両方にあるキーは combine(m の値, other の値)
 m.update("a", (v: Int) -> v + 1)               // 1つの値を置き換え。キーがなければ単なるコピー
 ```
@@ -1772,9 +1773,9 @@ a.toList()                             // List に戻す: 変更可能、反復�
 
 | 呼び出し | 結果 |
 |------|--------|
-| `a.union(b)` | どちらかにある要素すべて。変更可能 |
+| `a.union(b)`、`a + b`、`a.plus(b)` | どちらかにある要素すべて。変更可能 |
 | `a.intersection(b)` | 両方にある要素。変更可能 |
-| `a.difference(b)` | `a` の要素のうち `b` にないもの。変更可能 |
+| `a.difference(b)`、`a - b`、`a.minus(b)` | `a` の要素のうち `b` にないもの。変更可能 |
 | `a.symmetricDifference(b)` | どちらか一方だけにある要素。変更可能 |
 | `a.isSubsetOf(b)` | `a` の要素がすべて `b` にあれば `true` |
 | `a.isSupersetOf(b)` | `b` の要素がすべて `a` にあれば `true` |
@@ -2349,6 +2350,7 @@ xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保�
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull() / xs.minOrNull()   // max()/min() と同じだが、空の List では null
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): 添字 -> 要素 の順序付き Map
+xs.mapNotNull { x -> f(x) }       // map。f が返した null は除く
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
 xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消

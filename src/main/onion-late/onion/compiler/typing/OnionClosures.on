@@ -525,13 +525,23 @@ final class OnionClosures {
     return t
   }
 
+  def inferReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                      template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
+    val result = inferSettledReturnType(node, context, argTypes, template, expressionBody)
+    // A lambda for `T -> U?` whose value is never null is still one: `{ k -> m[k] }` is a `K -> V?`.
+    if result == null || template == null || !isNullable(template) || !host.mentionsOpenVariable(template as TypedAST.Type) { return result }
+    val r = result as TypedAST.Type
+    if host.isVoid(r) || r.isNullType() || r.isBottomType() || isNullable(r) { return result }
+    return TypedAST.NullableType::of(boxed(r))
+  }
+
   /**
    * The body typed against `template`. A type variable the call has yet to fix must not end up in
    * the result: `xs.flatMap { x -> [x] }` against `List[U]` is a `List[Int]`, not a `List[U]`. Such
    * a body is typed once more on its own, and that result stands when it leaves nothing open.
    */
-  def inferReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
-                      template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
+  def inferSettledReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                             template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
     val guided = inferReturnTypeAgainst(node, context, argTypes, template, expressionBody)
     if template == null || !host.mentionsOpenVariable(template as TypedAST.Type) { return guided }
     if guided != null && !leavesOpen(guided as TypedAST.Type) { return guided }

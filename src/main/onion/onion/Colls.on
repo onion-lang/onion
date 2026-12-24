@@ -69,6 +69,16 @@ public:
     return result
   }
 
+  /** What `f` makes of each element, without the nulls: `lines.mapNotNull { l -> parse(l) }`. */
+  static def mapNotNull[T, U extends Object](list: List[T], f: T -> U?): List[U] {
+    val result: List[U] = new ArrayList[U]()
+    foreach element: T in list {
+      val made: U? = f.call(element)
+      if made != null { result.add(made) }
+    }
+    return result
+  }
+
   /**
    * Combines elements left-to-right: reduce([1,2,3]) { a, b -> a + b }.
    * Returns null for an empty or null list.

@@ -329,7 +329,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     name match {
       case "size" | "first" | "last" | "join" | "get" | "isEmpty" | "contains" | "indexOf" | "sortedBy" |
            "sortedByDescending" | "sortedDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
-           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "associateBy" | "associateWith" | "fold" =>
+           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "mapNotNull" | "associateBy" | "associateWith" | "fold" =>
         return true
       case _ =>
         return false

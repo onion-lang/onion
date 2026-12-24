@@ -138,10 +138,10 @@ ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5
 
 `ONION_DEBUG_STARTUP=1` 会让启动脚本不再隐藏 JVM 关于类共享的消息，可以借此查出归档为什么被忽略。
 
-<!-- en: d8a3ec02db -->
+<!-- en: 994d935ab4 -->
 ### 控制台编码（Windows）
 
-在 Windows 上，如果输出不是 Windows 控制台，而是管道、文件或 Git Bash（mintty）之类的终端，`onion`、`onionc`、`onion repl` 和项目命令会以 UTF-8 写出输出和诊断信息。真正的控制台（cmd.exe、PowerShell、Windows Terminal、VS Code 终端）保留自己的代码页，本来就能正确显示。stdout 和 stderr 分别判断，因此 `onion script.on > out.txt` 向文件写入 UTF-8，而控制台上的诊断信息仍然可读。其他平台没有变化。除非用 `-encoding` 另行指定，源文件按 UTF-8 读取。
+在 Windows 上，如果输出不是 Windows 控制台，而是管道、文件或 Git Bash（mintty）之类的终端，`onion`、`onionc`、`onion repl` 和项目命令会以 UTF-8 写出输出和诊断信息。真正的控制台（cmd.exe、PowerShell、Windows Terminal、VS Code 终端）保留自己的代码页，本来就能正确显示。stdout 和 stderr 分别判断，因此 `onion script.on > out.txt` 向文件写入 UTF-8，而控制台上的诊断信息仍然可读。在其他平台上，只有缺少区域设置时才有区别：在容器或 cron 中，Java 会把输出、参数和文件名里的每个 `é` 都变成 `?`。Onion 在这种情况下使用 UTF-8。除非用 `-encoding` 另行指定，源文件按 UTF-8 读取。
 
 标准输入遵循同样的规则：在 JDK 17 和 JDK 18+ 上，`IO::readLine` 等 `IO` 读取方法都把管道或文件按 UTF-8 解码（`echo 日本語 | onion script.on`），把 Windows 控制台按其代码页解码。其他平台按 UTF-8 读取 stdin，与 JDK 18+ 原有的行为相同。无论平台字符集是什么，`onion.Files` 和 `file"…"` 总是以 UTF-8 读写文本；需要其他编码时，给 `Files::readText`/`writeText` 传入 `java.nio.charset.Charset`。
 

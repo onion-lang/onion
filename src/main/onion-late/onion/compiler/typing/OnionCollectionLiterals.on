@@ -173,6 +173,9 @@ final class OnionCollectionLiterals {
     if leftBound != null { return merge(leftBound, r) }
     val rightBound = TypeCheckingHelpers::boundOf(r)
     if rightBound != null { return merge(l, rightBound) }
+    // `[new Circle(1), new Square(2)]` holds what both are.
+    val shared = host.sharedOwnType(l, r)
+    if shared != null { return shared }
     if !l.isBasicType() && !r.isBasicType() { return host.rootClass() as Object as TypedAST.Type }
     return null
   }

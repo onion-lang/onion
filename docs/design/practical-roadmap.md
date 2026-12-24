@@ -220,7 +220,7 @@ keeps what the language offers in one file.
 
 - [x] A lambda's list literal types the result: `xs.flatMap { x -> [x] }` is a `List[Int]`.
 - [x] `added + removed`, two lists of cases, as a list of what both are.
-- [ ] `[new Added(a), new Removed(b)]` as a list of what both are.
+- [x] `[new Added(a), new Removed(b)]` as a list of what both are.
 - [x] `mapNotNull`, and `+` and `-` on sets and maps.
 
 ## Not planned

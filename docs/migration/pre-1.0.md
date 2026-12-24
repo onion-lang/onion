@@ -1279,3 +1279,12 @@ A library's class that shared a name with a standard one was replaced by it, wit
 - **JSON Schema:** a component with a default is no longer in `required`.
 - **To keep a key mandatory:** remove the default from the component.
 - **Unchanged:** a regex shape and `derive!`.
+
+## A list of several subtypes is a list of what they share
+
+`val shapes = [new Circle(1), new Square(2)]` was a `List[Object]`. It is a `List[Shape]` now.
+
+- **Applies to** list and map literals with no expected type, whose elements share a class or
+  interface that is not a Java one.
+- **What you see:** E0000 where such a list goes to a `List[Object]`, E0005 where something that is not a `Shape` is added to it.
+- **Fix:** write the type: `val shapes: List[Object] = [new Circle(1), new Square(2)]`.

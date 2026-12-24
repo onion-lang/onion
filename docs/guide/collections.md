@@ -17,6 +17,9 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 `+` also takes a list of a subtype: a `List[Shape]` and a `List[Circle]` make a `List[Shape]`.
 A `List[Circle]` and a `List[Square]` make a list of what both are, again a `List[Shape]`.
 
+A literal that mixes types you declared holds what they share: `[new Circle(1), new Square(2)]` is a
+`List[Shape]`. When they share only `Object` or a Java type, as in `["a", 1]`, it is a `List[Object]`.
+
 ## Map Literals
 
 ```onion

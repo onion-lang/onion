@@ -16,6 +16,9 @@ xs + [4, 5]           // 新しいリスト。xs 自身は変わらない
 `+` は部分型のリストも受け取ります。`List[Shape]` と `List[Circle]` を足すと `List[Shape]` になります。
 `List[Circle]` と `List[Square]` を足すと、共通の親のリスト、つまり `List[Shape]` になります。
 
+自分で宣言した型を混ぜたリテラルは、共通の親のリストになります。`[new Circle(1), new Square(2)]` は `List[Shape]` です。
+`["a", 1]` のように、共通なのが `Object` か Java の型だけなら、`List[Object]` になります。
+
 ## マップリテラル
 
 ```onion

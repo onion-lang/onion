@@ -154,13 +154,13 @@ Person::doc().parse("{\"age\": 30}")
 
 Les formats pris en charge sont `json`, `yaml` et `config`. Un nom inconnu est une erreur de compilation (E0076).
 
-<!-- en: 15f4e03634 -->
+<!-- en: d9ea8af842 -->
 ### Listes, enregistrements imbriqués et clés absentes
 
-Un shape `json` lit une structure, et pas seulement des scalaires. Outre les types scalaires, les composants d'un shape json peuvent être :
+Un shape `json` ou `yaml` lit une structure, et pas seulement des scalaires. Outre les types scalaires, ses composants peuvent être :
 
 - `List[S]` d'un scalaire `S` : un tableau JSON de ce scalaire
-- `R`, un enregistrement qui déclare son propre shape json : un objet JSON imbriqué
+- `R`, un enregistrement qui déclare son propre shape json ou yaml : un objet imbriqué
 - `List[R]` d'un tel enregistrement : un tableau d'objets
 - une énumération avec des `case` qui déclare un shape json : [un objet parmi plusieurs](#one-of-several)
 - `T?` de n'importe lequel d'entre eux : la clé peut être absente ou `null`, et le composant vaut alors `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Un enregistrement imbriqué est lu par son **premier** shape json dans l'ordre de déclaration ; un enregistrement qui en a plusieurs place donc en premier celui qu'il veut imbriquer. L'enregistrement peut être déclaré n'importe où, et même se contenir lui-même (`record Node(name: String, kids: List[Node])`).
+Un enregistrement imbriqué est lu par son **premier** shape json dans l'ordre de déclaration, ou par son premier shape yaml s'il n'en a pas de json. L'enregistrement peut être déclaré n'importe où, et même se contenir lui-même (`record Node(name: String, kids: List[Node])`).
 
 Les échecs s'accumulent toujours, et chacun donne le chemin complet de l'endroit où il s'est produit. Un mauvais élément ne masque jamais ses voisins :
 
@@ -191,6 +191,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+Un shape yaml lit de la même façon un workflow ou un fichier compose, et chaque défaut indique la ligne :
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 <!-- en: 77a4cdaedb -->
@@ -215,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` écrit tous les composants. `parseLossless` et `printLossless` d'un shape `config` n'ajoutent aucune ligne pour une valeur par défaut utilisée. Un shape `config` ne peut pas écrire `null` pour un composant à valeur par défaut, et lève `IllegalArgumentException`.
 - Un shape à expression régulière et `derive!` n'utilisent pas les valeurs par défaut.
 
-<!-- en: 54234d7bb5 -->
+<!-- en: 5b2d0a4e76 -->
 ### Ce que lit chaque format
 
-Seul `json` va aussi loin. Un shape à expression régulière, `yaml` ou `config` s'en tient aux scalaires et, comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange aussi. E0061 nomme la clause qui ne peut pas lire le composant.
+Seuls `json` et `yaml` vont aussi loin. Un shape à expression régulière ou `config` s'en tient aux scalaires et, comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange aussi. E0061 nomme la clause qui ne peut pas lire le composant.
 
-Un shape à expression régulière, `yaml` ou `config` accepte néanmoins `T?` d'un scalaire, comme `json` : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
+Un shape à expression régulière ou `config` accepte néanmoins `T?` d'un scalaire, comme `json` et `yaml` : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
 
 <!-- en: c74b8c01ce -->
 ### Un parmi plusieurs {#one-of-several}

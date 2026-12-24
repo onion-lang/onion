@@ -3,7 +3,7 @@
 
 Este guia ajuda você a instalar e configurar a linguagem de programação Onion no seu sistema.
 
-<!-- en: 6dfa0e0906 -->
+<!-- en: baa24277b8 -->
 ## Instalar
 
 Um único comando. Ele não precisa de Java nem de administrador e funciona em uma máquina vazia.
@@ -40,6 +40,7 @@ O que o instalador faz:
 | Outro local | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
 | Uma versão específica | `--version=0.170.0` | `-Version 0.170.0` |
 | Sem baixar um JDK | `--no-jdk` | `-NoJdk` |
+| Acrescentar a extensão do VS Code | `--vscode` | `-VSCode` |
 | Não mexer no `PATH` | `--no-modify-path` | `-NoModifyPath` |
 | Remover o Onion | `--uninstall` | `-Uninstall` |
 
@@ -168,21 +169,24 @@ O daemon para sozinho depois de 30 minutos sem trabalho; `java -cp onion.jar oni
 <!-- en: 663008ccfa -->
 ## Configuração da IDE
 
-<!-- en: 30a7a1d37e -->
+<!-- en: eb9cd273d0 -->
 ### Visual Studio Code
 
-A extensão do Onion colore os arquivos `.on` e mostra erros, autocompletar e referências por meio do [servidor de linguagem](../tools/language-server.md). Ela não está no Marketplace. Construa-a uma vez; é preciso ter o [Node.js](https://nodejs.org/) 20 ou posterior:
+Com `--vscode`, o instalador acrescenta também a extensão do Onion. Ela funciona igualmente no Cursor, no VSCodium e no Windsurf.
 
 ```bash
-git clone https://github.com/onion-lang/onion.git
-cd onion/vscode-onion
-npm ci
-npm run package                                     # writes onion-lang-<version>.vsix
-code --install-extension onion-lang-*.vsix
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 ```
 
-- **O servidor de linguagem** é o `onion-lsp`, incluído em todas as formas de instalar o Onion. A extensão o encontra no `PATH`. Sem ele, você tem só as cores.
-- **Se o Onion estiver em outro lugar**, defina `ONION_HOME` com o diretório que contém `bin`, ou defina `onion.serverPath` no VS Code com o caminho de `onion-lsp`.
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+```
+
+Abra um arquivo `.on`, clique à esquerda de um número de linha para definir um ponto de parada e pressione F5. Você terá erros, autocompletar, referências e um depurador ([servidor de linguagem](../tools/language-server.md)).
+
+- **Se você tem só a extensão,** ela oferece instalar o Onion quando você abre um arquivo `.on`.
+- **Se o Onion estiver em outro lugar,** defina `ONION_HOME` com o diretório que contém `bin`, ou defina `onion.serverPath` no VS Code com o caminho de `onion-lsp`.
+- **Para acrescentar a extensão à mão,** tire `editors/onion-lang.vsix` da distribuição e execute `code --install-extension onion-lang.vsix`. As versões a trazem a partir da 0.171.0.
 
 <!-- en: 2d5c74c8b5 -->
 ### Outros editores

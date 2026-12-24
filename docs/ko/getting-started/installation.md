@@ -3,7 +3,7 @@
 
 이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.
 
-<!-- en: 6dfa0e0906 -->
+<!-- en: baa24277b8 -->
 ## 설치하기
 
 명령 하나면 됩니다. Java도 관리자 권한도 필요 없고, 아무것도 없는 컴퓨터에서도 동작합니다.
@@ -40,6 +40,7 @@ onion new hello     # start a project
 | 다른 위치 | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
 | 특정 릴리스 | `--version=0.170.0` | `-Version 0.170.0` |
 | JDK 내려받지 않기 | `--no-jdk` | `-NoJdk` |
+| VS Code 확장 추가 | `--vscode` | `-VSCode` |
 | `PATH`를 바꾸지 않기 | `--no-modify-path` | `-NoModifyPath` |
 | Onion 제거 | `--uninstall` | `-Uninstall` |
 
@@ -168,21 +169,24 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 설정
 
-<!-- en: 30a7a1d37e -->
+<!-- en: eb9cd273d0 -->
 ### Visual Studio Code
 
-Onion 확장은 `.on` 파일에 색을 입히고, [언어 서버](../tools/language-server.md)를 통해 오류, 자동 완성, 참조를 보여 줍니다. Marketplace에는 없습니다. 한 번 직접 빌드하세요. [Node.js](https://nodejs.org/) 20 이상이 필요합니다:
+`--vscode`를 붙이면 설치 프로그램이 Onion 확장도 추가합니다. Cursor, VSCodium, Windsurf에서도 됩니다.
 
 ```bash
-git clone https://github.com/onion-lang/onion.git
-cd onion/vscode-onion
-npm ci
-npm run package                                     # writes onion-lang-<version>.vsix
-code --install-extension onion-lang-*.vsix
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 ```
 
-- **언어 서버**는 `onion-lsp`이며, 어떤 방법으로 Onion을 설치해도 들어 있습니다. 확장은 `PATH`에서 언어 서버를 찾습니다. 언어 서버가 없으면 색만 입혀집니다.
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+```
+
+`.on` 파일을 열고 줄 번호 왼쪽을 클릭해 중단점을 설정한 다음 F5를 누르세요. 오류 표시, 자동 완성, 참조, 디버거를 쓸 수 있습니다([언어 서버](../tools/language-server.md)).
+
+- **확장만 있다면** `.on` 파일을 열 때 Onion을 설치할지 물어봅니다.
 - **Onion이 다른 곳에 있다면** `ONION_HOME`을 `bin`이 있는 디렉터리로 설정하거나, VS Code의 `onion.serverPath`를 `onion-lsp`의 경로로 설정하세요.
+- **확장을 직접 추가하려면** 배포판에서 `editors/onion-lang.vsix`를 꺼내 `code --install-extension onion-lang.vsix`를 실행하세요. 0.171.0 릴리스부터 들어 있습니다.
 
 <!-- en: 2d5c74c8b5 -->
 ### 다른 편집기

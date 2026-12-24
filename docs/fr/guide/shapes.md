@@ -207,7 +207,7 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 00953a184b -->
+<!-- en: 65ae96a76b -->
 ### Dates, montants et enums
 
 Ces types n'ont pas besoin de leur propre shape :
@@ -236,7 +236,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | Composant | Dans le document |
 |---|---|
 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | texte ISO 8601 ; en TOML, une date propre au format |
-| `Duration` | texte ISO 8601 comme `PT1H30M` |
+| `Duration` | `1h30m`, `2d 4h`, `1.5s`, `250ms`, ou un texte ISO 8601 comme `PT1H30M`. Écrit en ISO 8601 |
 | `BigDecimal`, `BigInteger` | un nombre, lu avec tous ses chiffres ; un texte qui contient un nombre est lu aussi |
 | un enum | le nom exact de la constante |
 | `UUID`, `URI` | texte |

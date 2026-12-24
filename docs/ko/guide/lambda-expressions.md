@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 인수는 여전히 쓰인 순서대로 실행됩니다.
 
-<!-- en: 6e2551e387 -->
+<!-- en: 5391d45611 -->
 ## 람다 호출하기
 
 함수 값은 함수 호출 문법으로 바로 호출합니다.
@@ -112,10 +112,18 @@ val double = (x: Int) -> x * 2
 println(double(21))   // 42
 ```
 
-내부적으로 함수 값은 `onion.Function0` .. `onion.Function10`을 구현한 객체이고, 유일한 메서드는 `call`입니다. `double(21)`은 `double.call(21)`로 컴파일됩니다. `.call`을 직접 쓰는 경우는 두 가지입니다.
+내부적으로 함수 값은 `onion.Function0` .. `onion.Function10`을 구현한 객체이고, 유일한 메서드는 `call`입니다. `double(21)`은 `double.call(21)`로 컴파일됩니다. Java 코드는 그 이름으로 호출합니다.
 
-- 그 이름으로 호출하려는 Java 코드에 함수 값을 넘길 때
-- 다른 호출이 반환한 함수를 호출할 때: `adder(1)(2)`는 문법 오류이므로 `adder(1).call(2)`로 쓰거나 먼저 변수에 담습니다(`val add1 = adder(1)`, 그다음 `add1(2)`)
+함수인 값은 모두 같은 방식으로 호출하며, `(`는 같은 줄에 씁니다.
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 <!-- en: dce76680e1 -->
 ## 함수 타입

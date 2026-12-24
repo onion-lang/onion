@@ -207,7 +207,7 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 00953a184b -->
+<!-- en: 65ae96a76b -->
 ### 날짜, 금액, enum
 
 이 타입들은 따로 shape가 필요하지 않습니다.
@@ -236,7 +236,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | 구성 요소 | 문서에서의 표현 |
 |---|---|
 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 텍스트. TOML에서는 전용 날짜 타입 |
-| `Duration` | `PT1H30M` 같은 ISO 8601 텍스트 |
+| `Duration` | `1h30m`, `2d 4h`, `1.5s`, `250ms` 또는 `PT1H30M` 같은 ISO 8601 텍스트. 쓸 때는 ISO 8601 |
 | `BigDecimal`, `BigInteger` | 숫자. 모든 자릿수를 그대로 읽습니다. 숫자가 적힌 텍스트도 읽습니다 |
 | enum | 상수의 이름과 정확히 일치해야 함 |
 | `UUID`, `URI` | 텍스트 |

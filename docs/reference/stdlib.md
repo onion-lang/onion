@@ -2064,9 +2064,8 @@ println(Xml::pretty(order))         // the same over several lines
 
 ## Config Module
 
-Configuration loading and dot-notation access over parsed JSON (`onion.Config`). Builds on
-`Json::parse`, so the same object/array/scalar shape applies; nothing here is YAML- or
-`.env`-aware — it's JSON plus dotted-path lookups and environment-variable overrides.
+Reads settings from JSON by dotted paths, with overrides from environment variables (`onion.Config`). For YAML or TOML,
+use [`Yaml`](#yaml-module) or [`Toml`](#toml-module):
 
 ```onion
 val config = Config::loadJson("config.json")          // reads + parses a JSON file
@@ -2080,8 +2079,7 @@ Config::getDouble(config, "database.timeout", 30.0)
 Config::getBoolean(config, "database.ssl", false)
 ```
 
-Paths are dot-separated and walk both objects and arrays — a numeric segment indexes into
-an array:
+A path goes through objects and lists. A number in it is an index of a list:
 
 ```onion
 val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}")
@@ -2091,18 +2089,14 @@ Config::getString(config, "users.0.name", "unknown")   // "Alice"
 The config can be any `Map` and `List`, not only parsed JSON. A map built with
 a map literal or a Java `HashMap` works the same way.
 
-A missing key, an out-of-range array index, or a value that can't convert to the requested
-type all fall back to the supplied default instead of throwing; the numeric getters accept
-the stored value as either a JSON number or a numeric string. `hasPath` checks presence
-without needing a default:
+A missing key, an index out of range and a value of another type all give the default. The number getters also
+read a number written as text. `hasPath` tells whether a path exists:
 
 ```onion
 Config::hasPath(config, "database.host")   // true / false
 ```
 
-Environment variables round out configuration — `getEnv` reads one directly, and
-`getWithEnvOverride` reads a config path but lets an environment variable take precedence
-when set, which is useful for overriding a checked-in config value at deploy time:
+`getEnv` reads an environment variable. `getWithEnvOverride` reads a path, but the variable wins when it is set:
 
 ```onion
 Config::getEnv("PORT", "3000")
@@ -3348,8 +3342,7 @@ reports, not the proxy's own.
 
 ## Archive
 
-Zip and gzip. Tar is not here: it needs a dependency, and these two are what the JDK can
-do on its own.
+Zip and gzip (`onion.Archive`). There is no tar.
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3362,27 +3355,19 @@ Archive::gunzipFile("big.log.gz", "big.log") // and the reverse
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-**Extraction refuses to write outside the target directory.** An entry named
-`../../.ssh/authorized_keys` is the standard "zip slip" attack, and an extractor that
-resolves entry names naively writes exactly where it is told; this throws instead, naming
-the entry.
-
-**`unzip` always returns absolute paths**, even when `targetDir` was given as a relative
-path: it is resolved against the current directory and normalized before any entry is
-written.
-
-Entries are written with a fixed timestamp, so zipping the same inputs twice produces the
-same bytes — an artefact that differs run to run cannot be checksummed or cached.
+- **`unzip` writes nothing outside the target directory.** An entry named `../../.ssh/authorized_keys` (the "zip slip"
+  attack) throws, and the message names the entry.
+- `unzip` returns absolute paths, also for a relative `targetDir`.
+- The entries' time is fixed, so the same files always give the same bytes. The archive can be checksummed and cached.
 
 ---
 
 ## Concurrent
 
-Threads, and the pieces needed to use them safely. `Future` could already run one thing off
-the current thread, but there was no way to bound how many run at once, to share a counter
-between them, to hold a lock, or to hand work from one to another.
+Threads, and what they need to share work safely (`onion.Concurrent`).
 
-`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
+A pool has a fixed number of ordinary threads: use it to limit how much runs at once. For many tasks that
+mostly wait, use [`Future::async`](#future-module).
 
 ### Pool
 
@@ -3392,14 +3377,9 @@ val bodies = pool.mapAll(urls, (u) -> Http::get(u))
 pool.close()
 ```
 
-`mapAll` returns results **in the input's order**, not in the order they finished — output
-that depends on timing is output you cannot test. A failing element is reported once every
-task has settled, so one bad input cannot leave workers running behind a caller that has
-already given up. `submit(f)` returns a `Future` for a single piece of work.
-
-Pool threads are daemons, so a pool someone forgot to close cannot keep the JVM alive after
-`main` returns. `close()` is still the right thing to call; `awaitClose(millis)` waits for
-work in flight.
+- `mapAll` gives the results **in the order of the input**, whichever finishes first. When an element fails, it
+  waits for the others and then throws.
+- Close a pool when you are done. One that you forget does not keep the program alive.
 
 Full API:
 
@@ -3408,7 +3388,7 @@ Full API:
 - `pool.size()` - how many threads this pool has
 - `pool.submit(f)` - runs `f` on a worker, returns a `Future`
 - `pool.mapAll(items, f)` - see above
-- `pool.close()` - stops accepting work and interrupts what is running; idempotent
+- `pool.close()` - stops accepting work and interrupts what is running
 - `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running;
   returns whether everything finished within the timeout
 
@@ -3440,10 +3420,10 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
-Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks
-the lock and every other thread waits forever. A channel is bounded because an unbounded
-one hides a producer outrunning its consumer until memory runs out, and it refuses `null`,
-which would be indistinguishable from an empty receive.
+- Prefer `withLock` to `acquire` and `release`. When the body between those two throws, the lock stays taken
+  and the other threads wait forever.
+- A channel always has a limit, so a fast sender cannot fill the memory. It refuses `null`, which means
+  "nothing came".
 
 Full API:
 
@@ -3453,7 +3433,7 @@ Full API:
 - `counter.compareAndSet(expected, next)` - sets the value only if it still equals `expected`
 - `Concurrent::lock()`
 - `lock.withLock(body)` - see above
-- `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
+- `lock.acquire()` / `lock.release()` - take and give back the lock by hand
 - `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
 - `lock.isHeld()` - whether the lock is currently held
 - `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type

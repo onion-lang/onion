@@ -207,7 +207,7 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 00953a184b -->
+<!-- en: 65ae96a76b -->
 ### Даты, деньги и enum
 
 Этим типам не нужен собственный shape:
@@ -236,7 +236,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | Компонент | В документе |
 |---|---|
 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | текст ISO 8601; в TOML — собственный тип даты |
-| `Duration` | текст ISO 8601, например `PT1H30M` |
+| `Duration` | `1h30m`, `2d 4h`, `1.5s`, `250ms` или текст ISO 8601, например `PT1H30M`. Записывается в ISO 8601 |
 | `BigDecimal`, `BigInteger` | число, читается со всеми цифрами; текст с числом тоже читается |
 | enum | точное имя константы |
 | `UUID`, `URI` | текст |

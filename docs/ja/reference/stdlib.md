@@ -1610,7 +1610,8 @@ println(Xml::pretty(order))         // 同じ内容を、複数の行に分け�
 
 ## Config モジュール
 
-パース済み JSON に対するドット記法アクセスと設定読み込み（`onion.Config`）。内部では `Json::parse` をそのまま使うので、object / array / scalar の形は Json と同じです。YAML や `.env` 形式には対応せず、あくまで JSON とドット区切りパス、環境変数によるオーバーライドを提供します。
+JSON の設定をドット区切りのパスで読みます。環境変数で上書きもできます（`onion.Config`）。YAML や TOML には
+`Yaml` と `Toml` を使います。
 
 ```onion
 val config = Config::loadJson("config.json")          // ファイルを読んでパース
@@ -1624,7 +1625,7 @@ Config::getDouble(config, "database.timeout", 30.0)
 Config::getBoolean(config, "database.ssl", false)
 ```
 
-パスはドット区切りで、object と array の両方をたどれます。数字のセグメントは array のインデックスとして扱われます:
+パスはオブジェクトとリストをたどります。数字はリストの添字です。
 
 ```onion
 val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}")
@@ -1633,13 +1634,14 @@ Config::getString(config, "users.0.name", "unknown")   // "Alice"
 
 config には、パースした JSON だけでなく任意の `Map` と `List` を渡せます。マップリテラル や Java の `HashMap` も同じように扱えます。
 
-キーが見つからない場合・array の添字が範囲外の場合・値を要求された型へ変換できない場合は、例外を投げず指定したデフォルト値にフォールバックします。数値系のゲッターは JSON の数値だけでなく数値文字列も受け付けます。`hasPath` はデフォルト値なしで存在確認だけ行います:
+キーがないとき、添字が範囲外のとき、型が違うときは、どれも既定値になります。数値のメソッドは、テキストで書かれた
+数値も読みます。`hasPath` は、パスがあるかを返します。
 
 ```onion
 Config::hasPath(config, "database.host")   // true / false
 ```
 
-環境変数へのアクセスも用意されています。`getEnv` はそのまま環境変数を読み、`getWithEnvOverride` は設定パスを読みつつ、対応する環境変数がセットされていればそちらを優先します（デプロイ時に設定ファイルの値を上書きするのに便利です）:
+`getEnv` は環境変数を読みます。`getWithEnvOverride` はパスを読みますが、環境変数が設定されていればそちらを使います。
 
 ```onion
 Config::getEnv("PORT", "3000")
@@ -3432,7 +3434,7 @@ logins.end(req)                          // ログアウトする
 
 ## Archive
 
-zip と gzip。tar は依存が必要になるため入れていません。この 2 つが JDK 単体でできる範囲です。
+zip と gzip を扱います（`onion.Archive`）。tar はありません。
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3445,25 +3447,19 @@ Archive::gunzipFile("big.log.gz", "big.log") // その逆
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-**展開は、対象ディレクトリの外に書き出すことを拒否します。** `../../.ssh/authorized_keys` という
-名前のエントリは「zip slip」と呼ばれる古典的な攻撃で、エントリ名を素直に解決する展開処理は
-言われたとおりの場所に書き込んでしまいます。ここではエントリ名を示して例外を投げます。
-
-**`unzip` は常に絶対パスを返します。** `targetDir` に相対パスを渡した場合でも、エントリを
-書き込む前にカレントディレクトリを基準に解決・正規化されるためです。
-
-エントリのタイムスタンプは固定値で書き込むので、同じ入力を 2 回 zip すると同じバイト列になります。
-実行のたびに変わる成果物はチェックサムもキャッシュもできません。
+- **`unzip` は、対象ディレクトリの外には何も書きません。** `../../.ssh/authorized_keys` のような名前のエントリ
+  （「zip slip」攻撃）があると、その名前を示して例外を投げます。
+- `unzip` は、`targetDir` が相対パスでも絶対パスを返します。
+- エントリの時刻は固定なので、同じファイルからはいつも同じバイト列ができます。チェックサムもキャッシュも使えます。
 
 ---
 
 ## Concurrent
 
-スレッドと、それを安全に使うための部品。`Future` は既に「1 つの処理を別スレッドで走らせる」ことは
-できましたが、同時実行数を制限する手段、スレッド間でカウンタを共有する手段、ロックを取る手段、
-処理を受け渡す手段がありませんでした。
+スレッドと、スレッド間で処理を安全に分け合うための部品です（`onion.Concurrent`）。
 
-`Concurrent` には、仮想スレッドを意図的に入れていません。Java 21 が必要で、Onion のターゲットは 17 です。
+プールは決まった数の通常のスレッドを持ちます。同時に動く処理の数を制限するときに使います。待ち時間が
+中心の処理をたくさん動かすには、[`Future::async`](#future)を使います。
 
 ### Pool
 
@@ -3473,13 +3469,9 @@ val bodies = pool.mapAll(urls, (u) -> Http::get(u))
 pool.close()
 ```
 
-`mapAll` は結果を**入力の順序**で返します。完了順ではありません——タイミングに依存する出力は
-テストできない出力です。失敗した要素は全タスクが決着してから報告されるので、1 つの不正な入力の
-せいで、諦めた呼び出し元の裏でワーカーが走り続けることはありません。単発の処理には
-`submit(f)` が `Future` を返します。
-
-プールのスレッドはデーモンなので、閉じ忘れたプールが `main` の後も JVM を生かし続けることは
-ありません。とはいえ `close()` は呼ぶべきですし、処理中のものを待つなら `awaitClose(millis)` です。
+- `mapAll` は、どれが先に終わっても**入力の順序**で結果を返します。失敗した要素があると、ほかの要素を待って
+  から例外を投げます。
+- 使い終わったプールは閉じます。閉じ忘れても、プログラムの終了は妨げません。
 
 API 一覧:
 
@@ -3488,7 +3480,7 @@ API 一覧:
 - `pool.size()` - このプールのスレッド数
 - `pool.submit(f)` - `f` をワーカーで実行し、`Future` を返す
 - `pool.mapAll(items, f)` - 上記の通り
-- `pool.close()` - 新規の受け付けを止め、実行中のものを中断する。冪等
+- `pool.close()` - 新規の受け付けを止め、実行中のものを中断する
 - `pool.awaitClose(timeoutMillis)` - 新規の受け付けを止め、実行中のものを待つ。
   タイムアウト内に全て終わったかを返す
 
@@ -3520,10 +3512,10 @@ chan.send("work")                   // chan.send(42) はコンパイルエラー
 val item = chan.receiveTimeout(1000) // String?。永久にブロックせず null を返す
 ```
 
-`acquire`/`release` の手動ペアより `withLock` を使ってください。ペアの間で例外が投げられると
-ロックが漏れ、他のスレッドが永久に待ちます。チャネルに上限があるのは、無制限だと生産者が
-消費者を追い越していることがメモリ枯渇まで見えないからです。`null` の送信は拒否します——
-受信側で「何も来なかった」と区別できなくなるためです。
+- `acquire` と `release` より `withLock` を使ってください。2つの間で例外が出るとロックが残り、ほかのスレッドが
+  永久に待ちます。
+- チャネルには必ず上限があります。送る側が速くてもメモリを使い切りません。`null` は「何も来なかった」を表すので、
+  送れません。
 
 API 一覧:
 
@@ -3533,7 +3525,7 @@ API 一覧:
 - `counter.compareAndSet(expected, next)` - 値がまだ `expected` と等しい場合のみ設定する
 - `Concurrent::lock()`
 - `lock.withLock(body)` - 上記の通り
-- `lock.acquire()` / `lock.release()` - `withLock` が避けるための手動ペア
+- `lock.acquire()` / `lock.release()` - ロックを手動で取得し、返す
 - `lock.tryAcquire()` - ロックが空いているときだけ取得する。取得できたかを返す
 - `lock.isHeld()` - ロックが現在保持されているか
 - `Concurrent::channel(capacity)` - `Channel[T]` を返します。`T` は宣言型

@@ -2,6 +2,7 @@ module onion.compiler.typing
 
 import {
   java.util.Arrays
+  java.util.Collections
   java.util.TreeSet
   onion.compiler.AST
   onion.compiler.Location
@@ -14,7 +15,7 @@ import {
   onion.compiler.effects.StaticOperands
 }
 
-record EffectSite(location: Location, callee: String, effects: String[], written: Boolean)
+record EffectSite(location: Location, callee: String, effects: String[], written: Boolean, unit: Object?)
 record TermEffects(effects: String[], sites: EffectSite[])
 
 /** Infer once per purity or capability pass. The pass uses sorted effect names
@@ -32,7 +33,7 @@ final class EffectPassHost(val typing: Typing) {
     val out = new EffectSite[calls.size()]
     var index = 0
     foreach s in calls {
-      out[index] = new EffectSite(s.location(), s.callee(), names(s.effects()), s.written())
+      out[index] = new EffectSite(s.location(), s.callee(), names(s.effects()), s.written(), s.unit())
       index++
     }
     return out
@@ -53,6 +54,12 @@ public:
   }
   def callSites(tool: TypedAST.MethodDefinition): EffectSite[] =
     sites(EffectInference::callSites(tool.getBlock(), classes!!, result!!.effects(), typing.effectTable(), ownerClass(tool), false))
+  /** The calls below `site` that lead to `effect`, or none when the site performs it itself. */
+  def route(site: EffectSite, effect: String): List[String] {
+    val unit = site.unit()
+    if unit == null { return Collections::emptyList[String]() }
+    return EffectInference::route(unit, effect, classes!!, result!!.effects(), typing.effectTable())
+  }
   def effectsOf(tool: TypedAST.MethodDefinition): String[] = names(result!!.effects().get(tool))
   def operandFragment(tool: TypedAST.MethodDefinition): String? =
     StaticOperands::forTool(tool, result!!.units().keySet(), classes!!, typing.effectTable())

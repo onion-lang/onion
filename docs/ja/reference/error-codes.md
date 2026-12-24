@@ -833,6 +833,9 @@ tool sneaky(src: String, dst: String): void
 }
 ```
 
+プログラム内の関数がさらに先で効果を実行しているときは、そこまでの呼び出しも示します。
+例: `calling app.Report.save -> onion.Files::writeText`。
+
 修正方法: 不足している capability を追加する — `requires { read(src), write(dst) }`。
 
 ### `E0078` — 本体が実行できない capability が宣言されている

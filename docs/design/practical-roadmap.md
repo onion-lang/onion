@@ -213,6 +213,7 @@ keeps what the language offers in one file.
 - [x] An enum as a tool's parameter: `tool list(dir: String, order: Order = Order::SIZE)`.
 - [x] A list plus a list of a subtype: `shapes + circles`.
 - [x] When a file changed: `Files::lastModified(path)`, which a tool may call with `read`.
+- [x] The call that performs an undeclared effect, however deep: `Scanner.files -> onion.Files::walk`.
 
 ## Not planned
 

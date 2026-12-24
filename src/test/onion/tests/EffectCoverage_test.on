@@ -54,8 +54,31 @@ class EffectCoverageSpec extends ReferenceSuite {
     matches("src/main/onion/onion/compiler/TypedAST.on",
       "(?s)class\\s+([A-Za-z0-9_]+)\\s*\\((?:[^()]|\\([^()]*\\))*\\)\\s*extends\\s+(?:TypedAST\\.)?(Term|ActionStatement)\\(")
 
+  /** The public methods of `c` and its public nested classes that no line of the table covers. */
+  def uncovered(c: Class[?], exact: Set[String], wildcard: Set[String], missing: Set[String]): void {
+    if Modifier::isPublic(c.getModifiers()) && !wildcard.contains(c.getName()) {
+      foreach method in c.getDeclaredMethods() {
+        val name = c.getName() + "#" + method.getName()
+        if Modifier::isPublic(method.getModifiers()) && !method.isSynthetic() && !exact.contains(name) { missing.add(name) }
+      }
+    }
+    foreach nested in c.getDeclaredClasses() { uncovered(nested, exact, wildcard, missing) }
+  }
+
 public:
   def this {
+    test("the table covers every public method of the standard library") {
+      val parsed = EffectTable::parseLines(Files::readAllLines(repo(table)))
+      val exact = new TreeSet[String]()
+      foreach key in parsed.exact().keySet() { exact.add(key.className() + "#" + key.methodName()) }
+      assert(exact.contains("onion.Files#readText"))
+      val missing = new TreeSet[String]()
+      foreach name in library() {
+        uncovered(Class::forName("onion." + name), exact, parsed.wildcard().keySet(), missing)
+      }
+      assert(missing.isEmpty(), "Missing entries " + missing)
+    }
+
     test("every typeclass is in the table") {
       val names = new TreeSet[String]()
       foreach file in filesIn("src/main/onion/onion/typeclass", ".on") {

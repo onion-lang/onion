@@ -769,6 +769,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return all
   }
 
+  /** The parameters' classes alone, so that `T -> U` and `T -> R` are one. */
+  static def erasedArguments(m: TypedAST.Method): String {
+    val text = new StringBuilder()
+    foreach t in shownArguments(m) {
+      text.append(if isClassType(t) && !isTypeVariable(t) { rawName(asClassType(t)) } else { t.name() }).append(";")
+    }
+    return text.toString()
+  }
+
   /** `name(T1, T2)` with the parameters as written. */
   static def signature(prefix: String, m: TypedAST.Method): String {
     val shown = shownArguments(m)
@@ -1370,6 +1379,16 @@ final class OnionSemanticMessages conforms SemanticMessageText {
           if iterablePassedForList(targetType, name, argTypes) { candidates + Systems::lineSeparator() + "  " + message("suggestion.iterableToList") }
           else { candidates }
       }
+    } else if items.length > 13 && items[13] != null && (items[13] as TypedAST.ExtensionMethodDefinition[]).length > 0 {
+      // The method is an extension's, and takes other arguments.
+      val extensions = items[13] as TypedAST.ExtensionMethodDefinition[]
+      val signatures = new ArrayList[String]()
+      val seen = new java.util.HashSet[String]()
+      foreach m in extensions {
+        // A List's own method and the one of every Iterable read the same: once is enough.
+        if signatures.size() < 3 && seen.add(erasedArguments(m)) { signatures.add(signature("", m)) }
+      }
+      suggestion = format1(message("error.suggestion.candidates"), String::join(", ", signatures))
     } else if !extensionCandidates.isEmpty() {
       val signatures = new StringBuilder()
       for var i: Int = 0; i < extensionCandidates.size() && i < 3; i++ {

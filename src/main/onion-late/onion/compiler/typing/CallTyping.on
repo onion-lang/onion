@@ -193,10 +193,15 @@ public:
   def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String,
       reportErrorIfMissing: Boolean): ResolvedMemberSelection =
     selections.resolveMemberSelection(node, targetType, name, reportErrorIfMissing)
+  /** The extensions of `name` on a receiver of that type, which took none of the arguments. */
+  internal def extensionsNamed(targetType: Object, name: String, notOnValue: Boolean): Object =
+    if notOnValue || !(targetType is TypedAST.ObjectType) { new TypedAST.ExtensionMethodDefinition[0] }
+    else { extensionCalls.collect(targetType as TypedAST.ObjectType, name, null) }
   def reportMethodNotFound(node: AST.Node, targetType: Object, name: String, argTypes: TypedAST.Type[],
       isUnqualifiedCall: Boolean, extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean,
       argDisplay: String): void =
-    errors.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay)
+    errors.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay,
+      extensionsNamed(targetType, name, isUnqualifiedCall || calledStatically))
   def untypedArgumentDisplay(args: java.util.List[AST.Expression],
       pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): String =
     errors.untypedArgumentDisplay(args, pretyped)

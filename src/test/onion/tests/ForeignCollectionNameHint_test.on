@@ -46,6 +46,12 @@ public:
       }
     }
 
+    test("a call with the wrong arguments shows what an extension takes, each form once") {
+      assert(messagesOf(program("chunked(\"a\")")).contains(": chunked(Int)\n") || messagesOf(program("chunked(\"a\")")).endsWith(": chunked(Int)"), messagesOf(program("chunked(\"a\")")))
+      assert(messagesOf(program("filterIsInstance()")).contains("filterIsInstance(Class[R])"))
+      assert(messagesOf("extension String { def shout(n: Int): String = this + n }\nprintln(\"a\".shout(\"x\"))").contains("shout(Int)"))
+    }
+
     test("does not fire on a receiver that is not a List") {
       val src = """
 class Box {

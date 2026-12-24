@@ -48,18 +48,25 @@ median of 3 runs. Compare the rows with each other, not with other machines.
 
 - Onion answers short requests as often as Go or more. Its slowest answers take longer than Go's.
 - Go is still well ahead with files and with 1000 connections.
+- Threads of the system for the first 256 connections and virtual ones for the rest were tried with JDK 25.
+  64 connections got about 20% more answers, but with 200 some requests took over 2 seconds.
 
-JDK 25 was last measured on 2026-12-22, commit `d9bb44d`, before requests became cheaper. Both
-columns are from that day:
+The same day with JDK 25. The machine was slower in that hour, so compare with Go in the same table:
 
-| Traffic | JDK 21, requests/s | 99% ms | JDK 25, requests/s | 99% ms |
-|---|--:|--:|--:|--:|
-| 13 bytes of text | 74,741 | 21.89 | 36,026 | 8.69 |
-| JSON, id from the path | 74,295 | 21.12 | 38,258 | 6.61 |
-| POST of 1000 bytes, echoed | 53,222 | 31.33 | 32,781 | 7.55 |
-| file of 100 KiB | 19,462 | 85.36 | 13,904 | 22.12 |
-| a new connection each time | 30,975 | 5.35 | 23,606 | 8.39 |
-| 1000 connections | 35,374 | 334.08 | 38,559 | 37.51 |
+| Traffic | Server | Requests/s | Median ms | 99% ms | Failures |
+|---|---|--:|--:|--:|--:|
+| 13 bytes of text | Onion, JDK 25 | 47,408 | 1.24 | 5.26 | 0 |
+| 13 bytes of text | Go net/http | 93,919 | 0.65 | 2.98 | 0 |
+| JSON, id from the path | Onion, JDK 25 | 47,617 | 1.24 | 5.61 | 0 |
+| JSON, id from the path | Go net/http | 88,708 | 0.68 | 3.22 | 0 |
+| POST of 1000 bytes, echoed | Onion, JDK 25 | 38,126 | 1.56 | 6.26 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 75,323 | 0.80 | 3.44 | 0 |
+| file of 100 KiB | Onion, JDK 25 | 15,889 | 3.47 | 20.70 | 0 |
+| file of 100 KiB | Go net/http | 43,770 | 1.32 | 6.66 | 0 |
+| a new connection each time | Onion, JDK 25 | 29,698 | 1.69 | 6.69 | 0 |
+| a new connection each time | Go net/http | 49,626 | 0.93 | 5.81 | 0 |
+| 1000 connections | Onion, JDK 25 | 47,810 | 20.19 | 33.83 | 0 |
+| 1000 connections | Go net/http | 78,311 | 11.56 | 26.67 | 0 |
 
 - On JDK 24 or later, connections get virtual threads. The slowest answers come sooner, and 1000
   connections lose no request. In exchange, 64 busy connections get about half as many answers.

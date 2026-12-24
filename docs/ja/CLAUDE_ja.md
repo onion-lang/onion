@@ -186,7 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Assert` - テストアサーション (assertTrue, assertEquals, assertNotNull, fail)
 - `Timing` - 時間計測 (nanos, millis, measure, time, sleep)
 - `Log` - 時刻とレベルつきのログ（標準エラー）。`ONION_LOG` と `ONION_LOG_FORMAT=json` で設定
-- `Files` - ファイル操作（`eachLine` は大きなファイルを1行ずつ読む）
+- `Files` - ファイル操作（`eachLine` は大きなファイルを1行ずつ読む。`watch(dir) { changes -> }` はファイルが変わると動く）
 - `DateTime` - 日付/時刻ユーティリティ
 - `Json` - JSONパース/シリアライズ
 - `Http` - HTTPクライアント。`Http::webSocket(url)` は WebSocket を開く（`send`、`receive`、`eachText`）

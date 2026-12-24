@@ -1,0 +1,106 @@
+import {
+  java.io.IOException
+  onion.FileWatcher
+  onion.Files
+  onion.Future
+  onion.test.FunSuite
+}
+
+/** `Files::watch`: which files of a directory changed. */
+class FilesWatchSpec extends FunSuite {
+  static val LONG: Long = 20000L
+
+  def watching(body: (String, FileWatcher) -> void): void {
+    Files::withTempDir { dir ->
+      Files::mkdirs(dir + "/src/util")
+      Files::writeText(dir + "/src/main.on", "1")
+      Files::writeText(dir + "/src/util/text.on", "1")
+      try (val watcher = Files::watch(dir + "/src")) { body(dir + "/src", watcher) }
+      0
+    }
+  }
+
+public:
+  def this {
+    test("a changed, a new and a deleted file, below directories made meanwhile too") {
+      watching { dir, watcher ->
+        assertEquals(watcher.next(150L), [])
+        Files::writeText(dir + "/main.on", "22")
+        assertEquals(watcher.next(LONG), ["main.on"])
+        Files::mkdirs(dir + "/new/deep")
+        Files::writeText(dir + "/new/deep/a.on", "a")
+        assertEquals(watcher.next(LONG), ["new/deep/a.on"])
+        Files::delete(dir + "/util/text.on")
+        assertEquals(watcher.next(LONG), ["util/text.on"])
+        assertEquals(watcher.next(150L), [])
+      }
+    }
+
+    test("files saved together come together, sorted") {
+      watching { dir, watcher ->
+        foreach name in ["z.on", "b.on", "util/c.on"] { Files::writeText(dir + "/" + name, "x") }
+        assertEquals(watcher.next(LONG), ["b.on", "util/c.on", "z.on"])
+      }
+    }
+
+    test("hidden files are left out") {
+      watching { dir, watcher ->
+        Files::mkdirs(dir + "/.git")
+        Files::writeText(dir + "/.git/index", "x")
+        Files::writeText(dir + "/.main.on.swp", "x")
+        assertEquals(watcher.next(400L), [])
+      }
+    }
+
+    test("one file, also when it is replaced") {
+      watching { dir, watcher ->
+        val file = dir + "/main.on"
+        try (val one = Files::watch(file)) {
+          Files::writeText(dir + "/other.on", "x")
+          Files::replaceText(file, "3")
+          assertEquals(one.next(LONG), [file])
+        }
+      }
+    }
+
+    test("the action runs for each change, and an exception ends the watch") {
+      watching { dir, watcher ->
+        val told: List[List[String]] = []
+        val writer = Future::async {
+          foreach i in 1..200 {
+            Files::writeText(dir + "/f" + i, "x")
+            Thread::sleep(250L)
+            if told.size == 2 { break }
+          }
+          0
+        }
+        val error = intercept(IllegalStateException::class) {
+          Files::watch(dir) { changes ->
+            told << changes
+            if told.size == 2 { throw new IllegalStateException("enough") }
+          }
+        }
+        assertEquals(error.message, "enough")
+        writer.await()
+        assert(told.all { changes -> !changes.isEmpty() && changes.all { name -> name.startsWith("f") } })
+      }
+    }
+
+    test("close ends a wait of another thread") {
+      watching { dir, watcher ->
+        val waiting = Future::async { watcher.next() }
+        Thread::sleep(50L)
+        watcher.close()
+        assertEquals(waiting.await(), [])
+        assertEquals(watcher.next(), [])
+      }
+    }
+
+    test("a path that is not there, and a time that is none") {
+      intercept(IOException::class) { Files::watch("/no/such/dir") }
+      watching { dir, watcher -> intercept(IllegalArgumentException::class) { watcher.next(0L) } }
+    }
+  }
+}
+
+new FilesWatchSpec().run()

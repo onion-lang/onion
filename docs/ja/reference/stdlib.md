@@ -2378,6 +2378,32 @@ Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
 
+### ファイルの監視
+
+`Files::watch(path)` は、変わったファイルを知らせます。対象は、ディレクトリとその下のすべて、または 1 つのファイルです。
+
+```onion
+Files::watch("src") { changes ->       // 変更があるたびに動き、戻りません
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+処理を渡さないと `FileWatcher` を返します。変更は、尋ねたときに待ちます。
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // 待ちます。変わったファイルを並べ替えて返します
+  val more = watcher.next(1000L)       // 1 秒の間に変更がなければ、空のリストです
+}
+```
+
+- リストには、追加、変更、削除されたファイルが入ります。名前の付け方は `Files::walk` と同じです。
+- まとめて保存したファイルは、1 つのリストで届きます。
+- `.git` やエディタの一時ファイルなど、ドットで始まるものは除きます。
+- `watcher.close()` は、別のスレッドの `next()` を空のリストで終わらせます。
+- ネットワークドライブや、コンテナにマウントしたディレクトリでも動きます。毎秒 10 回ほどファイルを調べ、
+  数が多いときは間隔を空けます。
+
 ## Resources モジュール
 
 Onionのスキームプレフィックス文字列リテラルの実体（`onion.Resources`）。デフォルトの静的

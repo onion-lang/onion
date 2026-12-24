@@ -65,7 +65,7 @@ onion.Cli#parse=console,exec
 
 The table covers:
 
-- **The standard library, all of it.** The classes with effects are `Files`, `FileResource`,
+- **The standard library, all of it.** The classes with effects are `Files`, `FileWatcher`, `FileResource`,
   `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`,
   `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`,
   `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`,

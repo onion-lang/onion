@@ -349,6 +349,26 @@ public:
     return result
   }
 
+  // ========== Watching ==========
+
+  /**
+   * Watches a directory, with everything below it, or one file. `next()` waits for changes.
+   * What starts with a dot, such as `.git`, is left out.
+   *
+   * Throws IOException when there is no such file.
+   */
+  static def watch(path: String): FileWatcher throws IOException = new FileWatcher(path)
+
+  /**
+   * Runs the action with the changed files each time some change, and does not return:
+   *
+   *   Files::watch("src") { changes -> println("changed: " + changes) }
+   *
+   * An exception of the action ends it. To go on with other work, watch in a thread of its own.
+   */
+  static def watch(path: String, action: List[String] -> ?): void throws IOException, InterruptedException =
+    new FileWatcher(path).each(action)
+
   // ========== Name parts ==========
 
   /**

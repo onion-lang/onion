@@ -1,0 +1,163 @@
+module onion
+
+import {
+  java.io.IOException
+  java.nio.file.FileVisitResult
+  java.nio.file.NoSuchFileException
+  java.nio.file.Path
+  java.nio.file.Paths
+  java.nio.file.SimpleFileVisitor
+  java.nio.file.attribute.BasicFileAttributes
+  java.util.HashMap
+  java.util.List
+  java.util.Map
+  java.util.TreeSet
+  java.nio.file.Files as JFiles
+}
+
+/**
+ * Tells which files of a directory changed; made by `Files::watch(path)`.
+ *
+ *   try (val watcher = Files::watch("src")) {
+ *     println(watcher.next())      // [main.on, util/text.on]
+ *   }
+ *
+ * It looks at the files again and again rather than asking the operating system, whose news differ
+ * from one system to the next, come seconds late on macOS, and do not come at all from a network
+ * drive or a container's mounted directory. A look at many files takes longer, so the pauses grow with it.
+ */
+final class FileWatcher conforms AutoCloseable {
+  static val PAUSE: Long = 100L
+
+  val asked: String
+  val base: Path
+  var seen: Map[String, String]
+  var pause: Long = PAUSE
+  var closed: Boolean = false
+
+  internal def this(path: String) throws IOException {
+    this.asked = path
+    this.base = Paths::get(path)
+    if !JFiles::exists(base) { throw new NoSuchFileException(path) }
+    this.seen = [:]
+    this.seen = look()
+  }
+
+public:
+  /**
+   * Waits for changes and returns the files that were added, changed or deleted: relative to the
+   * directory (using /) and sorted, as `Files::walk` names them. Files saved together come together.
+   * An empty list means that the watcher is closed.
+   */
+  def next(): List[String] throws InterruptedException = await(0L)
+
+  /** As `next()`, but gives up after so many milliseconds, with an empty list. */
+  def next(timeoutMillis: Long): List[String] throws InterruptedException {
+    if timeoutMillis <= 0L { throw new IllegalArgumentException("FileWatcher.next: the time must be positive, got " + timeoutMillis) }
+    return await(timeoutMillis)
+  }
+
+  /** Runs the action for each group of changes, until the watcher is closed. */
+  def each(action: List[String] -> ?): void throws InterruptedException {
+    var changes = next()
+    while !changes.isEmpty() {
+      action(changes)
+      changes = next()
+    }
+  }
+
+  /** Ends the watch. A `next()` that is waiting in another thread returns. */
+  override synchronized def close(): void {
+    closed = true
+    notifyAll()
+  }
+
+  override def toString(): String = "FileWatcher(" + asked + ")"
+
+private:
+  /** Sleeps, unless the watcher is closed first; whether it is still open. */
+  synchronized def rest(millis: Long): Boolean throws InterruptedException {
+    val until = System::nanoTime() + millis * 1000000L
+    while !closed {
+      val left = (until - System::nanoTime() + 999999L) / 1000000L
+      if left <= 0L { return true }
+      wait(left)
+    }
+    return false
+  }
+
+  def await(millis: Long): List[String] throws InterruptedException {
+    val until = System::nanoTime() + millis * 1000000L
+    val changed = new TreeSet[String]()
+    var last = seen
+    while true {
+      val now = look()
+      val fresh = differences(last, now)
+      last = now
+      changed.addAll(fresh)
+      if fresh.isEmpty() && !changed.isEmpty() {
+        // Quiet again. A file that came and went meanwhile is no change.
+        changed.retainAll(differences(seen, now))
+        if !changed.isEmpty() {
+          seen = now
+          return new java.util.ArrayList[String](changed)
+        }
+      }
+      if millis > 0L && changed.isEmpty() && System::nanoTime() >= until { return [] }
+      var time = pause
+      if millis > 0L && changed.isEmpty() { time = Math::max(1L, Math::min(time, (until - System::nanoTime()) / 1000000L)) }
+      if !rest(time) { return [] }
+    }
+    return []
+  }
+
+  static def differences(before: Map[String, String], after: Map[String, String]): TreeSet[String] {
+    val names = new TreeSet[String]()
+    foreach entry in after.entrySet() {
+      if before.get(entry.getKey()) != entry.getValue() { names.add(entry.getKey()) }
+    }
+    foreach name in before.keySet() {
+      if !after.containsKey(name) { names.add(name) }
+    }
+    return names
+  }
+
+  /** Every file there is now, with what tells one state of it from the next. */
+  def look(): Map[String, String] {
+    val start = System::nanoTime()
+    val found: Map[String, String] = new HashMap[String, String]()
+    try {
+      if JFiles::isDirectory(base) {
+        JFiles::walkFileTree(base, new Looking(base, found))
+      } else {
+        found[asked] = Looking::stateOf(JFiles::readAttributes(base, BasicFileAttributes::class))
+      }
+    } catch e: IOException {
+      // Deleted while we looked: the next look tells.
+    }
+    pause = Math::max(PAUSE, (System::nanoTime() - start) / 1000000L * 5L)
+    return found
+  }
+
+  internal final class Looking(val base: Path, val found: Map[String, String]) extends SimpleFileVisitor[Path] {
+    static def isHidden(path: Path): Boolean {
+      val name = path.getFileName()
+      return name != null && name.toString().startsWith(".")
+    }
+
+  public:
+    internal static def stateOf(attributes: BasicFileAttributes): String =
+      attributes.lastModifiedTime().toString() + " " + attributes.size() + " " + attributes.fileKey()
+
+    override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult =
+      if dir != base && isHidden(dir) { FileVisitResult::SKIP_SUBTREE } else { FileVisitResult::CONTINUE }
+
+    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult {
+      if !isHidden(file) { found[Files::relativeName(base, file)] = stateOf(attributes) }
+      return FileVisitResult::CONTINUE
+    }
+
+    override def visitFileFailed(file: Path, error: IOException): FileVisitResult = FileVisitResult::CONTINUE
+    override def postVisitDirectory(dir: Path, error: IOException): FileVisitResult = FileVisitResult::CONTINUE
+  }
+}

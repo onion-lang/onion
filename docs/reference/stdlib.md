@@ -1706,6 +1706,32 @@ Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
 
+### Watching Files
+
+`Files::watch(path)` tells which files change, in a directory with everything below it, or one file:
+
+```onion
+Files::watch("src") { changes ->       // runs for each group of changes, and does not return
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+Without an action it gives a `FileWatcher`, which waits when you ask:
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // waits; the changed files, sorted
+  val more = watcher.next(1000L)       // an empty list when nothing changes in a second
+}
+```
+
+- A list holds the files that were added, changed or deleted, named as `Files::walk` names them.
+- Files saved together come in one list.
+- What starts with a dot is left out: `.git`, an editor's swap files.
+- `watcher.close()` ends a `next()` of another thread, with an empty list.
+- It works on a network drive and in a container's mounted directory. It looks at the files about ten
+  times a second, and less often when there are many.
+
 ## Resources Module
 
 The entry points behind Onion's scheme-prefixed string literals (`onion.Resources`), on

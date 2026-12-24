@@ -64,7 +64,7 @@ onion.Cli#parse=console,exec
 
 表には次のものが入っています。
 
-- **標準ライブラリのすべて。** 効果を持つクラスは `Files`、`FileResource`、`Proc`、`Http`、
+- **標準ライブラリのすべて。** 効果を持つクラスは `Files`、`FileWatcher`、`FileResource`、`Proc`、`Http`、
   `HttpResource`、`Config`、`IO`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、`Archive`、
   `Db`、`Migration`、`Migrations`、`Schema`、`Seeds`、`Net`、`Server`、`WebApi`、`Sessions`、
   `RateLimit`、`Hash`、`Crypt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Log`、`ToolCli` です。

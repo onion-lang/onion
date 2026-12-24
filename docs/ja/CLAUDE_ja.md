@@ -213,7 +213,8 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Yaml`, `Toml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ
 - `Config` - パース済みJSONに対するドット記法での設定アクセス
 - `Codec` - Base64/hex/URLエンコード・デコード
-- `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)
+- `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)、`hmacSha256(key, text)`、時間が一定の比較 `same(a, b)`
+- `Crypt` - 共有の鍵による暗号化（`newKey`、`encrypt`、`decrypt`。鍵やテキストが違えば null）
 - `Outcome`, `Defect` - 外部データの読み取り結果: 値、またはそれが読めなかったすべての理由
 - `Pair` - 型を持つ2つの値。`record Pair[A, B](first: A, second: B)`。`xs.zip(ys)` が返す
 - `Origin` - 値がどこから来たか（読み取り元のテキスト上の位置）

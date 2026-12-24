@@ -1,0 +1,81 @@
+import { onion.test.FunSuite }
+
+/** Encryption, signatures and secrets. The fixed values come from another implementation and RFC 4231. */
+class CryptSpec extends FunSuite {
+  def refused(body: () -> Object?): Boolean {
+    try {
+      body()
+      return false
+    } catch e: IllegalArgumentException { return true }
+  }
+
+public:
+  def this {
+    test("a text comes back with its key only") {
+      val key = Crypt::newKey()
+      foreach text in ["", "a", "ひみつ 🔑", "x".repeat(100000)] {
+        Assert::equals(text, Crypt::decrypt(key, Crypt::encrypt(key, text)))
+      }
+      val hidden = Crypt::encrypt(key, "secret")
+      Assert::isNull(Crypt::decrypt(Crypt::newKey(), hidden))
+      Assert::isTrue(hidden != Crypt::encrypt(key, "secret"))
+      Assert::isTrue(hidden.matches("[A-Za-z0-9._-]+"))
+    }
+
+    test("a text with one character changed, cut or added does not decrypt") {
+      val key = Crypt::newKey()
+      val hidden = Crypt::encrypt(key, "secret")
+      for var i = 0; i < hidden.length(); i++ {
+        // The next character, so that at the end only bits that Base64 ignores may change.
+        val c = hidden.charAt(i)
+        val other = if c == 'Z' || c == 'z' || c == '9' || c == '_' || c == '-' { "A" } else { "" + ((c + 1) as Char) }
+        Assert::isNull(Crypt::decrypt(key, hidden.substring(0, i) + other + hidden.substring(i + 1)), "changed at " + i)
+        Assert::isNull(Crypt::decrypt(key, hidden.substring(0, i)), "cut at " + i)
+      }
+      Assert::isNull(Crypt::decrypt(key, hidden + "AAAA"))
+      Assert::isNull(Crypt::decrypt(key, "not encrypted"))
+    }
+
+    test("a text encrypted earlier still decrypts") {
+      val key = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
+      Assert::equals("hello", Crypt::decrypt(key, "v1.AAECAwQFBgcICQoLL2e6d6onl_81O4oEbSgjbc2dBXu7"))
+    }
+
+    test("what is not a key is refused, without showing it") {
+      Assert::isTrue(refused { Crypt::encrypt("hunter2", "x") })
+      Assert::isTrue(refused { Crypt::decrypt("", "x") })
+      try { Crypt::encrypt(Crypt::newKey() + "AAAA", "x") } catch e: IllegalArgumentException {
+        Assert::isTrue(!("" + e.getMessage()).contains("AAAA"))
+      }
+    }
+
+    test("HMAC with SHA-256") {
+      Assert::equals("5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843",
+        Hash::hmacSha256("Jefe", "what do ya want for nothing?"))
+      Assert::isTrue(refused { Hash::hmacSha256("", "x") })
+      Assert::isTrue(Hash::same("ab", "ab") && !Hash::same("ab", "ac") && !Hash::same("ab", "abc"))
+    }
+
+    test("a token is long, URL-safe and never the same") {
+      val tokens = (1..1000).map { i -> Rand::token() }
+      Assert::equals(1000, tokens.distinct().size)
+      Assert::isTrue(tokens.all { t -> t.matches("[A-Za-z0-9_-]{43}") })
+      Assert::equals(22, Rand::token(16).length())
+      Assert::isTrue(refused { Rand::token(4) })
+    }
+
+    test("bytes in Base64 and hex") {
+      val bytes = Codec::hexDecodeBytes("00fbFFfe")
+      Assert::equals("00fbfffe", Codec::hexEncodeBytes(bytes))
+      Assert::equals("APv//g==", Codec::base64EncodeBytes(bytes))
+      Assert::equals("APv__g", Codec::base64UrlEncodeBytes(bytes))
+      Assert::equals("00fbfffe", Codec::hexEncodeBytes(Codec::base64DecodeBytes("APv/\n/g==")))
+      Assert::equals("00fbfffe", Codec::hexEncodeBytes(Codec::base64UrlDecodeBytes("APv__g==")))
+      Assert::equals("a?b>", Codec::base64UrlDecode(Codec::base64UrlEncode("a?b>")))
+      Assert::isTrue(refused { Codec::base64UrlDecode("a+b/") })
+      Assert::isTrue(refused { Codec::hexDecodeBytes("0g") })
+    }
+  }
+}
+
+new CryptSpec().run()

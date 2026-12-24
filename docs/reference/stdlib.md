@@ -1386,6 +1386,15 @@ Generate a random UUID string:
 val id: String = Rand::uuid()   // e.g. "3fa85f64-5717-4562-b3fc-2c963f66afa6"
 ```
 
+### Rand::token
+
+Make a secret that nobody can guess, for a reset link or an API key:
+
+```onion
+val token: String = Rand::token()      // 43 characters, safe in a URL; 256 random bits
+val short: String = Rand::token(16)    // from 16 random bytes, the least it accepts
+```
+
 ## Assert Module
 
 Testing assertions via `onion.Assert`. Throws `AssertionError` on failure.
@@ -2168,6 +2177,16 @@ val stored = Hash::password("open sesame")       // the text to keep
 Hash::checkPassword("open sesame", stored)       // true; false when stored is null
 ```
 
+To sign a message with a shared key, as webhooks do, use `Hash::hmacSha256(key, text)`. Compare
+signatures with `Hash::same`, which takes the same time wherever two texts differ:
+
+```onion
+def isFromPartner(body: String, signature: String, key: String): Boolean =
+  Hash::same(Hash::hmacSha256(key, body), signature)
+```
+
+`Hash::hmacSha256Bytes(key, bytes)` signs raw bytes with a raw key.
+
 Each digest is also a builtin extension method on `String`, so it can be written as a
 method chain instead of a static call:
 
@@ -2194,7 +2213,16 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
+
+For bytes, such as a picture's, each form has a pair that ends in `Bytes`:
+
+| Bytes to text | Text to bytes |
+|---|---|
+| `Codec::base64EncodeBytes(bytes)` | `Codec::base64DecodeBytes(text)` |
+| `Codec::base64UrlEncodeBytes(bytes)` | `Codec::base64UrlDecodeBytes(text)` |
+| `Codec::hexEncodeBytes(bytes)` | `Codec::hexDecodeBytes(text)` |
 
 - `base64Decode` skips whitespace, so a file's trailing newline or `base64`'s 76-column lines decode as is.
   A byte order mark at the start (a file saved as "UTF-8 with BOM") is skipped too.
@@ -2209,6 +2237,23 @@ These are also builtin extension methods on `String`:
 "a b&c".urlEncode()
 s.urlDecode()
 ```
+
+## Crypt Module
+
+Encrypts a text or bytes with a key both sides hold (`onion.Crypt`, AES-256-GCM).
+
+```onion
+val key = Crypt::newKey()                       // make it once, keep it in the environment
+val hidden = Crypt::encrypt(key, "4111-1111")   // "v1.l40MPCTK..."
+Crypt::decrypt(key, hidden)                     // "4111-1111"
+```
+
+- `Crypt::decrypt` gives `null` when the key is another one, or when one character of the text was changed.
+- Each call of `Crypt::encrypt` gives another text, so two equal secrets do not look equal.
+- The result has only letters, digits, `.`, `-` and `_`. It fits a cookie, a URL or a column.
+- For bytes, use `Crypt::encryptBytes(key, bytes)` and `Crypt::decryptBytes(key, hidden)`.
+- A text that is not a key throws `IllegalArgumentException`.
+- For the password a person signs in with, use `Hash::password`. It cannot be turned back.
 
 ## Stats Module
 

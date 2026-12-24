@@ -1,0 +1,98 @@
+module onion
+
+import {
+  java.nio.charset.StandardCharsets
+  java.security.SecureRandom
+  java.util.Base64
+  javax.crypto.AEADBadTagException
+  javax.crypto.Cipher
+  javax.crypto.spec.GCMParameterSpec
+  javax.crypto.spec.SecretKeySpec
+}
+
+/**
+ * Encryption with a key both sides hold: AES-256-GCM, which also shows whether the text was
+ * changed on its way. Make a key once with `Crypt::newKey()` and keep it out of the source.
+ *
+ * What `encrypt` gives is ASCII without spaces, so it fits a cookie, a URL or a column. Each call
+ * gives another text for the same input, so two equal secrets do not look equal.
+ *
+ * For a password a person signs in with, use `Hash::password`: it cannot be turned back.
+ */
+final class Crypt {
+public:
+  /** A new random key, as a text to keep in a secret store or an environment variable. */
+  static def newKey(): String {
+    val key = new Byte[KEY_BYTES]
+    new SecureRandom().nextBytes(key)
+    return encode(key)
+  }
+
+  /** Encrypts a text. */
+  static def encrypt(key: String, text: String): String = encryptBytes(key, text.getBytes(StandardCharsets::UTF_8))
+
+  /** The text that `encrypt` was given, or null when the key is another one or a character was changed. */
+  static def decrypt(key: String, encrypted: String): String? {
+    val bytes = decryptBytes(key, encrypted)
+    return if bytes == null { null } else { new String(bytes, StandardCharsets::UTF_8) }
+  }
+
+  /** Encrypts bytes, such as a file's. */
+  static def encryptBytes(key: String, bytes: Byte[]): String {
+    val nonce = new Byte[NONCE_BYTES]
+    new SecureRandom().nextBytes(nonce)
+    val body = cipher(Cipher::ENCRYPT_MODE, key, nonce).doFinal(bytes)
+    val all = new Byte[NONCE_BYTES + body.length]
+    System::arraycopy(nonce, 0, all, 0, NONCE_BYTES)
+    System::arraycopy(body, 0, all, NONCE_BYTES, body.length)
+    return VERSION + encode(all)
+  }
+
+  /** The bytes that `encryptBytes` was given, or null as in `decrypt`. */
+  static def decryptBytes(key: String, encrypted: String): Byte[]? {
+    // The key is checked first: a bad key is a mistake in the program, whatever the text is.
+    val secret = keyBytes(key)
+    if !encrypted.startsWith(VERSION) { return null }
+    var all: Byte[]? = null
+    try {
+      all = Base64::getUrlDecoder().decode(encrypted.substring(VERSION.length()))
+    } catch e: IllegalArgumentException { return null }
+    val whole = all as Byte[]
+    // The last character has bits that decoding ignores: a text with those changed was changed too.
+    if VERSION + encode(whole) != encrypted { return null }
+    if whole.length < NONCE_BYTES + TAG_BITS / 8 { return null }
+    val nonce = java.util.Arrays::copyOf(whole, NONCE_BYTES)
+    try {
+      return start(Cipher::DECRYPT_MODE, secret, nonce).doFinal(whole, NONCE_BYTES, whole.length - NONCE_BYTES)
+    } catch e: AEADBadTagException { return null }
+  }
+
+private:
+  static val KEY_BYTES: Int = 32
+  static val NONCE_BYTES: Int = 12
+  static val TAG_BITS: Int = 128
+  // Names the method, so that a later one can still read what this one wrote.
+  static val VERSION: String = "v1."
+
+  def this { }
+
+  static def cipher(mode: Int, key: String, nonce: Byte[]): Cipher = start(mode, keyBytes(key), nonce)
+
+  static def start(mode: Int, key: Byte[], nonce: Byte[]): Cipher {
+    val cipher = Cipher::getInstance("AES/GCM/NoPadding")
+    cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(TAG_BITS, nonce))
+    return cipher
+  }
+
+  static def encode(bytes: Byte[]): String = Base64::getUrlEncoder().withoutPadding().encodeToString(bytes)
+
+  // The message must not show the key.
+  static def keyBytes(key: String): Byte[] {
+    var bytes: Byte[]? = null
+    try { bytes = Base64::getUrlDecoder().decode(key.trim()) } catch e: IllegalArgumentException { }
+    if bytes == null || (bytes as Byte[]).length != KEY_BYTES {
+      throw new IllegalArgumentException("Crypt: this is not a key; make one with Crypt::newKey()")
+    }
+    return bytes as Byte[]
+  }
+}

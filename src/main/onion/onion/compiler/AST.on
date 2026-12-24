@@ -167,7 +167,11 @@ public:
   static def M_DO_BINDING(): Int = 65536  // A local `val` the rewriter makes from a do-block bind; it warns as the bind's parameter would
   /** A local function can refer to its own name in its body. */
   static def M_LOCAL_DEF(): Int = 131072  // A local `val` the parser makes from a `def` in a block; its name is in scope in its own body
+  static val PARTS_PREFIX: String = "__parts_"
   static def ForeachEntryName(): String = "__foreach_entry"
+  /** The parameter behind `(a, b)` in `{ (a, b) -> ... }`; its place keeps nested ones apart. */
+  static def partsParameter(at: Location): String = PARTS_PREFIX + at.line() + "_" + at.column()
+  static def isPartsParameter(name: String): Boolean = name.startsWith(PARTS_PREFIX)
   /** `foreach (a, b, c) in xs { body }`: `foreach entry in xs { val (a, b, c) = entry; { body } }`. */
   static def foreachNames(location: Location, names: List[String], collection: Expression, body: BlockExpression): ForeachExpression {
     val element = new Argument(location, ForeachEntryName(), null, null, false)

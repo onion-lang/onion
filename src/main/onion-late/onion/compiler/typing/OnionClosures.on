@@ -56,6 +56,15 @@ final class OnionClosures {
     return args[args.length - 1]
   }
 
+  /** The lambda's parameters as the hint of E0101 rewrites them: `k, v` for `{ (k, v) -> ... }`, `(a, b)` for `{ a, b -> ... }`. */
+  static def otherForm(node: AST.ClosureExpression): String {
+    val names = new ArrayList[String]()
+    foreach arg in node.argsList() { names.add(arg.name()) }
+    if names.size() != 1 || !AST::isPartsParameter(names[0]) { return "(" + String::join(", ", names) + ")" }
+    val body = node.body() as AST.BlockExpression
+    return String::join(", ", (body.elementsList()[0] as AST.DestructuringDeclaration).namesList())
+  }
+
   def typeClosureOrNull(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? {
     val name = node.mname()
     val relaxed = host.isRelaxed(node.typeRef())
@@ -169,7 +178,7 @@ final class OnionClosures {
     if chosen == null {
       val expectedArity = arityMismatch(samHolder, implName, argTypes.length)
       if candidates.isEmpty() && expectedArity >= 0 {
-        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(argTypes.length, typeRef, expectedArity))
+        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(argTypes.length, typeRef, expectedArity, otherForm(node)))
       } else {
         host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(typeRef, implName, argTypes))
       }
@@ -313,7 +322,7 @@ final class OnionClosures {
       // No method of that arity: the lambda has the wrong parameter count (#2069).
       val expectedArity = arityMismatch(holder, implName, args.length)
       if expectedArity >= 0 {
-        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(args.length, target, expectedArity))
+        host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(args.length, target, expectedArity, otherForm(node)))
       } else {
         val placeholders = new TypedAST.Type[args.length]
         for var k: Int = 0; k < args.length; k++ { placeholders[k] = asType(host.rootClass()) }

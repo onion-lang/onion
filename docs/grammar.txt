@@ -147,7 +147,8 @@ primary               ::= id
    lambdas, and trailing lambdas all use '->'. A trailing lambda follows a call
    -- unqualified, instance (`obj.m`) or static (`Type::m`), with or without
    parentheses -- as its last argument; its parameters are not
-   parenthesized, and a parameter's type may not itself be a bare function type
+   parenthesized (`(a, b)` is one parameter, taken apart as in `val (a, b) = p`),
+   and a parameter's type may not itself be a bare function type
    (write such a lambda in the parenthesized form). With no parameters the
    arrow may be omitted (`f { body }`), except in a condition position -- the
    condition of if/while/do-while, the collection of foreach, the scrutinee of
@@ -159,6 +160,7 @@ lambda                ::= '(' [lambda_param (',' lambda_param)*] ')' '->' (block
 lambda_param          ::= id [':' type]
 trailing_lambda       ::= '{' [[trailing_param (',' trailing_param)*] '->'] block_elements? '}'
 trailing_param        ::= id [':' type_no_arrow]
+                       | '(' id (',' id)+ ')'
 
 list_literal          ::= '[' terms? ']'
 terms                 ::= term (',' term)*

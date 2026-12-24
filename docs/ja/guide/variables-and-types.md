@@ -112,6 +112,29 @@ println(names.size)       // geo のトップレベルの値
 - import した 2 つのライブラリが同じ名前を持つときは、見つからない扱いになります。クラス名を付けて書きます。`geo.on` の `area` なら `geoMain::area(3, 2)` です。
 - `internal def` と書いた関数は、そのモジュールの中でだけ使えます。
 
+## 分解宣言
+
+`val (a, b) = expr` は、レコードの構成要素を順に名前へ入れます。`Map.Entry` ならキーと値です。
+`var` にすると、あとから代入できます。`expr` の評価は1回だけで、名前の数が合わなければコンパイルエラーです。
+
+```onion
+record Point(x: Int, y: Int)
+
+val (a, b) = new Point(1, 2)   // a = 1, b = 2
+var (mx, my) = new Point(7, 8)
+mx = mx + 1
+```
+
+リストと配列は、添字の順に分解します。要素が名前より少ないと、例外を投げます。
+
+```onion
+val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
+```
+
+`_` は値を使わないという意味で、何度でも書けます: `val (_, _, year) = date.split("/")`。
+`foreach`（[制御構文](control-flow.md)）と[トレイリングラムダ](lambda-expressions.md#トレイリングラムダ)でも、
+同じように分解できます。
+
 ## ジェネリック型
 
 ジェネリック型は `[]` で型引数を指定します（raw 型は禁止 = E0066）。型引数にはプリミティブ型（`Int` など）も使え、JVM の消去に伴い境界で自動的にボックス化／アンボックス化されます：

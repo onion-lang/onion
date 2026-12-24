@@ -308,6 +308,10 @@ A `List` and an array are taken apart by index. One that is shorter than the nam
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
 
+`_` ignores a value, as often as needed: `val (_, _, year) = date.split("/")`. A `foreach`
+([Control Flow](control-flow.md)) and a [trailing lambda](lambda-expressions.md#trailing-lambdas)
+take a value apart in the same way.
+
 ## Generic Types (Java Generics)
 
 When using Java generic types, specify type parameters with `[]`:

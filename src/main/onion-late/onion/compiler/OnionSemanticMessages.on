@@ -782,7 +782,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
   }
 
-  /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556). */
+  /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556), and JUnit's assertions in a `FunSuite` (#4020). */
   static def foreignMemberName(t: Object?, name: String): String? {
     if t == null { return null }
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
@@ -802,6 +802,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "shutdown" => return "close"
         case "shutdownNow" => return "close"
         case "execute" => return "submit"
+        case _ => return null
+      }
+    }
+    // JUnit's and unittest's assertion names inside a FunSuite (#4020).
+    if implementsType(asClassType(t as Object), "onion.test.FunSuite") {
+      name match {
+        case "assertTrue" => return "assert(condition)"
+        case "assertFalse" => return "assert(!condition)"
+        case "assertEqual" => return "assertEquals(actual, expected)"
         case _ => return null
       }
     }

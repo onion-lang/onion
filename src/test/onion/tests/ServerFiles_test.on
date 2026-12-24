@@ -127,6 +127,29 @@ public:
       } catch e: java.nio.file.NoSuchFileException {}
     }
 
+    test("sends every byte of a file, the parts asked for, and goes on with the connection") {
+      val bytes = new Byte[200001]
+      for var i = 0; i < bytes.length; i++ { bytes[i] = (i * 31 + i / 256) as Byte }
+      Files::writeBytes(dir + "/public/noise.png", bytes)
+      foreach i in 1..3 { assert(java.util.Arrays::equals(get("/assets/noise.png").bytes(), bytes), "whole") }
+      foreach (from, to) in [[0, 0], [1, 65536], [65535, 200000], [200000, 200000]] {
+        val part = Http::request("GET", base + "/assets/noise.png").header("Range", "bytes=#{from}-#{to}").sendOrThrow()
+        assertEquals(part.status(), 206)
+        assert(java.util.Arrays::equals(part.bytes(), java.util.Arrays::copyOfRange(bytes, from, to + 1)), "#{from}-#{to}")
+      }
+    }
+
+    test("a handler that leaves its thread interrupted is answered, and so is the next request") {
+      server.get("/interrupted") { req -> Thread::currentThread().interrupt(); Server::file(dir + "/public/big.png") }
+      server.get("/interrupted-text") { req -> Thread::currentThread().interrupt(); Server::text("fine") }
+      val conn = Net::connect("localhost", server.port())
+      conn.write("GET /interrupted-text HTTP/1.1\r\nHost: x\r\n\r\nGET /interrupted HTTP/1.1\r\nHost: x\r\n\r\nGET /assets/none.txt HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+      val answer = conn.readAll()
+      conn.close()
+      assertEquals(answer.split("HTTP/1.1 200 OK").size, 4)
+      assert(answer.length() > 300000, "" + answer.length())
+    }
+
     test("refuses to serve a directory that is not there") {
       try {
         server.files("/x", dir + "/nowhere")

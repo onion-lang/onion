@@ -1905,7 +1905,7 @@ public:
       }
       val before = HttpFile::about(file)
       // Opened before the status goes out, so an unreadable file is not a broken 200.
-      try (val in = JFiles::newInputStream(file)) {
+      try (val in = opened(file)) {
         val about = HttpFile::about(file)
         // Replaced while it was opened: these bytes must not go out under the name of others.
         send(exchange, response, in, about.size(), if about.isSame(before) { about } else { null })
@@ -1984,8 +1984,18 @@ public:
       }
       exchange.sendResponseHeaders(status, length)
       val out = exchange.getResponseBody()
-      copy(body, out, length)
+      if !(body is java.io.FileInputStream && sendsFile(exchange, body as java.io.FileInputStream, length)) { copy(body, out, length) }
       out.close()
+    }
+
+    /** The JDK's own stream for a file on disk: `sendsFile` needs its channel. */
+    static def opened(file: Path): InputStream throws IOException =
+      if file.getFileSystem() == java.nio.file.FileSystems::getDefault() { new java.io.FileInputStream(file.toFile()) } else { JFiles::newInputStream(file) }
+
+    /** Whether the file went out without passing through this program. */
+    static def sendsFile(exchange: HttpWire.Exchange, file: java.io.FileInputStream, length: Long): Boolean {
+      val channel = file.getChannel()
+      return exchange.sendFile(channel, channel.position(), length)
     }
 
     /** Compresses the body while sending it, so its length is known to nobody beforehand. */

@@ -93,14 +93,15 @@ internal final class HttpWire {
   internal static val WRITE_MILLIS: Int = 60000
   internal static val HANDSHAKE_MILLIS: Int = 10000
   internal static val PIECE: Int = 8192
-  // What is written under one deadline. A client that takes this much in time is slow, not gone.
-  internal static val STRIDE: Int = 16 * 1024
+  // What is written under one deadline, so a client may take 1000 bytes a second, as it may send.
+  internal static val STRIDE: Int = 64 * 1024
   internal static val MAX_CHUNK_LINE: Int = 1024
   internal static val MAX_TRAILERS: Int = 8192
 
   internal def this(address: InetSocketAddress, tls: ((Socket, Boolean) -> Socket)?) {
     this.tls = tls
-    this.socket = new ServerSocket()
+    // With a channel, whose connections can have files sent by the system itself (`sendFile`).
+    this.socket = java.nio.channels.ServerSocketChannel::open().socket()
     // The system cuts this to its own limit. Too short a queue costs a new client a second or more.
     socket.bind(address, 4096)
     this.bound = socket.getLocalSocketAddress() as InetSocketAddress
@@ -273,7 +274,8 @@ internal final class HttpWire {
       client = shaken(raw)
       val shut = client
       val in = new Incoming(client.getInputStream())
-      val out = new BufferedOutputStream(new Timed(raw, client.getOutputStream(), writing), 8192)
+      val timed = new Timed(raw, client.getOutputStream(), writing)
+      val out = new BufferedOutputStream(timed, 8192)
       if client is javax.net.ssl.SSLSocket && (client as javax.net.ssl.SSLSocket).getApplicationProtocol() == "h2" {
         val two = new HttpTwo(this, raw, client, in, out, handler)
         twos.add(two)
@@ -292,6 +294,7 @@ internal final class HttpWire {
         }
         if asked == null { return }
         asked!!.secure = client !== raw
+        asked!!.timed = timed
         asked!!.hangUp = () -> hangUp(raw, shut)
         again = answer(asked!!, handler) && !stopping
         share.giveAll()
@@ -379,7 +382,11 @@ public:
    */
   internal def work(task: Runnable): void throws IOException, InterruptedException {
     val pool = hands
-    if pool == null { task.run(); return }
+    if pool == null {
+      // Left interrupted, the thread would close the connection and the file at its next step.
+      try { task.run() } finally { if !stopping { Thread::interrupted() } }
+      return
+    }
     val running = pool.submit(task)
     try {
       running.get()
@@ -674,6 +681,7 @@ public:
 
     override def write(from: Byte[], start: Int, count: Int): void throws IOException {
       var at = 0
+      val interrupted = Thread::interrupted() // which would close the connection instead of writing
       try {
         while at < count {
           val n = Math::min(HttpWire::STRIDE, count - at)
@@ -681,10 +689,29 @@ public:
           out.write(from, start + at, n)
           at += n
         }
-      } finally { writing.remove(client) }
+      } finally {
+        writing.remove(client)
+        if interrupted { Thread::currentThread().interrupt() }
+      }
     }
 
     override def flush(): void throws IOException { out.flush() }
+
+    internal def send(file: java.nio.channels.FileChannel, from: Long, count: Long, to: java.nio.channels.SocketChannel): void throws IOException {
+      var at = 0L
+      val interrupted = Thread::interrupted()
+      try {
+        while at < count {
+          writing.put(client, JLong::valueOf(System::nanoTime() + HttpWire::WRITE_MILLIS * 1000000L))
+          val n = file.transferTo(from + at, Math::min(HttpWire::STRIDE as Long, count - at), to)
+          if n <= 0L { throw new IOException("the file became shorter while it was sent") }
+          at += n
+        }
+      } finally {
+        writing.remove(client)
+        if interrupted { Thread::currentThread().interrupt() }
+      }
+    }
   }
 
   /** One request and its answer. */
@@ -709,6 +736,8 @@ public:
     internal var id: String = ""
     /** Whether the connection itself is HTTPS. */
     internal var secure: Boolean = false
+    /** The way to the client below the buffer. */
+    internal var timed: Timed? = null
     /** Ends the connection from another thread. */
     internal var hangUp: () -> void = () -> { }
     /** Whether errors of its handler go to `Log`. */
@@ -938,6 +967,18 @@ public:
 
     def getResponseBody(): OutputStream = sent!!
 
+    /** Sends a part of a file as the body, copied by the system itself; false when that cannot be done here. */
+    def sendFile(file: java.nio.channels.FileChannel, from: Long, length: Long): Boolean throws IOException {
+      if secure || stream != null { return false } // these bytes are to be encrypted first
+      val to = client.getChannel()
+      if to == null { return false }
+      val body = sent!!
+      body.passes(length)
+      out.flush()
+      timed!!.send(file, from, length, to)
+      return true
+    }
+
     /** Hands the connection over: `next` runs when the handler is done, and the connection ends with it. */
     def handOver(next: () -> void): void { successor = next }
   }
@@ -1098,6 +1139,14 @@ public:
     }
 
     internal def isWhole(): Boolean = left <= 0L
+
+    /** Counts what goes out another way than through this. */
+    internal def passes(count: Long): void {
+      if left != count { throw new IOException("not the answer's length") }
+      left = 0L
+      written += count
+    }
+
     internal def count(): Long = written
 
   public:

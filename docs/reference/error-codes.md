@@ -18,15 +18,8 @@ A value of one type was used where a different type was expected.
 val x: Int = "hello"   // E0000: String where Int expected
 ```
 
-Common fixes:
-- Check the expected type and convert the value explicitly (e.g. `Int::parseInt(s)`).
-- For nullable-to-non-null mismatches, the compiler now appends a hint suggesting `!!`, `?:`, or a null-check.
-
-```onion
-val name: String? = lookup()
-val sure: String = name     // E0000 + nullable hint
-val fixed: String = name ?: ""
-```
+Fix: convert the value explicitly, for example with `Integer::parseInt(s)`. A nullable value (`T?`) used
+where `T` is expected is [`E0070`](#e0070--nullable-value-used-without-a-null-check).
 
 ### `E0001` — Incompatible operand type
 
@@ -154,15 +147,8 @@ annotation, e.g. `val b: Box[String, String]? = null`.
 
 ### `E0032` — Type argument must be a reference type
 
-Guards against substituting `void` for a type parameter. The check has live
-report sites in the type checker, but is not reachable from valid Onion
-source today: the grammar's `type()` production, used at every
-type-argument and type-alias-target position, never routes through
-`void_type()` (only a method's `return_type()` does). So `void`/`Unit`
-cannot actually be written as a type argument — `new Box[void]()`,
-`Box[void]`, and `type T = void` are all syntax errors, not E0032. See
-`SemanticErrorCodeCoverageSpec` for the reasoning behind leaving this one
-untriggered rather than fabricating a non-existent example.
+`void` cannot be a type argument. Current syntax has no way to write one: `new Box[void]()` and
+`type T = void` are syntax errors, so you should not see this code.
 
 ### `E0033` — Method is not generic
 
@@ -193,10 +179,8 @@ public:
 
 ### `E0035` — Erased JVM signature collision
 
-Two overloads have parameter types that differ in Onion's type system but erase
-to the same JVM method descriptor (generics are erasure-based, so `List[String]`
-and `List[Integer]` are indistinguishable at the bytecode level), so the class
-file cannot carry both.
+Two overloads have different parameter types in Onion, but the same ones on the JVM. Generics are
+erased, so `List[String]` and `List[Integer]` are the same type there.
 
 ```onion
 class C {
@@ -207,9 +191,7 @@ public:
 }
 ```
 
-Fix: give the overloads different erased signatures (e.g. different arity, or
-a parameter type that doesn't erase to the same class), or merge them into one
-method that dispatches internally.
+Fix: give one overload another number of parameters or another class, or merge them into one method.
 
 ## Resolution errors
 
@@ -262,15 +244,8 @@ public:
 
 ### `E0005` — Method not found
 
-No method matches the call.  If a method with the same name exists but the argument types differ, the compiler lists the available signatures.
-
-A top-level function is named on its own (`a function applicable for helper(Int, Int) is
-not found`), never through the file's synthetic container class. A "did you mean"
-suggestion names only a member the call could reach — not a library class's private
-member, and one that takes that many arguments — and prefers one whose parameters also
-take the argument types. When no such member is close by name, it falls back to the
-closest-named member that takes a different number of arguments (`Strings::trimm(s, 1)`
-suggests `trim`), still never a library class's private member.
+No method matches the call. If the name exists with other argument types, the message lists the
+available signatures. If a method that the call could reach has a similar name, the message suggests it.
 
 ### `E0006` — Ambiguous method
 
@@ -297,10 +272,7 @@ of the overloads so only one candidate matches.
 
 ### `E0011` — Duplicated global variable definition
 
-A top-level `var`/`val` is declared twice with the same name — whether both are
-modifier-qualified (`static var x = ...` twice) or bare (no modifier; a bare
-top-level `var`/`val` is promoted to a `public static` field of the script's
-synthetic class, so it is just as global as the modifier-qualified form).
+Two top-level `var`/`val` declarations have the same name, with or without a modifier such as `static`.
 
 ```onion
 static var x: Int = 1
@@ -461,10 +433,7 @@ correctly — this only fires when `::` is applied to a variable.
 
 ### `E0091` — Class used as a value
 
-The mirror image of `E0071`: a bare capitalized name that resolves to a real
-class — not a local variable or field — was used where a value is expected,
-typically as the target of `.member`. Instead of the generic "local variable
-not found", the compiler points at `::`.
+A class name was used where a value is expected, usually before a `.`. It is the opposite of `E0071`.
 
 ```onion
 static def main(args: String[]): void {
@@ -472,19 +441,12 @@ static def main(args: String[]): void {
 }
 ```
 
-Fix: use `::` for a static member (`System::currentTimeMillis()`); `.` is
-only for an instance's members. A real local variable with the same name as
-a class still resolves correctly — this only fires when the name resolves to
-neither a variable nor a field.
+Fix: use `::` for a static member (`System::currentTimeMillis()`). `.` is for the members of an instance.
 
 ### `E0092` — Cannot instantiate primitive type
 
-`new` was applied to one of Onion's capitalized primitive type names (`Int`,
-`Long`, `Double`, `Boolean`, `Byte`, `Short`, `Char`, `Float`) — the
-Java/Kotlin habit of boxing with `new Integer(...)`/`new Double(...)`.
-Those names resolve to the primitive `BasicType`, not a class, so without
-this check the mismatch surfaced as the generic `E0000` "type Object is
-expected, but type Double is used", with nothing pointing at the fix.
+`new` was applied to a primitive type (`Int`, `Long`, `Double`, `Boolean`, `Byte`, `Short`, `Char`,
+`Float`).
 
 ```onion
 static def main(args: String[]): void {
@@ -492,10 +454,8 @@ static def main(args: String[]): void {
 }
 ```
 
-Fix: primitive values need no construction — write the literal directly
-(`val d = 1.5`). If a boxed `java.lang.Object` is actually needed, construct
-the boxed wrapper class instead: `JByte`, `JShort`, `JCharacter`,
-`JInteger`, `JLong`, `JFloat`, `JDouble`, or `JBoolean`.
+Fix: write the literal (`val d = 1.5`). Boxing is automatic where an object is needed. The wrapper classes
+are `JByte`, `JShort`, `JCharacter`, `JInteger`, `JLong`, `JFloat`, `JDouble` and `JBoolean`.
 
 ### `E0020` — Cannot return value
 
@@ -693,63 +653,43 @@ Fix: exclude `null` first (`if b != null { ... }`, `b ?: default`, or
 
 ### `E0061` — Record component type unsupported by `from re"..."` or a `shape` clause
 
-A `record ... from re"..."` clause derives `parse`/`parseAll` by converting each
-regex capture group to its component's type. Only `String`, `Int`, `Long`,
-`Double`, `Float`, `Boolean`, `Short`, and `Byte` components can be produced
-this way.
+A clause that reads text into a record met a component type it cannot read.
 
 ```onion
 record Inner(x: Int)
 record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a supported component type
 ```
 
-A `shape name = ...` clause (regex or `config`) reads its components the same
-way, so the same restriction applies; the message names the clause that could not
-produce the component (`shape line = re"..."`, `from re"..."`).
+| Clause | Component types it reads |
+|---|---|
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, and `T?` of these |
+| `shape name = json`, `yaml`, `toml` | the same; an enum; a `java.time` value; `BigDecimal`, `BigInteger`, `UUID`, `URI`; a record with such a shape of its own; `List[T]` and `Map[String, T]` of these; and `T?` of any of these |
 
-`from re"..."` and a regex/`config` shape also accept `T?` of any of those
-scalars — the capture group (or key) may be absent, and the component is then `null`
-instead of the non-null sentinel (`""` for `String`) a missing non-nullable component
-still gets. `T?` is only accepted when the inner type `T` is itself a supported scalar;
-`Inner?` for an unsupported `Inner` is still E0061. `derive!(Json, Yaml)` accepts `T?`
-too, with the same null-for-absent semantics — see E0062.
-
-A `shape name = json`, `yaml` or `toml` clause reads more: besides the scalars, an enum, a `java.time`
-value, `BigDecimal`, `BigInteger`, `UUID`, `URI`, a
-record `R` that declares a json, yaml or toml shape of its own, `List[T]` and `Map[String, T]` of these, and `T?` of any of these.
-Anything else is still E0061 for it — a `Map` with other keys, an array, `List[List[S]]`, `List[S?]`, a
-record with no json shape, or a type alias standing for one of the accepted types:
+An absent `T?` component is `null`. These are E0061 in every clause: a `Map` with other keys, an array,
+`List[List[S]]`, `List[S?]`, and a record without a shape:
 
 ```onion
 record Inner(x: Int)                                   // no json shape
 record R(a: String, b: Inner) { shape doc = json }     // E0061: shape doc = json cannot read Inner
 ```
 
-Every shape of a record reads the same components, so a record whose json shape reads a
-`List[String]` but which also declares `shape line = re"..."` is E0061 naming the regex
-clause.
+All shapes of a record read the same components. A record with a `List[String]` therefore cannot also have
+a regex shape. The message names the clause that failed.
 
-Fix: keep every component in the supported scalar set (or, for a json shape, in the
-extended set above — give a nested record its own `shape doc = json`), or parse the
-field manually after a plain `from re"..."` match on the rest.
+Fix: use a type from the table, or give a nested record its own `shape doc = json`.
 
 ### `E0062` — Record component type unsupported by `derive!`
 
-`derive!(Json)` and `derive!(Yaml)` both generate their `fromX`/`toX` pair by
-mapping each component to a scalar — they share the same `toMap`/`fromMap`
-core, so the restriction is identical for both. Only `String`, `Int`, `Long`,
-`Double`, `Float`, `Boolean`, `Short`, and `Byte` components are supported —
-the same set as `from re"..."` — plus `T?` of any of them (#1969).
+`derive!(Json)` and `derive!(Yaml)` read and write scalar components only: `String`, `Int`, `Long`,
+`Double`, `Float`, `Boolean`, `Short`, `Byte`, and `T?` of these.
 
 ```onion
 record Inner(z: Int)
 record Bad(a: String, b: Inner) derive!(Json)   // E0062: Inner cannot be serialized
 ```
 
-A nullable component reads a missing key or a JSON/YAML `null` as `null`, and writes a
-`null` value back as a real JSON/YAML `null` (not an omitted key). A present key whose
-value is the wrong type still fails the whole record, same as a missing non-nullable one
-does — nullability only makes *absence* a value, not a wrong type:
+A `T?` component reads a missing key or a `null` as `null`, and writes `null` back. A value of the wrong
+type still fails the whole record:
 
 ```onion
 record Person(name: String, nickname: String?) derive!(Json)
@@ -757,7 +697,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-Fix: keep every component in the supported scalar set (`T` or `T?` of one).
+Fix: use a scalar type. For lists and nested records, use `shape doc = json` instead of `derive!`.
 
 ### `E0063` — Unknown `derive!` marker
 
@@ -773,19 +713,13 @@ Fix: use `derive!(Json)`, `derive!(Yaml)`, or `derive!(Json, Yaml)`, or remove t
 
 ### `E0086` — Duplicate record component
 
-Two components of the same record declare the same name. Each component name
-generates a private field and a public accessor method, so a repeated name
-would collide with itself — left unchecked, this only failed once something
-loaded the generated class (a `ClassFormatError`, surfaced as an internal
-I0000 error) rather than at compile time.
+Two components of a record have the same name.
 
 ```onion
 record R(a: Int, a: Int)   // E0086: duplicated record component a in R
 ```
 
-Fix: rename one of the components.
-
-
+Fix: rename one of them.
 
 ### `E0073` — Map cannot be iterated directly
 
@@ -803,8 +737,6 @@ foreach (k, v) in m { println(k + "=" + v) }
 foreach k: String in m.keySet() { println(k) }
 ```
 
-
-
 ### `E0076` — Unknown shape format
 
 A `shape name = <format>` clause names a document format the compiler does not know.
@@ -818,7 +750,6 @@ record Pt(x: Int, y: Int) {
 ```
 
 For an inline pattern, write `shape name = re"..."`.
-
 
 ## Capability errors
 
@@ -898,23 +829,7 @@ Fixes:
 
 ### `E0070` — Nullable value used without a null check
 
-A value of nullable type (`T?`) was used somewhere that requires it to be
-definitely non-null, with no null-check in between. This one code covers
-several forms, sharing the same fix:
-
-- **Member access** — a field (not method) accessed directly on a nullable receiver (`x.length` where `x: String?`).
-- **Indexing** — `b[i]` / `b[i] = v` / `b[i] += v` on a nullable array, `List`, or `Map` (`b: List[Int]?`).
-- **Operators** — a nullable operand of a unary (`-n`, `+n`, `~n`, `!b`), binary (`+ - * / % < > <= >= & | ^`), shift (`<< >> >>>`), post-increment/decrement (`n++` / `n--`), or compound-assignment (`n += 1`, `n <<= 1`, ...) operator.
-- **Condition** — a nullable `Boolean?` used directly as an `if` / `while` / `do-while` / `for` condition, or a `match` guard (`case x if ...`).
-- **`foreach` collection** — `foreach x: T in expr` where `expr` has nullable type.
-- **Destructuring** — `val (a, b) = expr` where `expr` is a nullable record.
-- **Array size** — `new T[n]` where a dimension `n` has nullable type (`n: Int?`).
-- **`try`-with-resources initializer** — `try (val r = res) { }` where `res` has nullable type.
-- **`throw` operand** — `throw expr` where `expr` has nullable type.
-- **`match` scrutinee** — `match s { ... }` where `s` has nullable type (only when there's no unconditional pattern such as `case _` -- either one already handles a `null` scrutinee correctly).
-- **Range bound** — `a..b` / `a..<b` where `a` or `b` has nullable type (these desugar to a `Range` constructor call, so a nullable bound is rejected the same way as any other dereference-like use).
-- **Assignment / declaration** — a nullable value assigned where a non-null type is expected: a `val`/`var` declaration's initializer, a `return` value, a plain reassignment, or a field initializer (a target that itself accepts null -- a nullable-typed declaration, or a bare/platform type parameter -- is unaffected).
-- **`catch` clause type** — `catch e: E?` where the declared exception type is nullable. Unlike the forms above, there is no value to null-check here -- a caught exception is never null, so the fix is to drop the `?` from the catch clause's declared type.
+A value of nullable type (`T?`) was used where `null` is not allowed, without a null check.
 
 ```onion
 class Test {
@@ -926,30 +841,44 @@ public:
 }
 ```
 
-Fix: use `?.` / `?[` to access it safely, `?:` to supply a default, `!!` to
-assert non-null, or check for null first (`if x != null { ... }`).
+Fix it one of these ways:
 
-**Special case — a top-level script `var`:** unlike a top-level `val` or a
-method-local `var`, a top-level script `var` is never narrowed by a null
-check, because it is promoted to a mutable field rather than a local
-variable:
+- `?.` or `?[` to access it safely
+- `?:` to supply a default
+- `!!` to assert that it is not null
+- a check first: `if x != null { ... }`
+
+The code covers these uses of a nullable value:
+
+| Use | Example |
+|---|---|
+| member access, indexing | `x.length`, `b[i]`, `b[i] = v` |
+| an operand | `n + 1`, `-n`, `n++`, `n += 1` |
+| a condition or a `match` guard | `if flag { }` with a `Boolean?` |
+| a `foreach` collection, a range bound, an array size | `foreach x in xs { }`, `1..n`, `new Int[n]` |
+| destructuring | `val (a, b) = p` |
+| a `match` value, unless a pattern takes everything | `s match { case "a" => 1 }` |
+| `throw`, or a resource of `try` | `throw e`, `try (val r = res) { }` |
+| assigning, initializing or returning where the type is not nullable | `val s: String = name` |
+
+`catch e: E?` is E0070 too. A caught exception is never null, so remove the `?`.
+
+**A top-level `var`:** a null check does not help when a function or a lambda also assigns the variable.
+It could become `null` again after the check:
 
 ```onion
 var s: String? = "hi"
+def clear(): void { s = null }
 if s != null {
-  IO::println(s.length)   // E0070, even though the check right above is exactly the fix
+  IO::println(s.length)   // E0070
 }
 ```
 
-The diagnostic adds a hint naming the actual workaround -- copy the value to
-a local first: `val t = s`, then use `t`. Whether this case should be
-narrowed like the others is an open design question (#2026, #2031); this is
-a diagnostics-only fix, not a semantics change.
+Copy it to a `val` first (`val t = s`), and check `t`.
 
 ### `E0081` — Tool parameter cannot be read from the command line
 
-A `tool`'s parameters must all be readable from a command-line argument, since the CLI
-is derived from them.
+The command line of a `tool` comes from its parameters, so each one must be readable from an argument.
 
 ```onion
 record P(x: Int)
@@ -960,11 +889,7 @@ tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0
 //        or an enum of the same module.
 ```
 
-This used to be silent: CLI synthesis skipped such a script, which then compiled to a
-program with no `main` and nothing to run (issue #424).
-
-A `List[String]` or `String[]` parameter gets a message of its own: a `tool` cannot take a
-list of arguments yet. Take one flag and split it:
+A `tool` cannot take a `List[String]` or a `String[]` yet. Take one flag and split it:
 
 ```onion
 tool greet(csv: String = "") requires { console } {
@@ -1068,11 +993,7 @@ each other.
 
 ### `E0084` — Duplicate extension method
 
-Two methods with the same name and parameter types are declared in the same
-`extension` block. Left unchecked, the generated container class would carry two
-methods with an identical JVM signature, which only fails once something loads the
-class (a `ClassFormatError`, surfaced as an internal I0000 error) rather than at
-compile time.
+An `extension` block has two methods with the same name and parameter types.
 
 ```onion
 extension Double {
@@ -1081,29 +1002,19 @@ extension Double {
 }
 ```
 
-Fix: remove or rename the duplicate. Two extension methods with the same name but
-different parameter types are unaffected — that's ordinary overloading.
+Fix: remove or rename one. Methods with different parameter types are ordinary overloads.
 
 ### `E0102` — Duplicate `extension` block for the same receiver type
 
-Two `extension` blocks for the exact same receiver type appear in one file —
-whether the identical concrete instantiation written twice, or the same
-non-generic type split across two blocks (e.g. one per concern, for
-readability). Both would lower to the same generated container class, so
-without this check the second block collided later as a generic
-duplicate-class error naming the internal mangled class
-(`Extension$List_int`), and every method the second block declared was then
-silently unreachable — reported, if at all, through an unrelated "method not
-found" at the call site.
+A file has two `extension` blocks for exactly the same receiver type.
 
 ```onion
 extension List[Int] { def foo(): Int = 1 }
 extension List[Int] { def bar(): Int = 2 }   // E0102: an extension block for List[int] is already defined
 ```
 
-Fix: combine the methods into the first block. Distinct concrete
-instantiations of the same generic receiver do not collide
-(`extension List[Int]` and `extension List[String]` can coexist).
+Fix: put the methods in one block. `extension List[Int]` and `extension List[String]` are different types
+and can stand side by side.
 
 ### `E0103` — `foreach (a, b)` over elements that cannot be taken apart
 
@@ -1125,23 +1036,21 @@ foreach a in [1, 2, 3] { println(a) }
 
 ### `E0104` — Override changes a primitive return type
 
-A method, or a record component's accessor, overrides an inherited method with a
-different return type, and one of the two types is primitive. The JVM matches an
-override by its exact descriptor, so `Int` does not override `Double` or `JInteger`.
-Calls through the supertype would run the inherited method instead.
+A method, or the accessor of a record component, overrides an inherited method with another return type,
+and one of the two types is primitive. On the JVM that is no override, so a call through the supertype
+would run the inherited method.
 
 ```onion
 interface Shape { def area(): JInteger }
 record Circle(area: Int) conforms Shape   // E0104: area(): Int cannot override Shape.area(): JInteger
 ```
 
-Fix: give the component or method the inherited type (`area: JInteger`), or rename it.
+Fix: use the inherited type (`area: JInteger`), or rename the component or method.
 
 ### `E0105` — A contract clause while contracts are off
 
-A `requires`, `ensures`, `invariant` or `history` clause appears in a program compiled with
-`--contracts off` (the default is `check`). Contracts are a preview feature (RFC #2557). The clause is an
-error rather than being ignored: a contract that silently does nothing is worse than none.
+The program has a `requires`, `ensures`, `invariant` or `history` clause and was compiled with
+`--contracts off`. A contract that is silently ignored would mislead, so it is an error.
 
 ```onion
 class Counter {
@@ -1151,7 +1060,7 @@ public:
 }
 ```
 
-Fix: compile with `--contracts check`, or remove the clause.
+Fix: compile with `--contracts check` (the default), or remove the clause.
 
 ### `E0106` — A contract that is not pure
 
@@ -1210,9 +1119,8 @@ Fix: use `x >= old(x)`, `x <= old(x)` or `x == old(x)`.
 
 ### `E0109` — a write that can break a `history`
 
-`history n >= old(n)` says `n` never decreases. A method that lowers `n`, or that sets `n` to a
-constant while another method raises `n`, can break it. This is the case a subtype's
-`reset` creates: it keeps every precondition and postcondition and still breaks the history.
+`history n >= old(n)` says that `n` never decreases. A method that lowers `n` can break it. So can a
+method that sets `n` to a constant while another method raises it.
 
 ```onion
 class Counter {
@@ -1229,23 +1137,18 @@ public:
 }
 ```
 
-Only what the syntax settles is reported. Fix: remove the write, or weaken the history.
+Fix: remove the write, or weaken the history.
 
-A write counts wherever the method makes it, also inside a lambda it creates. A write in a
-lambda that the syntax does not settle gets the warning W0024 at its line. A write through
-another object (`o.n = 0`) is E0110, below.
-
-A history declared in a subclass also binds the methods the subclass inherits without
-overriding them. If `class Up extends Base` declares `history n >= old(n)`, an inherited
-`Base.dec` that lowers `n` is E0109 at its write. Fix: override `dec` in `Up`, or declare the
-history in `Base` and make `dec` keep it. A private method counts too: it is checked when an
-inherited method calls it, and the error names that method. An inherited write the syntax does
-not settle gets W0024.
+- A write inside a lambda counts too.
+- A history in a subclass also binds the methods it inherits. Override such a method, or declare the
+  history in the superclass.
+- When the compiler cannot tell whether a write keeps the history, it gives the warning `W0024`.
+- A write through another object (`o.n = 0`) is `E0110`.
 
 ### `E0110` — an `invariant` or `history` on a mutable object, or its field written through another object
 
-A clause may name only fields of a primitive, `String`, enum or record type. A `List` or another
-class can change without this class running, so the clause could not be checked one call at a time.
+A clause may name only fields of a primitive, `String`, enum or record type. A `List` or another object
+can change without this class noticing.
 
 ```onion
 class A {
@@ -1254,11 +1157,9 @@ class A {
 }
 ```
 
-Fix: name a value-typed field, or a pure method that reads the object.
+Fix: name a field of such a type, or call a pure method that reads the object.
 
-A field a clause names is written only through `this` (bare `n` or `this.n`). A write
-through any other reference is E0110, whatever its declared type, because no check of one call
-at a time can follow it:
+A field that a clause names may be written only through `this` (`n` or `this.n`):
 
 ```onion
 class Counter {
@@ -1272,8 +1173,7 @@ public:
 }
 ```
 
-Fix: call a method of that object, whose own writes are checked, or set the value in a
-constructor (`def this(k: Int) { n = k }`).
+Fix: call a method of the other object, or set the value in a constructor (`def this(k: Int) { n = k }`).
 
 ### `E0111` — an `invariant` or `history` on a class with a Java superclass
 
@@ -1297,8 +1197,8 @@ counterexample that does not break when run stays the warning `W0021`.
 
 ### `E0113` — a closed predicate that is false
 
-A `static def` with no parameters that returns `Boolean` and has an `ensures` clause is run when
-the build runs. It must return `true`. This replaces a false `example`.
+A `static def` or top-level `def` that returns `Boolean` and states `ensures result` is run by the build.
+It must return `true`. With parameters, it must do so for every sample value.
 
 ```onion
 def sums(): Boolean
@@ -1308,25 +1208,10 @@ def sums(): Boolean
 
 Fix: correct the expression, or the code it checks.
 
-The build runs a predicate only when its effects are at most `mutate`. One that prints, reads or
-writes files, or calls something the effect table cannot vouch for (`unknown`) is not run: it
-gets the warning `W0023` instead. So does one that does not finish within 10 seconds.
-The effects count everything a run can reach:
-
-- every overload with the predicate's name and parameter count
-- an override or interface implementation the program defines
-- a method the library calls back on a program value: `toString` from `+` and `#{}`,
-  `hashCode` from a map literal, `equals` from `==`, `getMessage` of a thrown exception
-- the static initializer of each class the predicate uses, and of its superclasses
-- for a parameter of a program class (`Foo` or `Foo?`): that class's constructors, static
-  initializers and `toString`, which the build runs to make sample arguments, and the same for
-  the classes of their parameters
-
-An `E0112` replay follows the same rule. When it is not run, or does not finish in time, the
-`W0021` for that method stays, and `W0023` says why the build did not confirm it.
-
-When the effect is not in the predicate's own body, `W0023` names where it is: the call, the
-class whose static initializer has it, or the parameter's class.
+The build does not run a predicate that prints, does I/O or calls something with unknown effects, nor one
+that takes longer than 10 seconds. It gives the warning `W0023` instead, which names the place of the effect.
+Everything the run can reach counts: overrides, static initializers, and methods such as `toString` that
+the library calls.
 
 ### `E0114` — a `Shape` that does not round-trip
 
@@ -1346,7 +1231,6 @@ public:
 Fix: override `printable` to say which values the shape can print, or fix `print` / `parse`.
 A shape with `canPrint() == false` owes nothing. A value type that cannot be sampled is the
 warning `W0022`, never a silent pass.
-
 
 ### `E0115` — `super` call to an abstract method
 
@@ -1434,8 +1318,7 @@ Fix: remove the duplicate field, or give it a different name.
 
 ### `E0010` — Duplicate method
 
-Two methods on the same class share an identical name and parameter list, so
-neither is a valid overload of the other.
+A class has two methods with the same name and parameter types.
 
 ```onion
 class Test {
@@ -1446,11 +1329,10 @@ public:
 }
 ```
 
-Fix: rename one method, or give it different parameter types to make it a genuine
-overload.
+Fix: rename one, or give it other parameter types.
 
-A record component already generates its accessor, so a record body cannot define a
-zero-argument method of the same name, whatever its return type or modifiers:
+A record component already has an accessor, so a record cannot define a method of that name without
+parameters:
 
 ```onion
 record R(a: Int) {
@@ -1459,13 +1341,8 @@ public:
 }
 ```
 
-Fix: rename the method or the component. A method `a(x: Int)` with parameters is a
-genuine overload and compiles.
-
-Every record also generates public instance methods `equals(Object)`, `hashCode()` and
-`toString()`. A body method with one of those signatures replaces the generated one only
-when it is a public or protected instance method. A `static` one, or a private one, is
-E0010, because `==` and string conversion could not call it:
+A record also has `equals(Object)`, `hashCode()` and `toString()`. A public or protected instance method
+replaces the generated one. A private or `static` one is E0010:
 
 ```onion
 record R(name: String) {
@@ -1473,9 +1350,6 @@ public:
   static def toString(): String = "s"   // E0010: clashes with the generated toString()
 }
 ```
-
-Fix: remove `static` (or move the method under `public:`) to replace the generated
-method, or rename it.
 
 ### `E0025` — Duplicate constructor
 
@@ -1582,11 +1456,7 @@ Fix: give the function a body.
 
 ### `E0085` — Static method with no body
 
-A method declared `static` has no body (no `{ ... }` and no `= expr`). The grammar
-also accepts a bodyless method as an abstract/interface-style declaration, but `static`
-and abstract are contradictory — a static method cannot be overridden, so it cannot be
-abstract either. Generating a class file for one would need both `ACC_STATIC` and
-`ACC_ABSTRACT`, which the JVM rejects.
+A `static` method has no body. It cannot be abstract either, because a static method is never overridden.
 
 ```onion
 class LineFilter {
@@ -1596,7 +1466,7 @@ public:
 }
 ```
 
-Fix: add a body, or drop `static` to declare an ordinary abstract instance method.
+Fix: add a body, or drop `static` to declare an abstract instance method.
 
 ### `E0120` — Illegal annotation declaration
 
@@ -1630,9 +1500,7 @@ Fix: declare it under `public:` or `protected:`.
 
 ### `E0097` — Duplicate `instance` for the same (trait, type)
 
-Two `instance` declarations for the same trait application (e.g. `Numeric[Integer]`
-declared twice) appear in one compilation unit. At most one instance per
-(trait, type) is allowed — both would lower to the same mangled class name.
+Two `instance` declarations give the same trait for the same type.
 
 ```onion
 trait Numeric[T] { def zero(): T }
@@ -1641,15 +1509,11 @@ instance Numeric[Integer] { def zero(): Integer = 1 }
 // E0097: instance Numeric[Integer] is already defined ...
 ```
 
-Fix: remove or merge the duplicate. A primitive and its boxed type (e.g. `Int`
-and `Integer`) are the same erased instance, so they collide too.
+Fix: remove one, or merge them. A primitive and its boxed type (`Int` and `Integer`) count as the same type.
 
 ### `E0098` — ADT enum mixes shared parameters with `case` cases
 
-A Scala-3-style ADT enum (one with `case` cases) also declares its own shared
-constructor parameters. ADT enums carry fields per case only, via the
-generated record for each case; enum-level shared parameters mixed with
-`case` cases is a separate, unimplemented feature.
+An enum with `case` cases also has parameters of its own. In such an enum, each case declares its own fields.
 
 ```onion
 enum Mixed(tag: String) {
@@ -1659,8 +1523,7 @@ enum Mixed(tag: String) {
 // E0098: enum Mixed mixes shared parameters with `case` cases ...
 ```
 
-Fix: move the shared data into each case's own fields, or drop the `case`
-cases in favor of a homogeneous, data-carrying enum (`enum Mixed(tag: String) { A, B }`).
+Fix: move the shared data into the cases, or drop the `case` keyword (`enum Mixed(tag: String) { A("a"), B("b") }`).
 
 ### `E0121` — Field or constructor in a `case` enum body
 
@@ -1841,12 +1704,8 @@ case genuinely needs its own type argument.
 
 ### `E0100` — Alternatives that bind a name in one `case`
 
-A `match` case's `|` list has 2+ alternatives where at least
-one is a type pattern, destructuring pattern, regex pattern, or bare binding
-pattern. The generated code can only use one alternative's binding/cast, so a
-sibling alternative that actually matches at runtime — another type pattern,
-or even a bare wildcard (`_`), which matches regardless of the recorded
-binding's type — gets miscast to that one alternative's type.
+A `case` separates patterns with `|`, and one of them binds a name: a type, destructuring or regex
+pattern, or a plain name. Another alternative would leave that name without a value.
 
 ```onion
 enum Shape { case Circle(radius: Double); case Square(side: Double); case Triangle(base: Double, height: Double) }
@@ -1860,7 +1719,7 @@ def isRound(sh: Shape): Boolean {
 isRound(new Square(2.0))   // would throw: class Square cannot be cast to class Triangle
 ```
 
-Fix: write each such alternative as its own `case` clause instead:
+Fix: write one `case` for each:
 
 ```onion
 def isRound(sh: Shape): Boolean {
@@ -1872,8 +1731,7 @@ def isRound(sh: Shape): Boolean {
 }
 ```
 
-A `|` list of plain value patterns (`case 1 | 2 | 3 =>`) is unaffected —
-only a type, destructuring, regex, or bare binding pattern triggers this.
+Plain values (`case 1 | 2 | 3 =>`) are fine.
 
 ### `E0101` — Lambda has the wrong number of parameters
 
@@ -1914,14 +1772,9 @@ initialized in the constructor is unaffected.
 
 ### `E0087` — Secondary constructor must delegate to the primary
 
-A class with a primary constructor — a parameter list after the class name, or
-arguments on the `extends` clause, or both — declares a `def this` that does not
-delegate to it with `: this(...)`. The primary constructor is the only place the
-superclass constructor is called and the only place the `val`/`var` parameter
-fields are stored; a constructor that goes around it reaches the superclass with
-an implicit `super()` the class never wrote and leaves those fields at their
-defaults. Before this check, `class P(val x: Int) { def this { } }` compiled and
-`new P().x` was `0`.
+The class has a primary constructor: a parameter list, or arguments on `extends`. A `def this` in it does
+not delegate to that constructor. Only the primary constructor calls the superclass and stores the
+`val`/`var` parameters.
 
 ```onion
 class Point(val x: Int, val y: Int) {
@@ -1930,9 +1783,7 @@ public:
 }
 ```
 
-Fix: add the delegation, `def this(x: Int) : this(x, 0) { }`. A class with no
-primary constructor is unaffected: its `def this` constructors call the superclass
-no-arg constructor as they always did.
+Fix: add the delegation: `def this(x: Int) : this(x, 0) { }`.
 
 ### `E0088` — Constructor delegation cycle
 
@@ -1953,11 +1804,8 @@ class with a primary, delegate to the primary).
 
 ### `E0089` — Constructor in a record or enum body
 
-A `def this` inside a `record` or `enum` body. Both have their canonical
-constructor generated from their component or parameter list, and there is
-nothing a second constructor could mean. This used to be a compiler crash rather
-than a diagnostic: the body was never typed, and code generation then emitted the
-record's parameter-to-field stores against a constructor of the wrong arity.
+A record or an enum has one constructor, made from its component or parameter list. Its body cannot declare
+another.
 
 ```onion
 record R(a: Int, b: Int) {
@@ -1966,17 +1814,13 @@ public:
 }
 ```
 
-Fix: use a static factory method (`static def of(a: Int): R = new R(a, 0)`). To check the
-components, write one `def this { ... }` without parameters or `return`; a record allows that.
+Fix: use a static factory method (`static def of(a: Int): R = new R(a, 0)`). To check the components of a
+record, write one `def this { ... }` without parameters or `return`.
 
 ### `E0090` — `this` before constructor delegation
 
-`this` — explicitly, or through a bare field name — is used inside the argument
-list of a `: this(...)` delegation or an `extends B(...)` super call. The object
-does not exist yet at that point: the JVM verifier rejects a field read on
-`uninitializedThis`, so without this check the program compiled to a class that
-failed to load, reported as an internal error. Java's "cannot reference `x` before
-supertype constructor has been called" is the same rule.
+The arguments of `: this(...)` or `extends B(...)` use `this` or a field. The object does not exist yet at
+that point.
 
 ```onion
 class F(val x: Int) {
@@ -1986,8 +1830,7 @@ public:
 }
 ```
 
-Fix: pass a parameter or a constant. A closure in that position is fine — it
-captures `this` and runs later, when the object exists.
+Fix: pass a parameter or a constant. A lambda there may use `this`, because it runs later.
 
 ## Control-flow errors
 

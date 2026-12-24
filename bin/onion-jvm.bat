@@ -16,6 +16,10 @@ rem in ONION_JAVA_OPTS wins -- the JVM refuses two.
 echo.%ONION_JAVA_OPTS% | findstr /C:"GC" >nul
 if errorlevel 1 set "ONION_JVM_ARGS=-XX:+UseParallelGC"
 
+rem The heap starts at 4% of the memory, so that it need not grow step by step
+rem (see bin/onion-jvm.sh). -Xms and -Xmx in ONION_JAVA_OPTS win.
+set "ONION_JVM_ARGS=%ONION_JVM_ARGS% -XX:InitialRAMPercentage=4"
+
 if not defined ONION_CDS_ARCHIVE set "ONION_CDS_ARCHIVE=%ONION_HOME%\lib\onion.jsa"
 
 if /I "%ONION_CDS_ARCHIVE%"=="off" goto :eof

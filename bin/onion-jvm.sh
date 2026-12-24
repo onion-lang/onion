@@ -60,6 +60,12 @@ case "$ONION_JAVA_OPTS" in
     *) ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:+UseParallelGC" ;;
 esac
 
+# The heap starts at 4% of the memory, not at Java's 1.6%. A script that reads a lot of data
+# spent up to half of its processor time on collections while the heap grew. Memory that is not
+# used is not taken from the system, so a small script stays small. A share, unlike -Xms, never
+# contradicts the user's own -Xmx, and -Xms in ONION_JAVA_OPTS wins.
+ONION_JVM_ARGS="$ONION_JVM_ARGS -XX:InitialRAMPercentage=4"
+
 # The startup archive (class-data sharing): the classes `onion` loads, kept ready to map into
 # memory. It cuts the time to run a small script to about a third. `onion.tools.StartupArchive`
 # makes it in the background on the first run, and again after an upgrade of Onion or the JDK;

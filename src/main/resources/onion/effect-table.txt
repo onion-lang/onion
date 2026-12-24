@@ -35,6 +35,7 @@ onion.Files#exists=read
 onion.Files#isDirectory=read
 onion.Files#isFile=read
 onion.Files#size=read
+onion.Files#lastModified=read
 onion.Files#list=read
 onion.Files#listFiles=read
 onion.Files#glob=read

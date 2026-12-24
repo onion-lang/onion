@@ -1551,7 +1551,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - Перевод строки в сообщении или поле записывается как `\n`, поэтому текст извне не может подделать строку журнала.
 - В JSON собственные ключи строки — `time`, `level`, `message` и `error`. Поле с одним из этих имён записывается как `field.<name>`.
 
-<!-- en: 603c8474b5 -->
+<!-- en: 255fdfc545 -->
 ## Модуль Strings
 
 Функции для строк (`onion.Strings`, импортируется автоматически):
@@ -1586,12 +1586,22 @@ Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
 Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
 Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::map("ab", (c) -> c.toUpperCase()) // [A, B], a List
 Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
+```
+
+Четыре метода текста принимают литерал регулярного выражения:
+
+```onion
+Strings::matches("a1", re"\w+")                       // true: the whole text; also "a1".matches(re"\w+")
+Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
+Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the first group
+Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
 У символов есть собственные проверки: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()` и `c.digit()`, который возвращает значение `'7'` как `Int` (-1, если это не цифра).
@@ -2828,12 +2838,12 @@ listener.close()
 
 ---
 
-<!-- en: 1568392534 todo -->
+<!-- en: 1568392534 -->
 ## Server
 
-An HTTP/1.1 and WebSocket server, written in Onion — no dependency.
+Сервер HTTP/1.1 и WebSocket, написанный на Onion и без зависимостей.
 
-<!-- en: 1151ded1ef todo -->
+<!-- en: 1151ded1ef -->
 ### Server::start
 
 ```onion
@@ -2842,12 +2852,12 @@ server.get("/hello/:name") { req -> Server::text("hi " + req.param("name")) }
 server.await()
 ```
 
-`Server::start(port)` binds every local address; `Server::start(host, port)` binds one. Port 0 asks the OS for a free port, which `port()` then reports. `await()` blocks until the process ends. `stop()` stops the server; see [Stopping](#stopping).
+`Server::start(port)` слушает все локальные адреса, `Server::start(host, port)` — один. Порт 0 просит у операционной системы свободный порт, который затем сообщает `port()`. `await()` ждёт завершения процесса. `stop()` останавливает сервер; см. [Остановка](#stopping).
 
-<!-- en: 728911f4e7 todo -->
-### Routing
+<!-- en: 728911f4e7 -->
+### Маршруты
 
-A route is a method and a path. A segment written `:name` matches any one segment, and `req.param("name")` returns it, decoded:
+Маршрут — это метод и путь. Сегмент вида `:name` соответствует любому сегменту, а `req.param("name")` возвращает его в декодированном виде:
 
 ```onion
 server
@@ -2856,20 +2866,20 @@ server
   .delete("/todos/:id") { req -> Server::status(204, "") }
 ```
 
-| Method | Routes |
+| Метод | Обслуживает |
 |---|---|
-| `get`, `post`, `put`, `delete`, `patch` | that HTTP method; `get` also answers HEAD |
-| `route(method, path, handler)` | any other method, such as `"OPTIONS"` |
-| `handle(path, handler)` | every method |
-| `files(prefix, directory)` | the files under a directory (see below) |
-| `spa(directory)` | a single-page app: its files, and `index.html` for the addresses it routes itself |
-| `handleAll(handler)` | whatever nothing else matched |
+| `get`, `post`, `put`, `delete`, `patch` | этот метод HTTP; `get` отвечает и на HEAD |
+| `route(method, path, handler)` | любой другой метод, например `"OPTIONS"` |
+| `handle(path, handler)` | все методы |
+| `files(prefix, directory)` | файлы из каталога (см. ниже) |
+| `spa(directory)` | одностраничное приложение: его файлы и `index.html` для адресов, которые оно обрабатывает само |
+| `handleAll(handler)` | всё, чему больше ничего не подошло |
 
-- **The more literal route wins.** `/todos/new` is chosen over `/todos/:id`, in whatever order they were added.
-- **Without `handleAll`**, a known path with another method is a 405 with an `Allow` header, and an unknown path is a 404.
-- **A handler that throws** is a 500. The server keeps running.
+- **Побеждает более буквальный маршрут.** `/todos/new` выбирается раньше `/todos/:id`, в каком бы порядке их ни добавили.
+- **Без `handleAll`** известный путь с другим методом даёт 405 с заголовком `Allow`, а неизвестный путь — 404.
+- **Обработчик, бросивший исключение**, даёт 500. Сервер продолжает работать.
 
-`handleAll` is also the place to route with `match`, when paths need a pattern:
+В `handleAll` можно и выбирать через `match`, когда путям нужен шаблон:
 
 ```onion
 server.handleAll((req) -> req.path() match {
@@ -2879,32 +2889,32 @@ server.handleAll((req) -> req.path() match {
 })
 ```
 
-<!-- en: 30ab5ba745 todo -->
-### Static files
+<!-- en: 30ab5ba745 -->
+### Статические файлы
 
 ```onion
 server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 ```
 
-- The content type comes from the extension.
-- A directory answers with its `index.html`.
-- Files are sent from disk, so a large one does not fill the memory.
-- Nothing outside the directory is served: not through `..`, and not through a symbolic link.
-- A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
+- Тип содержимого определяется по расширению.
+- Каталог отвечает своим `index.html`.
+- Файлы отправляются с диска, поэтому большой файл не заполняет память.
+- Ничего за пределами каталога не отдаётся: ни через `..`, ни через символическую ссылку.
+- Имя, которое начинается с точки, например `.env`, даёт 404. Исключение — `.well-known`.
 
-`files`, `spa` and `Server::file` send no more than the client needs:
+`files`, `spa` и `Server::file` отправляют не больше, чем нужно клиенту:
 
-| The client | Gets |
+| Клиент | Получает |
 |---|---|
-| has the file already (`If-None-Match`, `If-Modified-Since`) | a 304 without the content |
-| asks for a part (`Range`), as a video player or `curl -C -` does | a 206 with that part, or a 416 if there is none |
-| asks for several parts at once | the whole file |
+| уже имеет этот файл (`If-None-Match`, `If-Modified-Since`) | 304 без содержимого |
+| просит часть (`Range`), как видеоплеер или `curl -C -` | 206 с этой частью или 416, если её нет |
+| просит несколько частей сразу | файл целиком |
 
-- A file carries an `ETag` and `Last-Modified`, made from its time and size.
-- It is sent with `Cache-Control: no-cache`: a browser keeps it, but asks each time whether it changed.
-- A file dated before 1981 gets none of these. Repeatable builds give every file such a date, so it says nothing about the version.
+- Файл несёт `ETag` и `Last-Modified`, составленные из его времени и размера.
+- Он отправляется с `Cache-Control: no-cache`: браузер хранит его, но каждый раз спрашивает, не изменился ли он.
+- Файл с датой раньше 1981 года ничего этого не получает. Воспроизводимые сборки ставят такую дату всем файлам, поэтому о версии она ничего не говорит.
 
-For files whose name changes with their content, as in a Vite build, save even the question:
+Для файлов, имя которых меняется вместе с содержимым, как в сборке Vite, можно обойтись и без вопроса:
 
 ```onion
 server.use { req, next ->
@@ -2915,33 +2925,33 @@ server.use { req, next ->
 }
 ```
 
-<!-- en: 12063746ae todo -->
-### Compression
+<!-- en: 12063746ae -->
+### Сжатие
 
-Text, JSON, scripts, SVG and WebAssembly go out as gzip to clients that take it. That holds for files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
+Текст, JSON, скрипты, SVG и WebAssembly уходят в gzip клиентам, которые его принимают. Это верно и для файлов, и для обработчиков, и для `WebApi`. Ответы меньше 1 КиБ отправляются как есть.
 
-- `server.compress(false)` turns it off.
-- `withHeader("Cache-Control", "no-transform")` leaves one answer as it is. Do that where one answer holds both a secret and text that a stranger can choose: its compressed length tells something about the secret.
-- A handler that sets `ETag` or `Last-Modified` on a 200 gets the 304 as well.
+- `server.compress(false)` отключает его.
+- `withHeader("Cache-Control", "no-transform")` оставляет один ответ как есть. Делайте так, если в одном ответе есть и секрет, и текст, который может выбрать посторонний: длина в сжатом виде кое-что сообщает о секрете.
+- Обработчик, который задаёт `ETag` или `Last-Modified` для ответа 200, тоже получает 304.
 
-<!-- en: 08b380d1cc todo -->
-### Request
+<!-- en: 08b380d1cc -->
+### Запрос
 
-| Method | Returns |
+| Метод | Возвращает |
 |---|---|
-| `method()`, `path()` | the path is without the query string |
-| `param(name)` | what `:name` matched; an error if the route has no such name |
-| `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
-| `params(shape)` | the query parameters as a record, by its `json` shape; what does not fit is a 422 |
-| `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
-| `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
-| `header(name)`, `headers()` | one header or null; all of them as a `Map` |
-| `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
+| `method()`, `path()` | путь без строки запроса |
+| `param(name)` | то, чему соответствовал `:name`; ошибка, если такого имени в маршруте нет |
+| `longParam(name)` | то же как `Long`; всё, кроме целого числа, даёт 404 |
+| `params(shape)` | параметры запроса в виде записи по её shape `json`; то, что не подходит, даёт 422 |
+| `params()`, `query()` | параметры запроса в виде `Map`; необработанная строка запроса, `""`, если её нет |
+| `body()`, `bytes()` | тело как текст UTF-8 или в том виде, как его отправили |
+| `header(name)`, `headers()` | один заголовок или null; все в виде `Map` |
+| `cookie(name)`, `cookies()` | одна cookie или null; все в виде `Map` |
 
-The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that of one path.
+Тело читается целиком до запуска обработчика. Тело больше 10 МиБ даёт 413 и не доходит ни до одного обработчика. `server.maxBodySize(bytes)` меняет предел, а `server.maxBodySize("/videos", bytes)` — предел для одного пути.
 
-<!-- en: 9b7ca06022 todo -->
-### Forms and uploads
+<!-- en: 9b7ca06022 -->
+### Формы и загрузка файлов
 
 ```onion
 server.maxBodySize("/photos", 100L * 1024L * 1024L)
@@ -2954,23 +2964,23 @@ server.post("/photos") { req ->
 }
 ```
 
-| Method | Returns |
+| Метод | Возвращает |
 |---|---|
-| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
-| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
-| `upload.saveTo(path)` | nothing; writes a new file |
-| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
-| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+| `form.value(name)`, `form.values(name)`, `form.names()` | первый текст поля или null; все; имена полей |
+| `form.file(name)`, `form.files(name)` | первый файл поля или null; все |
+| `upload.saveTo(path)` | ничего; записывает новый файл |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | содержимое в виде потока или в памяти; его длина |
+| `upload.fileName()`, `upload.contentType()` | то, что сообщает клиент. Не доверяйте ни тому, ни другому |
 
-- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
-- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted once the request is answered. The files of all requests take at most half of the free disk space.
-- `req.open()` reads any body as a stream, and `req.size()` is its length.
-- Save an upload under a name you chose. The client's name may be anything.
+- `req.form()` читает `multipart/form-data` и `application/x-www-form-urlencoded`. Всё остальное даёт 415.
+- **Длинное тело не заполняет память.** Если оно больше 1 МиБ, оно ждёт во временном файле, который удаляется после ответа на запрос. Файлы всех запросов занимают не более половины свободного места на диске.
+- `req.open()` читает любое тело как поток, а `req.size()` — его длина.
+- Сохраняйте загруженный файл под именем, которое выбрали сами. Имя от клиента может быть каким угодно.
 
-<!-- en: 311acb82b8 todo -->
-### Long answers
+<!-- en: 311acb82b8 -->
+### Длинные ответы
 
-`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+`Server::stream` пишет тело понемногу, поэтому ему никогда не нужно помещаться в память:
 
 ```onion
 server.get("/numbers.csv") { req ->
@@ -2980,21 +2990,21 @@ server.get("/numbers.csv") { req ->
 }
 ```
 
-- It is written after the handler returned, so a slow client takes no handler's turn.
-- If it throws, the connection is cut. The client can then tell that the body is not whole.
-- `out.flush()` sends what there is so far.
+- Оно пишется после возврата из обработчика, поэтому медленный клиент не занимает место обработчика.
+- Если блок бросает исключение, соединение обрывается. Так клиент узнаёт, что тело неполное.
+- `out.flush()` отправляет то, что есть к этому моменту.
 
-<!-- en: e9a6bab46e todo -->
-### Stopping
+<!-- en: e9a6bab46e -->
+### Остановка
 
-`stop()` accepts no more connections, waits for the requests in flight, and then closes the rest. Feeds and WebSockets are closed first.
+`stop()` перестаёт принимать соединения, ждёт текущие запросы, а затем закрывает остальное. Ленты событий и WebSocket закрываются первыми.
 
-- It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
-- A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
-- `server.onStop { db.close() }` runs once that is done. Several actions run in the order they were added, and one that throws is logged and does not hold up the others.
-- Keep the time below what the system allows before it kills the process: 10 seconds under Docker, 30 under Kubernetes.
+- Он ждёт не более 5 секунд; `server.graceSeconds(n)` меняет это. То, что к этому времени не завершилось, обрывается.
+- Сервер в `await()` останавливается так же, когда процесс получает SIGTERM или Ctrl-C.
+- `server.onStop { db.close() }` выполняется, когда всё это сделано. Несколько действий выполняются в порядке добавления; если одно бросает исключение, оно записывается в журнал и не задерживает другие.
+- Держите это время меньше того, что система даёт до принудительного завершения процесса: 10 секунд в Docker, 30 в Kubernetes.
 
-<!-- en: 4ce277ea2e todo -->
+<!-- en: 4ce277ea2e -->
 ### HTTPS
 
 ```onion
@@ -3003,121 +3013,121 @@ server.redirectHttp(80)          // sends plain HTTP to HTTPS
 server.strictTransport(300L)     // tells browsers to use HTTPS only
 ```
 
-- The files are PEM, as certbot, acme.sh and mkcert write them. A key with a passphrase is refused.
-- **A renewed certificate needs no restart.** The files are looked at every minute. While the new ones cannot be read, the old certificate stays, and the log says why.
-- It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
-- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100 requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
-- `redirectHttp` returns the listener on the other port, which stops with the server.
-- `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
-- `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
-- `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
-- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate for the name it asks for, and the first one if there is none.
+- Файлы — в формате PEM, как их пишут certbot, acme.sh и mkcert. Ключ с парольной фразой отклоняется.
+- **Обновлённый сертификат не требует перезапуска.** Файлы проверяются каждую минуту. Пока новые не читаются, остаётся старый сертификат, а в журнале указана причина.
+- Поддерживаются TLS 1.3 и TLS 1.2 с шифрами, у которых есть прямая секретность.
+- **Браузеры сами используют HTTP/2**, и для ваших обработчиков ничего не меняется. Одно соединение несёт до 100 запросов одновременно. `server.http2(false)` отключает его. WebSocket и обычный HTTP остаются на HTTP/1.1.
+- `redirectHttp` возвращает слушатель другого порта, который останавливается вместе с сервером.
+- `strictTransport(seconds)` нельзя отменить, пока не истечёт это время. Начните с короткого.
+- `req.isSecure()` говорит, использовал ли клиент HTTPS; в этом случае `Sessions` помечает свою cookie как `Secure`.
+- В `metrics()` есть `tls_certificate_expires_timestamp_seconds`, чтобы вас предупредили до окончания срока.
+- Несколько имён: `Server::certificate(...) + Server::certificate(...)`. Каждый клиент получает сертификат для запрошенного имени, а если такого нет — первый.
 
-<!-- en: b4bbf416fb todo -->
-### Certificates from Let's Encrypt
+<!-- en: b4bbf416fb -->
+### Сертификаты Let's Encrypt
 
 ```onion
 val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
 server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
 ```
 
-The server gets the certificate by itself, and renews it when a third of its time is left.
+Сервер сам получает сертификат и обновляет его, когда остаётся треть срока.
 
-- The names must already lead to this machine, and port 80 must be open to the internet.
-- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
-- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
-- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
-- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
-- Calling this accepts the terms of Let's Encrypt.
-- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
-- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
+- Имена уже должны указывать на эту машину, а порт 80 должен быть открыт из интернета.
+- Пока нет первого сертификата, обычно несколько секунд, соединения HTTPS отклоняются.
+- **Сохраняйте каталог**, здесь `certificates`, от одного развёртывания к другому. В нём ключ учётной записи и сертификат, а Let's Encrypt ограничивает, сколько их выдаётся на одни и те же имена за неделю.
+- При неудаче в журнале указана причина. Повторная попытка — через 15 минут, затем всё реже.
+- Имя со звёздочкой (`*.example.com`) отклоняется: через порт 80 его не подтвердить.
+- Этот вызов означает согласие с условиями Let's Encrypt.
+- `Server::acme(directoryUrl, email, names, directory)` использует другой центр сертификации. Сначала попробуйте тестовый центр Let's Encrypt, `https://acme-staging-v02.api.letsencrypt.org/directory`.
+- Если за одним именем стоит несколько серверов, получите сертификат в другом месте и используйте `Server::certificate`.
 
-<!-- en: 025b4bf048 todo -->
-### Access log
+<!-- en: 025b4bf048 -->
+### Журнал доступа
 
-`server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
+`server.accessLog()` пишет через [`Log`](#log-module) строку для каждого запроса после ответа на него:
 
 ```text
 2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
 ```
 
-- `ONION_LOG_FORMAT=json` makes each line a JSON object, for a log collector.
-- A status of 500 or more is a warning, so `ONION_LOG=warn` shows only those.
-- An exception from a handler is an error line with its stack trace and the same `id`.
-- `req.id()` gives the `id`, to put on your own lines: `Log::info("paid", ["id": req.id()])`. After `server.behindProxy(true)` it is the proxy's `X-Request-Id`, if there is one.
-- `cut=true` means that the client was gone before the answer was out. A `refused` line is a connection that sent no valid request.
-- The query, the headers and the cookies are left out, since they may hold secrets.
+- `ONION_LOG_FORMAT=json` превращает каждую строку в объект JSON — для сборщика журналов.
+- Код состояния 500 и выше — предупреждение, поэтому `ONION_LOG=warn` показывает только такие строки.
+- Исключение из обработчика — это строка ошибки с трассировкой стека и тем же `id`.
+- `req.id()` даёт этот `id`, чтобы ставить его в свои строки: `Log::info("paid", ["id": req.id()])`. После `server.behindProxy(true)` это `X-Request-Id` прокси, если он есть.
+- `cut=true` означает, что клиент ушёл до окончания ответа. Строка `refused` — это соединение, которое не прислало правильного запроса.
+- Строка запроса, заголовки и cookie не пишутся, так как в них могут быть секреты.
 
-<!-- en: ef024d7ddd todo -->
-### Metrics
+<!-- en: ef024d7ddd -->
+### Метрики
 
-`server.metrics()` returns counts and timings as the text Prometheus reads. Serve it where only your monitoring can reach it, such as a second server on `localhost`:
+`server.metrics()` возвращает счётчики и длительности в тексте, который читает Prometheus. Отдавайте его там, куда попадёт только ваш мониторинг, например со второго сервера на `localhost`:
 
 ```onion
 Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
 ```
 
-| Metric | Says |
+| Метрика | Что показывает |
 |---|---|
-| `http_requests_total` | answers, by `method`, `route` and `status` |
-| `http_request_duration_seconds` | a histogram of how long they took, by `method` and `route` |
-| `http_requests_refused_total`, `http_requests_cut_total` | malformed or slow requests; clients gone too early |
-| `http_requests_in_flight`, `http_requests_waiting` | requests now; those waiting for `maxConcurrent` |
-| `http_connections_open`, `http_websockets_open` | connections now |
-| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | memory |
+| `http_requests_total` | ответы по `method`, `route` и `status` |
+| `http_request_duration_seconds` | гистограмма их длительности по `method` и `route` |
+| `http_requests_refused_total`, `http_requests_cut_total` | неправильные или медленные запросы; клиенты, ушедшие слишком рано |
+| `http_requests_in_flight`, `http_requests_waiting` | текущие запросы; те, что ждут `maxConcurrent` |
+| `http_connections_open`, `http_websockets_open` | текущие соединения |
+| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | память |
 
-`route` is the route's pattern, such as `/todos/:id`, so there are never more series than routes. Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and everything else `(none)`.
+`route` — это шаблон маршрута, например `/todos/:id`, поэтому рядов никогда не больше, чем маршрутов. Файлы — это `(file)`, страницы `spa` — `(app)`, `handleAll` — `(other)`, всё остальное — `(none)`.
 
-<!-- en: 3f8d9e45c5 todo -->
-### Limits
+<!-- en: 3f8d9e45c5 -->
+### Ограничения
 
-| Limit | What happens past it |
+| Ограничение | Что происходит при превышении |
 |---|---|
-| 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
-| 10,000 open connections | a new one is closed |
-| 2500 of them for one client; `server.maxConnectionsPerClient(n)` changes it | a new one is closed |
-| no limit on requests; `server.limitRequests(600, 60L)` allows a client 600 a minute | 429 with `Retry-After` |
-| 64 KiB of request line and headers | 431 |
-| 10 s for the TLS handshake | the connection is closed |
-| 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
-| a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
-| request bodies being received that fill a quarter of the heap | 503 |
-| a client that takes less than 64 KiB of a longer answer in a minute | the connection is closed |
+| 64 обработчика одновременно; `server.maxConcurrent(n)` меняет это | остальные запросы ждут своей очереди |
+| 10 000 открытых соединений | новое закрывается |
+| из них 2500 на одного клиента; `server.maxConnectionsPerClient(n)` меняет это | новое закрывается |
+| число запросов не ограничено; `server.limitRequests(600, 60L)` разрешает клиенту 600 в минуту | 429 с `Retry-After` |
+| 64 КиБ на строку запроса и заголовки | 431 |
+| 10 с на рукопожатие TLS | соединение закрывается |
+| 30 с на заголовки и между запросами в одном соединении | 408, или соединение закрывается |
+| тело, которое приходит медленнее 1000 байт в секунду после минуты отсрочки | 408 |
+| принимаемые тела запросов заполнили четверть кучи | 503 |
+| клиент, который за минуту принимает меньше 64 КиБ более длинного ответа | соединение закрывается |
 
-- Raise `maxConcurrent` when handlers mostly wait for a database or another service.
-- A slow client holds a connection, but never a handler's turn.
-- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads.
-  - Short handlers run on them too. At least one processor is always kept free of handlers, so a long calculation holds up nobody.
-  - When calculations elsewhere, such as in `Future::async`, take all processors, the server adds threads within about half a second.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, which helps with hundreds of busy connections; calculations in `Future::async` can then hold up the server.
-- A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one address, so leave some room.
-- After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes by `X-Forwarded-For`.
-- The limit on connections spares this machine itself, unless you set it.
+- Увеличьте `maxConcurrent`, если обработчики в основном ждут базу данных или другой сервис.
+- Медленный клиент занимает соединение, но никогда не занимает место обработчика.
+- **На Java 24 и новее тысячи одновременных соединений обходятся дёшево:** они получают виртуальные потоки.
+  - Короткие обработчики тоже выполняются на них. Хотя бы один процессор всегда свободен от обработчиков, поэтому долгое вычисление никого не задерживает.
+  - Когда вычисления в другом месте, например в `Future::async`, занимают все процессоры, сервер примерно за полсекунды добавляет потоки.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` отключает их. На Java 21–23 `=true` включает их, что помогает при сотнях активных соединений; тогда вычисления в `Future::async` могут задерживать сервер.
+- Клиент — это адрес IPv4 или сеть IPv6 /64. У офиса или мобильной сети может быть один общий адрес, поэтому оставляйте запас.
+- После `server.behindProxy(true)` соединения не считаются по клиентам, а `limitRequests` ориентируется на `X-Forwarded-For`.
+- Ограничение на соединения не касается самой этой машины, если вы не задали его сами.
 
-<!-- en: 5a48f7bf29 todo -->
-### Response
+<!-- en: 5a48f7bf29 -->
+### Ответ
 
-| Function | Response |
+| Функция | Ответ |
 |---|---|
-| `Server::text`, `Server::json`, `Server::html` | 200 with text of that type |
-| `Server::bytes(content, contentType)` | 200 with bytes |
-| `Server::file(path)` | 200 with one file, sent from disk |
+| `Server::text`, `Server::json`, `Server::html` | 200 с текстом этого типа |
+| `Server::bytes(content, contentType)` | 200 с байтами |
+| `Server::file(path)` | 200 с одним файлом, отправляемым с диска |
 | `Server::notFound()` | 404 |
-| `Server::status(code, body)` | anything else |
-| `throw Server::failure(code, message)` | an error, from however deep in a handler, as problem JSON |
+| `Server::status(code, body)` | всё остальное |
+| `throw Server::failure(code, message)` | ошибка с любой глубины внутри обработчика в виде problem JSON |
 
-`Server::file` serves exactly the path it is given. To let a client choose the file, use `files`.
+`Server::file` отдаёт ровно тот путь, который получил. Чтобы файл выбирал клиент, используйте `files`.
 
-Responses are immutable, so `withStatus`, `withHeader` and `withCookie` hand back a new one:
+Ответы неизменяемы, поэтому `withStatus`, `withHeader` и `withCookie` возвращают новый:
 
 ```onion
 val r = Server::json("{\"a\":1}").withStatus(201).withHeader("X-Test", "yes")
 ```
 
-Building a response touches no socket, so a handler can be tested on its own: read the answer back with `status()`, `body()`, `bytes()` and `header(name)`.
+Построение ответа не затрагивает сокеты, поэтому обработчик можно тестировать отдельно: читайте ответ через `status()`, `body()`, `bytes()` и `header(name)`.
 
-<!-- en: fbaa30d251 todo -->
-### Cookies
+<!-- en: fbaa30d251 -->
+### Cookie
 
 ```onion
 val signedIn = Server::text("hi").withCookie("sid", token)
@@ -3125,15 +3135,15 @@ val forAnHour = Server::text("hi").withCookie(Server::cookie("sid", token).maxAg
 val signedOut = Server::text("bye").withoutCookie("sid")
 ```
 
-- By default a cookie lasts until the browser closes, covers every path, and is `HttpOnly` and `SameSite=Lax`.
-- `Server::cookie` returns a `Server.Cookie`. Its steps are `maxAgeSeconds`, `path`, `domain`, `secure`, `httpOnly` and `sameSite`.
-- `req.setCookie(cookie)` sets one from a handler that returns no `Response`.
-- The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie` decodes it.
+- По умолчанию cookie живёт до закрытия браузера, действует для всех путей и имеет `HttpOnly` и `SameSite=Lax`.
+- `Server::cookie` возвращает `Server.Cookie`. Его шаги — `maxAgeSeconds`, `path`, `domain`, `secure`, `httpOnly` и `sameSite`.
+- `req.setCookie(cookie)` задаёт cookie из обработчика, который не возвращает `Response`.
+- Значением может быть любой текст. То, чего cookie содержать не может, кодируется процентами, а `req.cookie` это декодирует.
 
-<!-- en: f1042f4b6c todo -->
+<!-- en: f1042f4b6c -->
 ### WebSocket
 
-`server.webSocket(path) { socket -> ... }` routes a connection on which both sides send whenever they like:
+`server.webSocket(path) { socket -> ... }` задаёт маршрут для соединения, в котором обе стороны отправляют когда угодно:
 
 ```onion
 server.webSocket("/rooms/:id") { socket ->
@@ -3144,28 +3154,28 @@ server.webSocket("/rooms/:id") { socket ->
 }
 ```
 
-| Method | Does |
+| Метод | Действие |
 |---|---|
-| `send(text)`, `send(bytes)` | sends a message and returns at once; a client too slow to keep up is disconnected |
-| `onText { text -> }`, `onBytes { bytes -> }` | runs for each message, one after another |
-| `onClose { }` | runs once, however the connection ended |
-| `close()`, `isOpen()` | ends it; whether it still takes messages |
-| `request()`, `param(name)` | the request that opened it |
+| `send(text)`, `send(bytes)` | отправляет сообщение и сразу возвращается; слишком медленный клиент отключается |
+| `onText { text -> }`, `onBytes { bytes -> }` | выполняется для каждого сообщения, по одному |
+| `onClose { }` | выполняется один раз, как бы ни закончилось соединение |
+| `close()`, `isOpen()` | завершает его; принимает ли оно ещё сообщения |
+| `request()`, `param(name)` | запрос, который его открыл |
 
-- The handler runs before the connection opens, and may refuse it by throwing `Server::failure`.
-- A page of another origin is refused with 403, since its browser would send the user's cookies along.
-- A message is at most as long as `maxBodySize` allows.
-- To push typed values to a page, use `events` of `WebApi`, which does all this for you.
+- Обработчик выполняется до открытия соединения и может отказать, бросив `Server::failure`.
+- Страница другого источника получает отказ 403, поскольку её браузер отправил бы и cookie пользователя.
+- Длина сообщения не больше, чем разрешает `maxBodySize`.
+- Чтобы отправлять странице типизированные значения, используйте `events` из `WebApi`: он делает всё это за вас.
 
-<!-- en: ce1baec548 todo -->
-### Filters
+<!-- en: ce1baec548 -->
+### Фильтры
 
-`server.use { req, next -> ... next.handle(req) ... }` runs around every request. The first one added is the outermost. A filter may answer by itself, or change what `next` answered.
+`server.use { req, next -> ... next.handle(req) ... }` выполняется вокруг каждого запроса. Добавленный первым — самый внешний. Фильтр может ответить сам или изменить ответ `next`.
 
-<!-- en: f798451c45 todo -->
+<!-- en: f798451c45 -->
 ### WebApi
 
-`server.api("/api")` returns a `WebApi`, a JSON API whose handlers deal in records:
+`server.api("/api")` возвращает `WebApi` — JSON API, обработчики которого работают с записями:
 
 ```onion
 val api = server.api("/api")
@@ -3174,23 +3184,23 @@ api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> stor
 api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 ```
 
-| Method | Does |
+| Метод | Действие |
 |---|---|
-| `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
-| `query(shape)` | after `get(path)` and the like: hands the query parameters to the handler as a record |
-| `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them. A trailing `{ req -> ... }` may refuse a listener by throwing |
-| `events(path, shape, query)` | the same, for pages that send typed query parameters; the check is `{ req, query -> ... }` |
-| `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
-| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
-| `typescript()`, `javascript()` | the browser's client, with and without types |
-| `allowOrigin(origin)` | lets an app served from another origin call the API |
+| `get`, `post`, `put`, `patch`, `delete` | начинает маршрут; `takes`, `returns` и `runs` завершают его |
+| `query(shape)` | после `get(path)` и подобных: передаёт обработчику параметры запроса в виде записи |
+| `events(path, shape)` | лента событий; `send(value)` отправляет всем слушающим страницам, `listeners()` считает их. Завершающий `{ req -> ... }` может отказать слушателю, бросив исключение |
+| `events(path, shape, query)` | то же для страниц, которые отправляют типизированные параметры запроса; проверка — `{ req, query -> ... }` |
+| `feed.send(value) { page -> ... }` | отправляет только страницам, которые выбрало условие, например по `page.param("id")` |
+| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | выполняется, когда страница начинает слушать и когда она ушла; `page.send(value)` отправляет только этой странице, `page.request()` — её запрос |
+| `typescript()`, `javascript()` | клиент для браузера, с типами и без них |
+| `allowOrigin(origin)` | позволяет приложению с другого источника вызывать API |
 
-The client is also served as `client.js` under the prefix. The guide is [Web Apps](../guide/web-apps.md).
+Клиент также отдаётся как `client.js` под этим префиксом. Руководство — [Веб-приложения](../guide/web-apps.md).
 
-<!-- en: 9937bd624b todo -->
+<!-- en: 9937bd624b -->
 ### Sessions
 
-`Sessions[T]` remembers who is signed in, by a cookie. `T` is what a session holds, such as a user's id:
+`Sessions[T]` с помощью cookie помнит, кто вошёл в систему. `T` — то, что хранит сессия, например идентификатор пользователя:
 
 ```onion
 val logins = new Sessions[String]()
@@ -3200,30 +3210,30 @@ val sure: String = logins.require(req)   // or answers 401
 logins.end(req)                          // signs out
 ```
 
-| Method | Sets |
+| Метод | Задаёт |
 |---|---|
-| `lifetimeSeconds(n)` | how long an unused session lasts; two weeks unless set |
-| `cookieName(name)` | the cookie's name; `sid` unless set |
-| `secure(true)` | `Secure` on the cookie always, not only behind HTTPS |
+| `lifetimeSeconds(n)` | сколько живёт неиспользуемая сессия; если не задано — две недели |
+| `cookieName(name)` | имя cookie; если не задано — `sid` |
+| `secure(true)` | `Secure` для cookie всегда, а не только за HTTPS |
 
-Sessions are kept in memory unless a store is given:
+Сессии хранятся в памяти, если не указано хранилище:
 
-- `new Sessions[String](Sessions::database(db))` keeps them in a database, so they outlive a restart.
-- `Sessions::database(db, shape)` keeps a record; a third argument names the table.
-- A `Sessions.Store` of your own keeps them anywhere else.
+- `new Sessions[String](Sessions::database(db))` хранит их в базе данных, поэтому они переживают перезапуск.
+- `Sessions::database(db, shape)` хранит запись; третий аргумент задаёт имя таблицы.
+- Собственный `Sessions.Store` хранит их где угодно ещё.
 
-<!-- en: 45b6797439 todo -->
+<!-- en: 45b6797439 -->
 ### RateLimit
 
-`new RateLimit(times, seconds)` limits how often something may be tried, counted for each key:
+`new RateLimit(times, seconds)` ограничивает, как часто можно что-то пробовать, считая отдельно для каждого ключа:
 
-| Method | Does |
+| Метод | Действие |
 |---|---|
-| `take(key)` | counts a try; one too many is a 429 with `Retry-After` |
-| `tryTake(key)` | the same, returning `false` instead |
-| `clear(key)` | starts the key over |
+| `take(key)` | засчитывает попытку; лишняя даёт 429 с `Retry-After` |
+| `tryTake(key)` | то же, но возвращает `false` |
+| `clear(key)` | начинает счёт для ключа заново |
 
-`req.clientAddress()` makes a good key. After `server.behindProxy(true)` it is the address the proxy reports, not the proxy's own.
+`req.clientAddress()` — хороший ключ. После `server.behindProxy(true)` это адрес, который сообщил прокси, а не его собственный.
 
 ---
 
@@ -3379,10 +3389,10 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Забывает один ключ или все |
 | `cache.size` | Сколько элементов он хранит |
 
-<!-- en: 76ba666012 todo -->
+<!-- en: 76ba666012 -->
 ## Db
 
-SQL over JDBC. The driver is not bundled — it is whatever the project declares:
+SQL через JDBC. Драйвер в комплект не входит: это тот, который объявил проект:
 
 ```toml
 [dependencies]
@@ -3407,18 +3417,18 @@ db.isClosed()   // false until db.close() is called
 db.close()
 ```
 
-`Db::connect(url)` also has a credential-less, one-argument form for databases that need none (SQLite, H2): `Db::connect("jdbc:sqlite:local.db")` is `Db::connect(url, null, null)`.
+У `Db::connect(url)` есть и форма с одним аргументом, без учётных данных, для баз, которым они не нужны (SQLite, H2): `Db::connect("jdbc:sqlite:local.db")` — это `Db::connect(url, null, null)`.
 
-Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is safe with any name and there is no way to build the string by accident.
+Значения всегда **привязываются** и никогда не вставляются в SQL, поэтому `WHERE name = ?` безопасен с любым именем и собрать строку случайно невозможно.
 
-A transaction commits when the body returns and rolls back when it throws, then rethrows. It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`. There is no `begin`/`commit` pair to forget: a body that throws between a manual pair leaves the connection holding an open transaction, and the next unrelated statement joins it.
+Транзакция фиксируется, когда блок завершается, и откатывается, когда он бросает исключение, которое затем бросается снова. Она возвращает то, что вернул блок: `val id = db.transaction { t -> t.insert("...") }`. Нет пары `begin`/`commit`, о которой можно забыть: если код между ними бросит исключение, у соединения останется открытая транзакция, и в неё попадёт следующая, никак не связанная инструкция.
 
-A row is a `Map` from column label to value, in the order selected — the label, so `SELECT x AS y` gives `y`. Two columns sharing a label is refused rather than silently losing one; alias one with `AS`. A column is found by name in any case: H2 reports `ID` for `select id`, and `row["id"]` still reads it.
+Строка — это `Map` от метки столбца к значению в порядке выборки. Именно метка, поэтому `SELECT x AS y` даёт `y`. Два столбца с одной меткой — ошибка, а не тихая потеря одного из них; дайте одному псевдоним через `AS`. Столбец находится без учёта регистра: H2 сообщает `ID` для `select id`, а `row["id"]` всё равно его читает.
 
-<!-- en: 103a72ecc8 todo -->
-### Rows as records
+<!-- en: 103a72ecc8 -->
+### Строки как записи
 
-`queryAs` reads each row into a record, and `queryOneAs` reads the first one or returns null:
+`queryAs` читает каждую строку в запись, а `queryOneAs` читает первую или возвращает null:
 
 ```onion
 record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate)
@@ -3427,14 +3437,14 @@ val users: List[User] = db.queryAs(User::class, "SELECT * FROM users")
 val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 7)
 ```
 
-- A component reads the column of the same name, ignoring case and `_`: `createdAt` reads `created_at`. Other columns are ignored.
-- These are errors that name the column and the component: no such column, a NULL for a component that is not `T?`, and a value that does not fit the type (3000000000 for an `Int`).
-- A component may be a number, `String`, `Boolean` (0 and 1 count, for SQLite), an enum read by name, `LocalDate`, `LocalDateTime`, `Instant`, or the driver's own type.
+- Компонент читает столбец с тем же именем без учёта регистра и `_`: `createdAt` читает `created_at`. Другие столбцы игнорируются.
+- Следующие ошибки называют столбец и компонент: такого столбца нет; NULL для компонента, который не `T?`; значение, которое не помещается в тип (3000000000 для `Int`).
+- Компонентом может быть число, `String`, `Boolean` (годятся и 0 и 1 — для SQLite), перечисление, читаемое по имени, `LocalDate`, `LocalDateTime`, `Instant` или собственный тип драйвера.
 
-<!-- en: 406eb23575 todo -->
-### Connection pools
+<!-- en: 406eb23575 -->
+### Пулы соединений
 
-A `Conn` belongs to one thread. For a server, or any code on several threads, use a pool:
+`Conn` принадлежит одному потоку. Для сервера или любого кода в нескольких потоках используйте пул:
 
 ```onion
 val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // at most 20 connections
@@ -3445,14 +3455,14 @@ val n = db.withConnection { conn -> conn.queryValue("SELECT 1") }
 db.close()
 ```
 
-- Inside a `transaction` or `withConnection` body, use the connection it is given. A call on the pool there takes a second connection, outside the transaction.
-- When every connection stays in use for 30 seconds, the call fails.
-- Without a size, `Db::pool(url)` and `Db::pool(url, user, password)` hold at most 10.
+- Внутри блока `transaction` или `withConnection` используйте переданное соединение. Вызов пула там берёт второе соединение, вне транзакции.
+- Если все соединения заняты в течение 30 секунд, вызов завершается ошибкой.
+- Без размера `Db::pool(url)` и `Db::pool(url, user, password)` держат не более 10.
 
-<!-- en: 87d5b6dded todo -->
-### Schema migrations
+<!-- en: 87d5b6dded -->
+### Миграции схемы
 
-A migration is a class that extends `Migration`. A project keeps one in each file of `db/migrate`, and [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) runs them. The [database guide](../guide/database.md#change-the-schema) starts from the beginning.
+Миграция — это класс, который расширяет `Migration`. Проект хранит по одной в каждом файле `db/migrate`, а [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) выполняет их. [Руководство по базам данных](../guide/database.md#change-the-schema) объясняет всё с самого начала.
 
 ```onion
 class CreateOrders extends Migration {
@@ -3469,43 +3479,43 @@ public:
 }
 ```
 
-`createTable` adds the key column `id` itself. `createTableWithoutId` does not.
+`createTable` сам добавляет ключевой столбец `id`. `createTableWithoutId` — нет.
 
-| In the block of `createTable` | Column |
+| В блоке `createTable` | Столбец |
 |---|---|
-| `string` (`limit`, 255 by default), `text` | text |
-| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | numbers |
-| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | the database's own type for it |
-| `column(name, "tsvector")` | a type written as the database spells it |
-| `references("user")` | `user_id` and an index on it; `foreignKey = true` checks that the user exists |
-| `timestamps()` | `created_at` and `updated_at`, set when the row is inserted |
-| `index(["a", "b"])` | an index, not a column |
-| `foreignKey("boss_id", "users")` | a foreign key of a column above |
-| `primaryKey(["a", "b"])` | the key of a table made with `createTableWithoutId` |
+| `string` (`limit`, по умолчанию 255), `text` | текст |
+| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | числа |
+| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | собственный тип базы данных для этого |
+| `column(name, "tsvector")` | тип в записи самой базы данных |
+| `references("user")` | `user_id` и индекс по нему; `foreignKey = true` проверяет, что пользователь существует |
+| `timestamps()` | `created_at` и `updated_at`, задаются при вставке строки |
+| `index(["a", "b"])` | индекс, а не столбец |
+| `foreignKey("boss_id", "users")` | внешний ключ для столбца выше |
+| `primaryKey(["a", "b"])` | ключ таблицы, созданной через `createTableWithoutId` |
 
-- Every column takes `nullable = false`. Most take `default = ...`; `sql("...")` as a default is SQL.
-- `string`, `integer`, `bigint`, `uuid` and `column` take `unique = true`.
+- Любой столбец принимает `nullable = false`. Большинство принимает `default = ...`; `sql("...")` как значение по умолчанию — это SQL.
+- `string`, `integer`, `bigint`, `uuid` и `column` принимают `unique = true`.
 
-| In `change` | A rollback |
+| В `change` | При откате |
 |---|---|
-| `createTable`, `createTableWithoutId` | drops the table |
-| `renameTable`, `renameColumn` | gives the old name back |
-| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | removes the column |
-| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | removes it |
-| `removeIndex`, `removeReference`, `removeForeignKey` | adds it again, with the options given |
-| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | makes it again, without its data |
-| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | sets the old one |
-| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | runs `down` |
-| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | is an error, before anything changes |
+| `createTable`, `createTableWithoutId` | удаляет таблицу |
+| `renameTable`, `renameColumn` | возвращает старое имя |
+| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | удаляет столбец |
+| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | удаляет его |
+| `removeIndex`, `removeReference`, `removeForeignKey` | добавляет снова с указанными параметрами |
+| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | создаёт снова, без данных |
+| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | задаёт старое |
+| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | выполняет `down` |
+| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | ошибка до каких-либо изменений |
 
-For the last row, write `up` and `down` in place of `change`, or use `reversible`. `db()` is the connection, to read or change rows.
+Для последней строки напишите `up` и `down` вместо `change` или используйте `reversible`. `db()` — соединение, чтобы читать или менять строки.
 
-- **Each migration is one transaction.** When it fails, PostgreSQL and SQLite undo all of it. MySQL, MariaDB and H2 cannot undo a schema change: keep one change in a migration there.
-- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes into a migration of its own with `override def transactional(): Boolean = false`.
-- **The table `schema_migrations`** has the versions that ran. A migration older than the last one, which arrives with a merged branch, still runs.
-- **SQLite cannot change a column** or add a foreign key to a table that exists. `changeColumn`, `changeColumnNull`, `changeColumnDefault` and `addForeignKey` are errors there. MySQL has no `changeColumnNull`: use `changeColumn`.
+- **Каждая миграция — одна транзакция.** При неудаче PostgreSQL и SQLite отменяют её целиком. MySQL, MariaDB и H2 не могут отменить изменение схемы: там оставляйте в миграции одно изменение.
+- **Инструкция, которая не допускает транзакции**, например `CREATE INDEX CONCURRENTLY` в PostgreSQL, помещается в отдельную миграцию с `override def transactional(): Boolean = false`.
+- **В таблице `schema_migrations`** записаны выполненные версии. Миграция старше последней, пришедшая со слитой веткой, всё равно выполняется.
+- **SQLite не может изменить столбец** или добавить внешний ключ в существующую таблицу. `changeColumn`, `changeColumnNull`, `changeColumnDefault` и `addForeignKey` там — ошибки. В MySQL нет `changeColumnNull`: используйте `changeColumn`.
 
-A program runs the migrations it was built with, or ones it holds itself:
+Программа выполняет миграции, с которыми она собрана, или те, что содержит сама:
 
 ```onion
 db.migrate()                                                    // the project's, on a Conn or a Pool
@@ -3520,10 +3530,10 @@ migrations.migrateTo("20261223093000")
 migrations.status()                                             // up(), version() and name() of each
 ```
 
-<!-- en: 5283c1715b todo -->
-### Schema and seeds
+<!-- en: 5283c1715b -->
+### Схема и начальные данные
 
-`db/schema.on` holds the class `DbSchema`, which extends `Schema`. `onion db:migrate`, `db:rollback` and `db:migrate:redo` write it from the tables of the database. `db/seeds.on` holds your class `DbSeeds`, which extends `Seeds`.
+`db/schema.on` содержит класс `DbSchema`, который расширяет `Schema`. `onion db:migrate`, `db:rollback` и `db:migrate:redo` записывают его по таблицам базы данных. `db/seeds.on` содержит ваш класс `DbSeeds`, который расширяет `Seeds`.
 
 ```onion
 db.loadSchema()                            // the tables of db/schema.on, on a Conn or a Pool
@@ -3533,15 +3543,15 @@ db.seed()                                  // db/seeds.on
 new Migrations(conn).schema()              // the source of db/schema.on, from the tables now
 ```
 
-- **`loadSchema` wants an empty database.** It never drops a table.
-- **The seeds are one transaction.** In `run`, `db()` is the connection and `insertOnce(table, key, others)` adds a row unless one with the columns of `key` is there.
-- **What the schema has:** tables, columns, keys, foreign keys and indexes, also those with a condition or an expression. It leaves out views, triggers, checks, computed columns, and the enums and extensions of PostgreSQL. A project that needs them runs its migrations instead: `onion db:migrate --no-dump`.
-- **Load it into the kind of database it came from.** A type that Onion has no name for is written as that database spells it.
+- **`loadSchema` требует пустую базу данных.** Он никогда не удаляет таблицы.
+- **Начальные данные — одна транзакция.** В `run` метод `db()` даёт соединение, а `insertOnce(table, key, others)` добавляет строку, если ещё нет строки со столбцами из `key`.
+- **Что есть в схеме:** таблицы, столбцы, ключи, внешние ключи и индексы, в том числе с условием или выражением. В неё не входят представления, триггеры, проверки, вычисляемые столбцы, а также перечисления и расширения PostgreSQL. Если они нужны, проект вместо этого выполняет миграции: `onion db:migrate --no-dump`.
+- **Загружайте её в базу данных того же вида, из которой она получена.** Тип, для которого у Onion нет имени, записан так, как его пишет эта база.
 
-<!-- en: d4f8d0d53b todo -->
-### One type for both
+<!-- en: d4f8d0d53b -->
+### Один тип для обоих
 
-`Db.Session` is the interface of both `Conn` and `Pool`: take a `Db.Session` in a class that only runs statements, and a test can pass a single connection.
+`Db.Session` — общий интерфейс `Conn` и `Pool`: принимайте `Db.Session` в классе, который только выполняет инструкции, и тест сможет передать одно соединение.
 
 ---
 

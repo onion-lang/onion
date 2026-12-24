@@ -581,7 +581,7 @@ public:
 }
 ```
 
-<!-- en: 13e709f9c2 -->
+<!-- en: deb8787400 -->
 ### Algebraische Datentypen (Fälle mit `case`)
 
 Mit dem Schlüsselwort `case` kann jeder Fall seine **eigenen** Felder tragen. Das Enum wird zu einer vollwertigen Summe von Produkten, sodass ein algebraischer Datentyp kein handgeschriebenes `sealed interface` samt `record`s mehr braucht:
@@ -604,6 +604,8 @@ c.area()                      // 12.56
 ```
 
 Jeder Fall mit Daten (`case Circle(radius: Double)`) hat typisierte Felder mit Zugriffsmethoden; ein einzelner Fall (`case Origin`) hat keine Felder und wird als `new Origin()` verwendet. Das Enum wird in ein `sealed interface` mit einem `record` je Fall übersetzt, daher gibt es die Prüfung auf Vollständigkeit (`E0042`) und `match` gratis dazu.
+
+Ein Fall lässt sich auch mit dem Namen seines Enums schreiben: `new Shape.Circle(2.0)`, `case Shape.Circle(r) =>`. Beide Namen meinen dieselbe Klasse.
 
 Ein Enum mit `case` ist eine sealed-Hierarchie und kein `java.lang.Enum`. Es hat daher kein `values()`/`valueOf()`/`ordinal()`; brauchen Sie diese, nehmen Sie die Form mit Konstanten von oben.
 

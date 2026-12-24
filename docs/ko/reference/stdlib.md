@@ -1551,7 +1551,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: 603c8474b5 -->
+<!-- en: 255fdfc545 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
@@ -1586,12 +1586,22 @@ Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
 Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
 Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::map("ab", (c) -> c.toUpperCase()) // [A, B], a List
 Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
+```
+
+텍스트의 네 메서드는 정규식 리터럴을 받습니다.
+
+```onion
+Strings::matches("a1", re"\w+")                       // true: the whole text; also "a1".matches(re"\w+")
+Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
+Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the first group
+Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
 문자에는 자체 검사 메서드가 있습니다. `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, 그리고 `'7'`의 값을 `Int`로 돌려주는 `c.digit()`입니다(숫자가 아니면 -1).
@@ -2828,12 +2838,12 @@ listener.close()
 
 ---
 
-<!-- en: 1568392534 todo -->
+<!-- en: 1568392534 -->
 ## Server
 
-An HTTP/1.1 and WebSocket server, written in Onion — no dependency.
+Onion으로 작성된, 의존성이 없는 HTTP/1.1 및 WebSocket 서버입니다.
 
-<!-- en: 1151ded1ef todo -->
+<!-- en: 1151ded1ef -->
 ### Server::start
 
 ```onion
@@ -2842,12 +2852,12 @@ server.get("/hello/:name") { req -> Server::text("hi " + req.param("name")) }
 server.await()
 ```
 
-`Server::start(port)` binds every local address; `Server::start(host, port)` binds one. Port 0 asks the OS for a free port, which `port()` then reports. `await()` blocks until the process ends. `stop()` stops the server; see [Stopping](#stopping).
+`Server::start(port)`는 모든 로컬 주소에, `Server::start(host, port)`는 한 주소에 바인딩합니다. 포트 0은 운영체제에 빈 포트를 요청하며, 그 뒤 `port()`가 번호를 알려 줍니다. `await()`는 프로세스가 끝날 때까지 기다립니다. `stop()`은 서버를 멈춥니다([서버 멈추기](#stopping) 참고).
 
-<!-- en: 728911f4e7 todo -->
-### Routing
+<!-- en: 728911f4e7 -->
+### 라우팅
 
-A route is a method and a path. A segment written `:name` matches any one segment, and `req.param("name")` returns it, decoded:
+라우트는 메서드와 경로입니다. `:name`으로 쓴 구간은 어떤 구간과도 일치하며, `req.param("name")`이 디코딩된 값을 반환합니다.
 
 ```onion
 server
@@ -2856,20 +2866,20 @@ server
   .delete("/todos/:id") { req -> Server::status(204, "") }
 ```
 
-| Method | Routes |
+| 메서드 | 처리하는 요청 |
 |---|---|
-| `get`, `post`, `put`, `delete`, `patch` | that HTTP method; `get` also answers HEAD |
-| `route(method, path, handler)` | any other method, such as `"OPTIONS"` |
-| `handle(path, handler)` | every method |
-| `files(prefix, directory)` | the files under a directory (see below) |
-| `spa(directory)` | a single-page app: its files, and `index.html` for the addresses it routes itself |
-| `handleAll(handler)` | whatever nothing else matched |
+| `get`, `post`, `put`, `delete`, `patch` | 해당 HTTP 메서드. `get`은 HEAD에도 응답 |
+| `route(method, path, handler)` | `"OPTIONS"` 같은 그 밖의 메서드 |
+| `handle(path, handler)` | 모든 메서드 |
+| `files(prefix, directory)` | 디렉터리 아래의 파일(아래 참고) |
+| `spa(directory)` | 단일 페이지 앱: 앱의 파일과, 앱이 직접 처리하는 주소를 위한 `index.html` |
+| `handleAll(handler)` | 다른 무엇과도 일치하지 않은 요청 |
 
-- **The more literal route wins.** `/todos/new` is chosen over `/todos/:id`, in whatever order they were added.
-- **Without `handleAll`**, a known path with another method is a 405 with an `Allow` header, and an unknown path is a 404.
-- **A handler that throws** is a 500. The server keeps running.
+- **더 구체적인 라우트가 우선합니다.** 추가한 순서와 관계없이 `/todos/:id`보다 `/todos/new`가 선택됩니다.
+- **`handleAll`이 없으면**, 아는 경로에 다른 메서드로 온 요청은 `Allow` 헤더가 있는 405이고, 모르는 경로는 404입니다.
+- **핸들러가 예외를 던지면** 500입니다. 서버는 계속 동작합니다.
 
-`handleAll` is also the place to route with `match`, when paths need a pattern:
+경로를 패턴으로 골라야 할 때는 `handleAll`에서 `match`로 나눌 수도 있습니다.
 
 ```onion
 server.handleAll((req) -> req.path() match {
@@ -2879,32 +2889,32 @@ server.handleAll((req) -> req.path() match {
 })
 ```
 
-<!-- en: 30ab5ba745 todo -->
-### Static files
+<!-- en: 30ab5ba745 -->
+### 정적 파일
 
 ```onion
 server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 ```
 
-- The content type comes from the extension.
-- A directory answers with its `index.html`.
-- Files are sent from disk, so a large one does not fill the memory.
-- Nothing outside the directory is served: not through `..`, and not through a symbolic link.
-- A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
+- 콘텐츠 타입은 확장자로 정해집니다.
+- 디렉터리는 그 안의 `index.html`로 응답합니다.
+- 파일은 디스크에서 바로 보내므로 큰 파일도 메모리를 채우지 않습니다.
+- 디렉터리 밖의 것은 제공하지 않습니다. `..`로도, 심볼릭 링크로도 나갈 수 없습니다.
+- `.env`처럼 점으로 시작하는 이름은 404입니다. `.well-known`은 예외입니다.
 
-`files`, `spa` and `Server::file` send no more than the client needs:
+`files`, `spa`, `Server::file`은 클라이언트에 필요한 만큼만 보냅니다.
 
-| The client | Gets |
+| 클라이언트 | 받는 것 |
 |---|---|
-| has the file already (`If-None-Match`, `If-Modified-Since`) | a 304 without the content |
-| asks for a part (`Range`), as a video player or `curl -C -` does | a 206 with that part, or a 416 if there is none |
-| asks for several parts at once | the whole file |
+| 이미 파일을 가지고 있음(`If-None-Match`, `If-Modified-Since`) | 내용 없는 304 |
+| 비디오 플레이어나 `curl -C -`처럼 일부(`Range`)를 요청 | 그 부분이 든 206. 없으면 416 |
+| 여러 부분을 한꺼번에 요청 | 파일 전체 |
 
-- A file carries an `ETag` and `Last-Modified`, made from its time and size.
-- It is sent with `Cache-Control: no-cache`: a browser keeps it, but asks each time whether it changed.
-- A file dated before 1981 gets none of these. Repeatable builds give every file such a date, so it says nothing about the version.
+- 파일에는 시각과 크기로 만든 `ETag`와 `Last-Modified`가 붙습니다.
+- `Cache-Control: no-cache`와 함께 보냅니다. 브라우저가 파일을 보관하지만, 바뀌었는지 매번 묻습니다.
+- 날짜가 1981년 이전인 파일에는 이 모두가 붙지 않습니다. 재현 가능한 빌드는 모든 파일에 그런 날짜를 주므로, 날짜가 버전을 알려 주지 않습니다.
 
-For files whose name changes with their content, as in a Vite build, save even the question:
+Vite 빌드처럼 내용에 따라 이름이 바뀌는 파일이라면 묻는 것조차 생략할 수 있습니다.
 
 ```onion
 server.use { req, next ->
@@ -2915,33 +2925,33 @@ server.use { req, next ->
 }
 ```
 
-<!-- en: 12063746ae todo -->
-### Compression
+<!-- en: 12063746ae -->
+### 압축
 
-Text, JSON, scripts, SVG and WebAssembly go out as gzip to clients that take it. That holds for files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
+텍스트, JSON, 스크립트, SVG, WebAssembly는 gzip을 받는 클라이언트에 gzip으로 나갑니다. 파일, 핸들러, `WebApi` 모두 그렇습니다. 1KiB보다 작은 응답은 그대로 보냅니다.
 
-- `server.compress(false)` turns it off.
-- `withHeader("Cache-Control", "no-transform")` leaves one answer as it is. Do that where one answer holds both a secret and text that a stranger can choose: its compressed length tells something about the secret.
-- A handler that sets `ETag` or `Last-Modified` on a 200 gets the 304 as well.
+- `server.compress(false)`는 압축을 끕니다.
+- `withHeader("Cache-Control", "no-transform")`은 응답 하나를 그대로 둡니다. 한 응답에 비밀과 외부인이 고를 수 있는 텍스트가 함께 있을 때 쓰세요. 압축된 길이가 비밀에 대해 무언가를 알려 주기 때문입니다.
+- 200 응답에 `ETag`나 `Last-Modified`를 설정한 핸들러도 304를 얻습니다.
 
-<!-- en: 08b380d1cc todo -->
-### Request
+<!-- en: 08b380d1cc -->
+### 요청
 
-| Method | Returns |
+| 메서드 | 반환값 |
 |---|---|
-| `method()`, `path()` | the path is without the query string |
-| `param(name)` | what `:name` matched; an error if the route has no such name |
-| `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
-| `params(shape)` | the query parameters as a record, by its `json` shape; what does not fit is a 422 |
-| `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
-| `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
-| `header(name)`, `headers()` | one header or null; all of them as a `Map` |
-| `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
+| `method()`, `path()` | 경로에는 쿼리 문자열이 없음 |
+| `param(name)` | `:name`과 일치한 내용. 라우트에 그 이름이 없으면 오류 |
+| `longParam(name)` | 같은 값을 `Long`으로. 정수가 아니면 404 |
+| `params(shape)` | 쿼리 매개변수를 `json` shape에 따라 레코드로. 맞지 않으면 422 |
+| `params()`, `query()` | 쿼리 매개변수를 `Map`으로. 원래 쿼리 문자열, 없으면 `""` |
+| `body()`, `bytes()` | 본문을 UTF-8 텍스트로, 또는 보낸 그대로 |
+| `header(name)`, `headers()` | 헤더 하나 또는 null. 전체는 `Map`으로 |
+| `cookie(name)`, `cookies()` | 쿠키 하나 또는 null. 전체는 `Map`으로 |
 
-The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that of one path.
+본문은 핸들러가 실행되기 전에 모두 읽습니다. 10MiB를 넘는 본문은 413이고 어떤 핸들러에도 도달하지 않습니다. `server.maxBodySize(bytes)`는 한도를, `server.maxBodySize("/videos", bytes)`는 한 경로의 한도를 바꿉니다.
 
-<!-- en: 9b7ca06022 todo -->
-### Forms and uploads
+<!-- en: 9b7ca06022 -->
+### 폼과 업로드
 
 ```onion
 server.maxBodySize("/photos", 100L * 1024L * 1024L)
@@ -2954,23 +2964,23 @@ server.post("/photos") { req ->
 }
 ```
 
-| Method | Returns |
+| 메서드 | 반환값 |
 |---|---|
-| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
-| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
-| `upload.saveTo(path)` | nothing; writes a new file |
-| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
-| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+| `form.value(name)`, `form.values(name)`, `form.names()` | 필드의 첫 텍스트 또는 null. 모든 텍스트. 필드 이름들 |
+| `form.file(name)`, `form.files(name)` | 필드의 첫 파일 또는 null. 모든 파일 |
+| `upload.saveTo(path)` | 없음. 새 파일을 씀 |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | 스트림이나 메모리에 담은 내용. 그 길이 |
+| `upload.fileName()`, `upload.contentType()` | 클라이언트가 하는 말. 둘 다 믿지 마세요 |
 
-- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
-- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted once the request is answered. The files of all requests take at most half of the free disk space.
-- `req.open()` reads any body as a stream, and `req.size()` is its length.
-- Save an upload under a name you chose. The client's name may be anything.
+- `req.form()`은 `multipart/form-data`와 `application/x-www-form-urlencoded`를 읽습니다. 그 밖에는 415입니다.
+- **긴 본문이 메모리를 채우지 않습니다.** 1MiB를 넘으면 임시 파일에서 기다리고, 요청에 응답하면 지워집니다. 모든 요청의 파일은 합쳐서 남은 디스크 공간의 절반까지만 차지합니다.
+- `req.open()`은 어떤 본문이든 스트림으로 읽고, `req.size()`는 그 길이입니다.
+- 업로드된 파일은 직접 정한 이름으로 저장하세요. 클라이언트가 준 이름은 무엇이든 될 수 있습니다.
 
-<!-- en: 311acb82b8 todo -->
-### Long answers
+<!-- en: 311acb82b8 -->
+### 긴 응답
 
-`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+`Server::stream`은 본문을 조금씩 쓰므로 전체가 메모리에 들어갈 필요가 없습니다.
 
 ```onion
 server.get("/numbers.csv") { req ->
@@ -2980,21 +2990,21 @@ server.get("/numbers.csv") { req ->
 }
 ```
 
-- It is written after the handler returned, so a slow client takes no handler's turn.
-- If it throws, the connection is cut. The client can then tell that the body is not whole.
-- `out.flush()` sends what there is so far.
+- 핸들러가 반환된 뒤에 쓰므로, 느린 클라이언트가 핸들러의 차례를 차지하지 않습니다.
+- 예외를 던지면 연결이 끊깁니다. 그래서 클라이언트는 본문이 온전하지 않다는 것을 알 수 있습니다.
+- `out.flush()`는 지금까지의 내용을 보냅니다.
 
-<!-- en: e9a6bab46e todo -->
-### Stopping
+<!-- en: e9a6bab46e -->
+### 서버 멈추기
 
-`stop()` accepts no more connections, waits for the requests in flight, and then closes the rest. Feeds and WebSockets are closed first.
+`stop()`은 더 이상 연결을 받지 않고, 처리 중인 요청을 기다린 다음 나머지를 닫습니다. 피드와 WebSocket은 먼저 닫힙니다.
 
-- It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
-- A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
-- `server.onStop { db.close() }` runs once that is done. Several actions run in the order they were added, and one that throws is logged and does not hold up the others.
-- Keep the time below what the system allows before it kills the process: 10 seconds under Docker, 30 under Kubernetes.
+- 최대 5초를 기다리며, `server.graceSeconds(n)`으로 바꿀 수 있습니다. 그때까지 끝나지 않은 것은 끊깁니다.
+- `await()` 중인 서버는 프로세스가 SIGTERM이나 Ctrl-C를 받을 때도 똑같이 멈춥니다.
+- `server.onStop { db.close() }`는 그 일이 끝난 뒤 실행됩니다. 여러 동작은 추가한 순서대로 실행되고, 예외를 던진 동작은 로그에 남을 뿐 다른 동작을 막지 않습니다.
+- 시스템이 프로세스를 강제로 끝내기 전까지 허용하는 시간보다 짧게 두세요. Docker는 10초, Kubernetes는 30초입니다.
 
-<!-- en: 4ce277ea2e todo -->
+<!-- en: 4ce277ea2e -->
 ### HTTPS
 
 ```onion
@@ -3003,121 +3013,121 @@ server.redirectHttp(80)          // sends plain HTTP to HTTPS
 server.strictTransport(300L)     // tells browsers to use HTTPS only
 ```
 
-- The files are PEM, as certbot, acme.sh and mkcert write them. A key with a passphrase is refused.
-- **A renewed certificate needs no restart.** The files are looked at every minute. While the new ones cannot be read, the old certificate stays, and the log says why.
-- It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
-- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100 requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
-- `redirectHttp` returns the listener on the other port, which stops with the server.
-- `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
-- `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
-- `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
-- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate for the name it asks for, and the first one if there is none.
+- 파일은 certbot, acme.sh, mkcert가 쓰는 것과 같은 PEM입니다. 암호가 걸린 키는 거부합니다.
+- **갱신된 인증서에 재시작이 필요 없습니다.** 파일을 1분마다 살펴봅니다. 새 파일을 읽을 수 없는 동안에는 이전 인증서를 계속 쓰고, 로그에 이유를 남깁니다.
+- TLS 1.3과, 순방향 비밀성이 있는 암호를 쓰는 TLS 1.2를 지원합니다.
+- **브라우저는 알아서 HTTP/2를 쓰며**, 핸들러에서 바뀌는 것은 없습니다. 한 연결이 동시에 요청을 100개까지 나릅니다. `server.http2(false)`는 이를 끕니다. WebSocket과 일반 HTTP는 HTTP/1.1에 머뭅니다.
+- `redirectHttp`는 다른 포트의 리스너를 반환하며, 서버와 함께 멈춥니다.
+- `strictTransport(seconds)`는 그 시간이 지날 때까지 되돌릴 수 없습니다. 짧은 시간으로 시작하세요.
+- `req.isSecure()`는 클라이언트가 HTTPS를 썼는지 알려 주며, 그 경우 `Sessions`는 쿠키에 `Secure`를 붙입니다.
+- `metrics()`에는 만료되기 전에 경고를 받을 수 있도록 `tls_certificate_expires_timestamp_seconds`가 있습니다.
+- 이름이 여러 개일 때: `Server::certificate(...) + Server::certificate(...)`. 각 클라이언트는 요청한 이름의 인증서를 받고, 없으면 첫 번째 것을 받습니다.
 
-<!-- en: b4bbf416fb todo -->
-### Certificates from Let's Encrypt
+<!-- en: b4bbf416fb -->
+### Let's Encrypt 인증서
 
 ```onion
 val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
 server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
 ```
 
-The server gets the certificate by itself, and renews it when a third of its time is left.
+서버가 스스로 인증서를 받고, 유효 기간이 3분의 1 남았을 때 갱신합니다.
 
-- The names must already lead to this machine, and port 80 must be open to the internet.
-- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
-- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
-- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
-- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
-- Calling this accepts the terms of Let's Encrypt.
-- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
-- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
+- 이름들은 이미 이 컴퓨터를 가리켜야 하고, 포트 80이 인터넷에 열려 있어야 합니다.
+- 첫 인증서가 올 때까지(보통 몇 초) HTTPS 연결은 거부됩니다.
+- **배포를 새로 해도 이 디렉터리**(여기서는 `certificates`)**를 유지하세요.** 계정의 키와 인증서가 들어 있고, Let's Encrypt는 같은 이름에 일주일 동안 발급하는 수를 제한합니다.
+- 실패하면 로그에 이유가 남습니다. 15분 뒤에 다시 시도하고, 그 뒤로는 점점 드물게 시도합니다.
+- 별표가 있는 이름(`*.example.com`)은 거부합니다. 포트 80으로는 증명할 수 없습니다.
+- 이것을 호출하면 Let's Encrypt의 약관에 동의하는 것입니다.
+- `Server::acme(directoryUrl, email, names, directory)`는 다른 인증 기관을 씁니다. 먼저 Let's Encrypt의 시험용 기관 `https://acme-staging-v02.api.letsencrypt.org/directory`로 시험해 보세요.
+- 한 이름 뒤에 서버가 여러 대 있으면 인증서를 다른 곳에서 받고 `Server::certificate`를 쓰세요.
 
-<!-- en: 025b4bf048 todo -->
-### Access log
+<!-- en: 025b4bf048 -->
+### 접근 로그
 
-`server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
+`server.accessLog()`는 요청마다 응답한 뒤에 [`Log`](#log-module)로 한 줄을 씁니다.
 
 ```text
 2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
 ```
 
-- `ONION_LOG_FORMAT=json` makes each line a JSON object, for a log collector.
-- A status of 500 or more is a warning, so `ONION_LOG=warn` shows only those.
-- An exception from a handler is an error line with its stack trace and the same `id`.
-- `req.id()` gives the `id`, to put on your own lines: `Log::info("paid", ["id": req.id()])`. After `server.behindProxy(true)` it is the proxy's `X-Request-Id`, if there is one.
-- `cut=true` means that the client was gone before the answer was out. A `refused` line is a connection that sent no valid request.
-- The query, the headers and the cookies are left out, since they may hold secrets.
+- `ONION_LOG_FORMAT=json`이면 로그 수집기를 위해 각 줄이 JSON 객체가 됩니다.
+- 상태 코드가 500 이상이면 경고이므로, `ONION_LOG=warn`은 그것만 보여 줍니다.
+- 핸들러가 던진 예외는 스택 트레이스와 같은 `id`가 있는 오류 줄이 됩니다.
+- `req.id()`가 그 `id`를 주므로 직접 쓰는 줄에도 넣을 수 있습니다: `Log::info("paid", ["id": req.id()])`. `server.behindProxy(true)` 뒤에는, 있으면 프록시의 `X-Request-Id`입니다.
+- `cut=true`는 응답이 다 나가기 전에 클라이언트가 떠났다는 뜻입니다. `refused` 줄은 유효한 요청을 보내지 않은 연결입니다.
+- 쿼리, 헤더, 쿠키에는 비밀이 있을 수 있으므로 쓰지 않습니다.
 
-<!-- en: ef024d7ddd todo -->
-### Metrics
+<!-- en: ef024d7ddd -->
+### 메트릭
 
-`server.metrics()` returns counts and timings as the text Prometheus reads. Serve it where only your monitoring can reach it, such as a second server on `localhost`:
+`server.metrics()`는 횟수와 소요 시간을 Prometheus가 읽는 텍스트로 반환합니다. `localhost`의 두 번째 서버처럼 모니터링만 닿을 수 있는 곳에서 제공하세요.
 
 ```onion
 Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
 ```
 
-| Metric | Says |
+| 메트릭 | 뜻 |
 |---|---|
-| `http_requests_total` | answers, by `method`, `route` and `status` |
-| `http_request_duration_seconds` | a histogram of how long they took, by `method` and `route` |
-| `http_requests_refused_total`, `http_requests_cut_total` | malformed or slow requests; clients gone too early |
-| `http_requests_in_flight`, `http_requests_waiting` | requests now; those waiting for `maxConcurrent` |
-| `http_connections_open`, `http_websockets_open` | connections now |
-| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | memory |
+| `http_requests_total` | 응답 수. `method`, `route`, `status`별 |
+| `http_request_duration_seconds` | 걸린 시간의 히스토그램. `method`와 `route`별 |
+| `http_requests_refused_total`, `http_requests_cut_total` | 형식이 잘못되었거나 느린 요청. 너무 일찍 떠난 클라이언트 |
+| `http_requests_in_flight`, `http_requests_waiting` | 지금의 요청. `maxConcurrent`를 기다리는 요청 |
+| `http_connections_open`, `http_websockets_open` | 지금의 연결 |
+| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | 메모리 |
 
-`route` is the route's pattern, such as `/todos/:id`, so there are never more series than routes. Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and everything else `(none)`.
+`route`는 `/todos/:id` 같은 라우트의 패턴이므로, 시계열이 라우트보다 많아지지 않습니다. 파일은 `(file)`, `spa`의 페이지는 `(app)`, `handleAll`은 `(other)`, 나머지는 모두 `(none)`입니다.
 
-<!-- en: 3f8d9e45c5 todo -->
-### Limits
+<!-- en: 3f8d9e45c5 -->
+### 제한
 
-| Limit | What happens past it |
+| 제한 | 넘으면 일어나는 일 |
 |---|---|
-| 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
-| 10,000 open connections | a new one is closed |
-| 2500 of them for one client; `server.maxConnectionsPerClient(n)` changes it | a new one is closed |
-| no limit on requests; `server.limitRequests(600, 60L)` allows a client 600 a minute | 429 with `Retry-After` |
-| 64 KiB of request line and headers | 431 |
-| 10 s for the TLS handshake | the connection is closed |
-| 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
-| a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
-| request bodies being received that fill a quarter of the heap | 503 |
-| a client that takes less than 64 KiB of a longer answer in a minute | the connection is closed |
+| 동시에 핸들러 64개. `server.maxConcurrent(n)`으로 바꿈 | 나머지 요청은 차례를 기다림 |
+| 열린 연결 10,000개 | 새 연결이 닫힘 |
+| 그중 한 클라이언트에 2500개. `server.maxConnectionsPerClient(n)`으로 바꿈 | 새 연결이 닫힘 |
+| 요청 수에는 제한 없음. `server.limitRequests(600, 60L)`은 클라이언트마다 1분에 600개를 허용 | `Retry-After`가 있는 429 |
+| 요청 줄과 헤더 64KiB | 431 |
+| TLS 핸드셰이크 10초 | 연결이 닫힘 |
+| 헤더 30초, 한 연결에서 요청과 요청 사이도 30초 | 408, 또는 연결이 닫힘 |
+| 처음 1분이 지난 뒤 초당 1000바이트보다 느리게 오는 본문 | 408 |
+| 받고 있는 요청 본문이 힙의 4분의 1을 채움 | 503 |
+| 긴 응답에서 1분 동안 64KiB보다 적게 받는 클라이언트 | 연결이 닫힘 |
 
-- Raise `maxConcurrent` when handlers mostly wait for a database or another service.
-- A slow client holds a connection, but never a handler's turn.
-- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads.
-  - Short handlers run on them too. At least one processor is always kept free of handlers, so a long calculation holds up nobody.
-  - When calculations elsewhere, such as in `Future::async`, take all processors, the server adds threads within about half a second.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, which helps with hundreds of busy connections; calculations in `Future::async` can then hold up the server.
-- A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one address, so leave some room.
-- After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes by `X-Forwarded-For`.
-- The limit on connections spares this machine itself, unless you set it.
+- 핸들러가 주로 데이터베이스나 다른 서비스를 기다린다면 `maxConcurrent`를 올리세요.
+- 느린 클라이언트는 연결 하나를 차지하지만, 핸들러의 차례를 차지하지는 않습니다.
+- **Java 24 이상에서는 수천 개의 동시 연결도 비용이 적습니다.** 가상 스레드를 쓰기 때문입니다.
+  - 짧은 핸들러도 가상 스레드에서 실행됩니다. 적어도 프로세서 하나는 항상 핸들러가 쓰지 않으므로, 긴 계산이 누구도 막지 않습니다.
+  - `Future::async` 같은 다른 곳의 계산이 모든 프로세서를 차지하면, 서버가 약 0.5초 안에 스레드를 추가합니다.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false`는 이를 끕니다. Java 21~23에서는 `=true`로 켤 수 있고, 바쁜 연결이 수백 개일 때 도움이 됩니다. 그때는 `Future::async`의 계산이 서버를 막을 수 있습니다.
+- 클라이언트는 IPv4 주소 하나 또는 IPv6 /64 네트워크 하나입니다. 사무실이나 휴대전화 네트워크는 주소 하나를 함께 쓸 수 있으니 여유를 두세요.
+- `server.behindProxy(true)` 뒤에는 연결을 클라이언트별로 세지 않고, `limitRequests`는 `X-Forwarded-For`를 따릅니다.
+- 연결 수 제한은 직접 정하지 않는 한 이 컴퓨터 자신에는 적용되지 않습니다.
 
-<!-- en: 5a48f7bf29 todo -->
-### Response
+<!-- en: 5a48f7bf29 -->
+### 응답
 
-| Function | Response |
+| 함수 | 응답 |
 |---|---|
-| `Server::text`, `Server::json`, `Server::html` | 200 with text of that type |
-| `Server::bytes(content, contentType)` | 200 with bytes |
-| `Server::file(path)` | 200 with one file, sent from disk |
+| `Server::text`, `Server::json`, `Server::html` | 그 타입의 텍스트가 든 200 |
+| `Server::bytes(content, contentType)` | 바이트가 든 200 |
+| `Server::file(path)` | 디스크에서 보내는 파일 하나가 든 200 |
 | `Server::notFound()` | 404 |
-| `Server::status(code, body)` | anything else |
-| `throw Server::failure(code, message)` | an error, from however deep in a handler, as problem JSON |
+| `Server::status(code, body)` | 그 밖의 모든 응답 |
+| `throw Server::failure(code, message)` | 오류. 핸들러 안 아무리 깊은 곳에서도 쓸 수 있고, problem JSON으로 나감 |
 
-`Server::file` serves exactly the path it is given. To let a client choose the file, use `files`.
+`Server::file`은 받은 경로를 그대로 제공합니다. 클라이언트가 파일을 고르게 하려면 `files`를 쓰세요.
 
-Responses are immutable, so `withStatus`, `withHeader` and `withCookie` hand back a new one:
+응답은 불변이므로 `withStatus`, `withHeader`, `withCookie`는 새 응답을 돌려줍니다.
 
 ```onion
 val r = Server::json("{\"a\":1}").withStatus(201).withHeader("X-Test", "yes")
 ```
 
-Building a response touches no socket, so a handler can be tested on its own: read the answer back with `status()`, `body()`, `bytes()` and `header(name)`.
+응답을 만드는 일은 소켓을 건드리지 않으므로 핸들러만 따로 테스트할 수 있습니다. 응답은 `status()`, `body()`, `bytes()`, `header(name)`으로 읽습니다.
 
-<!-- en: fbaa30d251 todo -->
-### Cookies
+<!-- en: fbaa30d251 -->
+### 쿠키
 
 ```onion
 val signedIn = Server::text("hi").withCookie("sid", token)
@@ -3125,15 +3135,15 @@ val forAnHour = Server::text("hi").withCookie(Server::cookie("sid", token).maxAg
 val signedOut = Server::text("bye").withoutCookie("sid")
 ```
 
-- By default a cookie lasts until the browser closes, covers every path, and is `HttpOnly` and `SameSite=Lax`.
-- `Server::cookie` returns a `Server.Cookie`. Its steps are `maxAgeSeconds`, `path`, `domain`, `secure`, `httpOnly` and `sameSite`.
-- `req.setCookie(cookie)` sets one from a handler that returns no `Response`.
-- The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie` decodes it.
+- 기본적으로 쿠키는 브라우저를 닫을 때까지 유지되고, 모든 경로에 적용되며, `HttpOnly`와 `SameSite=Lax`입니다.
+- `Server::cookie`는 `Server.Cookie`를 반환합니다. 단계는 `maxAgeSeconds`, `path`, `domain`, `secure`, `httpOnly`, `sameSite`입니다.
+- `Response`를 반환하지 않는 핸들러에서는 `req.setCookie(cookie)`로 설정합니다.
+- 값은 어떤 텍스트든 됩니다. 쿠키에 담을 수 없는 문자는 퍼센트 인코딩되고, `req.cookie`가 디코딩합니다.
 
-<!-- en: f1042f4b6c todo -->
+<!-- en: f1042f4b6c -->
 ### WebSocket
 
-`server.webSocket(path) { socket -> ... }` routes a connection on which both sides send whenever they like:
+`server.webSocket(path) { socket -> ... }`은 양쪽이 언제든 보낼 수 있는 연결을 라우팅합니다.
 
 ```onion
 server.webSocket("/rooms/:id") { socket ->
@@ -3144,28 +3154,28 @@ server.webSocket("/rooms/:id") { socket ->
 }
 ```
 
-| Method | Does |
+| 메서드 | 하는 일 |
 |---|---|
-| `send(text)`, `send(bytes)` | sends a message and returns at once; a client too slow to keep up is disconnected |
-| `onText { text -> }`, `onBytes { bytes -> }` | runs for each message, one after another |
-| `onClose { }` | runs once, however the connection ended |
-| `close()`, `isOpen()` | ends it; whether it still takes messages |
-| `request()`, `param(name)` | the request that opened it |
+| `send(text)`, `send(bytes)` | 메시지를 보내고 바로 반환. 따라오지 못할 만큼 느린 클라이언트는 연결이 끊김 |
+| `onText { text -> }`, `onBytes { bytes -> }` | 메시지마다 하나씩 차례로 실행 |
+| `onClose { }` | 연결이 어떻게 끝났든 한 번 실행 |
+| `close()`, `isOpen()` | 연결을 끝냄. 아직 메시지를 받는지 여부 |
+| `request()`, `param(name)` | 연결을 연 요청 |
 
-- The handler runs before the connection opens, and may refuse it by throwing `Server::failure`.
-- A page of another origin is refused with 403, since its browser would send the user's cookies along.
-- A message is at most as long as `maxBodySize` allows.
-- To push typed values to a page, use `events` of `WebApi`, which does all this for you.
+- 핸들러는 연결이 열리기 전에 실행되며, `Server::failure`를 던져 거부할 수 있습니다.
+- 다른 오리진의 페이지는 403으로 거부합니다. 그 브라우저가 사용자의 쿠키도 함께 보내기 때문입니다.
+- 메시지의 길이는 `maxBodySize`가 허용하는 만큼입니다.
+- 타입 있는 값을 페이지로 보내려면 이 모두를 대신해 주는 `WebApi`의 `events`를 쓰세요.
 
-<!-- en: ce1baec548 todo -->
-### Filters
+<!-- en: ce1baec548 -->
+### 필터
 
-`server.use { req, next -> ... next.handle(req) ... }` runs around every request. The first one added is the outermost. A filter may answer by itself, or change what `next` answered.
+`server.use { req, next -> ... next.handle(req) ... }`는 모든 요청을 감싸서 실행됩니다. 처음 추가한 것이 가장 바깥쪽입니다. 필터는 직접 응답하거나, `next`의 응답을 바꿀 수 있습니다.
 
-<!-- en: f798451c45 todo -->
+<!-- en: f798451c45 -->
 ### WebApi
 
-`server.api("/api")` returns a `WebApi`, a JSON API whose handlers deal in records:
+`server.api("/api")`는 핸들러가 레코드를 다루는 JSON API인 `WebApi`를 반환합니다.
 
 ```onion
 val api = server.api("/api")
@@ -3174,23 +3184,23 @@ api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> stor
 api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 ```
 
-| Method | Does |
+| 메서드 | 하는 일 |
 |---|---|
-| `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
-| `query(shape)` | after `get(path)` and the like: hands the query parameters to the handler as a record |
-| `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them. A trailing `{ req -> ... }` may refuse a listener by throwing |
-| `events(path, shape, query)` | the same, for pages that send typed query parameters; the check is `{ req, query -> ... }` |
-| `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
-| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
-| `typescript()`, `javascript()` | the browser's client, with and without types |
-| `allowOrigin(origin)` | lets an app served from another origin call the API |
+| `get`, `post`, `put`, `patch`, `delete` | 라우트를 시작. `takes`, `returns`, `runs`로 완성 |
+| `query(shape)` | `get(path)` 등의 뒤에서: 쿼리 매개변수를 레코드로 핸들러에 넘김 |
+| `events(path, shape)` | 피드. `send(value)`는 듣고 있는 모든 페이지로 보내고, `listeners()`는 그 수를 셈. 끝에 붙인 `{ req -> ... }`는 예외를 던져 청취자를 거부할 수 있음 |
+| `events(path, shape, query)` | 같지만, 타입 있는 쿼리 매개변수를 보내는 페이지용. 검사는 `{ req, query -> ... }` |
+| `feed.send(value) { page -> ... }` | 조건이 고른 페이지에만 보냄. 예: `page.param("id")`로 고르기 |
+| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | 페이지가 듣기 시작할 때와 떠난 뒤에 실행. `page.send(value)`는 그 페이지에만 보내고, `page.request()`는 그 요청 |
+| `typescript()`, `javascript()` | 브라우저용 클라이언트. 타입이 있는 것과 없는 것 |
+| `allowOrigin(origin)` | 다른 오리진에서 제공되는 앱이 API를 호출할 수 있게 함 |
 
-The client is also served as `client.js` under the prefix. The guide is [Web Apps](../guide/web-apps.md).
+클라이언트는 접두 경로 아래의 `client.js`로도 제공됩니다. 가이드는 [웹 앱](../guide/web-apps.md)입니다.
 
-<!-- en: 9937bd624b todo -->
+<!-- en: 9937bd624b -->
 ### Sessions
 
-`Sessions[T]` remembers who is signed in, by a cookie. `T` is what a session holds, such as a user's id:
+`Sessions[T]`는 쿠키로 누가 로그인했는지 기억합니다. `T`는 사용자의 id처럼 세션이 담는 값입니다.
 
 ```onion
 val logins = new Sessions[String]()
@@ -3200,30 +3210,30 @@ val sure: String = logins.require(req)   // or answers 401
 logins.end(req)                          // signs out
 ```
 
-| Method | Sets |
+| 메서드 | 정하는 것 |
 |---|---|
-| `lifetimeSeconds(n)` | how long an unused session lasts; two weeks unless set |
-| `cookieName(name)` | the cookie's name; `sid` unless set |
-| `secure(true)` | `Secure` on the cookie always, not only behind HTTPS |
+| `lifetimeSeconds(n)` | 쓰이지 않는 세션이 유지되는 시간. 정하지 않으면 2주 |
+| `cookieName(name)` | 쿠키의 이름. 정하지 않으면 `sid` |
+| `secure(true)` | HTTPS 뒤에서뿐 아니라 항상 쿠키에 `Secure`를 붙임 |
 
-Sessions are kept in memory unless a store is given:
+저장소를 주지 않으면 세션은 메모리에 보관됩니다.
 
-- `new Sessions[String](Sessions::database(db))` keeps them in a database, so they outlive a restart.
-- `Sessions::database(db, shape)` keeps a record; a third argument names the table.
-- A `Sessions.Store` of your own keeps them anywhere else.
+- `new Sessions[String](Sessions::database(db))`는 세션을 데이터베이스에 보관하므로 재시작해도 남습니다.
+- `Sessions::database(db, shape)`는 레코드를 보관하고, 세 번째 인수로 테이블 이름을 정합니다.
+- 직접 만든 `Sessions.Store`로 다른 어디에든 보관할 수 있습니다.
 
-<!-- en: 45b6797439 todo -->
+<!-- en: 45b6797439 -->
 ### RateLimit
 
-`new RateLimit(times, seconds)` limits how often something may be tried, counted for each key:
+`new RateLimit(times, seconds)`는 어떤 일을 얼마나 자주 시도할 수 있는지를 키마다 세어 제한합니다.
 
-| Method | Does |
+| 메서드 | 하는 일 |
 |---|---|
-| `take(key)` | counts a try; one too many is a 429 with `Retry-After` |
-| `tryTake(key)` | the same, returning `false` instead |
-| `clear(key)` | starts the key over |
+| `take(key)` | 시도를 한 번 셈. 한도를 넘으면 `Retry-After`가 있는 429 |
+| `tryTake(key)` | 같지만 대신 `false`를 반환 |
+| `clear(key)` | 그 키를 처음부터 다시 셈 |
 
-`req.clientAddress()` makes a good key. After `server.behindProxy(true)` it is the address the proxy reports, not the proxy's own.
+`req.clientAddress()`는 좋은 키입니다. `server.behindProxy(true)` 뒤에는 프록시 자신의 주소가 아니라 프록시가 알려 준 주소입니다.
 
 ---
 
@@ -3379,10 +3389,10 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 키 하나 또는 전부를 잊음 |
 | `cache.size` | 보관 중인 항목 수 |
 
-<!-- en: 76ba666012 todo -->
+<!-- en: 76ba666012 -->
 ## Db
 
-SQL over JDBC. The driver is not bundled — it is whatever the project declares:
+JDBC로 SQL을 씁니다. 드라이버는 들어 있지 않으며, 프로젝트가 선언한 것을 씁니다.
 
 ```toml
 [dependencies]
@@ -3407,18 +3417,18 @@ db.isClosed()   // false until db.close() is called
 db.close()
 ```
 
-`Db::connect(url)` also has a credential-less, one-argument form for databases that need none (SQLite, H2): `Db::connect("jdbc:sqlite:local.db")` is `Db::connect(url, null, null)`.
+자격 증명이 필요 없는 데이터베이스(SQLite, H2)를 위해 인수가 하나인 `Db::connect(url)`도 있습니다. `Db::connect("jdbc:sqlite:local.db")`는 `Db::connect(url, null, null)`입니다.
 
-Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is safe with any name and there is no way to build the string by accident.
+값은 항상 **바인딩**되며 SQL에 이어 붙이지 않습니다. 그래서 `WHERE name = ?`는 어떤 이름에도 안전하고, 실수로 문자열을 조립할 길도 없습니다.
 
-A transaction commits when the body returns and rolls back when it throws, then rethrows. It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`. There is no `begin`/`commit` pair to forget: a body that throws between a manual pair leaves the connection holding an open transaction, and the next unrelated statement joins it.
+트랜잭션은 본문이 반환되면 커밋하고, 예외를 던지면 롤백한 뒤 다시 던집니다. 본문이 반환한 값을 반환합니다: `val id = db.transaction { t -> t.insert("...") }`. 잊어버릴 `begin`/`commit` 쌍이 없습니다. 직접 쓴 쌍 사이에서 예외가 나면 연결에 열린 트랜잭션이 남고, 다음에 오는 관계없는 문이 거기에 들어갑니다.
 
-A row is a `Map` from column label to value, in the order selected — the label, so `SELECT x AS y` gives `y`. Two columns sharing a label is refused rather than silently losing one; alias one with `AS`. A column is found by name in any case: H2 reports `ID` for `select id`, and `row["id"]` still reads it.
+행은 열 레이블에서 값으로 가는 `Map`이며, 조회한 순서를 따릅니다. 레이블이므로 `SELECT x AS y`는 `y`를 줍니다. 두 열의 레이블이 같으면 하나를 조용히 잃는 대신 오류가 됩니다. `AS`로 한쪽에 별칭을 붙이세요. 열은 대소문자를 가리지 않고 찾습니다. H2는 `select id`에 `ID`를 돌려주지만 `row["id"]`로 읽을 수 있습니다.
 
-<!-- en: 103a72ecc8 todo -->
-### Rows as records
+<!-- en: 103a72ecc8 -->
+### 행을 레코드로 읽기
 
-`queryAs` reads each row into a record, and `queryOneAs` reads the first one or returns null:
+`queryAs`는 각 행을 레코드로 읽고, `queryOneAs`는 첫 행을 읽거나 null을 반환합니다.
 
 ```onion
 record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate)
@@ -3427,14 +3437,14 @@ val users: List[User] = db.queryAs(User::class, "SELECT * FROM users")
 val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 7)
 ```
 
-- A component reads the column of the same name, ignoring case and `_`: `createdAt` reads `created_at`. Other columns are ignored.
-- These are errors that name the column and the component: no such column, a NULL for a component that is not `T?`, and a value that does not fit the type (3000000000 for an `Int`).
-- A component may be a number, `String`, `Boolean` (0 and 1 count, for SQLite), an enum read by name, `LocalDate`, `LocalDateTime`, `Instant`, or the driver's own type.
+- 구성 요소는 대소문자와 `_`를 무시하고 같은 이름의 열을 읽습니다. `createdAt`은 `created_at`을 읽습니다. 다른 열은 무시합니다.
+- 다음은 열과 구성 요소를 알려 주는 오류입니다. 그런 열이 없음, `T?`가 아닌 구성 요소에 온 NULL, 타입에 맞지 않는 값(`Int`에 3000000000).
+- 구성 요소로는 숫자, `String`, `Boolean`(SQLite를 위해 0과 1도 됨), 이름으로 읽는 열거형, `LocalDate`, `LocalDateTime`, `Instant`, 드라이버 고유의 타입을 쓸 수 있습니다.
 
-<!-- en: 406eb23575 todo -->
-### Connection pools
+<!-- en: 406eb23575 -->
+### 연결 풀
 
-A `Conn` belongs to one thread. For a server, or any code on several threads, use a pool:
+`Conn`은 한 스레드에 속합니다. 서버나 여러 스레드에서 도는 코드에는 풀을 쓰세요.
 
 ```onion
 val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // at most 20 connections
@@ -3445,14 +3455,14 @@ val n = db.withConnection { conn -> conn.queryValue("SELECT 1") }
 db.close()
 ```
 
-- Inside a `transaction` or `withConnection` body, use the connection it is given. A call on the pool there takes a second connection, outside the transaction.
-- When every connection stays in use for 30 seconds, the call fails.
-- Without a size, `Db::pool(url)` and `Db::pool(url, user, password)` hold at most 10.
+- `transaction`이나 `withConnection`의 본문 안에서는 넘겨받은 연결을 쓰세요. 거기서 풀을 호출하면 트랜잭션 밖의 두 번째 연결을 얻습니다.
+- 모든 연결이 30초 동안 계속 사용 중이면 호출이 실패합니다.
+- 크기를 정하지 않으면 `Db::pool(url)`과 `Db::pool(url, user, password)`는 최대 10개입니다.
 
-<!-- en: 87d5b6dded todo -->
-### Schema migrations
+<!-- en: 87d5b6dded -->
+### 스키마 마이그레이션
 
-A migration is a class that extends `Migration`. A project keeps one in each file of `db/migrate`, and [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) runs them. The [database guide](../guide/database.md#change-the-schema) starts from the beginning.
+마이그레이션은 `Migration`을 확장하는 클래스입니다. 프로젝트는 `db/migrate`의 파일마다 하나씩 두고, [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db)가 실행합니다. [데이터베이스 가이드](../guide/database.md#change-the-schema)는 처음부터 설명합니다.
 
 ```onion
 class CreateOrders extends Migration {
@@ -3469,43 +3479,43 @@ public:
 }
 ```
 
-`createTable` adds the key column `id` itself. `createTableWithoutId` does not.
+`createTable`은 키 열 `id`를 스스로 더합니다. `createTableWithoutId`는 더하지 않습니다.
 
-| In the block of `createTable` | Column |
+| `createTable`의 블록에서 | 열 |
 |---|---|
-| `string` (`limit`, 255 by default), `text` | text |
-| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | numbers |
-| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | the database's own type for it |
-| `column(name, "tsvector")` | a type written as the database spells it |
-| `references("user")` | `user_id` and an index on it; `foreignKey = true` checks that the user exists |
-| `timestamps()` | `created_at` and `updated_at`, set when the row is inserted |
-| `index(["a", "b"])` | an index, not a column |
-| `foreignKey("boss_id", "users")` | a foreign key of a column above |
-| `primaryKey(["a", "b"])` | the key of a table made with `createTableWithoutId` |
+| `string`(`limit`, 기본값 255), `text` | 텍스트 |
+| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | 숫자 |
+| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | 그에 해당하는 데이터베이스 고유의 타입 |
+| `column(name, "tsvector")` | 데이터베이스의 표기로 쓴 타입 |
+| `references("user")` | `user_id`와 그 인덱스. `foreignKey = true`는 사용자가 존재하는지 검사 |
+| `timestamps()` | `created_at`과 `updated_at`. 행을 삽입할 때 설정됨 |
+| `index(["a", "b"])` | 열이 아니라 인덱스 |
+| `foreignKey("boss_id", "users")` | 위에 있는 열의 외래 키 |
+| `primaryKey(["a", "b"])` | `createTableWithoutId`로 만든 테이블의 키 |
 
-- Every column takes `nullable = false`. Most take `default = ...`; `sql("...")` as a default is SQL.
-- `string`, `integer`, `bigint`, `uuid` and `column` take `unique = true`.
+- 모든 열에 `nullable = false`를 쓸 수 있습니다. 대부분 `default = ...`도 되며, 기본값으로 쓴 `sql("...")`은 SQL입니다.
+- `string`, `integer`, `bigint`, `uuid`, `column`에는 `unique = true`를 쓸 수 있습니다.
 
-| In `change` | A rollback |
+| `change`에서 | 롤백하면 |
 |---|---|
-| `createTable`, `createTableWithoutId` | drops the table |
-| `renameTable`, `renameColumn` | gives the old name back |
-| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | removes the column |
-| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | removes it |
-| `removeIndex`, `removeReference`, `removeForeignKey` | adds it again, with the options given |
-| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | makes it again, without its data |
-| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | sets the old one |
-| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | runs `down` |
-| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | is an error, before anything changes |
+| `createTable`, `createTableWithoutId` | 테이블을 삭제 |
+| `renameTable`, `renameColumn` | 이전 이름으로 되돌림 |
+| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | 열을 제거 |
+| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | 제거 |
+| `removeIndex`, `removeReference`, `removeForeignKey` | 주어진 옵션으로 다시 추가 |
+| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | 데이터 없이 다시 만듦 |
+| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | 이전 값으로 설정 |
+| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | `down`을 실행 |
+| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | 무엇이든 바뀌기 전에 오류 |
 
-For the last row, write `up` and `down` in place of `change`, or use `reversible`. `db()` is the connection, to read or change rows.
+마지막 행의 경우에는 `change` 대신 `up`과 `down`을 쓰거나 `reversible`을 쓰세요. `db()`는 행을 읽거나 바꾸기 위한 연결입니다.
 
-- **Each migration is one transaction.** When it fails, PostgreSQL and SQLite undo all of it. MySQL, MariaDB and H2 cannot undo a schema change: keep one change in a migration there.
-- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes into a migration of its own with `override def transactional(): Boolean = false`.
-- **The table `schema_migrations`** has the versions that ran. A migration older than the last one, which arrives with a merged branch, still runs.
-- **SQLite cannot change a column** or add a foreign key to a table that exists. `changeColumn`, `changeColumnNull`, `changeColumnDefault` and `addForeignKey` are errors there. MySQL has no `changeColumnNull`: use `changeColumn`.
+- **마이그레이션 하나가 트랜잭션 하나입니다.** 실패하면 PostgreSQL과 SQLite는 전부 되돌립니다. MySQL, MariaDB, H2는 스키마 변경을 되돌릴 수 없으니, 거기서는 마이그레이션 하나에 변경 하나만 두세요.
+- PostgreSQL의 `CREATE INDEX CONCURRENTLY`처럼 **트랜잭션을 거부하는 문**은 `override def transactional(): Boolean = false`를 쓴 별도의 마이그레이션에 넣습니다.
+- **`schema_migrations` 테이블**에는 실행한 버전이 있습니다. 병합한 브랜치와 함께 온, 마지막 것보다 오래된 마이그레이션도 실행됩니다.
+- **SQLite는 열을 바꾸거나** 이미 있는 테이블에 외래 키를 더할 수 없습니다. 거기서 `changeColumn`, `changeColumnNull`, `changeColumnDefault`, `addForeignKey`는 오류입니다. MySQL에는 `changeColumnNull`이 없으니 `changeColumn`을 쓰세요.
 
-A program runs the migrations it was built with, or ones it holds itself:
+프로그램은 함께 빌드된 마이그레이션이나 스스로 가진 마이그레이션을 실행합니다.
 
 ```onion
 db.migrate()                                                    // the project's, on a Conn or a Pool
@@ -3520,10 +3530,10 @@ migrations.migrateTo("20261223093000")
 migrations.status()                                             // up(), version() and name() of each
 ```
 
-<!-- en: 5283c1715b todo -->
-### Schema and seeds
+<!-- en: 5283c1715b -->
+### 스키마와 시드
 
-`db/schema.on` holds the class `DbSchema`, which extends `Schema`. `onion db:migrate`, `db:rollback` and `db:migrate:redo` write it from the tables of the database. `db/seeds.on` holds your class `DbSeeds`, which extends `Seeds`.
+`db/schema.on`에는 `Schema`를 확장하는 클래스 `DbSchema`가 있습니다. `onion db:migrate`, `db:rollback`, `db:migrate:redo`가 데이터베이스의 테이블을 보고 씁니다. `db/seeds.on`에는 `Seeds`를 확장하는 여러분의 클래스 `DbSeeds`가 있습니다.
 
 ```onion
 db.loadSchema()                            // the tables of db/schema.on, on a Conn or a Pool
@@ -3533,15 +3543,15 @@ db.seed()                                  // db/seeds.on
 new Migrations(conn).schema()              // the source of db/schema.on, from the tables now
 ```
 
-- **`loadSchema` wants an empty database.** It never drops a table.
-- **The seeds are one transaction.** In `run`, `db()` is the connection and `insertOnce(table, key, others)` adds a row unless one with the columns of `key` is there.
-- **What the schema has:** tables, columns, keys, foreign keys and indexes, also those with a condition or an expression. It leaves out views, triggers, checks, computed columns, and the enums and extensions of PostgreSQL. A project that needs them runs its migrations instead: `onion db:migrate --no-dump`.
-- **Load it into the kind of database it came from.** A type that Onion has no name for is written as that database spells it.
+- **`loadSchema`에는 빈 데이터베이스가 필요합니다.** 테이블을 삭제하는 일은 없습니다.
+- **시드는 트랜잭션 하나입니다.** `run`에서 `db()`는 연결이고, `insertOnce(table, key, others)`는 `key`의 열을 가진 행이 이미 있지 않으면 행을 더합니다.
+- **스키마에 있는 것:** 테이블, 열, 키, 외래 키, 인덱스(조건이나 식이 있는 것 포함)입니다. 뷰, 트리거, 체크 제약, 계산된 열, PostgreSQL의 열거형과 확장은 빠집니다. 이런 것이 필요한 프로젝트는 마이그레이션을 실행합니다: `onion db:migrate --no-dump`.
+- **스키마가 나온 것과 같은 종류의 데이터베이스에 불러오세요.** Onion에 이름이 없는 타입은 그 데이터베이스의 표기로 적힙니다.
 
-<!-- en: d4f8d0d53b todo -->
-### One type for both
+<!-- en: d4f8d0d53b -->
+### 둘 모두를 위한 타입
 
-`Db.Session` is the interface of both `Conn` and `Pool`: take a `Db.Session` in a class that only runs statements, and a test can pass a single connection.
+`Db.Session`은 `Conn`과 `Pool`의 공통 인터페이스입니다. 문을 실행하기만 하는 클래스에서 `Db.Session`을 받으면, 테스트에서 연결 하나를 넘길 수 있습니다.
 
 ---
 

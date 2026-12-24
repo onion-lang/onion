@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: fd46de5fe7 -->
+<!-- en: 48d05d79bf -->
 ## Rangos
 
 `a..b` (con el final incluido) y `a..<b` (sin él) crean rangos de enteros que se pueden recorrer:
@@ -127,6 +127,8 @@ Un rango como índice toma una parte de un `String` o de una `List`:
 val s = "hello"
 s[1..3]              // "ell"
 s[0..<2]             // "he"
+s[2..]               // "llo": to the end
+s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
 ```
 

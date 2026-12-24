@@ -147,7 +147,7 @@ Três alertas para começar:
 |---|---|
 | A proporção de `http_requests_total` com `status` 500 ou maior | algo está quebrado |
 | O percentil 95 de `http_request_duration_seconds` | algo está lento |
-| `http_requests_waiting` acima de 0 por minutos | todos os manipuladores estão ocupados |
+| `http_requests_waiting` acima de 0 por minutos | todos os handlers estão ocupados |
 
 <!-- en: 1e05161ac7 -->
 ## Verificações de saúde

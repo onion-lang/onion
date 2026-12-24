@@ -385,7 +385,7 @@ public:
 
 Enums werden zu JVM-Enums: `name()`, `ordinal()`, `values()` und `valueOf(String)` funktionieren. Parameter im Stil eines Records werden zu finalen Feldern mit Zugriffsmethoden. Member nach der Konstantenliste deklarieren Methoden und Felder; solche vor dem ersten Zugriffsabschnitt sind privat. Ein `static val` wird nach den Konstanten initialisiert, und eines vom Typ des Enums selbst (`static val first: Color = Color::RED`) ist keine Konstante: `values()` und `match` lassen es aus. Ein Parameter darf einen Standardwert haben (`enum Level(code: Int, tag: String = "")`); lässt eine Konstante das Argument weg, erhält sie ihn (`LOW(1)`), wie bei einem Record. Argumente dürfen wie in `new R(...)` benannt sein: `HIGH(9, tag = "!")`. Fehlt `case _`, prüft `match` über ein Enum die Vollständigkeit.
 
-<!-- en: 4e10263328 -->
+<!-- en: 58a5e1f5c5 -->
 #### Algebraische Datentypen (Fälle mit `case`)
 
 Mit dem Schlüsselwort `case` deklariert jeder Fall seine eigenen Felder. Das `enum` wird dadurch zu einer Summe von Produkten (einem ADT im Stil von Scala 3) statt zu einem gleichförmigen `java.lang.Enum`:
@@ -404,7 +404,7 @@ public:
 }
 ```
 
-Ein `case`-Enum wird in ein `sealed interface` mit einem `record` je Fall übersetzt (die Methoden im Enum-Rumpf werden zu Default-Methoden des Interfaces); Vollständigkeitsprüfung (`E0042`) und `match`-Muster gelten also. Fälle mit Daten haben typisierte Felder mit Zugriffsmethoden; ein einzelner Fall (`case Origin`) ist ein Record ohne Felder, erzeugt mit `new Origin()`. Ein solches Enum ist eine versiegelte Hierarchie und kein `java.lang.Enum`, hat also kein `values()`/`valueOf()`/`ordinal()`. Gemeinsame Enum-Parameter zusammen mit `case`-Fällen sind ein Kompilierfehler (E0098), ebenso ein Feld oder ein `def this` im Rumpf (E0121).
+Ein `case`-Enum wird in ein `sealed interface` mit einem `record` je Fall übersetzt (die Methoden im Enum-Rumpf werden zu Default-Methoden des Interfaces); Vollständigkeitsprüfung (`E0042`) und `match`-Muster gelten also. Fälle mit Daten haben typisierte Felder mit Zugriffsmethoden; ein einzelner Fall (`case Origin`) ist ein Record ohne Felder, erzeugt mit `new Origin()`. `Shape.Circle` bezeichnet denselben Record wie `Circle`. Ein solches Enum ist eine versiegelte Hierarchie und kein `java.lang.Enum`, hat also kein `values()`/`valueOf()`/`ordinal()`. Gemeinsame Enum-Parameter zusammen mit `case`-Fällen sind ein Kompilierfehler (E0098), ebenso ein Feld oder ein `def this` im Rumpf (E0121).
 
 Vor seinem ersten Fall darf ein solches Enum ein JSON-Shape deklarieren. Der Schlüssel `type` enthält den Namen des Falls, und die Felder des Falls stehen daneben:
 

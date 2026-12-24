@@ -581,7 +581,7 @@ public:
 }
 ```
 
-<!-- en: 13e709f9c2 -->
+<!-- en: deb8787400 -->
 ### 代数数据类型（`case` 情形）
 
 使用 `case` 关键字时，每个情形都可以携带**自己的**字段。枚举由此成为完整的“积之和”，代数数据类型不再需要手写 `sealed interface` 加 `record`：
@@ -604,6 +604,8 @@ c.area()                      // 12.56
 ```
 
 每个积情形（`case Circle(radius: Double)`）都有带访问器的有类型字段；单例情形（`case Origin`）没有字段，写作 `new Origin()`。这种枚举会转换为一个 `sealed interface`，每个情形各有一个 `record`，因此自然就有穷尽性检查（`E0042`）和 `match` 模式匹配。
+
+一种情况也可以连同枚举的名称一起写：`new Shape.Circle(2.0)`、`case Shape.Circle(r) =>`。两种名称指的是同一个类。
 
 `case` 风格的枚举是 sealed 层次结构，而不是 `java.lang.Enum`，所以没有 `values()`/`valueOf()`/`ordinal()`。需要它们时，请使用上面的普通常量形式。
 

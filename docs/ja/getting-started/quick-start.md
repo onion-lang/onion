@@ -305,8 +305,8 @@ val each = file"points.txt".eachLine(Pt::text())
 println(Outcome::values(each).size + " 行読めた, " + Outcome::defects(each).size + " 行読めなかった")
 ```
 
-この `law` はコメントではありません。ビルド中にコンパイラが実行します。
-詳しくは [Shape ガイド](../guide/shapes.md) を参照してください。
+上の `ensures result` はコメントではありません。コンパイラがビルド中に `roundtrip` を見本の値で実行し、
+結果が偽ならコンパイルエラーにします。詳しくは [Shape ガイド](../guide/shapes.md) を参照してください。
 
 ## 次のステップ
 

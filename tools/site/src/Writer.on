@@ -11,24 +11,31 @@ import {
 record Words(
   skip: String, menu: String, sections: String, search: String, searchHint: String, close: String, contents: String,
   previous: String, next: String, edit: String, theme: String, copyCode: String, copied: String, none: String, results: String,
-  failed: String, missing: String, missingText: String, home: String)
+  failed: String, missing: String, missingText: String, home: String,
+  language: String, partly: String) derive!(Json)
 
 /** Writes the site: every page in its frame, the files, the search indexes and the sitemap. */
 class Writer(val site: Site, val assets: File, val out: File) {
+public:
   static val ENGLISH: Words = new Words("Skip to content", "Menu", "Sections", "Search", "Search the documentation", "Close",
     "On this page", "Previous", "Next", "Edit this page", "Switch between light and dark", "Copy", "Copied", "Nothing found", "results",
-    "The search index could not be loaded", "Page not found", "There is no page at this address. It may have moved.", "Go to the home page")
+    "The search index could not be loaded", "Page not found", "There is no page at this address. It may have moved.", "Go to the home page",
+    "Language", "The parts in English are new or have changed since this page was translated.")
   static val JAPANESE: Words = new Words("本文へ移動", "メニュー", "セクション", "検索", "ドキュメントを検索", "閉じる",
     "このページの内容", "前へ", "次へ", "このページを編集", "ライト／ダークを切り替え", "コピー", "コピーしました", "見つかりませんでした", "件",
-    "検索データを読み込めませんでした", "ページが見つかりません", "このアドレスにページはありません。移動した可能性があります。", "ホームへ")
+    "検索データを読み込めませんでした", "ページが見つかりません", "このアドレスにページはありません。移動した可能性があります。", "ホームへ",
+    "言語", "英語の部分は、新しいか、訳したあとに変わったところです。")
+private:
   static val SUN: String = "<svg class=\"sun\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4.5\"/><path d=\"M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100\"/></svg>"
   static val MOON: String = "<svg class=\"moon\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z\"/></svg>"
   static val GLASS: String = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"6.500\"/><path d=\"m16 16 5 5\"/></svg>"
   static val BARS: String = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 7h16M4 12h16M4 17h16\"/></svg>"
+  static val GLOBE: String = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z\"/></svg>"
   static val CROSS: String = "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m6 6 12 12M18 6 6 18\"/></svg>"
 
 public:
-  static def words(language: String): Words = if language == "ja" { JAPANESE } else { ENGLISH }
+  def words(language: String): Words =
+    if language == "ja" { JAPANESE } else if site.languages.containsKey(language) { site.languages.get(language).words } else { ENGLISH }
 
   def write(): void {
     Writer::clear(out)
@@ -91,7 +98,7 @@ private:
 
   def document(page: Page, previous: Page?, next: Page?): String {
     val settings = site.settings
-    val words = Writer::words(page.language)
+    val words = words(page.language)
     val title = if page.address.isEmpty() { settings.text("name") } else { page.entry.title + " - " + settings.text("name") }
     val summary = if page.content.summary.isEmpty() { settings.text("description") } else { page.content.summary }
     val main = new StringBuilder()
@@ -101,7 +108,9 @@ private:
     // On a narrow screen the contents follow the title.
     val body = site.body(page)
     val start = body.indexOf("</h1>\n") + 6
-    main.append(body.substring(0, start)).append(small).append(body.substring(start))
+    main.append(body.substring(0, start)).append(small)
+    if page.content.stale > 0 { main.append("<p class=\"partly\">").append(Html::escape(words.partly())).append("</p>\n") }
+    main.append(body.substring(start))
     main.append("<footer class=\"page-end\">\n<p><a class=\"edit\" href=\"").append(Html::attribute(settings.text("edit") + page.source)).append("\">").append(words.edit()).append("</a></p>\n")
     if previous != null || next != null {
       main.append("<nav class=\"turn\" aria-label=\"").append(words.previous()).append(" / ").append(words.next()).append("\">\n")
@@ -122,7 +131,7 @@ private:
   /** The same page in each language, when it exists in more than one. */
   def translations(page: Page): LinkedHashMap[String, Page] {
     val found = new LinkedHashMap[String, Page]()
-    val base = if page.language == "en" { page.source } else { page.source.substring(page.language.length() + 1) }
+    val base = page.original()
     if site.pages.containsKey(base) { found.put("en", site.pages.get(base)) }
     foreach code in site.settings.languages.keySet() {
       if site.pages.containsKey(code + "/" + base) { found.put(code, site.pages.get(code + "/" + base)) }
@@ -154,37 +163,44 @@ private:
   def current(entry: Entry, at: Entry?): String =
     if at != null && at!! === entry { " aria-current=\"page\"" } else { "" }
 
+  /** A title in the navigation. A page that a language lacks is marked as English. */
+  def label(entry: Entry, language: String): String {
+    val page: Page? = if entry.path == null { null } else { site.pages.get(entry.path) }
+    val foreign = site.languages.containsKey(language) && page != null && page!!.language != language
+    return Html::escape(entry.title) + (if foreign { "&nbsp;<small class=\"en\" title=\"English\">EN</small>" } else { "" })
+  }
+
   /** The entries of a tab, with groups opened: only two levels exist, so nothing is hidden. */
-  def tree(from: String?, entries: List[Entry], at: Entry?): String {
+  def tree(from: String?, entries: List[Entry], at: Entry?, language: String): String {
     val html = new StringBuilder("<ul>\n")
     foreach entry in entries {
-      if entry.path != null { html.append("<li><a href=\"").append(link(from, entry)).append("\"").append(current(entry, at)).append(">").append(Html::escape(entry.title)).append("</a></li>\n") }
-      else { html.append("<li><span class=\"group\">").append(Html::escape(entry.title)).append("</span>").append(tree(from, entry.children, at)).append("</li>\n") }
+      if entry.path != null { html.append("<li><a href=\"").append(link(from, entry)).append("\"").append(current(entry, at)).append(">").append(label(entry, language)).append("</a></li>\n") }
+      else { html.append("<li><span class=\"group\">").append(Html::escape(entry.title)).append("</span>").append(tree(from, entry.children, at, language)).append("</li>\n") }
     }
     return html.append("</ul>").toString()
   }
 
+  def nameOf(code: String): String = if code == "en" { "English" } else { site.settings.languages.get(code).title }
+
   def frame(from: String?, language: String, title: String, summary: String, head: String, at: Entry?, page: Page?, main: String, aside: String): String {
     val settings = site.settings
-    val words = Writer::words(language)
+    val words = words(language)
     val tabs = new StringBuilder()
     val side = new StringBuilder()
     foreach tab in settings.tabs(language) {
       val open = at != null && at!!.isWithin(tab)
       val mark = if open { " class=\"open\"" } else { "" }
-      tabs.append("<li><a href=\"").append(link(from, tab)).append("\"").append(mark).append(if open && tab.path != null { " aria-current=\"page\"" } else { "" }).append(">").append(Html::escape(tab.title)).append("</a></li>\n")
-      side.append("<li").append(mark).append("><a class=\"tab\" href=\"").append(link(from, tab)).append("\"").append(current(tab, at)).append(">").append(Html::escape(tab.title)).append("</a>")
-      if open && !tab.children.isEmpty() { side.append(tree(from, tab.children, at)) }
+      tabs.append("<li><a href=\"").append(link(from, tab)).append("\"").append(mark).append(if open && tab.path != null { " aria-current=\"page\"" } else { "" }).append(">").append(label(tab, language)).append("</a></li>\n")
+      side.append("<li").append(mark).append("><a class=\"tab\" href=\"").append(link(from, tab)).append("\"").append(current(tab, at)).append(">").append(label(tab, language)).append("</a>")
+      if open && !tab.children.isEmpty() { side.append(tree(from, tab.children, at, language)) }
       side.append("</li>\n")
     }
     val others = new StringBuilder()
-    foreach code in ["en"] + settings.languages.keySet().toList {
-      if code != language {
-        val same: Page? = if page == null { null } else { translations(page!!).get(code) }
-        val home = if code == "en" { "" } else { code + "/" }
-        val name = if code == "en" { "English" } else { settings.languages.get(code).title }
-        others.append("<a class=\"language\" lang=\"").append(code).append("\" hreflang=\"").append(code).append("\" href=\"").append(Html::attribute(site.href(from, if same != null { same!!.address } else { home }))).append("\">").append(Html::escape(name)).append("</a>\n")
-      }
+    foreach code in settings.codes() {
+      val same: Page? = if page == null { null } else { translations(page!!).get(code) }
+      val home = if code == "en" { "" } else { code + "/" }
+      others.append("<li><a lang=\"").append(code).append("\" hreflang=\"").append(code).append("\"").append(if code == language { " aria-current=\"true\"" } else { "" })
+        .append(" href=\"").append(Html::attribute(site.href(from, if same != null { same!!.address } else { home }))).append("\">").append(Html::escape(nameOf(code))).append("</a></li>\n")
     }
     val layout = if page == null || page!!.isHome() { "home" } else { "inner" }
     val root = site.href(from, "")
@@ -206,14 +222,16 @@ private:
 <link rel="stylesheet" href="#{site.href(from, "assets/site.css")}">
 <script defer src="#{site.href(from, "assets/site.js")}"></script>
 </head>
-<body class="#{layout}" data-root="#{root}" data-copy="#{words.copyCode()}" data-copied="#{words.copied()}" data-none="#{words.none()}" data-results="#{words.results()}" data-failed="#{words.failed()}">
+<body class="#{layout}" data-root="#{root}" data-copy="#{words.copyCode()}" data-copied="#{words.copied()}" data-none="#{words.none()}" data-results="#{words.results()}" data-failed="#{words.failed()}"#{if site.languages.containsKey(language) { " data-prefix=\"" + language + "/\"" } else { "" }}>
 <a class="skip" href="#site-main">#{words.skip()}</a>
 <header class="top">
 <div class="bar">
 <button class="icon" id="site-menu" type="button" aria-label="#{words.menu()}" aria-expanded="false" aria-controls="site-side">#{BARS}#{CROSS}</button>
 <a class="brand" href="#{home}"><img src="#{site.href(from, settings.text("logo"))}" alt="" width="32" height="32"><span>Onion</span></a>
 <button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="#{words.search()}">#{GLASS}<span>#{words.search()}</span><kbd>/</kbd></button>
-#{others}<button class="icon" id="site-theme" type="button" aria-label="#{words.theme()}">#{SUN}#{MOON}</button>
+<details class="languages" id="site-languages"><summary aria-label="#{words.language()}: #{Html::attribute(nameOf(language))}">#{GLOBE}<span>#{Html::escape(nameOf(language))}</span></summary><ul>
+#{others}</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="#{words.theme()}">#{SUN}#{MOON}</button>
 <a class="source" href="#{Html::attribute(settings.text("repository"))}">GitHub</a>
 </div>
 <nav class="tabs" aria-label="#{words.sections()}"><ul>
@@ -238,8 +256,8 @@ private:
   /** The page GitHub Pages serves for an unknown address, so its links are absolute. */
   def notFound(): String {
     val main = new StringBuilder()
-    foreach language in ["en"] + site.settings.languages.keySet().toList {
-      val words = Writer::words(language)
+    foreach language in site.settings.codes() {
+      val words = words(language)
       val home = site.href(null, if language == "en" { "" } else { language + "/" })
       val tag = if language == "en" { "h1" } else { "h2" }
       main.append("<section lang=\"#{language}\"><#{tag}>#{words.missing()}</#{tag}>\n<p>#{words.missingText()}</p>\n<p><a href=\"#{home}\">#{words.home()}</a></p></section>\n")

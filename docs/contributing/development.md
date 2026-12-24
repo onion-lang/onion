@@ -254,6 +254,35 @@ Update docs in `docs/` directory:
 - Use Markdown format
 - Include code examples
 - Keep examples up-to-date
+- Change the Japanese page in `docs/ja/` in the same PR
+
+### Translations
+
+Edit the English and the Japanese page, and leave the other languages alone.
+They follow the English section by section:
+
+- Each translated section names the English text it was made from: `<!-- en: 0123456789 -->`.
+- When the English section changes, the site shows the new English there.
+- So a translation is never out of date, and never stops your PR.
+
+Compile the site tool once, then use its `translate` command:
+
+```bash
+java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+alias site='java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main'
+site translate                                # what is left to translate, by language
+site translate es                             # put the new English text into the Spanish pages
+site translate es guide/shapes.md             # start a new page
+site build                                    # check and write the site
+```
+
+1. `translate` marks each section to translate with `todo`: `<!-- en: 0123456789 todo -->`.
+2. Translate the text below the mark, then delete the word `todo`. Keep the rest of the mark.
+3. Keep code, links and heading levels as they are. Comments in code may be translated.
+   `site build` reports any other difference.
+
+**A new language** needs three things: its code under `translations` in `docs/site.json`, a
+`docs/<code>/language.json` with its name, menu words and page titles, and a `docs/<code>/index.md`.
 
 ## Contributing Guidelines
 

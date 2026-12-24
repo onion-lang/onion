@@ -1,6 +1,7 @@
 import {
   java.io.File
   onion.site.*
+  onion.site.Writer
   onion.test.FunSuite
 }
 
@@ -28,6 +29,26 @@ class SiteSpec extends FunSuite {
     write("tools/site/assets/site.css", "")
     write("tools/site/assets/site.js", "")
   }
+
+  /** Adds German to the standard site, with `guide` as its page guide/types.md. */
+  def german(guide: String): void {
+    settings("[{\"Home\": \"index.md\"}, {\"日本語\": [{\"ホーム\": \"ja/index.md\"}, {\"型\": \"ja/guide/types.md\"}]}, {\"Guide\": [{\"Types\": \"guide/types.md\"}, {\"More\": \"guide/more.md\"}, {\"API\": \"api/index.html\"}]}]")
+    val path = "docs/site.json"
+    write(path, Files::readText(new File(folder, path)).replace("\"nav\"", "\"translations\": [\"de\"], \"nav\""))
+    write("docs/guide/more.md", "# More\n")
+    write("docs/de/language.json", "{\"name\": \"Deutsch\", \"words\": " + Words::toJson(Writer::ENGLISH).replace("\"Search\"", "\"Suchen\"") + ", \"nav\": {\"Guide\": \"Anleitung\", \"More\": \"Mehr\"}}")
+    write("docs/de/index.md", "")
+    write("docs/de/guide/types.md", guide)
+    assertEquals(Main::run(["translate", "de", "index.md", "guide/types.md"], folder), 0)
+  }
+
+  /** The key the English section at `heading` has now. */
+  def key(page: String, heading: String): String =
+    Translation::english(Files::readText(new File(folder, "docs/" + page))).find { p -> p.text().startsWith(heading) }!!.key
+
+  def translated(): String =
+    "<!-- en: " + key("guide/types.md", "# Types") + " -->\n# Typen\n\n<!-- en: " + key("guide/types.md", "## Type names") +
+      " -->\n## Typnamen\n\n[s](#type-names) [h](../index.md) [a](../api/index.html#m) ![l](../logo.svg)\n"
 
   def problems(): String = Site::load(new File(folder, "docs")).problems.map { p -> p.show() }.join("\n")
 
@@ -139,6 +160,65 @@ public:
       assertEquals(items[1].get("h"), "型の名前")
       assertEquals(items[1].get("t"), "配列の説明")
       assertEquals(items[2].get("t"), "甲 乙 あ い")
+    }
+    test("a translated page keeps the English ids, and its links stay in the language") {
+      german(translated())
+      assertEquals(problems(), "")
+      assertEquals(Main::run(["build"], folder), 0)
+      val page = out("de/guide/types/index.html")
+      foreach part in ["<html lang=\"de\">", "<title>Typen - S</title>", "<h2 id=\"type-names\">Typnamen", "<a href=\"../../\">h</a>", "<a href=\"../../../api/index.html#m\">a</a>",
+          "hreflang=\"en\" href=\"https://x.org/guide/types/\"", ">Anleitung</a>", "../../../guide/more/\">Mehr&nbsp;<small class=\"en\"", "aria-label=\"Suchen\"", "data-prefix=\"de/\""] {
+        assert(page.contains(part), part + " in " + page)
+      }
+      assert(!page.contains("class=\"partly\""), "nothing is out of date")
+      assert(out("guide/types/index.html").contains("hreflang=\"de\" href=\"../../de/guide/types/\">Deutsch</a>"))
+      assert(out("404.html").contains("<section lang=\"de\">"))
+      assert(out("search/de.json").contains("Typnamen"))
+    }
+    test("a section whose English changed is shown in English until it is translated again") {
+      german(translated())
+      write("docs/guide/types.md", "# Types\n\n## New section\n\nnew\n\n## Type names\n\n[changed](../index.md)\n")
+      assertEquals(problems(), "")
+      assertEquals(Main::run(["build"], folder), 0)
+      val page = out("de/guide/types/index.html")
+      assert(page.contains(">Typen<"))
+      assert(page.contains("class=\"partly\""))
+      assert(page.contains("<div class=\"english\" lang=\"en\">\n<h2 id=\"new-section\">New section"))
+      assert(page.contains(">changed</a>") && !page.contains("Typnamen"))
+    }
+    test("translate puts the new English text in place and keeps what still fits") {
+      german(translated())
+      val file = new File(folder, "docs/de/guide/types.md")
+      val before = Files::readText(file)
+      assertEquals(Main::run(["translate", "de"], folder), 0)
+      assertEquals(Files::readText(file), before)
+      write("docs/guide/types.md", "# Types\n\n## Type names\n\nchanged\n")
+      assertEquals(Main::run(["translate", "de", "guide/types.md"], folder), 0)
+      assertEquals(Files::readText(file), "<!-- en: " + key("guide/types.md", "# Types") + " -->\n# Typen\n\n<!-- en: " +
+        key("guide/types.md", "## Type names") + " todo -->\n## Type names\n\nchanged\n")
+      assertEquals(Main::behind(new File(folder, "docs"), "de", "guide/types.md"), 1)
+      assertEquals(Main::run(["translate"], folder), 0)
+      assertEquals(Main::run(["translate", "xx"], folder), 1)
+    }
+    test("a translation has the code, the links and the heading levels of the English") {
+      write("docs/guide/types.md", "# Types\n\n```onion\nval a = 1 // one\n```\n\n## Type names\n\n[h](../index.md)\n")
+      val first = "<!-- en: " + key("guide/types.md", "# Types") + " -->\n"
+      val second = "\n<!-- en: " + key("guide/types.md", "## Type names") + " -->\n"
+      german(first + "# Typen\n\n```onion\nval a = 1 // eins\n```\n" + second + "## Typnamen\n\n[h](../index.md)\n")
+      assertEquals(problems(), "")
+      write("docs/de/guide/types.md", first + "# Typen\n\n```onion\nval a = 2\n```\n" + second + "### Typnamen\n\n[h](more.md)\n")
+      expects("docs/de/guide/types.md:2: the translation of `# Types` has different code; only comments may differ: val a = 2")
+      expects("docs/de/guide/types.md:9: the translation of `## Type names` starts with another level")
+      expects("links to [more.md], the English to [../index.md]")
+    }
+    test("a translation needs its English page, its marks and its words") {
+      german(translated())
+      write("docs/de/guide/gone.md", "# X\n")
+      write("docs/de/index.md", "# Start\n")
+      write("docs/de/language.json", "{\"name\": \"Deutsch\", \"words\": {}, \"nav\": {}}")
+      expects("docs/de/guide/gone.md: this translates no page in the navigation")
+      expects("docs/de/index.md:1: a translated page starts with `<!-- en: ... -->`")
+      expects("docs/de/language.json: `words` has no `search`")
     }
     test("deploy adds one commit to the branch and leaves the repository alone") {
       git(folder, ["init", "-q", "--bare", "remote.git"])

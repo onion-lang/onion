@@ -1,0 +1,163 @@
+<!-- en: 046cef0142 -->
+# 安装
+
+本指南帮助你在自己的系统上安装并设置 Onion 编程语言。
+
+<!-- en: e5609ab74b -->
+## 前提条件
+
+Onion 运行在 JVM 上，需要：
+
+- **Java 开发工具包（JDK）17 或更高版本**
+
+从源码构建也不需要其他东西。
+
+<!-- en: 6973cad77b -->
+## 安装方法
+
+<!-- en: 78980b4e37 -->
+### 方法一：下载预编译版本（推荐）
+
+1. 从 [GitHub 发布页面](https://github.com/onion-lang/onion/releases)下载最新版本
+2. 解压：
+   ```bash
+   unzip onion-dist-*.zip -d onion-dist
+   cd onion-dist
+   chmod +x bin/*    # Linux and macOS
+   ```
+3. 把 `bin` 目录加入 PATH：
+   ```bash
+   export PATH=$PATH:/path/to/onion-dist/bin
+   ```
+
+<!-- en: f890ea157c -->
+### 方法二：从源码构建
+
+1. 克隆仓库：
+   ```bash
+   git clone https://github.com/onion-lang/onion.git
+   cd onion
+   ```
+
+2. 构建发行包。首次运行会下载版本固定的依赖。
+   ```bash
+   ./build.on dist
+   ```
+
+   在 Windows 上，改为运行 `java -jar bootstrap/seed/onion-seed.jar build.on dist`。
+
+   生成的压缩包是 `target/standalone/onion-dist.zip`。你也可以直接把 `target/standalone/dist/bin` 加入 PATH。
+
+3. 若要把编译器和依赖打包成单个 JAR，运行
+   ```bash
+   ./build.on assembly
+   java -jar target/standalone/onion-assembly.jar --help
+   ```
+
+4. 如果想在 `~/.local/bin` 中使用这些命令，运行本地安装脚本：
+   ```bash
+   ./install.sh --from-source
+   ```
+
+<!-- en: cce4f303a1 -->
+## 验证安装
+
+检查 Onion 是否安装正确：
+
+```bash
+# If using the distribution
+onionc --help
+onion repl
+onion-repl
+
+# If using the JAR directly
+java -jar onion.jar --help
+```
+
+<!-- en: 158625f527 -->
+## 启动时间与 JVM 参数
+
+Onion 每次运行都会启动一个 JVM，其中大部分时间用于加载编译器。通过 [AppCDS](https://openjdk.org/jeps/350) 归档共享这些类，启动时间大约减半：在 JDK 25 上实测，`onion run/Hello.on` 从 0.73 秒降到 0.38 秒。
+
+`curl | sh` 安装脚本会替你生成归档。如果你是用发行版 zip 安装的，解压后生成一次即可：
+
+```bash
+ONION_GENERATE_CDS=1 onion run/Hello.on
+```
+
+这会在 `onion.jar` 旁边写入 `lib/onion.jsa`（约 15 MB）。归档特意通过启动脚本生成：只有 classpath 与生成时一致，归档才能使用。升级 Onion 或更换 JDK 之后请重新生成；在那之前，JVM 会悄悄忽略过期的归档并正常运行，只是没有加速效果。
+
+其他 JVM 参数写在 `ONION_JAVA_OPTS` 中：
+
+```bash
+ONION_JAVA_OPTS="-Xmx4g" onion big-job.on
+ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005" onion script.on
+```
+
+`ONION_DEBUG_STARTUP=1` 会让启动脚本不再隐藏 JVM 关于类共享的消息，可以借此查出归档为什么被忽略。
+
+<!-- en: d8a3ec02db -->
+### 控制台编码（Windows）
+
+在 Windows 上，如果输出不是 Windows 控制台，而是管道、文件或 Git Bash（mintty）之类的终端，`onion`、`onionc`、`onion repl` 和项目命令会以 UTF-8 写出输出和诊断信息。真正的控制台（cmd.exe、PowerShell、Windows Terminal、VS Code 终端）保留自己的代码页，本来就能正确显示。stdout 和 stderr 分别判断，因此 `onion script.on > out.txt` 向文件写入 UTF-8，而控制台上的诊断信息仍然可读。其他平台没有变化。除非用 `-encoding` 另行指定，源文件按 UTF-8 读取。
+
+标准输入遵循同样的规则：在 JDK 17 和 JDK 18+ 上，`IO::readLine` 等 `IO` 读取方法都把管道或文件按 UTF-8 解码（`echo 日本語 | onion script.on`），把 Windows 控制台按其代码页解码。其他平台按 UTF-8 读取 stdin，与 JDK 18+ 原有的行为相同。无论平台字符集是什么，`onion.Files` 和 `file"…"` 总是以 UTF-8 读写文本；需要其他编码时，给 `Files::readText`/`writeText` 传入 `java.nio.charset.Charset`。
+
+`ONION_CONSOLE_ENCODING` 可以覆盖这一选择：
+
+```bash
+ONION_CONSOLE_ENCODING=utf-8 onion script.on   # always UTF-8, consoles included (any OS)
+ONION_CONSOLE_ENCODING=native onion script.on  # leave it to the JVM, as before
+```
+
+不设置或设为 `auto` 时，行为如上所述。要固定为其他编码，请把 `native` 与 `ONION_JAVA_OPTS` 中 JVM 自己的参数组合使用：JDK 19+ 用 `-Dstdout.encoding=...` 和 `-Dstderr.encoding=...`，JDK 17 和 18 用 `-Dsun.stdout.encoding=...` 和 `-Dsun.stderr.encoding=...`。标准输入用 `-Donion.stdin.encoding=...` 固定，启动脚本会原样保留它；设为 `native` 时，stdin 仍按 JVM 的默认字符集解码。
+
+<!-- en: ba97e5b705 -->
+### 编译守护进程
+
+每次运行 `onionc` 都要启动 JVM、加载编译器并对它做即时编译，然后才轮到你的文件。设置 `ONION_DAEMON=1` 后，`onionc` 会把命令行交给一个常驻的编译进程，并转发它的输出和退出码。该进程在首次使用时启动，每个用户、JDK 和 Onion 安装各有一个。守护进程在多次运行之间保留预热好的编译器，因此编译单个文件通常只需原来的一小部分时间：
+
+```bash
+export ONION_DAEMON=1
+onionc Hello.on            # starts the daemon the first time, then reuses it
+```
+
+守护进程空闲 30 分钟后会自行停止；也可以用 `java -cp onion.jar onion.tools.daemon.DaemonClient stop`（或 `status`）手动控制。它监听一个 Unix 域套接字，所在目录只有你能读取（`$XDG_RUNTIME_DIR` 或临时目录，可用 `ONION_DAEMON_SOCKET` 覆盖），为此需要 Java 16 或更高版本。无法连接或启动守护进程时，`onionc` 就像以前一样在自己的进程内编译。`ONION_DAEMON_JAVA_OPTS` 为守护进程本身添加 JVM 参数。`onion script.on` 也使用它：守护进程负责编译并交回类，程序本身仍在你自己的进程中运行。
+
+<!-- en: 663008ccfa -->
+## IDE 设置
+
+<!-- en: 2698772572 -->
+### Visual Studio Code
+
+Onion 扩展为 `.on` 文件着色，并通过[语言服务器](../tools/language-server.md)显示错误、补全和引用。它不在 Marketplace 上。请自行构建一次，需要 [Node.js](https://nodejs.org/) 20 或更高版本：
+
+```bash
+git clone https://github.com/onion-lang/onion.git
+cd onion/vscode-onion
+npm ci
+npm run package                                     # writes onion-lang-<version>.vsix
+code --install-extension onion-lang-*.vsix
+```
+
+- **语言服务器**是 ZIP 发行版或源码构建结果中的 `bin/onion-lsp`。`curl | sh` 安装脚本不包含它。没有它时只有着色功能。
+- **要让扩展找到它**，把 `ONION_HOME` 设为包含 `bin` 的目录，或在 VS Code 中把 `onion.serverPath` 设为 `onion-lsp` 的路径。
+
+<!-- en: 2d5c74c8b5 -->
+### 其他编辑器
+
+任何支持 Language Server Protocol 的编辑器都可以启动 `onion-lsp`。它通过标准输入和输出通信。参见[语言服务器](../tools/language-server.md)。
+
+<!-- en: f37e3c5e46 -->
+### IntelliJ IDEA
+
+用于开发 Onion 编译器本身：
+
+打开仓库根目录并配置 JDK。在终端运行 `./build.on test`，它会获取依赖、构建并运行 Onion 测试套件。
+
+<!-- en: 455dc78d44 -->
+## 下一步
+
+- [Hello World 教程](hello-world.md) - 编写你的第一个 Onion 程序
+- [快速上手](quick-start.md) - 学习核心功能
+- 来自 [Java](../guide/from-java.md)、[Kotlin](../guide/from-kotlin.md) 或 [Python](../guide/from-python.md)

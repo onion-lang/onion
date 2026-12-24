@@ -24,6 +24,15 @@
   const side = find('side'), current = side.querySelector('ul ul [aria-current]')
   if (current && side.scrollHeight > side.clientHeight) side.scrollTop = current.offsetTop - side.clientHeight / 2
 
+  // The list of languages closes on a click elsewhere, and on Escape
+  const languages = find('languages')
+  document.addEventListener('click', event => { if (!languages.contains(event.target)) languages.open = false })
+  languages.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !languages.open) return
+    languages.open = false
+    languages.querySelector('summary').focus()
+  })
+
   // Copy buttons
   if (navigator.clipboard) {
     for (const block of document.querySelectorAll('.code')) {
@@ -47,8 +56,16 @@
   let index = null
 
   // A page may be read from any depth, so addresses in the index are below data-root.
-  const load = () => index ??= fetch(words.root + 'search/' + root.lang + '.json')
+  const read = language => fetch(words.root + 'search/' + language + '.json')
     .then(answer => { if (!answer.ok) throw new Error(answer.status); return answer.json() })
+  // A translation covers part of the site: the pages it lacks are found in English.
+  const readAll = async () => {
+    if (!words.prefix) return read(root.lang)
+    const [own, english] = await Promise.all([read(root.lang), read('en')])
+    const page = item => item.u.split('#')[0], known = new Set(own.map(page))
+    return own.concat(english.filter(item => !known.has(words.prefix + page(item))))
+  }
+  const load = () => index ??= readAll()
     .then(list => list.map(item => ({ ...item, page: item.p.toLowerCase(), head: item.h.toLowerCase(), text: item.t.toLowerCase() })))
     .catch(error => { index = null; throw error })
 

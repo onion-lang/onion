@@ -27,6 +27,23 @@ public:
       runStr("return Format::number(1234.5678, 2) + \"|\" + Format::fixed(3.14159, 2) + \"|\" + Format::percent(0.756, 1)", "1,234.57|3.14|75.6%")
     }
 
+    test("fixed gives what Java's formatter gives, for ties, large and small values too") {
+      val random = new java.util.Random(7L)
+      val some: List[Double] = [0.0, 0.5, 1.5, 0.125, 0.375, 1.005, 2.675, 0.045, 0.995, 9.995, 99.9999999, 1.0e-300, 4.9e-324,
+        1.0e9, 9999999999.995, 1.0e12, 123456789012345.678, 1.0e22, 1.7976931348623157e308]
+      val many = some + (1..20000).toList.map { i ->
+        if i % 2 == 0 { random.nextInt(2000000) / 1000.0 } else { random.nextDouble() * Math::pow(10.0, random.nextInt(16) - 3.0) }
+      }
+      foreach value in many {
+        foreach decimals in [0, 1, 2, 3, 6, 9, 12] {
+          val expected = String::format(java.util.Locale::ROOT, "%." + decimals + "f", value)
+          assertEquals(Format::fixed(value, decimals), expected)
+          val zero = expected.chars().allMatch((c) -> c == 48 || c == 46)
+          assertEquals(Format::fixed(-value, decimals), if zero { expected } else { "-" + expected })
+        }
+      }
+    }
+
     test("drops the sign when a small negative value rounds to zero") {
       runStr("return Format::number(-0.4, 0) + \"|\" + Format::fixed(-0.001, 2) + \"|\" + Format::percent(-0.0001, 1)", "0|0.00|0.0%")
     }

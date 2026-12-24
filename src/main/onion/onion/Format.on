@@ -37,6 +37,8 @@ public:
   /** Rounds to a fixed number of decimals (no grouping): (3.14159, 2) -> "3.14". */
   static def fixed(value: Double, decimals: Int): String {
     val d = Math::max(0, decimals)
+    val quick = quickFixed(value, d)
+    if quick != null { return quick }
     val s = String::format(Locale::ROOT, "%." + d + "f", value)
     if JDouble::isFinite(value) && s.startsWith("-") && isAllZeroDigits(s) {
       return s.substring(1)
@@ -166,6 +168,33 @@ private:
   }
 
   def this { }
+
+  /**
+   * `fixed` by arithmetic, several times as fast as Java's formatter. Null when the value is large,
+   * is no number, or lies so near the middle of two results that the formatter must decide.
+   */
+  static def quickFixed(value: Double, decimals: Int): String? {
+    if decimals > 9 { return null }
+    var power = 1L
+    for var i = 0; i < decimals; i++ { power *= 10L }
+    val scaled = Math::abs(value) * power
+    if !(scaled < 1.0e12) { return null }
+    // Below that limit the product is off by less than 0.0003.
+    val below = scaled as Long
+    val rest = scaled - below
+    if Math::abs(rest - 0.5) < 0.001 { return null }
+    val digits = if rest > 0.5 { below + 1L } else { below }
+    val out = new StringBuilder(24)
+    if value < 0.0 && digits > 0L { out.append('-') }
+    out.append(digits / power)
+    if decimals > 0 {
+      val fraction = JLong::toString(digits % power)
+      out.append('.')
+      for var i = fraction.length(); i < decimals; i++ { out.append('0') }
+      out.append(fraction)
+    }
+    return out.toString()
+  }
 
   static def isAllZeroDigits(s: String): Boolean {
     for var i = 0; i < s.length(); i++ {

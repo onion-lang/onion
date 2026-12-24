@@ -1,0 +1,11 @@
+// Reads a log of 2,000,000 lines, matches each with a regular expression, sums by key.
+def main(path: String): void {
+val sums: Map[String, Long] = [:]
+Files::eachLine(path) { line ->
+  line match {
+    case re"(\w+) (\w+)=(\d+)" (level, key, n) => { sums[key] = (sums[key] ?: 0L) + n.toLong() }
+    case _ => {}
+  }
+}
+println(sums.toList.map { e -> e.getValue() }.fold(0L) { a, n -> a + n } + " in " + sums.size)
+}

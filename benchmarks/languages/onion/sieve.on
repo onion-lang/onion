@@ -1,0 +1,15 @@
+def sieve(n: Int): Int {
+  val composite = new Boolean[n + 1]
+  var count = 0
+  foreach i in 2..n {
+    if !composite[i] {
+      count += 1
+      var j = i * 2L
+      while j <= n { composite[j as Int] = true; j += i }
+    }
+  }
+  return count
+}
+var last = 0
+foreach i in 1..5 { last = sieve(20000000) }
+println(last)

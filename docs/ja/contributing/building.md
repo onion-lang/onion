@@ -155,6 +155,8 @@ target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
 Webサーバーには専用のスクリプトがあります。nginxとの速さの比較と、数時間の連続運転です。
 [benchmarks/server](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md) を参照してください。
 
+[benchmarks/languages](https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md) は、小さなプログラムを Go と Rust の同じものと比べます。
+
 ## トラブルシューティング
 
 | メッセージ | 対処 |

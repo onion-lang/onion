@@ -1,0 +1,3 @@
+// 100,000 tasks that wait at the same time.
+val tasks = (0..<100000).map { i -> Future::async { Timing::sleep(100L); 1 } }
+println(tasks.map { t -> t.await() }.fold(0) { a, n -> a + n })

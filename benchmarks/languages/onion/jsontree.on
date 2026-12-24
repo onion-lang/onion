@@ -1,0 +1,11 @@
+// A 10 MB document, parsed into generic values and written back.
+val sb = new StringBuilder("[")
+foreach i in 0..<100000 {
+  if i > 0 { sb.append(",") }
+  sb.append("{\"id\":" + i + ",\"name\":\"user " + i + "\",\"score\":" + i + ".25,\"ok\":true,\"tags\":[\"a\",\"b\"]}")
+}
+sb.append("]")
+val text = sb.toString()
+var n = 0
+foreach r in 1..5 { n += Json::stringify(Json::parse(text)).length() }
+println(n)

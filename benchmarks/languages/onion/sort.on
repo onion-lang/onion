@@ -1,0 +1,6 @@
+record P(name: String, age: Int)
+var seed = 1L
+val xs = (0..<500000).map { i -> seed = (seed * 1103515245L + 12345L) % 2147483648L; new P("n" + seed % 1000L, (seed / 65536L % 100L) as Int) }
+var last = ""
+foreach r in 1..5 { val s = xs.sortedBy { p -> p.age() }; last = s[0].name() + s[499999].age(); val g = xs.groupBy { p -> p.age() }; last += g.size }
+println(last)

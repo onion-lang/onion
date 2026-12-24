@@ -154,6 +154,8 @@ target/standalone/dist/bin/onion benchmarks/runtime/Idioms.on
 The web server has scripts of its own, for its speed next to nginx and for hours under load:
 see [benchmarks/server](https://github.com/onion-lang/onion/blob/main/benchmarks/server/README.md).
 
+[benchmarks/languages](https://github.com/onion-lang/onion/blob/main/benchmarks/languages/README.md) compares small programs with the same ones in Go and Rust.
+
 ## Troubleshooting
 
 | Message | What to do |

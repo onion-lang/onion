@@ -1,0 +1,10 @@
+record Item(id: Int, name: String, price: Double, tags: List[String]) { shape doc = json }
+var total = 0.0
+var size = 0
+val item = new Item(7, "widget \"x\"", 12.5, ["a", "b", "c"])
+foreach i in 0..<300000 {
+  val text = Item::doc().print(item)
+  size += text.length()
+  total += Item::doc().parse(text).get().price()
+}
+println("#{size} #{Math::round(total)}")

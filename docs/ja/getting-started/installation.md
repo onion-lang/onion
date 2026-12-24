@@ -198,8 +198,12 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 
 ### Visual Studio Code
 
-インストーラーに `--vscode` を付けると、Onion の拡張機能も入ります。Cursor、VSCodium、Windsurf
-でも同じです。
+拡張機能の画面で「Onion Language」を検索するか、
+[Marketplace のページ](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)を開きます。
+入れたあとで `.on` ファイルを開くと、Onion 本体をインストールするか聞きます。
+
+ターミナルから入れるときは、インストーラーに `--vscode` を付けます。拡張機能も一緒に入ります。
+Cursor、VSCodium、Windsurf でも同じです。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
@@ -212,7 +216,6 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 `.on` ファイルを開き、行番号の左をクリックしてブレークポイントを置き、F5 を押します。エラー、補完、
 参照、デバッガーが使えます（[言語サーバー](../tools/language-server.md)）。
 
-- **拡張機能だけを先に入れたとき**は、`.on` ファイルを開くと Onion をインストールするか聞きます。
 - **Onion が別の場所にあるとき**は、`bin` のあるディレクトリを `ONION_HOME` に設定します。
   VS Code の設定 `onion.serverPath` に `onion-lsp` のパスを書いても構いません。
 - **手で入れるとき**は、配布物の中の `editors/onion-lang.vsix` を使います。

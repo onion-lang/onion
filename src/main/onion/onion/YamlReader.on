@@ -53,7 +53,16 @@ public:
 
   def this(text: String) {
     val read = new ArrayList[String]()
-    foreach line: String in text.split("\r\n|\r|\n", -1) { read.add(line) }
+    var from = 0
+    foreach i in 0..<text.length() {
+      val c = text.charAt(i)
+      if c == '\n' || c == '\r' {
+        // The \n of a \r\n ends no line of its own.
+        if c == '\r' || i == 0 || text.charAt(i - 1) != '\r' { read.add(text.substring(from, i)) }
+        from = i + 1
+      }
+    }
+    read.add(text.substring(from))
     this.endsInNewline = read.size() > 1 && read.get(read.size() - 1).isEmpty()
     if endsInNewline { read.remove(read.size() - 1) }
     this.lines = read
@@ -373,7 +382,7 @@ private:
       return value
     }
     val written = withoutComment(text)
-    if written.trim().matches(BLOCK_HEADER) { return blockScalar(written.trim(), parent) }
+    if (first == '|' || first == '>') && written.trim().matches(BLOCK_HEADER) { return blockScalar(written.trim(), parent) }
     row += 1
     if written.length() < text.length() { return value(written.trim(), start) }
     return plain(written.trim(), parent, start)
@@ -785,7 +794,7 @@ private:
     if raw.isEmpty() || raw == "null" || raw == "~" { return null }
     if raw == "true" { return JBoolean::TRUE }
     if raw == "false" { return JBoolean::FALSE }
-    if raw.matches(Yaml::INTEGER) {
+    if Yaml::isIntegerText(raw) {
       try {
         return JLong::valueOf(raw)
       } catch e: NumberFormatException {

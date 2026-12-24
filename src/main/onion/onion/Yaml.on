@@ -27,9 +27,9 @@ final class Yaml {
   /** Characters that start a non-plain YAML scalar (flow collection, anchor, alias, tag, block scalar, ...). */
   static val INDICATORS: String = "[]{}&*!|>%@`"
 
-  internal static val INTEGER: String = "-?\\d+"
-  static val DECIMAL: String = "-?\\d*\\.\\d+([eE][+\\-]?\\d+)?"
-  static val SCIENTIFIC: String = "-?\\d+\\.?\\d*[eE][+\\-]?\\d+"
+  static val INTEGER: java.util.regex.Pattern = re"-?\d+"
+  static val DECIMAL: java.util.regex.Pattern = re"-?\d*\.\d+([eE][+\-]?\d+)?"
+  static val SCIENTIFIC: java.util.regex.Pattern = re"-?\d+\.?\d*[eE][+\-]?\d+"
 
 public:
   /** Exception thrown when YAML parsing fails. Mirrors Json.JsonParseException in shape. */
@@ -220,10 +220,20 @@ private:
     // Would be mis-parsed as a Boolean or null
     if s == "true" || s == "false" || s == "null" || s == "~" { return true }
     // Would be mis-parsed as a number
-    return s.matches(INTEGER) || isFloatText(s)
+    return isIntegerText(s) || isFloatText(s)
   }
 
-  internal static def isFloatText(s: String): Boolean = s.matches(DECIMAL) || s.matches(SCIENTIFIC)
+  internal static def isIntegerText(s: String): Boolean = startsNumber(s) && INTEGER.matcher(s).matches()
+
+  internal static def isFloatText(s: String): Boolean =
+    startsNumber(s) && (DECIMAL.matcher(s).matches() || SCIENTIFIC.matcher(s).matches())
+
+  /** Whether the first character lets this be a number, which spares most texts the patterns. */
+  static def startsNumber(s: String): Boolean {
+    if s.isEmpty() { return false }
+    val c = s.charAt(0)
+    return (c >= '0' && c <= '9') || c == '-' || c == '.'
+  }
 
   /** Escapes the quote, the backslash, newline, return and tab for a double-quoted scalar. */
   static def escapeString(s: String): String {

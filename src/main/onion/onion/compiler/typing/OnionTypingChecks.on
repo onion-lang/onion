@@ -208,4 +208,46 @@ public:
     if !isImmutableBuilder(name) || name != (result as TypedAST.Type).name() { return none as String }
     return name
   }
+
+  /**
+   * What `term` makes a new one of and leaves as it was, when it is a call such as `s.trim()`, `xs.sort()` or
+   * `day.plusDays(1)`: "String", "List", "LocalDate". Null for any other term. A call that takes a function
+   * counts only for sorting, since `xs.map { x -> println(x) }` does something.
+   */
+  static def unchangedReceiver(term: TypedAST.Term): String? {
+    var made = term
+    while made is TypedAST.AsInstanceOf { made = (made as TypedAST.AsInstanceOf).target() }
+    if made is TypedAST.Call {
+      val call = made as TypedAST.Call
+      val receiver = call.target().`type`().name()
+      // Java 21 has a `reversed` of its own on a List.
+      if receiver == "java.util.List" && call.method().name() == "reversed" { return "List" }
+      return if receiver == call.method().returnType().name() && isJavaValue(receiver) { simpleName(receiver) } else { null }
+    }
+    if !(made is TypedAST.CallStatic) { return null }
+    val call = made as TypedAST.CallStatic
+    val owner = (call.target() as TypedAST.Type).name()
+    val method = call.method()
+    val takes = method.arguments()
+    if takes.length == 0 { return null }
+    if owner == "onion.Strings" {
+      return if takes[0].name() == "java.lang.String" && method.returnType().name() == "java.lang.String" { "String" } else { null }
+    }
+    return if (owner == "onion.Colls" || owner.startsWith("onion.prelude.")) && isCopyOfList(method.name()) { "List" } else { null }
+  }
+
+  /** A Java class whose values never change, so that a method that returns the same class makes a new one. */
+  static def isJavaValue(name: String): Boolean =
+    name == "java.lang.String" || name == "java.math.BigDecimal" || name == "java.math.BigInteger" ||
+      (name.startsWith("java.time.") && name.indexOf(".", 10) < 0)
+
+  static def isCopyOfList(method: String): Boolean {
+    method match {
+      case "sort" | "sorted" | "sortBy" | "sortedBy" | "sortedByDescending" | "sortByDescending" | "sortedDescending" | "sortedWith" | "sortWith" |
+          "reverse" | "reversed" | "distinct" | "flatten" | "take" | "drop" | "takeLast" | "dropLast" | "plus" | "minus" => return true
+      case _ => return false
+    }
+  }
+
+  static def simpleName(name: String): String = name.substring(name.lastIndexOf(".") + 1)
 }

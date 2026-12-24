@@ -6,7 +6,7 @@ documentation of the version you have installed.
 
 ## Set it up
 
-Install Onion, then the plugin for your agent:
+Install Onion, newer than 0.170.0, then the plugin for your agent:
 
 | Agent | What to do |
 |---|---|

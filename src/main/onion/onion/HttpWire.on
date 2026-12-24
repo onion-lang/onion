@@ -94,6 +94,8 @@ internal final class HttpWire {
   /** What a method or the name of a header is made of, besides letters and digits. */
   internal static val MARKS: String = "!#$%&'*+.^_`|~-"
   internal static val PERMITS: Int = 64
+  /** With more connections than this, each lets the others go first after every answer. */
+  internal static val CROWD: Int = 64
   internal static val MAX_CONNECTIONS: Int = 10000
   internal static val CLIENT_CONNECTIONS: Int = 2500
   internal static val MAX_HEAD: Int = 64 * 1024
@@ -307,6 +309,9 @@ internal final class HttpWire {
         asked!!.hangUp = () -> hangUp(raw, shut)
         again = answer(asked!!, handler) && !stopping
         share.giveAll()
+        // A client that sends without a pause has its next request here already. Without this its
+        // thread would answer on and on until the system stops it, while others wait for seconds.
+        if open.size() > CROWD { Thread::`yield`() }
       }
     } catch e: IOException {
       // The client went away, or stayed silent for too long.

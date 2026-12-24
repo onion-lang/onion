@@ -3,13 +3,13 @@
 
 Onion 的标准库由内置的模块和接口组成，提供常用的功能。
 
-<!-- en: f43d8bf1f8 -->
+<!-- en: 6d70a9d8c0 -->
 ## 模块一览
 
 | 领域 | 模块 |
 |------|---------|
 | **输入输出与系统** | `IO`（控制台）、`Files`（文件和路径）、`FileResource`（`file"…"` 字面量）、`Resources`（让 `file"…"`/`http"…"`/`re"…"` 字面量也能写成普通函数）、`System`、`Proc`（子进程）、`Args`（命令行）、`Cli`（自动命令行的运行时） |
-| **网络** | `Http`（HTTP 客户端）、`HttpResource`（`http"…"` 字面量）、`Net`（TCP 套接字）、`Server`（HTTP 服务器）、`WebApi`（面向单页应用的带类型 JSON API）、`Sessions`（谁已登录）、`RateLimit`（某件事可以尝试多少次） |
+| **网络** | `Http`（HTTP 客户端）、`Url`（逐部分处理地址）、`HttpResource`（`http"…"` 字面量）、`Net`（TCP 套接字）、`Server`（HTTP 服务器）、`WebApi`（面向单页应用的带类型 JSON API）、`Sessions`（谁已登录）、`RateLimit`（某件事可以尝试多少次） |
 | **数据存储** | `Db`（通过 JDBC 使用 SQL） |
 | **归档** | `Archive`（zip、gzip） |
 | **并发** | `Future`、`Concurrent`（线程池、重复执行、计数器、锁、通道） |
@@ -988,7 +988,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - 在 `filter`、`exists` 和 `forAll` 中，返回 `null` 的谓词算作 `false`。
 - 也可以使用尾随 lambda：`r.map { x -> x * 2 }`、`r.foldl(0) { acc, x -> acc + x }`。
 
-<!-- en: a54bf51daa -->
+<!-- en: 10fbc0d545 -->
 ### 分组、排序及其他
 
 它们的作用与 `List` 的同名方法相同。接收者保持不变。
@@ -1031,6 +1031,8 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.indexOfFirst(x -> x > 3)                          // 3
 r.reverse()                                         // [5, 4, 3, 2, 1]
+r.reversed()                                        // the same; works on Java 17 too
+r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
@@ -1549,13 +1551,14 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 消息或字段中的换行会写成 `\n`，因此来自外部的文本无法伪造日志行。
 - 在 JSON 中，日志行自己的键是 `time`、`level`、`message` 和 `error`。与它们同名的字段写成 `field.<name>`。
 
-<!-- en: fab0c436ff -->
+<!-- en: 603c8474b5 -->
 ## Strings 模块
 
 字符串工具（`onion.Strings`，自动导入）：
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: the parts between the matches
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: trailing empty fields are kept
 Strings::join(parts, "-")             // arrays or Lists
@@ -1581,6 +1584,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
@@ -1999,10 +2006,10 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` escapes a text for XML that a program puts together itself.
 - Comments and processing instructions are left out.
 
-<!-- en: 8858437631 todo -->
-## Config Module
+<!-- en: 3820af7481 -->
+## Config 模块
 
-Configuration loading and dot-notation access over parsed JSON (`onion.Config`). Builds on `Json::parse`, so the same object/array/scalar shape applies; nothing here is YAML- or `.env`-aware — it's JSON plus dotted-path lookups and environment-variable overrides.
+用点号分隔的路径读取 JSON 设置，并可用环境变量覆盖（`onion.Config`）。YAML 或 TOML 请使用 [`Yaml`](#yaml-module) 或 [`Toml`](#toml-module)：
 
 ```onion
 val config = Config::loadJson("config.json")          // reads + parses a JSON file
@@ -2016,29 +2023,29 @@ Config::getDouble(config, "database.timeout", 30.0)
 Config::getBoolean(config, "database.ssl", false)
 ```
 
-Paths are dot-separated and walk both objects and arrays — a numeric segment indexes into an array:
+路径可以穿过对象和列表，其中的数字是列表的下标：
 
 ```onion
 val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}")
 Config::getString(config, "users.0.name", "unknown")   // "Alice"
 ```
 
-The config can be any `Map` and `List`, not only parsed JSON. A map built with a map literal or a Java `HashMap` works the same way.
+配置可以是任意的 `Map` 和 `List`，不仅限于解析后的 JSON。用映射字面量或 Java 的 `HashMap` 构造的映射也同样适用。
 
-A missing key, an out-of-range array index, or a value that can't convert to the requested type all fall back to the supplied default instead of throwing; the numeric getters accept the stored value as either a JSON number or a numeric string. `hasPath` checks presence without needing a default:
+键不存在、下标越界或值的类型不符时，都返回默认值。数值方法也能读取写成文本的数字。`hasPath` 返回路径是否存在：
 
 ```onion
 Config::hasPath(config, "database.host")   // true / false
 ```
 
-Environment variables round out configuration — `getEnv` reads one directly, and `getWithEnvOverride` reads a config path but lets an environment variable take precedence when set, which is useful for overriding a checked-in config value at deploy time:
+`getEnv` 读取环境变量。`getWithEnvOverride` 读取路径，但设置了环境变量时以环境变量为准：
 
 ```onion
 Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
-`Config::env` reads several variables into a record, by its JSON shape:
+`Config::env` 按照 JSON shape 把多个环境变量读入一条记录：
 
 ```onion
 record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
@@ -2046,9 +2053,9 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
-- An `IllegalStateException` names every variable that is missing or does not fit.
-- `Config::env(shape, variables)` reads a map instead, for a test.
+- 记录的字段只能是标量。只有 `T?` 或带默认值的字段可以省略，空的环境变量视为未设置。
+- `IllegalStateException` 会列出所有缺少或类型不符的变量。
+- `Config::env(shape, variables)` 则从映射读取，用于测试。
 
 <!-- en: 3779ad846f -->
 ## Csv 模块
@@ -2147,6 +2154,36 @@ Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base6
 s.urlDecode()
 ```
 
+<!-- en: 532ef96087 -->
+## Url 模块
+
+把网址拆开，也能不拼接文本就把它组合起来（`onion.Url`）。
+
+```onion
+val api = Url::of("https://api.example.com/v1")
+val page = api.child("users").child("Ann Lee").withQuery("page", 2)
+println(page)                    // https://api.example.com/v1/users/Ann%20Lee?page=2
+
+page.host()                      // "api.example.com"
+page.port()                      // 443, the scheme's own when none is written
+page.segments()                  // ["v1", "users", "Ann Lee"]
+page.query("page")               // "2", or null when it is absent
+page.resolve("../groups")        // https://api.example.com/v1/groups
+```
+
+| 调用 | 结果 |
+|---|---|
+| `Url::parse(text)` | 该地址；文本不是带有协议和主机的地址时为 `null` |
+| `Url::of(text)` | 同上，但会抛出 `IllegalArgumentException` |
+| `u.scheme()`, `u.path()`, `u.fragment()` | 其余部分。`path` 保持转义形式 |
+| `u.query()`, `u.queryAll(name)` | 以 `Map` 表示的查询；重复名称的所有值 |
+| `u.child(name)` | 下一级地址，不含查询。名称中的 `/` 会被转义；`..` 会被拒绝 |
+| `u.withPath(path)`, `u.withFragment(text)` | 换成另一个路径或片段 |
+| `u.withQuery(name, value)`, `u.addQuery(name, value)`, `u.withoutQuery(name)` | 替换、添加或移除一个查询值 |
+| `u.resolve(link)` | 该页面上的链接所指向的地址 |
+
+`Url` 从不改变：以上每个方法都返回另一个 `Url`。传给 `Http` 时用文本：`Http::get(u.toString())`。
+
 <!-- en: b5a6d5288a -->
 ## Crypt 模块
 
@@ -2188,7 +2225,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 032e277f3c -->
+<!-- en: 486932eeff -->
 ## Format 模块
 
 与区域设置无关、便于阅读的格式化（`onion.Format`）：千位分隔、小数、大小和时长。整数的千位分隔请使用 `Format::integer`；`Format::number` 对 `Double` 分隔千位，并舍入到固定的小数位数。
@@ -2200,6 +2237,8 @@ Format::fixed(3.14159, 2)         // "3.14"
 Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
+Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
+Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s", "250ms", "PT1H30M"; null for "90"
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
@@ -2254,10 +2293,10 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f todo -->
-## Proc Module
+<!-- en: f1900b0b6f -->
+## Proc 模块
 
-Process execution for scripting (`onion.Proc`):
+在脚本中运行进程（`onion.Proc`）：
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
@@ -2269,9 +2308,9 @@ Proc::runIn("/tmp", "ls")               // like run, but in the given working di
 Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working directory
 ```
 
-Each command runs directly, with no shell: a single string containing pipes, redirection or `&&` is passed to the OS literally, not interpreted. For shell syntax, run a shell explicitly: `Proc::capture("sh", "-c", "ls | wc -l")`.
+每条命令都直接运行，不经过 shell：含有管道、重定向或 `&&` 的字符串会原样传给操作系统，不会被解释。需要 shell 语法时，请显式运行 shell：`Proc::capture("sh", "-c", "ls | wc -l")`。
 
-`Proc::command` builds a command that needs more than its arguments:
+`Proc::command` 构造除参数外还需要其他设置的命令：
 
 ```onion
 val sorted = Proc::command("sort", "-r")
@@ -2282,13 +2321,13 @@ val sorted = Proc::command("sort", "-r")
   .run()                        // or capture() or exec(), as above
 ```
 
-- Each step returns a new command, so one can be kept and run again.
-- A command that passes its time limit is stopped, together with the processes it started. `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
+- 每一步都返回新的命令，因此可以保存下来反复运行。
+- 超过时限的命令会连同它启动的进程一起停止。此时 `run()` 和 `exec()` 抛出异常，`capture()` 返回 `timedOut()` 为 true 的结果。
 
-<!-- en: a8fa4fa521 todo -->
-## Args Module
+<!-- en: a8fa4fa521 -->
+## Args 模块
 
-Command-line argument parsing (`onion.Args`):
+解析命令行参数（`onion.Args`）：
 
 ```onion
 val parsed = Args::parse(args)
@@ -2299,12 +2338,12 @@ parsed.intOption("level", 3)              // default only when absent; "--level 
 parsed.positional()                     // List of non-option arguments
 ```
 
-Call `flag`/`option` before `positional()`: `--name value` is an option or a flag plus a positional, and it is decided when asked. A `positional()` read earlier lacks that value.
+请在 `positional()` 之前调用 `flag`/`option`：`--name value` 可能是一个选项，也可能是一个开关加一个位置参数，这要到查询时才能确定。更早读取的 `positional()` 不包含那个值。
 
-<!-- en: f40ef2d932 todo -->
-## Cli Module
+<!-- en: f40ef2d932 -->
+## Cli 模块
 
-What a top-level `def main(...)` and a `tool` use to read their arguments (`onion.Cli`; see [Tools, capabilities and effects](../guide/tools.md)). To read arguments by hand, use `Args` above. `Cli` is for a script that wants the same rules as the generated code:
+顶层的 `def main(...)` 和 `tool` 用它来读取参数（`onion.Cli`，见[tool 与能力](../guide/tools.md)）。要自己读取参数，请使用上面的 `Args`。`Cli` 适合希望与生成的代码规则相同的脚本：
 
 ```onion
 import { onion.Cli; }
@@ -2323,9 +2362,9 @@ Cli::requireArgs(rawArgs, 1, "<name> [more...]")  // usage-and-exit if fewer tha
 Cli::kebab("makeSample")                // "make-sample": the flag spelling usage shows
 ```
 
-A flag entry matches both its own name and its kebab-case spelling, so `"makeSample?"` accepts `--make-sample` and `--makeSample`.
+开关条目既匹配自己的名字，也匹配 kebab-case 写法，因此 `"makeSample?"` 接受 `--make-sample` 和 `--makeSample`。
 
-`Cli::tryParse(args, specString)` returns an `Outcome[String[]]`. It neither prints nor exits.
+`Cli::tryParse(args, specString)` 返回 `Outcome[String[]]`。它不打印任何内容，也不退出程序。
 
 <!-- en: 1c2b7da04e -->
 ## 集合的方法
@@ -2353,7 +2392,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 没有可以调用的 `Colls::` 类。`Colls::map(xs, f)` 是 E0003，请写 `xs.map(f)`。
 
-<!-- en: 9dff79cf4e -->
+<!-- en: 1667c5b038 -->
 ### 列表、集合和映射的工具
 
 每一个都可以接成流水线：
@@ -2368,6 +2407,8 @@ xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
 xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
+xs.filterIsInstance(Circle::class) // the elements that are a Circle, as a List[Circle]
+xs.reversed()                     // from the last to the first; also (1..3).reversed()
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -2431,21 +2472,21 @@ ps.minBy((p) -> p.born())         // the element with the smallest key: a number
 xs.chunked(2).map { b -> (b as List).size() }   // chains like any other pipeline stage
 ```
 
-<!-- en: 1895f1992e todo -->
+<!-- en: 1895f1992e -->
 ## Http
 
-HTTP client utilities (uses Java 11+ HttpClient).
+HTTP 客户端工具（使用 Java 11+ 的 HttpClient）。
 
-<!-- en: badaf40bdc todo -->
-### GET Requests
+<!-- en: badaf40bdc -->
+### GET 请求
 
 ```
 Http::get(url): String
 Http::get(url, headers): String    // headers: ["Name1", "Value1", ...]
 ```
 
-<!-- en: 65b7cc1e2b todo -->
-### POST Requests
+<!-- en: 65b7cc1e2b -->
+### POST 请求
 
 ```
 Http::post(url, body): String
@@ -2453,8 +2494,8 @@ Http::postJson(url, jsonBody): String    // Sets Content-Type: application/json
 Http::post(url, body, headers): String   // headers: as for get
 ```
 
-<!-- en: 3cc72fd353 todo -->
-### Response Object
+<!-- en: 3cc72fd353 -->
+### 响应对象
 
 ```
 Http::getResponse(url): Response                  // status/body/headers, instead of just the body
@@ -2463,15 +2504,15 @@ Http::postResponse(url, body): Response
 Http::postResponse(url, body, headers): Response
 ```
 
-`Response` has `status(): Int`, `body(): String` and `headers(): List` accessors (`r.status` with no parentheses calls the same method), plus `isOk(): Boolean` (2xx) and `isError(): Boolean` (4xx/5xx) helpers, and `header(name): String?` (the first value of that header, any case) — use these when the status code or headers matter, not just the body.
+`Response` 有访问器 `status(): Int`、`body(): String` 和 `headers(): List`（不带括号的 `r.status` 调用的是同一个方法），还有 `isOk(): Boolean`（2xx）、`isError(): Boolean`（4xx/5xx）和 `header(name): String?`（该头的第一个值，不区分大小写）。不仅需要正文，还需要状态码或头时，请使用它们。
 
-<!-- en: 77893e94cb todo -->
-### Request Builder
+<!-- en: 77893e94cb -->
+### 构造请求
 
-For any method, custom headers, a body and a timeout, build the request and `send()` it. `send()` returns a `Result[Http.Response, Http.HttpFailure]` (see the Result Module above), which keeps two outcomes apart:
+需要任意方法、自定义头、正文和超时时，先构造请求，再用 `send()` 发送。`send()` 返回 `Result[Http.Response, Http.HttpFailure]`（见上面的 Result 模块），它区分两种结果：
 
-- **`Ok(response)`**: the server answered, *whatever the status*. A 404 or a 500 is an `Ok` too; check `status`, `isOk()` or `isError()` on the `Response`.
-- **`Err(failure)`**: no response arrived. The `Http.HttpFailure` says why.
+- **`Ok(response)`**：服务器作出了回答，*无论状态码是什么*。404 或 500 也是 `Ok`；请检查 `Response` 的 `status`、`isOk()` 或 `isError()`。
+- **`Err(failure)`**：没有收到响应。`Http.HttpFailure` 说明原因。
 
 ```
 val r = Http::request("POST", "https://api.example.com/v1/messages")
@@ -2498,7 +2539,7 @@ if r.isOk() {
 }
 ```
 
-The two outcomes can also be matched by case. The bindings are typed from the `Result`'s type arguments, so `ok.value()` is an `Http.Response` and `no.error()` an `Http.HttpFailure`, and the `match` needs no `case _`:
+两种结果也可以按情形匹配。绑定的类型来自 `Result` 的类型实参，因此 `ok.value()` 是 `Http.Response`，`no.error()` 是 `Http.HttpFailure`，`match` 也不需要 `case _`：
 
 ```
 Http::request("GET", url).send() match {
@@ -2507,7 +2548,7 @@ Http::request("GET", url).send() match {
 }
 ```
 
-The usual `Result` combinators apply. `fold` collapses both outcomes, `map` reaches into the response, and `do[Result]` chains requests and stops at the first one that got no response:
+`Result` 的常用组合方法都能使用。`fold` 把两种结果归结为一个值，`map` 处理响应，`do[Result]` 把多个请求连起来，遇到第一个没有响应的请求就停止：
 
 ```
 val line = r.fold((f) -> "no response: #{f.kind()}", (res) -> "HTTP #{res.status}")
@@ -2519,7 +2560,7 @@ val both = do[Result] {
 }
 ```
 
-For a script where "no response" should simply stop the program, use `sendOrThrow()`. It returns the `Response` and rethrows the original exception: `java.net.http.HttpTimeoutException`, or another `java.io.IOException`. `send().getOrThrow()` would instead wrap the failure's text in a `RuntimeException`.
+如果脚本在“没有响应”时直接停止即可，请使用 `sendOrThrow()`。它返回 `Response`，并重新抛出原来的异常：`java.net.http.HttpTimeoutException` 或其他 `java.io.IOException`。而 `send().getOrThrow()` 会把失败的文本包装成 `RuntimeException`。
 
 ```
 Http::request(method, url): Http.Request   // method sent as written: "GET", "PUT", "PATCH", ...
@@ -2539,22 +2580,22 @@ Http.HttpFailure                           // a value, never thrown
   .cause(): Throwable                      // the underlying exception
 ```
 
-- `kind` is one of:
-  - `"timeout"`: the per-request timeout elapsed.
-  - `"connect"`: no connection was made. That covers refused, unknown host, unreachable, the 30-second connect timeout, and a failed TLS handshake.
-  - `"io"`: the connection broke while sending or receiving.
-- Connecting is bounded at 30 seconds with or without a per-request timeout.
-- A `Request` is immutable: every step returns a new one, so a base request with authentication headers can be shared and extended.
-- Programming errors are not outcomes, so they still throw `IllegalArgumentException` at the step that names them, not at `send()`. That covers:
-  - a malformed URL or method
-  - a null header name or value
-  - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
-  - a non-positive timeout
-- A URL from outside the program, such as a user's input, is not a programming error. Check it first: `if !Http::isUrl(text) { ... }`. This looks at the text only, so the host may still be one inside your own network.
-- Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the builder steps back to a literal URL and shows its host (`net api.example.com`).
+- `kind` 是以下之一：
+  - `"timeout"`：超过了该请求的时限。
+  - `"connect"`：没有建立连接。包括被拒绝、未知主机、不可达、30 秒的连接超时以及 TLS 握手失败。
+  - `"io"`：在发送或接收时连接中断。
+- 无论是否为请求设置了超时，建立连接最多 30 秒。
+- `Request` 是不可变的：每一步都返回新的请求，因此带有认证头的基础请求可以共享和扩展。
+- 编程错误不算结果，因此仍会在写出错误的那一步抛出 `IllegalArgumentException`，而不是在 `send()` 时。包括：
+  - 格式错误的 URL 或方法
+  - 为 null 的头名称或值
+  - 由 JDK 客户端自己管理的头（`Host`、`Content-Length` 等）
+  - 不是正数的超时
+- 来自程序外部的 URL（例如用户输入）不算编程错误。请先检查：`if !Http::isUrl(text) { ... }`。它只看文本，所以主机仍可能位于你自己的网络内部。
+- 效果：构造请求是纯的。`send()`/`sendOrThrow()` 是 `net`，`download` 是 `net` 和 `write`。`--plan` 会沿着构造步骤找到字面量 URL，并显示它的主机（`net api.example.com`）。
 
-<!-- en: 8762da3d53 todo -->
-### Binary Bodies and Downloads
+<!-- en: 8762da3d53 -->
+### 二进制正文与下载
 
 ```
 Http::getBytes(url): byte[]
@@ -2562,21 +2603,21 @@ Http::download(url, path): Long          // streams to disk; returns the size in
 response.bytes(): byte[]                 // on any Http.Response
 ```
 
-- `getBytes` and `download` throw `IOException` on a status other than 2xx. An error page is never saved as the file.
-- `download` never holds the whole body in memory. The file appears only once all of it has arrived, so a lost connection leaves the old file as it was.
-- For a download that needs a header, use the builder: `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
-- `response.body()` decodes with the charset the server names, and UTF-8 when it names none.
+- 状态码不是 2xx 时，`getBytes` 和 `download` 抛出 `IOException`。错误页面绝不会被保存成文件。
+- `download` 从不把整个正文放在内存中。文件只在全部到达后才出现，因此连接中断时旧文件保持原样。
+- 下载需要头时，请使用构造方式：`Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`。
+- `response.body()` 用服务器指明的字符集解码，未指明时用 UTF-8。
 
-<!-- en: 304bc77c80 todo -->
-### Other Methods
+<!-- en: 304bc77c80 -->
+### 其他方法
 
 ```
 Http::put(url, body): String
 Http::delete(url): String
 ```
 
-<!-- en: c27a663dfd todo -->
-### URL Utilities
+<!-- en: c27a663dfd -->
+### URL 工具
 
 ```
 Http::isUrl(str): Boolean                // an absolute http or https URL
@@ -2599,10 +2640,10 @@ val postResponse: String = Http::postJson(
 );
 ```
 
-<!-- en: 3cc1c0c1a1 todo -->
+<!-- en: 3cc1c0c1a1 -->
 ## HttpResource
 
-The object behind the `http"…"` literal (dynamic form: `http(url)`), returned by `onion.Resources::http`. It bundles a URL with the request methods for that one endpoint, so a fetch-and-parse pipeline is one expression:
+`http"…"` 字面量（动态形式为 `http(url)`）背后的对象，由 `onion.Resources::http` 返回。它把一个 URL 和针对这个端点的请求方法放在一起，因此获取并解析可以写成一个表达式：
 
 ```onion
 val h = http"https://api.example.com/users"
@@ -2620,19 +2661,19 @@ h.put("body text")                     // PUT, response body as String
 h.delete()                             // DELETE, response body as String
 ```
 
-`read(shape)` GETs the endpoint and parses the body through the `Shape[T]` you pass — the parse step comes from the shape, and a failure (transport or parse) carries this URL into the resulting `Defect` (so it says *which endpoint*):
+`read(shape)` 对端点发出 GET 请求，并用你传入的 `Shape[T]` 解析正文。传输或解析失败时，得到的 `Defect` 会带上这个 URL，因此能看出是*哪个端点*：
 
 ```onion
 val o: Outcome[Config] = http"https://api.example.com/config".read(shape)   // Outcome[T], not an exception
 ```
 
-`eachLine(shape)` GETs the endpoint and reads one value per line of the response body, keeping both the lines that parsed and the `Defect`s for the ones that didn't — each positioned on its own line of the response. A transport failure is a single defect, not an exception:
+`eachLine(shape)` 对端点发出 GET 请求，从正文的每一行读取一个值，既保留解析成功的行，也保留失败的行的 `Defect`，每个都标明它在响应中的行。传输失败是一个 defect，而不是异常：
 
 ```onion
 val results: List[Outcome[Row]] = http"https://api.example.com/feed".eachLine(shape)
 ```
 
-`request(method)` escalates to `Http::request`'s full builder, seeded with this resource's own URL, for anything the fixed verb methods above don't cover — a header, a timeout, a body on any method, or the response status:
+上面的方法不够用时（需要头、超时、任意方法的正文或响应状态码），`request(method)` 会给出 `Http::request` 的完整构造方式，并已填好这个资源的 URL：
 
 ```onion
 val res = http"https://api.example.com/x".request("GET")
@@ -2745,12 +2786,12 @@ val age: Int = DateTime::diffDays(now, birthday) / 365;
 
 ---
 
-<!-- en: 37ba999a73 todo -->
+<!-- en: 37ba999a73 -->
 ## Net
 
-TCP sockets. `Http` makes requests; this speaks any protocol, and accepts connections.
+TCP 套接字。`Http` 只发出请求，这个模块则可以使用任何协议，也能接受连接。
 
-<!-- en: 76959cd1ea todo -->
+<!-- en: 76959cd1ea -->
 ### Net::connect
 
 ```onion
@@ -2762,11 +2803,11 @@ IO::println(conn.readAll())
 conn.close()
 ```
 
-`Net::connect(host, port, timeoutMillis)` gives up rather than waiting for the OS default, which on a dropped packet can be a minute or more.
+`Net::connect(host, port, timeoutMillis)` 到时就放弃，而不是等待操作系统的默认时限；数据包丢失时，默认时限可能长达一分钟以上。
 
-A connection reads with `readLine()` (null at end of stream), `readAll()` (UTF-8, until the peer closes) and `readBytes()`; it writes with `write(text)`, `writeLine(text)` (appends CRLF, which is what line-oriented protocols expect) and `writeBytes(bytes)`. Every write flushes, so nothing sits in a buffer unsent. `timeout(millis)` bounds a blocking read, `closeWrite()` half-closes to signal EOF while still reading, `close()` is idempotent, and `conn.isClosed()` reports whether it already has been.
+连接用 `readLine()`（流结束时为 null）、`readAll()`（UTF-8，直到对方关闭）和 `readBytes()` 读取，用 `write(text)`、`writeLine(text)`（追加 CRLF，这是按行协议所期望的）和 `writeBytes(bytes)` 写入。每次写入都会立即送出，不会滞留在缓冲区。`timeout(millis)` 限制读取的等待时间，`closeWrite()` 只关闭写方向，以表示结束，同时仍可读取。`close()` 可以重复调用，`conn.isClosed()` 返回是否已经关闭。
 
-<!-- en: 9b6c3e30e0 todo -->
+<!-- en: 9b6c3e30e0 -->
 ### Net::listen
 
 ```onion
@@ -2779,11 +2820,11 @@ peer.close()
 listener.close()
 ```
 
-Port 0 asks the OS for a free port, and `port()` reports the one it chose — that is what makes a server testable without picking a number and hoping. Binding `"localhost"` keeps it off the network; passing `null` as the host binds every local address. Closing the listener is how to unblock a thread parked in `accept()`, and `listener.isClosed()` reports whether that has happened.
+端口 0 表示让操作系统选一个空闲端口，`port()` 返回所选的端口，这样测试服务器时就不必碰运气选端口号。绑定 `"localhost"` 可以不对网络开放；主机传入 `null` 则绑定所有本地地址。要唤醒停在 `accept()` 的线程，就关闭监听器；`listener.isClosed()` 返回是否已经关闭。
 
-`Net::listen(port)` is the shorthand for that last case: it binds every local address with a default backlog of 50, equivalent to `Net::listen(null, port, 50)`.
+`Net::listen(port)` 是最后一种情况的简写：以默认的 50 个等待连接绑定所有本地地址，等同于 `Net::listen(null, port, 50)`。
 
-Failures carry the address that failed, so a `catch` in Onion names the host rather than just saying "connection refused".
+失败时会带上出错的地址，因此在 Onion 中 `catch` 到的消息会指出主机，而不只是说“connection refused”。
 
 ---
 
@@ -3186,10 +3227,10 @@ Sessions are kept in memory unless a store is given:
 
 ---
 
-<!-- en: 5757284868 todo -->
+<!-- en: b4431a7a99 -->
 ## Archive
 
-Zip and gzip. Tar is not here: it needs a dependency, and these two are what the JDK can do on its own.
+zip 和 gzip（`onion.Archive`）。不支持 tar。
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3202,22 +3243,20 @@ Archive::gunzipFile("big.log.gz", "big.log") // and the reverse
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-**Extraction refuses to write outside the target directory.** An entry named `../../.ssh/authorized_keys` is the standard "zip slip" attack, and an extractor that resolves entry names naively writes exactly where it is told; this throws instead, naming the entry.
-
-**`unzip` always returns absolute paths**, even when `targetDir` was given as a relative path: it is resolved against the current directory and normalized before any entry is written.
-
-Entries are written with a fixed timestamp, so zipping the same inputs twice produces the same bytes — an artefact that differs run to run cannot be checksummed or cached.
+- **`unzip` 不会在目标目录之外写入任何内容。** 遇到名为 `../../.ssh/authorized_keys` 的条目（“zip slip”攻击）时会抛出异常，消息中会指出该条目。
+- 即使 `targetDir` 是相对路径，`unzip` 也返回绝对路径。
+- 条目的时间是固定的，因此相同的文件总是得到相同的字节，归档可以计算校验和，也可以缓存。
 
 ---
 
-<!-- en: aeeaa450f8 todo -->
+<!-- en: c0aaf2d667 -->
 ## Concurrent
 
-Threads, and the pieces needed to use them safely. `Future` could already run one thing off the current thread, but there was no way to bound how many run at once, to share a counter between them, to hold a lock, or to hand work from one to another.
+线程，以及线程之间安全地分担工作所需的部件（`onion.Concurrent`）。
 
-`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
+线程池有固定数量的普通线程，用来限制同时运行的数量。如果有很多主要在等待的任务，请使用 [`Future::async`](#future-module)。
 
-<!-- en: 54cea682c6 todo -->
+<!-- en: defc5db665 -->
 ### Pool
 
 ```onion
@@ -3226,35 +3265,34 @@ val bodies = pool.mapAll(urls, (u) -> Http::get(u))
 pool.close()
 ```
 
-`mapAll` returns results **in the input's order**, not in the order they finished — output that depends on timing is output you cannot test. A failing element is reported once every task has settled, so one bad input cannot leave workers running behind a caller that has already given up. `submit(f)` returns a `Future` for a single piece of work.
+- 无论哪个先完成，`mapAll` 都**按输入的顺序**返回结果。某个元素失败时，它会等其他元素完成，然后抛出异常。
+- 用完后请关闭线程池。忘记关闭的线程池不会妨碍程序结束。
 
-Pool threads are daemons, so a pool someone forgot to close cannot keep the JVM alive after `main` returns. `close()` is still the right thing to call; `awaitClose(millis)` waits for work in flight.
+完整 API：
 
-Full API:
+- `Concurrent::cpus()`：这台机器可用的处理器数量（不带参数的 `Concurrent::pool()` 就采用这个大小）
+- `pool.size()`：这个线程池的线程数
+- `pool.submit(f)`：在工作线程上运行 `f`，返回 `Future`
+- `pool.mapAll(items, f)`：见上文
+- `pool.close()`：不再接受工作，并中断正在运行的工作
+- `pool.awaitClose(timeoutMillis)`：不再接受工作，并等待正在运行的工作；返回是否全部在时限内完成
 
-- `Concurrent::cpus()` - processors available on this machine (what `Concurrent::pool()`, with no argument, sizes itself to)
-- `pool.size()` - how many threads this pool has
-- `pool.submit(f)` - runs `f` on a worker, returns a `Future`
-- `pool.mapAll(items, f)` - see above
-- `pool.close()` - stops accepting work and interrupts what is running; idempotent
-- `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running; returns whether everything finished within the timeout
-
-<!-- en: 93c890d766 todo -->
-### Repeated work
+<!-- en: 93c890d766 -->
+### 重复执行的工作
 
 ```onion
 val cleanup = Concurrent::every(60000L) { store.purge() }   // now, then a minute after each run ends
 cleanup.close()                                             // waits for the run in progress
 ```
 
-- The runs take place on one thread, so two never overlap.
-- A run that throws is logged as an error, and the next one still takes place.
-- `close()` never interrupts a run. `awaitClose(timeoutMillis)` waits no longer than the timeout, and returns whether the work has ended.
-- The body may call `close()` itself: that run is then the last.
-- `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
+- 所有执行都在同一个线程上进行，因此不会有两次重叠。
+- 抛出异常的那一次会作为错误记入日志，下一次照常执行。
+- `close()` 从不中断正在进行的执行。`awaitClose(timeoutMillis)` 最多等待指定的时间，并返回工作是否已经结束。
+- 代码块自己也可以调用 `close()`，那么这一次就是最后一次。
+- `isClosed()` 返回是否已经关闭。该线程是守护线程，不会让程序保持运行。
 
-<!-- en: e842fde3a2 todo -->
-### Counter, Lock, Channel
+<!-- en: c7f51a8fe6 -->
+### Counter、Lock、Channel
 
 ```onion
 val hits = Concurrent::counter()
@@ -3268,77 +3306,78 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
-Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks the lock and every other thread waits forever. A channel is bounded because an unbounded one hides a producer outrunning its consumer until memory runs out, and it refuses `null`, which would be indistinguishable from an empty receive.
+- 请优先使用 `withLock`，而不是 `acquire` 和 `release`。如果两者之间的代码抛出异常，锁会一直被占用，其他线程将永远等待。
+- 通道总是有容量上限，因此发送得再快也不会占满内存。它拒绝 `null`，因为 `null` 表示“什么也没收到”。
 
-Full API:
+完整 API：
 
 - `Concurrent::counter()` / `Concurrent::counter(initial)`
 - `counter.get()` / `counter.increment()` / `counter.decrement()` / `counter.add(delta)` / `counter.set(next)`
-- `counter.compareAndSet(expected, next)` - sets the value only if it still equals `expected`
+- `counter.compareAndSet(expected, next)`：仅当值仍等于 `expected` 时才设置
 - `Concurrent::lock()`
-- `lock.withLock(body)` - see above
-- `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
-- `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
-- `lock.isHeld()` - whether the lock is currently held
-- `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type (`val c: Concurrent.Channel[String] = ...`) or `Concurrent::channel[String](capacity)`. Left unnamed, the channel takes any value and `receive()` gives an `Object`
-- `chan.send(item)` / `chan.trySend(item)` - blocks while full vs. returns false instead
-- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives (null once the channel is closed and drained) vs. returns null after the timeout
+- `lock.withLock(body)`：见上文
+- `lock.acquire()` / `lock.release()`：手动取得和归还锁
+- `lock.tryAcquire()`：仅当锁空闲时取得；返回是否取得
+- `lock.isHeld()`：锁当前是否被占用
+- `Concurrent::channel(capacity)`：返回 `Channel[T]`；用声明的类型（`val c: Concurrent.Channel[String] = ...`）或 `Concurrent::channel[String](capacity)` 指定 `T`。不指定时，通道接受任何值，`receive()` 返回 `Object`
+- `chan.send(item)` / `chan.trySend(item)`：已满时，前者等待，后者返回 false
+- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)`：前者等到有内容到达（通道已关闭且取空后为 null），后者超时后返回 null
 - `chan.size()` / `chan.isEmpty()`
-- `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can still be received, then `receive()` returns null
-- `chan.drain()` - everything queued right now, leaving the channel empty
+- `chan.close()` / `chan.isClosed()`：拒绝之后的发送，包括正在等待空位的发送；已在队列中的内容仍可接收，之后 `receive()` 返回 null
+- `chan.drain()`：取出当前队列中的全部内容，使通道变空
 
 ---
 
-<!-- en: 6094fc3998 todo -->
+<!-- en: 6094fc3998 -->
 ## Retry
 
-Tries again what fails now and then, such as a call over the network (`onion.Retry`).
+对偶尔失败的操作（例如网络调用）进行重试（`onion.Retry`）。
 
 ```onion
 val page = new Retry(3).run { download(url) }        // three tries at most
 ```
 
-- When the last try fails, its exception is thrown.
-- It waits 200 ms before the second try, then twice as long each time, but never more than 30 seconds.
-- Each wait is up to half shorter at random, so many programs do not come back at the same moment.
-- `new Retry(5, 100L)` starts with 100 ms. `new Retry(5, 100L, 2000L)` waits two seconds at most.
+- 最后一次也失败时，抛出那次的异常。
+- 第二次尝试前等待 200 毫秒，之后每次加倍，但不超过 30 秒。
+- 每次等待会随机缩短，最多缩短一半，因此许多程序不会在同一时刻一起重试。
+- `new Retry(5, 100L)` 从 100 毫秒开始。`new Retry(5, 100L, 2000L)` 最多等待两秒。
 
-`onlyIf` says which exceptions are worth another try. Another one is thrown at once:
+`onlyIf` 指定哪些异常值得重试。其他异常会立即抛出：
 
 ```onion
 val text = new Retry(3).onlyIf((e) -> e is java.io.IOException).run { download(url) }
 ```
 
-`runUntil` is for a call that returns its failure. After the last try it gives what came back:
+`runUntil` 用于以返回值表示失败的调用。最后一次尝试后，它返回得到的结果：
 
 ```onion
 val reply = new Retry(3).runUntil(() -> Http::request("GET", url).send()) { r -> r.isOk() }
 ```
 
-Retry only what may safely run twice. An order may have arrived even when its answer did not.
+只重试可以安全执行两次的操作。即使没有收到回答，订单也可能已经送达。
 
-<!-- en: 83ca616e75 todo -->
+<!-- en: 83ca616e75 -->
 ## Cache
 
-Keeps results that are slow to get (`onion.Cache`), up to a number of entries and for a limited time.
+保存获取较慢的结果（`onion.Cache`），有条目数量上限和保存时限。
 
 ```onion
 val users = new Cache[Long, String](1000, 60000L)    // 1000 entries, each for a minute
 val name = users.get(42L) { loadName(42L) }          // loads it only when it is not there
 ```
 
-- Threads may share a cache. When several ask for a missing key at once, one loads and the others wait for its result.
-- When it is full, the entry not used for the longest time goes.
-- `new Cache[K, V](1000)`, without a time, keeps an entry until it is pushed out.
-- A load that throws is not kept, so the next `get` tries again.
+- 多个线程可以共用一个缓存。多个线程同时请求一个不存在的键时，由一个线程加载，其他线程等待它的结果。
+- 缓存已满时，淘汰最久没有使用的条目。
+- 不指定时间的 `new Cache[K, V](1000)` 会一直保存条目，直到它被挤出。
+- 加载时抛出异常的话不会保存结果，因此下一次 `get` 会重新尝试。
 
-| Method | What it does |
+| 方法 | 作用 |
 |---|---|
-| `cache.get(key) { ... }` | The value, loaded when it is missing or too old |
-| `cache.find(key)` | The value, or `null` when it is missing |
-| `cache.put(key, value)` | Keeps a value |
-| `cache.remove(key)`, `cache.clear()` | Forgets one key, or all |
-| `cache.size` | How many entries it holds |
+| `cache.get(key) { ... }` | 该值；不存在或已过期时会先加载 |
+| `cache.find(key)` | 该值；不存在时为 `null` |
+| `cache.put(key, value)` | 保存一个值 |
+| `cache.remove(key)`, `cache.clear()` | 忘记一个键，或全部 |
+| `cache.size` | 其中有多少条目 |
 
 <!-- en: 76ba666012 todo -->
 ## Db
@@ -3693,12 +3732,16 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6416c9981f -->
+<!-- en: d8d1db003a -->
 ### 由列表构造
 
 ```onion
 xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are mutable
 xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
+xs.addFirst(item)                       // these four change xs itself
+xs.addLast(item)
+xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
+xs.removeLast()
 ```
 
 键按首次出现的顺序排列。两者也都能用于数组。

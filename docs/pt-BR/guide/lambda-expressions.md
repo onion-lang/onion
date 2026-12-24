@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 Os argumentos continuam sendo executados na ordem em que estão escritos.
 
-<!-- en: 6e2551e387 -->
+<!-- en: 5391d45611 -->
 ## Chamando lambdas
 
 Valores de função são chamados diretamente com a sintaxe de chamada:
@@ -112,10 +112,18 @@ val double = (x: Int) -> x * 2
 println(double(21))   // 42
 ```
 
-Por baixo, um valor de função é um objeto que implementa `onion.Function0` .. `onion.Function10`, cujo único método é `call`; `double(21)` é compilado como `double.call(21)`. Você só escreve `.call` em dois casos:
+Por baixo, um valor de função é um objeto que implementa `onion.Function0` .. `onion.Function10`, cujo único método é `call`; `double(21)` é compilado como `double.call(21)`. O código Java o invoca por esse nome.
 
-- ao entregar um valor de função a código Java que espera invocá-lo por esse nome
-- ao chamar uma função retornada por outra chamada: `adder(1)(2)` é um erro de sintaxe, então escreva `adder(1).call(2)`, ou guarde-a antes (`val add1 = adder(1)` e depois `add1(2)`)
+Qualquer valor que seja uma função é chamado do mesmo jeito, com o `(` na mesma linha:
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 <!-- en: dce76680e1 -->
 ## Tipos de função

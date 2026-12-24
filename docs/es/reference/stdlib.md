@@ -3,13 +3,13 @@
 
 La biblioteca estándar de Onion reúne módulos e interfaces integrados para las tareas habituales.
 
-<!-- en: f43d8bf1f8 -->
+<!-- en: 6d70a9d8c0 -->
 ## Los módulos de un vistazo
 
 | Área | Módulos |
 |------|---------|
 | **E/S y sistema** | `IO` (consola), `Files` (archivos y rutas), `FileResource` (el literal `file"…"`), `Resources` (los literales `file"…"`/`http"…"`/`re"…"` como funciones normales), `System`, `Proc` (subprocesos), `Args` (línea de comandos), `Cli` (soporte en ejecución de la CLI automática) |
-| **Red** | `Http` (cliente HTTP), `HttpResource` (el literal `http"…"`), `Net` (sockets TCP), `Server` (servidor HTTP), `WebApi` (API JSON con tipos para una aplicación de una sola página), `Sessions` (quién ha iniciado sesión), `RateLimit` (con qué frecuencia se puede intentar algo) |
+| **Red** | `Http` (cliente HTTP), `Url` (direcciones, parte por parte), `HttpResource` (el literal `http"…"`), `Net` (sockets TCP), `Server` (servidor HTTP), `WebApi` (API JSON con tipos para una aplicación de una sola página), `Sessions` (quién ha iniciado sesión), `RateLimit` (con qué frecuencia se puede intentar algo) |
 | **Almacenes de datos** | `Db` (SQL sobre JDBC) |
 | **Archivos comprimidos** | `Archive` (zip, gzip) |
 | **Concurrencia** | `Future`, `Concurrent` (pools, trabajo repetido, contadores, bloqueos, canales) |
@@ -988,7 +988,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Un predicado que devuelve `null` cuenta como `false` en `filter`, `exists` y `forAll`.
 - También sirve una lambda final: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: a54bf51daa -->
+<!-- en: 10fbc0d545 -->
 ### Agrupar, ordenar y lo demás
 
 Hacen lo mismo que el método de `List` del mismo nombre. El receptor no cambia.
@@ -1031,6 +1031,8 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.indexOfFirst(x -> x > 3)                          // 3
 r.reverse()                                         // [5, 4, 3, 2, 1]
+r.reversed()                                        // the same; works on Java 17 too
+r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
@@ -1549,13 +1551,14 @@ El entorno decide qué se muestra, así que el programa no cambia:
 - Un salto de línea en un mensaje o un campo se escribe `\n`, así que un texto externo no puede falsificar una línea.
 - En JSON, las claves propias de la línea son `time`, `level`, `message` y `error`. Un campo con uno de esos nombres se escribe `field.<name>`.
 
-<!-- en: fab0c436ff -->
+<!-- en: 603c8474b5 -->
 ## Módulo Strings
 
 Utilidades para cadenas (`onion.Strings`, importado automáticamente):
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: the parts between the matches
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: trailing empty fields are kept
 Strings::join(parts, "-")             // arrays or Lists
@@ -1581,6 +1584,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
@@ -1999,10 +2006,10 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` escapes a text for XML that a program puts together itself.
 - Comments and processing instructions are left out.
 
-<!-- en: 8858437631 todo -->
-## Config Module
+<!-- en: 3820af7481 -->
+## Módulo Config
 
-Configuration loading and dot-notation access over parsed JSON (`onion.Config`). Builds on `Json::parse`, so the same object/array/scalar shape applies; nothing here is YAML- or `.env`-aware — it's JSON plus dotted-path lookups and environment-variable overrides.
+Lee ajustes en JSON mediante rutas con puntos, y las variables de entorno pueden sustituirlos (`onion.Config`). Para YAML o TOML, usa [`Yaml`](#yaml-module) o [`Toml`](#toml-module):
 
 ```onion
 val config = Config::loadJson("config.json")          // reads + parses a JSON file
@@ -2016,29 +2023,29 @@ Config::getDouble(config, "database.timeout", 30.0)
 Config::getBoolean(config, "database.ssl", false)
 ```
 
-Paths are dot-separated and walk both objects and arrays — a numeric segment indexes into an array:
+Una ruta atraviesa objetos y listas. Un número en ella es un índice de una lista:
 
 ```onion
 val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}")
 Config::getString(config, "users.0.name", "unknown")   // "Alice"
 ```
 
-The config can be any `Map` and `List`, not only parsed JSON. A map built with a map literal or a Java `HashMap` works the same way.
+La configuración puede ser cualquier `Map` y `List`, no solo JSON leído. Un mapa creado con un literal o un `HashMap` de Java funciona igual.
 
-A missing key, an out-of-range array index, or a value that can't convert to the requested type all fall back to the supplied default instead of throwing; the numeric getters accept the stored value as either a JSON number or a numeric string. `hasPath` checks presence without needing a default:
+Una clave que falta, un índice fuera de rango y un valor de otro tipo dan el valor por defecto. Los métodos numéricos leen también un número escrito como texto. `hasPath` dice si existe una ruta:
 
 ```onion
 Config::hasPath(config, "database.host")   // true / false
 ```
 
-Environment variables round out configuration — `getEnv` reads one directly, and `getWithEnvOverride` reads a config path but lets an environment variable take precedence when set, which is useful for overriding a checked-in config value at deploy time:
+`getEnv` lee una variable de entorno. `getWithEnvOverride` lee una ruta, pero la variable gana cuando está definida:
 
 ```onion
 Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
-`Config::env` reads several variables into a record, by its JSON shape:
+`Config::env` lee varias variables en un registro, según su shape JSON:
 
 ```onion
 record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
@@ -2046,9 +2053,9 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
-- An `IllegalStateException` names every variable that is missing or does not fit.
-- `Config::env(shape, variables)` reads a map instead, for a test.
+- Los campos del registro son escalares. Solo se puede omitir uno de tipo `T?` o con valor por defecto, y una variable vacía cuenta como no definida.
+- Una `IllegalStateException` nombra todas las variables que faltan o no encajan.
+- `Config::env(shape, variables)` lee en cambio un mapa, para las pruebas.
 
 <!-- en: 3779ad846f -->
 ## Módulo Csv
@@ -2147,6 +2154,36 @@ También son métodos de extensión integrados de `String`:
 s.urlDecode()
 ```
 
+<!-- en: 532ef96087 -->
+## Módulo Url
+
+Una dirección web separada en partes, y compuesta sin pegar textos (`onion.Url`).
+
+```onion
+val api = Url::of("https://api.example.com/v1")
+val page = api.child("users").child("Ann Lee").withQuery("page", 2)
+println(page)                    // https://api.example.com/v1/users/Ann%20Lee?page=2
+
+page.host()                      // "api.example.com"
+page.port()                      // 443, the scheme's own when none is written
+page.segments()                  // ["v1", "users", "Ann Lee"]
+page.query("page")               // "2", or null when it is absent
+page.resolve("../groups")        // https://api.example.com/v1/groups
+```
+
+| Llamada | Resultado |
+|---|---|
+| `Url::parse(text)` | La dirección, o `null` si el texto no es una con esquema y host |
+| `Url::of(text)` | Lo mismo, pero lanza `IllegalArgumentException` |
+| `u.scheme()`, `u.path()`, `u.fragment()` | Las demás partes. `path` se queda con sus escapes |
+| `u.query()`, `u.queryAll(name)` | La consulta como `Map`; todos los valores de un nombre repetido |
+| `u.child(name)` | Un nivel más abajo, sin la consulta. Una `/` en el nombre se escapa; `..` se rechaza |
+| `u.withPath(path)`, `u.withFragment(text)` | Otra ruta u otro fragmento |
+| `u.withQuery(name, value)`, `u.addQuery(name, value)`, `u.withoutQuery(name)` | Sustituye, añade o quita un valor de la consulta |
+| `u.resolve(link)` | Adónde lleva un enlace de esa página |
+
+Una `Url` nunca cambia: cada uno de estos métodos da otra. Pásala a `Http` como texto: `Http::get(u.toString())`.
+
 <!-- en: b5a6d5288a -->
 ## Módulo Crypt
 
@@ -2188,7 +2225,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 032e277f3c -->
+<!-- en: 486932eeff -->
 ## Módulo Format
 
 Formato legible e independiente de la configuración regional (`onion.Format`): separadores de miles, decimales, tamaños y duraciones. Para separar los miles de un número entero, usa `Format::integer`; `Format::number` separa los de un `Double` y lo redondea a un número fijo de decimales.
@@ -2200,6 +2237,8 @@ Format::fixed(3.14159, 2)         // "3.14"
 Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
+Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
+Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s", "250ms", "PT1H30M"; null for "90"
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
@@ -2254,10 +2293,10 @@ Cada función es también un método de extensión integrado de su receptor (`St
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f todo -->
-## Proc Module
+<!-- en: f1900b0b6f -->
+## Módulo Proc
 
-Process execution for scripting (`onion.Proc`):
+Ejecución de procesos desde scripts (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
@@ -2269,9 +2308,9 @@ Proc::runIn("/tmp", "ls")               // like run, but in the given working di
 Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working directory
 ```
 
-Each command runs directly, with no shell: a single string containing pipes, redirection or `&&` is passed to the OS literally, not interpreted. For shell syntax, run a shell explicitly: `Proc::capture("sh", "-c", "ls | wc -l")`.
+Cada orden se ejecuta directamente, sin shell: una cadena con tuberías, redirecciones o `&&` llega al sistema operativo tal cual, sin interpretarse. Para usar la sintaxis del shell, ejecuta uno de forma explícita: `Proc::capture("sh", "-c", "ls | wc -l")`.
 
-`Proc::command` builds a command that needs more than its arguments:
+`Proc::command` construye una orden que necesita algo más que sus argumentos:
 
 ```onion
 val sorted = Proc::command("sort", "-r")
@@ -2282,13 +2321,13 @@ val sorted = Proc::command("sort", "-r")
   .run()                        // or capture() or exec(), as above
 ```
 
-- Each step returns a new command, so one can be kept and run again.
-- A command that passes its time limit is stopped, together with the processes it started. `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
+- Cada paso devuelve una orden nueva, así que se puede guardar una y ejecutarla otra vez.
+- Una orden que supera su límite de tiempo se detiene, junto con los procesos que inició. Entonces `run()` y `exec()` lanzan una excepción, y `capture()` devuelve un resultado cuyo `timedOut()` es true.
 
-<!-- en: a8fa4fa521 todo -->
-## Args Module
+<!-- en: a8fa4fa521 -->
+## Módulo Args
 
-Command-line argument parsing (`onion.Args`):
+Lectura de argumentos de la línea de comandos (`onion.Args`):
 
 ```onion
 val parsed = Args::parse(args)
@@ -2299,12 +2338,12 @@ parsed.intOption("level", 3)              // default only when absent; "--level 
 parsed.positional()                     // List of non-option arguments
 ```
 
-Call `flag`/`option` before `positional()`: `--name value` is an option or a flag plus a positional, and it is decided when asked. A `positional()` read earlier lacks that value.
+Llama a `flag`/`option` antes que a `positional()`: `--name value` puede ser una opción, o un indicador más un argumento posicional, y eso se decide al preguntar. Un `positional()` leído antes no tiene ese valor.
 
-<!-- en: f40ef2d932 todo -->
-## Cli Module
+<!-- en: f40ef2d932 -->
+## Módulo Cli
 
-What a top-level `def main(...)` and a `tool` use to read their arguments (`onion.Cli`; see [Tools, capabilities and effects](../guide/tools.md)). To read arguments by hand, use `Args` above. `Cli` is for a script that wants the same rules as the generated code:
+Lo que usan un `def main(...)` de nivel superior y una `tool` para leer sus argumentos (`onion.Cli`; consulta [Tools y capacidades](../guide/tools.md)). Para leer argumentos a mano, usa `Args`, más arriba. `Cli` es para un script que quiere las mismas reglas que el código generado:
 
 ```onion
 import { onion.Cli; }
@@ -2323,9 +2362,9 @@ Cli::requireArgs(rawArgs, 1, "<name> [more...]")  // usage-and-exit if fewer tha
 Cli::kebab("makeSample")                // "make-sample": the flag spelling usage shows
 ```
 
-A flag entry matches both its own name and its kebab-case spelling, so `"makeSample?"` accepts `--make-sample` and `--makeSample`.
+Una entrada de indicador coincide con su propio nombre y con su forma kebab-case, así que `"makeSample?"` acepta `--make-sample` y `--makeSample`.
 
-`Cli::tryParse(args, specString)` returns an `Outcome[String[]]`. It neither prints nor exits.
+`Cli::tryParse(args, specString)` devuelve un `Outcome[String[]]`. No escribe nada ni termina el programa.
 
 <!-- en: 1c2b7da04e -->
 ## Métodos de las colecciones
@@ -2353,7 +2392,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 No hay una clase `Colls::` que llamar. `Colls::map(xs, f)` es E0003: escribe `xs.map(f)`.
 
-<!-- en: 9dff79cf4e -->
+<!-- en: 1667c5b038 -->
 ### Utilidades para listas, conjuntos y mapas
 
 Todas se pueden encadenar:
@@ -2368,6 +2407,8 @@ xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
 xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
+xs.filterIsInstance(Circle::class) // the elements that are a Circle, as a List[Circle]
+xs.reversed()                     // from the last to the first; also (1..3).reversed()
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -2431,21 +2472,21 @@ ps.minBy((p) -> p.born())         // the element with the smallest key: a number
 xs.chunked(2).map { b -> (b as List).size() }   // chains like any other pipeline stage
 ```
 
-<!-- en: 1895f1992e todo -->
+<!-- en: 1895f1992e -->
 ## Http
 
-HTTP client utilities (uses Java 11+ HttpClient).
+Utilidades de cliente HTTP (usa el HttpClient de Java 11+).
 
-<!-- en: badaf40bdc todo -->
-### GET Requests
+<!-- en: badaf40bdc -->
+### Peticiones GET
 
 ```
 Http::get(url): String
 Http::get(url, headers): String    // headers: ["Name1", "Value1", ...]
 ```
 
-<!-- en: 65b7cc1e2b todo -->
-### POST Requests
+<!-- en: 65b7cc1e2b -->
+### Peticiones POST
 
 ```
 Http::post(url, body): String
@@ -2453,8 +2494,8 @@ Http::postJson(url, jsonBody): String    // Sets Content-Type: application/json
 Http::post(url, body, headers): String   // headers: as for get
 ```
 
-<!-- en: 3cc72fd353 todo -->
-### Response Object
+<!-- en: 3cc72fd353 -->
+### El objeto Response
 
 ```
 Http::getResponse(url): Response                  // status/body/headers, instead of just the body
@@ -2463,15 +2504,15 @@ Http::postResponse(url, body): Response
 Http::postResponse(url, body, headers): Response
 ```
 
-`Response` has `status(): Int`, `body(): String` and `headers(): List` accessors (`r.status` with no parentheses calls the same method), plus `isOk(): Boolean` (2xx) and `isError(): Boolean` (4xx/5xx) helpers, and `header(name): String?` (the first value of that header, any case) — use these when the status code or headers matter, not just the body.
+`Response` tiene los accesores `status(): Int`, `body(): String` y `headers(): List` (`r.status` sin paréntesis llama al mismo método), además de `isOk(): Boolean` (2xx), `isError(): Boolean` (4xx/5xx) y `header(name): String?` (el primer valor de esa cabecera, sin distinguir mayúsculas). Úsalos cuando te importen el código de estado o las cabeceras, no solo el cuerpo.
 
-<!-- en: 77893e94cb todo -->
-### Request Builder
+<!-- en: 77893e94cb -->
+### Construir una petición
 
-For any method, custom headers, a body and a timeout, build the request and `send()` it. `send()` returns a `Result[Http.Response, Http.HttpFailure]` (see the Result Module above), which keeps two outcomes apart:
+Para cualquier método, cabeceras propias, un cuerpo y un tiempo límite, construye la petición y envíala con `send()`. `send()` devuelve un `Result[Http.Response, Http.HttpFailure]` (consulta el módulo Result, más arriba), que separa dos desenlaces:
 
-- **`Ok(response)`**: the server answered, *whatever the status*. A 404 or a 500 is an `Ok` too; check `status`, `isOk()` or `isError()` on the `Response`.
-- **`Err(failure)`**: no response arrived. The `Http.HttpFailure` says why.
+- **`Ok(response)`**: el servidor respondió, *sea cual sea el código de estado*. Un 404 o un 500 también es un `Ok`; comprueba `status`, `isOk()` o `isError()` en el `Response`.
+- **`Err(failure)`**: no llegó ninguna respuesta. El `Http.HttpFailure` dice por qué.
 
 ```
 val r = Http::request("POST", "https://api.example.com/v1/messages")
@@ -2498,7 +2539,7 @@ if r.isOk() {
 }
 ```
 
-The two outcomes can also be matched by case. The bindings are typed from the `Result`'s type arguments, so `ok.value()` is an `Http.Response` and `no.error()` an `Http.HttpFailure`, and the `match` needs no `case _`:
+Los dos desenlaces también se pueden comparar por casos. Los tipos salen de los argumentos de tipo del `Result`, así que `ok.value()` es un `Http.Response` y `no.error()` un `Http.HttpFailure`, y el `match` no necesita `case _`:
 
 ```
 Http::request("GET", url).send() match {
@@ -2507,7 +2548,7 @@ Http::request("GET", url).send() match {
 }
 ```
 
-The usual `Result` combinators apply. `fold` collapses both outcomes, `map` reaches into the response, and `do[Result]` chains requests and stops at the first one that got no response:
+Sirven los combinadores habituales de `Result`. `fold` reduce los dos desenlaces a un valor, `map` actúa sobre la respuesta, y `do[Result]` encadena peticiones y se detiene en la primera que no obtuvo respuesta:
 
 ```
 val line = r.fold((f) -> "no response: #{f.kind()}", (res) -> "HTTP #{res.status}")
@@ -2519,7 +2560,7 @@ val both = do[Result] {
 }
 ```
 
-For a script where "no response" should simply stop the program, use `sendOrThrow()`. It returns the `Response` and rethrows the original exception: `java.net.http.HttpTimeoutException`, or another `java.io.IOException`. `send().getOrThrow()` would instead wrap the failure's text in a `RuntimeException`.
+Para un script que simplemente deba detenerse si no hay respuesta, usa `sendOrThrow()`. Devuelve el `Response` y vuelve a lanzar la excepción original: `java.net.http.HttpTimeoutException` u otra `java.io.IOException`. En cambio, `send().getOrThrow()` envolvería el texto del fallo en una `RuntimeException`.
 
 ```
 Http::request(method, url): Http.Request   // method sent as written: "GET", "PUT", "PATCH", ...
@@ -2539,22 +2580,22 @@ Http.HttpFailure                           // a value, never thrown
   .cause(): Throwable                      // the underlying exception
 ```
 
-- `kind` is one of:
-  - `"timeout"`: the per-request timeout elapsed.
-  - `"connect"`: no connection was made. That covers refused, unknown host, unreachable, the 30-second connect timeout, and a failed TLS handshake.
-  - `"io"`: the connection broke while sending or receiving.
-- Connecting is bounded at 30 seconds with or without a per-request timeout.
-- A `Request` is immutable: every step returns a new one, so a base request with authentication headers can be shared and extended.
-- Programming errors are not outcomes, so they still throw `IllegalArgumentException` at the step that names them, not at `send()`. That covers:
-  - a malformed URL or method
-  - a null header name or value
-  - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
-  - a non-positive timeout
-- A URL from outside the program, such as a user's input, is not a programming error. Check it first: `if !Http::isUrl(text) { ... }`. This looks at the text only, so the host may still be one inside your own network.
-- Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the builder steps back to a literal URL and shows its host (`net api.example.com`).
+- `kind` es uno de estos valores:
+  - `"timeout"`: se agotó el tiempo límite de la petición.
+  - `"connect"`: no se estableció la conexión. Incluye rechazo, host desconocido, host inalcanzable, el límite de 30 segundos para conectar y un fallo en la negociación TLS.
+  - `"io"`: la conexión se cortó al enviar o recibir.
+- Conectar tiene un límite de 30 segundos, haya o no un tiempo límite para la petición.
+- Una `Request` es inmutable: cada paso devuelve una nueva, así que se puede compartir y ampliar una petición base con cabeceras de autenticación.
+- Los errores de programación no son desenlaces, así que lanzan `IllegalArgumentException` en el paso que los contiene, no en `send()`. Son estos:
+  - una URL o un método mal formados
+  - un nombre o un valor de cabecera null
+  - una cabecera que gestiona el propio cliente del JDK (`Host`, `Content-Length`, ...)
+  - un tiempo límite que no es positivo
+- Una URL que viene de fuera del programa, como la que escribe un usuario, no es un error de programación. Compruébala antes: `if !Http::isUrl(text) { ... }`. Solo mira el texto, así que el host aún puede estar dentro de tu propia red.
+- Efectos: construir es puro. `send()`/`sendOrThrow()` son `net`, y `download` es `net` y `write`. `--plan` sigue los pasos hasta una URL literal y muestra su host (`net api.example.com`).
 
-<!-- en: 8762da3d53 todo -->
-### Binary Bodies and Downloads
+<!-- en: 8762da3d53 -->
+### Cuerpos binarios y descargas
 
 ```
 Http::getBytes(url): byte[]
@@ -2562,21 +2603,21 @@ Http::download(url, path): Long          // streams to disk; returns the size in
 response.bytes(): byte[]                 // on any Http.Response
 ```
 
-- `getBytes` and `download` throw `IOException` on a status other than 2xx. An error page is never saved as the file.
-- `download` never holds the whole body in memory. The file appears only once all of it has arrived, so a lost connection leaves the old file as it was.
-- For a download that needs a header, use the builder: `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
-- `response.body()` decodes with the charset the server names, and UTF-8 when it names none.
+- `getBytes` y `download` lanzan `IOException` con un código distinto de 2xx. Una página de error nunca se guarda como si fuera el archivo.
+- `download` nunca tiene el cuerpo entero en memoria. El archivo aparece solo cuando ha llegado completo, así que si se pierde la conexión el archivo antiguo queda como estaba.
+- Para una descarga que necesita una cabecera, construye la petición: `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
+- `response.body()` decodifica con el juego de caracteres que indica el servidor, y con UTF-8 si no indica ninguno.
 
-<!-- en: 304bc77c80 todo -->
-### Other Methods
+<!-- en: 304bc77c80 -->
+### Otros métodos
 
 ```
 Http::put(url, body): String
 Http::delete(url): String
 ```
 
-<!-- en: c27a663dfd todo -->
-### URL Utilities
+<!-- en: c27a663dfd -->
+### Utilidades para URL
 
 ```
 Http::isUrl(str): Boolean                // an absolute http or https URL
@@ -2599,10 +2640,10 @@ val postResponse: String = Http::postJson(
 );
 ```
 
-<!-- en: 3cc1c0c1a1 todo -->
+<!-- en: 3cc1c0c1a1 -->
 ## HttpResource
 
-The object behind the `http"…"` literal (dynamic form: `http(url)`), returned by `onion.Resources::http`. It bundles a URL with the request methods for that one endpoint, so a fetch-and-parse pipeline is one expression:
+El objeto que hay detrás del literal `http"…"` (forma dinámica: `http(url)`), devuelto por `onion.Resources::http`. Reúne una URL con los métodos de petición para ese punto de acceso, así que obtener y leer los datos es una sola expresión:
 
 ```onion
 val h = http"https://api.example.com/users"
@@ -2620,19 +2661,19 @@ h.put("body text")                     // PUT, response body as String
 h.delete()                             // DELETE, response body as String
 ```
 
-`read(shape)` GETs the endpoint and parses the body through the `Shape[T]` you pass — the parse step comes from the shape, and a failure (transport or parse) carries this URL into the resulting `Defect` (so it says *which endpoint*):
+`read(shape)` hace un GET y lee el cuerpo con el `Shape[T]` que pasas. Un fallo, de transporte o de lectura, lleva esta URL en el `Defect` resultante (así dice *qué punto de acceso* fue):
 
 ```onion
 val o: Outcome[Config] = http"https://api.example.com/config".read(shape)   // Outcome[T], not an exception
 ```
 
-`eachLine(shape)` GETs the endpoint and reads one value per line of the response body, keeping both the lines that parsed and the `Defect`s for the ones that didn't — each positioned on its own line of the response. A transport failure is a single defect, not an exception:
+`eachLine(shape)` hace un GET y lee un valor por línea del cuerpo. Conserva tanto las líneas que se leyeron bien como los `Defect` de las que no, cada uno con su línea de la respuesta. Un fallo de transporte es un solo defecto, no una excepción:
 
 ```onion
 val results: List[Outcome[Row]] = http"https://api.example.com/feed".eachLine(shape)
 ```
 
-`request(method)` escalates to `Http::request`'s full builder, seeded with this resource's own URL, for anything the fixed verb methods above don't cover — a header, a timeout, a body on any method, or the response status:
+`request(method)` da el constructor completo de `Http::request`, ya con la URL de este recurso, para lo que no cubren los métodos anteriores: una cabecera, un tiempo límite, un cuerpo con cualquier método o el código de estado:
 
 ```onion
 val res = http"https://api.example.com/x".request("GET")
@@ -2745,12 +2786,12 @@ val age: Int = DateTime::diffDays(now, birthday) / 365;
 
 ---
 
-<!-- en: 37ba999a73 todo -->
+<!-- en: 37ba999a73 -->
 ## Net
 
-TCP sockets. `Http` makes requests; this speaks any protocol, and accepts connections.
+Sockets TCP. `Http` hace peticiones; este módulo habla cualquier protocolo y acepta conexiones.
 
-<!-- en: 76959cd1ea todo -->
+<!-- en: 76959cd1ea -->
 ### Net::connect
 
 ```onion
@@ -2762,11 +2803,11 @@ IO::println(conn.readAll())
 conn.close()
 ```
 
-`Net::connect(host, port, timeoutMillis)` gives up rather than waiting for the OS default, which on a dropped packet can be a minute or more.
+`Net::connect(host, port, timeoutMillis)` se rinde al cabo de ese tiempo, en vez de esperar el límite del sistema operativo, que con un paquete perdido puede superar el minuto.
 
-A connection reads with `readLine()` (null at end of stream), `readAll()` (UTF-8, until the peer closes) and `readBytes()`; it writes with `write(text)`, `writeLine(text)` (appends CRLF, which is what line-oriented protocols expect) and `writeBytes(bytes)`. Every write flushes, so nothing sits in a buffer unsent. `timeout(millis)` bounds a blocking read, `closeWrite()` half-closes to signal EOF while still reading, `close()` is idempotent, and `conn.isClosed()` reports whether it already has been.
+Una conexión lee con `readLine()` (null al final del flujo), `readAll()` (UTF-8, hasta que el otro lado cierra) y `readBytes()`; escribe con `write(text)`, `writeLine(text)` (añade CRLF, que es lo que esperan los protocolos por líneas) y `writeBytes(bytes)`. Cada escritura se envía al momento, así que nada se queda en un búfer. `timeout(millis)` limita la espera de una lectura, `closeWrite()` cierra solo la escritura para indicar el final mientras se sigue leyendo, `close()` se puede llamar varias veces y `conn.isClosed()` dice si ya está cerrada.
 
-<!-- en: 9b6c3e30e0 todo -->
+<!-- en: 9b6c3e30e0 -->
 ### Net::listen
 
 ```onion
@@ -2779,11 +2820,11 @@ peer.close()
 listener.close()
 ```
 
-Port 0 asks the OS for a free port, and `port()` reports the one it chose — that is what makes a server testable without picking a number and hoping. Binding `"localhost"` keeps it off the network; passing `null` as the host binds every local address. Closing the listener is how to unblock a thread parked in `accept()`, and `listener.isClosed()` reports whether that has happened.
+El puerto 0 pide al sistema operativo un puerto libre, y `port()` dice cuál eligió; así se puede probar un servidor sin adivinar un número. Con `"localhost"` queda fuera de la red; con `null` como host escucha en todas las direcciones locales. Para liberar un hilo que espera en `accept()`, cierra el listener; `listener.isClosed()` dice si ya se cerró.
 
-`Net::listen(port)` is the shorthand for that last case: it binds every local address with a default backlog of 50, equivalent to `Net::listen(null, port, 50)`.
+`Net::listen(port)` es la forma corta de ese último caso: escucha en todas las direcciones locales con una cola de 50 conexiones, igual que `Net::listen(null, port, 50)`.
 
-Failures carry the address that failed, so a `catch` in Onion names the host rather than just saying "connection refused".
+Los fallos llevan la dirección que falló, así que un `catch` en Onion nombra el host en vez de decir solo "connection refused".
 
 ---
 
@@ -3186,10 +3227,10 @@ Sessions are kept in memory unless a store is given:
 
 ---
 
-<!-- en: 5757284868 todo -->
+<!-- en: b4431a7a99 -->
 ## Archive
 
-Zip and gzip. Tar is not here: it needs a dependency, and these two are what the JDK can do on its own.
+Zip y gzip (`onion.Archive`). No hay tar.
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3202,22 +3243,20 @@ Archive::gunzipFile("big.log.gz", "big.log") // and the reverse
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-**Extraction refuses to write outside the target directory.** An entry named `../../.ssh/authorized_keys` is the standard "zip slip" attack, and an extractor that resolves entry names naively writes exactly where it is told; this throws instead, naming the entry.
-
-**`unzip` always returns absolute paths**, even when `targetDir` was given as a relative path: it is resolved against the current directory and normalized before any entry is written.
-
-Entries are written with a fixed timestamp, so zipping the same inputs twice produces the same bytes — an artefact that differs run to run cannot be checksummed or cached.
+- **`unzip` no escribe nada fuera del directorio de destino.** Una entrada llamada `../../.ssh/authorized_keys` (el ataque "zip slip") lanza una excepción cuyo mensaje nombra la entrada.
+- `unzip` devuelve rutas absolutas, también con un `targetDir` relativo.
+- La hora de las entradas es fija, así que los mismos archivos dan siempre los mismos bytes. Se puede calcular la suma de verificación del archivo y guardarlo en caché.
 
 ---
 
-<!-- en: aeeaa450f8 todo -->
+<!-- en: c0aaf2d667 -->
 ## Concurrent
 
-Threads, and the pieces needed to use them safely. `Future` could already run one thing off the current thread, but there was no way to bound how many run at once, to share a counter between them, to hold a lock, or to hand work from one to another.
+Hilos, y lo que necesitan para compartir trabajo con seguridad (`onion.Concurrent`).
 
-`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
+Un pool tiene un número fijo de hilos normales: úsalo para limitar cuánto se ejecuta a la vez. Para muchas tareas que sobre todo esperan, usa [`Future::async`](#future-module).
 
-<!-- en: 54cea682c6 todo -->
+<!-- en: defc5db665 -->
 ### Pool
 
 ```onion
@@ -3226,34 +3265,33 @@ val bodies = pool.mapAll(urls, (u) -> Http::get(u))
 pool.close()
 ```
 
-`mapAll` returns results **in the input's order**, not in the order they finished — output that depends on timing is output you cannot test. A failing element is reported once every task has settled, so one bad input cannot leave workers running behind a caller that has already given up. `submit(f)` returns a `Future` for a single piece of work.
+- `mapAll` da los resultados **en el orden de la entrada**, termine quien termine primero. Cuando un elemento falla, espera a los demás y después lanza la excepción.
+- Cierra el pool cuando acabes. Uno olvidado no mantiene vivo el programa.
 
-Pool threads are daemons, so a pool someone forgot to close cannot keep the JVM alive after `main` returns. `close()` is still the right thing to call; `awaitClose(millis)` waits for work in flight.
+API completa:
 
-Full API:
+- `Concurrent::cpus()`: procesadores disponibles en esta máquina (el tamaño que toma `Concurrent::pool()` sin argumento)
+- `pool.size()`: cuántos hilos tiene este pool
+- `pool.submit(f)`: ejecuta `f` en un hilo del pool y devuelve un `Future`
+- `pool.mapAll(items, f)`: ver más arriba
+- `pool.close()`: deja de aceptar trabajo e interrumpe el que está en marcha
+- `pool.awaitClose(timeoutMillis)`: deja de aceptar trabajo y espera al que está en marcha; devuelve si todo terminó dentro del tiempo límite
 
-- `Concurrent::cpus()` - processors available on this machine (what `Concurrent::pool()`, with no argument, sizes itself to)
-- `pool.size()` - how many threads this pool has
-- `pool.submit(f)` - runs `f` on a worker, returns a `Future`
-- `pool.mapAll(items, f)` - see above
-- `pool.close()` - stops accepting work and interrupts what is running; idempotent
-- `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running; returns whether everything finished within the timeout
-
-<!-- en: 93c890d766 todo -->
-### Repeated work
+<!-- en: 93c890d766 -->
+### Trabajo repetido
 
 ```onion
 val cleanup = Concurrent::every(60000L) { store.purge() }   // now, then a minute after each run ends
 cleanup.close()                                             // waits for the run in progress
 ```
 
-- The runs take place on one thread, so two never overlap.
-- A run that throws is logged as an error, and the next one still takes place.
-- `close()` never interrupts a run. `awaitClose(timeoutMillis)` waits no longer than the timeout, and returns whether the work has ended.
-- The body may call `close()` itself: that run is then the last.
-- `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
+- Todas las ejecuciones ocurren en un solo hilo, así que nunca se solapan dos.
+- Una ejecución que lanza una excepción se registra como error, y la siguiente tiene lugar igualmente.
+- `close()` nunca interrumpe una ejecución. `awaitClose(timeoutMillis)` no espera más que ese tiempo, y devuelve si el trabajo ha terminado.
+- El propio bloque puede llamar a `close()`: esa ejecución es entonces la última.
+- `isClosed()` dice si se cerró. El hilo es un demonio y no mantiene vivo el programa.
 
-<!-- en: e842fde3a2 todo -->
+<!-- en: c7f51a8fe6 -->
 ### Counter, Lock, Channel
 
 ```onion
@@ -3268,77 +3306,78 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
-Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks the lock and every other thread waits forever. A channel is bounded because an unbounded one hides a producer outrunning its consumer until memory runs out, and it refuses `null`, which would be indistinguishable from an empty receive.
+- Prefiere `withLock` a `acquire` y `release`. Si el código entre los dos lanza una excepción, el bloqueo queda tomado y los demás hilos esperan para siempre.
+- Un canal siempre tiene un límite, así que un emisor rápido no puede llenar la memoria. Rechaza `null`, que significa "no llegó nada".
 
-Full API:
+API completa:
 
 - `Concurrent::counter()` / `Concurrent::counter(initial)`
 - `counter.get()` / `counter.increment()` / `counter.decrement()` / `counter.add(delta)` / `counter.set(next)`
-- `counter.compareAndSet(expected, next)` - sets the value only if it still equals `expected`
+- `counter.compareAndSet(expected, next)`: pone el valor solo si sigue siendo igual a `expected`
 - `Concurrent::lock()`
-- `lock.withLock(body)` - see above
-- `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
-- `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
-- `lock.isHeld()` - whether the lock is currently held
-- `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type (`val c: Concurrent.Channel[String] = ...`) or `Concurrent::channel[String](capacity)`. Left unnamed, the channel takes any value and `receive()` gives an `Object`
-- `chan.send(item)` / `chan.trySend(item)` - blocks while full vs. returns false instead
-- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives (null once the channel is closed and drained) vs. returns null after the timeout
+- `lock.withLock(body)`: ver más arriba
+- `lock.acquire()` / `lock.release()`: toma y devuelve el bloqueo a mano
+- `lock.tryAcquire()`: toma el bloqueo solo si está libre; devuelve si lo tomó
+- `lock.isHeld()`: si el bloqueo está tomado en este momento
+- `Concurrent::channel(capacity)`: un `Channel[T]`; indica `T` con el tipo declarado (`val c: Concurrent.Channel[String] = ...`) o con `Concurrent::channel[String](capacity)`. Sin indicarlo, el canal acepta cualquier valor y `receive()` da un `Object`
+- `chan.send(item)` / `chan.trySend(item)`: si está lleno, el primero espera y el segundo devuelve false
+- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)`: el primero espera a que llegue algo (null cuando el canal está cerrado y vacío); el segundo devuelve null al agotarse el tiempo
 - `chan.size()` / `chan.isEmpty()`
-- `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can still be received, then `receive()` returns null
-- `chan.drain()` - everything queued right now, leaving the channel empty
+- `chan.close()` / `chan.isClosed()`: rechaza más envíos, también uno que espera sitio; lo que ya está en la cola se puede recibir, y después `receive()` devuelve null
+- `chan.drain()`: todo lo que hay ahora en la cola; deja el canal vacío
 
 ---
 
-<!-- en: 6094fc3998 todo -->
+<!-- en: 6094fc3998 -->
 ## Retry
 
-Tries again what fails now and then, such as a call over the network (`onion.Retry`).
+Vuelve a intentar lo que falla de vez en cuando, como una llamada por la red (`onion.Retry`).
 
 ```onion
 val page = new Retry(3).run { download(url) }        // three tries at most
 ```
 
-- When the last try fails, its exception is thrown.
-- It waits 200 ms before the second try, then twice as long each time, but never more than 30 seconds.
-- Each wait is up to half shorter at random, so many programs do not come back at the same moment.
-- `new Retry(5, 100L)` starts with 100 ms. `new Retry(5, 100L, 2000L)` waits two seconds at most.
+- Cuando falla el último intento, se lanza su excepción.
+- Espera 200 ms antes del segundo intento, y después el doble cada vez, pero nunca más de 30 segundos.
+- Cada espera se acorta al azar hasta la mitad, así que muchos programas no vuelven en el mismo momento.
+- `new Retry(5, 100L)` empieza con 100 ms. `new Retry(5, 100L, 2000L)` espera dos segundos como máximo.
 
-`onlyIf` says which exceptions are worth another try. Another one is thrown at once:
+`onlyIf` dice qué excepciones merecen otro intento. Cualquier otra se lanza de inmediato:
 
 ```onion
 val text = new Retry(3).onlyIf((e) -> e is java.io.IOException).run { download(url) }
 ```
 
-`runUntil` is for a call that returns its failure. After the last try it gives what came back:
+`runUntil` es para una llamada que devuelve su fallo. Tras el último intento da lo que haya vuelto:
 
 ```onion
 val reply = new Retry(3).runUntil(() -> Http::request("GET", url).send()) { r -> r.isOk() }
 ```
 
-Retry only what may safely run twice. An order may have arrived even when its answer did not.
+Repite solo lo que se puede ejecutar dos veces sin peligro. Un pedido puede haber llegado aunque su respuesta no lo hiciera.
 
-<!-- en: 83ca616e75 todo -->
+<!-- en: 83ca616e75 -->
 ## Cache
 
-Keeps results that are slow to get (`onion.Cache`), up to a number of entries and for a limited time.
+Guarda resultados que cuesta obtener (`onion.Cache`), hasta un número de entradas y durante un tiempo limitado.
 
 ```onion
 val users = new Cache[Long, String](1000, 60000L)    // 1000 entries, each for a minute
 val name = users.get(42L) { loadName(42L) }          // loads it only when it is not there
 ```
 
-- Threads may share a cache. When several ask for a missing key at once, one loads and the others wait for its result.
-- When it is full, the entry not used for the longest time goes.
-- `new Cache[K, V](1000)`, without a time, keeps an entry until it is pushed out.
-- A load that throws is not kept, so the next `get` tries again.
+- Varios hilos pueden compartir una caché. Cuando varios piden a la vez una clave que falta, uno la carga y los demás esperan su resultado.
+- Cuando está llena, sale la entrada que lleva más tiempo sin usarse.
+- `new Cache[K, V](1000)`, sin tiempo, conserva una entrada hasta que otra la desplaza.
+- Una carga que lanza una excepción no se guarda, así que el siguiente `get` lo intenta de nuevo.
 
-| Method | What it does |
+| Método | Qué hace |
 |---|---|
-| `cache.get(key) { ... }` | The value, loaded when it is missing or too old |
-| `cache.find(key)` | The value, or `null` when it is missing |
-| `cache.put(key, value)` | Keeps a value |
-| `cache.remove(key)`, `cache.clear()` | Forgets one key, or all |
-| `cache.size` | How many entries it holds |
+| `cache.get(key) { ... }` | El valor, que se carga si falta o es demasiado antiguo |
+| `cache.find(key)` | El valor, o `null` si falta |
+| `cache.put(key, value)` | Guarda un valor |
+| `cache.remove(key)`, `cache.clear()` | Olvida una clave, o todas |
+| `cache.size` | Cuántas entradas contiene |
 
 <!-- en: 76ba666012 todo -->
 ## Db
@@ -3693,12 +3732,16 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6416c9981f -->
+<!-- en: d8d1db003a -->
 ### Construir a partir de listas
 
 ```onion
 xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are mutable
 xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
+xs.addFirst(item)                       // these four change xs itself
+xs.addLast(item)
+xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
+xs.removeLast()
 ```
 
 Las claves aparecen en el orden en que se ven por primera vez. Los dos métodos sirven también para un array.

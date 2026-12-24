@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 Die Argumente werden weiterhin in der geschriebenen Reihenfolge ausgeführt.
 
-<!-- en: 6e2551e387 -->
+<!-- en: 5391d45611 -->
 ## Lambdas aufrufen
 
 Funktionswerte rufen Sie direkt mit der Syntax für Funktionsaufrufe auf:
@@ -112,10 +112,18 @@ val double = (x: Int) -> x * 2
 println(double(21))   // 42
 ```
 
-Intern ist ein Funktionswert ein Objekt, das `onion.Function0` .. `onion.Function10` implementiert und dessen einzige Methode `call` heißt; `double(21)` wird zu `double.call(21)` kompiliert. Selbst schreiben Sie `.call` in zwei Fällen:
+Intern ist ein Funktionswert ein Objekt, das `onion.Function0` .. `onion.Function10` implementiert und dessen einzige Methode `call` heißt; `double(21)` wird zu `double.call(21)` kompiliert. Java-Code ruft ihn unter diesem Namen auf.
 
-- wenn Sie einen Funktionswert an Java-Code übergeben, der ihn unter diesem Namen aufrufen will
-- wenn Sie eine Funktion aufrufen, die ein anderer Aufruf geliefert hat: `adder(1)(2)` ist ein Syntaxfehler. Schreiben Sie `adder(1).call(2)`, oder binden Sie sie zuerst (`val add1 = adder(1)`, dann `add1(2)`)
+Jeder Wert, der eine Funktion ist, wird genauso aufgerufen, mit dem `(` in derselben Zeile:
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 <!-- en: dce76680e1 -->
 ## Funktionstypen

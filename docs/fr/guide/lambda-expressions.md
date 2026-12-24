@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 Les arguments s'exécutent toujours dans l'ordre où ils sont écrits.
 
-<!-- en: 6e2551e387 -->
+<!-- en: 5391d45611 -->
 ## Appeler des lambdas
 
 Les valeurs de fonction s'appellent directement avec la syntaxe d'appel :
@@ -112,10 +112,18 @@ val double = (x: Int) -> x * 2
 println(double(21))   // 42
 ```
 
-En interne, une valeur de fonction est un objet qui implémente `onion.Function0` .. `onion.Function10`, dont l'unique méthode est `call` ; `double(21)` est compilé en `double.call(21)`. Vous n'écrivez `.call` vous-même que dans deux cas :
+En interne, une valeur de fonction est un objet qui implémente `onion.Function0` .. `onion.Function10`, dont l'unique méthode est `call` ; `double(21)` est compilé en `double.call(21)`. Le code Java l'invoque par ce nom.
 
-- pour confier une valeur de fonction à du code Java qui compte l'invoquer par ce nom
-- pour appeler une fonction renvoyée par un autre appel : `adder(1)(2)` est une erreur de syntaxe ; écrivez donc `adder(1).call(2)`, ou rangez-la d'abord (`val add1 = adder(1)`, puis `add1(2)`)
+Toute valeur qui est une fonction s'appelle de la même façon, avec le `(` sur la même ligne :
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 <!-- en: dce76680e1 -->
 ## Types de fonctions

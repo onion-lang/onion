@@ -3,13 +3,13 @@
 
 Onion의 표준 라이브러리는 자주 쓰는 기능을 담은 내장 모듈과 인터페이스로 이루어져 있습니다.
 
-<!-- en: f43d8bf1f8 -->
+<!-- en: 6d70a9d8c0 -->
 ## 모듈 한눈에 보기
 
 | 분야 | 모듈 |
 |------|---------|
 | **입출력과 시스템** | `IO`(콘솔), `Files`(파일과 경로), `FileResource`(`file"…"` 리터럴), `Resources`(`file"…"`/`http"…"`/`re"…"` 리터럴을 일반 함수로 제공), `System`, `Proc`(하위 프로세스), `Args`(명령줄), `Cli`(자동 CLI 런타임) |
-| **네트워크** | `Http`(HTTP 클라이언트), `HttpResource`(`http"…"` 리터럴), `Net`(TCP 소켓), `Server`(HTTP 서버), `WebApi`(단일 페이지 앱을 위한 타입 있는 JSON API), `Sessions`(누가 로그인했는지), `RateLimit`(얼마나 자주 시도할 수 있는지) |
+| **네트워크** | `Http`(HTTP 클라이언트), `Url`(주소를 부분별로 다루기), `HttpResource`(`http"…"` 리터럴), `Net`(TCP 소켓), `Server`(HTTP 서버), `WebApi`(단일 페이지 앱을 위한 타입 있는 JSON API), `Sessions`(누가 로그인했는지), `RateLimit`(얼마나 자주 시도할 수 있는지) |
 | **데이터 저장소** | `Db`(JDBC를 통한 SQL) |
 | **압축 파일** | `Archive`(zip, gzip) |
 | **동시성** | `Future`, `Concurrent`(풀, 반복 작업, 카운터, 잠금, 채널) |
@@ -988,7 +988,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `filter`, `exists`, `forAll`에서 `null`을 반환하는 조건 함수는 `false`로 칩니다.
 - 후행 람다도 쓸 수 있습니다: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: a54bf51daa -->
+<!-- en: 10fbc0d545 -->
 ### 묶기, 정렬, 그 밖의 메서드
 
 이름이 같은 `List` 메서드와 같은 일을 합니다. 수신 객체는 그대로입니다.
@@ -1031,6 +1031,8 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.indexOfFirst(x -> x > 3)                          // 3
 r.reverse()                                         // [5, 4, 3, 2, 1]
+r.reversed()                                        // the same; works on Java 17 too
+r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
@@ -1549,13 +1551,14 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: fab0c436ff -->
+<!-- en: 603c8474b5 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: the parts between the matches
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: trailing empty fields are kept
 Strings::join(parts, "-")             // arrays or Lists
@@ -1581,6 +1584,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
@@ -1999,10 +2006,10 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` escapes a text for XML that a program puts together itself.
 - Comments and processing instructions are left out.
 
-<!-- en: 8858437631 todo -->
-## Config Module
+<!-- en: 3820af7481 -->
+## Config 모듈
 
-Configuration loading and dot-notation access over parsed JSON (`onion.Config`). Builds on `Json::parse`, so the same object/array/scalar shape applies; nothing here is YAML- or `.env`-aware — it's JSON plus dotted-path lookups and environment-variable overrides.
+점으로 구분한 경로로 JSON 설정을 읽고, 환경 변수로 덮어쓸 수 있습니다(`onion.Config`). YAML이나 TOML에는 [`Yaml`](#yaml-module)이나 [`Toml`](#toml-module)을 쓰세요.
 
 ```onion
 val config = Config::loadJson("config.json")          // reads + parses a JSON file
@@ -2016,29 +2023,29 @@ Config::getDouble(config, "database.timeout", 30.0)
 Config::getBoolean(config, "database.ssl", false)
 ```
 
-Paths are dot-separated and walk both objects and arrays — a numeric segment indexes into an array:
+경로는 객체와 리스트를 따라갑니다. 경로의 숫자는 리스트의 인덱스입니다.
 
 ```onion
 val config = Config::parseJson("{\"users\": [{\"name\": \"Alice\"}, {\"name\": \"Bob\"}]}")
 Config::getString(config, "users.0.name", "unknown")   // "Alice"
 ```
 
-The config can be any `Map` and `List`, not only parsed JSON. A map built with a map literal or a Java `HashMap` works the same way.
+설정은 파싱한 JSON뿐 아니라 어떤 `Map`과 `List`든 됩니다. 맵 리터럴이나 Java의 `HashMap`으로 만든 맵도 똑같이 쓸 수 있습니다.
 
-A missing key, an out-of-range array index, or a value that can't convert to the requested type all fall back to the supplied default instead of throwing; the numeric getters accept the stored value as either a JSON number or a numeric string. `hasPath` checks presence without needing a default:
+키가 없거나, 인덱스가 범위를 벗어나거나, 값의 타입이 다르면 모두 기본값을 줍니다. 숫자 메서드는 텍스트로 쓰인 숫자도 읽습니다. `hasPath`는 경로가 있는지 알려 줍니다.
 
 ```onion
 Config::hasPath(config, "database.host")   // true / false
 ```
 
-Environment variables round out configuration — `getEnv` reads one directly, and `getWithEnvOverride` reads a config path but lets an environment variable take precedence when set, which is useful for overriding a checked-in config value at deploy time:
+`getEnv`는 환경 변수를 읽습니다. `getWithEnvOverride`는 경로를 읽지만, 환경 변수가 설정되어 있으면 그 값을 씁니다.
 
 ```onion
 Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
-`Config::env` reads several variables into a record, by its JSON shape:
+`Config::env`는 JSON shape에 따라 여러 환경 변수를 레코드로 읽습니다.
 
 ```onion
 record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
@@ -2046,9 +2053,9 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
-- An `IllegalStateException` names every variable that is missing or does not fit.
-- `Config::env(shape, variables)` reads a map instead, for a test.
+- 레코드의 필드는 스칼라입니다. `T?`이거나 기본값이 있는 필드만 생략할 수 있고, 빈 환경 변수는 설정되지 않은 것으로 봅니다.
+- `IllegalStateException`이 없거나 맞지 않는 변수를 모두 알려 줍니다.
+- `Config::env(shape, variables)`는 대신 맵을 읽으며, 테스트에 씁니다.
 
 <!-- en: 3779ad846f -->
 ## Csv 모듈
@@ -2147,6 +2154,36 @@ Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base6
 s.urlDecode()
 ```
 
+<!-- en: 532ef96087 -->
+## Url 모듈
+
+웹 주소를 부분으로 나누고, 텍스트를 이어 붙이지 않고 조립합니다(`onion.Url`).
+
+```onion
+val api = Url::of("https://api.example.com/v1")
+val page = api.child("users").child("Ann Lee").withQuery("page", 2)
+println(page)                    // https://api.example.com/v1/users/Ann%20Lee?page=2
+
+page.host()                      // "api.example.com"
+page.port()                      // 443, the scheme's own when none is written
+page.segments()                  // ["v1", "users", "Ann Lee"]
+page.query("page")               // "2", or null when it is absent
+page.resolve("../groups")        // https://api.example.com/v1/groups
+```
+
+| 호출 | 결과 |
+|---|---|
+| `Url::parse(text)` | 주소. 텍스트가 스킴과 호스트를 갖춘 주소가 아니면 `null` |
+| `Url::of(text)` | 같지만 `IllegalArgumentException`을 던짐 |
+| `u.scheme()`, `u.path()`, `u.fragment()` | 나머지 부분. `path`는 이스케이프된 그대로 |
+| `u.query()`, `u.queryAll(name)` | 쿼리를 `Map`으로 줌. 반복된 이름의 모든 값 |
+| `u.child(name)` | 쿼리를 뺀 한 단계 아래. 이름의 `/`는 이스케이프되고 `..`는 거부됨 |
+| `u.withPath(path)`, `u.withFragment(text)` | 다른 경로나 프래그먼트로 바꿈 |
+| `u.withQuery(name, value)`, `u.addQuery(name, value)`, `u.withoutQuery(name)` | 쿼리 값을 바꾸거나 더하거나 없앰 |
+| `u.resolve(link)` | 그 페이지의 링크가 가리키는 곳 |
+
+`Url`은 바뀌지 않습니다. 위의 메서드는 저마다 다른 `Url`을 줍니다. `Http`에는 텍스트로 넘기세요: `Http::get(u.toString())`.
+
 <!-- en: b5a6d5288a -->
 ## Crypt 모듈
 
@@ -2188,7 +2225,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 032e277f3c -->
+<!-- en: 486932eeff -->
 ## Format 모듈
 
 로캘과 관계없이 읽기 좋은 서식입니다(`onion.Format`). 자릿수 구분, 소수, 크기, 시간 길이를 다룹니다. 정수의 천 단위 구분에는 `Format::integer`를 쓰세요. `Format::number`는 `Double`을 자릿수로 구분하고 정해진 소수 자리로 반올림합니다.
@@ -2200,6 +2237,8 @@ Format::fixed(3.14159, 2)         // "3.14"
 Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
+Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
+Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s", "250ms", "PT1H30M"; null for "90"
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
@@ -2254,10 +2293,10 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f todo -->
-## Proc Module
+<!-- en: f1900b0b6f -->
+## Proc 모듈
 
-Process execution for scripting (`onion.Proc`):
+스크립트에서 프로세스를 실행합니다(`onion.Proc`).
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
@@ -2269,9 +2308,9 @@ Proc::runIn("/tmp", "ls")               // like run, but in the given working di
 Proc::execIn("/tmp", "make", "build")   // like exec, but in the given working directory
 ```
 
-Each command runs directly, with no shell: a single string containing pipes, redirection or `&&` is passed to the OS literally, not interpreted. For shell syntax, run a shell explicitly: `Proc::capture("sh", "-c", "ls | wc -l")`.
+각 명령은 셸 없이 직접 실행됩니다. 파이프, 리디렉션, `&&`가 든 문자열은 해석되지 않고 그대로 운영체제에 전달됩니다. 셸 문법이 필요하면 셸을 직접 실행하세요: `Proc::capture("sh", "-c", "ls | wc -l")`.
 
-`Proc::command` builds a command that needs more than its arguments:
+`Proc::command`는 인수 외에 다른 설정이 필요한 명령을 만듭니다.
 
 ```onion
 val sorted = Proc::command("sort", "-r")
@@ -2282,13 +2321,13 @@ val sorted = Proc::command("sort", "-r")
   .run()                        // or capture() or exec(), as above
 ```
 
-- Each step returns a new command, so one can be kept and run again.
-- A command that passes its time limit is stopped, together with the processes it started. `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
+- 각 단계는 새 명령을 반환하므로, 하나를 보관해 두고 다시 실행할 수 있습니다.
+- 제한 시간을 넘긴 명령은 그 명령이 시작한 프로세스와 함께 중지됩니다. 이때 `run()`과 `exec()`는 예외를 던지고, `capture()`는 `timedOut()`이 true인 결과를 반환합니다.
 
-<!-- en: a8fa4fa521 todo -->
-## Args Module
+<!-- en: a8fa4fa521 -->
+## Args 모듈
 
-Command-line argument parsing (`onion.Args`):
+명령줄 인수를 파싱합니다(`onion.Args`).
 
 ```onion
 val parsed = Args::parse(args)
@@ -2299,12 +2338,12 @@ parsed.intOption("level", 3)              // default only when absent; "--level 
 parsed.positional()                     // List of non-option arguments
 ```
 
-Call `flag`/`option` before `positional()`: `--name value` is an option or a flag plus a positional, and it is decided when asked. A `positional()` read earlier lacks that value.
+`flag`/`option`을 `positional()`보다 먼저 부르세요. `--name value`는 옵션일 수도 있고, 플래그와 위치 인수일 수도 있으며, 물어보는 시점에 정해집니다. 먼저 읽은 `positional()`에는 그 값이 없습니다.
 
-<!-- en: f40ef2d932 todo -->
-## Cli Module
+<!-- en: f40ef2d932 -->
+## Cli 모듈
 
-What a top-level `def main(...)` and a `tool` use to read their arguments (`onion.Cli`; see [Tools, capabilities and effects](../guide/tools.md)). To read arguments by hand, use `Args` above. `Cli` is for a script that wants the same rules as the generated code:
+최상위 `def main(...)`과 `tool`이 인수를 읽을 때 쓰는 것입니다(`onion.Cli`, [tool과 권한](../guide/tools.md) 참고). 인수를 직접 읽으려면 위의 `Args`를 쓰세요. `Cli`는 생성된 코드와 같은 규칙이 필요한 스크립트를 위한 것입니다.
 
 ```onion
 import { onion.Cli; }
@@ -2323,9 +2362,9 @@ Cli::requireArgs(rawArgs, 1, "<name> [more...]")  // usage-and-exit if fewer tha
 Cli::kebab("makeSample")                // "make-sample": the flag spelling usage shows
 ```
 
-A flag entry matches both its own name and its kebab-case spelling, so `"makeSample?"` accepts `--make-sample` and `--makeSample`.
+플래그 항목은 자기 이름과 kebab-case 표기에 모두 일치하므로, `"makeSample?"`은 `--make-sample`과 `--makeSample`을 받습니다.
 
-`Cli::tryParse(args, specString)` returns an `Outcome[String[]]`. It neither prints nor exits.
+`Cli::tryParse(args, specString)`은 `Outcome[String[]]`을 반환합니다. 아무것도 출력하지 않고 종료하지도 않습니다.
 
 <!-- en: 1c2b7da04e -->
 ## 컬렉션 메서드
@@ -2353,7 +2392,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 호출할 수 있는 `Colls::` 클래스는 없습니다. `Colls::map(xs, f)`는 E0003이므로 `xs.map(f)`라고 쓰세요.
 
-<!-- en: 9dff79cf4e -->
+<!-- en: 1667c5b038 -->
 ### 리스트, 집합, 맵 유틸리티
 
 모두 체인으로 이어 쓸 수 있습니다.
@@ -2368,6 +2407,8 @@ xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
 xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
+xs.filterIsInstance(Circle::class) // the elements that are a Circle, as a List[Circle]
+xs.reversed()                     // from the last to the first; also (1..3).reversed()
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -2431,21 +2472,21 @@ ps.minBy((p) -> p.born())         // the element with the smallest key: a number
 xs.chunked(2).map { b -> (b as List).size() }   // chains like any other pipeline stage
 ```
 
-<!-- en: 1895f1992e todo -->
+<!-- en: 1895f1992e -->
 ## Http
 
-HTTP client utilities (uses Java 11+ HttpClient).
+HTTP 클라이언트 유틸리티입니다(Java 11 이상의 HttpClient 사용).
 
-<!-- en: badaf40bdc todo -->
-### GET Requests
+<!-- en: badaf40bdc -->
+### GET 요청
 
 ```
 Http::get(url): String
 Http::get(url, headers): String    // headers: ["Name1", "Value1", ...]
 ```
 
-<!-- en: 65b7cc1e2b todo -->
-### POST Requests
+<!-- en: 65b7cc1e2b -->
+### POST 요청
 
 ```
 Http::post(url, body): String
@@ -2453,8 +2494,8 @@ Http::postJson(url, jsonBody): String    // Sets Content-Type: application/json
 Http::post(url, body, headers): String   // headers: as for get
 ```
 
-<!-- en: 3cc72fd353 todo -->
-### Response Object
+<!-- en: 3cc72fd353 -->
+### 응답 객체
 
 ```
 Http::getResponse(url): Response                  // status/body/headers, instead of just the body
@@ -2463,15 +2504,15 @@ Http::postResponse(url, body): Response
 Http::postResponse(url, body, headers): Response
 ```
 
-`Response` has `status(): Int`, `body(): String` and `headers(): List` accessors (`r.status` with no parentheses calls the same method), plus `isOk(): Boolean` (2xx) and `isError(): Boolean` (4xx/5xx) helpers, and `header(name): String?` (the first value of that header, any case) — use these when the status code or headers matter, not just the body.
+`Response`에는 접근자 `status(): Int`, `body(): String`, `headers(): List`가 있습니다(괄호 없는 `r.status`도 같은 메서드를 부릅니다). `isOk(): Boolean`(2xx), `isError(): Boolean`(4xx/5xx), `header(name): String?`(대소문자를 가리지 않고 그 헤더의 첫 값)도 있습니다. 본문뿐 아니라 상태 코드나 헤더가 필요할 때 쓰세요.
 
-<!-- en: 77893e94cb todo -->
-### Request Builder
+<!-- en: 77893e94cb -->
+### 요청 만들기
 
-For any method, custom headers, a body and a timeout, build the request and `send()` it. `send()` returns a `Result[Http.Response, Http.HttpFailure]` (see the Result Module above), which keeps two outcomes apart:
+임의의 메서드, 사용자 지정 헤더, 본문, 제한 시간이 필요하면 요청을 만들어 `send()`로 보냅니다. `send()`는 `Result[Http.Response, Http.HttpFailure]`(위의 Result 모듈 참고)를 반환하며, 두 결과를 구분합니다.
 
-- **`Ok(response)`**: the server answered, *whatever the status*. A 404 or a 500 is an `Ok` too; check `status`, `isOk()` or `isError()` on the `Response`.
-- **`Err(failure)`**: no response arrived. The `Http.HttpFailure` says why.
+- **`Ok(response)`**: *상태 코드가 무엇이든* 서버가 응답했습니다. 404나 500도 `Ok`이므로, `Response`의 `status`, `isOk()`, `isError()`를 확인하세요.
+- **`Err(failure)`**: 응답이 오지 않았습니다. `Http.HttpFailure`가 이유를 알려 줍니다.
 
 ```
 val r = Http::request("POST", "https://api.example.com/v1/messages")
@@ -2498,7 +2539,7 @@ if r.isOk() {
 }
 ```
 
-The two outcomes can also be matched by case. The bindings are typed from the `Result`'s type arguments, so `ok.value()` is an `Http.Response` and `no.error()` an `Http.HttpFailure`, and the `match` needs no `case _`:
+두 결과를 경우별로 매칭할 수도 있습니다. 바인딩의 타입은 `Result`의 타입 인수에서 오므로 `ok.value()`는 `Http.Response`, `no.error()`는 `Http.HttpFailure`이고, `match`에 `case _`가 필요 없습니다.
 
 ```
 Http::request("GET", url).send() match {
@@ -2507,7 +2548,7 @@ Http::request("GET", url).send() match {
 }
 ```
 
-The usual `Result` combinators apply. `fold` collapses both outcomes, `map` reaches into the response, and `do[Result]` chains requests and stops at the first one that got no response:
+`Result`의 일반적인 결합 메서드를 쓸 수 있습니다. `fold`는 두 결과를 하나의 값으로 만들고, `map`은 응답을 다루며, `do[Result]`는 요청을 이어 가다가 응답을 받지 못한 첫 요청에서 멈춥니다.
 
 ```
 val line = r.fold((f) -> "no response: #{f.kind()}", (res) -> "HTTP #{res.status}")
@@ -2519,7 +2560,7 @@ val both = do[Result] {
 }
 ```
 
-For a script where "no response" should simply stop the program, use `sendOrThrow()`. It returns the `Response` and rethrows the original exception: `java.net.http.HttpTimeoutException`, or another `java.io.IOException`. `send().getOrThrow()` would instead wrap the failure's text in a `RuntimeException`.
+응답이 없으면 그냥 멈춰도 되는 스크립트에는 `sendOrThrow()`를 쓰세요. `Response`를 반환하고, 원래 예외인 `java.net.http.HttpTimeoutException`이나 다른 `java.io.IOException`을 그대로 던집니다. 반면 `send().getOrThrow()`는 실패의 텍스트를 `RuntimeException`으로 감쌉니다.
 
 ```
 Http::request(method, url): Http.Request   // method sent as written: "GET", "PUT", "PATCH", ...
@@ -2539,22 +2580,22 @@ Http.HttpFailure                           // a value, never thrown
   .cause(): Throwable                      // the underlying exception
 ```
 
-- `kind` is one of:
-  - `"timeout"`: the per-request timeout elapsed.
-  - `"connect"`: no connection was made. That covers refused, unknown host, unreachable, the 30-second connect timeout, and a failed TLS handshake.
-  - `"io"`: the connection broke while sending or receiving.
-- Connecting is bounded at 30 seconds with or without a per-request timeout.
-- A `Request` is immutable: every step returns a new one, so a base request with authentication headers can be shared and extended.
-- Programming errors are not outcomes, so they still throw `IllegalArgumentException` at the step that names them, not at `send()`. That covers:
-  - a malformed URL or method
-  - a null header name or value
-  - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
-  - a non-positive timeout
-- A URL from outside the program, such as a user's input, is not a programming error. Check it first: `if !Http::isUrl(text) { ... }`. This looks at the text only, so the host may still be one inside your own network.
-- Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the builder steps back to a literal URL and shows its host (`net api.example.com`).
+- `kind`는 다음 중 하나입니다.
+  - `"timeout"`: 요청의 제한 시간이 지났습니다.
+  - `"connect"`: 연결되지 않았습니다. 거부, 알 수 없는 호스트, 도달 불가, 30초 연결 제한 시간, TLS 핸드셰이크 실패가 해당합니다.
+  - `"io"`: 보내거나 받는 도중에 연결이 끊어졌습니다.
+- 요청에 제한 시간이 있든 없든 연결은 30초로 제한됩니다.
+- `Request`는 불변입니다. 각 단계가 새 요청을 반환하므로, 인증 헤더가 있는 기본 요청을 공유하고 확장할 수 있습니다.
+- 프로그래밍 오류는 결과로 다루지 않습니다. 그래서 `send()`가 아니라 잘못을 적은 단계에서 `IllegalArgumentException`을 던집니다. 다음이 해당합니다.
+  - 형식이 잘못된 URL이나 메서드
+  - null인 헤더 이름이나 값
+  - JDK 클라이언트가 직접 관리하는 헤더(`Host`, `Content-Length` 등)
+  - 양수가 아닌 제한 시간
+- 사용자 입력처럼 프로그램 밖에서 온 URL은 프로그래밍 오류가 아닙니다. 먼저 확인하세요: `if !Http::isUrl(text) { ... }`. 이것은 텍스트만 보므로, 호스트가 여러분의 내부 네트워크에 있을 수도 있습니다.
+- 효과: 요청을 만드는 것은 순수합니다. `send()`/`sendOrThrow()`는 `net`이고, `download`는 `net`과 `write`입니다. `--plan`은 만드는 단계를 거슬러 리터럴 URL을 찾아 그 호스트를 보여 줍니다(`net api.example.com`).
 
-<!-- en: 8762da3d53 todo -->
-### Binary Bodies and Downloads
+<!-- en: 8762da3d53 -->
+### 바이너리 본문과 내려받기
 
 ```
 Http::getBytes(url): byte[]
@@ -2562,21 +2603,21 @@ Http::download(url, path): Long          // streams to disk; returns the size in
 response.bytes(): byte[]                 // on any Http.Response
 ```
 
-- `getBytes` and `download` throw `IOException` on a status other than 2xx. An error page is never saved as the file.
-- `download` never holds the whole body in memory. The file appears only once all of it has arrived, so a lost connection leaves the old file as it was.
-- For a download that needs a header, use the builder: `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
-- `response.body()` decodes with the charset the server names, and UTF-8 when it names none.
+- 상태 코드가 2xx가 아니면 `getBytes`와 `download`는 `IOException`을 던집니다. 오류 페이지가 파일로 저장되는 일은 없습니다.
+- `download`는 본문 전체를 메모리에 두지 않습니다. 모두 도착한 뒤에야 파일이 나타나므로, 연결이 끊겨도 이전 파일은 그대로입니다.
+- 헤더가 필요한 내려받기에는 요청을 만드세요: `Http::request("GET", url).header("Authorization", "Bearer t").download("report.pdf")`.
+- `response.body()`는 서버가 알려 준 문자 집합으로 디코딩하고, 알려 주지 않으면 UTF-8을 씁니다.
 
-<!-- en: 304bc77c80 todo -->
-### Other Methods
+<!-- en: 304bc77c80 -->
+### 그 밖의 메서드
 
 ```
 Http::put(url, body): String
 Http::delete(url): String
 ```
 
-<!-- en: c27a663dfd todo -->
-### URL Utilities
+<!-- en: c27a663dfd -->
+### URL 유틸리티
 
 ```
 Http::isUrl(str): Boolean                // an absolute http or https URL
@@ -2599,10 +2640,10 @@ val postResponse: String = Http::postJson(
 );
 ```
 
-<!-- en: 3cc1c0c1a1 todo -->
+<!-- en: 3cc1c0c1a1 -->
 ## HttpResource
 
-The object behind the `http"…"` literal (dynamic form: `http(url)`), returned by `onion.Resources::http`. It bundles a URL with the request methods for that one endpoint, so a fetch-and-parse pipeline is one expression:
+`http"…"` 리터럴(동적 형태는 `http(url)`) 뒤에 있는 객체로, `onion.Resources::http`가 반환합니다. URL 하나와 그 엔드포인트에 대한 요청 메서드를 묶은 것이므로, 가져와서 해석하는 일을 식 하나로 쓸 수 있습니다.
 
 ```onion
 val h = http"https://api.example.com/users"
@@ -2620,19 +2661,19 @@ h.put("body text")                     // PUT, response body as String
 h.delete()                             // DELETE, response body as String
 ```
 
-`read(shape)` GETs the endpoint and parses the body through the `Shape[T]` you pass — the parse step comes from the shape, and a failure (transport or parse) carries this URL into the resulting `Defect` (so it says *which endpoint*):
+`read(shape)`는 GET 요청을 보내고, 넘겨준 `Shape[T]`로 본문을 해석합니다. 전송이나 해석에 실패하면 결과 `Defect`에 이 URL이 들어가므로 *어느 엔드포인트*인지 알 수 있습니다.
 
 ```onion
 val o: Outcome[Config] = http"https://api.example.com/config".read(shape)   // Outcome[T], not an exception
 ```
 
-`eachLine(shape)` GETs the endpoint and reads one value per line of the response body, keeping both the lines that parsed and the `Defect`s for the ones that didn't — each positioned on its own line of the response. A transport failure is a single defect, not an exception:
+`eachLine(shape)`는 GET 요청을 보내고 응답 본문의 한 줄에서 값 하나를 읽습니다. 성공한 줄과 실패한 줄의 `Defect`를 모두 남기며, 각각 응답에서의 줄 위치가 있습니다. 전송 실패는 예외가 아니라 결함 하나입니다.
 
 ```onion
 val results: List[Outcome[Row]] = http"https://api.example.com/feed".eachLine(shape)
 ```
 
-`request(method)` escalates to `Http::request`'s full builder, seeded with this resource's own URL, for anything the fixed verb methods above don't cover — a header, a timeout, a body on any method, or the response status:
+`request(method)`는 이 리소스의 URL이 채워진 `Http::request`의 요청 만들기를 돌려줍니다. 헤더, 제한 시간, 임의의 메서드의 본문, 응답 상태 코드처럼 위의 메서드로 안 되는 일에 쓰세요.
 
 ```onion
 val res = http"https://api.example.com/x".request("GET")
@@ -2745,12 +2786,12 @@ val age: Int = DateTime::diffDays(now, birthday) / 365;
 
 ---
 
-<!-- en: 37ba999a73 todo -->
+<!-- en: 37ba999a73 -->
 ## Net
 
-TCP sockets. `Http` makes requests; this speaks any protocol, and accepts connections.
+TCP 소켓입니다. `Http`는 요청을 보내지만, 이 모듈은 어떤 프로토콜이든 쓸 수 있고 연결도 받습니다.
 
-<!-- en: 76959cd1ea todo -->
+<!-- en: 76959cd1ea -->
 ### Net::connect
 
 ```onion
@@ -2762,11 +2803,11 @@ IO::println(conn.readAll())
 conn.close()
 ```
 
-`Net::connect(host, port, timeoutMillis)` gives up rather than waiting for the OS default, which on a dropped packet can be a minute or more.
+`Net::connect(host, port, timeoutMillis)`는 그 시간이 지나면 포기합니다. 운영체제의 기본 제한 시간은 패킷이 유실되면 1분을 넘기도 합니다.
 
-A connection reads with `readLine()` (null at end of stream), `readAll()` (UTF-8, until the peer closes) and `readBytes()`; it writes with `write(text)`, `writeLine(text)` (appends CRLF, which is what line-oriented protocols expect) and `writeBytes(bytes)`. Every write flushes, so nothing sits in a buffer unsent. `timeout(millis)` bounds a blocking read, `closeWrite()` half-closes to signal EOF while still reading, `close()` is idempotent, and `conn.isClosed()` reports whether it already has been.
+연결은 `readLine()`(스트림이 끝나면 null), `readAll()`(UTF-8, 상대가 닫을 때까지), `readBytes()`로 읽고, `write(text)`, `writeLine(text)`(줄 단위 프로토콜이 기대하는 CRLF를 덧붙임), `writeBytes(bytes)`로 씁니다. 쓸 때마다 바로 보내므로 버퍼에 남는 것이 없습니다. `timeout(millis)`는 읽기의 대기 시간을 제한하고, `closeWrite()`는 쓰기만 닫아 끝을 알리면서 계속 읽을 수 있게 합니다. `close()`는 여러 번 불러도 되고, `conn.isClosed()`는 이미 닫혔는지 알려 줍니다.
 
-<!-- en: 9b6c3e30e0 todo -->
+<!-- en: 9b6c3e30e0 -->
 ### Net::listen
 
 ```onion
@@ -2779,11 +2820,11 @@ peer.close()
 listener.close()
 ```
 
-Port 0 asks the OS for a free port, and `port()` reports the one it chose — that is what makes a server testable without picking a number and hoping. Binding `"localhost"` keeps it off the network; passing `null` as the host binds every local address. Closing the listener is how to unblock a thread parked in `accept()`, and `listener.isClosed()` reports whether that has happened.
+포트 0은 운영체제에 빈 포트를 요청하며, `port()`가 선택된 포트를 알려 줍니다. 덕분에 번호를 추측하지 않고 서버를 테스트할 수 있습니다. `"localhost"`에 바인딩하면 네트워크에 노출되지 않고, 호스트로 `null`을 넘기면 모든 로컬 주소에 바인딩합니다. `accept()`에서 기다리는 스레드를 풀어 주려면 리스너를 닫으세요. `listener.isClosed()`는 닫혔는지 알려 줍니다.
 
-`Net::listen(port)` is the shorthand for that last case: it binds every local address with a default backlog of 50, equivalent to `Net::listen(null, port, 50)`.
+`Net::listen(port)`는 마지막 경우의 줄임꼴입니다. 기본 대기열 50으로 모든 로컬 주소에 바인딩하며, `Net::listen(null, port, 50)`과 같습니다.
 
-Failures carry the address that failed, so a `catch` in Onion names the host rather than just saying "connection refused".
+실패에는 실패한 주소가 들어 있으므로, Onion의 `catch`에서는 "connection refused"뿐 아니라 호스트도 알 수 있습니다.
 
 ---
 
@@ -3186,10 +3227,10 @@ Sessions are kept in memory unless a store is given:
 
 ---
 
-<!-- en: 5757284868 todo -->
+<!-- en: b4431a7a99 -->
 ## Archive
 
-Zip and gzip. Tar is not here: it needs a dependency, and these two are what the JDK can do on its own.
+zip과 gzip을 다룹니다(`onion.Archive`). tar는 없습니다.
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3202,22 +3243,20 @@ Archive::gunzipFile("big.log.gz", "big.log") // and the reverse
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-**Extraction refuses to write outside the target directory.** An entry named `../../.ssh/authorized_keys` is the standard "zip slip" attack, and an extractor that resolves entry names naively writes exactly where it is told; this throws instead, naming the entry.
-
-**`unzip` always returns absolute paths**, even when `targetDir` was given as a relative path: it is resolved against the current directory and normalized before any entry is written.
-
-Entries are written with a fixed timestamp, so zipping the same inputs twice produces the same bytes — an artefact that differs run to run cannot be checksummed or cached.
+- **`unzip`은 대상 디렉터리 밖에 아무것도 쓰지 않습니다.** `../../.ssh/authorized_keys` 같은 이름의 항목("zip slip" 공격)이 있으면 예외를 던지고, 메시지에 그 항목을 밝힙니다.
+- `targetDir`이 상대 경로여도 `unzip`은 절대 경로를 반환합니다.
+- 항목의 시각이 고정되어 있으므로 같은 파일에서는 항상 같은 바이트가 나옵니다. 압축 파일의 체크섬을 구하거나 캐시할 수 있습니다.
 
 ---
 
-<!-- en: aeeaa450f8 todo -->
+<!-- en: c0aaf2d667 -->
 ## Concurrent
 
-Threads, and the pieces needed to use them safely. `Future` could already run one thing off the current thread, but there was no way to bound how many run at once, to share a counter between them, to hold a lock, or to hand work from one to another.
+스레드와, 스레드끼리 작업을 안전하게 나누는 데 필요한 도구입니다(`onion.Concurrent`).
 
-`Concurrent` has no virtual threads on purpose: they need Java 21, and Onion targets 17.
+풀에는 정해진 수의 일반 스레드가 있습니다. 동시에 실행되는 양을 제한할 때 쓰세요. 주로 기다리는 작업이 많으면 [`Future::async`](#future-module)를 쓰세요.
 
-<!-- en: 54cea682c6 todo -->
+<!-- en: defc5db665 -->
 ### Pool
 
 ```onion
@@ -3226,34 +3265,33 @@ val bodies = pool.mapAll(urls, (u) -> Http::get(u))
 pool.close()
 ```
 
-`mapAll` returns results **in the input's order**, not in the order they finished — output that depends on timing is output you cannot test. A failing element is reported once every task has settled, so one bad input cannot leave workers running behind a caller that has already given up. `submit(f)` returns a `Future` for a single piece of work.
+- `mapAll`은 무엇이 먼저 끝나든 **입력 순서대로** 결과를 줍니다. 실패한 요소가 있으면 나머지를 기다린 다음 예외를 던집니다.
+- 다 쓴 풀은 닫으세요. 닫는 것을 잊은 풀이 프로그램의 종료를 막지는 않습니다.
 
-Pool threads are daemons, so a pool someone forgot to close cannot keep the JVM alive after `main` returns. `close()` is still the right thing to call; `awaitClose(millis)` waits for work in flight.
+전체 API:
 
-Full API:
+- `Concurrent::cpus()`: 이 컴퓨터에서 쓸 수 있는 프로세서 수(인수 없는 `Concurrent::pool()`이 쓰는 크기)
+- `pool.size()`: 이 풀의 스레드 수
+- `pool.submit(f)`: 작업 스레드에서 `f`를 실행하고 `Future`를 반환
+- `pool.mapAll(items, f)`: 위 참고
+- `pool.close()`: 새 작업을 받지 않고, 실행 중인 작업을 중단
+- `pool.awaitClose(timeoutMillis)`: 새 작업을 받지 않고, 실행 중인 작업을 기다림. 모두 제한 시간 안에 끝났는지를 반환
 
-- `Concurrent::cpus()` - processors available on this machine (what `Concurrent::pool()`, with no argument, sizes itself to)
-- `pool.size()` - how many threads this pool has
-- `pool.submit(f)` - runs `f` on a worker, returns a `Future`
-- `pool.mapAll(items, f)` - see above
-- `pool.close()` - stops accepting work and interrupts what is running; idempotent
-- `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running; returns whether everything finished within the timeout
-
-<!-- en: 93c890d766 todo -->
-### Repeated work
+<!-- en: 93c890d766 -->
+### 반복 작업
 
 ```onion
 val cleanup = Concurrent::every(60000L) { store.purge() }   // now, then a minute after each run ends
 cleanup.close()                                             // waits for the run in progress
 ```
 
-- The runs take place on one thread, so two never overlap.
-- A run that throws is logged as an error, and the next one still takes place.
-- `close()` never interrupts a run. `awaitClose(timeoutMillis)` waits no longer than the timeout, and returns whether the work has ended.
-- The body may call `close()` itself: that run is then the last.
-- `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
+- 모든 실행이 한 스레드에서 이루어지므로 두 실행이 겹치지 않습니다.
+- 예외를 던진 실행은 오류로 로그에 남고, 다음 실행은 그대로 이루어집니다.
+- `close()`는 실행 중인 것을 중단하지 않습니다. `awaitClose(timeoutMillis)`는 지정한 시간까지만 기다리고, 작업이 끝났는지를 반환합니다.
+- 본문에서 직접 `close()`를 불러도 됩니다. 그러면 그 실행이 마지막입니다.
+- `isClosed()`는 닫혔는지 알려 줍니다. 이 스레드는 데몬이므로 프로그램을 계속 살려 두지 않습니다.
 
-<!-- en: e842fde3a2 todo -->
+<!-- en: c7f51a8fe6 -->
 ### Counter, Lock, Channel
 
 ```onion
@@ -3268,77 +3306,78 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
-Prefer `withLock` to `acquire`/`release`: a body that throws between a manual pair leaks the lock and every other thread waits forever. A channel is bounded because an unbounded one hides a producer outrunning its consumer until memory runs out, and it refuses `null`, which would be indistinguishable from an empty receive.
+- `acquire`와 `release`보다 `withLock`을 쓰세요. 둘 사이의 코드가 예외를 던지면 잠금이 풀리지 않아 다른 스레드가 영원히 기다립니다.
+- 채널에는 항상 한도가 있으므로 빠르게 보내도 메모리가 가득 차지 않습니다. `null`은 "아무것도 오지 않음"을 뜻하므로 보낼 수 없습니다.
 
-Full API:
+전체 API:
 
 - `Concurrent::counter()` / `Concurrent::counter(initial)`
 - `counter.get()` / `counter.increment()` / `counter.decrement()` / `counter.add(delta)` / `counter.set(next)`
-- `counter.compareAndSet(expected, next)` - sets the value only if it still equals `expected`
+- `counter.compareAndSet(expected, next)`: 값이 아직 `expected`와 같을 때만 설정
 - `Concurrent::lock()`
-- `lock.withLock(body)` - see above
-- `lock.acquire()` / `lock.release()` - the manual pair `withLock` exists to avoid
-- `lock.tryAcquire()` - takes the lock only if it is free; returns whether it was taken
-- `lock.isHeld()` - whether the lock is currently held
-- `Concurrent::channel(capacity)` - a `Channel[T]`; name `T` with the declared type (`val c: Concurrent.Channel[String] = ...`) or `Concurrent::channel[String](capacity)`. Left unnamed, the channel takes any value and `receive()` gives an `Object`
-- `chan.send(item)` / `chan.trySend(item)` - blocks while full vs. returns false instead
-- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives (null once the channel is closed and drained) vs. returns null after the timeout
+- `lock.withLock(body)`: 위 참고
+- `lock.acquire()` / `lock.release()`: 잠금을 직접 얻고 돌려줌
+- `lock.tryAcquire()`: 비어 있을 때만 잠금을 얻고, 얻었는지를 반환
+- `lock.isHeld()`: 지금 잠겨 있는지
+- `Concurrent::channel(capacity)`: `Channel[T]`를 반환. `T`는 선언한 타입(`val c: Concurrent.Channel[String] = ...`)이나 `Concurrent::channel[String](capacity)`로 지정. 지정하지 않으면 어떤 값이든 받고 `receive()`는 `Object`를 줌
+- `chan.send(item)` / `chan.trySend(item)`: 가득 찼을 때 앞의 것은 기다리고, 뒤의 것은 false를 반환
+- `chan.receive()` / `chan.receiveTimeout(timeoutMillis)`: 앞의 것은 무언가 올 때까지 기다리고(채널이 닫히고 비면 null), 뒤의 것은 제한 시간이 지나면 null을 반환
 - `chan.size()` / `chan.isEmpty()`
-- `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can still be received, then `receive()` returns null
-- `chan.drain()` - everything queued right now, leaving the channel empty
+- `chan.close()` / `chan.isClosed()`: 이후의 전송을 거부하며, 자리를 기다리던 전송도 거부. 이미 대기열에 있는 것은 받을 수 있고, 그다음 `receive()`는 null을 반환
+- `chan.drain()`: 지금 대기열에 있는 것을 모두 꺼내 채널을 비움
 
 ---
 
-<!-- en: 6094fc3998 todo -->
+<!-- en: 6094fc3998 -->
 ## Retry
 
-Tries again what fails now and then, such as a call over the network (`onion.Retry`).
+네트워크 호출처럼 가끔 실패하는 일을 다시 시도합니다(`onion.Retry`).
 
 ```onion
 val page = new Retry(3).run { download(url) }        // three tries at most
 ```
 
-- When the last try fails, its exception is thrown.
-- It waits 200 ms before the second try, then twice as long each time, but never more than 30 seconds.
-- Each wait is up to half shorter at random, so many programs do not come back at the same moment.
-- `new Retry(5, 100L)` starts with 100 ms. `new Retry(5, 100L, 2000L)` waits two seconds at most.
+- 마지막 시도도 실패하면 그 예외를 던집니다.
+- 두 번째 시도 전에 200ms를 기다리고, 그 뒤로는 매번 두 배씩 기다리되 30초를 넘지 않습니다.
+- 각 대기 시간은 무작위로 최대 절반까지 줄어들므로, 많은 프로그램이 같은 순간에 몰리지 않습니다.
+- `new Retry(5, 100L)`은 100ms부터 시작합니다. `new Retry(5, 100L, 2000L)`은 최대 2초를 기다립니다.
 
-`onlyIf` says which exceptions are worth another try. Another one is thrown at once:
+`onlyIf`는 어떤 예외에 다시 시도할지 정합니다. 다른 예외는 바로 던집니다.
 
 ```onion
 val text = new Retry(3).onlyIf((e) -> e is java.io.IOException).run { download(url) }
 ```
 
-`runUntil` is for a call that returns its failure. After the last try it gives what came back:
+`runUntil`은 실패를 값으로 반환하는 호출을 위한 것입니다. 마지막 시도 뒤에는 돌아온 값을 그대로 줍니다.
 
 ```onion
 val reply = new Retry(3).runUntil(() -> Http::request("GET", url).send()) { r -> r.isOk() }
 ```
 
-Retry only what may safely run twice. An order may have arrived even when its answer did not.
+두 번 실행해도 안전한 일만 다시 시도하세요. 응답이 오지 않았어도 주문은 도착했을 수 있습니다.
 
-<!-- en: 83ca616e75 todo -->
+<!-- en: 83ca616e75 -->
 ## Cache
 
-Keeps results that are slow to get (`onion.Cache`), up to a number of entries and for a limited time.
+얻는 데 오래 걸리는 결과를 정해진 개수까지, 정해진 시간 동안 보관합니다(`onion.Cache`).
 
 ```onion
 val users = new Cache[Long, String](1000, 60000L)    // 1000 entries, each for a minute
 val name = users.get(42L) { loadName(42L) }          // loads it only when it is not there
 ```
 
-- Threads may share a cache. When several ask for a missing key at once, one loads and the others wait for its result.
-- When it is full, the entry not used for the longest time goes.
-- `new Cache[K, V](1000)`, without a time, keeps an entry until it is pushed out.
-- A load that throws is not kept, so the next `get` tries again.
+- 여러 스레드가 캐시를 함께 써도 됩니다. 없는 키를 여럿이 동시에 요청하면 하나가 불러오고 나머지는 그 결과를 기다립니다.
+- 가득 차면 가장 오래 쓰이지 않은 항목이 나갑니다.
+- 시간을 정하지 않은 `new Cache[K, V](1000)`은 밀려날 때까지 항목을 보관합니다.
+- 불러오다가 예외가 나면 보관하지 않으므로, 다음 `get`이 다시 시도합니다.
 
-| Method | What it does |
+| 메서드 | 동작 |
 |---|---|
-| `cache.get(key) { ... }` | The value, loaded when it is missing or too old |
-| `cache.find(key)` | The value, or `null` when it is missing |
-| `cache.put(key, value)` | Keeps a value |
-| `cache.remove(key)`, `cache.clear()` | Forgets one key, or all |
-| `cache.size` | How many entries it holds |
+| `cache.get(key) { ... }` | 값. 없거나 너무 오래되었으면 불러옴 |
+| `cache.find(key)` | 값. 없으면 `null` |
+| `cache.put(key, value)` | 값을 보관 |
+| `cache.remove(key)`, `cache.clear()` | 키 하나 또는 전부를 잊음 |
+| `cache.size` | 보관 중인 항목 수 |
 
 <!-- en: 76ba666012 todo -->
 ## Db
@@ -3693,12 +3732,16 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6416c9981f -->
+<!-- en: d8d1db003a -->
 ### 리스트로 만들기
 
 ```onion
 xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]; the map and its lists are mutable
 xs.countBy((x: Item) -> x.category())   // Map[K, Int] of frequencies; mutable
+xs.addFirst(item)                       // these four change xs itself
+xs.addLast(item)
+xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
+xs.removeLast()
 ```
 
 키는 처음 나온 순서대로 놓입니다. 둘 다 배열에도 쓸 수 있습니다.

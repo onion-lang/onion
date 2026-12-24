@@ -207,7 +207,7 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 00953a184b -->
+<!-- en: 65ae96a76b -->
 ### 日期、金额和枚举
 
 这些类型不需要自己的 shape：
@@ -236,7 +236,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | 组件 | 在文档中 |
 |---|---|
 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime`, `Instant` | ISO 8601 文本；在 TOML 中是专门的日期类型 |
-| `Duration` | ISO 8601 文本，例如 `PT1H30M` |
+| `Duration` | `1h30m`、`2d 4h`、`1.5s`、`250ms`，或 `PT1H30M` 这样的 ISO 8601 文本。写出时用 ISO 8601 |
 | `BigDecimal`, `BigInteger` | 数字，每一位都会保留；内容是数字的文本也能读取 |
 | 枚举 | 常量的名字，必须完全一致 |
 | `UUID`, `URI` | 文本 |

@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 实参仍然按书写顺序执行。
 
-<!-- en: 6e2551e387 -->
+<!-- en: 5391d45611 -->
 ## 调用 lambda
 
 函数值直接用函数调用的语法来调用：
@@ -112,10 +112,18 @@ val double = (x: Int) -> x * 2
 println(double(21))   // 42
 ```
 
-在底层，函数值是实现了 `onion.Function0` .. `onion.Function10` 的对象，唯一的方法是 `call`；`double(21)` 会编译成 `double.call(21)`。在两种情况下需要自己写 `.call`：
+在底层，函数值是实现了 `onion.Function0` .. `onion.Function10` 的对象，唯一的方法是 `call`；`double(21)` 会编译成 `double.call(21)`。Java 代码用这个名字调用它。
 
-- 把函数值交给要用这个名字来调用它的 Java 代码时
-- 调用由另一个调用返回的函数时：`adder(1)(2)` 是语法错误，所以要写 `adder(1).call(2)`，或先绑定它（`val add1 = adder(1)`，再写 `add1(2)`）
+任何是函数的值都用同样的方式调用，`(` 要写在同一行：
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 <!-- en: dce76680e1 -->
 ## 函数类型

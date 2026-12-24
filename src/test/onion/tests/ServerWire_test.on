@@ -291,13 +291,13 @@ public:
       intercept(IllegalArgumentException::class) { Server::start("localhost", 0).graceSeconds(-1L) }
     }
 
-    test("connections may have virtual threads, but handlers never do") {
+    test("a connection's virtual thread runs a handler, but not what may write for hours") {
       val before: String? = System::getProperty("onion.server.virtualThreads")
       System::setProperty("onion.server.virtualThreads", "true") // which Java 17 has none of
       try {
         val server = Server::start("localhost", 0)
         val names = java.util.concurrent.ConcurrentHashMap::newKeySet() as java.util.Set[String]
-        server.post("/echo") { req -> names.add(Thread::currentThread().getName()); Server::text(req.body()) }
+        server.post("/echo") { req -> Server::text(req.body()) }
         server.get("/rows") { req -> Server::stream("text/plain") { out -> names.add(Thread::currentThread().getName()); out.write(65) } }
         server.get("/fails") { req -> throw Server::failure(404, "no such thing") }
         try {
@@ -309,6 +309,26 @@ public:
         } finally { server.stop() }
       } finally {
         if before == null { System::clearProperty("onion.server.virtualThreads") } else { System::setProperty("onion.server.virtualThreads", before) }
+      }
+    }
+
+    test("long calculations on virtual threads do not keep connections waiting") {
+      if Runtime::version().feature() >= 24 { // before that, connections have threads of the system
+        val server = Server::start("localhost", 0)
+        val until = System::nanoTime() + 20000000000L
+        val enough = new java.util.concurrent.atomic.AtomicBoolean()
+        server.get("/start") { req ->
+          (1..Runtime::getRuntime().availableProcessors() * 2).toList.map { i ->
+            Future::async { while !enough.get() && System::nanoTime() < until { }; i }
+          }
+          Server::text("started")
+        }
+        server.get("/hi") { req -> Server::text("hi") }
+        try {
+          answers(server.port(), "GET /start HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n")
+          foreach i in 1..5 { answers(server.port(), LAST) }
+          assert(System::nanoTime() < until, "answered only once the calculations were done")
+        } finally { enough.set(true); server.stop() }
       }
     }
 

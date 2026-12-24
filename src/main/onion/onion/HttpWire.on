@@ -43,9 +43,18 @@ import {
 internal final class HttpWire {
   val socket: ServerSocket
   val bound: InetSocketAddress
-  /** Where handlers run when the threads of connections are virtual; null when those do it. */
+  /**
+   * Where handlers run when the threads of connections are virtual and `places` are taken; null
+   * when connections have threads of the system, which run them.
+   */
   val hands: ExecutorService? = if isLight() { Executors::newCachedThreadPool { task -> daemon(task, "onion-server-handler") } } else { null }
   val threads: ExecutorService = workers(hands != null)
+  /**
+   * How many handlers may run on virtual threads at once, which saves two changes of threads for
+   * each request. One processor's worth is left over: a long calculation gives none of it back,
+   * and the other connections must go on.
+   */
+  val places: Semaphore = new Semaphore(Math::max(0, HttpCarriers::count() - 1))
   volatile var permits: Semaphore = new Semaphore(PERMITS, true)
   val open: Set[Socket] = ConcurrentHashMap::newKeySet()
   /** How many of those each client has, by `clientKey`. */
@@ -145,7 +154,7 @@ internal final class HttpWire {
     return next.text
   }
 
-  static def daemon(task: Runnable, name: String): Thread {
+  internal static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
     thread.setDaemon(true)
     return thread
@@ -361,6 +370,7 @@ public:
     this.turnedAway = turnedAway
     daemon(() -> accept(handler), "onion-server-accept").start()
     daemon(() -> watch(), "onion-server-watch").start()
+    if hands != null { daemon(() -> HttpCarriers::watch(() -> !threads.isShutdown(), () -> open.size() > 0), "onion-server-carriers").start() }
   }
 
   /** How many handlers may run at once. Those running now count against the old number. */
@@ -376,17 +386,24 @@ public:
     return turn
   }
 
+  /** Runs a handler, and waits for it: on this thread where that holds up nobody. */
+  internal def handle(task: Runnable): void throws IOException, InterruptedException {
+    if hands == null || !places.tryAcquire() { work(task); return }
+    try { here(task) } finally { places.release() }
+  }
+
+  /** Left interrupted, the thread would close the connection and the file at its next step. */
+  def here(task: Runnable): void {
+    try { task.run() } finally { if !stopping { Thread::interrupted() } }
+  }
+
   /**
-   * Runs what a program gave us, and waits for it. Never on a virtual thread: a long
-   * calculation there lets nobody else have the processor.
+   * Runs what a program gave us and may take as long as it likes, and waits for it. Never on a
+   * virtual thread: a long calculation there lets nobody else have the processor.
    */
   internal def work(task: Runnable): void throws IOException, InterruptedException {
     val pool = hands
-    if pool == null {
-      // Left interrupted, the thread would close the connection and the file at its next step.
-      try { task.run() } finally { if !stopping { Thread::interrupted() } }
-      return
-    }
+    if pool == null { here(task); return }
     val running = pool.submit(task)
     try {
       running.get()

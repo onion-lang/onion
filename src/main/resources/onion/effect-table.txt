@@ -276,6 +276,7 @@ onion.HttpTls$Source#*=pure
 onion.HttpTls$Files#*=pure
 onion.HttpAcme#*=pure
 onion.HttpMetrics$Times#*=pure
+onion.HttpCarriers#*=pure
 onion.HttpWire$BadRequest#*=pure
 onion.HttpWire$Exchange#*=pure
 onion.HttpWire$Fixed#*=pure

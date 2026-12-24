@@ -6,7 +6,7 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 
 ## 設定
 
-まず Onion をインストールし、次にエージェント用のプラグインを入れます。
+まず 0.170.0 より新しい Onion をインストールし、次にエージェント用のプラグインを入れます。
 
 | エージェント | すること |
 |---|---|
@@ -50,7 +50,7 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 | `test` | プロジェクトのテストを、すべてまたは名前を指定して実行します |
 | `debug` | 実行して変数を見せます。例外の時点、指定した行、または関数の各行のものです |
 | `members` | `List[Int]` などの型のメソッドを、シグネチャ付きで返します |
-| `docs` | このドキュメントを検索するか、1 ページを返します |
+| `docs` | このドキュメントを検索し、答えになる部分を返します。ページや、その中の 1 節も返します |
 | `explain` | エラーコードの意味 |
 
 - **相対パス**は、サーバーを起動したディレクトリから始まります。
@@ -66,8 +66,8 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 エージェントは `AGENTS.md` や `CLAUDE.md` を最初に読みます。数行で足ります。
 
 ```markdown
-This project is written in Onion. Before writing it, read the page tools/ai-agents
-with the `docs` tool of the onion MCP server.
+This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
 When a result is wrong, look at the variables with `onion debug` instead of adding println.
 ```
@@ -183,7 +183,7 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
-## よくある間違い
+### よくある間違い
 
 | 誤り | Onion |
 |---|---|

@@ -1,7 +1,7 @@
 # Onion for coding agents
 
 Teaches Claude Code, Codex and Antigravity to write [Onion](https://github.com/onion-lang/onion),
-a statically typed language for the JVM. Needs `onion` on the `PATH`.
+a statically typed language for the JVM. Needs `onion`, newer than 0.170.0, on the `PATH`.
 
 - **Skill `onion`:** the language on one page, the usual mistakes, and which tool answers what.
 - **MCP server:** `check`, `run`, `test`, `debug`, `members`, `docs` and `explain`.

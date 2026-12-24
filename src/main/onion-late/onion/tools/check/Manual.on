@@ -37,8 +37,15 @@ public:
     return read("/onion/docs/" + language + "/" + name + ".md")
   }
 
-  /** The page cut at its headings. A `#` inside a code block is not one. */
-  static synchronized def sections(language: String, name: String): List[ManualSection] {
+  /** The sections of a page that say something. */
+  static def sections(language: String, name: String): List[ManualSection] {
+    val out = new ArrayList[ManualSection]()
+    foreach s in outline(language, name) { if !s.text().isEmpty() { out.add(s) } }
+    return out
+  }
+
+  /** The page cut at its headings, those with nothing below them too. A `#` inside a code block is not one. */
+  static synchronized def outline(language: String, name: String): List[ManualSection] {
     val key = language + "/" + name
     val known: List[ManualSection]? = loaded.get(key)
     if known != null { return known!! }
@@ -48,18 +55,20 @@ public:
       var title = name
       var level = 1
       var fenced = false
+      var titled = false
       val body = new StringBuilder()
       foreach line in text!!.split("\r?\n") {
         if line.startsWith("```") { fenced = !fenced }
         val depth = if fenced { 0 } else { levelOf(line) }
         if depth > 0 {
-          if !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
+          if titled || !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
+          titled = true
           body.setLength(0)
           title = line.substring(depth).strip()
           level = depth
         } else { body.append(line).append("\n") }
       }
-      if !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
+      if titled || !body.toString().isBlank() { out.add(new ManualSection(name, title, level, body.toString().strip())) }
     }
     loaded.put(key, out)
     return out
@@ -71,45 +80,22 @@ public:
     return if index == null { [] } else { java.util.Arrays::asList(index!!.strip().split("\n")) }
   }
 
-  /** The words of a query: lower case, without punctuation around them. */
-  static def words(query: String): List[String] {
-    val out = new ArrayList[String]()
-    foreach each in query.toLowerCase(java.util.Locale::ROOT).split("[\\s,;?!`\"()]+") {
-      if !each.isEmpty() && !out.contains(each) { out.add(each) }
+  /** The section of a page with the given title and everything below it, as Markdown; null when there is none. */
+  static def part(language: String, name: String, title: String): String? {
+    val wanted = plain(title)
+    var level = 0
+    val out = new StringBuilder()
+    foreach s in outline(language, name) {
+      if level > 0 && s.level() <= level { break }
+      if level == 0 && plain(s.title()) == wanted { level = s.level() }
+      if level > 0 { out.append("#".repeat(s.level())).append(" ").append(s.title()).append("\n\n").append(s.text()).append("\n\n") }
     }
-    return out
+    return if level == 0 { null } else { out.toString().strip() }
   }
 
-  static def score(section: ManualSection, words: List[String]): Int {
-    val title = section.title().toLowerCase(java.util.Locale::ROOT)
-    val text = section.text().toLowerCase(java.util.Locale::ROOT)
-    var total = 0
-    var matched = 0
-    foreach word in words {
-      var count = 0
-      var at = text.indexOf(word)
-      while at >= 0 && count < 3 {
-        count += 1
-        at = text.indexOf(word, at + word.length())
-      }
-      val points = count + (if title.contains(word) { 6 } else { 0 })
-      if points > 0 { matched += 1 }
-      total += points
-    }
-    // A section with every word beats one that repeats a single word.
-    return if matched == 0 { 0 } else { total + matched * matched * 5 }
-  }
-
-  /** The sections that fit `query` best, best first. */
-  static def search(language: String, query: String, limit: Int): List[ManualSection] {
-    val wanted = words(query)
-    val found = new ArrayList[ManualSection]()
-    foreach name in pages(language) {
-      foreach s in sections(language, name) { if score(s, wanted) > 0 { found.add(s) } }
-    }
-    java.util.Collections::sort(found, (a: ManualSection, b: ManualSection) -> score(b, wanted) - score(a, wanted))
-    return new ArrayList[ManualSection](found.subList(0, Math::min(limit, found.size())))
-  }
+  /** A title without its marks, and without the titles above it, which a search result shows before it. */
+  static def plain(title: String): String =
+    title.substring(title.lastIndexOf(" > ") + 1).replaceAll("[`*#>]", "").strip().toLowerCase(java.util.Locale::ROOT)
 
   /** What an error or warning code means, as Markdown; null for a code that does not exist. */
   static def explain(language: String, given: String): String? {

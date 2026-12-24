@@ -26,24 +26,13 @@ greet()
 
 **ファイル: `LineFilter.on`**
 ```onion
-import {
-  java.io.BufferedReader;
-  java.io.FileReader;
-  java.io.StringReader;
-}
-
 var i: Int = 0
 val filter: (String) -> String = (line: String) -> {
   i = i + 1
-  return line + " (" + i + ")";
+  return line + " (" + i + ")"
 }
 
-val reader: BufferedReader = new BufferedReader(
-  new StringReader("First\nSecond\nThird")
-)
-
-var line: String? = null
-while (line = reader.readLine()) != null {
+foreach line in "First\nSecond\nThird".split("\n") {
   println(filter(line))
 }
 ```
@@ -89,8 +78,6 @@ println(counter2())  // 2
 
 **ファイル: `Factorial.on`**
 ```onion
-import { java.lang.NumberFormatException; }
-
 def fact(n: Int): Int {
   if n < 0 {
     println("Illegal argument")
@@ -102,14 +89,14 @@ def fact(n: Int): Int {
   return n * fact(n - 1)
 }
 
-var line: String? = null
-while (line = IO::readln("Enter number: ")) != null {
-  try {
-    val value: Int = JInteger::parseInt(line)
-    val result: Int = fact(value)
-    println("Factorial: " + result)
-  } catch e: NumberFormatException {
-    println("Invalid number")
+def main(): void {
+  var line: String? = null
+  while (line = IO::readln("Enter number: ")) != null {
+    try {
+      println("Factorial: " + fact(JInteger::parseInt(line)))
+    } catch e: NumberFormatException {
+      println("Invalid number")
+    }
   }
 }
 ```

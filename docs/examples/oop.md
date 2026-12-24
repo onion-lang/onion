@@ -346,7 +346,7 @@ class Calculator extends JFrame conforms ActionListener {
 ```
 
 **Topics:**
-- Multiple inheritance (extends JFrame, conforms ActionListener)
+- A superclass and an interface together (`extends JFrame conforms ActionListener`)
 - Swing GUI components
 - Event handling
 - `this` reference

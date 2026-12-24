@@ -33,7 +33,7 @@ onion Hello.on
 Hello, World!
 ```
 
-<!-- en: 4739d9e0c1 -->
+<!-- en: 105bb8f8e9 -->
 ### 방법 2: `onionc`로 컴파일
 
 `.class` 파일로 컴파일한 뒤 Java로 실행합니다:
@@ -43,8 +43,10 @@ Hello, World!
 onionc Hello.on
 
 # Run with Java
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+`Hello.on`의 문장들은 `HelloMain` 클래스가 됩니다. `onion.jar`는 Onion을 설치한 디렉터리에 있습니다. Windows에서는 `:` 대신 `;`을 쓰세요.
 
 <!-- en: 34f9ce5e40 -->
 ## 코드 이해하기

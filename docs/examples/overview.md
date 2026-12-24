@@ -44,8 +44,11 @@ onion Hello.on
 
 ```bash
 onionc Hello.on
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+The statements of `Hello.on` become the class `HelloMain`. `onion.jar` is in the directory where
+Onion is installed. On Windows, write `;` instead of `:`.
 
 ## Example Index
 
@@ -90,7 +93,7 @@ java Hello
 | `FizzBuzz.on` | Classic FizzBuzz | Loops, modulo, conditionals |
 | `Fibonacci.on` | Recursive vs. iterative Fibonacci | Recursion, loops, `Timing` |
 | `DataClass.on` | Record `equals`/`hashCode`/`copy` demo | Records, `toString`, `copy` |
-| `Bidirectional.on` | One record, every direction | `from re"..."`, `derive!(Json, Yaml)`, `example` |
+| `Bidirectional.on` | One record, every direction | `from re"..."`, `derive!(Json, Yaml)`, `ensures result` |
 | `CsvProcessor.on` | CSV header parsing + aggregation | `Csv::parseWithHeader` |
 | `CliArgsDemo.on` | Manual CLI argument parsing | `onion.Args` |
 | `FileWordCounter.on` | Word count from a file | File I/O, `BufferedReader` |
@@ -107,10 +110,10 @@ java Hello
 | `TodoApp.on` | Interactive CLI todo list | `ArrayList`, console I/O |
 | `HttpJsonClient.on` | HTTP + JSON client | `onion.Http` |
 | `RegexLogParser.on` | Log line parsing | `re"..."` regex match patterns |
-| `RecordLaws.on` | Record `law`/`example` clauses | `law`, `example`, compile-time checking |
+| `RecordLaws.on` | Rules of a record, checked at compile time | `ensures result` on a `static def` |
 | `SchemePrefix.on` | User-definable scheme-prefixed literals | `prefix"..."` raw string literals |
 | `ShapeFirst.on` | Shape-first scripting tour | `re"..."`, pipelines, do-notation, auto-CLI |
-| `FixedWidthDemo.on` | User-written `Shape` instance | `onion.Shape`, Outcome/Defect, `law` |
+| `FixedWidthDemo.on` | User-written `Shape` instance | `onion.Shape`, Outcome/Defect, `printable` |
 | `JsonYamlShapeDemo.on` | Named JSON/YAML shape on a record | `shape name = json`/`yaml` |
 | `ConfigEditDemo.on` | Lossless config editing | Lens, `Residue`, comment/order preservation |
 | `BrokenLogDemo.on` | Partial-failure log parsing | `onion.Shape`, `Outcome::values`/`defects` |

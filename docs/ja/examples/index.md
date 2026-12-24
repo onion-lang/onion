@@ -44,8 +44,10 @@ onion Hello.on
 
 ```bash
 onionc Hello.on
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+`Hello.on` の文は、`HelloMain` というクラスになります。`onion.jar` は、Onionをインストールしたディレクトリにあります。Windowsでは `:` の代わりに `;` を書きます。
 
 ## サンプル一覧
 
@@ -90,7 +92,7 @@ java Hello
 | `FizzBuzz.on` | 定番のFizzBuzz | ループ、剰余、条件分岐 |
 | `Fibonacci.on` | 再帰版と反復版のフィボナッチ数列 | 再帰、ループ、`Timing` |
 | `DataClass.on` | レコードの `equals`/`hashCode`/`copy` デモ | レコード、`toString`、`copy` |
-| `Bidirectional.on` | あらゆる方向に変換できる1つのレコード | `from re"..."`、`derive!(Json, Yaml)`、`example` |
+| `Bidirectional.on` | あらゆる方向に変換できる1つのレコード | `from re"..."`、`derive!(Json, Yaml)`、`ensures result` |
 | `CsvProcessor.on` | CSVヘッダの解析と集計 | `Csv::parseWithHeader` |
 | `CliArgsDemo.on` | 手動のCLI引数解析 | `onion.Args` |
 | `FileWordCounter.on` | ファイルからの単語数カウント | ファイル入出力、`BufferedReader` |
@@ -106,11 +108,11 @@ java Hello
 | `GuessNumber.on` | 数当てゲーム | `BufferedReader`、制御フロー |
 | `TodoApp.on` | 対話型CLI ToDoリスト | `ArrayList`、コンソール入出力 |
 | `HttpJsonClient.on` | HTTP + JSONクライアント | `onion.Http` |
-| `RegexLogParser.on` | ログ行の解析 | `re"..."` 正規表現によるselectパターン |
-| `RecordLaws.on` | レコードの `law`/`example` 節 | `law`、`example`、コンパイル時検査 |
+| `RegexLogParser.on` | ログ行の解析 | `re"..."` 正規表現の `match` パターン |
+| `RecordLaws.on` | コンパイル時に検査するレコードの規則 | `static def` の `ensures result` |
 | `SchemePrefix.on` | ユーザー定義スキームプレフィックス文字列 | `prefix"..."` raw文字列リテラル |
 | `ShapeFirst.on` | shape-firstスクリプティングのツアー | `re"..."`、pipeline、do記法、auto-CLI |
-| `FixedWidthDemo.on` | ユーザー定義の `Shape` インスタンス | `onion.Shape`、Outcome/Defect、`law` |
+| `FixedWidthDemo.on` | ユーザー定義の `Shape` インスタンス | `onion.Shape`、Outcome/Defect、`printable` |
 | `JsonYamlShapeDemo.on` | レコードに対する名前付きJSON/YAML shape | `shape name = json`/`yaml` |
 | `ConfigEditDemo.on` | ロスレスな設定編集 | Lens、`Residue`、コメント/順序の保持 |
 | `BrokenLogDemo.on` | 部分的な失敗を許容するログ解析 | `onion.Shape`、`Outcome::values`/`defects` |

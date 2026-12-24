@@ -38,8 +38,11 @@ Compile to `.class` files and run with Java:
 onionc Hello.on
 
 # Run with Java
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+The statements of `Hello.on` become the class `HelloMain`. `onion.jar` is in the directory where
+Onion is installed. On Windows, write `;` instead of `:`.
 
 ## Understanding the Code
 

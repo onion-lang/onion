@@ -138,7 +138,7 @@ intList.print(evilInts)   // throws: element at index 1 contains the separator, 
 
 `shape name = config` 在上一层也有同样的保护：`key = value` 行一直延伸到行尾，所以文本中含有换行的值也无法表示。`print` 和 `printLossless` 会抛出异常并指明有问题的字段，而不会插入一个多余的假条目。
 
-<!-- en: bb0121ca70 -->
+<!-- en: a0f46e4061 -->
 ## 文档
 
 写格式的名字而不是模式，就可以读取结构化文档，组件的名字作为键：
@@ -152,15 +152,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-支持的格式有 `json`、`yaml` 和 `config`。无法识别的名字是编译错误（E0076）。
+支持的格式有 `json`、`yaml`、`toml` 和 `config`。无法识别的名字是编译错误（E0076）。
 
-<!-- en: d9ea8af842 -->
+<!-- en: c9b248ab11 -->
 ### 列表、嵌套的记录和缺少的键
 
-`json` 或 `yaml` shape 读取的是结构，不只是标量。除了标量类型，它的组件还可以是：
+`json`、`yaml` 或 `toml` shape 读取的是结构，不只是标量。除了标量类型，它的组件还可以是：
 
 - 标量 `S` 的 `List[S]`：由该标量组成的 JSON 数组
-- `R`，即自己声明了 json 或 yaml shape 的记录：嵌套的对象
+- `R`，即自己声明了 json、yaml 或 toml shape 的记录：嵌套的对象
 - 这种记录的 `List[R]`：对象数组
 - 带有 `case` 并声明了 json shape 的枚举：[多种对象之一](#one-of-several)
 - 以上任意一种的 `T?`：键可以缺少或为 `null`，此时组件为 `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-嵌套的记录通过按声明顺序的**第一个** json shape 来读取；没有 json shape 时，使用第一个 yaml shape。记录可以在任何地方声明，甚至可以包含它自己（`record Node(name: String, kids: List[Node])`）。
+嵌套的记录通过按声明顺序的**第一个** json shape 来读取；没有 json shape 时，使用第一个 yaml 或 toml shape。记录可以在任何地方声明，甚至可以包含它自己（`record Node(name: String, kids: List[Node])`）。
 
 失败仍会累积，每个失败都给出发生位置的完整路径。坏元素不会掩盖它的兄弟元素：
 
@@ -193,7 +193,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-yaml shape 用同样的方式读取工作流或 compose 文件，缺陷信息会指出所在的行：
+`yaml` shape 用同样的方式读取工作流或 compose 文件，`toml` shape 则读取 `Cargo.toml`，缺陷信息会指出所在的行：
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -204,10 +204,10 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 77a4cdaedb -->
+<!-- en: 5c7ade45af -->
 ### 默认值
 
-在 `json`、`yaml` 或 `config` 文档中，如果键不存在，就使用组件的默认值：
+在 `json`、`yaml`、`toml` 或 `config` 文档中，如果键不存在，就使用组件的默认值：
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -226,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` 会写出每个组件。`config` shape 的 `parseLossless` 和 `printLossless` 不会为使用了的默认值添加行。对有默认值的组件，`config` shape 无法写出 `null`，会抛出 `IllegalArgumentException`。
 - 正则 shape 和 `derive!` 不使用默认值。
 
-<!-- en: 5b2d0a4e76 -->
+<!-- en: 9693a76422 -->
 ### 每种格式能读什么
 
-只有 `json` 和 `yaml` 能做到这么多。正则和 `config` 的 shape 只支持标量；由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
+只有 `json`、`yaml` 和 `toml` 能做到这么多。正则和 `config` 的 shape 只支持标量；由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
 
-正则和 `config` 的 shape 与 `json`、`yaml` 一样接受标量的 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
+正则和 `config` 的 shape 与其他格式一样接受标量的 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
 
 <!-- en: c74b8c01ce -->
 ### 多种对象之一 {#one-of-several}
@@ -376,10 +376,10 @@ public:
 
 如果谓词的参数类型无法抽样，就是错误（E0113），而不是悄悄跳过：没有运行的检查不能看起来像通过了一样。
 
-<!-- en: 0dfe11497e -->
+<!-- en: 13975a5aed -->
 ## 编写自己的 shape
 
-自带的派生方式（`re""`、`json`、`yaml`、`config`）有意设计为封闭的集合，它们的定律随之提供。对编译器从未见过的格式，例如定宽记录、二进制帧或专用的通信协议，请直接实现 `onion.Shape[T]`：
+自带的派生方式（`re""`、`json`、`yaml`、`toml`、`config`）有意设计为封闭的集合，它们的定律随之提供。对编译器从未见过的格式，例如定宽记录、二进制帧或专用的通信协议，请直接实现 `onion.Shape[T]`：
 
 ```onion
 class FixedWidth conforms Shape[Person] {
@@ -411,7 +411,7 @@ def fixedWidthL1(): Boolean
 
 像 `fixedWidthL1` 这样的谓词，可以再加上一个你自己选定的值。结果为假时是 E0113。
 
-<!-- en: 0b6a089b10 -->
+<!-- en: 7b40655664 -->
 ## 何时直接使用 `Shapes`
 
 `onion.Shapes` 以普通 API 的形式提供 `shape name = ...` 所派生的四种构造方式，用于为不是你声明的类型创建 shape：
@@ -419,6 +419,7 @@ def fixedWidthL1(): Boolean
 - `Shapes::regex`：`re"..."` 形式
 - `Shapes::json`：`json` 形式；它的五参数重载接受扩展的组件标签（`List[Int]`、`Nested`、末尾的 `?`），并为每个组件接受一个返回嵌套 shape 的函数
 - `Shapes::yaml`：`yaml` 形式
+- `Shapes::toml`：`toml` 形式
 - `Shapes::config`：`config` 形式，与 `shape name = config` 一样无损（`parseLossless`/`printLossless`）
 
 <!-- en: 357ead54ab -->

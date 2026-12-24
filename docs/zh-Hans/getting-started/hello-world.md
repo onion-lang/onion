@@ -33,7 +33,7 @@ onion Hello.on
 Hello, World!
 ```
 
-<!-- en: 4739d9e0c1 -->
+<!-- en: 105bb8f8e9 -->
 ### 方法二：用 `onionc` 编译
 
 编译成 `.class` 文件，再用 Java 运行：
@@ -43,8 +43,10 @@ Hello, World!
 onionc Hello.on
 
 # Run with Java
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+`Hello.on` 中的语句会成为类 `HelloMain`。`onion.jar` 在安装 Onion 的目录中。在 Windows 上，请用 `;` 代替 `:`。
 
 <!-- en: 34f9ce5e40 -->
 ## 理解代码

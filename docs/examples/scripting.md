@@ -164,13 +164,7 @@ val celsius = 25.0
 println(celsius + "C = " + celsius.celsiusToFahrenheit().rounded(2) + "F")
 ```
 
-## Next Steps
-
-- [JSON & HTTP Examples](json-http.md) - Network and data format scripting
-- [Error Handling Examples](error-handling.md) - Validate inputs and handle failures
-- [Tools: Script Runner](../tools/script-runner.md) - Run scripts directly
-
-### Reading a log, and reporting the lines that would not read
+## Reading a log, and reporting the lines that would not read
 
 `parseAll` drops a malformed line without trace. A shape returns one `Outcome` per
 line, so the rows and the reasons the rest failed are both in hand, with line numbers.
@@ -222,3 +216,9 @@ tool setport(path: String, port: Int): Int
 
 Comments, blank lines, key order, spacing and unknown keys all survive; `diff` shows
 one line. `--plan` shows the read and the write before anything happens.
+
+## Next Steps
+
+- [JSON & HTTP Examples](json-http.md) - Network and data format scripting
+- [Error Handling Examples](error-handling.md) - Validate inputs and handle failures
+- [Tools: Script Runner](../tools/script-runner.md) - Run scripts directly

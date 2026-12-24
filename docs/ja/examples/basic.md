@@ -55,7 +55,7 @@ for var i: Int = 0; i < list.size; i = i + 1 {
 ```
 
 **トピック:**
-- 配列リテラル
+- リストリテラル
 - `+` による文字列連結
 - `.size` プロパティ
 - 標準出力
@@ -88,7 +88,7 @@ Hello, Alice!
 
 ## 動的リスト
 
-`<<` 追加演算子を使ったArrayListの利用:
+`<<` 追加演算子でリストに要素を足す:
 
 **ファイル: `List.on`**
 ```onion
@@ -105,8 +105,7 @@ for var i: Int = 0; i < list.size; i = i + 1 {
 ```
 
 **トピック:**
-- Javaクラスのインポート
-- ArrayListの作成
+- 空のリストの作成
 - `<<` 追加演算子
 - コレクションのインデックスアクセス
 
@@ -262,7 +261,7 @@ public:
 
 **トピック:**
 - `Csv::parseWithHeader` によるCSVパース
-- `List<Map<String, String>>` の反復
+- `List[Map[String, String]]` の反復
 - `JInt::parseInt` による文字列から整数への変換
 - null安全なフィールドアクセス
 

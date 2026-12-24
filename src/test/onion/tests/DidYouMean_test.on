@@ -164,16 +164,16 @@ public:
 """, ["E0005", "(length)"])
     }
 
-    test("hints that size is a property, not a method") {
+    test("hints that length is a property, not a method") {
       failsWithSuggestion("""
 class Test {
 public:
   static def main(args: String[]): Int {
     val arr: Int[] = new Int[3];
-    return arr.size();
+    return arr.length();
   }
 }
-""", ["E0005", "(size)"])
+""", ["E0005", "(length)"])
     }
 
     test("hints this.<field> for a bare field reference") {

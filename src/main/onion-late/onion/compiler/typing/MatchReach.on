@@ -66,6 +66,9 @@ public:
     typing.report(error, node, items)
   }
   def permittedNames(ct: TypedAST.ClassType): java.util.List[String] = ct.javaPermittedSubclassNames()
+  /** The name of `t`, or of its box when it is a primitive. */
+  def boxedName(t: TypedAST.Type): String =
+    if isBasic(t) { asType(onion.compiler.toolbox.OnionBoxingRules::boxedType(bodyContext.table(), t as TypedAST.BasicType)).name() } else { nameOf(t) }
   def isRecordClass(ct: TypedAST.ClassType): Boolean = ct.isCompiledRecord()
   def listGet(): TypedAST.Method {
     foreach m in bodyContext.load("java.util.List").methods("get") {

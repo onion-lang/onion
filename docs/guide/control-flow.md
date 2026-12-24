@@ -311,6 +311,7 @@ def eval(e: Expr): Int = e match {
 ```
 
 - Such a case does not cover its record: without the last `case`, this `match` is E0042.
+- Cases may cover a record together: `F(true, _)`, `F(false, true)` and `F(false, false)` need no `case _`.
 - A name alone always binds, so write a constant qualified: `Color::RED`.
 
 When the matched value's type is a `sealed` interface, the compiler

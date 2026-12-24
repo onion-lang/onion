@@ -1353,3 +1353,11 @@ A library's class that shared a name with a standard one was replaced by it, wit
 - **Applies to** `onion`, `onion run`, `onion test` and a packaged jar. The last three exit with 1 for any nonzero value.
 - **What you see:** a script that returns a count or another result now looks like a failure to a shell or a CI job.
 - **Fix:** declare `void`, or return 0 on success.
+
+## A `match` must cover what a nested pattern leaves out
+
+`w match { case W(s: String) => 5 }` compiled, and gave 0 or null when the component was not a `String`.
+
+- **Affected:** a `match` used as a value, or on a sealed type, whose record patterns narrow a component: `W(s: String)`, `Add(Num(a), r)`.
+- **What you see:** E0129, or E0042 on a sealed type, with a value that is left out.
+- **Fix:** add the missing case, or `case _ => ...`.

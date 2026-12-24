@@ -237,6 +237,7 @@ keeps what the language offers in one file.
 - [x] `new Lru(2, (k: String) -> k.length())` without its type arguments.
 - [x] A field's type from its value: `val lock = new ReentrantLock()`.
 - [x] A value inside a destructuring pattern: `case Bin("+", l, r)`.
+- [x] A `match` that covers only some values of a component is an error, not a silent 0.
 
 ## Not planned
 

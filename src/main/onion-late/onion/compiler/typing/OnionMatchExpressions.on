@@ -49,8 +49,8 @@ final class OnionMatchExpressions {
    * What a case binds. SINGLE: `name` at `bindingType`. MULTI: a record pattern of
    * `bindingType`, its `entries` and the `nested` conditions of its inner patterns.
    * REGEX: one String per name, read out of `groupsVar`.
-   * `partial`: a component is compared with a value (`case Bin("+", l, r)`), so the case does
-   * not cover the record's type.
+   * `partial`: a component's pattern can fail (`case Bin("+", l, r)`, `case Add(l, n: Num)`), so
+   * the case does not cover the record's type.
    */
   record Binding(kind: Int, name: String?, bindingType: TypedAST.Type?, entries: List[BindingEntry],
                  nested: List[TypedAST.Term], groupsVar: ClosureLocalBinding?, names: List[String], partial: Boolean)
@@ -72,7 +72,7 @@ final class OnionMatchExpressions {
 
   // ---------------------------------------------------------------- small helpers
 
-  static def rawOf(x: Object): TypedAST.Type {
+  internal static def rawOf(x: Object): TypedAST.Type {
     if x is TypedAST.AppliedClassType { return asType((x as TypedAST.AppliedClassType).raw()) }
     return x as TypedAST.Type
   }
@@ -146,7 +146,7 @@ final class OnionMatchExpressions {
   }
 
   /** An Onion record, or a compiled one written with its dotted name (`Result.Ok`, #1932); null when neither (reported). */
-  def resolveRecordClass(node: AST.Node, name: String): TypedAST.ClassType? {
+  internal def resolveRecordClass(node: AST.Node, name: String): TypedAST.ClassType? {
     // Scope-aware first, as `new` and a type pattern resolve it: a nested record shadows a top-level one (#3632).
     val mapped: TypedAST.Type? = sel.mapFrom(sel.recordTypeNode(node.location(), name))
     if mapped != null {
@@ -164,7 +164,7 @@ final class OnionMatchExpressions {
    * the body comes after them and is not one. A compiled Onion record has one constructor,
    * which takes exactly the components.
    */
-  static def componentsOf(ct: TypedAST.ClassType): List[TypedAST.FieldRef] {
+  internal static def componentsOf(ct: TypedAST.ClassType): List[TypedAST.FieldRef] {
     val out: List[TypedAST.FieldRef] = new ArrayList[TypedAST.FieldRef]()
     val all = ct.fields()
     var limit: Int = all.length
@@ -210,7 +210,7 @@ final class OnionMatchExpressions {
       if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind, context) { return null }
     }
     return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String](),
-      comparesValue(dp)))
+      coverage().isPartial(dp, asType(applied))))
   }
 
   /** One component's pattern, to any depth; false when it fails (reported). */
@@ -279,14 +279,8 @@ final class OnionMatchExpressions {
 
   // ---------------------------------------------------------------- patterns
 
-  /** Whether a record pattern compares a component, at any depth, with a value. */
-  def comparesValue(dp: AST.DestructuringPattern): Boolean {
-    foreach component in sel.fieldPatterns(dp) {
-      if component is AST.ExpressionPattern { return true }
-      if component is AST.DestructuringPattern && comparesValue(component as AST.DestructuringPattern) { return true }
-    }
-    return false
-  }
+  /** Made when asked for, each with a budget of its own. */
+  def coverage(): MatchCoverage = new MatchCoverage(this, sel)
 
   def introducesBinding(p: AST.Pattern): Boolean {
     if p is AST.TypePattern { return (p as AST.TypePattern).name() != "_" }
@@ -328,10 +322,10 @@ final class OnionMatchExpressions {
   }
 
   /** An `enum` with constants, declared here or read from a class file. */
-  static def isEnumClass(x: Object): Boolean = isClassType(x) && Modifier::isEnum(asClassType(x).modifier())
+  internal static def isEnumClass(x: Object): Boolean = isClassType(x) && Modifier::isEnum(asClassType(x).modifier())
 
   /** An enum's constants, in declaration order; a `static val` of the enum's type is not one. */
-  static def enumConstants(declared: TypedAST.ClassType): List[String] {
+  internal static def enumConstants(declared: TypedAST.ClassType): List[String] {
     val out: List[String] = new ArrayList[String]()
     foreach f in declared.fields() {
       if Modifier::isEnum(f.modifier()) { out.add(f.name()) }
@@ -510,6 +504,8 @@ final class OnionMatchExpressions {
 
   /** The binding the last regex pattern made; read right after `regexPattern` returns. */
   var regexBinding: Binding
+  /** What the match just checked leaves out, when its patterns look into a record; for E0129. */
+  var leftOut: String = ""
 
   /** `case re"..." (g1, g2) =>` over a String: the groups are read once, as part of the condition. */
   def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
@@ -604,7 +600,7 @@ final class OnionMatchExpressions {
 
   // ---------------------------------------------------------------- exhaustiveness
 
-  static def isSubtypeMatch(sel: MatchReach, matched: TypedAST.Type, sealedSubtype: TypedAST.ClassType): Boolean {
+  internal static def isSubtypeMatch(sel: MatchReach, matched: TypedAST.Type, sealedSubtype: TypedAST.ClassType): Boolean {
     // A type pattern over a generic hierarchy binds a parameterization; compare on the raw class (#311).
     val matchedRaw = rawOf(matched)
     if !isClassType(matchedRaw) { return false }
@@ -663,6 +659,34 @@ final class OnionMatchExpressions {
     return expr is AST.BooleanLiteral && (expr as AST.BooleanLiteral).value() == value
   }
 
+  /** Whether an unguarded record pattern takes only some values of its record. */
+  def anyLooksInside(conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Boolean {
+    for var i: Int = 0; i < cases.size(); i++ {
+      if data[i].guard() != null { continue }
+      foreach p in cases[i] {
+        if p is AST.DestructuringPattern && coverage().isPartial(p as AST.DestructuringPattern, conditionType) { return true }
+      }
+    }
+    return false
+  }
+
+  /** As `exhaustiveness`, when a record pattern looks into its components: they are weighed together. */
+  def exhaustivenessInside(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
+    val unguarded: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    for var i: Int = 0; i < cases.size(); i++ {
+      if data[i].guard() == null { unguarded.addAll(cases[i]) }
+    }
+    val missing = coverage().missing(unguarded, conditionType)
+    if missing.isEmpty() { return 1 }
+    val raw = rawOf(conditionType)
+    if !isClassType(raw) || !MatchCoverage::isSealedType(sel, asClassType(raw)) {
+      leftOut = String::join(", ", missing)
+      return 0
+    }
+    host.report(SemanticError::NON_EXHAUSTIVE_PATTERN_MATCH, node, Items::of(conditionType, missing.toArray(new String[0])))
+    return 2
+  }
+
   /**
    * The exhaustiveness check of a match with no catch-all. Answers 1 when it
    * is exhaustive, 2 when it reported E0042 (or the null-safety error), 0 otherwise.
@@ -675,6 +699,7 @@ final class OnionMatchExpressions {
       return 2
     }
     val conditionClass = rawOf(conditionType)
+    if anyLooksInside(conditionType, cases, data) { return exhaustivenessInside(node, conditionType, cases, data) }
     if isClassDefinition(conditionClass) && definition(conditionClass).isSealed() {
       val matched = unguardedMatched(data)
       if matched.isEmpty() { return 0 }
@@ -931,6 +956,7 @@ public:
     if catchAllSeen && node.elseBlock() != null { host.warnUnreachable((node.elseBlock() as AST.BlockExpression).location()) }
     var isExhaustive = wildcard[0]
     var reportedNonExhaustive = false
+    leftOut = ""
     if node.elseBlock() == null && !wildcard[0] {
       val verdict = exhaustiveness(node, conditionType, cases, data)
       if verdict == 1 { isExhaustive = true }
@@ -956,7 +982,7 @@ public:
         if !host.isVoid(ct) && !ct.isBottomType() { yieldsValue = true }
       }
       if !reportedNonExhaustive && !asStatement && !discarded && yieldsValue {
-        sel.reportTyping(SemanticError::MATCH_VALUE_NEEDS_DEFAULT, node, new Object[0])
+        sel.reportTyping(SemanticError::MATCH_VALUE_NEEDS_DEFAULT, node, if leftOut.isEmpty() { new Object[0] } else { Items::of(leftOut) })
         reportedNonExhaustive = true
       }
       // After E0042 or E0129 an expression match takes the expected type, so no second E0020 follows.

@@ -164,7 +164,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "ILLEGAL_INHERITANCE" => return "error.semantic.illegalInheritance|s0|r1"
       case "INTERFACE_REQUIRED" => return "error.semantic.interfaceRequired|t0"
       case "UNIMPLEMENTED_ABSTRACT_METHOD" => return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
-      case "MATCH_VALUE_NEEDS_DEFAULT" => return "error.semantic.matchValueNeedsDefault"
       case "IMPLEMENTATION_NOT_PUBLIC" => return "error.semantic.implementationNotPublic|s0|s1|s2|s3|s4"
       case "CONFLICTING_INTERFACE_DEFAULTS" => return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
       case "ABSTRACT_CLASS_INSTANTIATION" => return "error.semantic.abstractClassInstantiation|t0"
@@ -1765,6 +1764,10 @@ public:
         }
       case "AMBIGUOUS_CONSTRUCTOR" =>
         return ambiguousConstructor(items)
+      case "MATCH_VALUE_NEEDS_DEFAULT" =>
+        // The values left out, when the patterns look into a record's components.
+        val leftOut: String? = if items.length > 0 { format1(message("error.suggestion.matchLeavesOut"), str(items[0])) } else { null }
+        return appendSuggestion(message("error.semantic.matchValueNeedsDefault"), leftOut)
       case "NON_EXHAUSTIVE_PATTERN_MATCH" =>
         return nonExhaustivePatternMatch(items)
       case "MISSING_RETURN" =>

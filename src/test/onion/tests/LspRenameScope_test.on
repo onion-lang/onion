@@ -104,6 +104,14 @@ public:
       refused("val <1>a = 1\n", "1a", "is not a name")
     }
 
+    test("a lambda that calls itself by its val's name") {
+      val server = service()
+      val source = "def run(): Int {\n  val fact: (Int) -> Int = n -> if n < 2 { 1 } else { n * fact(n - 1) }\n  return fact(3)\n}\nprintln(run())\n"
+      lsp.openDocument(server, "file:///f.on", source)
+      val changes = lsp.rename(server, "file:///f.on", 2, 10, "f")!!.getChanges()
+      assertEquals(applied(source, changes.get("file:///f.on")), source.replace("fact", "f"))
+    }
+
     test("a file with syntax errors is refused") {
       refused("val <1>a = 1\nprintln(a)\nval = \n", "b", "syntax errors")
     }

@@ -73,7 +73,7 @@ final class OnionMethodReferences {
   }
 
   /** The functions a call of the bare `name` reaches first: a method here, an imported one, one of this or another file. */
-  def functionsNamed(name: String, context: LocalContext): ArrayList[TypedAST.Method] {
+  internal def functionsNamed(name: String, context: LocalContext): ArrayList[TypedAST.Method] {
     val found = new ArrayList[TypedAST.Method]()
     foreach m in MethodResolution::candidatesOf(bodyContext.definition() as TypedAST.ObjectType, name, typing.table_()) {
       if !context.isStatic() || !calls.isInstanceMethod(m) { found.add(m) }
@@ -90,7 +90,7 @@ final class OnionMethodReferences {
   }
 
   /** Whether `name` is a variable or a field here, which comes before any function. */
-  def isVariable(name: String, context: LocalContext): Boolean {
+  internal def isVariable(name: String, context: LocalContext): Boolean {
     if context.lookup(name) != null || context.isFailedDeclaration(name) { return true }
     if bodyContext.definition().findField(name) != null { return true }
     val top = bodyContext.topLevelClass()

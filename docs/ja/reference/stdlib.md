@@ -2615,6 +2615,8 @@ xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい List
 ```
 
+配列に使うと `List` が返ります。`Int[]` や `Byte[]` でも同じです。`bytes.map { b -> b & 0xff }` は `List[Int]` です。
+
 ### コレクションを作る
 
 | 作るもの | 書き方 |

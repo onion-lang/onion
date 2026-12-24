@@ -24,7 +24,7 @@ import {
  *   x.m { y -> }   untyped lambdas: each overload typed without reporting; the one that takes
  *                  every lambda directly and ranks highest wins, as on #2447; the winner is
  *                  remembered per call site (#2452)
- *   arr.m()        an array of references reads as its `toList()` when only `List` has `m`
+ *   arr.m()        an array reads as its `toList()` when only `List` has `m`
  *
  * `ExtensionCallReach` supplies the typing state for extension calls.
  */
@@ -101,22 +101,20 @@ final class OnionExtensionCalls {
     return new TypedAST.AsInstanceOf(node.location(), target, asType(read))
   }
 
-  /** `arr.distinct()` on an array of references: the array as its `toList()`, when the array
-   *  has no `m` itself but `List` does. Null otherwise. */
-  def arrayAsList(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term? {
-    if !isArray(targetType) { return null }
-    val at = targetType as TypedAST.ArrayType
-    if !(at.dimension() > 1 || !at.component().isBasicType()) { return null }
-    if host.collect(targetType, node.name(), false).length != 0 { return null }
-    val toList = candidates.choose(targetType, "toList", new TypedAST.Term[0], false)
-    if toList.length != 1 { return null }
-    val listed: TypedAST.Term? = buildExtensionCall(host.toListCall(node), target, targetType, new TypedAST.Term[0], context, null, toList[0])
+  /** `arr.distinct()` on an array: the array as its `toList()`, when the array has no `m` itself
+   *  but `List` does; `arr?.distinct()` reads it through `?.`. Null otherwise. */
+  internal def arrayAsList(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, safe: Boolean): TypedAST.Term? {
+    if !isArray(targetType) || name == "toList" || host.collect(targetType, name, false).length != 0 { return null }
+    val listed: TypedAST.Term? =
+      if safe { tryZeroArgExtensionAccessForSafeNav(node, "toList", target, targetType, context, null) }
+      else { tryZeroArgExtensionAccess(node, "toList", target, targetType, context, null) }
     if listed == null { return null }
-    val listType = (listed as TypedAST.Term).`type`()
-    if !isObjectType(listType) { return null }
-    if host.collect(asObjectType(listType), node.name(), false).length == 0 { return null }
+    val listType = withoutNull((listed as TypedAST.Term).`type`())
+    if !isObjectType(listType) || host.collect(asObjectType(listType), name, false).length == 0 { return null }
     return listed
   }
+
+  static def withoutNull(t: TypedAST.Type): TypedAST.Type = if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
 
   def buildExtensionCall(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
                          context: LocalContext, expected: TypedAST.Type?, ext: TypedAST.ExtensionMethodDefinition): TypedAST.Term {
@@ -366,7 +364,7 @@ public:
     }
     val chosen = selection(targetType, node.name(), params, target)
     if chosen.length == 0 {
-      val listed: TypedAST.Term? = arrayAsList(node, target, targetType, context)
+      val listed: TypedAST.Term? = arrayAsList(node, node.name(), target, targetType, context, false)
       if listed != null {
         val l = listed as TypedAST.Term
         return tryExtensionMethodCall(node, l, asObjectType(l.`type`()), params, context, expected, reportIfNotFound)
@@ -490,7 +488,11 @@ public:
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                           context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
-    if chosen.length == 0 { return derivedSafeCall(node, name, target, targetType, context, expected) }
+    if chosen.length == 0 {
+      val listed = arrayAsList(node, name, target, targetType, context, true)
+      if listed != null { return tryZeroArgExtensionAccessForSafeNav(node, name, listed!!, asObjectType(withoutNull(listed!!.`type`())), context, expected) }
+      return derivedSafeCall(node, name, target, targetType, context, expected)
+    }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
       return Absent::noTerm()
@@ -510,6 +512,8 @@ public:
                                 context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
     if chosen.length == 0 {
+      val listed = arrayAsList(node, name, target, targetType, context, false)
+      if listed != null { return tryZeroArgExtensionAccess(node, name, listed!!, asObjectType(listed!!.`type`()), context, expected) }
       val derived: TypedAST.Method? = DerivedConversions::find(targetType, name)
       if derived == null { return Absent::noTerm() }
       val receiver = new TypedAST.Term[1]
@@ -556,7 +560,7 @@ public:
       if m.arguments().length - candidates.dictionaryCount(m) == args.length { found.add(m) }
     }
     if found.isEmpty() {
-      val listed: TypedAST.Term? = arrayAsList(node, target, targetType, context)
+      val listed: TypedAST.Term? = arrayAsList(node, node.name(), target, targetType, context, false)
       if listed != null {
         val l = listed as TypedAST.Term
         return tryExtensionMethodCallBidirectional(node, l, asObjectType(l.`type`()), context, expected, untyped)

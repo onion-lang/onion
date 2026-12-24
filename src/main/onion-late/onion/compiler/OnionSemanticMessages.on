@@ -27,8 +27,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return wildcard.lowerBoundOrNull()
   }
 
-  static def isArrayPipeline(name: String): Boolean = Typing::isArrayPipeline(name)
-
   // ---- Reading items ----
 
   static def str(item: Object): String {
@@ -955,20 +953,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return false
   }
 
-  /** The builtin array pipelines take a `T[]`, which a primitive array is not (#2458). */
-  static def primitiveArrayPipelineHint(t: Object?, name: String): String? {
-    if !isArray(t) { return null }
-    val at = asArray(t as Object)
-    if at.dimension() != 1 || !at.component().isBasicType() || !isArrayPipeline(name) { return null }
-    val component: Object = at.component()
-    if component === TypedAST.BasicType::INT || component === TypedAST.BasicType::LONG || component === TypedAST.BasicType::DOUBLE {
-      val conversion = "java.util.Arrays::stream(xs).boxed().toList()"
-      val snippet = if name == "toList" { conversion } else { conversion + "." + name + "(...)" }
-      return format(message("suggestion.primitiveArrayPipeline"), [typeName(at), snippet])
-    }
-    return format(message("suggestion.primitiveArrayPipelineCopy"), [typeName(at), typeName(at.component())])
-  }
-
   static def fieldNamed(targetType: Object?, name: String): Boolean {
     if !isObjectType(targetType) { return false }
     val fields = asObjectType(targetType as Object).fields()
@@ -1334,15 +1318,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     val streamHint = streamToListHint(targetType, name)
-    val arrayHint = primitiveArrayPipelineHint(targetType, name)
     val stringName = foreignStringName(name)
     val memberName = foreignMemberName(targetType, name)
     val collectionName = foreignCollectionName(name)
     var suggestion: String? = null
     if streamHint != null {
       suggestion = streamHint
-    } else if arrayHint != null {
-      suggestion = arrayHint
     } else if enclosingStaticOwner != null {
       suggestion = format1(message("suggestion.didYouMean"), (enclosingStaticOwner as String) + "::" + name)
     } else if !calledStatically && stringName != null && isClassNamed(targetType, "java.lang.String") {

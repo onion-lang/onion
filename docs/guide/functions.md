@@ -296,6 +296,18 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+### Lambda That Calls Itself
+
+A `val` with a function type may use its own name inside the lambda:
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+The type is required. When a function named `fact` is already in reach, the call goes to that one.
+
 ## Closures
 
 Lambdas can capture variables from their enclosing scope:
@@ -413,7 +425,7 @@ println(factorial(1000))  // Works without stack overflow!
 **Limitations:**
 - Direct self-recursion is optimized automatically; mutual recursion (two or more methods calling each other in tail position) is *not* detected automatically
 - The recursive call must be in return position (no operations after the call)
-- A [local function](#local-functions) is optimized too; a lambda that calls itself through a variable is not
+- A [local function](#local-functions) is optimized too, and so is a [lambda that calls itself](#lambda-that-calls-itself)
 
 ### Mutual Recursion
 

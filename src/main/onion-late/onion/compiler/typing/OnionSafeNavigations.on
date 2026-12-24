@@ -195,7 +195,9 @@ public:
   def typeSafeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val typedTarget: TypedAST.Term? = host.typed(node.target(), context)
     if typedTarget == null { return Absent::noTerm() }
-    val target = typedTarget as TypedAST.Term
+    // An array has a List's methods through its `toList()`.
+    val listed = host.safeArrayAsList(node, typedTarget as TypedAST.Term, context)
+    val target = if listed != null { listed!! } else { typedTarget as TypedAST.Term }
     val wanted: TypedAST.Type? = expected
 
     // An untyped lambda takes its parameter types from the method, so it cannot be typed

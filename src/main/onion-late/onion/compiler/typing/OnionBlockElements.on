@@ -257,8 +257,9 @@ final class OnionBlockElements {
       return new TypedAST.NOP(node.location())
     }
     val lhsType = declared as TypedAST.Type
-    // A local `def`: bound before its closure is typed, so the body may call itself.
-    if host.isLocalDef(node.modifiers()) {
+    // A local `def`, or `val f: (Int) -> Int = n -> ...`: bound before its closure is typed, so the
+    // body may call itself.
+    if host.isLocalDef(node.modifiers()) || host.isRecursiveLambda(node, context) {
       host.checkAndReportShadowing(node.name(), node.location(), context)
       val index = context.add(node.name(), lhsType, false)
       context.markLocalDef(node.name())

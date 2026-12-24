@@ -1,88 +1,54 @@
-import {
-  onion.compiler.CompileError
-  regression.ShellSuite
-}
+import { regression.ShellSuite }
 
 /**
- * `toList` is the exception: the prelude has one for each primitive array.
- * The other builtin array pipelines (`map`, `filter`, ...) take a `T[]`, which a
- * primitive array (`Int[]`) cannot be, as in Java. A call on one is a single E0005,
- * not an E0000 reading "type Int[] is expected, but type Int[] is used" (#2458).
+ * A primitive array (`Int[]`, `Byte[]`) has the methods of a List, as an array of objects does:
+ * the elements are copied into a List first. A mistake is still one error (#2458).
  */
 class PrimitiveArrayPipelineSpec extends ShellSuite {
-  def errors(src: String): List[CompileError] = errors(src, "test.on", 10)
-
-  def errorCodes(src: String): List[String?] = diagnosticCodes(errors(src))
+  def output(src: String): String = captureScript(src, "None", []).output().trim()
 
 public:
   def this {
-    // a builtin pipeline call on a primitive array
-    test("map with a lambda is one E0005") {
-      assertEquals(errorCodes("""val b = new Int[2]
-IO::println(b.map { x -> x })
-"""), ["E0005"])
-    }
-
-    test("filter with a lambda is one E0005") {
-      assertEquals(errorCodes("""val b = new Double[2]
-IO::println(b.filter { x -> x > 0.0 })
-"""), ["E0005"])
-    }
-
-    test("toList compiles: the prelude copies a primitive array into a List") {
-      assertEquals(errorCodes("""val b = new Int[2]
-IO::println(b.toList())
-"""), [])
-    }
-
-    // the hint
-    test("shows a conversion that compiles, for Int[]") {
-      val msg = errors("""val b = new Int[2]
-IO::println(b.map { x -> x })
-""").map { it -> it.message }.join("")
-      assert(msg.contains("java.util.Arrays::stream(xs).boxed().toList().map(...)"))
-      assert(!msg.contains("wait"))
-    }
-
-    test("the conversion it shows runs") {
-      assertSuccess("[0, 14]", runScript("""def main(args: String[]): String {
-  val xs = new Int[2]
-  xs[1] = 7
-  return java.util.Arrays::stream(xs).boxed().toList().map { x -> x * 2 }.toString()
-}
-""", "None"))
-    }
-
-    test("is left out for Char[], which has no Arrays::stream") {
-      val msg = errors("""val b = new Char[2]
-IO::println(b.map { x -> x })
-""").map { it -> it.message }.join("")
-      assert(!msg.contains("Arrays::stream"))
-    }
-
-    foreach elem in ["Char", "Short", "Float", "Byte", "Boolean"] {
-      foreach call in ["map { x -> x }", "filter { x -> true }"] {
-        test("is a copy into a List, never `wait`, for #{elem}[].#{call}") {
-          val errs = errors("""val b = new #{elem}[2]
-IO::println(b.#{call})
-""")
-          assertEquals(diagnosticCodes(errs), ["E0005"])
-          val msg = errs.map { it -> it.message }.join("")
-          assert(!msg.contains("wait"))
-          assert(msg.contains("val ys: List[#{elem}] = []; foreach x in xs { ys.add(x) }"))
-        }
+    foreach (elem, shown) in ["Byte": "7", "Short": "7", "Int": "7", "Long": "7", "Float": "7.0", "Double": "7.0"] {
+      test("map, filter, sum and the rest work on #{elem}[]") {
+        assertEquals(output("""val xs = new #{elem}[3]
+xs[1] = 7
+println(xs.map { x -> "<" + x + ">" }.join(""))
+println(xs.filter { x -> x > 0 }.size)
+println(xs.maxBy { x -> x })
+println(xs.isEmpty())
+println(xs.indexOfFirst { x -> x > 0 })""").lines().toList(), ["<#{shown.replace("7", "0")}><#{shown}><#{shown.replace("7", "0")}>", "1", shown, "false", "1"])
       }
     }
 
-    foreach elem in ["Char", "Short", "Float", "Byte", "Boolean"] {
-      test("the copy it shows for #{elem}[] runs") {
-        assertSuccess("[2]", runScript("""def main(args: String[]): String {
-  val xs = new #{elem}[2]
-  val ys: List[#{elem}] = []; foreach x in xs { ys.add(x) }
-  return "[" + ys.size + "]"
-}
-""", "None"))
-      }
+    test("Char[] and Boolean[] too") {
+      assertEquals(output("""println("a-b".toCharArray().map { c -> c.isLetter() })
+val bs = new Boolean[2]
+bs[0] = true
+println(bs.count { b -> b })""").lines().toList(), ["[true, false, true]", "1"])
+    }
+
+    test("the array stays as it is, and a safe call passes null on") {
+      assertEquals(output("""val xs = new Int[2]
+xs[0] = 5
+println(xs.sorted())
+println(xs[0])
+val none: Int[]? = null
+println(none?.map { x -> x + 1 })""").lines().toList(), ["[0, 5]", "5", "null"])
+    }
+
+    test("a nullable array with a value, and names without parentheses") {
+      assertEquals(output("""val a: String[]? = "b,a".split(",")
+println(a?.map { x -> x + "!" })
+println(a?.sorted())
+println(a?.isEmpty)
+println("b,a".split(",").sorted)""").lines().toList(), ["[b!, a!]", "[a, b]", "false", "[a, b]"])
+    }
+
+    test("a mistake is one error, and the elements keep their type") {
+      assertEquals(errorCodes("val b = new Int[2]\nIO::println(b.map(3))", "test.on", 10), ["E0005"])
+      assertEquals(errorCodes("val b = new Int[2]\nval s: List[String] = b.toList()", "test.on", 10).size, 1)
+      assertEquals(errorCodes("val b = new Byte[2]\nIO::println(b.nope())", "test.on", 10), ["E0005"])
     }
 
     // arrays the pipelines do take

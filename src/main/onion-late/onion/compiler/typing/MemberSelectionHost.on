@@ -58,6 +58,11 @@ public:
     calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, null)
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
     calls.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context, null)
+  def safeArrayAsList(node: AST.SafeMethodCall, target: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    val tp = target.`type`()
+    val inner = if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+    return if inner is TypedAST.ArrayType { calls.extensions().arrayAsList(node, node.name(), target, inner as TypedAST.ArrayType, context, true) } else { null }
+  }
   def safeArrayLength(location: Location, target: TypedAST.Term): TypedAST.Term =
     new TypedAST.SafeFieldAccess(location, target, new TypedAST.FieldDefinition(location, 0, null, "length", TypedAST.BasicType::INT))
   def hasNamedArguments(node: AST.SafeMethodCall): Boolean =

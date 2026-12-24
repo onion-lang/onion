@@ -2520,6 +2520,8 @@ xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
 ```
 
+An array gives a `List` back, also an `Int[]` or a `Byte[]`: `bytes.map { b -> b & 0xff }` is a `List[Int]`.
+
 ### Making a collection
 
 | To make | Write |

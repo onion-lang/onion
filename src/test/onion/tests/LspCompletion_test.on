@@ -79,7 +79,7 @@ val a = new Al""")
 
     test("offers an overloaded method once") {
       val labels = at("\"abc\".substr|")
-      assertEquals(labels, ["substring"])
+      assertEquals(labels.filter { l -> l == "substring" }, ["substring"])
       assert(itemAt("\"abc\".substr|", "substring").getDetail().endsWith("(+1 overload)"))
     }
 

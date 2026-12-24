@@ -104,6 +104,25 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The entry with the greatest `key(k, v)`, the first of several; null for an empty map.
+  def maxBy(key: (K, V) -> ?): Map.Entry[K, V]? = Extremes::by(this.entrySet(), (e: Map.Entry[K, V]) -> key.call(e.getKey(), e.getValue()), 1)
+
+  // The entry with the smallest `key(k, v)`, the first of several; null for an empty map.
+  def minBy(key: (K, V) -> ?): Map.Entry[K, V]? = Extremes::by(this.entrySet(), (e: Map.Entry[K, V]) -> key.call(e.getKey(), e.getValue()), -1)
+
+  // The sum of what `f` makes of each entry.
+  def sumBy[R: Numeric](f: (K, V) -> R): R {
+    val ofEntry: Map.Entry[K, V] -> R = e -> f(e.getKey(), e.getValue())
+    return this.toList().sumBy(ofEntry)
+  }
+
+  // A copy whose entries stand in the order of `key(k, v)`, smallest first.
+  def sortedBy(key: (K, V) -> ?): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.toList().sortedBy { e -> key.call(e.getKey(), e.getValue()) } { out.put(e.getKey(), e.getValue()) }
+    return out
+  }
+
   // How many entries `p` accepts.
   def count(p: (K, V) -> Boolean): Int {
     var n: Int = 0
@@ -626,6 +645,9 @@ extension Char {
 
 // Arithmetic as methods, so that it reads in a pipeline: `(a - b).abs().max(1)`.
 extension Int {
+  def toLong(): Long = this as Long
+  def toDouble(): Double = this as Double
+
   // Throws ArithmeticException for the smallest Int, whose absolute value is no Int.
   def abs(): Int = Math::absExact(this)
   def min(other: Int): Int = Math::min(this, other)
@@ -663,6 +685,10 @@ extension Int {
 }
 
 extension Long {
+  // Throws ArithmeticException when the value is no Int; `n as Int` drops the high bits instead.
+  def toInt(): Int = Math::toIntExact(this)
+  def toDouble(): Double = this as Double
+
   // Throws ArithmeticException for the smallest Long, whose absolute value is no Long.
   def abs(): Long = Math::absExact(this)
   def min(other: Long): Long = Math::min(this, other)
@@ -698,6 +724,16 @@ extension Long {
 }
 
 extension Double {
+  // The whole part: `2.9.toInt()` is 2. Throws ArithmeticException for NaN and for a value outside the type.
+  def toInt(): Int {
+    if !(this > -2147483649.0 && this < 2147483648.0) { throw new ArithmeticException("no Int holds " + this) }
+    return this as Int
+  }
+  def toLong(): Long {
+    if !(this >= -9223372036854775808.0 && this < 9223372036854775808.0) { throw new ArithmeticException("no Long holds " + this) }
+    return this as Long
+  }
+
   def abs(): Double = Math::abs(this)
   def min(other: Double): Double = Math::min(this, other)
   def max(other: Double): Double = Math::max(this, other)

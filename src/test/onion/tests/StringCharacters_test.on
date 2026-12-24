@@ -61,8 +61,8 @@ public:
     }
 
     test("a numeric conversion method points at `as`") {
-      val messages = errorMessages(body("val n = 7\nreturn \"\" + n.toLong()"), "Test.on", 10).join("; ")
-      assert(messages.contains("(n as Long)"), messages)
+      val messages = errorMessages(body("val n = 7\nreturn \"\" + n.toChar()"), "Test.on", 10).join("; ")
+      assert(messages.contains("(n as Char)"), messages)
     }
 
     test("Proc takes the command as a List") {

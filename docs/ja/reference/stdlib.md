@@ -230,12 +230,14 @@ val e: Double = Math::E         // 2.71828...
 2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
+2.9.toInt()             // 2。toLong、toDouble もあります
 ```
 
 - `Int` と `Long` の `abs` と `pow` は、結果が型に収まらないと `ArithmeticException` を投げます。
 - 型の違う `min` と `max` は、広いほうの型になります。`5.max(2.5)` は `Double` です。
 - `-3.abs()` は `-(3.abs())` です。負の数は括弧で囲みます。
-- 型の変換には `as` を使います。`(d as Int)` は小数部分を捨てます。
+- `toInt` と `toLong` は小数部分を捨てます。型に収まらない値では `ArithmeticException` を投げます。
+  `(n as Int)` は例外を投げず、最も近い値か、上位の桁を落とした値になります。
 - 金額には `BigDecimal` を使います。`round(2)` の結果は 2 進の `Double` のままです。
 
 ## OnionMath モジュール
@@ -1888,6 +1890,10 @@ xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
 m.merge(other)                                 // 両方にあるキーは other の値が優先
 m + other                                      // 同じ。m.plus(other) や、var なら m += other も可
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // 両方にあるキーは combine(m の値, other の値)
+m.maxBy((k: String, v: Int) -> v)              // 値が最大の項目。空の Map では null
+m.minBy((k: String, v: Int) -> v)              // 値が最小の項目
+m.sumBy((k: String, v: Int) -> v)              // 全項目の合計
+m.sortedBy((k: String, v: Int) -> -v)          // その順に並べた写し。変更できます
 m.update("a", (v: Int) -> v + 1)               // 1つの値を置き換え。キーがなければ単なるコピー
 ```
 

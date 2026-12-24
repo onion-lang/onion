@@ -242,9 +242,12 @@ private:
 /** Bridge compiler output to the checked, symlink-safe class file writer. */
 final class CompiledClassWriter {
 public:
-  static def writeAll(binaries: List[CompiledClass]): ClassFilesWritten {
+  static def writeAll(binaries: List[CompiledClass]): ClassFilesWritten = writeAll(binaries, null)
+
+  /** The same, taking over the files in `previous` that did not change. */
+  static def writeAll(binaries: List[CompiledClass], previous: java.nio.file.Path?): ClassFilesWritten {
     val entries = new ArrayList[ClassFileEntry]()
     foreach b in binaries { entries.add(new ClassFileEntry(b.className(), b.outputPath(), b.content())) }
-    return CompiledClassFiles::writeAll(entries)
+    return CompiledClassFiles::writeAll(entries, previous)
   }
 }

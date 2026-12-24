@@ -221,7 +221,7 @@ private:
     }
     val units = ProjectBuilder::requireParsedUnits(compiled.units())
     val entryPoints = new OnionEntryPoints().discover(paths.root(), units)
-    ProjectGlue::writeClasses(compiled.classes())
+    ProjectGlue::writeClasses(compiled.classes(), paths.classes())
     val classNames = new TreeSet[String]()
     foreach c in compiled.classes() { classNames.add((c as CompiledClass).className()) }
     if classNames.isEmpty() { throw ProjectGlue::failure("Internal project error: successful compilation returned no classes") }

@@ -298,4 +298,38 @@ final class OnionTypeBodies {
     val read = host.readLocal(node.location(), binding, fieldType)
     return host.block2(node.location(), localStatement, host.setStatic(node.location(), klass, field, read))
   }
+
+  /**
+   * A top-level `val (a, b) = pair`: a field for each name, as for a single `val` or `var`, so
+   * functions see it. The value is taken apart into locals first; those of a `var` get names no
+   * source can spell, since its fields are what the script reads and assigns.
+   */
+  def processTopLevelParts(node: AST.DestructuringDeclaration, klass: TypedAST.ClassDefinition,
+                           context: LocalContext): TypedAST.ActionStatement {
+    val readOnly = host.isFinal(node.modifiers())
+    val names = node.namesList()
+    if !readOnly {
+      foreach name in names {
+        if name != "_" && (host.hasField(klass, name) || context.lookup(name) != null) {
+          return host.translate(node, context)
+        }
+      }
+    }
+    val locals = new java.util.ArrayList[String]()
+    foreach name in names { locals.add(if readOnly || name == "_" { name } else { name + "#part" }) }
+    val statements = new java.util.ArrayList[TypedAST.ActionStatement]()
+    val parts = if readOnly { node } else { new AST.DestructuringDeclaration(node.location(), node.modifiers(), locals, node.init()) }
+    statements.add(host.translate(parts, context))
+    for var i = 0; i < names.size(); i++ {
+      val name: String = names.get(i)
+      val found: ClosureLocalBinding? = context.lookup(locals.get(i))
+      if name != "_" && found != null && !host.hasField(klass, name) {
+        val binding = found as ClosureLocalBinding
+        val field = host.addStaticField(node.location(), klass, name, binding.tp(), readOnly)
+        host.addField(klass, field)
+        statements.add(host.setStatic(node.location(), klass, field, host.readLocal(node.location(), binding, binding.tp())))
+      }
+    }
+    return new TypedAST.StatementBlock(node.location(), statements.toArray(new TypedAST.ActionStatement[0]))
+  }
 }

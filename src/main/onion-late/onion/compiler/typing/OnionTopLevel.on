@@ -254,6 +254,7 @@ public:
  * A script's top level, written in Onion.
  *
  *   val x = 1         a static field of the container, initialized in `start`
+ *   val (a, b) = p    likewise, one field for each name
  *   println(x)        a statement of `start`
  *   class C { }       typed like any other class
  *
@@ -306,6 +307,11 @@ public:
         } else {
           prepared.statements().add(host.translate(node, prepared.context()))
         }
+      } else if element is AST.DestructuringDeclaration && klass != null {
+        prepared.context().setMethod(prepared.startMethod())
+        val initializer = host.processTopLevelParts(element as AST.DestructuringDeclaration, prepared.klass(), prepared.context())
+        prepared.statements().add(initializer)
+        prepared.fieldInitStatements().add(initializer)
       } else if element is AST.BlockElement {
         prepared.context().setMethod(prepared.startMethod())
         prepared.statements().add(host.translate(element as AST.BlockElement, prepared.context()))

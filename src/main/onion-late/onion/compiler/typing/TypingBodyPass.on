@@ -274,6 +274,8 @@ public:
   }
   def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement? =
     typeBodies.processTopLevelVarDeclaration(node, klass, context)
+  def processTopLevelParts(node: AST.DestructuringDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
+    typeBodies.processTopLevelParts(node, klass, context)
 
   def defaultValue(typeRef: TypedAST.Type): TypedAST.Term =
     TypedAST.Term::defaultValue(typeRef)

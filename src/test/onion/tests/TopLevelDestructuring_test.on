@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/** A top-level `val (a, b) = pair`: each name is a value of the script, as a single `val` is. */
+class TopLevelDestructuring extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("functions and classes see the names") {
+      assertEquals(out("""
+val (big, small) = [1, 3, 5].partition { n -> n > 1 }
+def count(): Int = big.size * 10 + small.size
+class C { public: def first(): Int = big[0] }
+println(count())
+println(new C().first())
+"""), "21\n3\n")
+    }
+
+    test("a later value may read them when something calls the script's functions") {
+      assertEquals(out("""
+def f(x: String): Option[String] = Option::some(x)
+val (some, none) = [f("a")].partition { r -> r.isDefined() }
+val texts = some.map { r -> r.get() }
+println(texts)
+"""), "[a]\n")
+    }
+
+    test("they are there before a main of the script's own") {
+      assertEquals(out("""
+val (key, value) = "a=1".split("=", 2)
+val both = key + value
+def main(args: String[]): void { println(both + key + args.length) }
+"""), "a1a0\n")
+    }
+
+    test("a var is shared by the script, its functions and its lambdas") {
+      assertEquals(out("""
+record P(x: Int, y: String?)
+var (n, s) = new P(1, "abc")
+var (_, k) = ["a", "b"]
+def bump(): void { n = n + 1 }
+bump()
+[10].forEach { x -> n += x }
+if s != null { println(s.length()) }
+println(n + k)
+"""), "3\n12b\n")
+    }
+  }
+}
+
+new TopLevelDestructuring().run()

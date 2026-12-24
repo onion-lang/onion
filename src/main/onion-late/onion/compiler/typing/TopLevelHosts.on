@@ -119,6 +119,8 @@ public:
     body.processFunctionDeclaration(node)
   def processTopLevelVar(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
     body.processTopLevelVarDeclaration(node, klass, context) as TypedAST.ActionStatement
+  def processTopLevelParts(node: AST.DestructuringDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement =
+    body.processTopLevelParts(node, klass, context)
   def processGlobalVariable(node: AST.GlobalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement =
     body.processGlobalVariableDeclaration(node, context) as TypedAST.ActionStatement
   def entryHost(): EntryPointHost =

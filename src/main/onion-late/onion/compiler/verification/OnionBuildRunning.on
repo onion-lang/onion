@@ -248,6 +248,7 @@ private:
     foreach top in unit.toplevelsList() {
       if top is AST.GlobalVariableDeclaration { globals.add((top as AST.GlobalVariableDeclaration).name()) }
       else if top is AST.LocalVariableDeclaration { globals.add((top as AST.LocalVariableDeclaration).name()) }
+      else if top is AST.DestructuringDeclaration { globals.addAll((top as AST.DestructuringDeclaration).namesList()) }
     }
     if globals.isEmpty() || f.block() == null { return null }
     val search = new GlobalRead(globals)

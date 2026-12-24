@@ -1551,7 +1551,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 消息或字段中的换行会写成 `\n`，因此来自外部的文本无法伪造日志行。
 - 在 JSON 中，日志行自己的键是 `time`、`level`、`message` 和 `error`。与它们同名的字段写成 `field.<name>`。
 
-<!-- en: 603c8474b5 -->
+<!-- en: 255fdfc545 -->
 ## Strings 模块
 
 字符串工具（`onion.Strings`，自动导入）：
@@ -1586,12 +1586,22 @@ Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
 Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
 Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::map("ab", (c) -> c.toUpperCase()) // [A, B], a List
 Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
+```
+
+文本的四个方法接受正则表达式字面量：
+
+```onion
+Strings::matches("a1", re"\w+")                       // true: the whole text; also "a1".matches(re"\w+")
+Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
+Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the first group
+Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
 字符有自己的检查方法：`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、`c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()`，以及 `c.digit()`：它把 `'7'` 的值作为 `Int` 返回（不是数字时为 -1）。
@@ -2828,12 +2838,12 @@ listener.close()
 
 ---
 
-<!-- en: 1568392534 todo -->
+<!-- en: 1568392534 -->
 ## Server
 
-An HTTP/1.1 and WebSocket server, written in Onion — no dependency.
+HTTP/1.1 和 WebSocket 服务器，用 Onion 编写，没有依赖。
 
-<!-- en: 1151ded1ef todo -->
+<!-- en: 1151ded1ef -->
 ### Server::start
 
 ```onion
@@ -2842,12 +2852,12 @@ server.get("/hello/:name") { req -> Server::text("hi " + req.param("name")) }
 server.await()
 ```
 
-`Server::start(port)` binds every local address; `Server::start(host, port)` binds one. Port 0 asks the OS for a free port, which `port()` then reports. `await()` blocks until the process ends. `stop()` stops the server; see [Stopping](#stopping).
+`Server::start(port)` 绑定所有本地地址，`Server::start(host, port)` 绑定一个地址。端口 0 表示向操作系统要一个空闲端口，随后由 `port()` 返回。`await()` 一直阻塞到进程结束。`stop()` 停止服务器，见[停止](#stopping)。
 
-<!-- en: 728911f4e7 todo -->
-### Routing
+<!-- en: 728911f4e7 -->
+### 路由
 
-A route is a method and a path. A segment written `:name` matches any one segment, and `req.param("name")` returns it, decoded:
+一条路由由方法和路径组成。写成 `:name` 的一段匹配任意一段，`req.param("name")` 返回解码后的内容：
 
 ```onion
 server
@@ -2856,20 +2866,20 @@ server
   .delete("/todos/:id") { req -> Server::status(204, "") }
 ```
 
-| Method | Routes |
+| 方法 | 处理的请求 |
 |---|---|
-| `get`, `post`, `put`, `delete`, `patch` | that HTTP method; `get` also answers HEAD |
-| `route(method, path, handler)` | any other method, such as `"OPTIONS"` |
-| `handle(path, handler)` | every method |
-| `files(prefix, directory)` | the files under a directory (see below) |
-| `spa(directory)` | a single-page app: its files, and `index.html` for the addresses it routes itself |
-| `handleAll(handler)` | whatever nothing else matched |
+| `get`, `post`, `put`, `delete`, `patch` | 该 HTTP 方法；`get` 也响应 HEAD |
+| `route(method, path, handler)` | 其他任何方法，例如 `"OPTIONS"` |
+| `handle(path, handler)` | 所有方法 |
+| `files(prefix, directory)` | 某个目录下的文件（见下文） |
+| `spa(directory)` | 单页应用：它的文件，以及由它自己处理的地址所用的 `index.html` |
+| `handleAll(handler)` | 其他路由都没有匹配的请求 |
 
-- **The more literal route wins.** `/todos/new` is chosen over `/todos/:id`, in whatever order they were added.
-- **Without `handleAll`**, a known path with another method is a 405 with an `Allow` header, and an unknown path is a 404.
-- **A handler that throws** is a 500. The server keeps running.
+- **越具体的路由越优先。** 无论添加的顺序如何，`/todos/new` 都优先于 `/todos/:id`。
+- **没有 `handleAll` 时**，路径存在但方法不对，返回带 `Allow` 头的 405；路径不存在则返回 404。
+- **处理函数抛出异常时**返回 500，服务器继续运行。
 
-`handleAll` is also the place to route with `match`, when paths need a pattern:
+路径需要用模式来判断时，也可以在 `handleAll` 中用 `match` 分派：
 
 ```onion
 server.handleAll((req) -> req.path() match {
@@ -2879,32 +2889,32 @@ server.handleAll((req) -> req.path() match {
 })
 ```
 
-<!-- en: 30ab5ba745 todo -->
-### Static files
+<!-- en: 30ab5ba745 -->
+### 静态文件
 
 ```onion
 server.files("/assets", "public")      // GET /assets/app.css is public/app.css
 ```
 
-- The content type comes from the extension.
-- A directory answers with its `index.html`.
-- Files are sent from disk, so a large one does not fill the memory.
-- Nothing outside the directory is served: not through `..`, and not through a symbolic link.
-- A name that starts with a dot, such as `.env`, is a 404. `.well-known` is the exception.
+- 内容类型由扩展名决定。
+- 目录以其中的 `index.html` 作答。
+- 文件直接从磁盘发送，因此大文件不会占满内存。
+- 目录之外的内容一概不提供，用 `..` 不行，通过符号链接也不行。
+- 以点开头的名称（例如 `.env`）返回 404。`.well-known` 除外。
 
-`files`, `spa` and `Server::file` send no more than the client needs:
+`files`、`spa` 和 `Server::file` 只发送客户端需要的内容：
 
-| The client | Gets |
+| 客户端 | 得到 |
 |---|---|
-| has the file already (`If-None-Match`, `If-Modified-Since`) | a 304 without the content |
-| asks for a part (`Range`), as a video player or `curl -C -` does | a 206 with that part, or a 416 if there is none |
-| asks for several parts at once | the whole file |
+| 已经有该文件（`If-None-Match`、`If-Modified-Since`） | 不含内容的 304 |
+| 请求一部分（`Range`），例如视频播放器或 `curl -C -` | 含有该部分的 206；没有这部分时为 416 |
+| 一次请求多个部分 | 整个文件 |
 
-- A file carries an `ETag` and `Last-Modified`, made from its time and size.
-- It is sent with `Cache-Control: no-cache`: a browser keeps it, but asks each time whether it changed.
-- A file dated before 1981 gets none of these. Repeatable builds give every file such a date, so it says nothing about the version.
+- 文件带有根据其时间和大小生成的 `ETag` 和 `Last-Modified`。
+- 发送时带有 `Cache-Control: no-cache`：浏览器会保存它，但每次都会询问是否有变化。
+- 日期早于 1981 年的文件没有这些头。可重现的构建会给每个文件这样的日期，因此它不能说明版本。
 
-For files whose name changes with their content, as in a Vite build, save even the question:
+如果文件名随内容变化（例如 Vite 的构建结果），连这次询问也可以省去：
 
 ```onion
 server.use { req, next ->
@@ -2915,33 +2925,33 @@ server.use { req, next ->
 }
 ```
 
-<!-- en: 12063746ae todo -->
-### Compression
+<!-- en: 12063746ae -->
+### 压缩
 
-Text, JSON, scripts, SVG and WebAssembly go out as gzip to clients that take it. That holds for files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
+文本、JSON、脚本、SVG 和 WebAssembly 会以 gzip 发送给支持它的客户端。文件、处理函数和 `WebApi` 都是如此。小于 1 KiB 的响应按原样发送。
 
-- `server.compress(false)` turns it off.
-- `withHeader("Cache-Control", "no-transform")` leaves one answer as it is. Do that where one answer holds both a secret and text that a stranger can choose: its compressed length tells something about the secret.
-- A handler that sets `ETag` or `Last-Modified` on a 200 gets the 304 as well.
+- `server.compress(false)` 关闭压缩。
+- `withHeader("Cache-Control", "no-transform")` 让某个响应保持原样。如果一个响应同时含有秘密和外人可以选择的文本，请这样做：压缩后的长度会泄露秘密的一些信息。
+- 处理函数在 200 响应上设置 `ETag` 或 `Last-Modified` 时，同样会得到 304。
 
-<!-- en: 08b380d1cc todo -->
-### Request
+<!-- en: 08b380d1cc -->
+### 请求对象
 
-| Method | Returns |
+| 方法 | 返回 |
 |---|---|
-| `method()`, `path()` | the path is without the query string |
-| `param(name)` | what `:name` matched; an error if the route has no such name |
-| `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
-| `params(shape)` | the query parameters as a record, by its `json` shape; what does not fit is a 422 |
-| `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
-| `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
-| `header(name)`, `headers()` | one header or null; all of them as a `Map` |
-| `cookie(name)`, `cookies()` | one cookie or null; all of them as a `Map` |
+| `method()`, `path()` | 路径不含查询字符串 |
+| `param(name)` | `:name` 匹配到的内容；路由中没有这个名称时是错误 |
+| `longParam(name)` | 同上，类型为 `Long`；不是整数时返回 404 |
+| `params(shape)` | 按照记录的 `json` shape 读取为记录的查询参数；不符合时返回 422 |
+| `params()`, `query()` | 以 `Map` 表示的查询参数；原始查询字符串，没有时为 `""` |
+| `body()`, `bytes()` | UTF-8 文本形式的正文，或发送时的原样 |
+| `header(name)`, `headers()` | 一个头或 null；以 `Map` 表示的全部头 |
+| `cookie(name)`, `cookies()` | 一个 cookie 或 null；以 `Map` 表示的全部 cookie |
 
-The body is read in full before the handler runs. A body over 10 MiB is a 413 and reaches no handler. `server.maxBodySize(bytes)` changes the limit, and `server.maxBodySize("/videos", bytes)` that of one path.
+正文在处理函数运行之前全部读完。超过 10 MiB 的正文返回 413，不会到达任何处理函数。`server.maxBodySize(bytes)` 修改上限，`server.maxBodySize("/videos", bytes)` 修改某个路径的上限。
 
-<!-- en: 9b7ca06022 todo -->
-### Forms and uploads
+<!-- en: 9b7ca06022 -->
+### 表单与上传
 
 ```onion
 server.maxBodySize("/photos", 100L * 1024L * 1024L)
@@ -2954,23 +2964,23 @@ server.post("/photos") { req ->
 }
 ```
 
-| Method | Returns |
+| 方法 | 返回 |
 |---|---|
-| `form.value(name)`, `form.values(name)`, `form.names()` | the first text of a field or null; all of them; the fields' names |
-| `form.file(name)`, `form.files(name)` | the first file of a field or null; all of them |
-| `upload.saveTo(path)` | nothing; writes a new file |
-| `upload.open()`, `upload.bytes()`, `upload.size()` | the content as a stream or in memory; its length |
-| `upload.fileName()`, `upload.contentType()` | what the client says. Do not trust either |
+| `form.value(name)`, `form.values(name)`, `form.names()` | 某个字段的第一个文本或 null；全部文本；各字段的名称 |
+| `form.file(name)`, `form.files(name)` | 某个字段的第一个文件或 null；全部文件 |
+| `upload.saveTo(path)` | 无；写入一个新文件 |
+| `upload.open()`, `upload.bytes()`, `upload.size()` | 以流或在内存中取得的内容；它的长度 |
+| `upload.fileName()`, `upload.contentType()` | 客户端的说法。两者都不要相信 |
 
-- `req.form()` reads `multipart/form-data` and `application/x-www-form-urlencoded`. Anything else is a 415.
-- **A long body does not fill the memory.** Over 1 MiB it waits in a temporary file, which is deleted once the request is answered. The files of all requests take at most half of the free disk space.
-- `req.open()` reads any body as a stream, and `req.size()` is its length.
-- Save an upload under a name you chose. The client's name may be anything.
+- `req.form()` 读取 `multipart/form-data` 和 `application/x-www-form-urlencoded`。其他类型返回 415。
+- **很长的正文不会占满内存。** 超过 1 MiB 时放在临时文件中，请求答复后即删除。所有请求的文件合计最多占用一半的可用磁盘空间。
+- `req.open()` 以流的方式读取任何正文，`req.size()` 是它的长度。
+- 请用你自己选定的名称保存上传的文件。客户端给出的名称可能是任何内容。
 
-<!-- en: 311acb82b8 todo -->
-### Long answers
+<!-- en: 311acb82b8 -->
+### 很长的响应
 
-`Server::stream` writes a body bit by bit, so it never has to fit in memory:
+`Server::stream` 一点一点地写出正文，因此不必全部放进内存：
 
 ```onion
 server.get("/numbers.csv") { req ->
@@ -2980,21 +2990,21 @@ server.get("/numbers.csv") { req ->
 }
 ```
 
-- It is written after the handler returned, so a slow client takes no handler's turn.
-- If it throws, the connection is cut. The client can then tell that the body is not whole.
-- `out.flush()` sends what there is so far.
+- 它在处理函数返回之后才写出，因此慢的客户端不会占用处理函数的名额。
+- 如果它抛出异常，连接会被切断。这样客户端就能知道正文不完整。
+- `out.flush()` 发送目前已有的内容。
 
-<!-- en: e9a6bab46e todo -->
-### Stopping
+<!-- en: e9a6bab46e -->
+### 停止
 
-`stop()` accepts no more connections, waits for the requests in flight, and then closes the rest. Feeds and WebSockets are closed first.
+`stop()` 不再接受新连接，等待正在处理的请求，然后关闭其余连接。推送和 WebSocket 会最先关闭。
 
-- It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
-- A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
-- `server.onStop { db.close() }` runs once that is done. Several actions run in the order they were added, and one that throws is logged and does not hold up the others.
-- Keep the time below what the system allows before it kills the process: 10 seconds under Docker, 30 under Kubernetes.
+- 它最多等待 5 秒，可用 `server.graceSeconds(n)` 修改。到时仍未完成的会被切断。
+- 处于 `await()` 的服务器在进程收到 SIGTERM 或 Ctrl-C 时，也以同样的方式停止。
+- `server.onStop { db.close() }` 在这之后运行。多个操作按添加的顺序运行，某个操作抛出异常时会记入日志，不影响其他操作。
+- 这个时间要短于系统杀死进程之前允许的时间：Docker 为 10 秒，Kubernetes 为 30 秒。
 
-<!-- en: 4ce277ea2e todo -->
+<!-- en: 4ce277ea2e -->
 ### HTTPS
 
 ```onion
@@ -3003,121 +3013,121 @@ server.redirectHttp(80)          // sends plain HTTP to HTTPS
 server.strictTransport(300L)     // tells browsers to use HTTPS only
 ```
 
-- The files are PEM, as certbot, acme.sh and mkcert write them. A key with a passphrase is refused.
-- **A renewed certificate needs no restart.** The files are looked at every minute. While the new ones cannot be read, the old certificate stays, and the log says why.
-- It speaks TLS 1.3, and TLS 1.2 with ciphers that have forward secrecy.
-- **Browsers use HTTP/2 by themselves**, and nothing changes for your handlers. One connection carries up to 100 requests at once. `server.http2(false)` turns it off. WebSockets, and plain HTTP, stay on HTTP/1.1.
-- `redirectHttp` returns the listener on the other port, which stops with the server.
-- `strictTransport(seconds)` cannot be taken back until the time is over. Start with a short one.
-- `req.isSecure()` tells whether the client used HTTPS, and `Sessions` then marks its cookie `Secure`.
-- `metrics()` has `tls_certificate_expires_timestamp_seconds`, to be warned before it ends.
-- Several names: `Server::certificate(...) + Server::certificate(...)`. Each client gets the certificate for the name it asks for, and the first one if there is none.
+- 文件是 PEM 格式，与 certbot、acme.sh 和 mkcert 写出的相同。带有密码的密钥会被拒绝。
+- **更新证书不需要重启。** 每分钟检查一次文件。新文件无法读取时，继续使用旧证书，日志中会说明原因。
+- 支持 TLS 1.3，以及使用具有前向保密的加密套件的 TLS 1.2。
+- **浏览器会自动使用 HTTP/2**，处理函数不需要任何改动。一个连接最多同时承载 100 个请求。`server.http2(false)` 将其关闭。WebSocket 和普通 HTTP 仍使用 HTTP/1.1。
+- `redirectHttp` 返回另一个端口上的监听器，它会随服务器一起停止。
+- `strictTransport(seconds)` 在时间到期之前无法收回。请从较短的时间开始。
+- `req.isSecure()` 返回客户端是否使用了 HTTPS，此时 `Sessions` 会把自己的 cookie 标为 `Secure`。
+- `metrics()` 中有 `tls_certificate_expires_timestamp_seconds`，可用于在到期前发出警告。
+- 多个名称：`Server::certificate(...) + Server::certificate(...)`。每个客户端得到它所请求名称的证书，没有时得到第一个。
 
-<!-- en: b4bbf416fb todo -->
-### Certificates from Let's Encrypt
+<!-- en: b4bbf416fb -->
+### 来自 Let's Encrypt 的证书
 
 ```onion
 val server = Server::startHttps(443, Server::letsEncrypt("you@example.com", ["example.com"], "certificates"))
 server.redirectHttp(80)          // needed: Let's Encrypt looks here for the proof
 ```
 
-The server gets the certificate by itself, and renews it when a third of its time is left.
+服务器自行获取证书，并在剩余时间为三分之一时更新。
 
-- The names must already lead to this machine, and port 80 must be open to the internet.
-- Until the first certificate is there, some seconds as a rule, HTTPS connections are refused.
-- **Keep the directory**, here `certificates`, from one deployment to the next. It holds the account's key and the certificate, and Let's Encrypt limits how many it gives for the same names in a week.
-- When it fails, the log says why. It tries again after 15 minutes, then less and less often.
-- A name with a star (`*.example.com`) is refused: port 80 cannot prove it.
-- Calling this accepts the terms of Let's Encrypt.
-- `Server::acme(directoryUrl, email, names, directory)` uses another authority. Try yours first with Let's Encrypt's staging one, `https://acme-staging-v02.api.letsencrypt.org/directory`.
-- With several servers behind one name, get the certificate elsewhere, and use `Server::certificate`.
+- 这些名称必须已经指向这台机器，而且 80 端口必须对互联网开放。
+- 在得到第一份证书之前（通常几秒），HTTPS 连接会被拒绝。
+- **部署新版本时要保留这个目录**（此处为 `certificates`）。其中有账户的密钥和证书，而 Let's Encrypt 限制了一周内为相同名称签发的数量。
+- 失败时日志会说明原因。15 分钟后再试，之后间隔越来越长。
+- 带星号的名称（`*.example.com`）会被拒绝：通过 80 端口无法证明它。
+- 调用它即表示接受 Let's Encrypt 的条款。
+- `Server::acme(directoryUrl, email, names, directory)` 使用另一家证书机构。请先用 Let's Encrypt 的测试环境 `https://acme-staging-v02.api.letsencrypt.org/directory` 试运行。
+- 如果一个名称后面有多台服务器，请在别处取得证书，并使用 `Server::certificate`。
 
-<!-- en: 025b4bf048 todo -->
-### Access log
+<!-- en: 025b4bf048 -->
+### 访问日志
 
-`server.accessLog()` writes a line through [`Log`](#log-module) for every request, once it is answered:
+`server.accessLog()` 在每个请求得到答复后，通过 [`Log`](#log-module) 写一行：
 
 ```text
 2026-12-22T09:25:23.120+09:00 INFO  request id=5f0c2a91b3d4e687 method=GET path=/todos/7 status=200 ms=3 bytes=41 client=127.0.0.1
 ```
 
-- `ONION_LOG_FORMAT=json` makes each line a JSON object, for a log collector.
-- A status of 500 or more is a warning, so `ONION_LOG=warn` shows only those.
-- An exception from a handler is an error line with its stack trace and the same `id`.
-- `req.id()` gives the `id`, to put on your own lines: `Log::info("paid", ["id": req.id()])`. After `server.behindProxy(true)` it is the proxy's `X-Request-Id`, if there is one.
-- `cut=true` means that the client was gone before the answer was out. A `refused` line is a connection that sent no valid request.
-- The query, the headers and the cookies are left out, since they may hold secrets.
+- 设置 `ONION_LOG_FORMAT=json` 后每行是一个 JSON 对象，便于日志收集器使用。
+- 状态码为 500 或以上时是警告，因此 `ONION_LOG=warn` 只显示这些行。
+- 处理函数抛出的异常是一行错误，带有堆栈跟踪和相同的 `id`。
+- `req.id()` 返回这个 `id`，可以写在你自己的日志里：`Log::info("paid", ["id": req.id()])`。调用 `server.behindProxy(true)` 之后，如果有代理的 `X-Request-Id`，就使用它。
+- `cut=true` 表示响应发送完之前客户端已经离开。`refused` 行表示连接没有发来有效的请求。
+- 查询、头和 cookie 不会写入，因为其中可能有秘密。
 
-<!-- en: ef024d7ddd todo -->
-### Metrics
+<!-- en: ef024d7ddd -->
+### 指标
 
-`server.metrics()` returns counts and timings as the text Prometheus reads. Serve it where only your monitoring can reach it, such as a second server on `localhost`:
+`server.metrics()` 以 Prometheus 读取的文本格式返回计数和耗时。请只让你的监控系统能访问它，例如放在 `localhost` 上的第二个服务器：
 
 ```onion
 Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
 ```
 
-| Metric | Says |
+| 指标 | 含义 |
 |---|---|
-| `http_requests_total` | answers, by `method`, `route` and `status` |
-| `http_request_duration_seconds` | a histogram of how long they took, by `method` and `route` |
-| `http_requests_refused_total`, `http_requests_cut_total` | malformed or slow requests; clients gone too early |
-| `http_requests_in_flight`, `http_requests_waiting` | requests now; those waiting for `maxConcurrent` |
-| `http_connections_open`, `http_websockets_open` | connections now |
-| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | memory |
+| `http_requests_total` | 响应数，按 `method`、`route` 和 `status` 划分 |
+| `http_request_duration_seconds` | 耗时的直方图，按 `method` 和 `route` 划分 |
+| `http_requests_refused_total`, `http_requests_cut_total` | 格式错误或过慢的请求；过早离开的客户端 |
+| `http_requests_in_flight`, `http_requests_waiting` | 当前的请求；其中等待 `maxConcurrent` 的 |
+| `http_connections_open`, `http_websockets_open` | 当前的连接 |
+| `jvm_heap_used_bytes`, `jvm_heap_max_bytes` | 内存 |
 
-`route` is the route's pattern, such as `/todos/:id`, so there are never more series than routes. Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and everything else `(none)`.
+`route` 是路由的模式，例如 `/todos/:id`，因此序列数不会超过路由数。文件为 `(file)`，`spa` 的页面为 `(app)`，`handleAll` 为 `(other)`，其余为 `(none)`。
 
-<!-- en: 3f8d9e45c5 todo -->
-### Limits
+<!-- en: 3f8d9e45c5 -->
+### 限制
 
-| Limit | What happens past it |
+| 限制 | 超过时 |
 |---|---|
-| 64 handlers at once; `server.maxConcurrent(n)` changes it | further requests wait their turn |
-| 10,000 open connections | a new one is closed |
-| 2500 of them for one client; `server.maxConnectionsPerClient(n)` changes it | a new one is closed |
-| no limit on requests; `server.limitRequests(600, 60L)` allows a client 600 a minute | 429 with `Retry-After` |
-| 64 KiB of request line and headers | 431 |
-| 10 s for the TLS handshake | the connection is closed |
-| 30 s for the headers, and between requests on one connection | 408, or the connection is closed |
-| a body that arrives slower than 1000 bytes a second, after a minute's grace | 408 |
-| request bodies being received that fill a quarter of the heap | 503 |
-| a client that takes less than 64 KiB of a longer answer in a minute | the connection is closed |
+| 同时运行 64 个处理函数；用 `server.maxConcurrent(n)` 修改 | 后面的请求排队等待 |
+| 10,000 个打开的连接 | 新的连接会被关闭 |
+| 其中每个客户端 2500 个；用 `server.maxConnectionsPerClient(n)` 修改 | 新的连接会被关闭 |
+| 请求数没有限制；`server.limitRequests(600, 60L)` 允许一个客户端每分钟 600 个 | 带 `Retry-After` 的 429 |
+| 请求行和头共 64 KiB | 431 |
+| TLS 握手 10 秒 | 连接被关闭 |
+| 接收头 30 秒，同一连接上两个请求之间也是 30 秒 | 408，或关闭连接 |
+| 正文到达速度低于每秒 1000 字节（前一分钟除外） | 408 |
+| 正在接收的请求正文占到堆内存的四分之一 | 503 |
+| 客户端在一分钟内从较长的响应中接收不到 64 KiB | 连接被关闭 |
 
-- Raise `maxConcurrent` when handlers mostly wait for a database or another service.
-- A slow client holds a connection, but never a handler's turn.
-- **On Java 24 or later, thousands of connections at once cost little:** they get virtual threads.
-  - Short handlers run on them too. At least one processor is always kept free of handlers, so a long calculation holds up nobody.
-  - When calculations elsewhere, such as in `Future::async`, take all processors, the server adds threads within about half a second.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, which helps with hundreds of busy connections; calculations in `Future::async` can then hold up the server.
-- A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one address, so leave some room.
-- After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes by `X-Forwarded-For`.
-- The limit on connections spares this machine itself, unless you set it.
+- 如果处理函数主要在等待数据库或其他服务，请调大 `maxConcurrent`。
+- 慢的客户端会占用一个连接，但绝不会占用处理函数的名额。
+- **在 Java 24 或更高版本上，同时有数千个连接的代价也很小：** 它们使用虚拟线程。
+  - 短的处理函数也在虚拟线程上运行。至少有一个处理器始终不运行处理函数，因此长时间的计算不会耽误任何人。
+  - 当其他地方（例如 `Future::async`）的计算占用了所有处理器时，服务器会在大约半秒内增加线程。
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` 将其关闭。在 Java 21 到 23 上，`=true` 将其开启，对数百个繁忙的连接有帮助；不过这时 `Future::async` 中的计算可能会耽误服务器。
+- 客户端按一个 IPv4 地址或一个 IPv6 /64 网络计算。一个办公室或手机网络可能共用一个地址，因此请留些余量。
+- 调用 `server.behindProxy(true)` 之后，不再按客户端统计连接数，`limitRequests` 则依据 `X-Forwarded-For`。
+- 除非你自己设置，否则连接数限制不适用于本机。
 
-<!-- en: 5a48f7bf29 todo -->
-### Response
+<!-- en: 5a48f7bf29 -->
+### 响应
 
-| Function | Response |
+| 函数 | 响应 |
 |---|---|
-| `Server::text`, `Server::json`, `Server::html` | 200 with text of that type |
-| `Server::bytes(content, contentType)` | 200 with bytes |
-| `Server::file(path)` | 200 with one file, sent from disk |
+| `Server::text`, `Server::json`, `Server::html` | 200，内容为该类型的文本 |
+| `Server::bytes(content, contentType)` | 200，内容为字节 |
+| `Server::file(path)` | 200，内容为一个从磁盘发送的文件 |
 | `Server::notFound()` | 404 |
-| `Server::status(code, body)` | anything else |
-| `throw Server::failure(code, message)` | an error, from however deep in a handler, as problem JSON |
+| `Server::status(code, body)` | 其他任何响应 |
+| `throw Server::failure(code, message)` | 错误，在处理函数的任何深处都能使用，以 problem JSON 返回 |
 
-`Server::file` serves exactly the path it is given. To let a client choose the file, use `files`.
+`Server::file` 提供的正是传给它的路径。要让客户端选择文件，请使用 `files`。
 
-Responses are immutable, so `withStatus`, `withHeader` and `withCookie` hand back a new one:
+响应是不可变的，因此 `withStatus`、`withHeader` 和 `withCookie` 返回新的响应：
 
 ```onion
 val r = Server::json("{\"a\":1}").withStatus(201).withHeader("X-Test", "yes")
 ```
 
-Building a response touches no socket, so a handler can be tested on its own: read the answer back with `status()`, `body()`, `bytes()` and `header(name)`.
+构造响应不涉及套接字，因此可以单独测试处理函数：用 `status()`、`body()`、`bytes()` 和 `header(name)` 读取答复。
 
-<!-- en: fbaa30d251 todo -->
-### Cookies
+<!-- en: fbaa30d251 -->
+### Cookie
 
 ```onion
 val signedIn = Server::text("hi").withCookie("sid", token)
@@ -3125,15 +3135,15 @@ val forAnHour = Server::text("hi").withCookie(Server::cookie("sid", token).maxAg
 val signedOut = Server::text("bye").withoutCookie("sid")
 ```
 
-- By default a cookie lasts until the browser closes, covers every path, and is `HttpOnly` and `SameSite=Lax`.
-- `Server::cookie` returns a `Server.Cookie`. Its steps are `maxAgeSeconds`, `path`, `domain`, `secure`, `httpOnly` and `sameSite`.
-- `req.setCookie(cookie)` sets one from a handler that returns no `Response`.
-- The value may be any text. What a cookie cannot hold is percent-encoded, and `req.cookie` decodes it.
+- 默认情况下，cookie 保留到浏览器关闭，适用于所有路径，并且是 `HttpOnly` 和 `SameSite=Lax`。
+- `Server::cookie` 返回 `Server.Cookie`。可用的步骤有 `maxAgeSeconds`、`path`、`domain`、`secure`、`httpOnly` 和 `sameSite`。
+- 不返回 `Response` 的处理函数用 `req.setCookie(cookie)` 设置 cookie。
+- 值可以是任意文本。cookie 不能包含的字符会做百分号编码，`req.cookie` 会将其解码。
 
-<!-- en: f1042f4b6c todo -->
+<!-- en: f1042f4b6c -->
 ### WebSocket
 
-`server.webSocket(path) { socket -> ... }` routes a connection on which both sides send whenever they like:
+`server.webSocket(path) { socket -> ... }` 为双方都能随时发送的连接设置路由：
 
 ```onion
 server.webSocket("/rooms/:id") { socket ->
@@ -3144,28 +3154,28 @@ server.webSocket("/rooms/:id") { socket ->
 }
 ```
 
-| Method | Does |
+| 方法 | 作用 |
 |---|---|
-| `send(text)`, `send(bytes)` | sends a message and returns at once; a client too slow to keep up is disconnected |
-| `onText { text -> }`, `onBytes { bytes -> }` | runs for each message, one after another |
-| `onClose { }` | runs once, however the connection ended |
-| `close()`, `isOpen()` | ends it; whether it still takes messages |
-| `request()`, `param(name)` | the request that opened it |
+| `send(text)`, `send(bytes)` | 发送一条消息并立即返回；跟不上的慢客户端会被断开 |
+| `onText { text -> }`, `onBytes { bytes -> }` | 对每条消息依次运行 |
+| `onClose { }` | 无论连接怎样结束，都运行一次 |
+| `close()`, `isOpen()` | 结束连接；是否仍接受消息 |
+| `request()`, `param(name)` | 打开这个连接的请求 |
 
-- The handler runs before the connection opens, and may refuse it by throwing `Server::failure`.
-- A page of another origin is refused with 403, since its browser would send the user's cookies along.
-- A message is at most as long as `maxBodySize` allows.
-- To push typed values to a page, use `events` of `WebApi`, which does all this for you.
+- 处理函数在连接打开之前运行，可以抛出 `Server::failure` 来拒绝。
+- 其他源的页面会以 403 拒绝，因为其浏览器会连同用户的 cookie 一起发送。
+- 一条消息的长度不能超过 `maxBodySize` 允许的大小。
+- 要向页面推送带类型的值，请使用 `WebApi` 的 `events`，它会替你完成这一切。
 
-<!-- en: ce1baec548 todo -->
-### Filters
+<!-- en: ce1baec548 -->
+### 过滤器
 
-`server.use { req, next -> ... next.handle(req) ... }` runs around every request. The first one added is the outermost. A filter may answer by itself, or change what `next` answered.
+`server.use { req, next -> ... next.handle(req) ... }` 在每个请求的外围运行。最先添加的在最外层。过滤器可以自己作答，也可以修改 `next` 的答复。
 
-<!-- en: f798451c45 todo -->
+<!-- en: f798451c45 -->
 ### WebApi
 
-`server.api("/api")` returns a `WebApi`, a JSON API whose handlers deal in records:
+`server.api("/api")` 返回 `WebApi`，即处理函数以记录为单位的 JSON API：
 
 ```onion
 val api = server.api("/api")
@@ -3174,23 +3184,23 @@ api.post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> stor
 api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 ```
 
-| Method | Does |
+| 方法 | 作用 |
 |---|---|
-| `get`, `post`, `put`, `patch`, `delete` | starts a route; `takes`, `returns` and `runs` finish it |
-| `query(shape)` | after `get(path)` and the like: hands the query parameters to the handler as a record |
-| `events(path, shape)` | a feed; `send(value)` pushes to every page listening, `listeners()` counts them. A trailing `{ req -> ... }` may refuse a listener by throwing |
-| `events(path, shape, query)` | the same, for pages that send typed query parameters; the check is `{ req, query -> ... }` |
-| `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
-| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
-| `typescript()`, `javascript()` | the browser's client, with and without types |
-| `allowOrigin(origin)` | lets an app served from another origin call the API |
+| `get`, `post`, `put`, `patch`, `delete` | 开始一条路由；用 `takes`、`returns` 和 `runs` 完成 |
+| `query(shape)` | 接在 `get(path)` 等之后：把查询参数作为记录交给处理函数 |
+| `events(path, shape)` | 推送；`send(value)` 发给每个正在监听的页面，`listeners()` 返回其数量。末尾的 `{ req -> ... }` 可以抛出异常来拒绝监听者 |
+| `events(path, shape, query)` | 同上，用于发送带类型查询参数的页面；检查写成 `{ req, query -> ... }` |
+| `feed.send(value) { page -> ... }` | 只推送给条件选中的页面，例如根据 `page.param("id")` |
+| `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | 在页面开始监听时，以及离开后运行；`page.send(value)` 只发给该页面，`page.request()` 是它的请求 |
+| `typescript()`, `javascript()` | 浏览器的客户端，带类型和不带类型 |
+| `allowOrigin(origin)` | 允许由其他源提供的应用调用该 API |
 
-The client is also served as `client.js` under the prefix. The guide is [Web Apps](../guide/web-apps.md).
+客户端也会以 `client.js` 的名称在该前缀下提供。指南见 [Web 应用](../guide/web-apps.md)。
 
-<!-- en: 9937bd624b todo -->
+<!-- en: 9937bd624b -->
 ### Sessions
 
-`Sessions[T]` remembers who is signed in, by a cookie. `T` is what a session holds, such as a user's id:
+`Sessions[T]` 用 cookie 记住谁已登录。`T` 是会话保存的内容，例如用户的 id：
 
 ```onion
 val logins = new Sessions[String]()
@@ -3200,30 +3210,30 @@ val sure: String = logins.require(req)   // or answers 401
 logins.end(req)                          // signs out
 ```
 
-| Method | Sets |
+| 方法 | 设置 |
 |---|---|
-| `lifetimeSeconds(n)` | how long an unused session lasts; two weeks unless set |
-| `cookieName(name)` | the cookie's name; `sid` unless set |
-| `secure(true)` | `Secure` on the cookie always, not only behind HTTPS |
+| `lifetimeSeconds(n)` | 未使用的会话保留多久；不设置时为两周 |
+| `cookieName(name)` | cookie 的名称；不设置时为 `sid` |
+| `secure(true)` | 总是给 cookie 加上 `Secure`，而不只是在 HTTPS 之后 |
 
-Sessions are kept in memory unless a store is given:
+如果没有给出存储，会话保存在内存中：
 
-- `new Sessions[String](Sessions::database(db))` keeps them in a database, so they outlive a restart.
-- `Sessions::database(db, shape)` keeps a record; a third argument names the table.
-- A `Sessions.Store` of your own keeps them anywhere else.
+- `new Sessions[String](Sessions::database(db))` 把会话保存在数据库中，因此重启后仍然有效。
+- `Sessions::database(db, shape)` 保存记录；第三个参数指定表名。
+- 你自己编写的 `Sessions.Store` 可以把会话保存在任何其他地方。
 
-<!-- en: 45b6797439 todo -->
+<!-- en: 45b6797439 -->
 ### RateLimit
 
-`new RateLimit(times, seconds)` limits how often something may be tried, counted for each key:
+`new RateLimit(times, seconds)` 限制某件事可以尝试的频率，按键分别计数：
 
-| Method | Does |
+| 方法 | 作用 |
 |---|---|
-| `take(key)` | counts a try; one too many is a 429 with `Retry-After` |
-| `tryTake(key)` | the same, returning `false` instead |
-| `clear(key)` | starts the key over |
+| `take(key)` | 计一次尝试；超出时返回带 `Retry-After` 的 429 |
+| `tryTake(key)` | 同上，但改为返回 `false` |
+| `clear(key)` | 让该键重新开始计数 |
 
-`req.clientAddress()` makes a good key. After `server.behindProxy(true)` it is the address the proxy reports, not the proxy's own.
+`req.clientAddress()` 适合作为键。调用 `server.behindProxy(true)` 之后，它是代理报告的地址，而不是代理自己的地址。
 
 ---
 
@@ -3379,10 +3389,10 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 忘记一个键，或全部 |
 | `cache.size` | 其中有多少条目 |
 
-<!-- en: 76ba666012 todo -->
+<!-- en: 76ba666012 -->
 ## Db
 
-SQL over JDBC. The driver is not bundled — it is whatever the project declares:
+通过 JDBC 使用 SQL。驱动不随附，由项目自己声明：
 
 ```toml
 [dependencies]
@@ -3407,18 +3417,18 @@ db.isClosed()   // false until db.close() is called
 db.close()
 ```
 
-`Db::connect(url)` also has a credential-less, one-argument form for databases that need none (SQLite, H2): `Db::connect("jdbc:sqlite:local.db")` is `Db::connect(url, null, null)`.
+对于不需要凭据的数据库（SQLite、H2），`Db::connect(url)` 还有只带一个参数的形式：`Db::connect("jdbc:sqlite:local.db")` 就是 `Db::connect(url, null, null)`。
 
-Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is safe with any name and there is no way to build the string by accident.
+值总是**绑定**的，从不拼接到 SQL 中，因此 `WHERE name = ?` 对任何名称都是安全的，也不会不小心拼出 SQL 字符串。
 
-A transaction commits when the body returns and rolls back when it throws, then rethrows. It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`. There is no `begin`/`commit` pair to forget: a body that throws between a manual pair leaves the connection holding an open transaction, and the next unrelated statement joins it.
+代码块返回时事务提交，抛出异常时事务回滚并重新抛出。它返回代码块的返回值：`val id = db.transaction { t -> t.insert("...") }`。没有可能忘记配对的 `begin`/`commit`：如果手动配对之间的代码抛出异常，连接会留着未结束的事务，之后无关的语句就会加入其中。
 
-A row is a `Map` from column label to value, in the order selected — the label, so `SELECT x AS y` gives `y`. Two columns sharing a label is refused rather than silently losing one; alias one with `AS`. A column is found by name in any case: H2 reports `ID` for `select id`, and `row["id"]` still reads it.
+一行是从列标签到值的 `Map`，按查询的顺序排列。用的是标签，因此 `SELECT x AS y` 得到 `y`。两列标签相同会报错，而不是悄悄丢掉一列；请用 `AS` 为其中一列取别名。列名不区分大小写：H2 对 `select id` 报告 `ID`，`row["id"]` 仍能读取。
 
-<!-- en: 103a72ecc8 todo -->
-### Rows as records
+<!-- en: 103a72ecc8 -->
+### 把行读成记录
 
-`queryAs` reads each row into a record, and `queryOneAs` reads the first one or returns null:
+`queryAs` 把每一行读入记录，`queryOneAs` 读取第一行，没有时返回 null：
 
 ```onion
 record User(id: Long, name: String, age: Int?, createdAt: java.time.LocalDate)
@@ -3427,14 +3437,14 @@ val users: List[User] = db.queryAs(User::class, "SELECT * FROM users")
 val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id = ?", 7)
 ```
 
-- A component reads the column of the same name, ignoring case and `_`: `createdAt` reads `created_at`. Other columns are ignored.
-- These are errors that name the column and the component: no such column, a NULL for a component that is not `T?`, and a value that does not fit the type (3000000000 for an `Int`).
-- A component may be a number, `String`, `Boolean` (0 and 1 count, for SQLite), an enum read by name, `LocalDate`, `LocalDateTime`, `Instant`, or the driver's own type.
+- 组件读取同名的列，忽略大小写和 `_`：`createdAt` 读取 `created_at`。其他列会被忽略。
+- 以下情况是错误，并会指出列和组件：没有这样的列；不是 `T?` 的组件遇到 NULL；值与类型不符（`Int` 遇到 3000000000）。
+- 组件可以是数字、`String`、`Boolean`（0 和 1 也可以，用于 SQLite）、按名称读取的枚举、`LocalDate`、`LocalDateTime`、`Instant`，或驱动自己的类型。
 
-<!-- en: 406eb23575 todo -->
-### Connection pools
+<!-- en: 406eb23575 -->
+### 连接池
 
-A `Conn` belongs to one thread. For a server, or any code on several threads, use a pool:
+一个 `Conn` 只属于一个线程。服务器或任何在多个线程上运行的代码，请使用连接池：
 
 ```onion
 val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // at most 20 connections
@@ -3445,14 +3455,14 @@ val n = db.withConnection { conn -> conn.queryValue("SELECT 1") }
 db.close()
 ```
 
-- Inside a `transaction` or `withConnection` body, use the connection it is given. A call on the pool there takes a second connection, outside the transaction.
-- When every connection stays in use for 30 seconds, the call fails.
-- Without a size, `Db::pool(url)` and `Db::pool(url, user, password)` hold at most 10.
+- 在 `transaction` 或 `withConnection` 的代码块中，请使用传入的连接。在那里对连接池进行调用会取得第二个连接，而且在事务之外。
+- 如果所有连接连续 30 秒都在使用中，调用就会失败。
+- 不指定大小时，`Db::pool(url)` 和 `Db::pool(url, user, password)` 最多保存 10 个连接。
 
-<!-- en: 87d5b6dded todo -->
-### Schema migrations
+<!-- en: 87d5b6dded -->
+### 数据库结构迁移
 
-A migration is a class that extends `Migration`. A project keeps one in each file of `db/migrate`, and [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) runs them. The [database guide](../guide/database.md#change-the-schema) starts from the beginning.
+迁移是扩展 `Migration` 的类。项目在 `db/migrate` 的每个文件中放一个，由 [`onion db:migrate`](../tools/project-cli.md#onion-generate-migration-onion-db) 运行。[数据库指南](../guide/database.md#change-the-schema)从头讲起。
 
 ```onion
 class CreateOrders extends Migration {
@@ -3469,43 +3479,43 @@ public:
 }
 ```
 
-`createTable` adds the key column `id` itself. `createTableWithoutId` does not.
+`createTable` 会自动添加键列 `id`，`createTableWithoutId` 则不会。
 
-| In the block of `createTable` | Column |
+| 在 `createTable` 的代码块中 | 列 |
 |---|---|
-| `string` (`limit`, 255 by default), `text` | text |
-| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | numbers |
-| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | the database's own type for it |
-| `column(name, "tsvector")` | a type written as the database spells it |
-| `references("user")` | `user_id` and an index on it; `foreignKey = true` checks that the user exists |
-| `timestamps()` | `created_at` and `updated_at`, set when the row is inserted |
-| `index(["a", "b"])` | an index, not a column |
-| `foreignKey("boss_id", "users")` | a foreign key of a column above |
-| `primaryKey(["a", "b"])` | the key of a table made with `createTableWithoutId` |
+| `string`（`limit`，默认 255）、`text` | 文本 |
+| `integer`, `bigint`, `float`, `decimal` (`precision`, `scale`) | 数字 |
+| `boolean`, `date`, `time`, `datetime`, `binary`, `json`, `uuid` | 数据库自己对应的类型 |
+| `column(name, "tsvector")` | 按数据库的写法指定的类型 |
+| `references("user")` | `user_id` 及其索引；`foreignKey = true` 会检查该用户是否存在 |
+| `timestamps()` | `created_at` 和 `updated_at`，插入行时设置 |
+| `index(["a", "b"])` | 索引，不是列 |
+| `foreignKey("boss_id", "users")` | 上面某一列的外键 |
+| `primaryKey(["a", "b"])` | 用 `createTableWithoutId` 创建的表的键 |
 
-- Every column takes `nullable = false`. Most take `default = ...`; `sql("...")` as a default is SQL.
-- `string`, `integer`, `bigint`, `uuid` and `column` take `unique = true`.
+- 每种列都可以带 `nullable = false`，大多数可以带 `default = ...`；默认值写成 `sql("...")` 时是 SQL。
+- `string`、`integer`、`bigint`、`uuid` 和 `column` 可以带 `unique = true`。
 
-| In `change` | A rollback |
+| 在 `change` 中 | 回滚时 |
 |---|---|
-| `createTable`, `createTableWithoutId` | drops the table |
-| `renameTable`, `renameColumn` | gives the old name back |
-| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | removes the column |
-| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | removes it |
-| `removeIndex`, `removeReference`, `removeForeignKey` | adds it again, with the options given |
-| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | makes it again, without its data |
-| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | sets the old one |
-| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | runs `down` |
-| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | is an error, before anything changes |
+| `createTable`, `createTableWithoutId` | 删除表 |
+| `renameTable`, `renameColumn` | 恢复旧名称 |
+| `addColumn(table, name, type, ...)`, `addTimestamps(table)` | 删除列 |
+| `addIndex(table, columns)`, `addReference(table, name)`, `addForeignKey(table, toTable)` | 将其删除 |
+| `removeIndex`, `removeReference`, `removeForeignKey` | 按给出的选项重新添加 |
+| `removeColumn(table, name, type, ...)`, `dropTable(table) { t -> ... }` | 重新创建，但没有数据 |
+| `changeColumnNull(table, name, nullable)`, `changeColumnDefault(table, name, from, to)` | 设回旧值 |
+| `reversible { dir -> dir.up { ... }; dir.down { ... } }` | 运行 `down` |
+| `removeColumn(table, name)`, `dropTable(table)`, `changeColumn`, `execute(sql)`, `db()` | 是错误，在做出任何更改之前就会报告 |
 
-For the last row, write `up` and `down` in place of `change`, or use `reversible`. `db()` is the connection, to read or change rows.
+对于最后一行，请用 `up` 和 `down` 代替 `change`，或使用 `reversible`。`db()` 是连接，可用来读取或修改行。
 
-- **Each migration is one transaction.** When it fails, PostgreSQL and SQLite undo all of it. MySQL, MariaDB and H2 cannot undo a schema change: keep one change in a migration there.
-- **A statement that refuses a transaction**, such as PostgreSQL's `CREATE INDEX CONCURRENTLY`, goes into a migration of its own with `override def transactional(): Boolean = false`.
-- **The table `schema_migrations`** has the versions that ran. A migration older than the last one, which arrives with a merged branch, still runs.
-- **SQLite cannot change a column** or add a foreign key to a table that exists. `changeColumn`, `changeColumnNull`, `changeColumnDefault` and `addForeignKey` are errors there. MySQL has no `changeColumnNull`: use `changeColumn`.
+- **每个迁移是一个事务。** 失败时，PostgreSQL 和 SQLite 会全部撤销。MySQL、MariaDB 和 H2 无法撤销结构更改：在这些数据库上，一个迁移只放一项更改。
+- **不能在事务中运行的语句**，例如 PostgreSQL 的 `CREATE INDEX CONCURRENTLY`，请放在单独的迁移中，并写上 `override def transactional(): Boolean = false`。
+- **表 `schema_migrations`** 记录已运行的版本。合并分支带来的、比最后一个更早的迁移仍会运行。
+- **SQLite 不能修改列**，也不能给已存在的表添加外键。在那里 `changeColumn`、`changeColumnNull`、`changeColumnDefault` 和 `addForeignKey` 都是错误。MySQL 没有 `changeColumnNull`：请使用 `changeColumn`。
 
-A program runs the migrations it was built with, or ones it holds itself:
+程序可以运行构建时附带的迁移，也可以运行自己持有的迁移：
 
 ```onion
 db.migrate()                                                    // the project's, on a Conn or a Pool
@@ -3520,10 +3530,10 @@ migrations.migrateTo("20261223093000")
 migrations.status()                                             // up(), version() and name() of each
 ```
 
-<!-- en: 5283c1715b todo -->
-### Schema and seeds
+<!-- en: 5283c1715b -->
+### 数据库结构与初始数据
 
-`db/schema.on` holds the class `DbSchema`, which extends `Schema`. `onion db:migrate`, `db:rollback` and `db:migrate:redo` write it from the tables of the database. `db/seeds.on` holds your class `DbSeeds`, which extends `Seeds`.
+`db/schema.on` 中是扩展 `Schema` 的类 `DbSchema`。`onion db:migrate`、`db:rollback` 和 `db:migrate:redo` 根据数据库中的表写出它。`db/seeds.on` 中是你的类 `DbSeeds`，它扩展 `Seeds`。
 
 ```onion
 db.loadSchema()                            // the tables of db/schema.on, on a Conn or a Pool
@@ -3533,15 +3543,15 @@ db.seed()                                  // db/seeds.on
 new Migrations(conn).schema()              // the source of db/schema.on, from the tables now
 ```
 
-- **`loadSchema` wants an empty database.** It never drops a table.
-- **The seeds are one transaction.** In `run`, `db()` is the connection and `insertOnce(table, key, others)` adds a row unless one with the columns of `key` is there.
-- **What the schema has:** tables, columns, keys, foreign keys and indexes, also those with a condition or an expression. It leaves out views, triggers, checks, computed columns, and the enums and extensions of PostgreSQL. A project that needs them runs its migrations instead: `onion db:migrate --no-dump`.
-- **Load it into the kind of database it came from.** A type that Onion has no name for is written as that database spells it.
+- **`loadSchema` 需要空的数据库。** 它从不删除表。
+- **初始数据是一个事务。** 在 `run` 中，`db()` 是连接；`insertOnce(table, key, others)` 会添加一行，除非已有一行具有 `key` 中的各列。
+- **结构中包含：** 表、列、键、外键和索引，带条件或表达式的索引也包含在内。不包含视图、触发器、检查约束、计算列，以及 PostgreSQL 的枚举和扩展。需要这些的项目应改为运行迁移：`onion db:migrate --no-dump`。
+- **请载入与来源同类的数据库。** Onion 没有对应名称的类型，会按该数据库的写法写出。
 
-<!-- en: d4f8d0d53b todo -->
-### One type for both
+<!-- en: d4f8d0d53b -->
+### 两者通用的类型
 
-`Db.Session` is the interface of both `Conn` and `Pool`: take a `Db.Session` in a class that only runs statements, and a test can pass a single connection.
+`Db.Session` 是 `Conn` 和 `Pool` 共同的接口：在只运行语句的类中接收 `Db.Session`，测试时就可以传入单个连接。
 
 ---
 

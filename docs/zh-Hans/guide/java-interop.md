@@ -357,6 +357,18 @@ class Person conforms Comparable[Object] {
 }
 ```
 
+<!-- en: d5af1247f1 -->
+### 可能为 null 的结果
+
+Java 方法不会说明自己是否可能返回 null，因此你的方法可以写明：
+
+```onion
+class Lookup conforms java.util.concurrent.Callable[String] {
+public:
+  override def call(): String? = System::getenv("EDITOR")
+}
+```
+
 <!-- en: 42a6f908f0 -->
 ## 扩展 Java 类
 

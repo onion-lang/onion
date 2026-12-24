@@ -357,6 +357,18 @@ class Person conforms Comparable[Object] {
 }
 ```
 
+<!-- en: d5af1247f1 -->
+### Um resultado que pode ser null
+
+Um método Java não diz se pode devolver null, então o seu pode dizer:
+
+```onion
+class Lookup conforms java.util.concurrent.Callable[String] {
+public:
+  override def call(): String? = System::getenv("EDITOR")
+}
+```
+
 <!-- en: 42a6f908f0 -->
 ## Estender classes Java
 

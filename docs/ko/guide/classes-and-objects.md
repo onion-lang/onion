@@ -581,7 +581,7 @@ public:
 }
 ```
 
-<!-- en: 13e709f9c2 -->
+<!-- en: deb8787400 -->
 ### 대수적 데이터 타입(`case`를 쓰는 경우)
 
 `case` 키워드를 쓰면 각 경우가 **자신만의** 필드를 가질 수 있습니다. Enum이 완전한 곱의 합이 되므로, 대수적 데이터 타입을 위해 `sealed interface`와 `record`를 직접 쓸 필요가 없습니다.
@@ -604,6 +604,8 @@ c.area()                      // 12.56
 ```
 
 필드가 있는 경우(`case Circle(radius: Double)`)에는 접근자가 딸린 타입 있는 필드가 있습니다. 단일 값인 경우(`case Origin`)는 필드가 없고 `new Origin()`으로 씁니다. 이 enum은 `sealed interface` 하나와 경우마다 하나씩의 `record`로 바뀌므로, 완전성 검사(`E0042`)와 `match` 패턴 매칭을 그대로 쓸 수 있습니다.
+
+경우는 enum의 이름과 함께 쓸 수도 있습니다: `new Shape.Circle(2.0)`, `case Shape.Circle(r) =>`. 두 이름은 같은 클래스를 뜻합니다.
 
 `case` 방식의 enum은 `java.lang.Enum`이 아니라 sealed 계층이므로 `values()`/`valueOf()`/`ordinal()`이 없습니다. 이들이 필요하면 위의 일반 상수 형식을 쓰세요.
 

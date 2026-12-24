@@ -357,6 +357,18 @@ class Person conforms Comparable[Object] {
 }
 ```
 
+<!-- en: d5af1247f1 -->
+### null일 수 있는 결과
+
+Java 메서드는 null을 반환할 수 있는지 밝히지 않으므로, 여러분의 메서드에서 밝힐 수 있습니다.
+
+```onion
+class Lookup conforms java.util.concurrent.Callable[String] {
+public:
+  override def call(): String? = System::getenv("EDITOR")
+}
+```
+
 <!-- en: 42a6f908f0 -->
 ## Java 클래스 확장하기
 

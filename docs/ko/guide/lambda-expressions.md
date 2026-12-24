@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 인수는 여전히 쓰인 순서대로 실행됩니다.
 
-<!-- en: 5391d45611 -->
+<!-- en: 9386a1368a -->
 ## 람다 호출하기
 
 함수 값은 함수 호출 문법으로 바로 호출합니다.
@@ -123,6 +123,15 @@ val steps: List[Int -> Int] = [adder(1), adder(10)]
 println(adder(1)(2))             // 3
 println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
+```
+
+함수를 담은 필드도 마찬가지입니다. 같은 이름의 메서드나 확장 메서드가 우선합니다.
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
 ```
 
 <!-- en: dce76680e1 -->

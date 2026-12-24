@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 实参仍然按书写顺序执行。
 
-<!-- en: 5391d45611 -->
+<!-- en: 9386a1368a -->
 ## 调用 lambda
 
 函数值直接用函数调用的语法来调用：
@@ -123,6 +123,15 @@ val steps: List[Int -> Int] = [adder(1), adder(10)]
 println(adder(1)(2))             // 3
 println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
+```
+
+保存函数的字段也是如此。同名的方法或扩展方法优先：
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
 ```
 
 <!-- en: dce76680e1 -->

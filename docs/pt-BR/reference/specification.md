@@ -385,7 +385,7 @@ public:
 
 Enums são compilados como enums da JVM: `name()`, `ordinal()`, `values()` e `valueOf(String)` funcionam. Parâmetros no estilo dos registros viram campos final com métodos de acesso. Membros depois da lista de constantes declaram métodos e campos; os que vêm antes da primeira seção de acesso são privados. Um `static val` é inicializado depois das constantes, e um do próprio tipo do enum (`static val first: Color = Color::RED`) não é uma constante: `values()` e `match` não o incluem. Um parâmetro pode declarar um valor padrão (`enum Level(code: Int, tag: String = "")`); a constante que omite o argumento o recebe (`LOW(1)`), como em um registro. Argumentos podem ser nomeados, como em `new R(...)`: `HIGH(9, tag = "!")`. Um `match` sobre um enum verifica a exaustividade quando não há `case _`.
 
-<!-- en: 4e10263328 -->
+<!-- en: 58a5e1f5c5 -->
 #### Tipos de dados algébricos (casos com `case`)
 
 Quando se usa a palavra-chave `case`, cada caso declara seus próprios campos, e o `enum` vira uma soma de produtos (um ADT no estilo do Scala 3) em vez de um `java.lang.Enum` homogêneo:
@@ -404,7 +404,7 @@ public:
 }
 ```
 
-Um enum com `case` é traduzido para uma `sealed interface` com um `record` por caso (os métodos do corpo do enum viram métodos padrão da interface), então valem a exaustividade (`E0042`) e os padrões de `match`. Casos com dados têm campos tipados e métodos de acesso; um caso único (`case Origin`) é um registro sem campos, criado com `new Origin()`. Um enum assim é uma hierarquia selada, não um `java.lang.Enum`, então não tem `values()`/`valueOf()`/`ordinal()`. Misturar parâmetros compartilhados do enum com casos `case` é um erro de compilação (E0098), assim como um campo ou um `def this` em seu corpo (E0121).
+Um enum com `case` é traduzido para uma `sealed interface` com um `record` por caso (os métodos do corpo do enum viram métodos padrão da interface), então valem a exaustividade (`E0042`) e os padrões de `match`. Casos com dados têm campos tipados e métodos de acesso; um caso único (`case Origin`) é um registro sem campos, criado com `new Origin()`. `Shape.Circle` indica o mesmo registro que `Circle`. Um enum assim é uma hierarquia selada, não um `java.lang.Enum`, então não tem `values()`/`valueOf()`/`ordinal()`. Misturar parâmetros compartilhados do enum com casos `case` é um erro de compilação (E0098), assim como um campo ou um `def this` em seu corpo (E0121).
 
 Antes do primeiro caso, um enum assim pode declarar um shape JSON. A chave `type` contém o nome do caso, e os campos do caso ficam ao lado dela:
 

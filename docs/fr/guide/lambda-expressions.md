@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 Les arguments s'exécutent toujours dans l'ordre où ils sont écrits.
 
-<!-- en: 5391d45611 -->
+<!-- en: 9386a1368a -->
 ## Appeler des lambdas
 
 Les valeurs de fonction s'appellent directement avec la syntaxe d'appel :
@@ -123,6 +123,15 @@ val steps: List[Int -> Int] = [adder(1), adder(10)]
 println(adder(1)(2))             // 3
 println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
+```
+
+De même pour un champ qui contient une fonction. Une méthode ou une méthode d'extension de ce nom passe d'abord :
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
 ```
 
 <!-- en: dce76680e1 -->

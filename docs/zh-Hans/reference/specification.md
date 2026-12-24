@@ -385,7 +385,7 @@ public:
 
 枚举编译为 JVM 枚举：`name()`、`ordinal()`、`values()`、`valueOf(String)` 都可以使用。记录风格的参数会成为带访问方法的 final 字段。常量列表之后的成员声明方法和字段；第一个访问区段之前的成员是私有的。`static val` 在常量之后初始化，而类型为枚举自身的 `static val`（`static val first: Color = Color::RED`）不是常量：`values()` 和 `match` 不包括它。参数可以声明默认值（`enum Level(code: Int, tag: String = "")`）；省略该实参的常量会得到默认值（`LOW(1)`），与记录相同。实参可以像 `new R(...)` 那样写出名称：`HIGH(9, tag = "!")`。没有 `case _` 时，对枚举的 `match` 会检查是否穷尽。
 
-<!-- en: 4e10263328 -->
+<!-- en: 58a5e1f5c5 -->
 #### 代数数据类型（`case` 情况）
 
 使用 `case` 关键字时，每种情况声明自己的字段，于是 `enum` 成为积之和（Scala 3 风格的 ADT），而不是同质的 `java.lang.Enum`：
@@ -404,7 +404,7 @@ public:
 }
 ```
 
-`case` 风格的枚举会转换为一个 `sealed interface`，每种情况对应一个 `record`（枚举主体中的方法成为接口的默认方法），所以穷尽检查（`E0042`）和 `match` 模式匹配都适用。带字段的情况有类型明确的字段和访问方法；单例情况（`case Origin`）是没有字段的记录，用 `new Origin()` 创建。这样的枚举是密封的层次结构，不是 `java.lang.Enum`，所以没有 `values()`/`valueOf()`/`ordinal()`。把枚举级别的共享参数与 `case` 情况混用是编译错误（E0098），在主体中声明字段或 `def this` 也是（E0121）。
+`case` 风格的枚举会转换为一个 `sealed interface`，每种情况对应一个 `record`（枚举主体中的方法成为接口的默认方法），所以穷尽检查（`E0042`）和 `match` 模式匹配都适用。带字段的情况有类型明确的字段和访问方法；单例情况（`case Origin`）是没有字段的记录，用 `new Origin()` 创建。`Shape.Circle` 与 `Circle` 指的是同一个记录。这样的枚举是密封的层次结构，不是 `java.lang.Enum`，所以没有 `values()`/`valueOf()`/`ordinal()`。把枚举级别的共享参数与 `case` 情况混用是编译错误（E0098），在主体中声明字段或 `def this` 也是（E0121）。
 
 这种枚举可以在第一个 case 之前声明 JSON shape。键 `type` 保存情况的名称，该情况的字段与它并列：
 

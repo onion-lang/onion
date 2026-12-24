@@ -385,7 +385,7 @@ public:
 
 enum은 JVM의 enum으로 컴파일되며 `name()`, `ordinal()`, `values()`, `valueOf(String)`이 동작합니다. 레코드 방식의 매개변수는 접근자가 있는 final 필드가 됩니다. 상수 목록 뒤의 멤버는 메서드와 필드를 선언하며, 첫 접근 섹션 앞의 멤버는 비공개입니다. `static val`은 상수들 다음에 초기화되고, 타입이 그 enum 자신인 것(`static val first: Color = Color::RED`)은 상수가 아니어서 `values()`와 `match`에 포함되지 않습니다. 매개변수는 기본값을 선언할 수 있고(`enum Level(code: Int, tag: String = "")`), 인수를 생략한 상수는 레코드처럼 기본값을 받습니다(`LOW(1)`). `new R(...)`처럼 인수에 이름을 붙일 수도 있습니다: `HIGH(9, tag = "!")`. `case _`가 없으면 enum에 대한 `match`는 빠진 경우가 없는지 검사합니다.
 
-<!-- en: 4e10263328 -->
+<!-- en: 58a5e1f5c5 -->
 #### 대수적 데이터 타입(`case` 경우)
 
 `case` 키워드를 쓰면 경우마다 자신의 필드를 선언하므로, `enum`은 동질적인 `java.lang.Enum`이 아니라 곱의 합(Scala 3 방식의 ADT)이 됩니다.
@@ -404,7 +404,7 @@ public:
 }
 ```
 
-`case` 방식의 enum은 경우마다 `record`가 하나씩 있는 `sealed interface`로 변환됩니다(enum 본문의 메서드는 인터페이스의 기본 메서드가 됩니다). 그래서 완전성 검사(`E0042`)와 `match` 패턴이 적용됩니다. 값을 가진 경우에는 타입이 있는 필드와 접근자가 있고, 단일 경우(`case Origin`)는 필드가 없는 레코드로 `new Origin()`으로 만듭니다. 이런 enum은 `java.lang.Enum`이 아니라 봉인된 계층이므로 `values()`/`valueOf()`/`ordinal()`이 없습니다. enum 전체의 공유 매개변수와 `case` 경우를 섞으면 컴파일 오류(E0098)이고, 본문에 필드나 `def this`를 두어도 오류(E0121)입니다.
+`case` 방식의 enum은 경우마다 `record`가 하나씩 있는 `sealed interface`로 변환됩니다(enum 본문의 메서드는 인터페이스의 기본 메서드가 됩니다). 그래서 완전성 검사(`E0042`)와 `match` 패턴이 적용됩니다. 값을 가진 경우에는 타입이 있는 필드와 접근자가 있고, 단일 경우(`case Origin`)는 필드가 없는 레코드로 `new Origin()`으로 만듭니다. `Shape.Circle`은 `Circle`과 같은 레코드를 가리킵니다. 이런 enum은 `java.lang.Enum`이 아니라 봉인된 계층이므로 `values()`/`valueOf()`/`ordinal()`이 없습니다. enum 전체의 공유 매개변수와 `case` 경우를 섞으면 컴파일 오류(E0098)이고, 본문에 필드나 `def this`를 두어도 오류(E0121)입니다.
 
 이런 enum은 첫 번째 case 앞에 JSON shape를 선언할 수 있습니다. `type` 키에 경우의 이름이 들어가고, 그 옆에 해당 경우의 필드가 놓입니다.
 

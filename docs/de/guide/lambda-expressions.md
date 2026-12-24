@@ -102,7 +102,7 @@ chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s
 
 Die Argumente werden weiterhin in der geschriebenen Reihenfolge ausgeführt.
 
-<!-- en: 5391d45611 -->
+<!-- en: 9386a1368a -->
 ## Lambdas aufrufen
 
 Funktionswerte rufen Sie direkt mit der Syntax für Funktionsaufrufe auf:
@@ -123,6 +123,15 @@ val steps: List[Int -> Int] = [adder(1), adder(10)]
 println(adder(1)(2))             // 3
 println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
+```
+
+Ebenso ein Feld, das eine Funktion enthält. Eine Methode oder Erweiterungsmethode dieses Namens hat Vorrang:
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
 ```
 
 <!-- en: dce76680e1 -->

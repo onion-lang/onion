@@ -39,4 +39,7 @@ if [ -n "$USER_CLASSPATH" ]; then
 fi
 
 # Run the Onion compiler
-exec "$JAVA_CMD" $ONION_JVM_ARGS $ONION_JAVA_OPTS -classpath "$CLASSPATH" onion.tools.CompilerFrontend "$@"
+# Only the JVM's first compiler (C1): a compile ends before what the second one spends on
+# optimising pays off. 44,000 lines take 2.8s this way and 3.6s with both, on 4 cores. The same
+# flag in ONION_JAVA_OPTS comes later and wins.
+exec "$JAVA_CMD" $ONION_JVM_ARGS -XX:TieredStopAtLevel=1 $ONION_JAVA_OPTS -classpath "$CLASSPATH" onion.tools.CompilerFrontend "$@"

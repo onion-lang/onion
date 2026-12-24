@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** An empty `[]` or `[:]` takes its type from the other side: `m[k] ?: []`, or another branch. */
+class EmptyLiteralSiblingSpec extends ShellSuite {
+  static val LISTS: String = "val m: Map[String, List[Int]] = [\"a\": [1, 2]]\n"
+
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def lines(program: String): List[String] = output(program).lines().toList()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("after `?:`") {
+      assert(lines(LISTS + """foreach n in m["b"] ?: [] { println(n + 1) }
+println((m["a"] ?: []).sum())
+println((m["b"] ?: []).sum())
+val first = (m["a"] ?: [])[0] + 1
+println(first)""") == ["3", "0", "2"])
+      assert(output("val m: Map[String, Map[String, Int]] = [:]\nprintln((m[\"a\"] ?: [:]).size)") == "0")
+      assert(output("val xs: List[Long]? = null\nprintln((xs ?: [1, 2])[1] + 1L)") == "3")
+      assert(output("val o: Option[Int]? = null\nprintln((o ?: Option::none()).isDefined())") == "false")
+    }
+
+    test("a literal that does not fit is still an error") {
+      assert(codes("val xs: List[Int]? = null\nprintln((xs ?: [\"a\"]).size)") == ["E0001"])
+      assert(codes("val xs: java.util.ArrayList[Int]? = null\nval ys = xs ?: []") == ["E0001"])
+    }
+
+    test("a case of a match, in either order") {
+      assert(output("def f(n: Int): Int {\n  val xs = n match { case 1 => [] case _ => [n] }\n  return if xs.isEmpty() { 0 } else { xs[0] + 1 }\n}\nprintln(f(1) + f(5))") == "6")
+      assert(output("val b = true\nval xs = b match { case true => [3] case false => [] }\nprintln(xs[0] + 1)") == "4")
+      assert(output("val n = 2\nval o = n match { case 1 => Option::none() case _ => Option::some(4) }\nprintln(o.getOrElse(0) + 1)") == "5")
+    }
+
+    test("a block of a try") {
+      assert(output("val xs = try { [1] } catch e: Exception { [] }\nprintln(xs[0] + 1)") == "2")
+      assert(output("val xs = try { [] } catch e: Exception { [1] }\nprintln(xs.sum())") == "0")
+    }
+  }
+}
+
+new EmptyLiteralSiblingSpec().run()

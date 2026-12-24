@@ -177,9 +177,42 @@ final class OnionControlExpressions {
     return new TypedAST.Begin(node.location(), sequence)
   }
 
+  /** An empty `[]` or `[:]`, or a call without arguments: typed the same wherever it stands. */
+  static def standsAlone(element: AST.BlockElement): Boolean {
+    if element is AST.ListLiteral { return (element as AST.ListLiteral).elementsList().isEmpty() }
+    if element is AST.MapLiteral { return (element as AST.MapLiteral).entriesList().isEmpty() }
+    if element is AST.StaticMethodCall { return (element as AST.StaticMethodCall).argsList().isEmpty() }
+    return element is AST.UnqualifiedMethodCall && (element as AST.UnqualifiedMethodCall).argsList().isEmpty()
+  }
+
 public:
   def this(host: ControlHost) {
     this.host = host
+  }
+
+  /** `pinUnpinnedBranch` for any number of branches: an empty `[]` takes the type of a sibling that has one. */
+  def pinEmptyBranches(blocks: List[AST.BlockExpression], terms: List[TypedAST.Term], context: LocalContext): void {
+    for var i: Int = 0; i < blocks.size(); i++ {
+      val elements = blocks[i].elementsList()
+      if elements.size() != 1 || !standsAlone(elements.get(0)) { continue }
+      for var j: Int = 0; j < terms.size(); j++ {
+        if i == j { continue }
+        val pinned: TypedAST.Term? = pinUnpinnedBranch(blocks[i], terms[i], terms[j].`type`(), context)
+        if pinned != null {
+          terms[i] = pinned as TypedAST.Term
+          break
+        }
+      }
+    }
+  }
+
+  /** A collection literal or a call typed for `target`; null for anything else, or when it does not fit. */
+  def typedFor(e: AST.Expression, target: TypedAST.Type, context: LocalContext): TypedAST.Term? {
+    if !host.isSinglePinnable(e) { return null }
+    val errorsBefore = host.suppressedErrorCount()
+    val retyped: TypedAST.Term? = host.typedQuietly(e, context, target)
+    if retyped == null || host.suppressedErrorCount() != errorsBefore { return null }
+    return if TypedAST.TypeRules::isAssignable(target, (retyped as TypedAST.Term).`type`()) { retyped } else { null }
   }
 
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {

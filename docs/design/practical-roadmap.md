@@ -239,6 +239,17 @@ keeps what the language offers in one file.
 - [x] A value inside a destructuring pattern: `case Bin("+", l, r)`.
 - [x] A `match` that covers only some values of a component is an error, not a silent 0.
 
+## Eleventh round: algorithms, a log report, a payment flow, a matrix, a small service
+
+- [x] An empty literal beside a value: `m[key] ?: []`, and `[]` as one `case` or `catch`.
+- [ ] A call with the wrong arguments lists the ones the function takes.
+- [ ] A range, a `Set` and an `Iterable` of one's own have what a `List` has: `reduce`, `take`, `zip`, `chunked`.
+- [ ] `flatMap` with a function that returns an array: `lines.flatMap { l -> l.split(" ") }`.
+- [ ] A range as a pattern: `case 1..3 =>`.
+- [ ] An interface with several methods implemented on the spot.
+- [ ] `zip` with a typed pair instead of `List[Object]`.
+- [ ] A field that no constructor sets, and `find` on a list, do not give a silent null.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

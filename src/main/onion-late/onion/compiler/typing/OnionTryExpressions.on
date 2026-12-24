@@ -74,7 +74,7 @@ final class OnionTryExpressions {
 
     val tryTerm0: TypedAST.Term? = host.typeBlockExpression(node.tryBlock(), context, asType(branchExpected))
     if tryTerm0 == null { return Absent::noTerm() }
-    val tryTerm = tryTerm0 as TypedAST.Term
+    var tryTerm = tryTerm0 as TypedAST.Term
 
     val count = host.catchCount(node)
     val binds = new ClosureLocalBinding[count]
@@ -88,6 +88,19 @@ final class OnionTryExpressions {
       if catchTerm == null { failed = true } else { catchTerms[i] = catchTerm as TypedAST.Term }
     }
     if failed { return Absent::noTerm() }
+    if branchExpected == null && count > 0 {
+      val blocks: List[AST.BlockExpression] = new ArrayList[AST.BlockExpression]()
+      val terms: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+      blocks.add(node.tryBlock())
+      terms.add(tryTerm)
+      for var i: Int = 0; i < count; i++ {
+        blocks.add(host.catchBody(node, i))
+        terms.add(catchTerms[i])
+      }
+      host.pinEmptyBranches(blocks, terms, context)
+      tryTerm = terms[0]
+      for var i: Int = 0; i < count; i++ { catchTerms[i] = terms[i + 1] }
+    }
 
     var resultType: TypedAST.Type? = null
     if count == 0 {

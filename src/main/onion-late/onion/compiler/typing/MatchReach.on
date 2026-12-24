@@ -120,6 +120,10 @@ public:
     }
     return acc
   }
+  /** An empty `[]` as a case takes the type of another case. */
+  def pinEmptyBranches(blocks: List[AST.BlockExpression], terms: List[TypedAST.Term], context: LocalContext): void {
+    control.pinEmptyBranches(blocks, terms, context)
+  }
   def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type =
     control.checkErasedJoinAgainst(expected, join, types)
   /** The join of `types`, its error reported; null when there is none. */

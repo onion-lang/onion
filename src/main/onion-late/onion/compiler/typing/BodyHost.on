@@ -40,6 +40,12 @@ public:
     body.constructionTyping().widenMapIndex(receiver, index)
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement =
     body.controlExpressionTyping().assignBranch(node, term, resultVar, resultType)
+  /** An empty `[]` as one block of several takes the type of another. */
+  def pinEmptyBranches(blocks: List[AST.BlockExpression], terms: List[TypedAST.Term], context: LocalContext): void {
+    body.controlExpressionTyping().pinEmptyBranches(blocks, terms, context)
+  }
+  def typedFor(e: AST.Expression, target: TypedAST.Type, context: LocalContext): TypedAST.Term? =
+    body.controlExpressionTyping().typedFor(e, target, context)
   def foldLubAgainst(node: AST.Node, expected: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type {
     val control = body.controlExpressionTyping()
     val join: TypedAST.Type? = control.foldLub(node, types)

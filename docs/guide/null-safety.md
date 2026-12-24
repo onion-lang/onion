@@ -130,6 +130,7 @@ val other: Shape = found.getOrElse(new Square(2))
 
 - `orElse`, `orElseGet`, `recover` and `recoverWith` do the same, on an `Option`, a `Result`, an
   `Outcome` or a `Future`.
+- An empty literal takes the type of the value: `m[key] ?: []` on a `Map[String, List[Int]]` is a `List[Int]`.
 - Two types that share only `Object` are an error: E0001 for `?:`, E0005 for a method.
 
 ### Elvis with a Control Expression on the Right

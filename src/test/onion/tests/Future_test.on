@@ -568,6 +568,41 @@ public:
 """ + "          ", "None")
       assertSuccess("rejected: Future.first: requires at least one future", result)
     }
+
+    // Before Java 21 tasks share the common pool, where these can still take every thread.
+    if Runtime::version().feature() >= 21 {
+      test("a task may wait for tasks that it started, to any depth") {
+        val result = runScript("""
+def sum(n: Int): Int {
+  if n < 2 { return n }
+  val left = Future::async { sum(n - 1) }
+  val right = sum(n - 2)
+  return left.await() + right
+}
+def main(args: String[]): Int = Future::async { sum(16) }.awaitTimeout(20000L)
+""", "None")
+        assertSuccess(987, result)
+      }
+
+      test("thousands of tasks may wait at the same time") {
+        val result = runScript("""
+def main(args: String[]): Int {
+  val gate = new java.util.concurrent.CountDownLatch(5000)
+  val tasks = (0..<5000).map { i -> Future::async { gate.countDown(); gate.await(); 1 } }
+  return Future::all(tasks).awaitTimeout(20000L).size
+}
+""", "None")
+        assertSuccess(5000, result)
+      }
+    }
+
+    test("delays do not hold a thread each") {
+      val result = runScript("""
+def main(args: String[]): Int =
+  Future::all((0..<1000).map { i -> Future::delay(200L) }).awaitTimeout(20000L).size
+""", "None")
+      assertSuccess(1000, result)
+    }
   }
 }
 

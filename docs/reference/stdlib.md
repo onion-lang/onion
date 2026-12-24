@@ -1183,6 +1183,14 @@ val delayed: Future[Void] = Future::delay(1000L)  // 1 second
 
 A zero or negative delay completes at once, so `Future::delay(deadline - Timing::millis())` is safe once the deadline has passed.
 
+**On Java 21 or later, each task of `Future::async` has a virtual thread.** Tens of thousands of
+tasks may wait at the same time, and a task may `await` others that it started.
+
+- Before Java 21 the tasks share one thread per core. Keep tasks that wait on each other few there,
+  or use a `Concurrent::pool`.
+- `ONION_JAVA_OPTS=-Donion.future.virtualThreads=false` goes back to the shared threads.
+- `Future::delay` holds no thread while it waits, on any version.
+
 ### Transformation Methods
 
 ```onion
@@ -3385,7 +3393,7 @@ Full API:
 - `chan.receive()` / `chan.receiveTimeout(timeoutMillis)` - blocks until something arrives
   (null once the channel is closed and drained) vs. returns null after the timeout
 - `chan.size()` / `chan.isEmpty()`
-- `chan.close()` / `chan.isClosed()` - refuses further sends; what is already queued can
+- `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can
   still be received, then `receive()` returns null
 - `chan.drain()` - everything queued right now, leaving the channel empty
 

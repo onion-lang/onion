@@ -338,6 +338,45 @@ public:
       assertSuccess("total=10 after=null", result)
     }
 
+    test("closing a channel stops a send that waits for room") {
+      val result = runScript("""
+def main(args: String[]): String {
+  val chan = Concurrent::channel[Int](1)
+  chan.send(1)
+  val blocked = Future::async { try { chan.send(2); "sent" } catch e: IllegalStateException { "refused" } }
+  Timing::sleep(50L)
+  chan.close()
+  return blocked.awaitTimeout(20000L) + " " + chan.receive() + " " + chan.receive()
+}
+""", "ConcurrentChannelCloseSend.on")
+      assertSuccess("refused 1 null", result)
+    }
+
+    // Eight tasks that wait on each other need more threads than the pool of an older Java has.
+    if Runtime::version().feature() >= 21 {
+    test("every item sent by many threads arrives once, through a small channel") {
+      val result = runScript("""
+def main(args: String[]): String {
+  val chan = Concurrent::channel[Int](3)
+  val senders = (0..<4).map { s -> Future::async { foreach i in 0..<5000 { chan.send(i) }; 0 } }
+  val receivers = (0..<4).map { r -> Future::async {
+    var sum = 0L
+    while true {
+      val item = chan.receive()
+      if item == null { break }
+      sum += item
+    }
+    sum
+  } }
+  Future::all(senders).awaitTimeout(20000L)
+  chan.close()
+  return "" + Future::all(receivers).awaitTimeout(20000L).fold(0L) { a, n -> a + n }
+}
+""", "ConcurrentChannelMany.on")
+      assertSuccess("49990000", result)
+    }
+    }
+
     test("refuses null, which would be indistinguishable from an empty receive") {
       val result = runScript("""
 class Test {

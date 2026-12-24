@@ -115,18 +115,18 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: e7fd8331bd -->
+<!-- en: ee2d96d297 -->
 ## 시작 시간과 JVM 옵션
 
-Onion은 실행할 때마다 JVM을 시작하며, 그 시간의 대부분은 컴파일러를 불러오는 데 쓰입니다. [AppCDS](https://openjdk.org/jeps/350) 아카이브로 이 클래스들을 공유하면 시간이 대략 절반으로 줄어듭니다. JDK 25에서 재 보면 `onion run/Hello.on`이 0.73초에서 0.38초가 됩니다.
+Onion은 실행할 때마다 JVM을 시작하며, 그 시간의 상당 부분을 컴파일러를 불러오는 데 씁니다. Onion은 이 클래스들을 시작용 아카이브에 보관합니다([클래스 데이터 공유](https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html)). 덕분에 `run/Hello.on`의 실행 시간이 약 0.32초에서 0.15초로 줄어듭니다(JDK 21).
 
-설치 프로그램은 이 아카이브를 자동으로 만듭니다. 배포판 ZIP으로 설치했다면 압축을 푼 뒤 한 번 만드세요:
+따로 할 일은 없습니다.
 
-```bash
-ONION_GENERATE_CDS=1 onion run/Hello.on
-```
+- 처음 실행할 때 백그라운드에서 아카이브를 만듭니다. 약 2초가 걸립니다.
+- Onion이나 JDK를 업그레이드하면 다음 실행에서 새로 만듭니다.
+- 아카이브는 `onion.jar` 옆의 `lib/onion.jsa`(약 20 MB)입니다. 그곳에 쓸 수 없으면 Onion의 캐시 디렉터리(`$ONION_CACHE_DIR`, Linux에서는 `~/.cache/onion`)에 둡니다.
 
-그러면 `onion.jar` 옆에 `lib/onion.jsa`(약 15 MB)가 생깁니다. 일부러 실행 스크립트를 거쳐 만듭니다. 아카이브는 만들 때의 classpath와 일치할 때만 쓸 수 있기 때문입니다. Onion을 업그레이드하거나 JDK를 바꾼 뒤에는 다시 만드세요. 그 전까지 JVM은 오래된 아카이브를 조용히 무시하고 정상적으로 실행되며, 빨라지는 효과만 없습니다.
+`ONION_CDS_ARCHIVE=<path>`로 아카이브를 다른 곳에 둘 수 있고, `ONION_CDS_ARCHIVE=off`로 끌 수 있습니다.
 
 그 밖의 JVM 옵션은 `ONION_JAVA_OPTS`에 넣습니다:
 

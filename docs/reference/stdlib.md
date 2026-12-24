@@ -1582,12 +1582,22 @@ Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
 Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
 Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::map("ab", (c) -> c.toUpperCase()) // [A, B], a List
 Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
+```
+
+Four methods of a text take a regex literal:
+
+```onion
+Strings::matches("a1", re"\w+")                       // true: the whole text; also "a1".matches(re"\w+")
+Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
+Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the first group
+Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
 Characters have their own checks: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`,

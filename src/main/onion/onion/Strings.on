@@ -110,9 +110,10 @@ public:
 
   /**
    * The characters at the positions in `range`: `s[1..3]`. Like `s[i]`, a position outside
-   * the string throws; an empty range gives "".
+   * the string throws; an empty range gives "". `s[2..]` goes to the end, `s[..2]` starts at 0.
    */
   static def slice(str: String, range: Range): String {
+    if range.isOpen() { return str.substring(range.start()) }
     if range.isEmpty() { return "" }
     return str.substring(range.start(), range.endExclusive())
   }
@@ -268,6 +269,25 @@ public:
     for var i: Int = 0; i < str.length(); i++ { if p(str.charAt(i)) { kept.append(str.charAt(i)) } }
     return kept.toString()
   }
+
+  /** What `f` gives for each character: `"abc".map { c -> c.toUpperCase() }`. */
+  static def map[R](str: String, f: Char -> R): List[R] {
+    val out = new ArrayList[R]()
+    for var i: Int = 0; i < str.length(); i++ { out.add(f(str.charAt(i))) }
+    return out
+  }
+
+  /** Whether the whole text has the shape of `pattern`: `s.matches(re"\d+")`. */
+  static def matches(str: String, pattern: Pattern): Boolean = Regex::matches(str, pattern)
+
+  /** Every part of the text that matches: `"a1b22".findAll(re"\d+")` is ["1", "22"]. */
+  static def findAll(str: String, pattern: Pattern): List[String] = Regex::findAll(str, pattern)
+
+  /** Each match replaced; `$1` stands for the first group. */
+  static def replaceAll(str: String, pattern: Pattern, replacement: String): String = Regex::replace(str, pattern, replacement)
+
+  /** Each match replaced by what `f` gives for its groups; index 0 is the whole match. */
+  static def replaceAll(str: String, pattern: Pattern, f: List[String] -> String): String = Regex::replace(str, pattern, f)
 
   /** Whether `p` accepts every character; true for the empty text. */
   static def all(str: String, p: Char -> Boolean): Boolean = firstRefused(str, p) == str.length()

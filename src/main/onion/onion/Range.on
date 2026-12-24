@@ -41,6 +41,15 @@ public:
     this.limit = if inclusive { (end as Long) + 1L } else { end as Long }
   }
 
+  /** From `start` to the end of what is indexed: `xs[start..]`. Only an index knows that end. */
+  def this(start: Int) {
+    this.first = start
+    this.limit = JLong::MAX_VALUE
+  }
+
+  /** Whether the end was left out, as in `xs[2..]`. */
+  def isOpen(): Boolean = limit == JLong::MAX_VALUE
+
   def start(): Int = first
 
   /** The exclusive end, clamped to `JInteger::MAX_VALUE` for an inclusive range ending there. */

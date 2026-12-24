@@ -261,6 +261,7 @@ keeps what the language offers in one file.
 - [x] `Toml` reads and writes TOML; `shape doc = toml` reads it into records.
 - [x] A `json`, `yaml` or `toml` shape reads dates, money (`BigDecimal`), enums, `UUID` and `Map[String, T]`.
 - [x] `Files::withTempDir`, `Files::replaceText` (all or nothing), `join` with a prefix and a suffix.
+- [x] `s[2..]` and `s[..2]`; `s.replaceAll(re"..") { m -> .. }`, `s.findAll(re"..")`, `s.map { c -> .. }`.
 - [x] No false W0015 for the parts of a `Pair`, a map entry or a parameter's elements.
 - [x] `Url`: addresses by their parts; `Format::parseDuration("1h30m")`, also in a document's `Duration`.
 - [x] `xs.filterIsInstance(Circle::class)`; `reversed`, `removeLast` and `addFirst` on Java 17 too.

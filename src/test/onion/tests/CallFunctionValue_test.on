@@ -50,6 +50,15 @@ println(new C().get()(3))
       assertEquals(["x4", "x", ""].map { s -> s.any { c -> c.isDigit() } }, [true, false, false])
       assertEquals("a, b;c".split(re"[,;]\s*"), ["a", "b", "c"])
       assertEquals("banana".count("a"), 3)
+      assertEquals("ab".map { c -> c.toUpperCase() }.join("-"), "A-B")
+    }
+
+    test("a text takes a regex literal") {
+      assertEquals("a1b22".findAll(re"\d+"), ["1", "22"])
+      assertEquals("a1b22".replaceAll(re"(\d)+", "#$1"), "a#1b#2")
+      assertEquals("a1b22".replaceAll(re"\d+") { m -> "<" + m[0] + ">" }, "a<1>b<22>")
+      assertEquals(["a1", "a-"].map { s -> s.matches(re"\w+") }, [true, false])
+      assertEquals("aXa".replaceAll("X", "y"), "aya")
     }
   }
 }

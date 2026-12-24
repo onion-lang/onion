@@ -412,12 +412,21 @@ protected:
     return new AST.NewObject(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Range", true), false), args)
   }
 
+  /** `a..` in `xs[a..]`: up to the last position, which only the indexed value knows. */
+  def openRange(loc: Location, start: AST.Expression): AST.Expression {
+    val args = new ArrayList[AST.Expression]()
+    args.add(start)
+    return new AST.NewObject(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Range", true), false), args)
+  }
+
   def rangeExpr(): AST.Expression {
+    val opensIndex = pos == indexStart
     val a = bitShift()
     val k = kind(1)
     if k == K::DOTDOT_LT || k == K::DOTDOT {
       val t = next()
       eols()
+      if opensIndex && k == K::DOTDOT && kind(1) == K::RBRACKET { return openRange(p(t), a) }
       val b = bitShift()
       return rangeNew(p(t), a, b, k == K::DOTDOT)
     }
@@ -554,6 +563,33 @@ protected:
     }
   }
 
+  // The token right after an index's `[`, where a range may leave out an end.
+  var indexStart: Int = -1
+
+  /** What stands between the brackets of `x[...]`: a term, `a..`, `..b` or `..<b`. */
+  def indexTerm(): AST.Expression {
+    enterOperand()
+    val outer = indexStart
+    try {
+      eols()
+      indexStart = pos
+      val k = kind(1)
+      var x: AST.Expression? = null
+      if k == K::DOTDOT || k == K::DOTDOT_LT {
+        val t = next()
+        eols()
+        x = rangeNew(p(t), new AST.IntegerLiteral(p(t), 0, false), bitShift(), k == K::DOTDOT)
+      } else {
+        x = term()
+      }
+      eols()
+      return x as AST.Expression
+    } finally {
+      indexStart = outer
+      leaveCondition()
+    }
+  }
+
   static val SUFFIX_KINDS: Int[] = kinds([K::LBRACKET, K::SAFE_INDEX, K::DOT, K::SAFE_ACCESS, K::K_AS, K::PLUSPLUS, K::NOT_NULL, K::MINUSMINUS])
 
   def primarySuffix(): AST.Expression {
@@ -564,7 +600,7 @@ protected:
       val k = kind(1)
       if k == K::LBRACKET {
         val t = next()
-        val a = bracketedTerm()
+        val a = indexTerm()
         expect(K::RBRACKET)
         e = new AST.Indexing(p(t), e, a)
       } else if k == K::LPAREN {

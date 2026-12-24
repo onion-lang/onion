@@ -144,9 +144,9 @@ function Install-Onion {
         $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Environment')
         try {
             $stored = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-            $entries = @($stored -split ';' | Where-Object { $_ })
+            $entries = @(if ($stored) { $stored -split ';' })
             $changed = @(& $change $entries) -join ';'
-            if ($changed -eq ($entries -join ';')) { return $false }
+            if ($changed -eq $stored) { return $false }
             $key.SetValue('Path', $changed, 'ExpandString')
         } finally { $key.Close() }
         # Setting any variable this way tells the running programs to read the PATH again.

@@ -94,6 +94,9 @@ requires unwrapping:
 - Smart casts: `if x != null { ... }` narrows immutable locals and
   never-assigned parameters; `is`-checks narrow similarly, and `!(cond)`
   swaps which branch narrows
+- The same holds for a path that gives one value each time, such as
+  `task.due()`: record components and `val` fields, from an immutable local,
+  `this` or a static `val`. `a?.b() != null` narrows both `a` and `a.b()`
 - Assigning the `null` literal to a non-nullable type warns (W0012)
 - `Object` accepts any nullable value (it is the top type, like Scala's `Any`)
 

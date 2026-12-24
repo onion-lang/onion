@@ -120,7 +120,8 @@ public:
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
     val mark = typing.mutedBoundErrorMark()
-    val result: TypedAST.Term? = dispatch.typed(node, context, expected)
+    var result: TypedAST.Term? = dispatch.typed(node, context, expected)
+    if result != null { result = controlHost.narrowedPath(node, result as TypedAST.Term, context) }
     if result != null { typing.put(node, result) }
     // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
     typing.claimMutedBoundErrors(mark, node, result)

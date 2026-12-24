@@ -51,6 +51,7 @@ public:
 /** The local environment for typing a body. Blocks open scopes within a frame.
  *  A lambda opens another frame and can capture slots in the enclosing ones. */
 final class LocalContext {
+  static val PATH: String = "path "
   var frame: LocalFrame = new LocalFrame(null)
   val generator: SymbolGenerator = new SymbolGenerator("symbol#")
   val boxed: HashSet[String] = new HashSet[String]()
@@ -417,6 +418,13 @@ public:
   def getFieldNarrowing(name: String): TypedAST.Type? = stable.get(fieldFact(name))
   /** What the facts about a field go by, so that a local of the same name has its own. */
   static def fieldFact(name: String): String = "this." + name
+  /** What the facts about a path such as `task.due()` go by. */
+  static def pathFact(path: String): String = PATH + path
+  def hasPathFacts(): Boolean {
+    foreach name in stable.keySet() { if name.startsWith(PATH) { return true } }
+    return false
+  }
+  def getPathNarrowing(fact: String): TypedAST.Type? = stable.get(fact)
   def getFlowNarrowing(name: String): TypedAST.Type? = flow.get(name)
   def flowNarrowedNames(): Set[String] = flow.keySet()
   def addNarrowing(name: String, tp: TypedAST.Type): void { stable.put(name, tp) }
@@ -453,8 +461,10 @@ public:
     new HashMap[String, TypedAST.Type](facts)
 
   def restrict(facts: Map[String, TypedAST.Type], names: Set[String]): Map[String, TypedAST.Type] {
-    val out = copyFacts(facts)
-    out.keySet().retainAll(names)
+    val out = new HashMap[String, TypedAST.Type]()
+    foreach (name, tp) in facts {
+      if names.contains(name) || name.startsWith(PATH) { out.put(name, tp) }
+    }
     return out
   }
 

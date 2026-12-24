@@ -56,6 +56,22 @@ public:
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     return Absent::noType()
   }
+  def stablePath(e: AST.Expression, context: LocalContext): StablePath? {
+    if !StablePaths::mayBe(e) { return null }
+    val term: TypedAST.Term? = typedQuietly(e, context, Absent::noType())
+    if term == null { return null }
+    val fact = StablePaths::factOf(term, context)
+    return if fact == null { null } else { new StablePath(fact, term.`type`()) }
+  }
+
+  /** `term`, at the type a check on the same path gave it. */
+  def narrowedPath(node: AST.Expression, term: TypedAST.Term, context: LocalContext): TypedAST.Term {
+    if !context.hasPathFacts() || !StablePaths::mayBe(node) { return term }
+    val fact = StablePaths::factOf(term, context)
+    if fact == null { return term }
+    return OnionNames::narrowedTo(term, context.getPathNarrowing(fact))
+  }
+
   def inScope(context: LocalContext, typeIt: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
     context.openScope(typeIt) as TypedAST.Term
   def isDeclaration(element: AST.BlockElement): Boolean =

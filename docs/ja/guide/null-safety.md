@@ -213,6 +213,31 @@ foreach s: String in words {
 
 定番の読み取りループ `while (line = next()) != null { ... }` も同様で、`line` はループ本体の先頭で絞り込まれます。使用の**後**の再代入は絞り込みを取り消しませんが、クロージャに捕捉された `var` はクロージャ内では nullable のままです（クロージャは変数が変わった後に実行されうるため）。
 
+### 値の中の値を調べる
+
+レコードの要素や `val` フィールドも、変わらない値だけをたどって読むなら絞り込まれます。
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // ここではどちらも null でない
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` が成り立てば、`x` も null ではありません。
+- `is` も同じです。`if e.left() is Num` の後では、`e.left()` は `Num` です。
+- たどり始められるのは、再代入しないローカル変数、`this`、トップレベルの `val` です。
+- 途中に `var` や自分で書いたメソッドがあると、2 度目に違う値が返り得るので絞り込みません。
+  値を `val` に入れてから調べてください。
+
 ### 絞り込みが効く場所
 
 nullチェックは、制御フロー上で値が非nullと保証される場所ならどこでも絞り込みます（`if` の `then` 節だけではありません）。以下はすべて `x` を絞り込みます:

@@ -27,7 +27,7 @@ final class OnionNames {
   val host: BodyHost
 
   /** `term`, cast to `narrowed` when that differs from its type. */
-  static def narrowedTo(term: TypedAST.Term, narrowed: TypedAST.Type?): TypedAST.Term {
+  internal static def narrowedTo(term: TypedAST.Term, narrowed: TypedAST.Type?): TypedAST.Term {
     if narrowed != null && narrowed != term.`type`() { return new TypedAST.AsInstanceOf(term, narrowed as TypedAST.Type) }
     return term
   }

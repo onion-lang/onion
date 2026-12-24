@@ -156,7 +156,7 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-サポートしているのは `json` と `yaml` です。未知の名前はコンパイルエラー（E0076）です。
+サポートしているのは `json`、`yaml`、`config` です。未知の名前はコンパイルエラー（E0076）です。
 
 ### リスト・入れ子のレコード・欠けてよいキー
 

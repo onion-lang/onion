@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** `xs.fold([]) { acc, x -> acc + [x] }`: the lambda says what the empty literal holds. */
+class FoldFromEmptyLiteralSpec extends ShellSuite {
+  def result(body: String): onion.tools.ShellOutcome = runScript("def main(args: String[]): String {\n" + body + "\n}", "None")
+
+public:
+  def this {
+    test("a list started from [] holds what the lambda adds") {
+      assertSuccess("[1, 2]3", result("""  val xs = [1, 2].fold([]) { acc, x -> acc + [x] }
+  val sum: Int = xs[0] + xs[1]
+  return "" + xs + sum"""))
+    }
+
+    test("a branch that leaves the list as it is agrees") {
+      assertSuccess("[2, 4]6", result("""  val even = [1, 2, 3, 4].fold([]) { acc, x -> if x % 2 == 0 { acc + [x] } else { acc } }
+  val sum: Int = even[0] + even[1]
+  return "" + even + sum"""))
+    }
+
+    test("a map started from [:] does too") {
+      assertSuccess("{a=1, bc=2}3", result("""  val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }
+  val n: Int? = sizes["bc"]
+  return "" + sizes + ((n ?: 0) + 1)"""))
+    }
+
+    test("a declared type still decides") {
+      assertSuccess("[1.0, 2.0]", result("""  val xs: List[Double] = [1, 2].fold([]) { acc, x -> acc + [x * 1.0] }
+  return "" + xs"""))
+    }
+
+    test("a start that is not empty is unchanged") {
+      assertSuccess("[0, 1, 2]6", result("""  val xs = [1, 2].fold([0]) { acc, x -> acc + [x] }
+  val n = [1, 2, 3].fold(0) { acc, x -> acc + x }
+  return "" + xs + n"""))
+    }
+  }
+}
+
+new FoldFromEmptyLiteralSpec().run()

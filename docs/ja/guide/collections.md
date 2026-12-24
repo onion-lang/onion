@@ -58,6 +58,15 @@ def pick(b: Boolean): List[Int] = if b { [] } else { [1] }   // [] は List[Int]
 def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] は List[Int]
 ```
 
+`fold` も空リテラルから始められます。中身の型はラムダから決まります：
+
+```onion
+val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // List[Int]
+val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
+```
+
+`acc.add(x)` のように `acc` のメソッドを呼ぶだけのラムダからは決まりません。その場合は型を宣言してください。
+
 ## パイプライン
 
 `java.util.List` と `java.lang.Iterable` にはヘルパーメソッド（組み込み。import は不要）が追加されており、トレイリングラムダでチェインできます：

@@ -162,6 +162,9 @@ public:
     return pass.collectionLiterals().adoptedBy(slot, term) ?: term
   }
 
+  /** Whether `t` mentions a type variable of a method being called, still to be inferred. */
+  def leavesOpen(t: TypedAST.Type): Boolean = host.mentionsOpenVariable(t)
+
   def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(target, source, state.table_(), true)
   def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[],

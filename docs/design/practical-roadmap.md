@@ -228,7 +228,7 @@ keeps what the language offers in one file.
 
 - [x] A number inside a typed list, map or `Option`: `val xs: List[Double] = [1, 2.5]`.
 - [x] Two arguments that share a type: `pick(new Circle(1), new Square(2))`.
-- [ ] `xs.fold([]) { acc, x -> acc + [x] }` without a declared type.
+- [x] `xs.fold([]) { acc, x -> acc + [x] }` without a declared type.
 
 ## Not planned
 

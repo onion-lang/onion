@@ -65,6 +65,15 @@ def pick(b: Boolean): List[Int] = if b { [] } else { [1] }   // [] is List[Int]
 def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] is List[Int]
 ```
 
+A `fold` may start from an empty literal, too. The lambda says what it holds:
+
+```onion
+val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // List[Int]
+val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
+```
+
+A lambda that only calls methods on `acc`, such as `acc.add(x)`, does not say it: declare the type then.
+
 ## Pipelines
 
 `java.util.List` and `java.lang.Iterable` are extended with helper methods

@@ -337,10 +337,7 @@ def printTopN(board: TaskBoard, n: Int): void {
   val top   = board.criticalOrHigh().sortedBy { t -> t.priority().order() }.take(n)
   val ranks: List[Int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
   val pairs = top.zip(ranks)
-  foreach pair: Object in pairs {
-    val p  = pair as List[Object]
-    val tk = p[0] as Task
-    val rk = p[1] as Int
+  foreach (tk, rk) in pairs {
     IO::println("  #{rk}. [#{tk.priority().label().trim()}] ##{tk.id()} — #{tk.title()}")
   }
   IO::println("")

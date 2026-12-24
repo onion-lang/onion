@@ -312,8 +312,8 @@ val services: List[Object] = customers.map { c -> c.serviceTime() }
 val zipped = arrivals.zip(services)
 IO::println("Arrival/service pairs (first 4):")
 foreach i: Int in 0..<4 {
-  val pair = zipped[i] as List
-  IO::println("  arr=#{(pair[0] as Double).fmt2()}  svc=#{(pair[1] as Double).fmt2()}")
+  val pair = zipped[i]
+  IO::println("  arr=#{(pair.first() as Double).fmt2()}  svc=#{(pair.second() as Double).fmt2()}")
 }
 
 // reduce: total service time

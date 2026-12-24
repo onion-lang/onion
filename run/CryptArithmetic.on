@@ -335,13 +335,11 @@ if failGroup.size > 0 {
 // Zip puzzle equations with their solve times for a timing table
 val eqList: List[String]  = results.map { r -> (r as SolveResult).entry().equation() } as List[String]
 val mslist: List[Long]    = results.map { r -> (r as SolveResult).elapsedMs() }        as List[Long]
-val zipped: List[List[Object]] = eqList.zip(mslist) as List[List[Object]]
+val zipped = eqList.zip(mslist)
 
 IO::println("")
 IO::println("Timing table:")
-foreach pair: List[Object] in zipped {
-  val eq  = pair.get(0) as String
-  val ms  = pair.get(1) as Long
+foreach (eq, ms) in zipped {
   IO::println("  #{padRight(eq, 30)} #{ms} ms")
 }
 

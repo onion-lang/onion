@@ -246,7 +246,7 @@ keeps what the language offers in one file.
 - [ ] `flatMap` with a function that returns an array: `lines.flatMap { l -> l.split(" ") }`.
 - [x] A range as a pattern: `case 1..3 =>`.
 - [ ] An interface with several methods implemented on the spot.
-- [ ] `zip` with a typed pair instead of `List[Object]`.
+- [x] `zip` with a typed pair instead of `List[Object]`.
 - [x] `find`, `first` and `last` on a list say in their type that they may give null.
 - [ ] A field that no constructor sets does not give a silent null.
 

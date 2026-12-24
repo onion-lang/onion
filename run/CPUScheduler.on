@@ -317,9 +317,7 @@ def main(): void {
   IO::println(pad("Algorithm", 14) + pad("Avg Wait", 12) + "Avg Turnaround")
   val names: List[String]           = schedulers.map { sched: Scheduler -> sched.kind().name() }
   val zipped                          = names.zip(allResults)
-  foreach pair: List[Object] in zipped {
-    val algoNm: String       = pair[0] as String
-    val res: List[SimResult] = pair[1] as List[SimResult]
+  foreach (algoNm, res) in zipped {
     val sumW: Int = res.fold(0) { a: Int, r: SimResult -> a + r.waitTime() }
     val sumT: Int = res.fold(0) { a: Int, r: SimResult -> a + r.turnaround() }
     val n: Int    = res.size

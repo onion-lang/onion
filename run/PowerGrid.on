@@ -292,10 +292,7 @@ IO::println("--- Station Capacities ---")
 val stNames: List[String] = grid.stations().map { s -> s.stationName }
 val stCaps: List[Double]  = grid.stations().map { s -> s.capacityMw }
 val zipped = stNames.zip(stCaps)
-foreach pair: Object in zipped {
-  val p: List[Object] = pair as List[Object]
-  val nm: String = p[0] as String
-  val cap: Double = p[1] as Double
+foreach (nm, cap) in zipped {
   IO::println("  #{nm}: #{cap} MW capacity")
 }
 

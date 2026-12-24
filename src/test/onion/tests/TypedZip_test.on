@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** `xs.zip(ys)` gives `Pair[A, B]`s, so the two halves keep their types. */
+class TypedZipSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("each half has its own type") {
+      assert(output("foreach (n, s) in [1, 2].zip([\"a\", \"bb\", \"c\"]) { println(n + s.length()) }") == "2\n4")
+      assert(output("println([1, 2].zip([1.5, 2.5]).map { p -> p.first() * p.second() })") == "[1.5, 5.0]")
+      assert(output("val ps: List[Pair[Int, String]] = [1].zip([\"a\"])\nprintln(ps)") == "[Pair(first=1, second=a)]")
+      assert(codes("foreach (n, s) in [1].zip([\"a\"]) { val k: Int = s }") == ["E0000"])
+    }
+
+    test("a range, a Set and any Iterable zip too") {
+      assert(output("println((1..3).zip([\"a\", \"b\"]).map { p -> p.second() + p.first() })") == "[a1, b2]")
+      assert(output("foreach (a, b) in [7].toSet().zip(8..9) { println(a * b) }") == "56")
+      assert(output("println([1, 2].zip(5..6).size)") == "2")
+    }
+
+    test("a null stays a null of its half") {
+      assert(output("val xs: List[String?] = [\"a\", null]\nforeach (a, n) in xs.zip([1, 2]) { println((a ?: \"-\") + n) }") == "a1\n-2")
+      assert(codes("val xs: List[String?] = [null]\nforeach (a, n) in xs.zip([1]) { println(a.length()) }") == ["E0070"])
+    }
+
+    test("Pair is an ordinary record") {
+      assert(output("def minMax(xs: List[Int]): Pair[Int, Int] = new Pair(xs.min(), xs.max())\nval (lo, hi) = minMax([3, 1, 2])\nprintln(hi - lo)") == "2")
+      assert(output("println(new Pair(1, \"a\") match { case Pair(1, s) => s case _ => \"-\" })") == "a")
+      assert(output("println([new Pair(1, 2): \"x\"][new Pair(1, 2)])") == "x")
+    }
+
+    test("a Pair of one's own wins") {
+      assert(output("record Pair(x: Int, y: Int)\nprintln(new Pair(1, 2).x() + [1].zip([2])[0].second())") == "3")
+    }
+  }
+}
+
+new TypedZipSpec().run()

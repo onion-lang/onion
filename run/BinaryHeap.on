@@ -312,9 +312,8 @@ val distStrs = reachable.map { r -> "" + (r as PathResult).distance() }
 val nameList = reachable.map { r -> (r as PathResult).node() }
 val zipped   = nameList.zip(distStrs)
 IO::println("  Zipped (node, dist):")
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  IO::println("    #{p[0]}: #{p[1]}")
+foreach pair in zipped {
+  IO::println("    #{pair.first()}: #{pair.second()}")
 }
 
 // ════════════════════════════════════════════════════════════════════════════

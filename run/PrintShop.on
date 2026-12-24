@@ -380,9 +380,6 @@ IO::println("\nHas full-color jobs: #{hasFullColor}  B&W jobs: #{bwCount}")
 val jobRanks: List[Object] = [1, 2, 3, 4, 5]
 val zipped = jobRanks.zip(shop.getJobs())
 IO::println("\n=== Jobs by Submission Order ===")
-foreach pair: Object in zipped {
-  val p = pair as List
-  val rank: Int = p[0] as Int
-  val job: PrintJob = p[1] as PrintJob
+foreach (rank, job) in zipped {
   IO::println("  #{rank}. #{job.product().name().padRight(22)} #{PricingEngine::quote(job).cents()}")
 }

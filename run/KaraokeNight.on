@@ -458,10 +458,7 @@ def main(): void {
   println("--- Song Difficulty Multipliers ---")
   val multipliers: List[Double] = songs.map { s -> s.difficulty().multiplier() }
   val paired = songs.zip(multipliers)
-  foreach pair: Object in paired {
-    val row = pair as List
-    val s: Song   = row[0] as Song
-    val m: Double = row[1] as Double
+  foreach (s, m) in paired {
     println("  #{s.shortTitle().padEnd(27)}: x#{m.fmt2()} (#{s.difficulty().label()})")
   }
   println("")
@@ -515,10 +512,7 @@ def main(): void {
     allPs.filter { p -> p.finalScore() >= 95 }.size
   ]
   val bpairs = buckets.zip(counts)
-  foreach bpair: Object in bpairs {
-    val brow = bpair as List
-    val blabel: String = brow[0] as String
-    val bc: Int = brow[1] as Int
+  foreach (blabel, bc) in bpairs {
     println("  #{blabel.padEnd(8)}: #{bc}")
   }
 

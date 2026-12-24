@@ -345,10 +345,9 @@ IO::println("── Bib → Finish Time (zip) ───────────�
 val bibs:  List[Object] = allFin2.map { e -> (e as EntryRecord).bibNumber() }
 val times: List[Object] = allFin2.map { e -> (e as EntryRecord).finishSeconds() }
 val zipped = bibs.zip(times)
-foreach pair: Object in zipped {
-  val p = pair as List
-  val bib: Int = p.get(0) as Int
-  val sec: Int = p.get(1) as Int
+foreach pair in zipped {
+  val bib: Int = pair.first() as Int
+  val sec: Int = pair.second() as Int
   IO::println("  bib " + bib.lpad(3) + "  →  " + sec.toTimeStr())
 }
 IO::println("")

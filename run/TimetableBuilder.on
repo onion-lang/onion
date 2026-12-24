@@ -385,10 +385,7 @@ IO::println("")
 IO::println("── Teacher/Load Zip ──")
 val loadCounts = teachers.map { t -> db.sessionsFor((t as Teacher).id()) }
 val zipped     = teachers.zip(loadCounts)
-foreach pair: Object in zipped {
-  val z = pair as java.util.List
-  val teacher = z.get(0) as Teacher
-  val load    = z.get(1) as Int
+foreach (teacher, load) in zipped {
   IO::println("  #{teacher.name()}: #{load} #{load.sessionWord()}")
 }
 IO::println("")

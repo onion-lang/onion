@@ -492,10 +492,9 @@ public:
     val byUtil: List[Object] = statList.sortedByDescending { s -> (s as AllocStats).utilPct() }
     val byFrag: List[Object] = statList.sortedBy { s -> (s as AllocStats).finalFreeBlocks() }
     val pairs = byUtil.zip(byFrag)
-    foreach p: Object in pairs {
-      val z = p as java.util.List
-      val hi: AllocStats = z.get(0) as AllocStats
-      val lo: AllocStats = z.get(1) as AllocStats
+    foreach p in pairs {
+      val hi: AllocStats = p.first() as AllocStats
+      val lo: AllocStats = p.second() as AllocStats
       IO::println("  highUtil: #{hi.strategy().ljust(12)} #{hi.utilPct().fmt1()}%  " +
                   "lowFrag: #{lo.strategy().ljust(12)} #{lo.finalFreeBlocks()} blk")
     }

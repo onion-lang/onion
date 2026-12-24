@@ -191,13 +191,10 @@ public:
     // zip positions with drawn cards, then assign positions
     val zipped = positions.zip(rawCards)
     val paired: List[Object] = []
-    var k: Int = 0
-    while k < zipped.size() {
-      val pair: List[Object] = zipped[k] as List[Object]
-      val pos: String        = pair[0] as String
-      val dc: DrawnCard      = pair[1] as DrawnCard
+    foreach pair in zipped {
+      val pos: String        = pair.first() as String
+      val dc: DrawnCard      = pair.second() as DrawnCard
       paired.add(new DrawnCard(dc.arcana(), pos, dc.reversed()))
-      k = k + 1
     }
     return paired
   }

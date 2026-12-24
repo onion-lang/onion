@@ -296,10 +296,7 @@ IO::println("=== Paired N(0,1) vs Exp(1.0) — first 6 samples ===")
 val normSamp: List[Double] = generateSamples(new Normal(0.0, 1.0), 6)
 val expSamp:  List[Double] = generateSamples(new Exponential(1.0), 6)
 val zipped = normSamp.zip(expSamp)
-foreach pair: Object in zipped {
-  val p = pair as List
-  val a: Double = p.get(0) as Double
-  val b: Double = p.get(1) as Double
+foreach (a, b) in zipped {
   IO::println("  N=#{fmt(a)}, E=#{fmt(b)}, diff=#{fmt(a - b)}")
 }
 IO::println("")

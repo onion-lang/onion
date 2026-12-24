@@ -209,9 +209,8 @@ foreach i: Int in 1..7 { dayNums << i }
 val week1Temps = readings.take(7).map { r -> (r as DailyReading).tempMid().r1() }
 val zipped = dayNums.zip(week1Temps)
 IO::println("week-1 midpoint temps:")
-foreach pair: Object in zipped {
-  val p = pair as List
-  IO::println("  Apr #{p.get(0)}: #{p.get(1)}°C")
+foreach pair in zipped {
+  IO::println("  Apr #{pair.first()}: #{pair.second()}°C")
 }
 IO::println("")
 

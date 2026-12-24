@@ -319,10 +319,9 @@ def main(): void {
   val changeCounts: List[Object]  = pipelines.map { p -> (p as Pipeline).run(inputs[0] as String).changedSteps() as Object }
   val zipped = pipelineNames.zip(changeCounts)
   println("\n── Pipeline × First-Input Changed Steps ─────────────────────")
-  foreach pair: Object in zipped {
-    val pairList: List[Object] = pair as List[Object]
-    val pname: String = pairList[0] as String
-    val cnt: Int      = pairList[1] as Int
+  foreach pair in zipped {
+    val pname: String = pair.first() as String
+    val cnt: Int      = pair.second() as Int
     println("  #{pname.ljust(16)} → #{cnt.pluralise("changed step")}")
   }
 

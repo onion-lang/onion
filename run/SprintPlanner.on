@@ -212,8 +212,8 @@ IO::println("done/open: #{doneList.size}/#{openList.size}")
 val ids  = tasks.map { t -> (t as Task).id() }
 val ests = tasks.map { t -> (t as Task).estimate() }
 val zipped = ids.zip(ests)
-val lastPair = zipped.get(zipped.size - 1) as List
-IO::println("last id/est: #{lastPair[0]}/#{lastPair[1]}")
+val lastPair = zipped.get(zipped.size - 1)
+IO::println("last id/est: #{lastPair.first()}/#{lastPair.second()}")
 
 // ─── 12. Distinct status symbols ────────────────────────────────────────────
 

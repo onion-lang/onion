@@ -11,7 +11,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
-| **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
+| **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
@@ -440,6 +440,23 @@ Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 
 `file:line:column`, or `file:line` when only the line is known — the form every compiler
 and editor already knows how to parse. `toString` returns the same.
+
+## Pair
+
+`onion.Pair[A, B]` is a record of two values, each with its own type: `record Pair[A, B](first: A, second: B)`. `xs.zip(ys)` gives a list of them.
+
+```onion
+def minMax(xs: List[Int]): Pair[Int, Int] = new Pair(xs.min(), xs.max())
+
+val (low, high) = minMax([3, 1, 2])
+println(high - low)                              // 2
+
+foreach (name, age) in ["Ann", "Bob"].zip([30, 25]) {
+  println(name + " " + (age + 1))                // Ann 31, Bob 26
+}
+```
+
+When the two values have a meaning of their own, declare a record that names them.
 
 ## Outcome and Defect
 
@@ -993,6 +1010,7 @@ r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
 r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.zip(["a", "b"]).size                              // 2 pairs: Pair(1, a), Pair(2, b)
 r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
 r.withIndex()                                       // {0=1, 1=2, ...}
 r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
@@ -2337,7 +2355,7 @@ xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 xs.flatMap { x -> [x, x] }        // maps each element to a list, then flattens one level
                                    // (bind is an alias, used by do[List] { x <- xs; ... })
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - two Lists
-xs.zip(ys)                        // pairs, each a two-element List
+xs.zip(ys)                        // a List[Pair[A, B]]: `foreach (x, y) in xs.zip(ys)`
 xs.zip(ys) { x, y -> x * y }      // the function of each pair
 xs.toSet()                        // Set built from xs's elements
 xs.distinct()                     // duplicates removed, first-seen order preserved
@@ -2351,7 +2369,7 @@ xs.tail()                         // all but the first element (throws on an emp
 xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate
 xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
-xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - pairs, truncated to the shorter list
+xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - as many as the shorter list has
 xs.groupBy { x -> x % 2 }         // Map from key to the List of elements with that key
 xs.mkString(", ")                 // "1, 2, 3" - joins elements into a String (join is an alias)
 xs.isNotEmpty()                   // true - the negation of isEmpty

@@ -377,9 +377,7 @@ def main(): void {
   val costList  = beans.map { b -> b.costPerKg() }
   val sellList  = costList.map { c -> (c as Float) * sellMultiplier }
   val zipped    = beans.zip(sellList)
-  foreach pair: Object in zipped {
-    val b    = (pair as List)[0] as Bean
-    val sell = (pair as List)[1] as Float
+  foreach (b, sell) in zipped {
     IO::println("  #{b.variety()}: cost $#{b.costPerKg()}/kg → sell ~$#{sell}/kg")
   }
   IO::println("")

@@ -34,7 +34,6 @@ public:
 
     test("nested results: zip, partition, groupBy, chunked") {
       changes("xs.zip(xs).remove(0)")
-      changes("xs.zip(xs)[0].add(9)")
       changes("xs.partition { x -> x > 1 }.remove(0)")
       changes("xs.partition { x -> x > 1 }[0].add(9)")
       changes("xs.partition { x -> x > 1 }[1].add(9)")

@@ -319,10 +319,7 @@ val supPairs = [sup1, sup2, sup3, sup4]
 val leadLabels: List[String] = ["14d", "21d", "5d", "8d"]
 val zipped = supPairs.zip(leadLabels)
 println("\nSupplier lead times:")
-foreach pair: Object in zipped {
-  val p  = pair as List
-  val s  = p[0] as Supplier
-  val ld = p[1] as String
+foreach (s, ld) in zipped {
   println("  #{s.name().truncate(20).padRight(22)} lead: #{ld}  rating: #{s.rating()}")
 }
 

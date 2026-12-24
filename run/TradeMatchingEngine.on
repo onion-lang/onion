@@ -389,9 +389,8 @@ public:
     }
     val zipped = symNames.zip(vwapStrs)
     println("  Symbol → VWAP:")
-    foreach pair: Object in zipped {
-      val p: List[Object] = pair as List[Object]
-      println("    #{(p[0] as String).ljust(6)} → #{p[1] as String}")
+    foreach pair in zipped {
+      println("    #{(pair.first() as String).ljust(6)} → #{pair.second() as String}")
     }
     println("")
 

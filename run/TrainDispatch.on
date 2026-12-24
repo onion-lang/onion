@@ -352,9 +352,8 @@ val revs: List[Object]   = trainList.map { t -> (t as Train).revenue() }
 val zipped = ids.zip(revs)
 println("")
 println("-- Train Revenue (id, revenue) ---------------------------")
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  println("  #{p[0]} -> Y#{p[1]}")
+foreach pair in zipped {
+  println("  #{pair.first()} -> Y#{pair.second()}")
 }
 
 // ── Recursion (Fibonacci) ─────────────────────────────────────────────────────

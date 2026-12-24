@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
-| **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
+| **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -381,6 +381,23 @@ Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 
 `file:line:column`、行しか分からない場合は `file:line` を返します。コンパイラもエディタも
 既に解釈できる形式です。`toString` も同じ結果を返します。
+
+## Pair
+
+`onion.Pair[A, B]` は、それぞれ型を持つ2つの値のレコードです。定義は `record Pair[A, B](first: A, second: B)` です。`xs.zip(ys)` は、このリストを返します。
+
+```onion
+def minMax(xs: List[Int]): Pair[Int, Int] = new Pair(xs.min(), xs.max())
+
+val (low, high) = minMax([3, 1, 2])
+println(high - low)                              // 2
+
+foreach (name, age) in ["Ann", "Bob"].zip([30, 25]) {
+  println(name + " " + (age + 1))                // Ann 31、Bob 26
+}
+```
+
+2つの値にそれぞれ意味があるときは、名前を付けたレコードを宣言してください。
 
 ## Outcome と Defect
 
@@ -2084,6 +2101,7 @@ r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
 r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.zip(["a", "b"]).size                              // 組が2つ: Pair(1, a), Pair(2, b)
 r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
 r.withIndex()                                       // {0=1, 1=2, ...}
 r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
@@ -2423,7 +2441,7 @@ xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 xs.flatMap { x -> [x, x] }        // 各要素をリストに写してから1段階平坦化する
                                    // （bind はその別名で、do[List] { x <- xs; ... } が使う）
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - 2つの List
-xs.zip(ys)                        // 2要素の List の組
+xs.zip(ys)                        // List[Pair[A, B]]。`foreach (x, y) in xs.zip(ys)` と書ける
 xs.zip(ys) { x, y -> x * y }      // 組ごとに関数を適用した結果
 xs.toSet()                        // xs の要素から作った Set
 xs.distinct()                     // 重複を除去、最初に出現した順を保持
@@ -2437,7 +2455,7 @@ xs.tail()                         // 先頭要素を除いた残り（空リス�
 xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる
 xs.takeWhile { x -> x < 3 }       // 述語を満たす先頭の連続部分
 xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除いた残り
-xs.zip(ys)                        // [[x0, y0], [x1, y1], ...] - ペアのList、短い方に合わせて切り詰め
+xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - 短い方に合わせて切り詰め
 xs.groupBy { x -> x % 2 }         // キーごとの要素の List を値に持つ Map
 xs.mkString(", ")                 // "1, 2, 3" - 要素を文字列として連結（join は別名）
 xs.isNotEmpty()                   // true - isEmpty の否定

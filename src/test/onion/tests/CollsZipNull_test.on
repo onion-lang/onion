@@ -14,11 +14,11 @@ public:
   def this {
     // zip with a null element
     test("pairs a null from either side instead of crashing") {
-      assertSuccess("ok", runStr("val a: List[String?] = [\"x\", null, \"z\"]\n" + "val b: List[Int] = [1, 2, 3]\n" + "val zipped = a.zip(b)\n" + "val pair2 = zipped[1] as List\n" + "return if zipped.size() == 3 && pair2[0] == null && (pair2[1] as Int) == 2 { \"ok\" } else { \"fail\" }"))
+      assertSuccess("ok", runStr("val a: List[String?] = [\"x\", null, \"z\"]\n" + "val b: List[Int] = [1, 2, 3]\n" + "val zipped = a.zip(b)\n" + "val pair2 = zipped[1]\n" + "return if zipped.size() == 3 && pair2.first() == null && pair2.second() == 2 { \"ok\" } else { \"fail\" }"))
     }
 
     test("pairs a null on the second list too") {
-      assertSuccess("ok", runStr("val a: List[Int] = [1, 2, 3]\n" + "val b: List[String?] = [\"x\", null, \"z\"]\n" + "val zipped = a.zip(b)\n" + "val pair2 = zipped[1] as List\n" + "return if (pair2[0] as Int) == 2 && pair2[1] == null { \"ok\" } else { \"fail\" }"))
+      assertSuccess("ok", runStr("val a: List[Int] = [1, 2, 3]\n" + "val b: List[String?] = [\"x\", null, \"z\"]\n" + "val zipped = a.zip(b)\n" + "val pair2 = zipped[1]\n" + "return if pair2.first() == 2 && pair2.second() == null { \"ok\" } else { \"fail\" }"))
     }
   }
 }

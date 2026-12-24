@@ -156,10 +156,9 @@ if sumPos != null {
 // zip calcs with results and print paired
 IO::println("--- op→result pairs ---")
 val pairs = calcs.zip(results)
-foreach pair: Object in pairs {
-  val p    = pair as List[Object]
-  val calc = p[0] as Calculation
-  val res  = p[1] as Rational
+foreach pair in pairs {
+  val calc = pair.first() as Calculation
+  val res  = pair.second() as Rational
   IO::println("  " + calc.symbol() + " → " + res.show())
 }
 

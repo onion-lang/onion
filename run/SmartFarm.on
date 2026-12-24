@@ -385,10 +385,9 @@ println("ZONES WITH SENSOR COUNT")
 val zoneList:  List[Zone] = farm.zones()
 val sensorCounts: List[Int] = zoneList.map { z -> (z as Zone).sensorIds().size }
 val zipped = zoneList.zip(sensorCounts)
-foreach pair: Object in zipped {
-  val p = pair as List[Object]
-  val z = p[0] as Zone
-  val n = p[1] as Int
+foreach pair in zipped {
+  val z = pair.first() as Zone
+  val n = pair.second() as Int
   println("  #{z.name()}: #{n} sensor(s)")
 }
 

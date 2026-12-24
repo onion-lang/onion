@@ -650,11 +650,10 @@ def main(): void {
   IO::println(hr("-", 64))
   val topUp:   List[Object] = lib.top(5)
   val topView: List[Object] = lib.sorted(SortOrder::ByViews)
-  val pairs: List[List[Object]] = topUp.zip(topView)
-  foreach p: Object in pairs {
-    val pair: List[Object] = p as List[Object]
-    val a: Snippet = pair[0] as Snippet
-    val b: Snippet = pair[1] as Snippet
+  val pairs = topUp.zip(topView)
+  foreach p in pairs {
+    val a: Snippet = p.first() as Snippet
+    val b: Snippet = p.second() as Snippet
     IO::println("  upvoted: #{a.title().truncate(24).padRight(26)} | viewed: #{b.title().truncate(24)}")
   }
 

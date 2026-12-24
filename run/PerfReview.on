@@ -254,10 +254,9 @@ def main(): void {
   // ── 10. Zip: Q1 vs Q2 scores side-by-side ───────────────────────────────────
   IO::println("── Q1 vs Q2 Score Comparison ────────────────────────────────────────────────")
   val zipped = q1.zip(q2)
-  foreach pair: Object in zipped {
-    val row: List[Object] = pair as List[Object]
-    val r1: Review = row[0] as Review
-    val r2: Review = row[1] as Review
+  foreach pair in zipped {
+    val r1: Review = pair.first() as Review
+    val r2: Review = pair.second() as Review
     val diff: Int = r2.score() - r1.score()
     val arrow: String = if diff > 0 { "▲#{diff}" } else { if diff < 0 { "▼#{-diff}" } else { "—" } }
     IO::println("  #{r1.employee().name()}: Q1=#{r1.score()} Q2=#{r2.score()} #{arrow}")
@@ -271,10 +270,9 @@ def main(): void {
   var bestOld:  Int   = 0
   var bestNew:  Int   = 0
   val zipped2 = q1.zip(q2)
-  foreach pair: Object in zipped2 {
-    val row: List[Object] = pair as List[Object]
-    val r1: Review = row[0] as Review
-    val r2: Review = row[1] as Review
+  foreach pair in zipped2 {
+    val r1: Review = pair.first() as Review
+    val r2: Review = pair.second() as Review
     val gain: Int = r2.score() - r1.score()
     if gain > bestGain {
       bestGain = gain

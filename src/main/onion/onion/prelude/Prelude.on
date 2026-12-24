@@ -368,6 +368,9 @@ extension[T] Iterable[T] {
     return out
   }
 
+  // The elements at the same position here and in `other`, as pairs, up to the shorter end.
+  def zip[U](other: Iterable[U]): List[Pair[T, U]] = this.toList().zip(other.toList(), (a, b) -> new Pair[T, U](a, b))
+
   // `f` of the elements at the same position here and in `other`, up to the shorter end.
   def zip[U, R](other: Iterable[U], f: (T, U) -> R): List[R] = this.toList().zip(other.toList(), f)
 

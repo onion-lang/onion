@@ -298,10 +298,8 @@ def main(): void {
   for var i = 0; i < 4; i++ { firstFew.add(allC[i] as Code) }
   val shifted: List[Code] = []
   for var i = 1; i < 5; i++ { shifted.add(allC[i] as Code) }
-  val pairs: List[List[Object]] = firstFew.zip(shifted)
-  foreach p: List[Object] in pairs {
-    val left  = p[0] as Code
-    val right = p[1] as Code
+  val pairs = firstFew.zip(shifted)
+  foreach (left, right) in pairs {
     IO::println("  #{left.display()} vs #{right.display()} → #{evaluate(left, right).display()}")
   }
 

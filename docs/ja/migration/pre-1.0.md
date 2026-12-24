@@ -1243,3 +1243,22 @@ val name = names.find { n -> n.startsWith("a") } ?: "nobody"
 - **表示されるエラー:** null にならない値が必要な場所で E0070 になります。
 - **直し方:** 既定値は `?:`、メソッド呼び出しは `?.`、場合分けは `if x != null` で書きます。必ず値があるときは `xs[0]` と書くか、`!!` を付けます。
 - **変わらないこと:** `min()` と `max()` は、空のリストで例外を投げます。
+
+## `zip` は、型の付いた組を返します
+
+`xs.zip(ys)` は `List[List[Object]]` を返していたので、使うたびに型の変換が必要でした。今は `List[Pair[A, B]]` を返します。`Pair` は `first()` と `second()` を持つレコードです。
+
+```onion
+// 以前
+foreach pair: List[Object] in names.zip(ages) {
+  println((pair[0] as String) + ((pair[1] as Int) + 1))
+}
+
+// 現在
+foreach (name, age) in names.zip(ages) { println(name + (age + 1)) }
+```
+
+- **表示されるエラー:** `List[Object]` が必要な場所では E0000、`pair[0]` は E0005 になります。
+- **実行時だけのエラー:** `foreach p: Object in ...` の中で `p as List` と書いたコードは、今もコンパイルできます。実行すると `ClassCastException` になります。`.zip(` を検索して見つけてください。
+- **直し方:** 組を分解します。または、`p[0]` を `p.first()`、`p[1]` を `p.second()` に書き換えます。
+- **変わらないこと:** `xs.zip(ys) { x, y -> ... }` と、自分で定義した `Pair` です。自分の `Pair` は `onion.Pair` より優先されます。

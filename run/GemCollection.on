@@ -447,10 +447,7 @@ val entryList: List[CollectionEntry] = catalog.hardestFirst()
 val names: List[String] = entryList.map { e -> (e as CollectionEntry).mineral().name() }
 val ages: List[Int]    = entryList.map { e -> (e as CollectionEntry).age(CURRENT_YEAR) }
 val paired = names.zip(ages)
-foreach pair: Object in paired {
-  val p: List[Object] = pair as List[Object]
-  val nm:  String = p[0] as String
-  val age: Int    = p[1] as Int
+foreach (nm, age) in paired {
   IO::println("  " + nm.rpad(14) + " " + age.lpadN(3) + " yr" + (if age == 1 { "" } else { "s" }))
 }
 

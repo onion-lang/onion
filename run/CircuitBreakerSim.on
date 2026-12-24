@@ -221,7 +221,7 @@ val names  = specs.map { s: ServiceSpec -> s.name() }
 val states = breakers.map { cb: CircuitBreaker -> cb.stateLabel() }
 val pairs  = names.zip(states)
 IO::println("--- name/state pairs ---")
-foreach p: Object in pairs { IO::println("  #{p}") }
+foreach p in pairs { IO::println("  #{p}") }
 
 // --- distinct: unique reasons observed ---
 val reasons = allResults.map { r: CallResult -> r.reason() }

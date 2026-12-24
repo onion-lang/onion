@@ -408,9 +408,8 @@ def main(): void {
     if spk != null { (spk as Speaker).name() } else { "Unknown" }
   }
   val pairs = sessionTitles.zip(speakerNames)
-  foreach pair: Object in pairs {
-    val p = pair as List[Object]
-    IO::println("  #{(p[0] as String).padRight(32)} #{p[1]}")
+  foreach pair in pairs {
+    IO::println("  #{pair.first().padRight(32)} #{pair.second()}")
   }
 
   // flatten: sessions grouped per track, then merged back into one flat list

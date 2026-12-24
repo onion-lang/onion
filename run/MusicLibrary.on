@@ -402,9 +402,9 @@ def main(): void {
   section("Title / Duration Pairs (top 5)")
   val titles:    List[Object] = top5.map { s -> s.title() as Object }
   val durations: List[Object] = top5.map { s -> s.durationStr() as Object }
-  val pairs: List[List[Object]] = titles.zip(durations)
-  foreach pair: List[Object] in pairs {
-    IO::println("  #{pair.get(0)} — #{pair.get(1)}")
+  val pairs = titles.zip(durations)
+  foreach pair in pairs {
+    IO::println("  #{pair.first()} — #{pair.second()}")
   }
 
   // ── Playlist ──────────────────────────────────────────────────────────────

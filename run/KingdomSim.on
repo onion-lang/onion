@@ -526,9 +526,8 @@ def main(): void {
   val wealths: List[Object] = manager.all().map { p -> (p as Province).totalWealth() }
   val zipped = names.zip(wealths)
   IO::println("\n  Province name → wealth pairs:")
-  foreach pair: Object in zipped {
-    val pairList: List[Object] = pair as List[Object]
-    IO::println("    #{(pairList.get(0) as String).pad(12)} → #{pairList.get(1)}")
+  foreach pair in zipped {
+    IO::println("    #{(pair.first() as String).pad(12)} → #{pair.second()}")
   }
 
   // |> pipeline: find any province with low grain (use |> for the println call)

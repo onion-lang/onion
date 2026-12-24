@@ -322,10 +322,7 @@ def compareStrategies(base: Double, cabin: CabinClass): void {
   val names: List[String] = ["Standard", "15% Off", "Surge x1.3"]
   val zipped = strategies.zip(names)
   println("  Pricing for #{cabin.label()} (base $#{base.fmt2()}):")
-  foreach pair: Object in zipped {
-    val p = pair as List
-    val strat = p[0] as PricingStrategy
-    val label = p[1] as String
+  foreach (strat, label) in zipped {
     println("    #{label.padRight(12)}: $#{strat.apply(base, cabin).fmt2()}")
   }
 }
@@ -468,10 +465,7 @@ println("-- Flight Status Board ------------------------------")
 val statuses: List[FlightStatus] = [new OnTime(), new Delayed(25), new Boarding(), new Departed(), new Delayed(90)]
 val flightNos: List[String] = ["OA101", "OA202", "OA303", "OA404", "OA505"]
 val board = flightNos.zip(statuses)
-foreach bpair: Object in board {
-  val bp = bpair as List
-  val fn = bp[0] as String
-  val st = bp[1] as FlightStatus
+foreach (fn, st) in board {
   val delay: Int = st.delayMinutes()
   val marker: String = if delay > 60 { " [!]" } else if delay > 0 { " [i]" } else { "" }
   println("  #{fn.padRight(6)}: #{st.label()}#{marker}")
@@ -542,10 +536,7 @@ println("-- Flight Base Prices (zip demo) --------------------")
 val fNos: List[String] = airline.allFlights().map { f -> f.flightNo() }
 val fPrices: List[Double] = airline.allFlights().map { f -> f.basePrice() }
 val fzipped = fNos.zip(fPrices)
-foreach fpair: Object in fzipped {
-  val fp = fpair as List
-  val fn2 = fp[0] as String
-  val price = fp[1] as Double
+foreach (fn2, price) in fzipped {
   println("  #{fn2.padRight(6)}: base $#{price.fmt2()}")
 }
 println("")

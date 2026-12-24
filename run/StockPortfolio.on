@@ -532,10 +532,9 @@ val ranked: List[Object] = sortedByValue.sortedBy { p -> 0.0 - (p as Position).u
 val ranks: List[Object]  = []
 foreach i: Int in 1..ranked.size { ranks << i }
 val zipped = ranks.zip(ranked)
-foreach pair: Object in zipped {
-  val pairList = pair as List
-  val rank: Int     = pairList[0] as Int
-  val pos: Position = pairList[1] as Position
+foreach pair in zipped {
+  val rank: Int     = pair.first() as Int
+  val pos: Position = pair.second() as Position
   IO::println("  #" + rank + "  " + pos.ticker().padRight(6) +
               pos.unrealizedPct().pct().padLeft(8) +
               "  (" + pos.unrealizedPnL().usd() + ")")

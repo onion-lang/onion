@@ -446,10 +446,7 @@ printSection("TOP 5 LONGEST SONGS (zip rank + title)")
 val top5long = mainPl.sortedByDuration().sortedBy { s -> 0 - s.durationSec() }
 val ranks: List[Int] = [1, 2, 3, 4, 5]
 val zipped = ranks.zip(top5long)
-foreach pair: Object in zipped {
-  val pl2 = pair as List
-  val rank = pl2[0] as Int
-  val song = pl2[1] as Song
+foreach (rank, song) in zipped {
   IO::println("  " + rank + ". " + song.title() + " (" + song.durationSec().toMinSec() + ")")
 }
 

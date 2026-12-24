@@ -156,6 +156,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run docs.yml --ref "${{ steps.tag.outputs.tag }}" --repo "${{ github.repository }}"
+      - name: Publish the VS Code extension
+        # On its own, so a store's problem cannot fail the release. Stable releases only.
+        if: ${{ !contains(steps.tag.outputs.tag, '-') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run publish-extension.yml --ref "${{ steps.tag.outputs.tag }}" --repo "${{ github.repository }}"
 
   # Maven Central: org.onion-lang:onion and org.onion-lang:onion-llm, signed, uploaded to
   # the Central Portal as one deployment. A separate job, after the GitHub Release, so a

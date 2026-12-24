@@ -36,7 +36,7 @@ public:
     test("an unknown or absent `type` is a defect at `type`") {
       prints("type \"x\"|type absent", """
 ["{\"type\":\"x\"}", "{\"number\":1}"].map { text ->
-  val d = Event::doc().parse(text).defects().first()
+  val d = Event::doc().parse(text).defects()[0]
   d.path() + " " + d.actual()
 }.join("|")""")
     }
@@ -78,7 +78,7 @@ def main(args: String[]): String {
   try {
     val api = server.api("/api")
     api.events("/events", Event::doc())
-    return api.typescript().split("export ").toList.filter { part -> part.startsWith("type Event") }.first().trim()
+    return api.typescript().split("export ").toList.filter { part -> part.startsWith("type Event") }[0].trim()
   } finally { server.stop() }
 }
 """, "None")

@@ -247,7 +247,8 @@ keeps what the language offers in one file.
 - [x] A range as a pattern: `case 1..3 =>`.
 - [ ] An interface with several methods implemented on the spot.
 - [ ] `zip` with a typed pair instead of `List[Object]`.
-- [ ] A field that no constructor sets, and `find` on a list, do not give a silent null.
+- [x] `find`, `first` and `last` on a list say in their type that they may give null.
+- [ ] A field that no constructor sets does not give a silent null.
 
 ## Not planned
 

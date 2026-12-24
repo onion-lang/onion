@@ -23,7 +23,7 @@ public:
       }
       val lines = buffer.toString("UTF-8").split("""\R""")
       val errorLine = lines.find { it -> it.contains("Internal compiler error") }
-      assert(errorLine.contains("[I0000] Internal compiler error"))
+      assert(errorLine!!.contains("[I0000] Internal compiler error"))
     }
   }
 }

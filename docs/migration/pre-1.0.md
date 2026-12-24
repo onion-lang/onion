@@ -1361,3 +1361,21 @@ A library's class that shared a name with a standard one was replaced by it, wit
 - **Affected:** a `match` used as a value, or on a sealed type, whose record patterns narrow a component: `W(s: String)`, `Add(Num(a), r)`.
 - **What you see:** E0129, or E0042 on a sealed type, with a value that is left out.
 - **Fix:** add the missing case, or `case _ => ...`.
+
+## A List's `find`, `first`, `last`, `maxBy` and `minBy` are nullable
+
+`xs.find { ... }` gives `null` when nothing matches, but its type did not say so, and `xs.find { ... }.length()` failed at run time.
+The result is now a `T?`, as it already was on a range or a `Set`.
+
+```onion
+// Before
+val name: String = names.find { n -> n.startsWith("a") }
+
+// Now
+val name = names.find { n -> n.startsWith("a") } ?: "nobody"
+```
+
+- **Affected:** these methods and `head`, also without parentheses: `xs.first`. On Java 21, `xs.first` on an empty list threw; it is `null` now, as `xs.first()` is.
+- **What you see:** E0070 where a value that is never null is needed.
+- **Fix:** `?:` for a default, `?.` to call a method, or `if x != null`. When the value must exist, write `xs[0]` or add `!!`.
+- **Unchanged:** `min()` and `max()` throw on an empty list.

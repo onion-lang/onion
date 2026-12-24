@@ -322,7 +322,7 @@ def printResult(r: ColoringResult): void {
     r.assignments().groupBy { ca -> (ca as ColorAssignment).color() }
   foreach (colorKey, group) in byColor {
     var line: String = "    #{(colorKey as Int).lpad(2)}"
-    line = line + " [#{(group as List[ColorAssignment]).find { _ -> true }.colorName().rpad(8)}]"
+    line = line + " [#{(group as List[ColorAssignment])[0].colorName().rpad(8)}]"
     line = line + " : "
     var first: Boolean = true
     foreach ca: ColorAssignment in (group as List[ColorAssignment]).sortedBy { ca -> (ca as ColorAssignment).vertexId() } {

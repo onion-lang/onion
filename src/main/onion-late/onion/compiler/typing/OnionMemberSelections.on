@@ -98,6 +98,10 @@ public:
     return normalizeTarget(node.target(), target, targetType, false)
   }
 
+  /** Whether `getter` is the `getFirst()`/`getLast()` a Java List has since Java 21: `xs.first` is `xs.first()` on every Java. */
+  def hidesListEnd(targetType: TypedAST.ObjectType, name: String, getter: TypedAST.Method): Boolean =
+    (name == "first" || name == "last") && asType(getter.affiliation()).name().startsWith("java.util.") && host.isList(targetType)
+
   def resolveMemberSelection(node: AST.Node, targetType: TypedAST.ObjectType, name: String,
                              reportErrorIfMissing: Boolean): ResolvedMemberSelection {
     if asType(targetType).isArrayType() {
@@ -116,9 +120,11 @@ public:
     methodNames[2] = host.booleanGetterName(name)
     for var i: Int = 0; i < 3; i++ {
       val found = host.getterLookup(node, targetType, methodNames[i])
-      if found is TypedAST.Method { return new ResolvedGetterSelection(found as TypedAST.Method) }
+      if found is TypedAST.Method && !hidesListEnd(targetType, name, found as TypedAST.Method) {
+        return new ResolvedGetterSelection(found as TypedAST.Method)
+      }
       // Ambiguous: already reported, look no further.
-      if !(found as JBoolean).booleanValue() { return noSelection() }
+      if found is JBoolean && !(found as JBoolean).booleanValue() { return noSelection() }
     }
     if reportErrorIfMissing {
       if field == null {

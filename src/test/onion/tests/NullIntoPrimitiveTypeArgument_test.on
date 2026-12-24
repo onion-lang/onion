@@ -50,8 +50,8 @@ m["b"] = null
     test("hints at the nullable type argument, with no cast advice") {
       val messages = outcome(box + "val b = new Box[Long](null)\n").map { it -> it.message() }
       assertEquals(messages.size, 1)
-      assert(messages.head.contains("`Long?`"), messages.head)
-      assert(!messages.head.contains("cast"), messages.head)
+      assert(messages[0].contains("`Long?`"), messages[0])
+      assert(!messages[0].contains("cast"), messages[0])
     }
 
     // what still compiles and runs

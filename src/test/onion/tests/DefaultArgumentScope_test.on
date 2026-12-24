@@ -85,8 +85,8 @@ public:
     test("is E0002 at the name, even when a top-level val shares it, and no E0005 at the call") {
       val errs = errors("\nval later = 100\ndef g(m: Int = later, later: Int = 1): Int = m + later\nprintln(g())\n        ")
       assertEquals(presentCodes(errs), ["E0002"])
-      assert(errs.head.location()!!.line() == 3)
-      assert(errs.head.message.contains("later"))
+      assert(errs[0].location()!!.line() == 3)
+      assert(errs[0].message.contains("later"))
     }
 
     // a block default with its own var (#3065)

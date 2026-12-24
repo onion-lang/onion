@@ -66,7 +66,7 @@ public:
 
     test("warns about an override whose body breaks the base's postcondition") {
       val ws = w25(program("return x * 3", "requires x >= 0 && x < 1000\n    ensures result >= 0"))
-      assert(ws.size == 1 && ws.head.contains("'twice'"), ws.toString())
+      assert(ws.size == 1 && ws[0].contains("'twice'"), ws.toString())
     }
 
     test("says nothing about an override with no contract of its own and a base with none") {
@@ -83,7 +83,7 @@ public:
 
     test("warns about an override with no contract of its own whose body breaks the base's ensures (#2639)") {
       val ws = w25(bare("return 0 - 1"))
-      assert(ws.size == 1 && ws.head.contains("'twice'"), ws.toString())
+      assert(ws.size == 1 && ws[0].contains("'twice'"), ws.toString())
     }
 
     test("accepts an override with no contract of its own that keeps the base's ensures (#2639)") {
@@ -101,7 +101,7 @@ public:
   override def f(k: Int): Int { return 0 - 1 }
 }"""
       val ws = w25(src)
-      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+      assert(ws.size == 1 && ws[0].contains("'f'"), ws.toString())
     }
 
     test("warns about an override that renames the parameter (#2753)") {
@@ -110,7 +110,7 @@ public:
   override def f(x: Int): Int { return 0 - 1 }
 }"""
       val ws = w25(src)
-      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+      assert(ws.size == 1 && ws[0].contains("'f'"), ws.toString())
     }
 
     test("accepts a renamed parameter when the body keeps the promise (#2753)") {
@@ -123,7 +123,7 @@ public:
 
     test("warns when the body reads a field named like the base's parameter (#3134)") {
       val ws = w25(fieldNamed("k", "return k"))
-      assert(ws.size == 1 && ws.head.contains("'f'"), ws.toString())
+      assert(ws.size == 1 && ws[0].contains("'f'"), ws.toString())
       assertEquals(w25(fieldNamed("m", "return m")).size, 1)
     }
 

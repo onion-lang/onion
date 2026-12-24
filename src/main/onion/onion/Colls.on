@@ -113,13 +113,13 @@ public:
   }
 
   /** The first element of a list, or null if the list is empty. */
-  static def first[T](list: List[T]): T = if list.isEmpty() { null } else { list.get(0) }
+  static def first[T](list: List[T]): T? = if list.isEmpty() { null } else { list.get(0) }
 
   /** The last element of a list, or null if the list is empty. */
-  static def last[T](list: List[T]): T = if list.isEmpty() { null } else { list.get(list.size() - 1) }
+  static def last[T](list: List[T]): T? = if list.isEmpty() { null } else { list.get(list.size() - 1) }
 
   /** The first element matching the predicate, or null if none does. */
-  static def find[T](list: List[T], predicate: T -> Boolean): T {
+  static def find[T](list: List[T], predicate: T -> Boolean): T? {
     foreach element: T in list { if predicate.call(element) { return element } }
     return null
   }
@@ -313,7 +313,7 @@ public:
   }
 
   /** The first element of a list, or null if the list is empty (alias for `first`). */
-  static def head[T](list: List[T]): T = first(list)
+  static def head[T](list: List[T]): T? = first(list)
 
   /** All but the first element of a non-empty list. */
   static def tail[T](list: List[T]): List[T] {
@@ -577,10 +577,10 @@ public:
    * The element with the greatest key, or null if empty; the first of equals. A key is any
    * ordered value: a number, an amount, a date, a string.
    */
-  static def maxBy[T](list: List[T]?, key: T -> ?): T = Extremes::by(list, key, 1)
+  static def maxBy[T](list: List[T]?, key: T -> ?): T? = Extremes::by(list, key, 1)
 
   /** The element with the smallest key, or null if empty; the first of equals. */
-  static def minBy[T](list: List[T]?, key: T -> ?): T = Extremes::by(list, key, -1)
+  static def minBy[T](list: List[T]?, key: T -> ?): T? = Extremes::by(list, key, -1)
 
 private:
   def this { }

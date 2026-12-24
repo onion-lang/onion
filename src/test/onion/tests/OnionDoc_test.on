@@ -36,12 +36,12 @@ public:
     test("extracts the type, member signature, and rendered doc") {
       val model = DocModel::fromSource(source, "Greeter.on")
       assertEquals(model.types.map { it -> it.name }, ["Greeter"])
-      val greeter = model.types.head
+      val greeter = model.types[0]
       assert(greeter.doc() != null)
       assert(greeter.doc()!!.body().contains("# Greeter"))
       val method = greeter.methods.find { it -> it.name == "greet" }!!
       assert(method.signature.contains("def greet(name: String): String"))
-      assertEquals(method.doc()!!.params().head.arg(), "name")
+      assertEquals(method.doc()!!.params()[0].arg(), "name")
 
       val outDir = Files::createTempDirectory(scratch(), "oniondoc-test").toFile()
       HtmlWriter::write([model], outDir)

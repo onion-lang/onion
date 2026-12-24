@@ -1,0 +1,44 @@
+import {
+  java.util.ArrayDeque
+  regression.CompilerSuite
+}
+
+/** The ends of a list, its reverse, and its elements of one type. */
+class ListEnds extends CompilerSuite {
+public:
+  def this {
+    test("adds and removes at both ends") {
+      val xs = [1, 2, 3]
+      xs.addFirst(0)
+      xs.addLast(4)
+      assertEquals(xs.removeFirst() + xs.removeLast(), 4)
+      assertEquals(xs, [1, 2, 3])
+      val none: List[Int] = []
+      foreach take in [() -> none.removeFirst(), () -> none.removeLast()] {
+        var thrown = false
+        try { take() } catch e: NoSuchElementException { thrown = true }
+        assert(thrown)
+      }
+    }
+
+    test("reverses a list, a range, an array and an Iterable") {
+      assertEquals([1, 2, 3].reversed(), [3, 2, 1])
+      assertEquals((1..3).reversed(), [3, 2, 1])
+      assertEquals("a-b-c".split("-").reversed().join("+"), "c+b+a")
+    }
+
+    test("filterIsInstance keeps one type and names it") {
+      val mixed: List[Object] = ["ab", 1, "c"]
+      val lengths: List[Int] = mixed.filterIsInstance(String::class).map { s -> s.length() }
+      assertEquals(lengths, [2, 1])
+    }
+
+    test("a call on an `Object` says how to name its type") {
+      val text = errors("val x: Object = 1\nprintln(x.get(1))\nprintln(x.size)\n", "Test.on", 10).toString()
+      assert(text.contains("shape doc = json"), text)
+      assert(!text.contains("wait"), text)
+    }
+  }
+}
+
+new ListEnds().run()

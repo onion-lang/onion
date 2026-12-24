@@ -453,7 +453,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     val streamHint = streamToListHint(targetType, name)
-    val hint = if streamHint != null { streamHint } else { methodAsValueHint(targetType, name) }
+    val hint = if streamHint != null { streamHint }
+      else if isClassNamed(targetType, "java.lang.Object") { message("suggestion.onlyObject") }
+      else { methodAsValueHint(targetType, name) }
     return appendSuggestion(baseMessage, if hint != null { hint } else { formatSuggestion(name, candidates) })
   }
 
@@ -1379,6 +1381,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       // `OnionMath::randomInt(min, max)` included max; it was removed (#3069).
       val migrates = if items.length > 9 { isTrue(items[9]) } else { !isUnqualifiedCall }
       suggestion = message(if migrates { "suggestion.onionMathRandomInt" } else { "suggestion.onionMathRandomIntByHand" })
+    } else if name == "call" && !calledStatically && memberName == null {
+      suggestion = format1(message("suggestion.notAFunction"), typeName(targetType))
     } else if argTypes.length == 0 && conversionTarget(name) != null && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.numericConversion"), conversionTarget(name) as String)
     } else if (fieldNamed(targetType, name) && !(items.length > 5 && isTrue(items[5]))) ||
@@ -1393,6 +1397,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format(message("suggestion.stdlibNotDefaultImported"), [findOwner("never", name, argTypes) as String, name])
     } else if collectionName != null && isListType(targetType) {
       suggestion = format1(message("suggestion.didYouMean"), collectionName as String)
+    } else if !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.lang.Object") {
+      suggestion = message("suggestion.onlyObject")
     } else if isObjectType(targetType) {
       val kind = if isUnqualifiedCall { -1 } else if calledStatically { 1 } else { 0 }
       suggestion = formatSuggestion(name, rankedCallCandidates(asObjectType(targetType as Object), name, argTypes, kind))
@@ -1855,6 +1861,13 @@ public:
             if isTrue(items[1]) { message("suggestion.ifWithoutElse") } else { null })
         }
         return appendSuggestion(message("error.semantic.cannotReturnValue"), hint)
+      case "ILLEGAL_METHOD_CALL" =>
+        val owner = typeName(items[0])
+        val called = items[1] as String
+        // `"%d".format(n)` is Kotlin's and Scala's spelling of `formatted`.
+        val hint = if owner == "String" && called == "format" { message("suggestion.stringFormat") }
+          else { format(message("suggestion.staticThroughInstance"), [owner, called]) }
+        return appendSuggestion(format(message("error.semantic.illegalMethodCall"), [owner, called]), hint)
       case "LVALUE_REQUIRED" =>
         return lvalueRequired(items)
       case "NULLABLE_MEMBER_ACCESS" =>

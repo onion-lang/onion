@@ -242,7 +242,7 @@ Invoice::doc().parse(text.replace("SENT", "sent")).defects().forEach { d -> prin
 | 成分 | 文書での書き方 |
 |---|---|
 | `LocalDate`、`LocalTime`、`LocalDateTime`、`OffsetDateTime`、`Instant` | ISO 8601 の文字列。TOML では TOML の日付 |
-| `Duration` | `PT1H30M` のような ISO 8601 の文字列 |
+| `Duration` | `1h30m`、`2d 4h`、`1.5s`、`250ms`、または `PT1H30M` のような ISO 8601 の文字列。書き出しは ISO 8601 |
 | `BigDecimal`、`BigInteger` | 数値。すべての桁を保って読みます。数値を書いた文字列も読みます |
 | enum | 定数の名前（大文字と小文字も区別します） |
 | `UUID`、`URI` | 文字列 |

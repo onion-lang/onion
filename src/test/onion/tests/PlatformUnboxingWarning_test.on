@@ -195,6 +195,54 @@ public:
       assert(w15.isEmpty())
     }
 
+    test("does not warn for getOrPut and getOrElse whose lambda gives a primitive") {
+      val result = compileWarnings("""
+val memo: Map[Int, Long] = [:]
+def fib(n: Int): Long = if n < 2 { n as Long } else { memo.getOrPut(n) { fib(n - 1) + fib(n - 2) } }
+val a: Long = memo.getOrElse(1) { 2L }
+println(fib(10) + a)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty(), result.diagnostics().toString())
+    }
+
+    test("does not warn for the parts of an entry, a Pair or a record, or for a parameter's elements") {
+      val result = compileWarnings("""
+def f(n: Int): Int = n
+record Box[T](value: T)
+def g(xs: List[Int], m: Map[String, Int]): void {
+  foreach x in xs { f(x) }
+  foreach (_, v) in m { f(v) }
+  val first = xs[0]
+  f(first)
+}
+g([1], ["a": 1])
+foreach (i, x) in ["a"].withIndex() { println(f(i) + x) }
+foreach (x, y) in [1].zip([2]) { println(f(x) + f(y)) }
+val (p, q) = new Pair(1, 2)
+println(f(p) + f(q) + f(new Pair(3, 4).first()) + f(new Box(5).value()))
+val z = new Box(6).value()
+println(f(z))
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty(), result.diagnostics().toString())
+    }
+
+    test("still warns for the parts of what a Java call made") {
+      val result = compileWarnings("""
+import { java.util.* }
+def f(n: Int): Int = n
+val l = Arrays::asList(new Integer[2])
+val (a, b) = l
+println(f(a) + f(b))
+val m = Collections::singletonMap("a", null as Integer)
+foreach (k, v) in m { println(k + f(v)) }
+record Box[T](value: T?)
+println(f(new Box[Int](null).value()!!))
+""")
+      assert(warnings(result, "W0015").size() == 3, result.diagnostics().toString())
+    }
+
     test("does not warn when Lock.withLock's lambda returns a non-null primitive (#3512)") {
       val result = compileWarnings("""
 val lock = Concurrent::lock()

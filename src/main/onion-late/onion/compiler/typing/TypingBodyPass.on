@@ -209,6 +209,7 @@ public:
   def javaMadeCollection(term: TypedAST.Term): Boolean =
     assign.javaMadeCollection(term)
 
+  def partRead(term: TypedAST.Term): Boolean = assign.partRead(term)
   def elementReadReceiver(term: TypedAST.Term): TypedAST.Term? =
     assign.elementReadReceiver(term)
 

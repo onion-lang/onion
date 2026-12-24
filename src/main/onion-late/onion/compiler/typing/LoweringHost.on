@@ -60,9 +60,13 @@ public:
   def javaMadeCollection(term: TypedAST.Term): Boolean =
     body.javaMadeCollection(term)
   def elementReadFromOnionCollection(term: TypedAST.Term): Boolean {
+    if body.partRead(term) { return true }
     val receiver = body.elementReadReceiver(term)
-    return receiver == null || body.onionMadeCollection(receiver)
+    return receiver == null || elementsTrusted(receiver)
   }
+  /** What Onion made, or a parameter or local typed `List[Int]` that no Java call is known to have filled. */
+  def elementsTrusted(collection: TypedAST.Term): Boolean =
+    body.onionMadeCollection(collection) || collection is TypedAST.RefLocal && !body.javaMadeCollection(collection)
   def loadOrNull(name: String): TypedAST.ClassType =
     bodyContext.table().loadOrNull(name)
   def loadArray(component: TypedAST.Type, dimension: Int): TypedAST.Type =

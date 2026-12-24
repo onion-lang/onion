@@ -7,7 +7,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | 領域 | モジュール |
 |------|-----------|
 | **I/O・システム** | `IO`（コンソール）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
-| **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
+| **ネットワーク** | `Http`（HTTPクライアント）, `Url`（アドレスの部品）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
@@ -1664,6 +1664,7 @@ val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: 一致した部分で区切る
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: 末尾の空フィールドも残ります
 Strings::join(parts, "-")             // 配列・List どちらも可
@@ -1689,6 +1690,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::containsIgnoreCase(s, sub)
 Strings::equalsIgnoreCase(a, b)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2。`"a1b2".count { c -> c.isDigit() }` とも書ける
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: すべての文字が条件を満たすか。`any` もあります
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
@@ -1798,6 +1803,10 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // すべて満たせば true（�
 ```onion
 xs.groupBy((x: Item) -> x.category())   // Map[K, List[Item]]。Map も中の List も変更可能
 xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
+xs.addFirst(item)                       // この4つは xs 自身を変更します
+xs.addLast(item)
+xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
+xs.removeLast()
 ```
 
 キーは最初に現れた順に並びます。どちらも配列に対して使えます。
@@ -1942,6 +1951,35 @@ Codec::base64UrlEncode("a?b>")            // "YT9iPg"。JWT と同じ形式で�
 s.urlDecode()
 ```
 
+## Url モジュール
+
+Web のアドレスを部品に分けて読み、文字列をつながずに組み立てます（`onion.Url`）。
+
+```onion
+val api = Url::of("https://api.example.com/v1")
+val page = api.child("users").child("Ann Lee").withQuery("page", 2)
+println(page)                    // https://api.example.com/v1/users/Ann%20Lee?page=2
+
+page.host()                      // "api.example.com"
+page.port()                      // 443。書かれていなければスキームの既定のポート
+page.segments()                  // ["v1", "users", "Ann Lee"]
+page.query("page")               // "2"。無ければ null
+page.resolve("../groups")        // https://api.example.com/v1/groups
+```
+
+| 呼び出し | 結果 |
+|---|---|
+| `Url::parse(text)` | アドレス。スキームとホストのあるアドレスでなければ `null` |
+| `Url::of(text)` | 同じ。ただし `IllegalArgumentException` を投げます |
+| `u.scheme()`、`u.path()`、`u.fragment()` | ほかの部品。`path` はエスケープされたままです |
+| `u.query()`、`u.queryAll(name)` | クエリの `Map`。同じ名前が複数あるときのすべての値 |
+| `u.child(name)` | 1段下のアドレス。クエリは付きません。名前の中の `/` はエスケープし、`..` は拒否します |
+| `u.withPath(path)`、`u.withFragment(text)` | パスやフラグメントを替えたもの |
+| `u.withQuery(name, value)`、`u.addQuery(name, value)`、`u.withoutQuery(name)` | クエリの値を置き換える、加える、取り除く |
+| `u.resolve(link)` | そのページにあるリンクの行き先 |
+
+`Url` は変化しません。どの呼び出しも新しい値を返します。`Http` には文字列で渡します: `Http::get(u.toString())`。
+
 ## Crypt モジュール
 
 送り手と受け手が同じ鍵を持つ方式で、テキストやバイト列を暗号化します（`onion.Crypt`、AES-256-GCM）。
@@ -1995,6 +2033,8 @@ Format::fixed(3.14159, 2)         // "3.14"
 Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"（1024基準）
 Format::duration(3661)            // "1h 1m 1s"
+Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
+Format::parseDuration("1h30m")    // java.time.Duration。"2d 4h"、"1.5s"、"250ms"、"PT1H30M" も可。"90" は null
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"。java.time の値ならどれでも。date.format("...") とも書ける
 ```
@@ -2195,6 +2235,8 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.indexOfFirst(x -> x > 3)                          // 3
 r.reverse()                                         // [5, 4, 3, 2, 1]
+r.reversed()                                        // 同じ結果。Java 17 でも使えます
+r.filterIsInstance(Circle::class)                   // Circle である要素を List[Circle] で返します
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.toSet()                                           // 要素の Set
 r.any(x -> x > 4)                                   // true; exists と同じ
@@ -2521,6 +2563,8 @@ xs.maxOrNull()  // max()/min() と同じだが、空の List では null
 xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): 添字 -> 要素 の順序付き Map
 xs.mapNotNull { x -> f(x) }       // map。f が返した null は除く
+xs.filterIsInstance(Circle::class) // Circle である要素。List[Circle] になる
+xs.reversed()                     // 後ろから前へ。(1..3).reversed() も可
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
 xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消

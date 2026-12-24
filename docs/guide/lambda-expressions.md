@@ -124,11 +124,18 @@ println(double(21))   // 42
 
 Under the hood a function value is an object implementing `onion.Function0` ..
 `onion.Function10`, whose single method is `call`; `double(21)` compiles to
-`double.call(21)`. You spell `.call` yourself in two cases:
+`double.call(21)`. Java code calls it by that name.
 
-- handing a function value to Java code that expects to invoke it by that name
-- calling a function that another call returned: `adder(1)(2)` is a syntax error,
-  so write `adder(1).call(2)`, or bind it first (`val add1 = adder(1)`, then `add1(2)`)
+Any value that is a function is called the same way, with the `(` on the same line:
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 ## Function Types
 

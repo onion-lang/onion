@@ -713,7 +713,14 @@ public:
       if hasErasureTwinExtension(targetType, name, target) { attempt(node, target, first, args, preliminaryParams, untyped, context, expected) }
       return Absent::noTerm()
     }
-    foreach m in candidates.builtinBySpecificity(toArray(found)) {
+    // `"a1b2".count { c -> .. }` is not the `count` that takes a text.
+    val takers = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in found {
+      var capable = true
+      foreach i in untyped { if i < m.arguments().length && !candidates.isLambdaSlot(m.arguments()[i]) { capable = false } }
+      if capable { takers.add(m) }
+    }
+    foreach m in candidates.builtinBySpecificity(toArray(if takers.isEmpty() { found } else { takers })) {
       val t: TypedAST.Term? = attempt(node, target, m, args, preliminaryParams, untyped, context, expected)
       if t != null { return t as TypedAST.Term }
     }

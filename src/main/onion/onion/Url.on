@@ -1,0 +1,187 @@
+module onion
+
+import {
+  java.net.URI
+  java.net.URISyntaxException
+}
+
+/**
+ * A web address taken apart, and put together again without gluing texts:
+ *
+ *   val api = Url::of("https://api.example.com/v1")
+ *   api.child("users").child(name).withQuery("page", 2)   // .../v1/users/a%20b?page=2
+ *
+ * What a program puts in is escaped, so a name with `/`, `?` or `&` stays one part. What it reads
+ * is already unescaped. A `Url` never changes; each `with` gives another one.
+ */
+final class Url {
+  val uri: URI
+
+  def this(uri: URI) { this.uri = uri }
+
+public:
+  /** The address in `text`, or null when it is not one with a scheme and a host. */
+  static def parse(text: String?): Url? {
+    if text == null { return null }
+    try {
+      val uri = new URI(text as String)
+      if uri.getScheme() == null || uri.getHost() == null { return null }
+      return new Url(uri)
+    } catch e: URISyntaxException { return null }
+  }
+
+  /** As `parse`, for an address the program itself holds: throws when it is not one. */
+  static def of(text: String): Url {
+    val url = parse(text)
+    if url == null { throw new IllegalArgumentException("not a URL with a scheme and a host: " + text) }
+    return url as Url
+  }
+
+  /** The scheme in small letters: `https`. */
+  def scheme(): String = uri.getScheme().toLowerCase(java.util.Locale::ROOT)
+
+  /** The host in small letters. An IPv6 address keeps its brackets. */
+  def host(): String = uri.getHost().toLowerCase(java.util.Locale::ROOT)
+
+  /** The port, or the scheme's own when the address names none; -1 when that is not known. */
+  def port(): Int {
+    if uri.getPort() >= 0 { return uri.getPort() }
+    return scheme() match {
+      case "http" | "ws" => 80
+      case "https" | "wss" => 443
+      case "ftp" => 21
+      case _ => -1
+    }
+  }
+
+  /** The path as written, still escaped: `/a%20b`. Empty when the address has none. */
+  def path(): String = uri.getRawPath() ?: ""
+
+  /** The parts of the path, unescaped: `/a%20b/c` gives `["a b", "c"]`. */
+  def segments(): List[String] {
+    val out = new ArrayList[String]()
+    foreach part: String in path().split("/") {
+      // `+` is a plus sign in a path, and a space only in a query.
+      if !part.isEmpty() { out.add(Codec::urlDecode(part.replace("+", "%2B"))) }
+    }
+    return out
+  }
+
+  /** The query, unescaped, in the order written. The first value of a name counts; see `queryAll`. */
+  def query(): Map[String, String] {
+    val out = new java.util.LinkedHashMap[String, String]()
+    foreach part: String in queryParts() { out.putIfAbsent(nameOf(part), valueOf(part)) }
+    return out
+  }
+
+  /** The first value of `name` in the query, or null. */
+  def query(name: String): String? = query().get(name)
+
+  /** Every value of `name` in the query, in order. */
+  def queryAll(name: String): List[String] {
+    val out = new ArrayList[String]()
+    foreach part: String in queryParts() { if nameOf(part) == name { out.add(valueOf(part)) } }
+    return out
+  }
+
+  /** What follows `#`, unescaped, or null. */
+  def fragment(): String? = uri.getFragment()
+
+  /**
+   * The address one step below: `name` is one part of the path, whatever it holds.
+   * `.`, `..` and an empty name are refused, since they would name another place.
+   */
+  def child(name: String): Url {
+    if name.isEmpty() || name == "." || name == ".." {
+      throw new IllegalArgumentException("not a name in a path: \"" + name + "\"")
+    }
+    val base = path()
+    return build((if base.endsWith("/") { base } else { base + "/" }) + escape(name), null, null)
+  }
+
+  /** With this path, given as it is written in an address. */
+  def withPath(path: String): Url =
+    build(if path.isEmpty() || path.startsWith("/") { path } else { "/" + path }, uri.getRawQuery(), uri.getRawFragment())
+
+  /** With `name=value` in the query, in the place of the values `name` had. */
+  def withQuery(name: String, value: Object): Url {
+    val parts = new ArrayList[String]()
+    val added = escape(name) + "=" + escape(String::valueOf(value))
+    var done = false
+    foreach part: String in queryParts() {
+      if nameOf(part) != name { parts.add(part) }
+      else if !done { parts.add(added); done = true }
+    }
+    if !done { parts.add(added) }
+    return withParts(parts)
+  }
+
+  /** With one more `name=value`, after those the query has. */
+  def addQuery(name: String, value: Object): Url {
+    val parts = queryParts()
+    parts.add(escape(name) + "=" + escape(String::valueOf(value)))
+    return withParts(parts)
+  }
+
+  /** Without `name` in the query. */
+  def withoutQuery(name: String): Url {
+    val parts = new ArrayList[String]()
+    foreach part: String in queryParts() { if nameOf(part) != name { parts.add(part) } }
+    return withParts(parts)
+  }
+
+  /** With this text after `#`; null takes it away. */
+  def withFragment(fragment: String?): Url =
+    build(path(), uri.getRawQuery(), if fragment == null { null } else { escape(fragment as String) })
+
+  /** Where a link on this page leads: `../b`, `/c`, `?page=2`, or a whole address. */
+  def resolve(link: String): Url {
+    if link.isEmpty() { return build(path(), uri.getRawQuery(), null) }
+    // java.net.URI follows an older rule for these two (RFC 2396).
+    if link.startsWith("?") { return of(prefix() + path() + link) }
+    val base = if path().isEmpty() { new URI(prefix() + "/") } else { uri }
+    val found = base.resolve(link)
+    var way = found.getRawPath() ?: ""
+    while way.startsWith("/../") { way = way.substring(3) }
+    if way == "/.." { way = "/" }
+    val next = of(found.toString())
+    return if way == next.path() { next } else { next.withPath(way) }
+  }
+
+  override def toString(): String = uri.toString()
+
+  override def equals(other: Object): Boolean = other is Url && toString() == other.toString()
+
+  override def hashCode(): Int = toString().hashCode()
+
+private:
+  def prefix(): String = uri.getScheme() + "://" + uri.getRawAuthority()
+
+  def queryParts(): ArrayList[String] {
+    val out = new ArrayList[String]()
+    foreach part: String in (uri.getRawQuery() ?: "").split("&") { if !part.isEmpty() { out.add(part) } }
+    return out
+  }
+
+  def withParts(parts: List[String]): Url =
+    build(path(), if parts.isEmpty() { null } else { String::join("&", parts) }, uri.getRawFragment())
+
+  def build(path: String, query: String?, fragment: String?): Url {
+    val out = new StringBuilder(prefix()).append(path)
+    if query != null { out.append("?").append(query as String) }
+    if fragment != null { out.append("#").append(fragment as String) }
+    return of(out.toString())
+  }
+
+  static def nameOf(part: String): String {
+    val at = part.indexOf("=")
+    return Codec::urlDecode(if at < 0 { part } else { part.substring(0, at) })
+  }
+
+  static def valueOf(part: String): String {
+    val at = part.indexOf("=")
+    return if at < 0 { "" } else { Codec::urlDecode(part.substring(at + 1)) }
+  }
+
+  static def escape(text: String): String = Codec::urlEncode(text).replace("+", "%20")
+}

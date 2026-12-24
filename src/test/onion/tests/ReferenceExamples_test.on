@@ -113,7 +113,7 @@ public:
         val calls = Pattern::compile("\\b([A-Z][A-Za-z0-9]*)::([a-zA-Z][A-Za-z0-9_]*)").matcher(read(path))
         var seen = false
         while calls.find() {
-          if !aliases.contains(calls.group(1)) {
+          if !aliases.contains(calls.group(1)) && calls.group(2) != "class" {
             val actual = members(calls.group(1))
             assert(actual != null && actual!!.contains(calls.group(2)), calls.group())
             seen = true

@@ -61,6 +61,17 @@ final class AssignmentConversion(val host: BodyHost) {
     return (name == "getKey" || name == "getValue") && count == 0 && receiverIs(call, "java.util.Map" + "$" + "Entry")
   }
 
+  /** `p.first()`: the component of a record, which holds what its constructor was given as a non-null `T`. */
+  static def componentRead(call: TypedAST.Call): Boolean {
+    val method = call.method()
+    val owner: Object = method.affiliation()
+    if method.arguments().length != 0 || !(owner is TypedAST.ClassType) || madeByJava(method) { return false }
+    val names = CallParts::componentNames(owner as TypedAST.ClassType)
+    if names == null { return false }
+    foreach name in names as String[] { if name == method.name() { return true } }
+    return false
+  }
+
   def boxed(term: TypedAST.Term): Boolean {
     if !(term is TypedAST.CallStatic) { return false }
     val call = term as TypedAST.CallStatic
@@ -90,7 +101,7 @@ final class AssignmentConversion(val host: BodyHost) {
     if !(method.returnType() is TypedAST.TypeVariableType) { return false }
     val name = (method.returnType() as TypedAST.TypeVariableType).name()
     foreach p in method.typeParameters() { if p.name() == name { return false } }
-    if !readsElement(call) || javaMadeCollection(call.target()) { return false }
+    if !componentRead(call) && (!readsElement(call) || javaMadeCollection(call.target())) { return false }
     val bindings = TypeSubstitution::hierarchySubstitution(call.target().`type`(), method.affiliation(), false)
     val arg: TypedAST.Type? = bindings.get(name)
     return arg != null && nonNullArgument(arg)
@@ -117,6 +128,14 @@ final class AssignmentConversion(val host: BodyHost) {
     if args.length == 3 && (owner == "onion.Colls" && (name == "fold" || name == "reduce") ||
                             owner == "onion.prelude.Extension" + "$" + "Iterable_T" && name == "foldl") {
       return boxed(args[1]) && args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
+    }
+    // `m.getOrPut(key) { 2L }` gives a value of the map or the lambda's.
+    if args.length == 3 && owner == "onion.prelude.Extension" + "$" + "Map_K_V" && (name == "getOrPut" || name == "getOrElse") {
+      val tp: Object = args[0].`type`()
+      if !(tp is TypedAST.AppliedClassType) || javaMadeCollection(args[0]) { return false }
+      val held = (tp as TypedAST.AppliedClassType).typeArguments()
+      return held.length == 2 && nonNullArgument(held[1]) &&
+        args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
     }
     return false
   }
@@ -249,6 +268,15 @@ public:
       return if holdsElements(call.target().`type`()) { javaMadeCollection(call.target()) } else { true }
     }
     return false
+  }
+
+  /** `e.value` of an entry no Java call made, or `p.first()`: kept in a `val`, it still is not null. */
+  def partRead(term: TypedAST.Term): Boolean {
+    if !(term is TypedAST.AsInstanceOf) { return false }
+    val target = (term as TypedAST.AsInstanceOf).target()
+    if !(target is TypedAST.Call) { return false }
+    val call = target as TypedAST.Call
+    return componentRead(call) || (call.method().name() == "getKey" || call.method().name() == "getValue") && nonNullRead(call)
   }
 
   def elementReadReceiver(term: TypedAST.Term): TypedAST.Term? {

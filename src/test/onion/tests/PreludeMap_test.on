@@ -251,7 +251,7 @@ public:
 
     test("finds the prelude's Map and List methods by reflection") {
       assert(methodNames(MapContainer).contains("mergeWith") && methodNames(MapContainer).contains("toList"))
-      checkMethods(ListContainer, ["groupBy", "countBy"])
+      checkMethods(ListContainer, ["groupBy", "countBy", "addFirst", "addLast", "removeFirst", "removeLast"])
     }
 
     test("docs/reference/stdlib.md documents the Map methods") {

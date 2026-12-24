@@ -1553,6 +1553,7 @@ String utilities (`onion.Strings`, auto-imported):
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: the parts between the matches
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: trailing empty fields are kept
 Strings::join(parts, "-")             // arrays or Lists
@@ -1578,6 +1579,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2, also `"a1b2".count { c -> c.isDigit() }`
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also `any`
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"

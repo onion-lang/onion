@@ -1665,6 +1665,7 @@ val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
 
 ```onion
 Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
+"a, b;c".split(re"[,;]\s*")         // List[String] ["a","b","c"]: 一致した部分で区切る
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: 末尾の空フィールドも残ります
 Strings::join(parts, "-")             // 配列・List どちらも可
@@ -1690,6 +1691,10 @@ Strings::capitalizeWords("a b c")        // "A B C"
 Strings::containsIgnoreCase(s, sub)
 Strings::equalsIgnoreCase(a, b)
 Strings::count("banana", "a")            // 3
+Strings::count("a1b2", (c) -> c.isDigit()) // 2。`"a1b2".count { c -> c.isDigit() }` とも書ける
+Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::all("42", (c) -> c.isDigit())    // true: すべての文字が条件を満たすか。`any` もあります
+Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"

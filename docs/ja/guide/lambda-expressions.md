@@ -119,11 +119,18 @@ println(double(21))       // 42
 
 内部的には、関数値は `onion.Function0` 〜 `onion.Function10` を実装したオブジェクトで、
 唯一のメソッドが `call` です。`double(21)` は `double.call(21)` にコンパイルされます。
-自分で `.call` と書くのは次の2つの場合です。
+Java のコードはこの名前で呼び出します。
 
-- その名前で呼び出すことを期待する Java コードに関数値を渡すとき
-- 別の呼び出しが返した関数を呼ぶとき: `adder(1)(2)` は構文エラーです。
-  `adder(1).call(2)` と書くか、先に束縛します（`val add1 = adder(1)` のあとに `add1(2)`）。
+関数である値は、どれも同じ形で呼べます。`(` は同じ行に書きます。
+
+```onion
+def adder(n: Int): Int -> Int = x -> x + n
+val steps: List[Int -> Int] = [adder(1), adder(10)]
+
+println(adder(1)(2))             // 3
+println(steps[1](5))             // 15
+println(((x: Int) -> x * x)(7))  // 49
+```
 
 ## 関数型
 

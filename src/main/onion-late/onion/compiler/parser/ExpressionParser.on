@@ -559,7 +559,7 @@ protected:
   def primarySuffix(): AST.Expression {
     val from = pos
     var e: AST.Expression = primary()
-    while suffixContinues() {
+    while suffixContinues() || (kind(1) == K::LPAREN && mayBeFunction(e)) {
       eols()
       val k = kind(1)
       if k == K::LBRACKET {
@@ -567,6 +567,10 @@ protected:
         val a = bracketedTerm()
         expect(K::RBRACKET)
         e = new AST.Indexing(p(t), e, a)
+      } else if k == K::LPAREN {
+        // `(e)(x)`, `f(x)(y)`, `fs[0](x)`: the value is a function, and this calls it.
+        val t = peek(1)
+        e = new AST.MethodCall(p(t), e, "call", memberCallArgs(), NO_TYPES)
       } else if k == K::SAFE_INDEX {
         val t = next()
         val a = bracketedTerm()
@@ -601,6 +605,13 @@ protected:
     }
     return e
   }
+
+  /** Whether what `e` writes may be a function, so that a `(` on the same line calls it.
+   *  A literal is none, and `this(...)` is a mistake for a constructor's header. */
+  static def mayBeFunction(e: AST.Expression): Boolean =
+    !(e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.DoubleLiteral || e is AST.StringLiteral ||
+      e is AST.CharacterLiteral || e is AST.BooleanLiteral || e is AST.NullLiteral || e is AST.ListLiteral || e is AST.MapLiteral ||
+      e is AST.CurrentInstance)
 
   def trailingLambdaOpt(): AST.ClosureExpression? {
     if trailingLambdaAhead() { return trailingLambda() }

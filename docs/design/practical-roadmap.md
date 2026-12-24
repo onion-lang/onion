@@ -261,6 +261,7 @@ keeps what the language offers in one file.
 - [x] `Toml` reads and writes TOML; `shape doc = toml` reads it into records.
 - [x] A `json`, `yaml` or `toml` shape reads dates, money (`BigDecimal`), enums, `UUID` and `Map[String, T]`.
 - [x] `Files::withTempDir`, `Files::replaceText` (all or nothing), `join` with a prefix and a suffix.
+- [x] `adder(1)(2)` and `steps[0](x)` call the function an expression gives.
 - [x] `2.9.toInt()`; `m.maxBy { k, v -> v }`, `minBy`, `sumBy`, `sortedBy` on a map.
 - [x] A comma after the last element of a list, a map, arguments or parameters.
 - [x] A file with only imports or comments runs, and does nothing.

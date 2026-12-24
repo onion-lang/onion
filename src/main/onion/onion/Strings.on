@@ -22,6 +22,9 @@ public:
     return Regex::split(str, Pattern::compile(Pattern::quote(delimiter)))
   }
 
+  /** The parts between the matches of `pattern`: `"a, b".split(re",\s*")`. */
+  static def split(str: String, pattern: Pattern): List[String] = Regex::split(str, pattern)
+
   static def splitRegex(str: String?, regex: String): List[String] {
     if str == null { return new ArrayList[String]() }
     return Regex::split(str, Pattern::compile(regex))
@@ -255,6 +258,22 @@ public:
     }
     return n
   }
+
+  /** How many characters `p` accepts: `"a1b2".count { c -> c.isDigit() }` is 2. */
+  static def count(str: String, p: Char -> Boolean): Int = filter(str, p).length()
+
+  /** The characters `p` accepts, as a text: `"a1b2".filter { c -> c.isDigit() }` is "12". */
+  static def filter(str: String, p: Char -> Boolean): String {
+    val kept = new StringBuilder()
+    for var i: Int = 0; i < str.length(); i++ { if p(str.charAt(i)) { kept.append(str.charAt(i)) } }
+    return kept.toString()
+  }
+
+  /** Whether `p` accepts every character; true for the empty text. */
+  static def all(str: String, p: Char -> Boolean): Boolean = firstRefused(str, p) == str.length()
+
+  /** Whether `p` accepts at least one character. */
+  static def any(str: String, p: Char -> Boolean): Boolean = filter(str, p).length() > 0
 
   // Trimming affixes
 

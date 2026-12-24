@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+/** `(` after any value that is a function calls it. */
+class CallFunctionValue extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("the result of a call, an element, a parenthesized expression and a lambda") {
+      assertEquals(out("""
+def adder(n: Int): Int -> Int = x -> x + n
+def curry(a: Int): Int -> (Int -> Int) = b -> c -> a * b + c
+val fs: List[Int -> Int] = [adder(1), adder(10)]
+val m: Map[String, Int -> Int] = ["inc": adder(1)]
+println(adder(1)(2))
+println(curry(2)(3)(4))
+println(fs[1](5))
+println((m["dec"] ?: adder(0))(41))
+println(m["inc"]!!(1))
+println(((x: Int) -> x * x)(7))
+"""), "3\n10\n15\n41\n2\n49\n")
+    }
+
+    test("with a trailing lambda, and on a method's result") {
+      assertEquals(out("""
+class C {
+  val step: Int -> Int = x -> x - 1
+public:
+  def get(): Int -> Int = step
+}
+def each(n: Int): (Int -> void) -> void = f -> { foreach i in 0..<n { f(i) } }
+each(2)() { i -> println(i) }
+println(new C().get()(3))
+"""), "0\n1\n2\n")
+    }
+
+    test("a parenthesis on the next line starts a new statement") {
+      assertEquals(out("def one(): Int = 1\nval x = one()\n(println(x))\n"), "1\n")
+    }
+
+    test("a value that is no function is E0005, a literal a syntax error") {
+      assertEquals(errorCodes("println((1 + 2)(3))\n", "Test.on", 10), ["E0005"])
+      assert(!errors("println(1(3))\n", "Test.on", 10).isEmpty())
+    }
+
+    test("characters of a text") {
+      assertEquals("a1b2".count { c -> c.isDigit() }, 2)
+      assertEquals("a1b2".filter { c -> c.isDigit() }, "12")
+      assertEquals(["42", "4x", ""].map { s -> s.all { c -> c.isDigit() } }, [true, false, true])
+      assertEquals(["x4", "x", ""].map { s -> s.any { c -> c.isDigit() } }, [true, false, false])
+      assertEquals("a, b;c".split(re"[,;]\s*"), ["a", "b", "c"])
+      assertEquals("banana".count("a"), 3)
+    }
+  }
+}
+
+new CallFunctionValue().run()

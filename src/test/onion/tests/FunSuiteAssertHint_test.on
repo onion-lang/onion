@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/**
+ * JUnit and unittest spell it `assertTrue`; a `FunSuite` spells it `assert`. The call was a
+ * hintless E0005 (#4020). It now names the method to write instead.
+ */
+class FunSuiteAssertHintSpec extends ShellSuite {
+  def messagesOf(body: String): String = {
+    val src = """import { onion.test.FunSuite }
+class S extends FunSuite {
+public:
+  def this { test("t") { #{body} } }
+}
+new S().run()
+"""
+    joinedMessages(errors(src, "test.on", 10), "\n")
+  }
+
+  def hinted(msgs: String, name: String): Boolean = msgs.contains(": #{name}\n") || msgs.endsWith(": #{name}")
+
+public:
+  def this {
+    foreach (call, expected) in ["assertTrue(1 < 2)": "assert(condition)", "assertFalse(1 > 2)": "assert(!condition)", "assertEqual(1, 1)": "assertEquals(actual, expected)"] {
+      test("hints at #{expected} for #{call}") {
+        val msgs = messagesOf(call)
+        assert(hinted(msgs, expected), "expected #{expected}, got: #{msgs}")
+      }
+    }
+
+    test("the suggested calls compile") {
+      assert(messagesOf("assert(1 < 2); assert(!(1 > 2)); assertEquals(1, 1)").isEmpty)
+    }
+
+    test("leaves assertTrue on another class alone") {
+      val msgs = joinedMessages(errors("""class Foo { public: def this {} }
+new Foo().assertTrue(true)
+""", "test.on", 10), "\n")
+      assert(!hinted(msgs, "assert(condition)"), msgs)
+    }
+  }
+}
+
+new FunSuiteAssertHintSpec().run()

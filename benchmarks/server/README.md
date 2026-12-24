@@ -24,56 +24,58 @@ onion benchmarks/server/Compare.on --seconds 5 --rounds 3
 ```
 
 2026-12-24, JDK 21, a virtual machine with 4 processors: 2 for the server and 2 for `wrk`, the
-median of 3 runs. Compare the rows with each other, not with other machines.
+median of 3 runs of 3 seconds. Compare the rows with each other, not with other machines.
 
 | Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |
 |---|---|--:|--:|--:|--:|--:|
-| 13 bytes of text | Onion | 96,952 | 38% | 0.60 | 12.63 | 0 |
-| 13 bytes of text | nginx | 254,202 | 100% | 0.20 | 0.59 | 0 |
-| 13 bytes of text | Go net/http | 102,010 | 40% | 0.59 | 3.15 | 0 |
-| JSON, id from the path | Onion | 106,404 | 39% | 0.55 | 11.17 | 0 |
-| JSON, id from the path | nginx | 271,793 | 100% | 0.19 | 0.46 | 0 |
-| JSON, id from the path | Go net/http | 99,121 | 36% | 0.60 | 3.18 | 0 |
-| POST of 1000 bytes, echoed | Onion | 84,931 |  | 0.68 | 19.41 | 0 |
-| POST of 1000 bytes, echoed | Go net/http | 84,026 |  | 0.72 | 3.54 | 0 |
-| file of 100 KiB | Onion | 36,476 | 48% | 1.51 | 40.43 | 0 |
-| file of 100 KiB | nginx | 75,591 | 100% | 0.38 | 42.75 | 0 |
-| file of 100 KiB | Go net/http | 41,624 | 55% | 1.39 | 6.98 | 0 |
-| a new connection each time | Onion | 36,932 | 76% | 1.50 | 4.70 | 0 |
-| a new connection each time | nginx | 48,551 | 100% | 0.39 | 1.37 | 0 |
-| a new connection each time | Go net/http | 43,518 | 90% | 1.12 | 6.17 | 0 |
-| 1000 connections | Onion | 36,731 | 15% | 28.61 | 79.88 | 375 |
-| 1000 connections | nginx | 241,360 | 100% | 2.60 | 5.81 | 0 |
-| 1000 connections | Go net/http | 65,658 | 27% | 14.43 | 31.58 | 0 |
+| 13 bytes of text | Onion | 115,539 | 33% | 0.52 | 5.56 | 0 |
+| 13 bytes of text | nginx | 351,096 | 100% | 0.16 | 0.36 | 0 |
+| 13 bytes of text | Go net/http | 117,449 | 33% | 0.52 | 2.77 | 0 |
+| JSON, id from the path | Onion | 116,886 | 32% | 0.50 | 11.67 | 0 |
+| JSON, id from the path | nginx | 366,538 | 100% | 0.15 | 0.33 | 0 |
+| JSON, id from the path | Go net/http | 109,902 | 30% | 0.56 | 3.01 | 0 |
+| POST of 1000 bytes, echoed | Onion | 99,862 |  | 0.60 | 14.99 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 99,561 |  | 0.61 | 3.16 | 0 |
+| file of 100 KiB | Onion | 47,756 | 45% | 1.28 | 27.64 | 0 |
+| file of 100 KiB | nginx | 106,574 | 100% | 0.23 | 42.35 | 0 |
+| file of 100 KiB | Go net/http | 52,592 | 49% | 1.15 | 5.06 | 0 |
+| a new connection each time | Onion | 43,494 | 66% | 1.21 | 7.53 | 0 |
+| a new connection each time | nginx | 65,450 | 100% | 0.27 | 0.82 | 0 |
+| a new connection each time | Go net/http | 61,863 | 95% | 0.84 | 4.94 | 0 |
+| 1000 connections | Onion | 105,543 | 29% | 8.32 | 21.35 | 0 |
+| 1000 connections | nginx | 366,250 | 100% | 2.49 | 3.56 | 0 |
+| 1000 connections | Go net/http | 85,921 | 23% | 10.34 | 23.45 | 0 |
 
 - Onion answers short requests about as often as Go. Its slowest answers take longer than Go's.
-- Go is still well ahead with 1000 connections.
-- With 1000 connections and JDK 21, some requests take over 2 seconds in about one run of three. JDK 25 has not shown that.
+- With 1000 connections Onion answers more requests than Go, and about as evenly.
+- With more than 64 connections, each lets the others go first after every answer. Before that, some
+  requests waited for over 2 seconds.
+- Go is ahead when every request comes on a new connection.
 
 The same day with JDK 25, the median of 3 runs of 3 seconds:
 
 | Traffic | Server | Requests/s | of nginx | Median ms | 99% ms | Failures |
 |---|---|--:|--:|--:|--:|--:|
-| 13 bytes of text | Onion, JDK 25 | 86,054 | 37% | 0.61 | 10.17 | 0 |
-| 13 bytes of text | nginx | 229,780 | 100% | 0.24 | 0.76 | 0 |
-| 13 bytes of text | Go net/http | 102,781 | 45% | 0.59 | 3.35 | 0 |
-| JSON, id from the path | Onion, JDK 25 | 85,453 | 33% | 0.60 | 10.19 | 0 |
-| JSON, id from the path | nginx | 260,964 | 100% | 0.18 | 0.47 | 0 |
-| JSON, id from the path | Go net/http | 89,892 | 34% | 0.67 | 3.70 | 0 |
-| POST of 1000 bytes, echoed | Onion, JDK 25 | 66,327 |  | 0.82 | 42.15 | 0 |
-| POST of 1000 bytes, echoed | Go net/http | 78,596 |  | 0.74 | 3.28 | 0 |
-| file of 100 KiB | Onion, JDK 25 | 32,080 | 44% | 1.76 | 7.73 | 0 |
-| file of 100 KiB | nginx | 73,708 | 100% | 0.41 | 42.60 | 0 |
-| file of 100 KiB | Go net/http | 45,247 | 61% | 1.30 | 6.58 | 0 |
-| a new connection each time | Onion, JDK 25 | 43,057 | 79% | 1.18 | 3.44 | 0 |
-| a new connection each time | nginx | 54,400 | 100% | 0.34 | 1.20 | 0 |
-| a new connection each time | Go net/http | 47,255 | 87% | 1.03 | 5.84 | 0 |
-| 1000 connections | Onion, JDK 25 | 67,709 | 29% | 13.95 | 29.16 | 0 |
-| 1000 connections | nginx | 237,054 | 100% | 3.15 | 6.50 | 0 |
-| 1000 connections | Go net/http | 70,378 | 30% | 13.26 | 30.25 | 0 |
+| 13 bytes of text | Onion, JDK 25 | 104,314 | 27% | 0.50 | 50.11 | 0 |
+| 13 bytes of text | nginx | 384,344 | 100% | 0.15 | 0.27 | 0 |
+| 13 bytes of text | Go net/http | 120,722 | 31% | 0.50 | 2.65 | 0 |
+| JSON, id from the path | Onion, JDK 25 | 94,483 | 26% | 0.59 | 27.48 | 0 |
+| JSON, id from the path | nginx | 368,580 | 100% | 0.15 | 0.25 | 0 |
+| JSON, id from the path | Go net/http | 113,519 | 31% | 0.54 | 3.11 | 0 |
+| POST of 1000 bytes, echoed | Onion, JDK 25 | 82,211 |  | 0.61 | 11.44 | 0 |
+| POST of 1000 bytes, echoed | Go net/http | 100,202 |  | 0.60 | 2.75 | 0 |
+| file of 100 KiB | Onion, JDK 25 | 38,696 | 35% | 1.48 | 6.12 | 0 |
+| file of 100 KiB | nginx | 109,858 | 100% | 0.25 | 43.00 | 0 |
+| file of 100 KiB | Go net/http | 50,939 | 46% | 1.14 | 5.53 | 0 |
+| a new connection each time | Onion, JDK 25 | 43,368 | 63% | 1.36 | 2.80 | 0 |
+| a new connection each time | nginx | 69,128 | 100% | 0.26 | 0.79 | 0 |
+| a new connection each time | Go net/http | 61,428 | 89% | 0.82 | 5.42 | 0 |
+| 1000 connections | Onion, JDK 25 | 86,070 | 23% | 11.07 | 18.62 | 0 |
+| 1000 connections | nginx | 378,451 | 100% | 2.34 | 2.85 | 0 |
+| 1000 connections | Go net/http | 92,502 | 24% | 9.98 | 22.21 | 0 |
 
 - On JDK 24 or later, connections get virtual threads, and short handlers run on them. 1000 connections
-  get as many answers as from Go, and lose no request.
+  get nearly as many answers as from Go, and lose no request.
 - nginx answers text and JSON from its configuration, without running a program.
 - Failures are requests that took longer than 2 seconds, or got an error.
 

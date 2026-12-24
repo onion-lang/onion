@@ -3233,8 +3233,8 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
     holds up nobody.
   - When calculations elsewhere, such as in `Future::async`, take all processors, the server adds threads within
     about half a second.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, which
-    helps with hundreds of busy connections; calculations in `Future::async` can then hold up the server.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` turns them off. On Java 21 to 23, `=true` turns them on, but
+    calculations in `Future::async` can then hold up the server.
 - A client is an IPv4 address, or an IPv6 /64 network. An office or a phone network may share one
   address, so leave some room.
 - After `server.behindProxy(true)`, connections are not counted by client, and `limitRequests` goes

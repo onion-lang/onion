@@ -3319,8 +3319,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
   - `Future::async` など、ほかの場所の計算がすべてのプロセッサを使っているときは、約 0.5 秒以内にサーバーが
     スレッドを増やします。
   - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` で無効にできます。Java 21 から 23 では `=true` で有効に
-    できます。休みなく送る接続が数百本あるときに役立ちます。ただし、`Future::async` の計算がサーバーを
-    止めることがあります。
+    できますが、`Future::async` の計算がサーバーを止めることがあります。
 - 1 クライアントとは、IPv4 アドレス 1 つ、または IPv6 の /64 ネットワーク 1 つです。会社や携帯電話の
   ネットワークは 1 つのアドレスを共有することがあるので、余裕を持たせてください。
 - `server.behindProxy(true)` のあとは、クライアントごとの接続を数えません。`limitRequests` は

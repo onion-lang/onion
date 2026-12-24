@@ -16,6 +16,8 @@ import {
  *  typing separately so a rejected candidate cannot look successful (#316). */
 final class TypingDiagnostics(val session: TypingSession) {
   var suppressed: Long = 0L
+  /** How often a name was read whose own declaration failed: an error tells of it already. */
+  var accounted: Int = 0
   def enabled(): Boolean = session.currentContext().reportingSuppressed() == 0
   def file(): String = session.currentContext().unit.sourceFile()
 
@@ -23,6 +25,8 @@ public:
   def reporter(): SemanticErrorReporter = session.global.diagnostics()
   def warningReporter(): WarningReporter = session.global.warnings()
   def suppressedErrorCount(): Long = suppressed
+  def accountedCount(): Int = accounted
+  def noteAccounted(): void { accounted++ }
   def problems(): CompileError[] = reporter().getProblems()
   def problemCount(): Int = reporter().problemCount()
 

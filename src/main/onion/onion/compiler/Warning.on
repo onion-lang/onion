@@ -43,7 +43,8 @@ enum WarningCategory(code: String, description: String, alias: String) {
   UnmarkedNullableOverload("W0030", "A method without `override` looks like an override of an inherited one that differs only by `?` or boxing, but is an overload", "unmarked-nullable-overload"),
   UnknownImportPackage("W0031", "A wildcard import names a package that holds no class", "unknown-import-package"),
   TopLevelValOtherEntry("W0032", "No longer reported: a class that reads a top-level val finds it set, whichever file the program starts in", "top-level-val-other-entry"),
-  FunctionTypeSpelling("W0033", "A function type is written `FunctionN[...]` instead of with an arrow", "function-type-spelling")
+  FunctionTypeSpelling("W0033", "A function type is written `FunctionN[...]` instead of with an arrow", "function-type-spelling"),
+  SplitByPattern("W0034", "split takes a regular expression, and the text given is a special character of one", "split-by-pattern")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

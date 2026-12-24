@@ -40,6 +40,11 @@ onion.Files#list=read
 onion.Files#walk=read
 onion.Files#listFiles=read
 onion.Files#glob=read
+onion.Files#watch=read
+onion.FileWatcher#*=pure
+onion.FileWatcher#next=read
+onion.FileWatcher#each=read
+onion.FileWatcher$Looking#*=pure
 onion.Files#visitFile=read
 onion.Files#preVisitDirectory=read
 onion.Files#visitFileFailed=read
@@ -130,6 +135,14 @@ onion.Http$Request#send=net
 onion.Http$Request#sendOrThrow=net
 onion.Http$Request#download=net,write
 onion.Http$HttpFailure#*=pure
+onion.Http#webSocket=net
+onion.Http$WebSocket#*=pure
+onion.Http$WebSocket#send=net
+onion.Http$WebSocket#receive=net
+onion.Http$WebSocket#receiveBytes=net
+onion.Http$WebSocket#eachText=net
+onion.Http$WebSocket#close=net
+onion.Http$WebSocketMessages#*=pure
 
 # TCP sockets. Everything that touches the socket is `net`; the accessors that only
 # report what was already established are not.

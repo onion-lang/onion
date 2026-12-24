@@ -1023,6 +1023,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; the same as foldl
@@ -1705,6 +1706,32 @@ Files::ext("report.txt")               // "txt"   (extension, keyword-safe name)
 Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
+
+### Watching Files
+
+`Files::watch(path)` tells which files change, in a directory with everything below it, or one file:
+
+```onion
+Files::watch("src") { changes ->       // runs for each group of changes, and does not return
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+Without an action it gives a `FileWatcher`, which waits when you ask:
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // waits; the changed files, sorted
+  val more = watcher.next(1000L)       // an empty list when nothing changes in a second
+}
+```
+
+- A list holds the files that were added, changed or deleted, named as `Files::walk` names them.
+- Files saved together come in one list.
+- What starts with a dot is left out: `.git`, an editor's swap files.
+- `watcher.close()` ends a `next()` of another thread, with an empty list.
+- It works on a network drive and in a container's mounted directory. It looks at the files about ten
+  times a second, and less often when there are many.
 
 ## Resources Module
 
@@ -2477,6 +2504,7 @@ xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
+xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
@@ -2705,6 +2733,33 @@ response.bytes(): byte[]                 // on any Http.Response
 Http::put(url, body): String
 Http::delete(url): String
 ```
+
+### WebSocket Client
+
+`Http::webSocket(url)` opens a connection on which both sides send whenever they like:
+
+```onion
+import { onion.Http }
+
+try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "Bearer t"])) {
+  socket.send("subscribe")
+  socket.eachText { text -> println(text) }
+}
+```
+
+| Method | Does |
+|---|---|
+| `send(text)`, `send(bytes)` | sends a message |
+| `receive()` | waits for the next message, as text; null once the connection is closed |
+| `receive(millis)` | gives up after that time, with null; `isOpen()` tells the two apart |
+| `receiveBytes()` | the next message as bytes |
+| `eachText { text -> }` | runs for each message until the connection is closed |
+| `close()`, `isOpen()`, `closeStatus()` | ends it; whether it is open; the status the other side closed with |
+
+- The headers are optional: alternating names and values.
+- No connection is an `IOException`, with the status when the server refuses (`the server answered 404`).
+- A connection that breaks makes `receive()` throw an `IOException`. A normal end gives null.
+- Messages wait in order until you take them. After 1000 waiting messages, the sender has to wait too.
 
 ### URL Utilities
 

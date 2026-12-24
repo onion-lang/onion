@@ -1,0 +1,113 @@
+import {
+  java.io.IOException
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.TimeUnit
+  onion.Http
+  onion.Server
+  onion.test.FunSuite
+}
+
+/** `Http::webSocket`: the client's side of a WebSocket. */
+class HttpWebSocketSpec extends FunSuite {
+  def serve(body: (String) -> void): void {
+    val server = Server::start("localhost", 0)
+    server.webSocket("/rooms/:id") { socket ->
+      if socket.param("id") == "none" { throw Server::failure(404, "no such room") }
+      socket.send("welcome " + (socket.request().header("X-Who") ?: "nobody"))
+      socket.onText { text ->
+        if text == "bye" { socket.close() }
+        if text == "count" {
+          foreach i in 1..200 { socket.send("n" + i) }
+          socket.close()
+        }
+        socket.send("you said " + text)
+      }
+      socket.onBytes { bytes -> socket.send(bytes) }
+    }
+    try { body("ws://localhost:" + server.port()) } finally { server.stop() }
+  }
+
+public:
+  def this {
+    test("messages go both ways, as text and as bytes") {
+      serve { base ->
+        try (val socket = Http::webSocket(base + "/rooms/1", ["X-Who", "ann"])) {
+          assertEquals(socket.receive(), "welcome ann")
+          socket.send("hello")
+          assertEquals(socket.receive(), "you said hello")
+          socket.send("é".getBytes("UTF-8"))
+          assertEquals(socket.receive(), "é")
+          socket.send("abc")
+          assertEquals(socket.receiveBytes()!!.length, "you said abc".length)
+          val long = "x".repeat(70000)
+          socket.send(long)
+          assertEquals(socket.receive(), "you said " + long)
+          assert(socket.isOpen())
+        }
+      }
+    }
+
+    test("a wait may end without a message, and the connection goes on") {
+      serve { base ->
+        val socket = Http::webSocket(base + "/rooms/1")
+        assertEquals(socket.receive(), "welcome nobody")
+        assertEquals(socket.receive(50L), null)
+        assert(socket.isOpen())
+        socket.send("a")
+        assertEquals(socket.receive(10000L), "you said a")
+        socket.close()
+        socket.close()
+        assert(!socket.isOpen())
+      }
+    }
+
+    test("eachText ends when the other side closes, and a later send says so") {
+      serve { base ->
+        val socket = Http::webSocket(base + "/rooms/1")
+        val texts: List[String] = []
+        socket.receive()
+        socket.send("count")
+        socket.eachText { text -> texts << text }
+        assertEquals(texts.take(2), ["n1", "n2"])
+        assert(texts.contains("n200"))
+        assertEquals(socket.closeStatus(), 1000)
+        assertEquals(socket.receive(), null)
+        val error = intercept(IOException::class) { socket.send("late") }
+        assert(("" + error).contains("the connection is closed"))
+      }
+    }
+
+    test("many messages wait in order, more than are kept at once") {
+      val server = Server::start("localhost", 0)
+      val sent = new CountDownLatch(1)
+      server.webSocket("/all") { socket ->
+        socket.onText { text ->
+          // Slowly enough that the server does not give the client up.
+          foreach i in 1..30 {
+            foreach j in 1..100 { socket.send("" + ((i - 1) * 100 + j)) }
+            Thread::sleep(5L)
+          }
+          sent.countDown()
+        }
+      }
+      try {
+        val socket = Http::webSocket("http://localhost:" + server.port() + "/all")
+        socket.send("go")
+        assert(sent.await(20L, TimeUnit::SECONDS))
+        foreach i in 1..3000 { assertEquals(socket.receive(10000L), "" + i) }
+        socket.close()
+      } finally { server.stop() }
+    }
+
+    test("no connection says why") {
+      serve { base ->
+        assert(("" + intercept(IOException::class) { Http::webSocket(base + "/rooms/none") }).contains("the server answered 404"))
+        assert(("" + intercept(IOException::class) { Http::webSocket("ws://localhost:1/x") }).contains("ws://localhost:1/x"))
+        intercept(IllegalArgumentException::class) { Http::webSocket("rooms/1") }
+        intercept(IllegalArgumentException::class) { Http::webSocket("ftp://localhost/x") }
+      }
+    }
+  }
+}
+
+new HttpWebSocketSpec().run()

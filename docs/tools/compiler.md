@@ -160,6 +160,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0031` | `unknown-import-package` | A wildcard import names a package that holds no class |
 | `W0032` | `top-level-val-other-entry` | No longer reported: a class that reads a top-level `val` finds it set |
 | `W0033` | `function-type-spelling` | A function type is written `Function1[A, B]`; write `A -> B` (`onion migrate` rewrites it) |
+| `W0034` | `split-by-pattern` | `split(".")` reads `.` as a regular expression; write `split(re"\.")` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

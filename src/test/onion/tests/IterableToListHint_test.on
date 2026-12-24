@@ -31,6 +31,12 @@ public:
       assert(m.contains(".toList()"), m)
     }
 
+    test("hints .toList() for an array passed where a List is expected") {
+      val m = errors("    val words = \"a b\".split(\" \")\n    val x = Rand::choice(words)")
+      assert(m.contains(".toList"), m)
+      assert(english().getString("suggestion.arrayArgument") != japanese().getString("suggestion.arrayArgument"))
+    }
+
     test("does not hint .toList() for an argument that is not Iterable") {
       val m = errors("    val x = Rand::choice(\"abc\")")
       assert(!m.isEmpty() && !m.contains(".toList()"), m)

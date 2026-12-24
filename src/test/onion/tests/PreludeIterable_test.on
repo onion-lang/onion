@@ -253,7 +253,7 @@ public:
 
     test("finds the prelude's Iterable methods and the List's sort by reflection") {
       checkMethods(IterableContainer, ["toList", "filterIsInstance", "reversed", "map", "filter", "foldl", "exists", "forAll",
-        "flatMap", "mapNotNull", "find", "count", "partition", "groupBy", "countBy", "associateBy", "associateWith",
+        "flatMap", "mapNotNull", "find", "count", "partition", "groupBy", "countBy", "associateBy", "associateWith", "toMap",
         "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join", "mkString", "first", "last",
         "any", "all", "none", "reduce", "fold", "scan", "take", "drop", "takeLast", "dropLast", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
         "chunked", "windowed", "zip", "withIndex", "mapIndexed", "forEachIndexed", "indexOfFirst", "averageBy",

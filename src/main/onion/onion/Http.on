@@ -13,6 +13,8 @@ import {
   java.net.http.HttpRequest
   java.net.http.HttpResponse
   java.net.http.HttpTimeoutException
+  java.net.http.WebSocketHandshakeException
+  java.nio.ByteBuffer
   java.nio.channels.UnresolvedAddressException
   java.nio.charset.Charset
   java.nio.charset.StandardCharsets
@@ -22,6 +24,11 @@ import {
   java.util.ArrayList
   java.util.List
   java.util.UUID
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.CompletionStage
+  java.util.concurrent.ExecutionException
+  java.util.concurrent.TimeUnit
+  java.net.http.WebSocket as JWebSocket
   java.nio.file.Files as JFiles
   javax.net.ssl.SSLHandshakeException
 }
@@ -414,7 +421,7 @@ public:
     }
 
   private:
-    static def classify(e: Throwable): String {
+    internal static def classify(e: Throwable): String {
       // The connect timeout is a subclass of the request timeout, so check it first.
       if e is HttpConnectTimeoutException { return "connect" }
       if e is HttpTimeoutException { return "timeout" }
@@ -429,7 +436,7 @@ public:
         t is UnresolvedAddressException || t is SSLHandshakeException
 
     /** The first message in the cause chain; the JDK often leaves ConnectException's empty. */
-    static def describe(e: Throwable, kind: String): String {
+    internal static def describe(e: Throwable, kind: String): String {
       foreach t: Throwable in causes(e) {
         val message = t.getMessage()
         if message != null && !message.isEmpty() { return message }
@@ -523,8 +530,261 @@ public:
     return baseUrl + (if baseUrl.contains("?") { "&" } else { "?" }) + query
   }
 
+  // ========== WebSocket ==========
+
+  /**
+   * Opens a WebSocket, a connection on which both sides send whenever they like:
+   *
+   *   try (val socket = Http::webSocket("wss://example.com/feed")) {
+   *     socket.send("hello")
+   *     println(socket.receive())
+   *   }
+   *
+   * Throws IOException when there is no connection, with the status when the server refuses it,
+   * and IllegalArgumentException when the URL is not an absolute ws, wss, http or https one.
+   */
+  static def webSocket(url: String?): WebSocket throws IOException, InterruptedException = webSocket(url, [])
+
+  /** Opens a WebSocket with headers given as alternating names and values. */
+  static def webSocket(url: String?, headers: List[?]?): WebSocket throws IOException, InterruptedException {
+    if url == null { throw new IllegalArgumentException("Http::webSocket: url is null") }
+    val at = socketAddress(url)
+    val builder = client.newWebSocketBuilder().connectTimeout(Duration::ofSeconds(30))
+    if headers != null {
+      for var i = 0; i + 1 < headers.size(); i += 2 { builder.header("" + headers[i], "" + headers[i + 1]) }
+    }
+    val heard = new WebSocketMessages()
+    try {
+      return new WebSocket(url, builder.buildAsync(at, heard).get(), heard)
+    } catch e: ExecutionException {
+      val cause = e.getCause()
+      if cause is WebSocketHandshakeException {
+        val status = (cause as WebSocketHandshakeException).getResponse().statusCode()
+        throw new IOException("WebSocket " + url + ": the server answered " + status, cause)
+      }
+      throw new IOException("WebSocket " + url + ": " + HttpFailure::describe(cause as Throwable, HttpFailure::classify(cause as Throwable)), cause)
+    }
+  }
+
+  /**
+   * One open connection of `Http::webSocket`. Messages wait in the order they came until
+   * `receive()` takes them. Any thread may send.
+   */
+  final class WebSocket conforms AutoCloseable {
+    val address: String
+    val socket: JWebSocket
+    val heard: WebSocketMessages
+
+    internal def this(address: String, socket: JWebSocket, heard: WebSocketMessages) {
+      this.address = address
+      this.socket = socket
+      this.heard = heard
+    }
+
+    def finish(sending: () -> CompletableFuture[JWebSocket]): void throws IOException, InterruptedException {
+      if heard.isOver() { throw new IOException("WebSocket " + address + ": not sent, the connection is closed") }
+      try {
+        sending().get()
+      } catch e: ExecutionException {
+        throw new IOException("WebSocket " + address + ": not sent, the connection is closed", e.getCause())
+      }
+    }
+
+  public:
+    /** Sends a text message, and returns once it is handed to the network. Throws IOException when the connection is closed. */
+    synchronized def send(text: String): void throws IOException, InterruptedException { finish(() -> socket.sendText(text, true)) }
+
+    /** Sends a message of bytes. */
+    synchronized def send(bytes: Byte[]): void throws IOException, InterruptedException {
+      finish(() -> socket.sendBinary(ByteBuffer::wrap(bytes), true))
+    }
+
+    /**
+     * Waits for the next message, as text; null once the connection is closed and every message
+     * is taken. Throws IOException when the connection broke.
+     */
+    def receive(): String? throws IOException, InterruptedException = asText(heard.take(0L))
+
+    /** As `receive()`, but gives up after so many milliseconds: null then too, and `isOpen()` tells the two apart. */
+    def receive(timeoutMillis: Long): String? throws IOException, InterruptedException {
+      if timeoutMillis <= 0L { throw new IllegalArgumentException("Http.WebSocket.receive: the time must be positive, got " + timeoutMillis) }
+      return asText(heard.take(timeoutMillis))
+    }
+
+    /** As `receive()`, but the message as bytes; a text message in UTF-8. */
+    def receiveBytes(): Byte[]? throws IOException, InterruptedException {
+      val message = heard.take(0L)
+      if message == null { return null }
+      if message is String { return (message as String).getBytes(StandardCharsets::UTF_8) }
+      return message as Byte[]
+    }
+
+    /** Runs the action for each message, as text, until the connection is closed. */
+    def eachText(action: String -> ?): void throws IOException, InterruptedException {
+      var text = receive()
+      while text != null {
+        action(text as String)
+        text = receive()
+      }
+    }
+
+    /** Whether the connection still brings and takes messages. */
+    def isOpen(): Boolean = !heard.isOver() && !socket.isOutputClosed()
+
+    /** The status the other side closed with, such as 1000 for a normal end; 0 while there is none. */
+    def closeStatus(): Int = heard.status()
+
+    /** Says goodbye and ends the connection. A second call does nothing. */
+    override def close(): void {
+      try {
+        synchronized this { if !socket.isOutputClosed() { socket.sendClose(JWebSocket::NORMAL_CLOSURE, "").get(5L, TimeUnit::SECONDS) } }
+        heard.awaitEnd(5000L)
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+      } catch e: Exception {
+        // Broken already: there is nobody to say goodbye to.
+      }
+      heard.end(0, null)
+      socket.abort()
+    }
+
+    override def toString(): String = "Http.WebSocket(" + address + ")"
+
+  private:
+    /** Bytes that are no text would be read wrongly without a word, so they are text only when they are UTF-8. */
+    static def asText(message: Object?): String? throws IOException {
+      if message == null { return null }
+      if message is String { return message as String }
+      return StandardCharsets::UTF_8.newDecoder().decode(ByteBuffer::wrap(message as Byte[])).toString()
+    }
+  }
+
+  /** What a WebSocket has heard and nobody has taken yet. */
+  internal final class WebSocketMessages conforms JWebSocket.Listener {
+    val waiting: java.util.ArrayDeque[Object] = new java.util.ArrayDeque[Object]()
+    val text: StringBuilder = new StringBuilder()
+    val bytes: java.io.ByteArrayOutputStream = new java.io.ByteArrayOutputStream()
+    var from: JWebSocket? = null
+    var held: Boolean = false       // full: the next message is asked for once some are taken
+    var over: Boolean = false
+    var closedWith: Int = 0
+    var broken: Throwable? = null
+
+    static val MOST: Int = 1000
+
+    synchronized def more(socket: JWebSocket): void {
+      if waiting.size() < MOST { socket.request(1L) } else { held = true }
+    }
+
+    synchronized def add(message: Object): void {
+      waiting.add(message)
+      notifyAll()
+    }
+
+  public:
+    internal def this { }
+
+    override def onOpen(socket: JWebSocket): void {
+      synchronized this { from = socket }
+      socket.request(1L)
+    }
+
+    override def onText(socket: JWebSocket, data: CharSequence, last: Boolean): CompletionStage[?] {
+      text.append(data)
+      if last {
+        add(text.toString())
+        text.setLength(0)
+      }
+      more(socket)
+      return null
+    }
+
+    override def onBinary(socket: JWebSocket, data: ByteBuffer, last: Boolean): CompletionStage[?] {
+      val part = new Byte[data.remaining()]
+      data.get(part)
+      bytes.write(part, 0, part.length)
+      if last {
+        add(bytes.toByteArray())
+        bytes.reset()
+      }
+      more(socket)
+      return null
+    }
+
+    override def onClose(socket: JWebSocket, status: Int, reason: String): CompletionStage[?] {
+      end(status, null)
+      return null
+    }
+
+    override def onError(socket: JWebSocket, error: Throwable): void { end(0, error) }
+
+    internal synchronized def end(status: Int, error: Throwable?): void {
+      if !over {
+        over = true
+        closedWith = status
+        broken = error
+      }
+      notifyAll()
+    }
+
+    internal synchronized def isOver(): Boolean = over
+    internal synchronized def status(): Int = closedWith
+
+    internal synchronized def awaitEnd(millis: Long): void throws InterruptedException {
+      val until = System::nanoTime() + millis * 1000000L
+      while !over {
+        // Messages nobody takes any more must not keep the goodbye from being heard.
+        waiting.clear()
+        resume()
+        val left = (until - System::nanoTime()) / 1000000L
+        if left <= 0L { return }
+        wait(left)
+      }
+    }
+
+    /** The next message; null at the end, or when `millis` (0: no limit) have passed. */
+    internal synchronized def take(millis: Long): Object? throws IOException, InterruptedException {
+      val until = System::nanoTime() + millis * 1000000L
+      while waiting.isEmpty() && !over {
+        if millis == 0L {
+          wait()
+        } else {
+          val left = (until - System::nanoTime() + 999999L) / 1000000L
+          if left <= 0L { return null }
+          wait(left)
+        }
+      }
+      if waiting.isEmpty() {
+        val error = broken
+        if error != null { throw new IOException("WebSocket: the connection broke: " + error.getMessage(), error) }
+        return null
+      }
+      val next = waiting.poll()
+      resume()
+      return next
+    }
+
+    synchronized def resume(): void {
+      val socket = from
+      if held && socket != null && waiting.size() <= MOST / 2 {
+        held = false
+        socket.request(1L)
+      }
+    }
+  }
+
 private:
   def this { }
+
+  /** `url` as the ws or wss address the JDK client takes. */
+  static def socketAddress(url: String): URI {
+    val at = URI::create(url)
+    val scheme = (at.getScheme() ?: "").toLowerCase(java.util.Locale::ROOT)
+    if at.getHost() == null || !["ws", "wss", "http", "https"].contains(scheme) {
+      throw new IllegalArgumentException("Http::webSocket: not an absolute ws or wss URL: " + url)
+    }
+    return if scheme.startsWith("http") { URI::create("ws" + url.substring(4)) } else { at }
+  }
 
   // ========== Helpers ==========
 

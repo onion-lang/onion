@@ -284,6 +284,16 @@ extension[T] Iterable[T] {
   // Each element with the value `valueOf` gives it.
   def associateWith[V](valueOf: T -> V): Map[T, V] = this.toList().associateWith(valueOf)
 
+  // The pairs that `f` makes of the elements, as a map: `users.toMap { u -> new Pair(u.id(), u.name()) }`.
+  def toMap[K, V](f: T -> onion.Pair[K, V]): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach x in this {
+      val p = f.call(x)
+      out.put(p.first(), p.second())
+    }
+    return out
+  }
+
   // The elements in the order of their keys.
   def sortedBy(key: T -> ?): List[T] = this.toList().sortedBy { x -> key.call(x) }
 

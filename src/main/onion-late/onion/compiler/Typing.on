@@ -288,6 +288,9 @@ public:
   }
 
   def suppressedErrorCount(): Long = diagnostics.suppressedErrorCount()
+  /** The errors so far, and the reads of names whose own declaration failed. */
+  def accountedCount(): Int = problemCount() + diagnostics.accountedCount()
+  def noteAccounted(): void { diagnostics.noteAccounted() }
   def reportingEnabled(): Boolean = current().reportingSuppressed() == 0
 
   def reportRetiredSelf(node: AST.Node): void {

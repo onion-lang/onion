@@ -1,0 +1,30 @@
+import {
+  regression.WarningSuite
+  onion.compiler.InputSource
+  onion.compiler.StringInputSource
+}
+
+/** W0034: `split` reads its text as a regular expression. */
+class SplitByPattern extends WarningSuite {
+  def warned(call: String): Boolean =
+    fileCodes([new StringInputSource("val s = \"a.b\"\nprintln(" + call + ")\n", "S.on")]).contains("W0034")
+
+public:
+  def this {
+    test("warns for one special character") {
+      foreach c in [".", "|", "*", "+", "?", "(", "[", "{", "^", "$"] {
+        assert(warned("s.split(\"" + c + "\")"), c)
+      }
+      assert(warned("s.split(\".\", 2)"))
+      assert(warned("s.split(\"\\\\\")"))
+    }
+
+    test("does not warn for a plain character, an expression that means one, or a regex literal") {
+      foreach call in ["s.split(\",\")", "s.split(\"\\\\.\")", "s.split(\"[.]\")", "s.split(re\"\\.\")", "s.split(s)", "Strings::split(s, \".\")"] {
+        assert(!warned(call), call)
+      }
+    }
+  }
+}
+
+new SplitByPattern().run()

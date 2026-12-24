@@ -2226,6 +2226,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; foldl と同じ
@@ -2379,6 +2380,32 @@ Files::ext("report.txt")               // "txt"（拡張子。予約語を避け
 Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
+
+### ファイルの監視
+
+`Files::watch(path)` は、変わったファイルを知らせます。対象は、ディレクトリとその下のすべて、または 1 つのファイルです。
+
+```onion
+Files::watch("src") { changes ->       // 変更があるたびに動き、戻りません
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+処理を渡さないと `FileWatcher` を返します。変更は、尋ねたときに待ちます。
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // 待ちます。変わったファイルを並べ替えて返します
+  val more = watcher.next(1000L)       // 1 秒の間に変更がなければ、空のリストです
+}
+```
+
+- リストには、追加、変更、削除されたファイルが入ります。名前の付け方は `Files::walk` と同じです。
+- まとめて保存したファイルは、1 つのリストで届きます。
+- `.git` やエディタの一時ファイルなど、ドットで始まるものは除きます。
+- `watcher.close()` は、別のスレッドの `next()` を空のリストで終わらせます。
+- ネットワークドライブや、コンテナにマウントしたディレクトリでも動きます。毎秒 10 回ほどファイルを調べ、
+  数が多いときは間隔を空けます。
 
 ## Resources モジュール
 
@@ -2570,6 +2597,7 @@ xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
+xs.toMap { x -> new Pair(k, v) }  // 組から作る Map。同じキーは後が残る
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull()  // max()/min() と同じだが、空の List では null
 xs.minOrNull()
@@ -2799,6 +2827,33 @@ response.bytes(): byte[]                 // どの Http.Response にもある
 Http::put(url, body): String
 Http::delete(url): String
 ```
+
+### WebSocket クライアント
+
+`Http::webSocket(url)` は、双方が好きなときに送れる接続を開きます。
+
+```onion
+import { onion.Http }
+
+try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "Bearer t"])) {
+  socket.send("subscribe")
+  socket.eachText { text -> println(text) }
+}
+```
+
+| メソッド | 動作 |
+|---|---|
+| `send(text)`、`send(bytes)` | メッセージを送ります |
+| `receive()` | 次のメッセージを待ち、文字列で返します。接続が閉じた後は null です |
+| `receive(millis)` | その時間が過ぎると、あきらめて null を返します。閉じたかどうかは `isOpen()` で分かります |
+| `receiveBytes()` | 次のメッセージをバイト列で返します |
+| `eachText { text -> }` | 接続が閉じるまで、メッセージごとに動きます |
+| `close()`、`isOpen()`、`closeStatus()` | 接続を終えます。開いているかどうかを返します。相手が閉じたときのステータスを返します |
+
+- ヘッダーは省略できます。名前と値を交互に並べます。
+- 接続できないと `IOException` です。サーバが断ったときは、ステータスも示します（`the server answered 404`）。
+- 途中で接続が切れると、`receive()` が `IOException` を投げます。正常に終わったときは null です。
+- メッセージは、受け取るまで順に待ちます。1000 件たまると、送る側も待ちます。
 
 ### URL ユーティリティ
 

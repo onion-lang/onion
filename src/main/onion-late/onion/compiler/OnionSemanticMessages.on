@@ -1282,6 +1282,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), "status")
     } else if !calledStatically && memberName != null {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
+    } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
+      suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
     } else if !sameName.isEmpty() {
       // A sibling whose name extends this one and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null
@@ -1317,6 +1319,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if name == "f" && args == "String" {
       // A Python f-string prefix reads as a call to a function `f`.
       suggestion = message("suggestion.pythonFString")
+    } else if items.length > 12 && items[12] != null {
+      // `Point(1, 2)`: another language makes an object without `new`.
+      suggestion = format1(message("suggestion.newForgotten"), str(items[12]))
+    } else if isUnqualifiedCall && name == "assert" {
+      suggestion = message("suggestion.assertFunction")
     } else if isUnqualifiedCall && name == "puts" {
       suggestion = message("suggestion.rubyPuts")
     } else if name == "randomInt" && argTypes.length == 2 &&
@@ -1385,6 +1392,19 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
     return appendSuggestion(baseMessage, withHeldBackDefault(withListHint, name, roots, via))
   }
+
+  /** `16` for `toHexString`: the base a Java conversion names. */
+  static def radixOf(name: String): String? = name match {
+    case "toHexString" | "toHex" => "16"
+    case "toOctalString" => "8"
+    case "toBinaryString" | "toBinary" => "2"
+    case _ => null
+  }
+
+  /** `Int` or `Long`, or its boxed class: what has `toRadix`. */
+  static def isWholeNumber(t: Object?): Boolean =
+    t === TypedAST.BasicType::INT || t === TypedAST.BasicType::LONG ||
+      isClassNamed(t, "java.lang.Integer") || isClassNamed(t, "java.lang.Long")
 
   /** `Long` for `toLong` and `longValue`: the type a Kotlin or Java conversion names. */
   static def conversionTarget(name: String): String? = name match {

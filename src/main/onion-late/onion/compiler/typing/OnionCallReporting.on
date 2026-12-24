@@ -134,7 +134,7 @@ public:
       return
     }
     val displayOrNull: String? = argDisplay
-    val items = new Object[12]
+    val items = new Object[13]
     items[0] = targetType
     items[1] = name
     items[2] = argTypes
@@ -147,6 +147,7 @@ public:
     items[9] = JBoolean::valueOf(randomIntMigrates)
     items[10] = displayOrNull
     items[11] = inaccessibleSameName
+    items[12] = if isUnqualifiedCall && host.namesCreatableClass(name) { name } else { null }
     host.report(SemanticError::METHOD_NOT_FOUND, node, items)
   }
 
@@ -226,6 +227,17 @@ public:
   def methodsOf(obj: TypedAST.ObjectType): java.util.List[TypedAST.Method] = obj.methods()
   def loadOrNull(name: String): TypedAST.ClassType {
     return bodyContext.table().loadOrNull(name)
+  }
+  /** Whether `new name(...)` would name a class with a constructor to call. */
+  def namesCreatableClass(name: String): Boolean {
+    val mapped: Object? = bodyContext.mapper().map(new AST.ReferenceType(name, false))
+    if !(mapped is TypedAST.ClassType) { return false }
+    val c = mapped as TypedAST.ClassType
+    if c.isInterface() || Modifier::isAbstract(c.modifier()) { return false }
+    foreach constructor in c.constructors() {
+      if isAccessible(constructor) { return true }
+    }
+    return false
   }
   def staticallyImportsRandomInt(): Boolean {
     foreach item in bodyContext.staticImportedList().getItems() {

@@ -91,6 +91,9 @@ final class SyntaxHintRules {
   // three-clause counting loop and would suggest adding semicolons that don't belong
   // here), so this must be tried first.
   static val JsStyleForOfLoop: Pattern = re"^\s*for\s*\(\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s+of\s+(.+?)\s*\)\s*\{?\s*$"
+  // `if 3 in xs`, `val b = 3 in xs`: Python's membership test, not a loop header.
+  static val MembershipPosition: Pattern = re"^\s*(?:\}\s*)?(?:else\s+)?(?:if|while|val|var|return)\b"
+  static val NotInOperator: Pattern = re"\bnot\s+in\b"
   static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
   static val JavaStyleImport: Pattern = re"^\s*import\s+(?!\{)\S"
   static val JavaStyleImportAlias: Pattern = re"^\s*([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\.\*)?)\s*;?\s*$"
@@ -397,7 +400,12 @@ public:
     // Specific foreach syntax must win over the generic removed `for ... in` form.
     if found == "in" {
       if has(ForeachParenMistake, sourceLine) { return ["error.parsing.hint.foreach_parens"] }
+      if has(MembershipPosition, before) { return ["error.parsing.hint.membership_operator"] }
       return ["error.parsing.hint.old_for_in"]
+    }
+    if found == "not" && has(NotInOperator, sourceLine) { return ["error.parsing.hint.membership_operator"] }
+    if (found == "and" || found == "or") && !before.trim().isEmpty() && !expected.contains("<ID>") {
+      return ["error.parsing.hint.word_logical_operator"]
     }
     // Keep this family before declarations and the generic missing-block fallback.
     val controlFlowHint = ControlFlowHintRules::classify(found, expected, sourceLine)

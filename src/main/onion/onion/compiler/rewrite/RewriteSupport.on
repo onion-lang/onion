@@ -10,6 +10,7 @@ import {
   onion.compiler.CompileError
   onion.compiler.CompilerConfig
   onion.compiler.Location
+  onion.compiler.environment.CompileInputs
   onion.compiler.exceptions.CompilationException
   onion.compiler.toolbox.MessageBundle
 }
@@ -39,8 +40,11 @@ final class RewriteSupport {
   }
 
 public:
-  static def onClasspath(config: CompilerConfig, fqcn: String): Boolean =
-    classLoader(config).getResource(fqcn.replace('.', '/') + ".class") != null
+  static def onClasspath(config: CompilerConfig, fqcn: String): Boolean {
+    val path = fqcn.replace('.', '/') + ".class"
+    CompileInputs::resource(path)
+    return classLoader(config).getResource(path) != null
+  }
 
   static def error(location: Location?, key: String, arguments: List[Object], code: String): CompileError =
     new CompileError("", location, MessageBundle::apply(key, arguments.toArray()), code)

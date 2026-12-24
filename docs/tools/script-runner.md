@@ -411,6 +411,20 @@ This is ideal for:
 - Automation tasks
 - One-off programs
 
+### The second run does not compile
+
+`onion` keeps a script's compiled classes in `scripts/` under
+[Onion's cache directory](#dependencies-using-dep). An unchanged script starts from them, in
+about half the time.
+
+- The script is compiled again when its text, its options, Onion, the JDK, a jar or a class file
+  that it uses has changed.
+- Warnings are printed on every run, compiled or not.
+- An `example` or a `law` is checked when the script is compiled, so not on a run that reuses the
+  classes.
+- `--verbose` and the options that print something about the compile always compile.
+- `ONION_SCRIPT_CACHE=off` turns this off. Deleting the directory is always safe.
+
 ## Multiple Source Files
 
 Compile and run multiple files:
@@ -476,7 +490,7 @@ main[1] next
 | Creates .class files | No | Yes |
 | Execution | Immediate | Requires `java` command |
 | Use case | Scripts, testing | Production, libraries |
-| Speed | Fast for small programs | Better for repeated runs |
+| Speed | Fast for small programs | The same after the first run |
 | Distribution | Requires source | Can distribute .class/.jar |
 
 ## Scripting Best Practices

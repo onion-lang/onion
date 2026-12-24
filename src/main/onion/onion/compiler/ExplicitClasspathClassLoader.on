@@ -6,6 +6,7 @@ import {
   java.util.Collections
   java.util.Enumeration
   java.util.LinkedHashSet
+  onion.compiler.environment.CompileInputs
 }
 
 /** Look in the explicit classpath first, except for platform classes. */
@@ -22,6 +23,7 @@ protected:
         if parentFirst(name) {
           loaded = super.loadClass(name, false)
         } else {
+          CompileInputs::resource(name.replace('.', '/'))
           try {
             loaded = findClass(name)
           } catch absent: ClassNotFoundException {
@@ -36,6 +38,7 @@ protected:
 
 public:
   override def getResource(name: String): URL {
+    CompileInputs::resource(name)
     val resource: URL? = findResource(name)
     if resource != null { return resource }
     val parent: ClassLoader? = getParent()

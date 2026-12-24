@@ -1,0 +1,44 @@
+module onion.compiler.environment
+
+import {
+  java.io.File
+  java.util.Set
+  java.util.TreeSet
+  java.util.concurrent.ConcurrentHashMap
+}
+
+/**
+ * What a compile looked for outside its own sources: directories of the classpath and files beside
+ * a source. A cache of compiled classes asks for it, because a result is only valid as long as
+ * those lookups would still find the same things, or still nothing.
+ *
+ * Recording is per process and off by default. The language server and the daemon never turn it on.
+ */
+final class CompileInputs {
+  static var folders: Set[String]? = null
+  static var files: Set[String]? = null
+
+public:
+  /** Starts recording, for a process that compiles once. */
+  static def start(): void {
+    files = ConcurrentHashMap::newKeySet()
+    folders = ConcurrentHashMap::newKeySet()
+  }
+
+  /** A class file or another resource, by its path below a classpath directory. */
+  static def resource(path: String): void {
+    val slash = path.lastIndexOf('/')
+    folder(if slash < 0 { "" } else { path.substring(0, slash) })
+  }
+
+  /** A package, as a path below a classpath directory. */
+  static def folder(path: String): void { folders?.add(path) }
+
+  static def file(file: File): void { files?.add(file.getPath()) }
+
+  static def recordedFolders(): Set[String] = new TreeSet[String](folders ?: new TreeSet[String]())
+  static def recordedFiles(): Set[String] = new TreeSet[String](files ?: new TreeSet[String]())
+
+private:
+  def this {}
+}

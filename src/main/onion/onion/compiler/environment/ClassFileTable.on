@@ -48,6 +48,7 @@ public:
     val path = pkg.replace('.', '/')
     if pkg == "onion" || pkg.startsWith("onion.") { return true }
     if jdkPackages.contains(pkg) { return true }
+    CompileInputs::folder(path)
     if classLoader.getResource(path) != null { return true }
     foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
       if !entry.isEmpty() {
@@ -71,6 +72,7 @@ public:
   def classesNamed(pkg: String, topLevel: Boolean): java.util.List[String] {
     val names = new java.util.TreeSet[String]()
     if !jdkPackages.contains(pkg) {
+      CompileInputs::folder(pkg.replace('.', '/'))
       val prefix = if pkg.isEmpty() { "" } else { pkg + "." }
       foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
         if entry.isEmpty() { continue }

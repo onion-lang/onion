@@ -1,0 +1,148 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.File
+  java.io.PrintStream
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.ScriptRunner
+  regression.TempSuite
+}
+
+/** What one run printed on each stream, and its exit code. */
+record Ran(code: Int, out: String, err: String)
+
+/**
+ * `onion script.on` keeps a script's classes (`onion.tools.ScriptCache`). A kept result must be
+ * used when nothing changed, and must not be used when anything that the compile saw has changed.
+ */
+class ScriptCacheSpec extends TempSuite {
+  def script(): Path = scratch().resolve("Main.on")
+  def library(): Path = scratch().resolve("lib")
+  def kept(): List[File] {
+    val files: File[]? = scratch().resolve("cache/scripts").toFile().listFiles()
+    return if files == null { [] } else { files!!.toList }
+  }
+
+  def onion(args: List[String]): Ran {
+    val before = System::getProperty("onion.cache.dir")
+    val oldOut = System::out
+    val oldErr = System::err
+    val out = new ByteArrayOutputStream()
+    val err = new ByteArrayOutputStream()
+    System::setProperty("onion.cache.dir", scratch().resolve("cache").toString())
+    System::setOut(new PrintStream(out, true, "UTF-8"))
+    System::setErr(new PrintStream(err, true, "UTF-8"))
+    try {
+      val code = ScriptRunner::runMain(args.toArray(new String[0]))
+      return new Ran(code, out.toString("UTF-8").replace("\r\n", "\n"), err.toString("UTF-8"))
+    } finally {
+      System::setOut(oldOut)
+      System::setErr(oldErr)
+      if before == null { System::clearProperty("onion.cache.dir") } else { System::setProperty("onion.cache.dir", before) }
+    }
+  }
+
+  def run(options: List[String]): Ran = onion(options + [script().toString()])
+
+  /** Compiles `source` into the directory that the script's classpath names. */
+  def compile(name: String, source: String): void {
+    val file = scratch().resolve(name)
+    Files::writeString(file, source)
+    assertEquals(onion.tools.CompilerFrontend::runCommandLine(["-d", library().toString(), file.toString()].toArray(new String[0])), 0)
+  }
+
+  /** Puts another file time on the entry, so that a second write is visible. */
+  def age(): void { foreach f in kept() { f.setLastModified(1000L) } }
+  def reused(): Boolean = kept().all { f -> f.lastModified() == 1000L }
+
+public:
+  def this {
+    test("an unchanged script runs from its kept classes, with its own arguments") {
+      Files::writeString(script(), "def main(args: String[]): Int { println(\"got \" + args.toList); return args.length }\n")
+      assertEquals(onion([script().toString(), "a"]), new Ran(1, "got [a]\n", ""))
+      assertEquals(kept().size, 1)
+      age()
+      assertEquals(onion([script().toString(), "b", "--c"]), new Ran(2, "got [b, --c]\n", ""))
+      assert(reused())
+    }
+
+    test("an edit is seen, and replaces the kept classes") {
+      Files::writeString(script(), "println(1)\n")
+      assertEquals(run([]).out(), "1\n")
+      Files::writeString(script(), "println(2)\n")
+      assertEquals(run([]).out(), "2\n")
+      assertEquals(kept().size, 1)
+    }
+
+    test("a warning is printed on every run") {
+      Files::writeString(script(), "def f(unused: Int): Int = 1\nprintln(f(2))\n")
+      val first = run([])
+      assert(first.err().contains("W0006"), first.err())
+      age()
+      assertEquals(run([]), first)
+      assert(reused())
+      assertEquals(run(["--warn", "off"]).err(), "")
+    }
+
+    test("a script that does not compile keeps nothing") {
+      Files::writeString(script(), "println(missing)\n")
+      assertEquals(run([]).code(), -1)
+      assertEquals(kept().size, 0)
+    }
+
+    test("options that print about the compile always compile") {
+      Files::writeString(script(), "println(1)\n")
+      run([])
+      assert(run(["--dump-ast"]).err().contains("[AST]"))
+      assert(run(["--effects"]).err().contains("console"))
+      assert(run(["--profile-compile"]).err().contains("Typing"))
+    }
+
+    test("a changed class in a classpath directory is seen") {
+      compile("Lib.on", "class Lib { public: static def value(): Int = 1 }\n")
+      Files::writeString(script(), "println(Lib::value())\n")
+      val options = ["-classpath", library().toString()]
+      assertEquals(run(options).out(), "1\n")
+      age()
+      run(options)
+      assert(reused())
+      // The script's own class files must be made again: `value` now returns a String.
+      compile("Lib.on", "class Lib { public: static def value(): String = \"text\" }\n")
+      assertEquals(run(options).out(), "text\n")
+    }
+
+    test("a class that appears in a package the compile searched is seen") {
+      compile("Other.on", "module shapes\nclass Other {}\n")
+      Files::writeString(script(), "import { shapes.*; java.util.* }\nprintln(new TreeSet[Int]().size)\n")
+      val options = ["-classpath", library().toString()]
+      assertEquals(run(options).out(), "0\n")
+      compile("Shapes.on", "module shapes\nclass TreeSet[T] { public: def size(): Int = 7 }\n")
+      age()
+      run(options)
+      assert(!reused())
+    }
+
+    test("a jar that changed is seen") {
+      Files::writeString(script(), "println(1)\n")
+      val jar = scratch().resolve("some.jar")
+      Files::write(jar, new Byte[10])
+      val options = ["-classpath", jar.toString()]
+      run(options)
+      age()
+      Files::write(jar, new Byte[20])
+      run(options)
+      assert(!reused())
+    }
+
+    test("a damaged entry is ignored") {
+      Files::writeString(script(), "println(1)\n")
+      run([])
+      val file = kept()[0].toPath()
+      val whole = Files::readAllBytes(file)
+      Files::write(file, java.util.Arrays::copyOf(whole, whole.length - 40))
+      assertEquals(run([]), new Ran(0, "1\n", ""))
+    }
+  }
+}
+
+new ScriptCacheSpec().run()

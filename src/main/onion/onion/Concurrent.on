@@ -302,18 +302,28 @@ public:
 
   /** A bounded hand-off queue between threads. */
   final class Channel[T] {
+    /** How often `linger` looks: a few microseconds. With one processor nothing changes meanwhile. */
+    static val LOOKS: Int = if Runtime::getRuntime().availableProcessors() > 1 { 200 } else { 0 }
     val lock: ReentrantLock = new ReentrantLock()
     val arrived: Condition = lock.newCondition()
     val freed: Condition = lock.newCondition()
     /** A ring: `count` items from `head` on. */
     val items: Object?[]
     var head: Int = 0
-    var count: Int = 0
+    volatile var count: Int = 0
     var receivers: Int = 0
     var senders: Int = 0
     volatile var closed: Boolean
 
     internal def this(capacity: Int) { this.items = new Object?[capacity] }
+
+    /**
+     * Gives the other side a moment, without the lock, while the ring holds `stuck` items. Going to
+     * sleep and being woken costs many times what an item takes to arrive from a busy thread.
+     */
+    def linger(stuck: Int): void {
+      for var i = 0; i < LOOKS && count == stuck && !closed; i++ { Thread::onSpinWait() }
+    }
 
     // The methods below that touch the ring are called with the lock held.
 
@@ -352,6 +362,7 @@ public:
     /** Blocks while the channel is full. Throws when the channel is closed, also while it waits. */
     def send(item: T): void {
       requireItem(item)
+      linger(items.length)
       lock.lock()
       try {
         requireOpen()
@@ -384,6 +395,7 @@ public:
 
     /** Blocks until something arrives; returns null once the channel is closed and drained. */
     def receive(): T? {
+      linger(0)
       lock.lock()
       try {
         while count == 0 {

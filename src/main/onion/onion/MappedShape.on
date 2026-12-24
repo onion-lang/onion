@@ -86,12 +86,23 @@ public:
   def parse(text: String, origin: Origin): Outcome[T] =
     readDocument(codec, text, origin, (doc, place) -> readFields(doc, place, ""))
 
-  /** Parses a text whose top level is an object, and hands it to `read`. */
+  /**
+   * Parses a text whose top level is an object, and hands it to `read`.
+   *
+   * Most documents have no defect, and only a defect needs to know where its value stands. So the
+   * first reading keeps no positions and no paths, and a second one, for a bad document, does.
+   */
   internal static def readDocument[T](codec: Codec, text: String, origin: Origin, read: (Object, Where) -> Outcome[T]): Outcome[T] {
-    val positions = new IdentityHashMap[Object, Map[Object, JInteger]]()
+    val quick = readOnce(codec, text, origin, null, read)
+    if quick.isOk() { return quick }
+    return readOnce(codec, text, origin, new IdentityHashMap[Object, Map[Object, JInteger]](), read)
+  }
+
+  static def readOnce[T](codec: Codec, text: String, origin: Origin, positions: IdentityHashMap[Object, Map[Object, JInteger]]?,
+                         read: (Object, Where) -> Outcome[T]): Outcome[T] {
     var doc: Object? = null
     try {
-      doc = codec.read(text, positions)
+      doc = if positions == null { codec.read(text) } else { codec.read(text, positions) }
     } catch e: Exception {
       // The parser knows where it gave up; say so.
       val at = if e is Yaml.YamlParseException {
@@ -211,7 +222,7 @@ public:
         parts.add(Shapes::MISSING)
         continue
       }
-      val at = if path.isEmpty() { name } else { path + "." + name }
+      val at = if place.quick() { "" } else if path.isEmpty() { name } else { path + "." + name }
       val read = readComponent(i, kinds[i], Json::get(doc, name), place, place.of(doc, name), at)
       if read.isOk() { parts.add(read.get()) } else { problems.addAll(read.defects()) }
     }
@@ -313,7 +324,7 @@ private:
     val values: List[Object] = new ArrayList[Object](items.size())
     val problems: List[Defect] = new ArrayList[Defect]()
     for var j = 0; j < items.size(); j++ {
-      val at = path + "[" + j + "]"
+      val at = if place.quick() { "" } else { path + "[" + j + "]" }
       val item = items[j]
       val itemOrigin = place.of(items, j)
       if item == null {
@@ -568,26 +579,30 @@ private:
 
 public:
   /**
-   * Where a parsed value sits in its text, so a defect can name the field's own line. With
-   * no position table (a format that keeps none) every value is attributed to the origin
-   * the caller gave.
+   * Where a parsed value sits in its text, so a defect can name the field's own line. A value
+   * that is not in the position table (a format may keep none) is attributed to the origin the
+   * caller gave. Without a table at all, nobody will see the defects (`quick`).
    */
   internal final class Where {
     val text: String
     val origin: Origin
-    val positions: IdentityHashMap[Object, Map[Object, JInteger]]
+    val positions: IdentityHashMap[Object, Map[Object, JInteger]]?
     /** The last place asked for, and its line. The next one is usually close by. */
     var seenOffset: Int = 0
     var seenLine: Int = 1
 
-    internal def this(text: String, origin: Origin, positions: IdentityHashMap[Object, Map[Object, JInteger]]) {
+    internal def this(text: String, origin: Origin, positions: IdentityHashMap[Object, Map[Object, JInteger]]?) {
       this.text = text
       this.origin = origin
       this.positions = positions
     }
 
+    /** Whether this reading only asks if there is a defect, so that paths and lines need no work. */
+    internal def quick(): Boolean = positions == null
+
     /** The origin of `container[key]`, or the caller's origin when it is unknown. */
     internal def of(container: Object, key: Object): Origin {
+      if positions == null { return origin }
       val at = positions.get(container)
       if at == null { return origin }
       val offset = at.get(key)

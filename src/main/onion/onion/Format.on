@@ -44,6 +44,13 @@ public:
     return s
   }
 
+  /**
+   * A `java.time` value by a pattern: `date.format("yyyy-MM-dd")`. Names of months and days are
+   * English, as in `DateTime::format`; an invalid pattern throws `IllegalArgumentException`.
+   */
+  static def format(value: java.time.temporal.TemporalAccessor, pattern: String): String =
+    DateTime::patternFormatter(pattern).format(value)
+
   /** Formats a 0..1 ratio as a percentage: (0.756, 1) -> "75.6%". */
   static def percent(ratio: Double, decimals: Int): String = fixed(ratio * 100.0, decimals) + "%"
 

@@ -1967,6 +1967,7 @@ Format::percent(0.756, 1)         // "75.6%"
 Format::bytes(1536)               // "1.5 KB"（1024基準）
 Format::duration(3661)            // "1h 1m 1s"
 Format::ordinal(21)               // "21st"
+Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"。java.time の値ならどれでも。date.format("...") とも書ける
 ```
 
 いずれも数値レシーバの組み込み拡張メソッドとしても使えます（`integer`/`bytes`/
@@ -1993,6 +1994,13 @@ Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
 // Name   Dept
 // Alice  Eng
 // Bob    Sales
+
+// 見出しを付けると、セルの型は自由です。数値は右にそろいます。
+Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
+// Item   Qty
+// -----  ---
+// Apple    5
+// Melon   12
 ```
 
 `wrap` と `table` は幅を端末の桁数で数えます。全角文字（日本語・中国語・韓国語）は

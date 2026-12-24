@@ -279,7 +279,7 @@ private:
 
   static def startOfDate(date: LocalDate, zone: ZoneId): Long = date.atStartOfDay(zone).toInstant().toEpochMilli()
 
-  static def patternFormatter(pattern: String): DateTimeFormatter {
+  internal static def patternFormatter(pattern: String): DateTimeFormatter {
     rejectWeekYearWithoutWeek(pattern)
     try {
       return DateTimeFormatter::ofPattern(pattern, Locale::ENGLISH)

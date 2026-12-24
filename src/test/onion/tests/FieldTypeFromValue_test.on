@@ -1,0 +1,71 @@
+import {
+  onion.tools.lsp.*
+  regression.LspSuite
+  regression.RecordingClient
+  regression.ShellSuite
+}
+
+/** `val lock = new ReentrantLock()` in a class: the value names the field's type. */
+class FieldTypeFromValueSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("new, an array and a cast") {
+      assert(output("""class C {
+  val names = new java.util.ArrayList[String]()
+  val row = new Int[3]
+  val grid = new Int[2][3]
+  val any = ("k" as Object)
+public:
+  def go(): String { names.add("z"); row[1] = 4; grid[1][2] = 6; return "" + names + row[1] + grid[1][2] + any }
+}
+println(new C().go())""") == "[z]46k")
+    }
+
+    test("a literal, a negative one too, and an interpolated string") {
+      assert(output("""class C {
+  var n = 0
+  var neg = -1L
+  val d = 1.5
+  val f = 2.5f
+  val s = "a#{1}"
+  val b = true
+  val c = 'c'
+  static var hits = 0
+public:
+  def go(): String { n += 1; hits += 1; return "" + n + neg + d + f + s + b + c + hits }
+}
+println(new C().go())""") == "1-11.52.5a1truec1")
+      assert(codes("class C {\n  var n = 1\npublic:\n  def g(): void { n = \"a\" }\n}") == ["E0000"])
+    }
+
+    test("the class's own type parameter, and a constructor's parameter") {
+      assert(output("class Box[T] {\n  val xs = new java.util.ArrayList[T]()\npublic:\n  def add(t: T): Box[T] { xs.add(t); return this }\n  def first(): T = xs[0]\n}\nprintln(new Box[String]().add(\"qq\").first().length())") == "2")
+      assert(output("class C(n: Int) {\n  val text = new StringBuilder(\"\" + n)\npublic:\n  def g(): String = text.toString()\n}\nprintln(new C(3).g())") == "3")
+    }
+
+    test("any other value needs the type") {
+      foreach value in ["foo()", "1 + 2", "[1]", "null", "new String(\"a\").length()", "(a: Int) -> a"] {
+        val found = messages("class C {\n  val n = " + value + "\n}", "Test.on", 10, "\n")
+        assert(found.contains("`val n: Type = ...`"), value + ": " + found)
+      }
+    }
+
+    test("a wrong type in the value is reported once") {
+      assert(codes("class C {\n  val x = new Nope()\n}") == ["E0003"])
+      assert(codes("class C {\n  val x = new java.util.ArrayList()\n}") == ["E0066"])
+    }
+
+    test("the editor renames the class in it once") {
+      val lsp = new LspSuite()
+      val server = lsp.newServer(new RecordingClient()).getTextDocumentService() as OnionTextDocumentService
+      lsp.openDocument(server, "file:///f.on", "class A {}\nclass B {\n  val a = new A()\n}\n")
+      val edit = lsp.rename(server, "file:///f.on", 0, 6, "Z")
+      assertEquals(edit!!.getChanges().get("file:///f.on").size(), 2)
+    }
+  }
+}
+
+new FieldTypeFromValueSpec().run()

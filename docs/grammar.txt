@@ -74,7 +74,7 @@ member_decl           ::= field_decl
                        | method_decl
                        | constructor_decl
 
-field_decl            ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
+field_decl            ::= modifiers ('val' | 'var') id (':' type ['=' term] | '=' term) eos   (* no type: `new`, a literal or `(e as T)` only *)
 delegated_field_decl  ::= modifiers 'forward' ('val' | 'var') id ':' type ['=' term] eos
 
 method_decl           ::= 'def' modifiers id type_params?

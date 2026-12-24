@@ -244,6 +244,19 @@ A plain (non-`val`/`var`) parameter is still not a field:
 - In an initializer it wins over a field of the same name.
 - A lambda in an initializer keeps its value after the constructor returns.
 
+A field's type can be left out when its value names it: `new T(...)`, a literal, or `(e as T)`:
+
+```onion
+class Cache {
+  val lock = new java.util.concurrent.locks.ReentrantLock()
+  val seen = new java.util.HashSet[String]()
+  var hits = 0
+}
+```
+
+- Any other value, such as a call or a list literal, needs the type: `val history: List[Int] = []`.
+- `new T(...)` gives exactly `T`. Write the type to keep a wider one: `val seen: Set[String] = ...`.
+
 ### Checked Exceptions
 
 A constructor declares the checked exceptions it throws as a method does, with `throws`

@@ -824,14 +824,57 @@ protected:
     return new AST.DelegatedFieldDeclaration(p(start), mods, c(name), ty, slot(init))
   }
 
+  /**
+   * The type a field's initial value names itself: `new T(..)`, `(e as T)` or a literal. Null for any
+   * other value. The class's outline needs a field's type before any expression has one.
+   */
+  static def namedType(init: AST.Expression): AST.TypeNode? {
+    if init is AST.NewObject { return (init as AST.NewObject).typeRef() }
+    if init is AST.NewArray {
+      val made = init as AST.NewArray
+      var desc: AST.TypeDescriptor = made.typeRef().desc()
+      foreach size in made.argsList() { desc = new AST.ArrayType(desc) }
+      return new AST.TypeNode(made.typeRef().location(), desc, false)
+    }
+    if init is AST.Cast { return (init as AST.Cast).to() }
+    if init is AST.StringLiteral || init is AST.StringInterpolation {
+      return new AST.TypeNode(init.location(), new AST.ReferenceType("java.lang.String", true), false)
+    }
+    val value = if init is AST.Negate { (init as AST.Negate).term() } else { init }
+    val kind = literalKind(value)
+    if kind == null { return null }
+    return new AST.TypeNode(init.location(), new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false)
+  }
+
+  static def literalKind(e: AST.Expression): AST.PrimitiveTypeKind? {
+    if e is AST.IntegerLiteral { return AST::K_INT() }
+    if e is AST.LongLiteral { return AST::K_LONG() }
+    if e is AST.DoubleLiteral { return AST::K_DOUBLE() }
+    if e is AST.FloatLiteral { return AST::K_FLOAT() }
+    if e is AST.BooleanLiteral { return AST::K_BOOLEAN() }
+    if e is AST.CharacterLiteral { return AST::K_CHAR() }
+    return null
+  }
+
+  /** Whether `= value` follows, with a value that names its type. */
+  def typedByValue(): Boolean =
+    kind(1) == K::ASSIGN && looksLike(() -> {
+      val init = initializerOpt()
+      if init == null || namedType(init as AST.Expression) == null { throw fail() }
+    })
+
   def fieldDecl(modifiers: Int): AST.FieldDeclaration {
     enterSection()
     val keyword = valOrVar()
     val name = id()
-    expect(K::COLON)
-    val ty = typ()
+    var written: AST.TypeNode? = null
+    if !typedByValue() {
+      expect(K::COLON)
+      written = typ()
+    }
     val init = initializerOpt()
     eosOrBlockEnd()
+    val ty = if written != null { written as AST.TypeNode } else { namedType(init as AST.Expression) as AST.TypeNode }
     val mods = if keyword.kind == K::K_VAL { modifiers | AST::M_FINAL() } else { modifiers }
     return new AST.FieldDeclaration(p(keyword), mods, c(name), ty, slot(init))
   }

@@ -1,10 +1,9 @@
-# Project CLI (onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean)
+# Project CLI
 
-The `onion` command also understands a small, convention-over-configuration
-project workflow. It sits alongside the script runner and REPL: `new`, `init`,
-`build`, `run`, `test`, `check`, `explain`, `mcp`, `search`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, and `clean` are reserved only when they are the exact
-first argument, so every existing `onion [options] file.on [args...]` and
-`onion repl` invocation keeps working unchanged.
+The `onion` command creates, builds, runs, tests and shares projects. A project is a directory with
+an `onion.toml`, its sources in `src/` and its tests in `tests/`. There is nothing else to set up.
+
+A single file needs no project: `onion file.on` [runs it](script-runner.md).
 
 ## Quick Start
 
@@ -191,16 +190,13 @@ test tests/math_test.on / MathSuite / adds two integers ... ok
 
 ### `onion test --report-xml`
 
-Writes the run as JUnit XML, which is what CI reads to annotate a build with the tests that
-failed rather than only that something did:
+Writes the results as JUnit XML, so that CI can show which tests failed:
 
 ```bash
 onion test --report-xml target/test-reports/junit.xml
 ```
 
-The summary line and the exit code are unchanged. A report that cannot be written is an
-error in its own right — it does not silently turn a failing run into a passing one, and it
-does not hide a genuine test failure behind an I/O problem.
+The summary and the exit code stay the same. A report that cannot be written is an error of its own.
 
 ### `onion test --coverage`
 
@@ -494,62 +490,44 @@ Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release
 
 ### `onion fmt`
 
-Normalises spacing. With no arguments inside a project it formats everything under `src/`
-and `tests/`:
+Tidies spacing. In a project it formats everything under `src/` and `tests/`:
 
 ```bash
 onion fmt
 ```
 
-A path may be a file or a directory, and a directory is walked for `.on` files, so it also
-works outside a project:
+With paths it formats those files and directories, also outside a project:
 
 ```bash
 onion fmt scripts/
 ```
 
-`--check` writes nothing, lists the files that would change, and exits `1` if there are
-any — the shape a CI step needs:
+`--check` writes nothing, lists the files that would change, and exits with `1` if there are any. Use it in CI:
 
 ```bash
 onion fmt --check
 ```
 
-**What it changes is deliberately small**, and each boundary was measured rather than
-guessed. It tightens the punctuation that binds to what it touches — `f(a , b)` to
-`f(a, b)`, `"=" .rep(60)` to `"=".rep(60)`, `f(- 1)` to `f(-1)` — and adds a missing
-newline at the end of a file. Everything else is reproduced byte for byte, tabs included.
+| It changes | Before | After |
+|---|---|---|
+| A space before a comma or a dot | `f(a , b)` | `f(a, b)` |
+| A space after a minus sign | `f(- 1)` | `f(-1)` |
+| A missing newline at the end of the file | | added |
 
-It does **not** reindent. Onion's continuations are not bracketed: an expression body on
-the line after `=`, a method chain led by `.filter`, an expression carried on by a trailing
-`+`, a `from re"…"` clause under a record. Nothing lexical separates those from a
-misindented line, so a formatter that computes indentation from brace depth reindents
-correct code — measured against the sample programs, that design rewrote 36% of their
-lines, almost all of it wrongly.
+Everything else stays byte for byte:
 
-It does **not** move a line break. A line break can end a statement in Onion, so moving one
-would be a semantic change rather than a cosmetic one.
+- **Indentation.** A line may continue the one above without a bracket, so the right indentation
+  cannot be told from the braces.
+- **Line breaks.** A line break can end a statement, so moving one could change the program.
+- **Spaces around brackets.** They often line up columns.
 
-It does **not** touch a bracket, in either direction, and the sample programs are why.
-Closing `f( a )` up to `f(a)` reads like an improvement until you meet `new Employee( 1, …)`
-sitting above `new Employee(10, …)`, where the space is a right-aligned ID column. Closing
-`f (1)` up reads like an improvement until you meet an enum whose cases are padded so their
-argument lists line up — with five spaces on one line and a single space on the next, so not
-even "collapse a lone space" separates the typo from the intent. Across the 182 sample
-programs those two rules fired dozens of times and every firing was damage.
-
-The result is a small tool. Run over the whole sample corpus it changes four lines. That is
-the honest size of the problem a formatter working from tokens alone can see here; the rest
-needs a parser.
-
-Before writing any file, the formatted text is re-lexed and compared token for token,
-comments included, against the original. If they differ the file is left untouched and the
-command reports it as a bug.
+Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
+If not, the file stays as it was and the command reports a bug.
 
 ### `onion migrate`
 
-Rewrites code written before a pre-1.0 breaking change so it compiles today. It edits the
-files in place and prints each change:
+Rewrites code that an older Onion took, so that it compiles today. It changes the files in place and
+prints each change:
 
 ```bash
 onion migrate scripts/
@@ -560,106 +538,68 @@ scripts/old.on:5:3: ret -> yield
 Migrated 1 of 4 file(s)
 ```
 
-- **Paths are required.** A file or a directory; a directory is walked for `.on` files.
-- **`--check`** writes nothing, prints what would change, and exits `1` if anything would.
-- **Only code changes.** Strings, comments and spacing stay byte for byte. Code inside a
-  string's `#{...}` is code, so it is migrated too.
-- **The compiler decides.** A file that compiles as written is never changed. A file that does
-  not is rewritten only if every error in it is at a `ret` it would rewrite, and the rewritten
-  file compiles.
-- **It does not guess.** If neither version compiles, each place is printed with its line, and
-  the file is left as it was. The summary counts it (`1 file(s) need a manual change`), and
-  the exit code is `1`. The compiler's first error is printed too. Fix it, or the line by hand.
-- **Files that use each other are fine.** Each file is also checked compiled together with
-  every file you named. If it compiles that way as written (another file declares `ret`, say,
-  in an `extension`), it is left alone. Name the files that make up one program:
-  `onion migrate src/ tests/`.
-  An error that is not at a `ret`, in any named file, decides nothing. Two unrelated scripts
-  that both declare `class Helper` give one of them an `E0008`; then no file is rewritten,
-  and each `ret` is reported. Migrate such scripts one at a time:
-  `for f in scripts/*.on; do onion migrate "$f"; done`.
-  A syntax error stops that compile before it can check anything. A file with a `ret` to
-  decide then counts as needing a manual change, and the syntax error is printed. The
-  exception is an old `ret [a, b]`, which does not parse today: that file is read with
-  `yield`.
-  A file that cannot be read (onion migrate reads UTF-8 only) is reported. It may declare
-  a `ret`, so while one is left out no file is rewritten, and each `ret` is reported.
-  A file named twice (`src` and `./src/Main.on`) is read once.
-- **`-classpath <path>`** is where classes from outside the named files come from, such as a
-  library's jar.
-
-Rules so far:
-
-| Rule | Before | After |
+| What | Before | After |
 |---|---|---|
+| Pattern matching | `select n { case 1, 2: a() else: b() }` | `n match { case 1 \| 2 => a() case _ => b() }` |
+| The object itself | `self` | `this` |
+| A function type | `Function1[Int, Int]` | `Int -> Int` |
 | A `do` block's final value | `ret a + b` | `yield a + b` |
-| A record's `law` (removed in 0.151.0) | `law rt(p: Pt) { e }` | `public: static def rt(p: Pt): Boolean ensures result = e` |
-| An `example`, in a record or at the top level | `example { e }` | `static def example1(): Boolean ensures result = e` (top level: `def`) |
+| A random integer | `OnionMath::randomInt(1, 6)` | `Rand::nextInt(1, 7)` |
+| A record's `law` | `law rt(p: Pt) { e }` | `public: static def rt(p: Pt): Boolean ensures result = e` |
+| An `example` | `example { e }` | `static def example1(): Boolean ensures result = e` |
 
-A `ret` that starts the last clause of a `do` block may be the old keyword, or a name `ret`
-declared elsewhere (an inherited method or field) followed by another clause. Only the
-compiler can tell:
+- **Name the files of one program together:** `onion migrate src/ tests/`. Migrate unrelated scripts
+  one at a time. A directory is searched for `.on` files.
+- **`--check`** writes nothing, prints what would change, and exits with `1` if anything would.
+- **Only code changes.** Strings, comments and spacing stay as they are. Code inside a string's `#{...}`
+  is changed too.
+- **The compiler decides.** Where an old word such as `ret` or `self` may be a name of yours, the file is
+  changed only if it does not compile as written and does compile afterwards.
+- **It does not guess.** What it cannot decide is printed with its line and the compiler's error, and the
+  file stays as it was. The exit code is then `1`. Fix that error, or change the line by hand.
+- **`-classpath <path>`** names the classes that come from elsewhere, such as a library's jar.
 
-| The file | What `migrate` does |
-|---|---|
-| Compiles as written, alone or with the other named files | Leaves it, with a `note:`: `ret` is a name here |
-| Does not compile, every error in the named files is at a `ret`, and it compiles with `yield` | Rewrites it to `yield` |
-| Has another error, or does not compile with `yield` either | Reports it, with that error, and exits 1 |
-
-A `ret` with another clause after it (`ret(a); yield a`) is always left alone, with a `note:`:
-the old keyword was only legal last, so it is a call.
-
-A `law` or `example` is rewritten the same way: only when the file does not compile as written
-and does compile rewritten. A top-level `example { e }` also reads today as a call of a function
-`example`, so a file where that call compiles is left alone. So is a top-level `example` in a
-file with a `::*` import, which may bring in such a function; a `note:` says so. A false
-predicate stays false: it is E0113 after the rewrite, so such a file is reported at that
-clause's line, not rewritten.
-
-See [Migrating to 1.0](../migration/pre-1.0.md) for each change.
+[Migrating to 1.0](../migration/pre-1.0.md) explains every change, including those with no automatic rewrite.
 
 ### `onion doc`
 
-Generates API documentation as HTML. With no arguments inside a project it documents the
-production sources under `src/` into `target/doc`:
+Writes API documentation as HTML. In a project it documents `src/` into `target/doc`:
 
 ```bash
 onion doc
 ```
 
-`-d <dir>` writes somewhere else, and naming source files explicitly makes it work outside
-a project entirely:
+`-d <dir>` writes somewhere else. With source files it also works outside a project:
 
 ```bash
 onion doc -d api src/main.on src/util.on
 ```
 
-Doc comments (`/** … */`) on classes, interfaces, records, enums and methods are carried
-across, not just the signatures.
+The pages show the comments `/** … */` on classes, interfaces, records, enums and methods.
 
-`build`, `run`, `test`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, `doc`, `fmt`, and `clean` start at the current directory and walk
-upward until they find `onion.toml`, so any of them also work from `src/`,
-`tests/`, or another nested subdirectory of the project — there is no need to
-`cd` back to the project root first.
+### Where commands work, and exit codes
 
-Exit codes are stable across every project command:
+The project commands look for `onion.toml` in the current directory and then in each one above it. So they
+also work from `src/` or any other directory of the project.
 
-- `0` — the command completed successfully.
-- `1` — a project, manifest, build, test, or runtime failure.
-- `2` — invalid command-line usage.
+| Exit code | Meaning |
+|---|---|
+| `0` | It worked |
+| `1` | The project, the manifest, the build, a test or the program failed |
+| `2` | The command line is wrong |
 
 ## Manifest
 
-The manifest requires `[package]`, with exactly two required string keys: `name`
-(matching `[A-Za-z][A-Za-z0-9_-]*`) and `version` (a valid
-[SemVer 2.0](https://semver.org/spec/v2.0.0.html) version). Unknown keys or tables,
-duplicate keys, malformed TOML, and invalid names or versions are all reported as errors,
-with a line and column when the TOML parser can supply one. No source-root overrides,
-entrypoint overrides, compiler flags, or scripts are accepted.
+`onion.toml` needs `[package]` with two keys:
+
+- `name`: a letter, then letters, digits, `_` and `-`.
+- `version`: a [SemVer 2.0](https://semver.org/spec/v2.0.0.html) version, such as `0.1.0`.
+
+A key or table that Onion does not know is an error, so a misspelled one does not go unnoticed.
 
 ### `[dependencies]`
 
-Maven coordinates, one per line, as `"group:artifact" = "version"`:
+Libraries from Maven, one per line, as `"group:artifact" = "version"`:
 
 ```toml
 [package]
@@ -671,27 +611,14 @@ version = "0.1.0"
 "com.fasterxml.jackson.core:jackson-databind" = "2.17.0"
 ```
 
-The key has to be quoted, because a Maven coordinate contains a colon. Versions are
-exact — no ranges, no `latest`. The manifest rejects, naming the dependency and its
-line, a Maven range (`[1.0,2.0)`, `(,1.0]`, or anything else with `[`, `]`, `(`, `)`
-or `,`), a dynamic revision ending in `+` (`1.+`), and the moving aliases `LATEST`,
-`RELEASE` and `latest.*` (`latest.release`, `latest.integration`). A `+` inside SemVer
-build metadata (`1.0.0+build.5`) and a `-SNAPSHOT` version are accepted. A script's
-`//> using dep` directive applies the same rule. Transitive dependencies are resolved and land on the
-classpath for `build`, `run` and `test` alike, so a library you compile against is also
-there when the program runs.
+- **Quote the name,** because it contains a colon.
+- **Versions are exact.** A range (`[1.0,2.0)`), `1.+`, `LATEST`, `RELEASE` and `latest.*` are errors.
+  A `-SNAPSHOT` version is accepted.
+- **The libraries that a library needs** come along, when compiling and when running.
+- **A library that cannot be found** fails the build, with a message that names it.
 
-The **resolved** set — transitives included — is part of the build fingerprint, not just
-the manifest text. A transitive moving underneath you invalidates the cache and forces a
-recompile, rather than serving classes compiled against the old classpath as current.
-
-A coordinate that cannot be resolved fails the build with Ivy's message, which names
-the coordinate it could not find.
-
-A single-file script declares the same thing with `//> using dep "group:artifact:version"`
-lines at its top (see [Script Runner](script-runner.md)). A script
-has no `onion.lock`, so its transitive versions are not pinned; when that matters, make it
-a project.
+A single script writes `//> using dep "group:artifact:version"` at its top instead: see
+[Script Runner](script-runner.md).
 
 ### `[test-dependencies]`
 
@@ -780,48 +707,33 @@ push it with its `onion.toml` at the top of the repository, and tag the commit.
 
 ### `[[repositories]]`
 
-Extra Maven repositories, searched **before** Maven Central and in the order written:
+More Maven repositories. They are searched in the order written, **before** Maven Central:
 
 ```toml
 [[repositories]]
 url = "https://nexus.example.com/repository/maven-public"
 ```
 
-Maven Central stays available; these are added to it rather than replacing it. Only
-absolute `http`, `https` and `file` URLs are accepted — a relative or misspelled entry is
-rejected here rather than surfacing later as a resolution failure blamed on a dependency.
-
-This is an array of tables rather than a plain `repositories = [...]` array on purpose. A
-bare key-value pair belongs to whatever table header precedes it, so written after
-`[package]` it would quietly become `package.repositories`; a table header can go anywhere
-in the file.
+The URL is absolute and starts with `http`, `https` or `file`. Write one `[[repositories]]` for each.
 
 ### Where libraries are kept
 
-If the recorded classpath cannot be reused, Onion resolves the dependencies with
-Apache Ivy. It searches the declared repositories in order, then Maven Central.
-Downloaded artifacts are cached under `ivy/` in Onion's cache directory
-(set with `-Donion.cache.dir` or `ONION_CACHE_DIR`), separately for each repository
-order. Local file repositories supply jars in place.
+Downloaded libraries are kept in `ivy/` under Onion's cache directory, and every project uses them.
+`ONION_CACHE_DIR` moves that directory. A library from a `file` repository is used where it is.
 
 ### `onion.lock`
 
-A build writes `onion.lock` next to `onion.toml`, and later builds resolve from it.
-**Commit it.**
+A build writes `onion.lock` next to `onion.toml`. **Commit it**, and everyone builds with the same libraries.
 
-`[dependencies]` names direct dependencies at a version each, which is not enough to
-reproduce a build: a transitive dependency's version is chosen at resolution time, so two
-builds of a byte-identical `onion.toml` can compile against different jars the moment a
-transitive publishes a release. That failure appears on one machine, cannot be reproduced on
-another, and nothing in the project changed.
+- **It records** the version and the SHA-256 of every library, including those that your libraries need.
+- **It is rewritten** when you change a version in `[dependencies]` or a repository. Changing the order
+  of the lines does not count.
+- **For a [git dependency](#a-project-from-git)** it holds the commit that the tag stood for.
+- **`onion clean` leaves it alone.**
+- **The network is not needed** once a build has found the libraries, until the lock changes, a library
+  file is missing, or you run `onion clean`.
 
-The lock records the whole transitive coordinate set, and a later build resolves
-`[dependencies]` with every one of *those* versions forced, rather than re-deriving them. They
-are forced onto the manifest's own graph, not resolved as a flat list of roots: flattening
-takes a transitive out from under the POM that manages its version (`<dependencyManagement>`,
-a parent BOM) and can pick a different one. The lock also records a SHA-256 for each
-artifact, compared before anything is compiled. Different bytes for a version that was
-already published stops the build:
+The build stops when a file's content is not what the lock says:
 
 ```text
 error: Resolved dependencies do not match onion.lock:
@@ -833,8 +745,7 @@ A published version's bytes should never change. Check the repository, or delete
 to accept what it is serving now.
 ```
 
-A different *set* of artifacts is a resolution difference rather than changed bytes, and the
-error says so, listing the versions that moved instead of blaming the repository:
+It also stops when the versions differ:
 
 ```text
 error: Resolved dependencies do not match onion.lock:
@@ -846,40 +757,19 @@ The artifacts resolved differently from the ones the lock records; no file's byt
 Delete onion.lock to resolve again and record the new answer.
 ```
 
-Once a build has resolved and verified a lock, it records the resulting classpath in
-`target/.onion/dependency-classpath.json`, keyed by the lock's contents. The next
-`build`/`run`/`test` with the same lock takes that classpath without asking Ivy at all,
-provided every recorded jar still exists and its SHA-256 still matches the lock (a jar is
-re-hashed when its size or modification time has changed). Anything else — a different lock,
-a missing or changed jar, no record — falls back to resolving. The record holds absolute
-paths into this machine's cache, which is why it lives under `target/` and is not committed;
-`onion clean` removes it. The language server reads the same record, read-only.
-
-Change a version in `onion.toml`, or add a repository, and the lock no longer describes what
-you are asking for -- it is discarded and rewritten rather than enforced against a different
-question. Reordering `[dependencies]` is not a change and does not discard it. `onion clean`
-does not remove it: it is an input to the next build, not an output of this one.
-
-For a [git dependency](#a-project-from-git) the lock holds the commit its tag stood for.
-
-The lock pins versions and checks jar contents. Resolution may still access the
-network when the recorded classpath cannot be reused.
-
 ## Source Layout
 
-Production sources are every `.on` file under `src/`, and the database's:
-`db/migrate/`, `db/schema.on` and `db/seeds.on`; tests are every
-`_test.on` file under `tests/`. Both are discovered recursively, sorted by
-their project-relative path, and never follow symbolic links. An empty
-production source set is a build error; a missing or empty `tests/`
-directory is a successful test run with a zero-test summary.
+| Files | Are |
+|---|---|
+| `src/**/*.on` | The program. At least one is needed |
+| `db/migrate/`, `db/schema.on`, `db/seeds.on` | Part of the program too: [the database](../guide/database.md) |
+| `tests/**/*_test.on` | The tests. None is fine |
+
+Symbolic links are not followed.
 
 ## Build Cache
 
-`build` compiles once and caches the result under `target/`. A second `build`
-(or the build that `run` and `test` perform first) reuses that output when a
-SHA-256 fingerprint over the compiler's identity, the Java version, the exact
-manifest bytes, and every source path and its bytes still matches:
+`onion build` compiles the project once and keeps the result in `target/`. `run` and `test` use it too:
 
 ```text
 $ onion build
@@ -888,46 +778,21 @@ $ onion build
 Built hello (cached)
 ```
 
-Any source addition, removal, rename, or content change invalidates the
-cache and triggers a full rebuild.
-
-The compiler's identity is its version plus a digest of the jar (or class
-directory) it was loaded from, so a new compiler rebuilds the project even when
-it reports the same version: an upgraded or locally rebuilt `onion.jar`, or a
-changed compiler resource such as the effect table. New diagnostics and effect
-checks then run on the next `build`, with no `onion clean` needed. Hashing the
-jar is not repeated on every build: its digest is cached under the user cache
-directory (`-Donion.cache.dir`, `$ONION_CACHE_DIR`, or the platform default),
-keyed by the jar's path, size and modification time.
-
-A failed rebuild never destroys the
-previous successful `target/classes` or build-state file — the new output is
-staged and only promoted after every artifact is written successfully.
+- **Everything is compiled again** when a source, `onion.toml`, a library, the Java version or Onion
+  itself changes. You never need `onion clean` for that.
+- **A build that fails** keeps the classes of the last one that worked.
 
 ## Entrypoint Convention
 
-Because the compiler always emits a JVM `main` for every top-level source, a
-class file alone can't tell a real entry point from a helper source. Project
-builds instead look at the parsed source:
+`onion run` starts the one file of `src/` that is a program:
 
-1. `src/main.on` is a candidate whenever it has at least one top-level
-   statement (including a bare expression or variable declaration).
-2. Any production source that declares a top-level function named `main` is
-   a candidate.
-3. Any production source that declares a top-level `tool`, and has neither a
-   `main` nor a top-level statement, is a candidate. That is exactly when the
-   compiler synthesizes the source's tool CLI `main`, the same one a script
-   gets, so `run` dispatches through it: `--help`, `--contract` and `--plan`
-   all work.
-4. Every other compiler-generated `main` is ignored.
+1. `src/main.on`, when it has a statement at the top level, such as `println("hi")` or `val n = 1`.
+2. A file that declares a top-level function `main`.
+3. A file that declares a top-level `tool`, and has neither a `main` nor a statement at the top level.
 
-`run` requires exactly one candidate. Zero candidates fail with a hint to add
-executable code to `src/main.on`, define a top-level `main`, or declare a
-top-level `tool`; more than one candidate fails and lists every candidate's
-source and location so the ambiguity can be resolved.
+With no such file, or with more than one, it stops and says what it found.
 
-Arguments after `--` go to the program, so a tool project is driven like the
-script it would otherwise be:
+Arguments after `--` go to the program. A [tool](../guide/tools.md) then answers as it does in a script:
 
 ```text
 $ onion run -- --help
@@ -940,8 +805,7 @@ plan: `summarize` would
   ...
 ```
 
-The usage line names the project's package (`[package].name`) where a script's
-names its file.
+The usage line shows the project's name.
 
 ## Testing
 
@@ -987,17 +851,7 @@ output capture, shown once on failure or with `--verbose`.
 
 ### File-based tests
 
-`test` builds production sources once, then compiles and runs each discovered
-test file in sorted order, sequentially:
-
-```text
-$ onion test
-test tests/main_test.on / MainSuite / addition ... ok
-
-1 tests, 1 passed, 0 failed
-```
-
-A test calls the project's classes and top-level functions by name:
+A test file does not need a suite. It passes when it runs to its end:
 
 ```onion
 // src/main.on
@@ -1007,6 +861,8 @@ def twice(n: Int): Int = n * 2
 Assert::equals(42, twice(21))
 ```
 
+A test calls the project's classes and top-level functions by name:
+
 - A function the test file declares wins over the project's.
 - When two project files declare a function that fits, the call is E0005.
 - The project's top-level statements do not run in a test. A called function that
@@ -1014,15 +870,8 @@ Assert::equals(42, twice(21))
   `val`, unless its value is a constant such as `val limit = 10`.
 - A test does not see another test file's functions.
 
-A test's own `stdout`/`stderr` are shown only when it fails, unless
-`--verbose` is given. One test's compile failure, assertion failure, runtime
-exception, or nonzero numeric result is reported against that test alone —
-every remaining test still runs, and a project with no tests at all succeeds
-with a `0 tests, 0 passed, 0 failed` summary.
-
-A failed assertion or runtime exception is reported at the line that raised it
-— for an `Assert::` call, the line of that call, in the test or in a project
-source it reached — followed by that line:
+The files run one after another, in the order of their names. One that fails does not stop the others.
+What a test prints is shown when it fails, or with `--verbose`. A failure names the line:
 
 ```text
 $ onion test
@@ -1033,38 +882,31 @@ error: tests/summary_test.on:4: AssertionError: Expected true but was false
   4 | Assert::isTrue(words.size == 4)
 ```
 
-`onion script.on` reports a failed assertion the same way.
-
 ## Clean
 
-`clean` removes exactly the project's canonical `target/` directory:
+`onion clean` deletes the project's `target/` directory and nothing else:
 
 ```text
 $ onion clean
 Cleaned target
 ```
 
-It requires a valid, located project first, succeeds (printing the same
-message) whether `target/` exists or not, and refuses to touch a `target`
-that is itself a symbolic link rather than following it.
+It refuses when `target` is a symbolic link.
 
 ## Script and REPL Compatibility
 
-`new`, `init`, `build`, `run`, `test`, `search`, `add`, `remove`, `outdated`, `update`, `generate`, the `db:` commands, `package`, `publish`, and `clean` are reserved only as the exact
-first argument. Anything else — including a file that happens to be named
-`build.on`, or `--` prefixed options — is passed through unchanged to the
-existing script runner, and `onion repl [options...]` still starts the
-interactive shell.
+A command's name counts only as the first argument, written exactly. `onion build.on` runs the script
+`build.on`, and `onion repl` starts the [REPL](repl.md).
 
 ## Deferred
 
-The following are intentionally out of scope for this first version, to keep
-`onion.toml` from becoming another large build language before real usage
-justifies it: offline resolution, multiple modules
-or workspaces, configurable source/test/output/entrypoint paths, incremental
-(per-file) or parallel compilation, a project watch mode, test annotations or
-a new test framework, linter integration, lifecycle
-hooks or manifest scripts, and terminal color.
+A project cannot do these yet:
+
+- several modules or a workspace in one project; use [a path](#another-project-by-path) instead
+- other directories than `src/` and `tests/`
+- compiling only the files that changed
+- running again whenever a file changes; a script can, with `onion --watch`
+- scripts or hooks in `onion.toml`
 
 ## Next Steps
 

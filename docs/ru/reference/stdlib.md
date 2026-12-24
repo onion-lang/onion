@@ -293,7 +293,7 @@ val pi: Double = Math::PI       // 3.14159...
 val e: Double = Math::E         // 2.71828...
 ```
 
-<!-- en: 4512678e15 -->
+<!-- en: afc061556d -->
 ## Методы чисел {: #number-methods }
 
 У `Int`, `Long` и `Double` обычная арифметика есть и в виде методов, поэтому её можно писать цепочкой.
@@ -303,7 +303,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
+12.gcd(18)              // 6, the greatest common divisor
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -1009,7 +1010,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Предикат, вернувший `null`, в `filter`, `exists` и `forAll` считается `false`.
 - Подходит и завершающая лямбда: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: d2d8b7837e -->
+<!-- en: e0a58e0db6 -->
 ### Группировка, упорядочивание и остальное
 
 Они делают то же, что одноимённый метод `List`. Получатель не меняется.
@@ -1064,6 +1065,13 @@ r.reversed()                                        // the same; works on Java 1
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]; as map, several at a time
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]; a new list starts where it is false
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]; each way to choose 2, 10 in all
+r.permutations()                                    // each order of the elements; n! lists, so for a few elements only
+r.maxOf(x -> x * 2)                                 // 10; the value, where maxBy gives the element
+r.minOf(x -> x * 2)                                 // 2; null when there are no elements, as for maxOf
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1087,7 +1095,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true; false when an element is greater than the next
 r.average()             // 3.0
+```
+
+Элементы, которые могут быть null, и строки таблицы:
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]; rows of different lengths throw
 ```
 
 <!-- en: 649832d2be -->
@@ -1292,7 +1309,7 @@ f.isFailure()    // true if completed with error
 
 Они **не блокируют**: они сообщают *текущее* состояние future, поэтому для ещё выполняющегося future и `isSuccess()`, и `isFailure()` равны `false`. Чтобы дождаться результата, используйте `await()`/`getOrElse()` (или `onSuccess`/`onFailure`/`recover`), а не опрашивайте `isFailure()` в цикле.
 
-<!-- en: 26d48025a3 -->
+<!-- en: 0c0dba28b0 -->
 ### Объединение нескольких Future
 
 ```onion
@@ -1310,7 +1327,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // same, but takes a List[Future[T]] built at runtime
 
 // First to complete
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // or a List[Future[T]]
 ```
 
 <!-- en: 1458b55daf -->
@@ -1408,7 +1425,7 @@ val cards: List[String] = ["A", "B", "C", "D"]
 val shuffled: List[String] = Rand::shuffle(cards)
 ```
 
-<!-- en: f6c4bafab7 -->
+<!-- en: 9f6d727c0c -->
 ### Rand::sample
 
 Выбирает из списка `n` разных случайных элементов без возвращения:
@@ -1416,6 +1433,13 @@ val shuffled: List[String] = Rand::shuffle(cards)
 ```onion
 val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 3 distinct cards
+```
+
+`choice`, `shuffle` и `sample` принимают последним аргументом `java.util.Random`. С одним и тем же начальным значением они выбирают одинаково при каждом запуске:
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
 ```
 
 <!-- en: 125e1f55e5 -->
@@ -1594,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - Перевод строки в сообщении или поле записывается как `\n`, поэтому текст извне не может подделать строку журнала.
 - В JSON собственные ключи строки — `time`, `level`, `message` и `error`. Поле с одним из этих имён записывается как `field.<name>`.
 
-<!-- en: 04d79d2d42 -->
+<!-- en: e74634bc59 -->
 ## Модуль Strings
 
 Функции для строк (`onion.Strings`, импортируется автоматически):
@@ -1648,7 +1672,7 @@ Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the fir
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
-У символов есть собственные проверки: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()` и `c.digit()`, который возвращает значение `'7'` как `Int` (-1, если это не цифра).
+У символов есть собственные проверки: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`, `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()` и `c.digit()`, который возвращает значение `'7'` как `Int` (-1, если это не цифра). `'a'.code()` равно 97.
 
 Оформление и разбиение:
 
@@ -2167,7 +2191,7 @@ val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
 
-<!-- en: 0b59d9f643 -->
+<!-- en: 73c797b55d -->
 ## Модуль Hash
 
 Криптографические хеши и контрольные суммы (`onion.Hash`). Каждая функция хеширует байты строки в UTF-8 и возвращает шестнадцатеричный хеш в нижнем регистре.
@@ -2176,12 +2200,14 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of pars
 Hash::sha256("password")   // 64-char hex
 Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
+Hash::crc32("123456789")   // "cbf43926", the checksum in a ZIP; it finds accidents, not forgeries
 ```
 
 Чтобы хешировать байты как есть, например содержимое файла, используйте варианты `...Bytes`. Их результат совпадает с `sha256sum`, даже если файл — не текст в UTF-8:
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8 hex digits
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -2210,7 +2236,7 @@ def isFromPartner(body: String, signature: String, key: String): Boolean =
 
 `Hash::sha256(text)` и другие функции хеширования считают текст `null` пустым.
 
-<!-- en: 9a4294e10d -->
+<!-- en: f990c6bc26 -->
 ## Модуль Codec
 
 Кодирование и декодирование текста (`onion.Codec`): Base64, шестнадцатеричная форма и форма для URL (с процентами).
@@ -2222,6 +2248,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"; for what a user wrote, shown in a page
 Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
 
@@ -2294,7 +2321,7 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - Текст, который не является ключом, бросает `IllegalArgumentException`.
 - Для пароля, с которым человек входит в систему, используйте `Hash::password`. Его нельзя обратить.
 
-<!-- en: 6dd386f006 -->
+<!-- en: 9c08332662 -->
 ## Модуль Stats
 
 Расчёты по списку чисел (`onion.Stats`). `sum` точна для типа элементов; остальные расчёты принимают `List[Int]`, `List[Long]` или `List[Double]` и ведутся с двойной точностью.
@@ -2305,6 +2332,9 @@ xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5, which 95 % of the numbers do not exceed; 50.0 is the median
+Stats::mode(["a", "b", "b"])         // "b", the most frequent value; null for an empty list
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0; -1.0 when one falls as the other grows
 ```
 
 `sum` работает для списков из `Int`, `Long`, `Double`, `Float`, `BigInteger` и `BigDecimal` (через `onion.typeclass.Numeric`). `Int` и `Long` при переполнении бросают `ArithmeticException`, `BigDecimal` точен, а элемент `null` пропускается. Список с другим типом элементов (`Short`, `Number`) — это E0119; пишите `xs.sumBy { x -> x.doubleValue() }`. Чтобы получить сумму списка `Int` как `Double`, пишите `(xs.sum() as Double)`.
@@ -2317,7 +2347,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 486932eeff -->
+<!-- en: d9c0043c4c -->
 ## Модуль Format
 
 Удобное для чтения форматирование, не зависящее от локали (`onion.Format`): разделение разрядов, десятичные знаки, размеры и длительности. Чтобы разделить разряды целого числа, используйте `Format::integer`; `Format::number` разделяет разряды `Double` и округляет его до заданного числа знаков.
@@ -2326,7 +2356,7 @@ Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 Format::integer(1234567)          // "1,234,567"  (thousands separator / digit grouping)
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"; percent(0.756) is "76%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -3192,7 +3222,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 
 `route` — это шаблон маршрута, например `/todos/:id`, поэтому рядов никогда не больше, чем маршрутов. Файлы — это `(file)`, страницы `spa` — `(app)`, `handleAll` — `(other)`, всё остальное — `(none)`.
 
-<!-- en: 3f8d9e45c5 -->
+<!-- en: f7dd44497a -->
 ### Ограничения
 
 | Ограничение | Что происходит при превышении |
@@ -3213,7 +3243,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 - **На Java 24 и новее тысячи одновременных соединений обходятся дёшево:** они получают виртуальные потоки.
   - Короткие обработчики тоже выполняются на них. Хотя бы один процессор всегда свободен от обработчиков, поэтому долгое вычисление никого не задерживает.
   - Когда вычисления в другом месте, например в `Future::async`, занимают все процессоры, сервер примерно за полсекунды добавляет потоки.
-  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` отключает их. На Java 21–23 `=true` включает их, что помогает при сотнях активных соединений; тогда вычисления в `Future::async` могут задерживать сервер.
+  - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` отключает их. На Java 21–23 `=true` включает их, но тогда вычисления в `Future::async` могут задерживать сервер.
 - Клиент — это адрес IPv4 или сеть IPv6 /64. У офиса или мобильной сети может быть один общий адрес, поэтому оставляйте запас.
 - После `server.behindProxy(true)` соединения не считаются по клиентам, а `limitRequests` ориентируется на `X-Forwarded-For`.
 - Ограничение на соединения не касается самой этой машины, если вы не задали его сами.
@@ -3379,6 +3409,19 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 Потоки и всё, что им нужно, чтобы безопасно делить работу (`onion.Concurrent`).
 
 В пуле фиксированное число обычных потоков: используйте его, чтобы ограничить, сколько работы выполняется одновременно. Для множества задач, которые в основном ждут, используйте [`Future::async`](#future-module).
+
+<!-- en: 711b488ebb -->
+### Несколько элементов одновременно
+
+`parallelMap` — это `map`, который обрабатывает несколько элементов одновременно:
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // one for each processor
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // at most 16; good for work that waits
+```
+
+- Результаты идут в порядке списка.
+- Если функция бросает исключение, новые элементы больше не начинаются, и это исключение доходит до вызывающего кода.
 
 <!-- en: defc5db665 -->
 ### Pool
@@ -3857,7 +3900,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: d8d1db003a -->
+<!-- en: 6792e0f9c3 -->
 ### Построение из списков
 
 ```onion
@@ -3867,6 +3910,7 @@ xs.addFirst(item)                       // these four change xs itself
 xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
+xs.getOrNull(9)                         // null outside the list, where xs[9] throws
 ```
 
 Ключи идут в том порядке, в каком встретились впервые. Оба метода работают и для массива.

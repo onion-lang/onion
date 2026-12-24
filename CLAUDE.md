@@ -230,6 +230,7 @@ Source Files (.on)
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
+- `Xml` - `Xml::parse(text)` gives an `Xml.Element` (`child`, `children`, `all`, `attribute`, `text`, `textOf`); `stringify`, `pretty`; never opens what the text names
 - `Config` - Dot-notation config access over parsed JSON
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time

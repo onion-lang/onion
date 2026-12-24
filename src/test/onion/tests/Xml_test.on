@@ -1,0 +1,101 @@
+import { onion.test.FunSuite }
+
+/** XML read into elements and written back. */
+class XmlSpec extends FunSuite {
+  static val FEED: String = """<?xml version="1.0"?>
+<!DOCTYPE feed>
+<feed xmlns:m="http://example.com/m" lang="en">
+  <!-- newest first -->
+  <item id="1"><title>Tom &amp; <b>Jerry</b><!-- x -->!</title><m:size>3</m:size></item>
+  <group><item id="2"><title><![CDATA[a < b]]></title></item></group>
+</feed>
+"""
+
+  def failure(text: String): Int {
+    try {
+      Xml::parse(text)
+      return 0
+    } catch e: Xml.XmlParseException {
+      Assert::isTrue(("" + e.getMessage()).endsWith(" at line " + e.getLine()))
+      return e.getLine()
+    }
+  }
+
+  def refused(body: () -> Object?): Boolean {
+    try {
+      body()
+      return false
+    } catch e: IllegalArgumentException { return true }
+  }
+
+public:
+  def this {
+    test("elements, attributes and text") {
+      val feed = Xml::parse(FEED)
+      Assert::equals("feed", feed.name())
+      Assert::equals("en", feed.attribute("lang"))
+      Assert::isNull(feed.attribute("id"))
+      Assert::equals(["item", "group"], feed.children().map { e -> e.name() })
+      Assert::equals(["1"], feed.children("item").map { e -> e.attribute("id") })
+      Assert::equals(["1", "2"], feed.all("item").map { e -> e.attribute("id") })
+      Assert::equals(["Tom & Jerry!", "a < b"], feed.all("title").map { e -> e.text() })
+      Assert::equals("3", feed.child("item")?.textOf("m:size"))
+      Assert::isNull(feed.textOf("missing"))
+      Assert::equals(3, feed.all("title")[0].nodes().size)
+    }
+
+    test("what is written reads back the same") {
+      val feed = Xml::parse(FEED)
+      Assert::equals(feed, Xml::parse(Xml::stringify(feed)))
+      val e = new Xml.Element("a", ["q": "\"<\n\t'"], ["x\r\n]]>", new Xml.Element("b"), "é𝄞"])
+      Assert::equals(e, Xml::parse(Xml::stringify(e)))
+      Assert::equals("<a q=\"&quot;&lt;&#10;&#9;'\">x&#13;\n]]&gt;<b/>é𝄞</a>", Xml::stringify(e))
+    }
+
+    test("an element built from any values") {
+      val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast & safe"]), 12])
+      Assert::equals("<order id=\"7\"><note>fast &amp; safe</note>12</order>", order.toString())
+    }
+
+    test("pretty adds lines only where no text changes") {
+      Assert::equals("<a>\n  <b>\n    <c>1</c>\n    <d/>\n  </b>\n  <e>x <f/> y</e>\n</a>\n",
+        Xml::pretty(Xml::parse("<a><b><c>1</c>  <d/></b><e>x <f/> y</e></a>")))
+    }
+
+    test("a mistake names its line") {
+      foreach (text, line) in [["", 1], ["x", 1], ["<a>\n<b></a>", 2], ["<a>\n\n<b x=1/></a>", 3], ["<a/>\n<b/>", 2],
+          ["<a x='1' x='2'/>", 1], ["<a>\u0001</a>", 1]] {
+        Assert::equals(line, failure(text as String))
+      }
+      Assert::isNull(Xml::parseOrNull("<a>"))
+      Assert::equals(1, failure("<a>".repeat(100000)))
+    }
+
+    test("a text cannot name entities or files") {
+      Assert::equals(2, failure("<!DOCTYPE a [<!ENTITY x SYSTEM \"file:///etc/hostname\">]>\n<a>&x;</a>"))
+      Assert::equals(2, failure("<!DOCTYPE a [<!ENTITY x \"yy\">]>\n<a b='&x;'/>"))
+      Assert::equals("a", Xml::parse("<!DOCTYPE a SYSTEM \"http://127.0.0.1:9/none.dtd\"><a/>").name())
+    }
+
+    test("a name or a character that XML cannot hold is refused") {
+      Assert::isTrue(refused { new Xml.Element("a b") })
+      Assert::isTrue(refused { new Xml.Element("a><b") })
+      Assert::isTrue(refused { new Xml.Element("a", ["x y": 1], []) })
+      Assert::isTrue(refused { new Xml.Element("a", [null]) })
+      Assert::isTrue(refused { Xml::stringify(new Xml.Element("a", ["\u0001"])) })
+      Assert::equals("&lt;a href=&quot;x&amp;y&quot;&gt;", Xml::escape("<a href=\"x&y\">"))
+    }
+
+    test("bytes are read in the encoding the document names") {
+      Assert::equals("日本", Xml::parseBytes("<?xml version='1.0' encoding='Shift_JIS'?><a>日本</a>".getBytes("Shift_JIS")).text())
+      Assert::equals("日本", Xml::parseBytes("<a>日本</a>".getBytes("UTF-8")).text())
+      val path = java.io.File::createTempFile("feed", ".xml").getPath()
+      try {
+        Files::writeText(path, FEED)
+        Assert::equals(Xml::parse(FEED), file(path).xml())
+      } finally { Files::delete(path) }
+    }
+  }
+}
+
+new XmlSpec().run()

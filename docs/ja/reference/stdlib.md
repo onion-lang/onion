@@ -14,7 +14,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
-| **データ形式** | `Json`, `Yaml`, `Toml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
+| **データ形式** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
 | **エンコード** | `Codec`（base64/hex/url）, `Hash`（md5/sha256/…） |
 | **関数型** | `Option`, `Result`, `Future`, `Outcome`・`Defect`（外部データの読み取り） |
 | **位置情報** | `Origin`（値がどのテキストのどこから来たか） |
@@ -1567,6 +1567,45 @@ println(Toml::stringify(table))
 
 TOML に null はありません。値が `null` の項目は省かれ、リストの中の `null` は `IllegalArgumentException` になります。
 
+## Xml モジュール
+
+フィード、請求書、`pom.xml` などの XML を読み書きします（`onion.Xml`）。
+
+```onion
+val feed = Xml::parse("<feed><item id=\"1\"><title>First</title></item></feed>")
+foreach item in feed.all("item") {
+  println("" + item.attribute("id") + ": " + item.textOf("title"))     // 1: First
+}
+val pom = file"pom.xml".xml()                   // ファイルを、中で宣言された文字コードで読みます
+```
+
+`Xml::parse` は、根の要素を `Xml.Element` として返します。
+
+| メソッド | 返すもの |
+|---|---|
+| `e.name()` | 名前。`svg:rect` のように接頭辞も含みます |
+| `e.attribute(name)`、`e.attributes()` | 1つの属性（なければ `null`）、またはすべての属性の `Map` |
+| `e.child(name)` | すぐ内側にある、その名前の最初の要素。なければ `null` |
+| `e.children()`、`e.children(name)` | すぐ内側の要素すべて、またはその名前の要素 |
+| `e.all(name)` | どれほど深くても、内側にあるその名前の要素すべて |
+| `e.text()` | 内側のテキストすべて |
+| `e.textOf(name)` | `child(name)` のテキスト。なければ `null` |
+| `e.nodes()` | すぐ内側の要素とテキストを、並び順のまま |
+
+XML を書くには、要素を組み立てます。属性と中身にはどんな値も書けます。`&` と `<` は自動でエスケープされます。
+
+```onion
+val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast & safe"])])
+println(Xml::stringify(order))      // <order id="7"><note>fast &amp; safe</note></order>
+println(Xml::pretty(order))         // 同じ内容を、複数の行に分けて
+```
+
+- 他人から受け取った XML も安全に読めます。`Xml::parse` は、中で指定されたファイルやアドレスを開きません。中で定義されたエンティティも拒否します。
+- XML でないテキストは `Xml.XmlParseException` になります。`getLine()` が行番号です。`Xml::parseOrNull(text)` は代わりに `null` を返します。
+- `Xml::parseBytes(bytes)` は、Shift_JIS など、文書が宣言した文字コードでバイト列を読みます。
+- `Xml::escape(text)` は、プログラムが自分で組み立てる XML のためにテキストをエスケープします。
+- コメントと処理命令は読み飛ばします。
+
 ## Config モジュール
 
 パース済み JSON に対するドット記法アクセスと設定読み込み（`onion.Config`）。内部では `Json::parse` をそのまま使うので、object / array / scalar の形は Json と同じです。YAML や `.env` 形式には対応せず、あくまで JSON とドット区切りパス、環境変数によるオーバーライドを提供します。
@@ -2402,6 +2441,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // 全体を読み込まずに1行ずつ
 f.json()                               // パース済みの JSON 値（Json::parse を参照）
 f.csv()                                // List of List of String（Csv::parse を参照）
+f.xml()                                // ファイルを Xml::parseBytes したもの
 f.toml()                               // テキストを Toml::parse したもの
 f.yaml()                               // テキストを Yaml::parse したもの
 f.csvRows()                            // List of Map、ヘッダー -> 値（Csv::parseWithHeader を参照）

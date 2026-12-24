@@ -79,6 +79,7 @@ onion.FileResource#csvRows=read
 onion.FileResource#json=read
 onion.FileResource#yaml=read
 onion.FileResource#toml=read
+onion.FileResource#xml=read
 onion.FileResource#write=write
 onion.FileResource#append=write
 
@@ -498,6 +499,9 @@ onion.XmapShape#*=pure
 onion.Toml#*=pure
 onion.Toml$TomlParseException#*=pure
 onion.TomlReader#*=pure
+onion.Xml#*=pure
+onion.Xml$Element#*=pure
+onion.Xml$XmlParseException#*=pure
 onion.Yaml#*=pure
 onion.YamlReader#*=pure
 onion.Yaml$YamlParseException#*=pure

@@ -14,7 +14,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
-| **Data formats** | `Json`, `Yaml`, `Toml`, `Csv`, `Config` (dot-notation config access) |
+| **Data formats** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (dot-notation config access) |
 | **Encoding** | `Codec` (base64/hex/url), `Hash` (md5/sha256/…) |
 | **Functional** | `Option`, `Result`, `Future`, `Outcome` + `Defect` (reading external data) |
 | **Positions** | `Origin` (where a value came from, in the text it was read out of) |
@@ -1788,6 +1788,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // each line, without loading the whole file
 f.json()                               // parsed JSON value (see Json::parse)
 f.csv()                                // List of List of String (see Csv::parse)
+f.xml()                                // Xml::parseBytes of the file
 f.toml()                               // Toml::parse of the text
 f.yaml()                               // Yaml::parse of the text
 f.csvRows()                            // List of Map, header -> value (see Csv::parseWithHeader)
@@ -2071,6 +2072,45 @@ println(Toml::stringify(table))
 ```
 
 TOML has no null. An entry whose value is `null` is left out, and a `null` in a list throws `IllegalArgumentException`.
+
+## Xml Module
+
+Reads and writes XML (`onion.Xml`), such as a feed, an invoice or a `pom.xml`.
+
+```onion
+val feed = Xml::parse("<feed><item id=\"1\"><title>First</title></item></feed>")
+foreach item in feed.all("item") {
+  println("" + item.attribute("id") + ": " + item.textOf("title"))     // 1: First
+}
+val pom = file"pom.xml".xml()                   // reads a file, in the encoding it names
+```
+
+`Xml::parse` gives the root, an `Xml.Element`:
+
+| Method | What it gives |
+|---|---|
+| `e.name()` | The name, with its prefix, as in `svg:rect` |
+| `e.attribute(name)`, `e.attributes()` | One attribute (or `null`), or a `Map` of all |
+| `e.child(name)` | The first element directly inside with this name, or `null` |
+| `e.children()`, `e.children(name)` | The elements directly inside, all or with this name |
+| `e.all(name)` | Every element with this name inside, however deep |
+| `e.text()` | All the text inside |
+| `e.textOf(name)` | The text of `child(name)`, or `null` |
+| `e.nodes()` | Elements and texts directly inside, in order |
+
+To write XML, build elements. An attribute or a node may be any value; `&` and `<` are escaped:
+
+```onion
+val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast & safe"])])
+println(Xml::stringify(order))      // <order id="7"><note>fast &amp; safe</note></order>
+println(Xml::pretty(order))         // the same over several lines
+```
+
+- XML from a stranger is safe to read. `Xml::parse` never opens a file or an address that the text names, and refuses entities that the text defines.
+- A text that is not XML throws `Xml.XmlParseException`; `getLine()` is the line. `Xml::parseOrNull(text)` gives `null` instead.
+- `Xml::parseBytes(bytes)` reads bytes in the encoding that the document names, such as Shift_JIS.
+- `Xml::escape(text)` escapes a text for XML that a program puts together itself.
+- Comments and processing instructions are left out.
 
 ## Config Module
 

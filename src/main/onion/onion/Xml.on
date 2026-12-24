@@ -1,0 +1,328 @@
+module onion
+
+import {
+  java.io.ByteArrayInputStream
+  java.io.StringReader
+  java.util.ArrayDeque
+  java.util.ArrayList
+  java.util.Collections
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.regex.Pattern
+  javax.xml.stream.XMLInputFactory
+  javax.xml.stream.XMLStreamConstants
+  javax.xml.stream.XMLStreamException
+  javax.xml.stream.XMLStreamReader
+}
+
+/**
+ * Reads and writes XML.
+ *
+ *   val feed = Xml::parse(text)
+ *   foreach item in feed.all("item") { println(item.textOf("title")) }
+ *
+ *   val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast"])])
+ *   Xml::stringify(order)                       // <order id="7"><note>fast</note></order>
+ *
+ * It never opens a file or an address that the text names, and refuses entities that the text
+ * defines, so XML from a stranger is safe to read. A name keeps its prefix, as in `svg:rect`.
+ * Comments and processing instructions are left out.
+ */
+final class Xml {
+public:
+  /** Thrown when a text is not well-formed XML. */
+  final class XmlParseException extends Exception {
+    val text: String
+    val line: Int
+
+  public:
+    def this(message: String, line: Int) {
+      this.text = message + " at line " + line
+      this.line = line
+    }
+
+    override def getMessage(): String = text
+
+    /** The 1-based line where reading stopped. */
+    def getLine(): Int = line
+  }
+
+  /** One element: a name, attributes, and what stands inside. It cannot be changed. */
+  final class Element {
+    val elementName: String
+    val attributeMap: Map[String, String]
+    val nodeList: List[Object]
+
+  public:
+    def this(name: String) : this(name, new LinkedHashMap[String, String](), new ArrayList[Object]()) { }
+
+    def this(name: String, nodes: List[?]) : this(name, new LinkedHashMap[String, String](), nodes) { }
+
+    /** An attribute may be any value, and a node an Element or any value, which is written as text. */
+    def this(name: String, attributes: Map[String, ?], nodes: List[?]) {
+      this.elementName = Xml::checkedName(name)
+      val copied = new LinkedHashMap[String, String]()
+      foreach entry in attributes.entrySet() {
+        val value: Object? = entry.getValue()
+        if value == null { throw new IllegalArgumentException("Xml: the attribute " + entry.getKey() + " is null") }
+        copied.put(Xml::checkedName(entry.getKey()), value.toString())
+      }
+      this.attributeMap = Collections::unmodifiableMap(copied)
+      val kept = new ArrayList[Object]()
+      foreach node in nodes {
+        val n: Object? = node
+        if n == null { throw new IllegalArgumentException("Xml: null inside <" + name + ">") }
+        kept.add(if n is Element { n } else { n.toString() })
+      }
+      this.nodeList = Collections::unmodifiableList(kept)
+    }
+
+    def name(): String = elementName
+
+    def attributes(): Map[String, String] = attributeMap
+
+    /** The value of an attribute, or null when the element does not have it. */
+    def attribute(name: String): String? = attributeMap.get(name)
+
+    /** What stands directly inside, in order: Elements, and Strings for the text between them. */
+    def nodes(): List[Object] = nodeList
+
+    /** The elements directly inside. */
+    def children(): List[Element] {
+      val found = new ArrayList[Element]()
+      foreach node in nodeList { if node is Element { found.add(node as Element) } }
+      return found
+    }
+
+    /** The elements directly inside that have this name. */
+    def children(name: String): List[Element] {
+      val found = new ArrayList[Element]()
+      foreach node in nodeList {
+        if node is Element && (node as Element).name() == name { found.add(node as Element) }
+      }
+      return found
+    }
+
+    /** The first element directly inside that has this name, or null. */
+    def child(name: String): Element? {
+      foreach node in nodeList {
+        if node is Element && (node as Element).name() == name { return node as Element }
+      }
+      return null
+    }
+
+    /** Every element with this name inside, however deep, in the order of the text. */
+    def all(name: String): List[Element] {
+      val found = new ArrayList[Element]()
+      collect(name, found)
+      return found
+    }
+
+    /** All the text inside, that of inner elements included. */
+    def text(): String {
+      val sb = new StringBuilder()
+      append(sb)
+      return sb.toString()
+    }
+
+    /** The text of the first element directly inside that has this name, or null when there is none. */
+    def textOf(name: String): String? {
+      val found = child(name)
+      return if found == null { null } else { found.text() }
+    }
+
+    override def equals(other: Object?): Boolean {
+      if !(other is Element) { return false }
+      val o = other as Element
+      return elementName == o.name() && attributeMap == o.attributes() && nodeList == o.nodes()
+    }
+
+    override def hashCode(): Int = elementName.hashCode() * 31 + nodeList.hashCode()
+
+    override def toString(): String = Xml::stringify(this)
+
+    internal def collect(name: String, found: ArrayList[Element]): void {
+      foreach node in nodeList {
+        if node is Element {
+          val e = node as Element
+          if e.name() == name { found.add(e) }
+          e.collect(name, found)
+        }
+      }
+    }
+
+    internal def append(sb: StringBuilder): void {
+      foreach node in nodeList { if node is Element { (node as Element).append(sb) } else { sb.append(node) } }
+    }
+  }
+
+  /** Parses an XML document and gives its root element. Throws XmlParseException, with the line. */
+  static def parse(text: String): Element throws XmlParseException =
+    // The declaration names the encoding of a file; this text is decoded already.
+    read((f: XMLInputFactory) -> f.createXMLStreamReader(new StringReader(if text.startsWith("\uFEFF") { text.substring(1) } else { text })))
+
+  /** Parses the bytes of a file, in the encoding that its declaration names, or else UTF-8. */
+  static def parseBytes(bytes: Byte[]): Element throws XmlParseException =
+    read((f: XMLInputFactory) -> f.createXMLStreamReader(new ByteArrayInputStream(bytes)))
+
+  /** Parses an XML document, returning null instead of throwing. */
+  static def parseOrNull(text: String): Element? {
+    try {
+      return parse(text)
+    } catch e: XmlParseException {
+      return null
+    }
+  }
+
+  /** Writes an element with everything in it, adding no space. */
+  static def stringify(element: Element): String {
+    val sb = new StringBuilder()
+    write(element, sb, -1)
+    return sb.toString()
+  }
+
+  /**
+   * Writes an element over several lines, two spaces deeper for each level. An element with text of
+   * its own stays on one line, because space added there would change the text.
+   */
+  static def pretty(element: Element): String {
+    val sb = new StringBuilder()
+    write(element, sb, 0)
+    return sb.append("\n").toString()
+  }
+
+  /** Writes `&`, `<`, `>` and `"` so that a text can stand in XML that a program puts together itself. */
+  static def escape(text: String): String {
+    val sb = new StringBuilder(text.length())
+    escape(text, true, sb)
+    return sb.toString()
+  }
+
+  internal static def checkedName(name: String): String {
+    if !NAME.matcher(name).matches() { throw new IllegalArgumentException("Xml: \"" + name + "\" is not a name") }
+    return name
+  }
+
+private:
+  static val MAX_DEPTH: Int = 512
+  static val NAME: Pattern = Pattern::compile("[\\p{L}_:][\\p{L}\\p{M}\\p{N}_:.\\-\\u00B7]*")
+
+  def this { }
+
+  static def read(open: XMLInputFactory -> XMLStreamReader): Element throws XmlParseException {
+    val factory = XMLInputFactory::newDefaultFactory()
+    factory.setProperty(XMLInputFactory::SUPPORT_DTD, false)
+    factory.setProperty(XMLInputFactory::IS_SUPPORTING_EXTERNAL_ENTITIES, false)
+    factory.setProperty(XMLInputFactory::IS_NAMESPACE_AWARE, false)
+    factory.setProperty(XMLInputFactory::IS_COALESCING, true)
+    try {
+      return tree(open.call(factory))
+    } catch e: XMLStreamException {
+      val at = e.getLocation()
+      throw new XmlParseException(reason(e), if at == null { 1 } else { Math::max(1, at.getLineNumber()) })
+    }
+  }
+
+  // The parser writes "ParseError at [row,col]:[1,5]\nMessage: ..."; the line is told apart.
+  static def reason(e: XMLStreamException): String {
+    val message = e.getMessage() ?: "not XML"
+    val at = message.indexOf("Message: ")
+    val said = (if at < 0 { message } else { message.substring(at + 9) }).trim()
+    return if said.endsWith(".") { said.substring(0, said.length() - 1) } else { said }
+  }
+
+  static def withPrefix(prefix: String?, name: String): String =
+    if prefix == null || prefix.isEmpty() { name } else { prefix + ":" + name }
+
+  static def tree(in: XMLStreamReader): Element throws XmlParseException {
+    val open = new ArrayDeque[Unfinished]()
+    var root: Element? = null
+    while in.hasNext() {
+      val event = in.next()
+      if event == XMLStreamConstants::START_ELEMENT {
+        if open.size() == MAX_DEPTH {
+          throw new XmlParseException("Nesting too deep (limit " + MAX_DEPTH + ")", in.getLocation().getLineNumber())
+        }
+        val started = new Unfinished(withPrefix(in.getPrefix(), in.getLocalName()))
+        for var i = 0; i < in.getAttributeCount(); i++ {
+          started.attributes.put(withPrefix(in.getAttributePrefix(i), in.getAttributeLocalName(i)), in.getAttributeValue(i))
+        }
+        open.push(started)
+      } else if event == XMLStreamConstants::END_ELEMENT {
+        val ended = open.pop()
+        val element = new Element(ended.name, ended.attributes, ended.nodes)
+        if open.isEmpty() { root = element } else { open.peek().nodes.add(element) }
+      } else if event == XMLStreamConstants::ENTITY_REFERENCE {
+        throw new XmlParseException("The entity &" + in.getLocalName() + "; is not one of XML's own", in.getLocation().getLineNumber())
+      } else if !open.isEmpty() && (event == XMLStreamConstants::CHARACTERS || event == XMLStreamConstants::CDATA ||
+          event == XMLStreamConstants::SPACE) {
+        open.peek().add(in.getText())
+      }
+    }
+    return root as Element
+  }
+
+  internal final class Unfinished {
+    internal val name: String
+    internal val attributes: LinkedHashMap[String, String] = new LinkedHashMap[String, String]()
+    internal val nodes: ArrayList[Object] = new ArrayList[Object]()
+  public:
+    def this(name: String) { this.name = name }
+    // A comment splits a text in two; it is one node all the same.
+    internal def add(text: String): void {
+      val last = nodes.size() - 1
+      if last >= 0 && nodes.get(last) is String { nodes.set(last, (nodes.get(last) as String) + text) } else { nodes.add(text) }
+    }
+  }
+
+  /** `depth` is the level of indentation, or -1 to add no space. */
+  static def write(element: Element, sb: StringBuilder, depth: Int): void {
+    sb.append("<").append(element.name())
+    foreach entry in element.attributes().entrySet() {
+      sb.append(" ").append(entry.getKey()).append("=\"")
+      escape(entry.getValue(), true, sb)
+      sb.append("\"")
+    }
+    if element.nodes().isEmpty() {
+      sb.append("/>")
+      return
+    }
+    sb.append(">")
+    if depth >= 0 && hasOnlyElements(element) {
+      foreach child in element.children() {
+        sb.append("\n").append("  ".repeat(depth + 1))
+        write(child, sb, depth + 1)
+      }
+      sb.append("\n").append("  ".repeat(depth))
+    } else {
+      foreach node in element.nodes() {
+        if node is Element { write(node as Element, sb, -1) } else { escape(node as String, false, sb) }
+      }
+    }
+    sb.append("</").append(element.name()).append(">")
+  }
+
+  static def hasOnlyElements(element: Element): Boolean {
+    var any = false
+    foreach node in element.nodes() {
+      if node is Element { any = true } else if !(node as String).isBlank() { return false }
+    }
+    return any
+  }
+
+  static def escape(text: String, quoted: Boolean, sb: StringBuilder): void {
+    for var i = 0; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '&' { sb.append("&amp;") }
+      else if c == '<' { sb.append("&lt;") }
+      else if c == '>' { sb.append("&gt;") }
+      else if c == '"' && quoted { sb.append("&quot;") }
+      // A reader turns these into a space or a line feed, unless they are written as numbers.
+      else if c == '\r' || (quoted && (c == '\n' || c == '\t')) { sb.append("&#").append(c as Int).append(";") }
+      else if (c < ' ' && c != '\n' && c != '\t') || c == '\uFFFE' || c == '\uFFFF' {
+        throw new IllegalArgumentException("Xml: the character U+" + String::format("%04X", c as Int) + " cannot stand in XML")
+      } else { sb.append(c) }
+    }
+  }
+}

@@ -336,8 +336,7 @@ component without a default; a nullable one admits `null`. Integers become
 into a map to embed in a request body.
 
 `hasJsonSchema()` answers whether a shape can do this — only a json shape can, and every
-other shape's `jsonSchema()` throws rather than describe documents it does not read. A
-record that contains itself has no finite inline schema, so its `jsonSchema()` throws too.
+other shape's `jsonSchema()` throws rather than describe documents it does not read.
 
 `describe(component, text)` attaches a `"description"` to one component, for the field
 guidance a hand-written schema carries — structured-output quality depends on it, and this

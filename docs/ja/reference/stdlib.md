@@ -368,12 +368,10 @@ val e: Double = OnionMath::E    // 2.71828...
 
 ## Origin
 
-値がどのテキストのどこから来たかを表します。コンパイラが持つソース位置の、実行時版です。
-12行目で失敗したと分かっているパーサが、`null` を返す代わりにそう言えるようになります。
+テキストの中の位置です（`onion.Origin`）。エラーが、どこで起きたかを示せるようになります。
 
-`source` は自由形式です——ファイルパス、URL、`"<stdin>"`、`"<literal>"` など。行と列は
-1始まりです。列が `0` の場合は「行までしか分からない」ことを意味します。行単位のパーサが
-正直に報告できるのはそこまでだからです。
+- `source` は自由なテキストです。ファイルのパス、URL、`"<stdin>"` などです。
+- 行と列は1から始まります。列が `0` なら、行だけが分かっています。
 
 ```onion
 import { onion.Origin; }
@@ -388,13 +386,13 @@ println(lineOnly.hasColumn())  // false
 
 ### Origin::at / Origin::atLine / Origin::spanning
 
-`at(source, line, column)` は1文字分、`atLine(source, line)` は列なしの行、
-`spanning(source, line, column, span)` は `span` 文字分を表します。
+- `at(source, line, column)`: 1文字
+- `atLine(source, line)`: 列のない行
+- `spanning(source, line, column, span)`: `span` 文字
 
 ### origin.onLine / origin.inSource
 
-文書を行単位でパースすると、各行のパース結果はその行を基準にした位置を報告します。
-`onLine` はそれを文書全体の位置に持ち上げ、`inSource` は別のソースに付け替えます。
+1行ずつ読むと、位置はその行の中のものになります。`onLine` は、それをテキスト全体での行に直します。`inSource` は、別のソースに付け替えます。
 
 ```onion
 Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
@@ -402,8 +400,7 @@ Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 
 ### origin.describe
 
-`file:line:column`、行しか分からない場合は `file:line` を返します。コンパイラもエディタも
-既に解釈できる形式です。`toString` も同じ結果を返します。
+`file:line:column` を返します。行だけが分かっているときは `file:line` です。エディタからその場所へ移動できます。`toString` も同じ結果です。
 
 ## Pair
 
@@ -424,13 +421,13 @@ foreach (name, age) in ["Ann", "Bob"].zip([30, 25]) {
 
 ## Outcome と Defect
 
-外部データを読んだ結果です。値か、あるいは**読めなかった理由すべて**を表します。
-`Defect` は「1つの不具合」、`Outcome[T]` は「値、またはその一覧」です。`isOk()`/`isBad()`
-でどちらのケースかがわかります。
+外部データを読んだ結果です。値か、読めなかった理由の**すべて**です。`Outcome[T]` は値か `Defect`（欠陥）のリストで、`isOk()` と `isBad()` でどちらかが分かります。
 
-`Defect` は呼び出し側が実際に知りたい3点に答えます——テキストのどこか（`origin`、無い場合
-もある）、値のどこか（`path`）、そして何を期待して何があったか。`origin()` を読む前に、
-位置がそもそもわかっているかを `hasOrigin()` で確認できます。
+`Defect` は3つのことを示します。
+
+- テキストのどこか: `origin()`。`hasOrigin()` が true のときに使えます
+- 値のどこか: `path()`
+- 期待したものと、実際にあったもの
 
 ```onion
 import { onion.Outcome; onion.Defect; onion.Origin; }
@@ -446,8 +443,7 @@ println(missing.hasOrigin())    // false -- 欠落したキーには指し示す
 
 ### なぜ Result ではないのか
 
-`zip` のためです。`Result` はモナドで `bind` は短絡するため、最初の不正フィールドが残りを
-隠してしまいます。3つのフィールドが同時に壊れているなら、1回で3件報告すべきです。
+`Result` は最初のエラーで止まります。`Outcome` の `zip` は、レコードの3つのフィールドが間違っていれば、3つとも報告します。
 
 ```
 Ok(f)   zip Ok(x)   = Ok(f(x))
@@ -462,13 +458,11 @@ val b: Outcome[JInteger] = Outcome::bad(Defect::of("y", "Int", "q"))
 println(a.zip(b) { p, q -> p + q }.defects().size)   // 1 ではなく 2
 ```
 
-`bind` は短絡したままです——後続の計算が前の値に依存しうる以上、そうでなければなりません。
-両方使えます。`do[Outcome]` は `bind` を使います。
+`bind` は最初のエラーで止まります。次の処理が前の値を使うことがあるためです。`do[Outcome]` は `bind` を使います。
 
 ### まとめて読む
 
-`all` は全部か無かで、全 defect を集約します。部分的な結果に価値がある場合——良い行が
-意味を持つログファイルなど——は `values` と `defects` で両方を取れます。
+`all` は、すべての値か、すべての欠陥を返します。ログファイルのように、読めた値だけでも役に立つときは、`values` と `defects` を使います。
 
 ```onion
 val os: List[Outcome[JInteger]] =
@@ -481,8 +475,7 @@ println(Outcome::all(os).isOk())     // false
 
 ### ネストや行単位の読み取り
 
-`under` は各 defect の path に接頭辞を付け、`onLine` はある行を基準に報告された位置を
-文書全体の位置に持ち上げます。
+`under` は、すべての欠陥のパスの前に名前を付けます。`onLine` は、1行の中の位置を、テキスト全体での行に直します。
 
 ```onion
 o.under("address")     // "city" が "address.city" になる
@@ -491,8 +484,7 @@ o.onLine(40)           // 断片の1行目の defect が、ファイルの40行�
 
 ## Shape
 
-外部テキストと型付き値の、部分的かつ（可能なら）双方向の対応です。`Shape[T]` はテキストを
-`T` として読み、対応が可逆なら書き戻せます。
+テキストと型の付いた値との対応です（`onion.Shape`）。`Shape[T]` はテキストを `T` として読みます。多くの shape は、書き戻すこともできます。最初から学ぶには[ガイド](../guide/shapes.md)を読んでください。
 
 ```onion
 import { onion.Shape; onion.Shapes; onion.Outcome; }
@@ -509,52 +501,29 @@ L1  往復    parse(print(v)) == Ok(v)     print がある限り保証される
 L2  正規化  print(parse(t)) == t         一般には成り立たない
 ```
 
-L2 が破れるのはごく普通の理由です——`"007"` は正しい `Int` ですが、書き戻すと `"7"` になります。
-L2 も満たす shape を *lossless* と呼び、これは稀で、lens が必要とするものです。多くの shape は
-L1 のみで、どちらなのかを明言することが「可逆な言語」と「可逆だと主張する言語」の差です。
+2つ目の法則は、よく成り立ちません。`"007"` は正しい `Int` ですが、書き戻すと `"7"` になります。両方を満たす shape を *lossless*（情報を失わない）と呼びます。
 
 ### canPrint
 
-すべての shape が書き戻せるわけではありません。`\s+` を区切りに使う正規表現には一意な
-書き戻し方が無いため read-only になり、`canPrint()` が `print` を呼ぶ前にそう伝えます——
-メソッドが黙って存在しない、という形にはしません。
+`print` を使えるかどうかを返します。グループの間に `\s+` がある正規表現は、読むことしかできません。空白の書き方が何通りもあるためです。
 
 ### printable
 
-`printable(v)` は、その値が shape で print して読み戻せる値かどうかを答えます。往復 L1 は
-`T` のすべての値ではなく、この範囲で成り立ちます。固定幅の shape は、桁より長い名前を
-print できません。既定はすべての値を認めます。範囲が狭いときは上書きして述べます。ビルドは
-値を作って、`printable` が認める各値について `parse(print(v)) == Ok(v)` を確かめます。
-戻ってこない値は **E0114** です。
+`printable(v)` は、`v` を書き戻して同じ値として読めるかどうかを返します。既定では、すべての値が書けます。桁より長い名前のように、書けない値があるときは上書きしてください。
+
+ビルドは、`printable` が認める値をいくつか試します。同じ値に戻らないものは **E0114** です。
 
 ### describe
 
-`describe()` は診断用にその shape が何を読むのかを名付けます——正規表現ベースの shape
-なら `re"\d+-\d+"` のように。`print`/`printLossless` が投げる `UnsupportedOperationException`
-はこれを引用して「どの」shape が拒否したのかを伝えます。「この shape は可逆ではありません」
-だけでは、どれのことか分からないからです。
+`describe()` は、その shape が何を読むかを `re"\d+-\d+"` のように返します。エラーメッセージは、この名前で shape を示します。
 
 ### 成分の失敗は蓄積する
 
-`"abc,def"` から `Int` を2つ読むと defect は**2件**報告されます。最初の1件ではありません。
-`Outcome` の蓄積する `zip` はそのためにあります。
+`"abc,def"` から `Int` を2つ読むと、欠陥は最初の1件だけでなく、**2件**報告されます。
 
 ### Lossless shape と lens
 
-L2 も満たす shape を *lossless* と呼びます——`isLossless()` がそれを伝え、
-`parseLossless(text[, origin])` は素の `T` の代わりに `Lossless[T]` を読みます:値と、
-その周辺すべての `Residue`（コメント、空白、キーの順序、元の値の書き方）です。
-`printLossless(value, residue)` はその residue を通して書き戻します——変更していない
-部分はバイト単位で再現され、意図的に変更した値だけが書き直されます。`Residue` は
-不透明な値で、生成した shape にだけ渡し戻してください。
-
-`file(p).readLossless(shape)` は、`read(shape)` と同じく先頭のバイトオーダーマーク（BOM）を
-取り除いたテキストを shape に渡します。`render()` が BOM を書き戻します。そのため、自作の
-shape を含むすべての lossless shape で、往復はバイト単位で一致します。
-
-`Lossless[T]` そのものが lens です:`value()`/`residue()` でペアを読み、
-`withValue(v)` は residue を保ったまま値だけ差し替え、`edit { v -> ... }` は更新を
-値にフォーカスします。`render()` がテキストを再構成します:
+lossless な shape は、ファイルの値を1つ変えても、ほかのバイトをそのまま残します。`isLossless()` で、その shape が lossless かどうかが分かります。
 
 ```onion
 val r   = file"app.conf".readLossless(configShape).get()
@@ -562,10 +531,18 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 // diff app.conf out  ->  1行だけ変わる
 ```
 
-`Shapes::regex` と `Shapes::json` は `shape name = re"..."` / `shape name = json` の
-裏にある shape を、`Shapes::config` と `Shapes::yaml` は `shape name = config` /
-`shape name = yaml` の糖衣構文の裏にある lossless shape を、それぞれ `Shape[T]` の値として
-直接組み立てます。
+| 呼び出し | 結果 |
+|---|---|
+| `shape.parseLossless(text)` | `Lossless[T]`。値と、その周りの `Residue`（コメント、空白、キーの順序） |
+| `r.value()`、`r.residue()` | その2つの部分 |
+| `r.withValue(v)`、`r.edit { v -> ... }` | 値を変えたもの |
+| `r.render()` | 元のテキスト。変えたところだけを書き直します |
+| `shape.printLossless(value, residue)` | この2つから作るテキスト。residue は同じ shape のものに限ります |
+
+ファイルの先頭のバイトオーダーマーク（BOM）も残ります。
+
+`Shapes::config` と `Shapes::yaml` は、`shape name = config` と `shape name = yaml` の裏にある lossless な shape を作ります。
+`Shapes::regex` と `Shapes::json` は、`shape name = re"..."` と `shape name = json` の裏にある shape を作ります。
 
 `config` のテキストは、1 行に 1 つの `key = value` です。
 
@@ -579,60 +556,46 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 
 ### 構造化 JSON と JSON Schema
 
-json shape の成分には、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`、
-json shape を宣言した入れ子のレコード、これらの `List[T]` と `Map[String, T]`、およびこれらすべての `T?`（キーが欠けても `null` でもよい）
-も使えます。構造の内側の欠陥はパスを持ちます（`actions[2].owner`）。その裏にあるのが
-オーバーロード `Shapes::json(names, tags, nested, build, explode)` です。タグは
-`List[K]`・`Map[K]`・`Nested`・末尾の `?`・既定値を持つ成分の末尾の `=`（`Shapes::isMissing(part)` を参照）を受け付け、`nested` は `Nested` の成分ごとに入れ子の
-shape を返す `Function0` を持ちます（それ以外は `null`）。`Shapes::ofClass(type)` は、
-クラスが宣言した shape か、enum や日付などのための組み込みの shape を返します。
+json の shape の成分には、次のものを使えます。
 
-`hasJsonSchema()` は、その shape が読むものを JSON Schema として記述できるかに答えます。
-true になるのは json shape だけです。`jsonSchema()` はそのスキーマを JSON テキストで
-返します。成分ごとに 1 つのプロパティを持つ `object` で、`required` には null 非許容の
-成分をすべて挙げ、`additionalProperties: false` とし、配列と入れ子のオブジェクトにも同じ
-規則で再帰します —— LLM の構造化出力モードが受け取る形式です。
+- スカラー（単独の値）、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`
+- json の shape を宣言したレコード
+- これらの `List[T]` と `Map[String, T]`
+- これらすべての `T?`。キーがなくても、`null` でもかまいません
+
+内側の欠陥には、`actions[2].owner` のようなパスが付きます。
+
+`jsonSchema()` は、json の shape の JSON Schema をテキストで返します。LLM の構造化出力にそのまま使えます。オブジェクトは余分なキーを認めません。`required` には、`T?` でも既定値付きでもない成分が並びます。
 
 ```onion
 val schema = Json::parse(summaryShape.jsonSchema())   // リクエスト本文に埋め込む
 ```
 
-ほかの shape の `jsonSchema()` は `UnsupportedOperationException` を投げます。有限の
-インライン スキーマを持たない再帰的なレコードの場合も同様です。
-
-`describe(component, text)` は、JSON Schema で `component` の `"description"` に `text` を
-持つ shape を返します。読み書きも他の成分も変わらず、呼び出しは連鎖できます
-（`s.describe("owner", "...").describe("task", "...")`）。`hasJsonSchema()` が false のとき
-`jsonSchema()` と同じ `UnsupportedOperationException` を、その shape に無い成分名には
-`IllegalArgumentException` を投げます（RFC #1960 のオプション 3）。
+- `hasJsonSchema()` は、json の shape でだけ true です。ほかの shape の `jsonSchema()` は
+  `UnsupportedOperationException` を投げます。
+- `shape.describe("owner", "Who does it")` は、1つの成分の説明をスキーマに加えます。shape にない名前は
+  `IllegalArgumentException` です。
+- `Shapes::ofClass(type)` は、クラスが宣言した shape か、enum や日付などの組み込みの shape を返します。
+- `Shapes::json(names, tags, nested, build, explode)` は、レコードなしで shape を作ります。コンパイラが使うものです。
 
 ### コンビネータ
 
-- `eachLine(text[, origin])` — 1行ごとに `Outcome[T]` を返し、読めた行と読めなかった
-  行の defect の両方を保持します（`Outcome::values`/`Outcome::defects` で分離できます）。
-  ログファイルのように大半の行が読めるケースなど、部分的な結果に意味がある場合は
-  `lines()` よりこちらを使います。
-- `lines()` — 1行1値、全部読めるか失敗するかの `Shape[List[T]]` です。
-- `sepBy(separator)` — リテラルな区切り文字で分割する、全部読めるか失敗するかの
-  `Shape[List[T]]` です。
-- `list()` — JSON 配列の `Shape[List[T]]` です。JSON の shape だけで使えます。
-- `xmap(forward, backward)` — 同型写像に沿って shape を運びます。`print` が黙って
-  壊れないよう、両方向の関数が必要です。
-- `orElse(other)` — この shape、読めなければ `other`。どちらも読めない場合は両方の
-  defect を報告します。印字はこの shape で行います。
+| 呼び出し | 結果 |
+|---|---|
+| `shape.eachLine(text)` | 読めた行も読めなかった行も、1行ごとに `Outcome[T]`。`Outcome::values` と `Outcome::defects` で分けられます |
+| `shape.lines()` | 1行に1つの値の `Shape[List[T]]`。1行でも読めなければ失敗です |
+| `shape.sepBy(separator)` | 区切り文字で分けた値の `Shape[List[T]]`。1つでも読めなければ失敗です |
+| `shape.list()` | JSON 配列の `Shape[List[T]]`。json の shape だけで使えます |
+| `shape.xmap(forward, backward)` | 両方向の関数で作る、別の型の shape |
+| `shape.orElse(other)` | 読めなければ `other` で読みます。書くときはこの shape を使います |
 
 ## Scalars モジュール
 
-境界（外部データを読み込む場所）向けの、厳格なスカラー変換です。`record ... from
-re"..."` や `shape` が生成するコードから使われるほか、直接呼び出すこともできます。
-JDK 自身のパーサが緩すぎてそのままでは使えない場面のためのものです。
+数値と真偽値を厳密に読みます（`onion.Scalars`）。`from re"..."` と `shape` から Onion が作るパーサーも、これを使います。
 
 ### なぜ `Boolean::parseBoolean` ではないのか
 
-`java.lang.X.parseX` はどれも不正な入力を例外で拒否します -- `Boolean::parseBoolean`
-だけが例外で、`"true"` 以外のすべてを `false` に変換してしまいます。これはパーサが
-絶対にやってはいけない失敗の仕方です。`"maybe"`・`"yes"`・`"1"` がすべて `false` に
-なり、データが不正だったことを示すものが何も残りません。
+`Boolean::parseBoolean` は、`"true"` 以外のすべてを `false` にします。`"yes"` も `"1"` も同じです。`Scalars::toBoolean` は例外を投げます。
 
 ```onion
 Scalars::toBoolean("TRUE")     // true
@@ -641,14 +604,9 @@ Scalars::toBoolean("yes")      // IllegalArgumentException が発生
 Scalars::isBoolean("yes")      // false -- toBoolean を呼ぶ前に確認できる
 ```
 
-`toBoolean` は `IllegalArgumentException` を投げます。これは数値パーサが投げる
-`NumberFormatException` の親クラスなので、派生コードは両方を同じ方法で捕捉できます。
-
 ### Scalars::read
 
-`text` を `tag` で指定したスカラー種別（`String`・`Int`・`Long`・`Double`・`Float`・
-`Boolean`・`Short`・`Byte` のいずれか）として読み取り、例外ではなく位置情報付きの
-`Defect` として報告します。
+タグが示す型としてテキストを読みます。タグは `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte` です。読めないテキストは、例外ではなく `Defect` になります。
 
 ```onion
 import { onion.Scalars; onion.Outcome; }
@@ -660,26 +618,17 @@ val bad: Outcome[Object] = Scalars::read("Int", "http", null, "port")
 println(bad.defects().get(0).describe())                // port: expected Int, found http
 ```
 
-`origin`（`Origin` または `null`）は defect をソーステキスト上の位置に結び付け、
-`path` は構築中の値のどこに該当するフィールドかを示します。
+3つ目の引数はテキストの `Origin` か `null` です。4つ目は、欠陥が示すパスです。
 
 ### Scalars::coerce
 
-`Json`/`Yaml` などで既にパース済みのドキュメント値を、`tag` で指定したスカラー種別に
-変換します。`read` と異なり値は既に型付きで渡ってくるため -- JSON の数値はすでに
-`Number` になっている -- これはパースではなく絞り込みです。形そのものが違う値
-（`Int` が必要な場所に文字列がある等）は、黙って `null` になるのではなく defect に
-なります。
+`Json` や `Yaml` などで既に読んだ値に、同じことをします。種類の違う値は欠陥になります。
 
 ```onion
 Scalars::coerce("Int", 8080, null, "port")        // Outcome::ok(8080)
 Scalars::coerce("Int", "8080", null, "port")      // Outcome::ok(8080) -- 数値文字列も読める
 Scalars::coerce("Int", [1, 2], null, "port")      // defect: expected Int, found an array
 ```
-
-`read` と `coerce` はどちらもコンパイラ自身のスカラー変換テーブルと同じタグの語彙を
-使うため、`shape`/`from re"..."` による導出と `Scalars` を直接使う手書きコードは、
-同じ方法で defect を報告します。
 
 ### Scalars::isStrictDecimal と Scalars::integral
 
@@ -734,7 +683,7 @@ val result: Int = add(3, 7)
 
 ## ラッパークラス
 
-プリミティブ型に対応するJavaのラッパークラス（文脈によっては`J`接頭辞でアクセス）。
+プリミティブ型に対応する Java のクラスです。名前は `J` で始まります。
 
 ### JInteger
 
@@ -961,7 +910,7 @@ val list: ArrayList[String] = new ArrayList[String]()
 list.add("A")
 list.add("B")
 list.add("C")
-Rand::shuffle(list)  // その場でシャッフル
+val shuffled: List[String] = Rand::shuffle(list)  // 元のリストは変わりません
 ```
 
 ### Rand::sample
@@ -1439,33 +1388,21 @@ val same = file"compose.yaml".yaml()     // 同じことを短く書けます
 val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // マップが2つ
 ```
 
-scalar の型推論規則（Json と同一、ただし YAML 独自の2項目を追加）:
-- `""`、`null`、`~` → `null`
-- `true` / `false` → `Boolean`
-- 整数リテラル（`-?\d+` にマッチ）→ `Long`
-- 浮動小数点パターンや `.`/`e`/`E` を含む数値 → `Double`
-- ダブルクォートされた `"..."` → `String`（`\n`、`\xe9`、`\u00e9` など YAML 1.2 のエスケープを読む。それ以上の変換なし）
-- シングルクォートされた `'...'` → `String`（`''` はリテラルの `'` 一文字、バックスラッシュのエスケープはなし、それ以上の変換なし）
-- それ以外 → `String`
+| 値 | 型 |
+|---|---|
+| 空、`null`、`~` | `null` |
+| `true`、`false` | `Boolean` |
+| `42`、`-7` | `Long` |
+| `3.14`、`1e3` | `Double` |
+| `"..."` | `String`。`\n` や `\u00e9` などのエスケープが使えます |
+| `'...'` | `String`。そのまま読みます。`''` は `'` 1つです |
+| それ以外 | `String` |
 
-末尾の ` #...` コメント（値の先頭にある、または空白の後に続く `#`）は、この型推論の前に
-取り除かれます。ただし `"..."` または `'...'` でクォートされた値の内側は対象外です:
-`a: 1 # note` は `a` を `Long` の `1` としてパースし、`b: 'q # no'` は `#` を含む文字列
-`q # no` のまま保持します。
-
-キーも同じ二通りでクォートでき、同じ規則でクォートが外れます。`'k': 1` と
-`"k": 1` はどちらもキー `k` になり、`'a: b': 1` はキー `a: b` になります。
-
-不正な入力に対しては `Yaml.YamlParseException` を投げます。`derive!(Yaml)` の
-`fromYaml` はこれを捕捉して代わりに `null` を返します。
-
-`Yaml::parseOrNull(text)` は `Yaml::parse(text)` と同様に動作しますが、不正な
-入力に対して `Yaml.YamlParseException` を投げる代わりに `null` を返します —
-`Json::parseOrNull` が JSON に対して提供する同じ「absent」用の便宜であり、
-（後述の）`fromYamlList` が内部で使っているものです。
-
-不正入力の失敗をその場で処理したい場合、`Yaml.YamlParseException` は通常の `message()` に加えて
-`getLine()`（パースを諦めた行番号、1始まり）を持っています:
+- 空白の後の `#` からはコメントです。引用符の中は違います。`a: 1 # note` は数値の1、`b: 'q # no'` は
+  テキスト `q # no` です。
+- キーも同じ方法で囲めます。`'a: b': 1` のキーは `a: b` です。
+- YAML でないテキストは `Yaml.YamlParseException` を投げます。`getLine()` は1から始まる行番号です。
+  `Yaml::parseOrNull(text)` は、代わりに `null` を返します。
 
 ```onion
 try {
@@ -1494,18 +1431,11 @@ println(Yaml::stringify(service))
 
 ### round-trip の保証
 
-`Yaml::parse` が返した `Map` や `List` について、`Yaml::parse(Yaml::stringify(m))` は等しい値を返します。同様に、
-`derive!(Yaml)` を付けたレコードでは、scalar 成分のみを持つすべての値について
-`fromYaml(toYaml(v)) == v` が成り立ちます。
+`Yaml::parse` が返したどの `Map` や `List` でも、`Yaml::parse(Yaml::stringify(m))` は `m` と等しくなります。`derive!(Yaml)` を付けたレコードでは、`fromYaml(toYaml(v)) == v` です。
 
 ### `derive!(Yaml)` の利用
 
-`derive!(Yaml)` は scalar 成分のみを持つ任意のレコードに対して `fromYaml` と
-`toYaml` に加えて、`fromYamlList(s: String): List[R]` を合成します。これは
-`derive!(Json)` の `fromJsonList` が JSON 配列を読むのと同じ方法でトップレベルの
-YAML シーケンスを読みます — マッピングでない要素や変換に失敗した要素は読み飛ばし
-（失敗とはしません）、不正な入力やトップレベルがシーケンスでない場合は空の list
-を返します。
+`derive!(Yaml)` は、スカラーの成分だけのレコードに `toYaml` と `fromYaml` を加えます。`fromYaml` は、合わないテキストに `null` を返します。[レコード — derive!](specification.md#derive-record-serde) も参照してください。
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -1517,8 +1447,8 @@ val yaml = cfg.toYaml()
 val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — パース/変換失敗時は null
 ```
 
-`derive!(Json, Yaml)` も有効です。両フォーマットは内部の `toMap` / `fromMap` を
-共有するため、重複はありません:
+- `fromYamlList(text)` はレコードのリストを読みます。合わない要素は飛ばします。
+- `derive!(Json, Yaml)` は両方の形式を加えます。
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)

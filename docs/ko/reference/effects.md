@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 생성자가 자신의 `this`를 채우는 것은 변경이 아닙니다. 아직 아무도 그 객체를 가지고 있지 않기 때문입니다. 그래서 `new Counter(1)`은 `pure`입니다.
 
-<!-- en: 6d6c2c7090 -->
+<!-- en: 4c2e7eabdc -->
 ## 정보의 출처
 
 컴파일러에는 `onion/effect-table.txt`라는 표가 들어 있습니다. 한 줄이 메서드 하나를 분류하며, `*`를 쓰면 클래스 전체를 분류합니다. 메서드 하나에 대한 줄이 클래스에 대한 줄보다 우선합니다.
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 이 표가 다루는 것은 다음과 같습니다.
 
-- **표준 라이브러리 전체.** 효과가 있는 클래스는 `Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log`, `ToolCli`입니다. 내장 확장 메서드 중에서는 `Map`의 `getOrPut`(`onion.prelude.Extension$Map_K_V`)이 `mutate`입니다.
+- **표준 라이브러리 전체.** 효과가 있는 클래스는 `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log`, `ToolCli`입니다. 내장 확장 메서드 중에서는 `Map`의 `getOrPut`(`onion.prelude.Extension$Map_K_V`)이 `mutate`입니다.
 - **자주 쓰는 JDK의 값과 컬렉션**, 그리고 `java.time`. `java.time`의 `now` 메서드는 `clock`입니다.
 - **JDK의 파일 접근**: `java.io`의 파일 스트림과 `File`, 그리고 `java.nio.file.Files`. `BufferedReader` 같은 래퍼는 소켓이나 `System.in`을 감쌀 수 있으므로 `unknown`으로 남습니다.
 - **효과가 있다고 잘 알려진 JDK 호출**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep`, 그리고 `System::out`의 타입인 `PrintStream`.

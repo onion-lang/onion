@@ -299,7 +299,7 @@ Event::doc().parse(text) match {
 - 未知或缺少的 `type` 是位于 `type` 的缺陷，其中会列出各个 case。
 - JSON Schema 是 `anyOf`，TypeScript 类型是联合类型。
 
-<!-- en: 495efd19ac -->
+<!-- en: d62ad7f053 -->
 ### 用于结构化输出的 JSON Schema
 
 json shape 可以把它所读取的文档描述为 JSON Schema，也就是 LLM 的结构化输出模式所接受的形式。这样，记录就是答案的唯一描述，不必再手写一份需要与它保持同步的 schema：
@@ -317,7 +317,7 @@ Summary::doc().jsonSchema()
 
 每个对象都是封闭的（`additionalProperties: false`），并要求每个没有默认值的非空组件；可空组件允许 `null`。整数变成 `integer`，`Double`/`Float` 变成 `number`。schema 是 JSON 文本；`Json::parse` 可以把它变成映射，以便嵌入请求体。
 
-`hasJsonSchema()` 回答 shape 能否做到这一点。只有 json shape 可以；其他 shape 的 `jsonSchema()` 会抛出异常，而不会描述它不读取的文档。包含自己的记录没有有限的内联 schema，所以它的 `jsonSchema()` 也会抛出异常。
+`hasJsonSchema()` 回答 shape 能否做到这一点。只有 json shape 可以；其他 shape 的 `jsonSchema()` 会抛出异常，而不会描述它不读取的文档。
 
 `describe(component, text)` 给一个组件附加 `"description"`，用来提供手写 schema 中的那种字段说明。结构化输出的质量取决于它，而这不需要改动语言：
 

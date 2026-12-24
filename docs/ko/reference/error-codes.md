@@ -2017,7 +2017,7 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: c6325ee41d -->
+<!-- en: 3fbf03f866 -->
 ## 경고
 
 `E` 코드와 달리 `W` 코드는 기본적으로 컴파일을 실패시키지 않습니다(`--warn error`로 오류로 바꿀 수 있습니다). `--Wno`로 하나씩 끌 수 있습니다(각 코드의 `--Wno` 이름은 [컴파일러 도구](../tools/compiler.md#-wno-codes)에 있습니다).
@@ -2058,6 +2058,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0031` | 와일드카드 import(`import { totally.nonexistent.pkg.* }`)가 JDK, 클래스패스, 소스 어디에도 클래스가 없는 패키지를 가리킴. 철자를 확인하거나 jar를 클래스패스에 추가하세요. |
 | `W0032` | 더는 나오지 않음. 이제 최상위 `val`을 읽는 클래스는 프로그램이 어느 파일에서 시작하든 그 값을 봅니다. |
 | `W0033` | 타입 위치에 함수 타입을 `Function1[A, B]`(또는 `Function0[R]`, `Function2[A, B, R]` 등)로 씀. `A -> B`, `() -> R`, `(A, B) -> R`와 같은 타입이므로 화살표 형태로 쓰세요. `onion migrate`가 모두 고쳐 줍니다. 전체 이름 `onion.Function1[...]`이나 `import` 안에서는 알리지 않습니다. |
+| `W0034` | `String`의 `split`은 정규식을 받는데, 특수 문자 하나가 주어졌습니다. `path.split(".")`은 아무 부분도 주지 않고, `split("\|")`은 모든 글자 사이를 자릅니다. 그 문자 자체에서 나누려면 `path.split(re"\.")`이라고 쓰세요. 이것도 `List`를 줍니다. |
 
 <!-- en: 1bb91c02ab -->
 ## 모든 진단 코드

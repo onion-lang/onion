@@ -127,7 +127,7 @@ Règle les avertissements. `error` les traite comme des erreurs de compilation.
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: 03623d7880 -->
+<!-- en: c61d2acb5d -->
 ### `--Wno <codes>`
 
 Désactive certaines catégories d'avertissements, par code ou par nom.
@@ -171,6 +171,7 @@ Chaque code s'écrit sous sa forme `W####` ou avec le nom pour `--Wno` indiqué 
 | `W0031` | `unknown-import-package` | Une importation générique nomme un paquet qui ne contient aucune classe |
 | `W0032` | `top-level-val-other-entry` | N'est plus émis : une classe qui lit un `val` de premier niveau le trouve initialisé |
 | `W0033` | `function-type-spelling` | Un type fonction est écrit `Function1[A, B]` ; écrivez `A -> B` (`onion migrate` le réécrit) |
+| `W0034` | `split-by-pattern` | `split(".")` lit `.` comme une expression régulière ; écrivez `split(re"\.")` |
 | `W0027` | `contract-trusted` | Un contrat est utilisé sans être vérifié (`@Trusted`) |
 
 <!-- en: e6b545160f -->

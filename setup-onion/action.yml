@@ -31,10 +31,6 @@ runs:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
 
-    - name: Desktop trial
-      shell: bash
-      run: bash "$GITHUB_ACTION_PATH/desktop-trial/trial.sh"
-
     # The installers that people run by hand (install.sh, install.ps1) do the work.
     - name: Install Onion
       id: install

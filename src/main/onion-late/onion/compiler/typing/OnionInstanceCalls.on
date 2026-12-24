@@ -43,6 +43,13 @@ public:
     val resolved: ResolvedMethodTarget? = host.normalizeTarget(node, target as TypedAST.Term)
     if resolved == null { return Absent::noTerm() }
     val r = resolved as ResolvedMethodTarget
+    val held = host.heldFunction(node, r.term(), r.targetType())
+    if held != null && OnionSyntaxTyping::hiddenFrom(host.definition(), r.targetType()) == null {
+      val call = new AST.MethodCall(node.location(), node.target(), "call", args, node.typeArgsList())
+      val function = held.`type`() as TypedAST.ObjectType
+      if branching != null { return host.bidirectional(call, held, function, context, expected, branching as Object) }
+      return typeMethodCallOnObject(call, held, function, params as TypedAST.Term[], context, expected)
+    }
     if branching != null { return host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object) }
     return typeMethodCallOnObject(node, r.term(), r.targetType(), params as TypedAST.Term[], context, expected)
   }

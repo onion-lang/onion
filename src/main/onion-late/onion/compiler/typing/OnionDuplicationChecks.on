@@ -242,6 +242,11 @@ final class OnionDuplicationChecks {
     return false
   }
 
+  /** Whether a method returning `implType` may override `contract`, which returns `contractType`: a Java method never says that it may return null, but `toString()` never does. */
+  static def returnFits(contract: TypedAST.Method, contractType: TypedAST.Type, implType: TypedAST.Type, host: DuplicationHost): Boolean =
+    assignableAcrossBoxing(contractType, implType, host) ||
+      (contract.isJavaOrigin() && nameOf(contract.affiliation()) != "java.lang.Object" && isNullable(implType) && assignableAcrossBoxing(contractType, innerOf(implType), host))
+
   /** The views of a class's supertypes: all its views but its own. */
   static def supertypeViews(host: DuplicationHost, clazz: TypedAST.ClassDefinition): ArrayList[TypedAST.AppliedClassType] {
     val all = host.supertypeViews(clazz)
@@ -352,7 +357,7 @@ public:
             val location = host.locationOf(impl, fallback)
             if impl.returnType().isBasicType() || contract.returnType().isBasicType() {
               host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), contract.returnType()))
-            } else if !assignableAcrossBoxing(contract.returnType(), impl.returnType(), host) {
+            } else if !returnFits(contract, contract.returnType(), impl.returnType(), host) {
               host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(contract.returnType(), impl.returnType()))
             }
           }
@@ -433,8 +438,8 @@ public:
               (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
             if descriptorClash {
               host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), specializedRet))
-            } else if !boxedByBridge && !assignableAcrossBoxing(specializedRet, impl.returnType(), host) &&
-                !assignableAcrossBoxing(specializeGeneric(contract.returnType(), contract, subst), impl.returnType(), host) {
+            } else if !boxedByBridge && !returnFits(contract, specializedRet, impl.returnType(), host) &&
+                !returnFits(contract, specializeGeneric(contract.returnType(), contract, subst), impl.returnType(), host) {
               host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(specializedRet, impl.returnType()))
             }
           }

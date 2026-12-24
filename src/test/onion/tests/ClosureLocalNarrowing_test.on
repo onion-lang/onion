@@ -1,0 +1,41 @@
+import { regression.ShellSuite }
+
+/** `while m != null { m = m.next }` over a lambda's own `var`, and over one that a lambda shares. */
+class ClosureLocalNarrowing extends ShellSuite {
+  val node: String = """
+class N(val v: Int) { public: var next: N? = null }
+def g(n: N): Int = n.v
+val start: N? = new N(1)
+interface Go { def go(): Int }
+"""
+  def out(program: String): String = captureScript(node + program, "None", []).output()
+  def codes(program: String): List[String] = errorCodes(node + program, "Test.on", 10)
+
+public:
+  def this {
+    test("a null check holds for a lambda's own var") {
+      assertEquals(out("""
+val f: () -> Int = () -> { var m = start; var t = 0; while m != null { t += g(m); m = m.next }; return t }
+val h: () -> Int = () -> { var m = start; if m != null { g(m) } else { 0 } }
+println(f() + h())
+"""), "2\n")
+    }
+
+    test("and in a method of `new T { }`") {
+      assertEquals(out("""
+val a = new Go { def go(): Int { var m = start; var t = 0; while m != null { t += g(m); m = m.next }; return t } }
+println(a.go())
+"""), "1\n")
+    }
+
+    test("a var that a lambda changes is not trusted after a call") {
+      foreach change in ["m = null", "m = null; if true { var m: N? = start; m = null }", "if true { var m: N? = start; m = null }; m = null",
+          "foreach m in [start] { println(m) }; m = null"] {
+        assertEquals(codes("def f(): Int { var m = start; val c = () -> { " + change + " }; if m != null { c(); return g(m) }; return 0 }\n"), ["E0005"])
+        assertEquals(codes("val k: () -> Int = () -> { var m = start; val c = () -> { " + change + " }; if m != null { c(); return g(m) }; return 0 }\n"), ["E0005"])
+      }
+    }
+  }
+}
+
+new ClosureLocalNarrowing().run()

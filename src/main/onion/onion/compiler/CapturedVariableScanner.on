@@ -50,10 +50,85 @@ public:
       val assigned = if lookup == null { AssignedVariableScanner::scan(closure.body()) } else { lookup.names(closure.body()) }
       val parameters = new HashSet[String]()
       foreach arg in closure.argsList() { parameters.add(arg.name()) }
+      val search = new FreeAssignmentSearch(scans)
+      if !assigned.isEmpty() { search.visit(closure.body()) }
       foreach name in assigned {
-        if !parameters.contains(name) { result.add(name) }
+        if !parameters.contains(name) && !search.assignsOnlyItsOwn(name) { result.add(name) }
       }
     }
     return result
+  }
+}
+
+/**
+ * Tells the assignments of a closure's own locals from those of the variables around it. In
+ * `() -> { var n = first; while n != null { n = n.next } }` nobody else can change `n`.
+ */
+final class FreeAssignmentSearch(val scans: OnionAstScans) conforms NodeVisitor {
+  var scope: HashSet[String] = new HashSet[String]()
+  val own: HashSet[String] = new HashSet[String]()
+  val free: HashSet[String] = new HashSet[String]()
+
+  def note(target: AST.Expression): void {
+    if target is AST.Id {
+      val name = (target as AST.Id).name()
+      if scope.contains(name) { own.add(name) } else { free.add(name) }
+    }
+  }
+
+  /** `node` in a scope of its own, which starts with the names in sight or with none. */
+  def inScope(start: HashSet[String], names: List[String], node: AST.Node, itself: Boolean): void {
+    val outer = scope
+    scope = new HashSet[String](start)
+    scope.addAll(names)
+    if itself { scans.visitChildren(node, this) } else { visit(node) }
+    scope = outer
+  }
+
+  static def names(args: List[AST.Argument]): List[String] {
+    val out = new java.util.ArrayList[String]()
+    foreach arg in args { out.add(arg.name()) }
+    return out
+  }
+
+public:
+  /** Whether each assignment of `name` was one of a local declared before it. */
+  def assignsOnlyItsOwn(name: String): Boolean = own.contains(name) && !free.contains(name)
+
+  def visit(node: AST.Node): void {
+    val nothing = Collections::emptyList[String]()
+    if node is AST.ClosureExpression {
+      // A closure inside may run at any time, so what it changes counts, whoever declared it.
+      val closure = node as AST.ClosureExpression
+      inScope(new HashSet[String](), names(closure.argsList()), closure.body(), false)
+      return
+    }
+    if node is AST.AnonymousObject {
+      inScope(new HashSet[String](), nothing, node, true)
+      return
+    }
+    if node is AST.LocalVariableDeclaration {
+      scans.visitChildren(node, this)
+      scope.add((node as AST.LocalVariableDeclaration).name())
+      return
+    }
+    if node is AST.DestructuringDeclaration {
+      scans.visitChildren(node, this)
+      scope.addAll((node as AST.DestructuringDeclaration).namesList())
+      return
+    }
+    if node is AST.BinaryExpression && AssignedVariableScanner::assigns((node as AST.BinaryExpression).symbol()) {
+      note((node as AST.BinaryExpression).lhs())
+    } else if node is AST.UnaryExpression {
+      val symbol = (node as AST.UnaryExpression).symbol()
+      if symbol == "++" || symbol == "--" { note((node as AST.UnaryExpression).term()) }
+    }
+    if node is AST.BlockExpression || node is AST.ForExpression || node is AST.TryExpression {
+      inScope(scope, nothing, node, true)
+    } else if node is AST.ForeachExpression {
+      inScope(scope, Collections::singletonList((node as AST.ForeachExpression).arg().name()), node, true)
+    } else {
+      scans.visitChildren(node, this)
+    }
   }
 }

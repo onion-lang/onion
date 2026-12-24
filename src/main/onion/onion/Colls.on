@@ -550,6 +550,12 @@ public:
    * position outside the list throws; an empty range gives an empty List.
    */
   static def slice[T](list: List[T], range: Range): List[T] {
+    if range.isOpen() {
+      val from = range.start()
+      // `subList` reports a start past the end as an IllegalArgumentException.
+      if from > list.size() { throw new IndexOutOfBoundsException("Index " + from + " out of bounds for length " + list.size()) }
+      return new ArrayList[T](list.subList(from, list.size()))
+    }
     if range.isEmpty() { return new ArrayList[T]() }
     return new ArrayList[T](list.subList(range.start(), range.endExclusive()))
   }

@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** A Java method never says that it may return null, so an override may say it. */
+class JavaNullableOverride extends ShellSuite {
+public:
+  def this {
+    test("an override of a Java method returns `T?`") {
+      assertEquals(captureScript("""
+class Quiet conforms java.util.concurrent.Callable[String], java.util.function.Supplier[JInteger] {
+public:
+  override def call(): String? = null
+  override def get(): Int? = null
+}
+class Env extends java.util.AbstractMap[String, String] {
+public:
+  override def get(key: Object?): String? = if key == "home" { "/root" } else { null }
+  override def entrySet(): java.util.Set[java.util.Map.Entry[String, String]] =
+    new java.util.HashSet[java.util.Map.Entry[String, String]]()
+}
+val unnamed = new java.util.concurrent.Callable[String] { def call(): String? = null }
+println(new Quiet().call())
+println(new Quiet().get())
+println(new Env().get("home"))
+println(new Env().get("shell"))
+println(unnamed.call())
+""", "None", []).output(), "null\nnull\n/root\nnull\nnull\n")
+    }
+
+    test("an Onion method's own type still holds, and another type is no match") {
+      assertEquals(errorCodes("""
+interface Named { def name(): String }
+class A conforms Named { public: def name(): String? = null }
+class B conforms onion.Function1[String, String] { public: def call(s: String): String? = null }
+class C conforms java.util.concurrent.Callable[String] { public: def call(): Int? = null }
+""", "Test.on", 10), ["E0000", "E0000", "E0000"])
+    }
+  }
+}
+
+new JavaNullableOverride().run()

@@ -136,6 +136,8 @@ A range as an index takes a part of a `String` or a `List`:
 val s = "hello"
 s[1..3]              // "ell"
 s[0..<2]             // "he"
+s[2..]               // "llo": to the end
+s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
 ```
 

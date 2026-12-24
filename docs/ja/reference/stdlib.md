@@ -1692,6 +1692,7 @@ Strings::equalsIgnoreCase(a, b)
 Strings::count("banana", "a")            // 3
 Strings::count("a1b2", (c) -> c.isDigit()) // 2。`"a1b2".count { c -> c.isDigit() }` とも書ける
 Strings::filter("a1b2", (c) -> c.isDigit()) // "12"
+Strings::map("ab", (c) -> c.toUpperCase()) // [A, B]。List です
 Strings::all("42", (c) -> c.isDigit())    // true: すべての文字が条件を満たすか。`any` もあります
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
@@ -1726,6 +1727,15 @@ Strings::toIntOrNull("42")
 Strings::toLongOrNull("100")
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
+```
+
+正規表現リテラルを受け取るメソッドもあります。
+
+```onion
+Strings::matches("a1", re"\w+")                       // true。全体が一致するか。"a1".matches(re"\w+") とも書ける
+Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
+Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"。`$1` は最初のグループ
+Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 ```
 
 文字にも判定用のメソッドがあります。`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、

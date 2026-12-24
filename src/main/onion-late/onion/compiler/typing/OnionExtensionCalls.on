@@ -87,7 +87,7 @@ final class OnionExtensionCalls {
     return target
   }
 
-  def collect(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
+  internal def collect(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
     host.collect(targetType, name, candidates.isBoxedPrimitive(termSlot(target)))
 
   /** One element: selected; two: ambiguous; none: no match. */

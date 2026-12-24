@@ -120,7 +120,8 @@ final class OnionNames {
       return
     }
     if host.namesResolvableClass(name) {
-      host.report(SemanticError::CLASS_USED_AS_VALUE, node, Items::of(name))
+      val items = if host.namesEmptyRecord(name) { Items::of(name, JBoolean::TRUE) } else { Items::of(name) }
+      host.report(SemanticError::CLASS_USED_AS_VALUE, node, items)
       return
     }
     if host.namesFunction(node, context) {

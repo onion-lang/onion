@@ -38,6 +38,26 @@ try { [1, 2][-1..1] } catch e: IndexOutOfBoundsException { n++ }
 return "" + n"""))
     }
 
+    test("an end may be left out") {
+      assertSuccess("llo|hel|he|lo||o", eval("""val s = "hello"
+val n = 2
+return s[2..] + "|" + s[..2] + "|" + s[..<n] + "|" + s[n + 1..] + "|" + s[5..] + "|" + s[s.length - 1..]"""))
+      assertSuccess("[2, 3][1, 2][3]", eval("""val xs = [1, 2, 3]
+return "" + xs[1..] + xs[
+  ..1
+] + xs[xs[1]..]"""))
+      assertSuccess("2", eval("""var n = 0
+try { "abc"[4..] } catch e: IndexOutOfBoundsException { n++ }
+try { [1, 2][3..] } catch e: IndexOutOfBoundsException { n++ }
+return "" + n"""))
+    }
+
+    test("an end is left out only in an index") {
+      foreach source in ["val r = 1..\n", "val r = [1..]\n", "val r = ..2\n", "val r = [1][0..<]\n", "val r = [1][[0..][0]]\n"] {
+        assertFailure(-1, runScript(source, "None"))
+      }
+    }
+
     test("the target is evaluated before the range") {
       assertSuccess("tr", eval("""val log = new StringBuilder()
 def t(): String { log.append("t"); return "abc" }

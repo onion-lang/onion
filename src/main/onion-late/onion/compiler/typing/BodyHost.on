@@ -282,6 +282,13 @@ public:
     val mapped: Object = bodyContext.mapper().map(new AST.ReferenceType(name, false))
     return !(mapped is TypedAST.TypeVariableType) && mapped is TypedAST.ClassType
   }
+  /** A record without components, such as an enum's `case Closed`. */
+  def namesEmptyRecord(name: String): Boolean {
+    val mapped: Object = bodyContext.mapper().map(new AST.ReferenceType(name, false))
+    if !(mapped is TypedAST.ClassType) { return false }
+    val components: String[]? = CallParts::componentNames(mapped as TypedAST.ClassType)
+    return components != null && components.length == 0
+  }
   def reportRetiredSelf(node: AST.Node): void =
     bodyContext.reportRetiredSelf(node)
   def outerThis(): TypedAST.Term =

@@ -169,6 +169,17 @@ recent["c"] = 3
 println(recent)   // {b=2, c=3}
 ```
 
+### null を返し得る結果
+
+Java のメソッドは、null を返し得るかどうかを型に書いていません。実装する側で書けます。
+
+```onion
+class Lookup conforms java.util.concurrent.Callable[String] {
+public:
+  override def call(): String? = System::getenv("EDITOR")
+}
+```
+
 ## Javaクラスの拡張
 
 `extends` でJavaクラスを継承できます：

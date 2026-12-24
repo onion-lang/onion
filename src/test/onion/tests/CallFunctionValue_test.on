@@ -34,6 +34,41 @@ println(new C().get()(3))
 """), "0\n1\n2\n")
     }
 
+    test("a field that holds a function is called like a method") {
+      assertEquals(out("""
+class P[T](val run: String -> T, val zero: () -> Int, var two: (Int, Int) -> Int, val each: (Int -> void) -> void) {
+public:
+  def viaThis(s: String): T = this.run(s)
+}
+class Sub(f: String -> Int) extends P[Int](f, () -> 1, (a, b) -> a, g -> g(1)) { }
+val p = new P[Int]((s: String) -> s.length, () -> 7, (a, b) -> a * b, f -> { f(1); f(2) })
+val n: Int = p.run("abc")
+println(n + p.zero() + p.two(3, 4))
+p.each { i -> println(i) }
+p.two = (a, b) -> a + b
+println(p.two(3, 4))
+println(p.viaThis("abcd"))
+println(new Sub((s: String) -> 9).run("x") + 1)
+def made(): P[Int] = { println("once"); p }
+println(made().run("zz"))
+"""), "22\n1\n2\n7\n4\n10\nonce\n2\n")
+    }
+
+    test("a method or an extension comes before the field, and a private field stays private") {
+      assertEquals(out("""
+class A(val run: Int -> Int) {
+public:
+  def run(n: Int): Int = n + 100
+}
+class B(val run: Int -> Int) { }
+extension B { def run(n: Int): Int = n + 200 }
+println(new A(x -> x).run(1))
+println(new B(x -> x).run(1))
+"""), "101\n201\n")
+      assertEquals(errorCodes("class C { val f: Int -> Int = x -> x }\nprintln(new C().f(1))\n", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes("class D(val f: Int -> Int) { }\nprintln(new D(x -> x).f())\n", "Test.on", 10), ["E0005"])
+    }
+
     test("a parenthesis on the next line starts a new statement") {
       assertEquals(out("def one(): Int = 1\nval x = one()\n(println(x))\n"), "1\n")
     }
@@ -50,6 +85,15 @@ println(new C().get()(3))
       assertEquals(["x4", "x", ""].map { s -> s.any { c -> c.isDigit() } }, [true, false, false])
       assertEquals("a, b;c".split(re"[,;]\s*"), ["a", "b", "c"])
       assertEquals("banana".count("a"), 3)
+      assertEquals("ab".map { c -> c.toUpperCase() }.join("-"), "A-B")
+    }
+
+    test("a text takes a regex literal") {
+      assertEquals("a1b22".findAll(re"\d+"), ["1", "22"])
+      assertEquals("a1b22".replaceAll(re"(\d)+", "#$1"), "a#1b#2")
+      assertEquals("a1b22".replaceAll(re"\d+") { m -> "<" + m[0] + ">" }, "a<1>b<22>")
+      assertEquals(["a1", "a-"].map { s -> s.matches(re"\w+") }, [true, false])
+      assertEquals("aXa".replaceAll("X", "y"), "aya")
     }
   }
 }

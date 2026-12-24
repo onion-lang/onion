@@ -24,7 +24,7 @@ final class AssignedVariableScanner {
     value is String || value is java.lang.Number || value is JBoolean || value is Location
 
   /** Whether `symbol` assigns: `=`, `+=`, ... but not a comparison that ends in `=`. */
-  static def assigns(symbol: String): Boolean {
+  internal static def assigns(symbol: String): Boolean {
     if !symbol.endsWith("=") { return false }
     symbol match {
       case "==" | "!=" | "<=" | ">=" | "===" | "!==" => return false

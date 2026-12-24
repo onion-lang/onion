@@ -504,7 +504,8 @@ public:
 `case` 形式の enum は、case ごとに `record` を持つ `sealed interface` に desugar され
 （enum 本体のメソッドは interface のデフォルトメソッドになります）、網羅性（`E0042`）と
 `match` パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
-singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド record です。この形式の
+singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド record です。`Shape.Circle` は
+`Circle` と同じ record を指します。この形式の
 enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`/`valueOf()`/`ordinal()`
 はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです（E0098）。
 本体にフィールドや `def this` を書いた場合もエラーです（E0121）。

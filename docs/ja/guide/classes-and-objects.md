@@ -528,6 +528,9 @@ product case（`case Circle(radius: Double)`）はアクセサ付きの型付き
 enum は case ごとに `record` を持つ `sealed interface` に desugar されるので、
 網羅性チェック（`E0042`）と `match` パターンマッチが自動で効きます。
 
+case は enum の名前を付けて書くこともできます。`new Shape.Circle(2.0)` や
+`case Shape.Circle(r) =>` です。どちらの名前も同じクラスを指します。
+
 `case` 形式の enum は `java.lang.Enum` ではなく sealed 階層なので、
 `values()`/`valueOf()`/`ordinal()` は付きません。それらが必要なときは上の定数形式を
 使ってください。

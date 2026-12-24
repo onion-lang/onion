@@ -132,6 +132,15 @@ println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
 ```
 
+関数を持つフィールドも同じです。同じ名前のメソッドや拡張メソッドがあれば、そちらが先です。
+
+```onion
+class Rule(val check: Int -> Boolean) { }
+
+val even = new Rule(n -> n % 2 == 0)
+println(even.check(4))           // true
+```
+
 ## 関数型
 
 矢印型構文 `(A, B) -> R` でラムダの型を書きます。引数が1つの場合は括弧を省略できます（`A -> R`）：

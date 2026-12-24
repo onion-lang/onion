@@ -1821,6 +1821,10 @@ public:
         return format1(message("error.semantic.doBindValue"), typeName(items[0]))
       case "FIELD_NOT_FOUND" =>
         return fieldNotFound(items)
+      case "CLASS_USED_AS_VALUE" =>
+        val text = format1(message("error.semantic.classUsedAsValue"), str(items[0]))
+        // `val e: Event = Closed`: a case without fields is still made with `new`.
+        return if items.length > 1 { appendSuggestion(text, format1(message("suggestion.newCase"), str(items[0]))) } else { text }
       case "LABEL_NOT_FOUND" =>
         return withCandidates("error.semantic.labelNotFound", items)
       case "CLASS_NOT_FOUND" =>

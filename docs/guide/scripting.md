@@ -144,13 +144,13 @@ Every format shares one `toMap` / `fromMap` core, so adding a format is just an
 stdlib type with `parse` / `stringify` over the shared `Map` — the macro is
 unchanged. `derive!(...)` and a `from re"..."` clause can coexist on one record.
 Supported component types are the scalars String / Int / Long / Double / Float /
-Boolean / Short / Byte; anything else is a compile error (E0062). An unknown marker
-is E0063.
+Boolean / Short / Byte, and `T?` of one; anything else is a compile error (E0062). An
+unknown marker is E0063.
 
-## Compile-Time Laws and Examples
+## Checks the Build Runs
 
-A record can carry `law` and `example` clauses that the **compiler runs at build
-time** — the specification lives in the language, not a separate test suite:
+The compiler runs a `static def` that returns `Boolean` and states `ensures result`, each time
+it builds the script. The specification lives next to the code, not in a separate test suite:
 
 ```onion
 record Pt(x: Int, y: Int) from re"(-?\d+),(-?\d+)" {
@@ -164,12 +164,11 @@ public:
 }
 ```
 
-`example { e }` must evaluate to `true`. `law name(p: T) { e }` is property-checked:
-the compiler generates sample values for `p` and requires `e` to hold for all of
-them. A false example fails compilation (E0065); a falsified law fails with a printed
-counterexample (E0064). This turns `parse ∘ format == id` into a machine-checked
-guarantee rather than a hope. Laws whose parameter types aren't generatable are
-skipped; the check is on by default.
+- **No parameters:** the method must return `true`.
+- **With parameters:** the compiler generates sample values, and the method must return `true`
+  for all of them. `roundtrip` checks that `parse` reads back what `format` wrote.
+- **A failed check** is a compile error (E0113). The message shows the values that failed.
+- **A parameter type that cannot be sampled** is also E0113, not a silent skip.
 
 ## Pipeline Operator
 
@@ -205,10 +204,10 @@ HELLO WORLD X5
 $ onion greet.on world --count=5 --loud     # --name=value form works too
 HELLO WORLD X5
 $ onion greet.on --help                      # prints usage and exits 0
-usage: <script> <name> [--count VALUE] [--loud] [--help]
+usage: greet.on <name> [--count VALUE] [--loud] [--help]
 $ onion greet.on
 error: missing argument: name
-usage: <script> <name> [--count VALUE] [--loud] [--help]
+usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 Flags accept both `--name value` and `--name=value`; `--help` (or `-h`) prints

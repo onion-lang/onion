@@ -365,7 +365,7 @@ public:
 
 Um predicado com um parâmetro de tipo que não pode ser amostrado é um erro (E0113), não uma omissão silenciosa: uma verificação que não roda não pode parecer uma que passou.
 
-<!-- en: 49a9341125 -->
+<!-- en: 0dfe11497e -->
 ## Escrevendo seu próprio shape
 
 As derivações incluídas (`re""`, `json`, `yaml`, `config`) são de propósito um conjunto fechado, e suas leis vêm junto. Para um formato que o compilador não conhece (registros de largura fixa, quadros binários, um protocolo próprio), implemente `onion.Shape[T]` diretamente:
@@ -391,7 +391,14 @@ def fixedWidthL1(): Boolean
 
 Os combinadores `eachLine`, `sepBy`, `xmap` e `orElse` vêm de graça, e as falhas usam o mesmo vocabulário `Outcome`/`Defect` de todos os shapes incluídos.
 
-O predicado não é opcional. As leis de um shape derivado são garantidas por construção; um escrito por você as *afirma*, então uma classe concreta que implementa `onion.Shape` só compila quando seu arquivo declara ao menos um predicado verificado automaticamente (`ensures result`) que a use (caso contrário, **E0080**). A ida e volta `s.parse(s.print(v)).get() == v` é a afirmação habitual. Ela é expressa por um `def name(): Boolean ensures result` no nível superior, que roda na compilação; se for falsa, é E0113. Um shape que só analisa diz isso com `canPrint(): false` e afirma as leis que sua direção de leitura tiver.
+A compilação verifica a ida e volta de um shape escrito por você sem que você peça. Ela gera valores de amostra e exige que `parse(print(v))` devolva `v`:
+
+- Um valor que não volta igual é um erro de compilação (**E0114**), e a mensagem o mostra.
+- Sobrescreva `printable(v)` quando o shape só puder imprimir alguns valores.
+- Um tipo de valor do qual não se podem gerar amostras dá o aviso W0022, e um shape que faz E/S, o W0023.
+- Um shape que só analisa indica isso com `canPrint(): false`, e não é verificado.
+
+Um predicado como `fixedWidthL1` acrescenta um valor escolhido por você. Se for falso, é E0113.
 
 <!-- en: 0b6a089b10 -->
 ## Quando usar `Shapes` diretamente

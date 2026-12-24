@@ -365,7 +365,7 @@ public:
 
 如果谓词的参数类型无法抽样，就是错误（E0113），而不是悄悄跳过：没有运行的检查不能看起来像通过了一样。
 
-<!-- en: 49a9341125 -->
+<!-- en: 0dfe11497e -->
 ## 编写自己的 shape
 
 自带的派生方式（`re""`、`json`、`yaml`、`config`）有意设计为封闭的集合，它们的定律随之提供。对编译器从未见过的格式，例如定宽记录、二进制帧或专用的通信协议，请直接实现 `onion.Shape[T]`：
@@ -391,7 +391,14 @@ def fixedWidthL1(): Boolean
 
 组合子 `eachLine`、`sepBy`、`xmap` 和 `orElse` 都直接可用，失败也与所有自带的 shape 一样用 `Outcome`/`Defect` 表达。
 
-谓词不是可选的。派生的 shape 由其构造方式保证定律；自己编写的 shape 则要*断言*它们，所以实现 `onion.Shape` 的具体类，只有当它的文件中至少有一个使用它并由机器检查的谓词（`ensures result`）时才能编译（否则是 **E0080**）。往返性质 `s.parse(s.print(v)).get() == v` 是标准的断言；用顶层的 `def name(): Boolean ensures result` 来表达，它在构建时运行，断言不成立是 E0113。只能解析的 shape 用 `canPrint(): false` 说明这一点，并断言其读取方向所具有的定律。
+你编写的 shape，无需任何声明，构建时就会检查它的往返。构建会抽样生成值，并要求 `parse(print(v))` 得回 `v`：
+
+- 得不回来的值是编译错误（**E0114**），消息中会显示这个值。
+- 如果 shape 只能输出一部分值，请重写 `printable(v)`。
+- 无法抽样的值类型会得到警告 W0022，进行 I/O 的 shape 会得到警告 W0023。
+- 只用于解析的 shape 用 `canPrint(): false` 说明这一点，不会被检查。
+
+像 `fixedWidthL1` 这样的谓词，可以再加上一个你自己选定的值。结果为假时是 E0113。
 
 <!-- en: 0b6a089b10 -->
 ## 何时直接使用 `Shapes`

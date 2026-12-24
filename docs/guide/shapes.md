@@ -440,14 +440,15 @@ def fixedWidthL1(): Boolean
 The combinators — `eachLine`, `sepBy`, `xmap`, `orElse` — come for free, and failures
 speak the same `Outcome`/`Defect` vocabulary as every shipped shape.
 
-The predicate is not optional. A derived shape's laws are guaranteed by construction;
-a user-written one *asserts* them instead, so a concrete class implementing
-`onion.Shape` compiles only when its file states at least one machine-checked predicate
-(`ensures result`) that uses it (**E0080** otherwise). The round-trip
-`s.parse(s.print(v)).get() == v` is the canonical claim; a top-level
-`def name(): Boolean ensures result` is the vehicle, and it runs at build time — a false claim
-is E0113. A parse-only shape says
-so through `canPrint(): false` and asserts whatever laws its reading direction has.
+The build checks the round trip of a shape you write, without being asked. It samples values and
+requires `parse(print(v))` to give `v` back:
+
+- A value that does not come back is a compile error (**E0114**), and the message shows it.
+- Override `printable(v)` when the shape can print only some values.
+- A value type that cannot be sampled is the warning W0022, and a shape that does I/O is W0023.
+- A parse-only shape says so with `canPrint(): false`, and is not checked.
+
+A predicate like `fixedWidthL1` adds a value you chose yourself. A false one is E0113.
 
 ## When to reach for `Shapes` directly
 

@@ -365,7 +365,7 @@ public:
 
 Ein Prädikat, für dessen Parametertyp sich keine Stichproben erzeugen lassen, ist ein Fehler (E0113) und wird nicht stillschweigend übersprungen: Eine Prüfung, die nicht läuft, darf nicht wie eine bestandene aussehen.
 
-<!-- en: 49a9341125 -->
+<!-- en: 0dfe11497e -->
 ## Einen eigenen Shape schreiben
 
 Die mitgelieferten Ableitungen (`re""`, `json`, `yaml`, `config`) sind absichtlich eine geschlossene Menge, und ihre Gesetze gehören dazu. Für ein Format, das der Compiler nicht kennt (Datensätze fester Breite, binäre Frames, ein eigenes Übertragungsprotokoll), implementieren Sie `onion.Shape[T]` direkt:
@@ -391,7 +391,14 @@ def fixedWidthL1(): Boolean
 
 Die Kombinatoren `eachLine`, `sepBy`, `xmap` und `orElse` gibt es gratis dazu, und Fehlschläge verwenden dasselbe Vokabular `Outcome`/`Defect` wie alle mitgelieferten Shapes.
 
-Das Prädikat ist nicht optional. Die Gesetze eines abgeleiteten Shapes sind durch seine Konstruktion garantiert; ein selbst geschriebener *behauptet* sie. Eine konkrete Klasse, die `onion.Shape` implementiert, lässt sich daher nur kompilieren, wenn ihre Datei mindestens ein maschinell geprüftes Prädikat (`ensures result`) enthält, das sie verwendet (sonst **E0080**). Der Hin- und Rückweg `s.parse(s.print(v)).get() == v` ist die übliche Behauptung. Ausgedrückt wird sie durch ein `def name(): Boolean ensures result` auf oberster Ebene, das beim Bauen läuft; eine falsche Behauptung ist E0113. Ein Shape, der nur parst, sagt das mit `canPrint(): false` und behauptet die Gesetze, die seine Leserichtung hat.
+Den Hin- und Rückweg eines selbst geschriebenen Shapes prüft der Build von sich aus. Er erzeugt Stichproben und verlangt, dass `parse(print(v))` wieder `v` ergibt:
+
+- Ein Wert, der nicht unverändert zurückkommt, ist ein Kompilierfehler (**E0114**), und die Meldung zeigt ihn.
+- Überschreiben Sie `printable(v)`, wenn der Shape nur manche Werte ausgeben kann.
+- Ein Werttyp ohne mögliche Stichproben ergibt die Warnung W0022, ein Shape mit Ein- oder Ausgabe die Warnung W0023.
+- Ein Shape, der nur parst, sagt das mit `canPrint(): false` und wird nicht geprüft.
+
+Ein Prädikat wie `fixedWidthL1` ergänzt einen Wert, den Sie selbst gewählt haben. Ist es falsch, ist das E0113.
 
 <!-- en: 0b6a089b10 -->
 ## Wann Sie `Shapes` direkt verwenden

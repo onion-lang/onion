@@ -1,33 +1,35 @@
 import { regression.ShellSuite }
 
+/** Nested data, which Yaml refused before it read YAML 1.2, and what it still refuses. */
 class YamlNestedUnsupportedSpec extends ShellSuite {
+  def read(yaml: String): String {
+    val source = "println(Yaml::parse(\"$yaml\"))\n".replace("$yaml", yaml)
+    return captureScript(source, "None", []).output().trim()
+  }
+
+  def written(value: String): String = captureScript("print(Yaml::stringify(" + value + "))\n", "None", []).output()
+
 public:
   def this {
-    test("stringify rejects a nested Map value instead of emitting Java toString") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::stringify([\"c\": [\"d\": 1L]])\n     return -1\n   } catch e: IllegalArgumentException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("stringify writes a nested Map as a block") {
+      assertEquals(written("[\"c\": [\"d\": 1L]]"), "c:\n  d: 1\n")
     }
-    test("stringify rejects a nested List value instead of emitting Java toString") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::stringify([\"l\": [1L, 2L]])\n     return -1\n   } catch e: IllegalArgumentException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("stringify writes a nested List as a block") {
+      assertEquals(written("[\"l\": [1L, 2L]]"), "l:\n  - 1\n  - 2\n")
     }
-    test("parse rejects an indented child mapping instead of hoisting its keys to the top") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"c:\\n  d: 1\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("parse reads an indented child mapping") {
+      assertEquals(read("c:\\n  d: 1\\n"), "{c={d=1}}")
     }
-    test("parse rejects a flow sequence value instead of returning it as a literal String") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"b: [1, 2]\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("parse reads a flow sequence value") {
+      assertEquals(read("b: [1, 2]\\n"), "{b=[1, 2]}")
     }
-    test("parse rejects a flow mapping value instead of returning it as a literal String") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"b: {x: 1}\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("parse reads a flow mapping value") {
+      assertEquals(read("b: {x: 1}\\n"), "{b={x=1}}")
     }
-    test("parse rejects an anchor value instead of keeping it as literal text") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"a: &x 1\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return 1\n   }\n }\n      ", "None")
-      assertSuccess(1, result)
+    test("parse reads an anchor and its alias") {
+      assertEquals(read("a: &x 1\\nb: *x\\n"), "{a=1, b=1}")
     }
-    test("parse rejects an alias value instead of keeping it as literal text") {
+    test("parse rejects an alias of no anchor") {
       val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"b: *x\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return 1\n   }\n }\n      ", "None")
       assertSuccess(1, result)
     }
@@ -47,9 +49,8 @@ public:
       val result = runScript("\n static def main(args: String[]): String {\n   val m = [\"a\": \"[x]\", \"b\": \"{y}\", \"c\": \"&z\", \"d\": \"*w\", \"e\": \"|\", \"f\": \">-\", \"g\": \"!tag\", \"h\": \"%p\", \"i\": \"@q\", \"j\": \"`r\", \"k\": \"[ok\"]\n   return \"\" + (Yaml::parse(Yaml::stringify(m)) == m)\n }\n      ", "None")
       assertSuccess("true", result)
     }
-    test("parse rejects a nested mapping inside a sequence element") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"- name: a\\n  meta:\\n    k: v\\n- name: b\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return e.getLine()\n   }\n }\n      ", "None")
-      assertSuccess(3, result)
+    test("parse reads a nested mapping inside a sequence element") {
+      assertEquals(read("- name: a\\n  meta:\\n    k: v\\n- name: b\\n"), "[{name=a, meta={k=v}}, {name=b}]")
     }
     test("still parses a sequence whose items are uniformly indented") {
       val result = runScript("\n static def main(args: String[]): String {\n   return Yaml::parse(\"  - name: a\\n    age: 1\\n  - name: b\\n\").toString()\n }\n      ", "None")
@@ -59,25 +60,21 @@ public:
       val result = runScript("\n static def main(args: String[]): String {\n   return Yaml::parse(\"  a: 1\\n  b: 2\\n\").toString()\n }\n      ", "None")
       assertSuccess("{a=1, b=2}", result)
     }
-    test("parse rejects a nested mapping after a dedent in an indented document") {
+    test("parse rejects a key left of the first one") {
       val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"  a: 1\\nb:\\n  c: 1\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return e.getLine()\n   }\n }\n      ", "None")
-      assertSuccess(3, result)
-    }
-    test("parse names a block scalar instead of calling it a nested mapping") {
-      val result = runScript("\n static def main(args: String[]): String {\n   try {\n     Yaml::parse(\"a: |\\n  text\\n\")\n     return \"parsed\"\n   } catch e: Yaml.YamlParseException {\n     return e.getMessage()\n   }\n }\n      ", "None")
-      assert(successText(result).contains("Block scalar") && successText(result).contains("line 1"))
-    }
-    test("parse rejects a compact sequence under a key instead of reading `- k` as a key") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"items:\\n- k: v\\n- k: w\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return e.getLine()\n   }\n }\n      ", "None")
       assertSuccess(2, result)
     }
-    test("parse rejects a sequence nested deeper inside a sequence element") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"- name: a\\n  tags:\\n    - k: v\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return e.getLine()\n   }\n }\n      ", "None")
-      assertSuccess(3, result)
+    test("parse reads a block scalar") {
+      assertEquals(read("a: |\\n  text\\nb: 1\\n"), "{a=text\n, b=1}")
     }
-    test("parse rejects a sequence nested at the element's key column") {
-      val result = runScript("\n static def main(args: String[]): Int {\n   try {\n     Yaml::parse(\"- name: a\\n  tags:\\n  - k: v\\n\")\n     return -1\n   } catch e: Yaml.YamlParseException {\n     return e.getLine()\n   }\n }\n      ", "None")
-      assertSuccess(3, result)
+    test("parse reads a compact sequence under a key") {
+      assertEquals(read("items:\\n- k: v\\n- k: w\\n"), "{items=[{k=v}, {k=w}]}")
+    }
+    test("parse reads a sequence nested deeper inside a sequence element") {
+      assertEquals(read("- name: a\\n  tags:\\n    - k: v\\n"), "[{name=a, tags=[{k=v}]}]")
+    }
+    test("parse reads a sequence nested at the element's key column") {
+      assertEquals(read("- name: a\\n  tags:\\n  - k: v\\n"), "[{name=a, tags=[{k=v}]}]")
     }
     test("still reads a quoted key that starts with a dash as a key") {
       val result = runScript("\n static def main(args: String[]): String {\n   return Yaml::parse(\"\\\"- x\\\": 1\\n\").toString()\n }\n      ", "None")

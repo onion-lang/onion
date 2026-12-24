@@ -1397,45 +1397,35 @@ val tags = Json::asArray(Json::get(obj, "tags"))   // List。"tags" が配列で
 
 ## Yaml モジュール
 
-flat block mapping ドキュメント、およびそれらのトップレベル block シーケンスに
-対応した YAML パースとシリアライズ（`onion.Yaml`）。Json と同じ中間表現を
-共有しており（scalar は同じ Java 型にマップされる）、`derive!(Yaml)` は
-`derive!(Json)` とまったく同じ `toMap` / `fromMap` の土台の上に構築されています。
+設定ファイルで使われる YAML 1.2 を読み書きします（`onion.Yaml`）。値は `Json` と同じです。
+マッピングは `LinkedHashMap`、シーケンスは `ArrayList` になり、スカラー（単独の値）は同じ Java の型になります。
 
-対象範囲: flat block mapping、またはそれらのトップレベル block シーケンス
-（要素内のネストした map/シーケンス、アンカー、タグ、flow collection は非対応）。
-この範囲外の構文は、データを静かに失う代わりにエラーを発生させます:
-`Yaml::stringify` は、ネストした Map/List 値、Map でないリスト要素、空の Map 要素、
-NaN と無限大に対して `IllegalArgumentException` を投げます。`Yaml::parse` は次の場合に `Yaml.YamlParseException` を投げます:
+| 読めるもの | 例 |
+|---|---|
+| 入れ子のマッピングとシーケンス | `services:` の下の `web:`、`- name: a` |
+| かっこで書くコレクション（複数行も可） | `[a, b]`、`{x: 1}`。そのため JSON も読めます |
+| ブロックテキスト | `run: \|` は改行を残し、`>` は行をつなげます。後ろの `-` と `+` も使えます |
+| アンカー、エイリアス、マージ | `&base`、`*base`、`<<: *base` |
+| 1つのストリームに並んだ複数の文書 | `Yaml::parseAll` |
 
-- ネストした mapping: 兄弟の行より深くインデントされた行（トップレベルでも、
-  シーケンス要素の中でも）
-- ネストしたシーケンス: キーの下の `- ` 項目、または最初の項目と違う列にある項目
-- flow collection（`[...]`/`{...}`）。値としても、行全体としても
-- アンカー/エイリアス（`&name`/`*name`）の値
-- タグ（`!!str 5`、`!name 5`）の値
-- ブロックスカラー（`|`/`>`。複数行テキストの書き方）
-
-全体が同じ幅でインデントされた文書は問題ありません。`Yaml::stringify` は
-これらの記号、または `- `・`? ` で始まる文字列を引用符で囲みます。そのため、
-フラットな Map と、空でないフラットな Map の List は必ず読み戻せます。
+読めないものは、データを失う代わりに、行番号付きのエラーになります。タグ（`!!str 5`、`!Ref x`）、キーに付けたアンカー、
+マッピングやシーケンスのキー、2回書いたキー、スカラー1つだけの文書です。
 
 ### Yaml::parse
 
-YAML の flat block-mapping 文字列を `LinkedHashMap` にパースします:
-
 ```onion
-val data = Yaml::parse("name: Alice\nage: 30\n")
-// data は LinkedHashMap；scalar の型推論は Json::parse と同じ
+val data = Yaml::parse("name: Alice\nage: 30\ntags: [admin, dev]\n") as Map[String, Object]
+println(data["age"])                     // 30（Long）
+println(data["tags"])                    // [admin, dev]（ArrayList）
+val text = Yaml::parse(Files::readText("compose.yaml"))
+val same = file"compose.yaml".yaml()     // 同じことを短く書けます
 ```
 
-トップレベルの block シーケンス（`- key: value` 要素）は代わりに `LinkedHashMap`
-の `ArrayList` にパースされます — どちらの形式かはテキストの最初の空白以外の行
-（`-` の要素マーカーか `key:` のペアか）で判定されます:
+`Yaml::parse` は1つの文書を読みます。2つ目の文書があるとエラーです。空のテキストは空のマップになります。
+`Yaml::parseAll(text)` はすべての文書を `List` に読み、中身のない文書は省きます。
 
 ```onion
-val rows = Yaml::parse("- name: Alice\n  age: 30\n- name: Bob\n  age: 25\n")
-// rows は 2 つの LinkedHashMap を持つ ArrayList
+val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // マップが2つ
 ```
 
 scalar の型推論規則（Json と同一、ただし YAML 独自の2項目を追加）:
@@ -1476,33 +1466,24 @@ try {
 
 ### Yaml::stringify
 
-`Map`（または scalar）を YAML の flat block-mapping 文字列にシリアライズします:
+`Map` か `List` を書き出します。入れ子のものは2桁深くなり、空のものは `{}` か `[]` になります。
 
 ```onion
-val m = ["name": "Alice", "age": 30L]
-val yaml = Yaml::stringify(m)
-// "name: Alice\nage: 30\n"
+val service: Map[String, Object] = ["image": "nginx", "ports": ["80:80"], "env": ["DEBUG": true]]
+println(Yaml::stringify(service))
+// image: nginx
+// ports:
+//   - "80:80"
+// env:
+//   DEBUG: true
 ```
 
-トップレベルが `Map` の `List` の場合は、`Yaml::parse` と同じ形式判定に対応する
-block シーケンスとしてシリアライズされます:
-
-```onion
-val rows: List[Object] = Json::array()
-rows.add(m)
-Yaml::stringify(rows)
-// "- name: Alice\n  age: 30\n"
-```
-
-パースし直したときに誤読される可能性のある文字列値（`:`、`#`、改行を含む、または
-数値・真偽値に見えるもの）は自動的にダブルクォートされます。数値と真偽値はそのまま
-出力されます。Map の**キー**も同じ規則でクォートされます — `:` や前後の空白を含む
-キーは `key: value` の区切りと衝突しないようダブルクォートされます。
+そのままでは別の値として読み戻されるキーや文字列は、引用符で囲みます。`:` や `#` を含むもの、数値や真偽値に見えるもの、
+`[` や `*` などの記号で始まるものです。トップレベルのスカラー、`null`、NaN、無限大は `IllegalArgumentException` になります。
 
 ### round-trip の保証
 
-`Yaml::parse` が生成した任意の `Map` について、`Yaml::parse(Yaml::stringify(m))` は
-等しい map を返します（トップレベルのシーケンス `List` でも同様）。同様に、
+`Yaml::parse` が返した `Map` や `List` について、`Yaml::parse(Yaml::stringify(m))` は等しい値を返します。同様に、
 `derive!(Yaml)` を付けたレコードでは、scalar 成分のみを持つすべての値について
 `fromYaml(toYaml(v)) == v` が成り立ちます。
 
@@ -2335,6 +2316,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // 全体を読み込まずに1行ずつ
 f.json()                               // パース済みの JSON 値（Json::parse を参照）
 f.csv()                                // List of List of String（Csv::parse を参照）
+f.yaml()                               // テキストを Yaml::parse したもの
 f.csvRows()                            // List of Map、ヘッダー -> 値（Csv::parseWithHeader を参照）
 
 f.write("new content")                 // ファイルの内容を置き換える

@@ -227,7 +227,7 @@ Source Files (.on)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, stddev)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations)
-- `Yaml`, `Csv` - YAML and RFC 4180 CSV parsing/serialization
+- `Yaml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`) and RFC 4180 CSV parsing/serialization
 - `Config` - Dot-notation config access over parsed JSON
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...)

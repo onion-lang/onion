@@ -7,7 +7,7 @@ import {
  * #2327: two inputs outside `Yaml`'s flat scope still came back as wrong data,
  * with no error: a whole-line flow mapping (`{a: 1, b: 2}` became the one-key
  * map `{{a=1, b: 2}}`) and a tag (`a: !!str 5` became the String `!!str 5`).
- * Both are now a `YamlParseException` naming the construct and its line.
+ * Yaml reads a flow collection now; a tag is a `YamlParseException` naming it and its line.
  */
 class YamlFlowLineAndTagSpec extends ShellSuite {
   def messageOf(yaml: String): ShellOutcome = runScript("""
@@ -27,20 +27,20 @@ class YamlFlowLineAndTagSpec extends ShellSuite {
 
 public:
   def this {
-    test("rejects a whole-line flow mapping instead of reading it as a one-key map") {
-      assert(rejects("""{a: 1, b: 2}\n""", "Flow collections", 1))
+    test("reads a whole-line flow mapping") {
+      assertSuccess("parsed: {a=1, b=2}", messageOf("""{a: 1, b: 2}\n"""))
     }
 
-    test("rejects a whole-line flow sequence") {
-      assert(rejects("""[1, 2]\n""", "Flow collections", 1))
+    test("reads a whole-line flow sequence") {
+      assertSuccess("parsed: [1, 2]", messageOf("""[1, 2]\n"""))
     }
 
     test("rejects a flow mapping after the first line of a mapping") {
-      assert(rejects("""a: 1\n{b: 2}\n""", "Flow collections", 2))
+      assert(rejects("""a: 1\n{b: 2}\n""", "a collection in brackets", 2))
     }
 
-    test("rejects a flow mapping as a sequence item") {
-      assert(rejects("""- {a: 1}\n""", "Flow collections", 1))
+    test("reads a flow mapping as a sequence item") {
+      assertSuccess("parsed: [{a=1}]", messageOf("""- {a: 1}\n"""))
     }
 
     test("rejects a tagged value instead of keeping the tag as text") {
@@ -51,8 +51,8 @@ public:
       assert(rejects("""a: 1\nb: !point 5\n""", "Tags", 2))
     }
 
-    test("calls a sequence under a key a nested sequence, not a nested mapping") {
-      assert(rejects("""items:\n  - a\n""", "Nested sequence", 2))
+    test("reads a sequence under a key") {
+      assertSuccess("parsed: {items=[a]}", messageOf("""items:\n  - a\n"""))
     }
 
     test("still reads a quoted value that starts with `!` or `{` as text") {

@@ -3,6 +3,7 @@ module onion.compiler
 import {
   java.util.ArrayList
   java.util.HashSet
+  java.util.Set
   java.util.Collections
 }
 
@@ -24,6 +25,19 @@ public:
   def open[A](body: java.util.function.Supplier[A]): A {
     val saved = current
     current = new LocalScope(saved)
+    try { return body.get() }
+    finally { current = saved }
+  }
+
+  /** Runs `body` with these names of the method not visible; every other local still is. */
+  def withoutNames[A](hidden: Set[String], body: java.util.function.Supplier[A]): A {
+    val saved = current
+    val rest = new LocalScope(null)
+    foreach name in saved.allNames() {
+      val binding = saved.lookup(name)
+      if binding != null && !hidden.contains(name) { rest.put(name, binding) }
+    }
+    current = new LocalScope(rest)
     try { return body.get() }
     finally { current = saved }
   }

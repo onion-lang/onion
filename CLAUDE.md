@@ -617,7 +617,7 @@ These are frequently confused with other languages. **Always check these:**
 | Wrong (Java/Scala style) | Correct (Onion) |
 |--------------------------|-----------------|
 | `public ClassName() { }` | `def this { }` - constructor uses `def this` |
-| `class Point(val x: Int, val y: Int)` | ✓ correct - primary constructor; val/var params become public fields, plain params feed `extends Super(args)` and field initializers (`var n: Int = start`), but a method cannot read them (E0002) |
+| `class Point(val x: Int, val y: Int)` | ✓ correct - primary constructor; val/var params become public fields, plain params feed `extends Super(args)` and field initializers (`var n: Int = start`), but a method cannot read them (E0002). `private val key: String` keeps the field private; `def this { ... }` beside it runs after the fields are set |
 | `ClassName(x: Int) throws IOException { }` | `def this(x: Int) throws IOException { }` - `throws` before the body, as on a method |
 | `public ClassName(x: Int) { }` | `def this(x: Int) { }` - with params |
 | `catch (e: Exception) { }` | `catch e: Exception { }` - no parentheses |

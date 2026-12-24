@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  java.util.HashSet
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.NodeVisitor
@@ -211,15 +212,31 @@ public:
   }
 
   def finishConstructorBody(constructor: TypedAST.ConstructorDefinition, initializer: TypedAST.Super, block: AST.BlockExpression,
-                            context: LocalContext, primary: Boolean): void {
+                            context: LocalContext, stored: Int): void {
+    val primary = stored >= 0
     host.setSuperInitializer(constructor, initializer)
-    val body = host.translate(block, context)
+    val elements = block.elementsList()
+    val hasInit = primary && elements.size() > stored
+    val own = if hasInit { new AST.BlockExpression(block.location(), elements.subList(0, stored), null) } else { block }
+    val body = host.translate(own, context)
     // The class's `invariant` must hold once the object is built (RFC #2557, design 7.4). A body
     // with a `return` of its own is not guarded, since that path would skip the check: W0026.
     val statements = new ArrayList[TypedAST.ActionStatement](context.parameterPrologue())
     statements.add(body)
     // The field initializers go after a primary constructor's own `this.x = x`, and before the guards.
     val leading = if primary { statements.size() } else { 0 }
+    if hasInit {
+      // `def this { ... }` beside a primary constructor runs after the initializers. A `val`/`var`
+      // parameter is the field there, so assigning to it changes the object.
+      val fields = new HashSet[String]()
+      foreach element: Object in own.elementsList() {
+        if element is AST.Assignment { fields.add(((element as AST.Assignment).rhs() as AST.Id).name()) }
+      }
+      context.withoutNames(fields) { ->
+        foreach element: Object in elements.subList(stored, elements.size()) { statements.add(host.translate(element as AST.BlockExpression, context)) }
+        fields
+      }
+    }
     val guards: TypedAST.ActionStatement[]? = host.constructionInvariantGuards(constructor.classType())
     if guards != null {
       if containsReturn(block) {

@@ -47,6 +47,18 @@ val p = new Point(3, 4)        // p.x、p.y が使える
 val c = new Conf(port = 9090)  // host はデフォルト値 "localhost"
 ```
 
+`val`/`var` の前に `private`、`protected`、`internal` を書くと、フィールドを外から隠せます。
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key はエラー（E0014）
+```
+
 プライマリコンストラクタを持つクラスにも `def this` でコンストラクタを追加できます。
 その場合、各 `def this` は `: this(...)` で**プライマリコンストラクタに委譲**します。
 詳しくは次節を参照してください。
@@ -77,9 +89,30 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-プライマリコンストラクタを持つクラスで、委譲しない `def this` はエラーです（`E0087`）。
-この規則ができる前は `class P(val x: Int) { def this { } }` がコンパイルでき、
-`new P().x` は `0` でした。
+プライマリコンストラクタを持つクラスでは、引数があるのに委譲しない `def this` はエラーです（`E0087`）。
+
+### 生成時に動くコード
+
+プライマリコンストラクタのあるクラスに引数のない `def this { ... }` を書くと、`new` のたびに動きます。
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- パラメータの格納とフィールド初期化子が済んだ後に動きます。
+- プライマリコンストラクタのパラメータをすべて読めます。`val`/`var` パラメータの名前に代入すると、フィールドが変わります。
+- 書けるのは1つのクラスに1つだけです。`throws` は、メソッドと同じく本体の前に書きます。
+- 委譲する `def this : this(0) { }` は、これまでどおり普通のコンストラクタです。
 
 ### 親クラスへの引数
 

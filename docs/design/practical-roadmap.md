@@ -262,6 +262,7 @@ keeps what the language offers in one file.
 - [x] A `json`, `yaml` or `toml` shape reads dates, money (`BigDecimal`), enums, `UUID` and `Map[String, T]`.
 - [x] `Files::withTempDir`, `Files::replaceText` (all or nothing), `join` with a prefix and a suffix.
 - [x] A null check holds for a `var` that a lambda declares and changes itself.
+- [x] `class Parser(private val src: String)`, and `def this { ... }` beside a primary constructor.
 - [x] `Event.Added` names a case of `enum Event`, and a bare `Closed` is answered with `new Closed()`.
 - [x] A field that holds a function is called like a method: `parser.run(text)`.
 - [x] `Files::watch("src") { changes -> .. }` runs when files change.

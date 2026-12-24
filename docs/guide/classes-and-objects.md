@@ -55,6 +55,18 @@ val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
 ```
 
+Put `private`, `protected` or `internal` before `val`/`var` to keep the field from the outside:
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
+```
+
 A class with a primary constructor can still declare more constructors with
 `def this`, and each of them **delegates to the primary** with `: this(...)`.
 See [Constructors](#constructors) below.
@@ -169,9 +181,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-A `def this` in a class with a primary constructor that does not delegate is an
-error (`E0087`). Before this rule existed, `class P(val x: Int) { def this { } }`
-compiled and `new P().x` was `0`.
+Any other `def this` with parameters in a class with a primary constructor is an error (`E0087`).
+
+### Code That Runs at Construction
+
+`def this { ... }`, without parameters, beside a primary constructor runs on every `new`:
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- It runs after the parameters are stored and the field initializers have run.
+- It reads every parameter of the primary constructor. Assigning to a `val`/`var` parameter's name
+  sets the field.
+- A class has at most one. `throws` goes before its body, as on a method.
+- `def this : this(0) { }`, which delegates, is still an ordinary constructor.
 
 ### Superclass Arguments
 

@@ -854,6 +854,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
     if !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
+    // `sb << x` is `sb.add(x)`, and a StringBuilder has no `add`.
+    if owner == "java.lang.StringBuilder" && name == "add" { return "append" }
     if owner == "onion.Concurrent" + DOLLAR + "Channel" {
       name match {
         case "take" => return "receive"
@@ -1407,7 +1409,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if isUnqualifiedCall && findOwner("never", name, argTypes) != null {
       // `sum(xs)`, `sha256(s)`: pure helpers that never were default-imported (#2723).
       suggestion = format(message("suggestion.stdlibNotDefaultImported"), [findOwner("never", name, argTypes) as String, name])
-    } else if collectionName != null && isListType(targetType) {
+    } else if collectionName != null && (isListType(targetType) || isIterableNotList(targetType)) {
       suggestion = format1(message("suggestion.didYouMean"), collectionName as String)
     } else if !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.lang.Object") {
       suggestion = message("suggestion.onlyObject")

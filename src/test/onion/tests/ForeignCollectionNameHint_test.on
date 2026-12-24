@@ -65,6 +65,15 @@ def main(): void {
       assert(codesOf(src).contains("E0005"), "expected E0005, got: #{codesOf(src)}")
       assert(!messagesOf(src).contains("sortedBy"), "hint should not fire off a List, got: #{messagesOf(src)}")
     }
+
+    test("a range takes the hint, and `sb << x` names append") {
+      assert(messagesOf("println((0..<3).sumOf { k -> k })").contains("sumBy"))
+      assert(messagesOf("val sb = new StringBuilder\nsb << 'c'").contains("append"))
+    }
+
+    test("an error inside a constructor's lambda is reported alone") {
+      assertEquals(codesOf("class M(val n: Int, f: (Int, Int) -> Double)\nval a = new M(1, (i, j) -> i.nope())"), ["E0005"])
+    }
   }
 }
 

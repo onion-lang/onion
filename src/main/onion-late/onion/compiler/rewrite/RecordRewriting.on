@@ -126,7 +126,7 @@ protected:
     }
     val block = new AST.BlockExpression(written.block().location(), elements, null)
     return new AST.ConstructorDeclaration(written.location(), written.modifiers(), host.argsList(), written.superInitsList(),
-      block, false, true, 0, written.throwsTypesList())
+      block, false, true, block.elementsList().size(), written.throwsTypesList())
   }
 
   /**

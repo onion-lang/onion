@@ -180,7 +180,8 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 ```
 
 **Primary constructors:** `val`/`var` parameters declare public
-(final/mutable) fields assigned automatically; plain parameters exist only
+(final/mutable) fields assigned automatically, or fields of the access written
+before them (`private val key: String`); plain parameters exist only
 in the constructor: `extends Super(args)` and instance field initializers read
 them, methods do not (E0002). Class bodies are optional.
 
@@ -192,7 +193,8 @@ class Dog(name: String, val breed: String) extends Animal(name)
 **Secondary constructors** are declared with `def this` and delegate to a sibling
 constructor with `: this(...)`. In a class that has a primary constructor -- a
 parameter list, or arguments on `extends`, or both -- every secondary must
-delegate to it (E0087); the primary alone calls the superclass constructor and
+delegate to it (E0087), except one `def this { ... }` without parameters, which
+runs after the field initializers on every construction; the primary alone calls the superclass constructor and
 stores the `val`/`var` parameter fields. A class with no primary may declare
 `def this` constructors that call the superclass no-arg constructor implicitly.
 

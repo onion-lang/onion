@@ -332,8 +332,15 @@ protected:
     throw fail()
   }
 
-  def primaryParam(params: ArrayList[AST.Argument], paramKinds: ArrayList[JInteger]): void {
+  /** `val x: T`, `private var x: T`, `x: T`: 1 for a val, 2 for a var, 0 for a plain one; the access goes to `access`. */
+  def primaryParam(params: ArrayList[AST.Argument], paramKinds: ArrayList[JInteger], access: ArrayList[JInteger]): void {
     var k: Int = 0
+    var reach = AST::M_PUBLIC()
+    val first = kind(1)
+    if (isAccessSectionStart(first) || first == K::K_INTERNAL) && (kind(2) == K::K_VAL || kind(2) == K::K_VAR) {
+      next()
+      reach = if first == K::K_PRIVATE { AST::M_PRIVATE() } else if first == K::K_PROTECTED { AST::M_PROTECTED() } else if first == K::K_INTERNAL { AST::M_INTERNAL() } else { reach }
+    }
     if kind(1) == K::K_VAL {
       next()
       k = 1
@@ -343,6 +350,30 @@ protected:
     }
     params.add(argument())
     paramKinds.add(k)
+    access.add(reach)
+  }
+
+  /**
+   * Takes the class's `def this { ... }` out of its sections: beside a primary constructor, one
+   * without parameters that delegates to no other is the code to run once the fields are set.
+   * A second one stays, and is reported as a constructor that has to delegate.
+   */
+  def takeInit(sec1: AST.AccessSection?, sec2s: ArrayList[AST.AccessSection]): AST.ConstructorDeclaration? {
+    val sections = new ArrayList[AST.AccessSection]()
+    if sec1 != null { sections.add(sec1) }
+    sections.addAll(sec2s)
+    foreach section in sections {
+      foreach member in section.membersList() {
+        if member is AST.ConstructorDeclaration {
+          val found = member as AST.ConstructorDeclaration
+          if found.argsList().isEmpty() && !found.selfDelegation() {
+            section.membersList().remove(member)
+            return found
+          }
+        }
+      }
+    }
+    return null
   }
 
   // A declaration keeps these lists. A later declaration, including a nested one,
@@ -359,12 +390,13 @@ protected:
     val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
     var primaryParams: ArrayList[AST.Argument]? = null
     val primaryKinds = new ArrayList[JInteger]()
+    val primaryAccess = new ArrayList[JInteger]()
     if accept(K::LPAREN) {
       val params = new ArrayList[AST.Argument]()
       primaryParams = params
       if kind(1) != K::RPAREN {
-        primaryParam(params, primaryKinds)
-        while another(K::RPAREN) { primaryParam(params, primaryKinds) }
+        primaryParam(params, primaryKinds, primaryAccess)
+        while another(K::RPAREN) { primaryParam(params, primaryKinds, primaryAccess) }
       }
       expect(K::RPAREN)
     }
@@ -418,8 +450,17 @@ protected:
         val k = primaryKinds.get(i).intValue()
         ctorArgs.add(param)
         if k != 0 {
-          val fieldMods = if k == 1 { AST::M_FINAL() } else { 0 }
-          members.add(new AST.FieldDeclaration(param.location(), fieldMods, param.name(), param.typeRef(), null))
+          val reach = primaryAccess.get(i).intValue()
+          val internalBit = if reach == AST::M_INTERNAL() { reach } else { 0 }
+          val fieldMods = (if k == 1 { AST::M_FINAL() } else { 0 }) | internalBit
+          val field = new AST.FieldDeclaration(param.location(), fieldMods, param.name(), param.typeRef(), null)
+          if reach == AST::M_PRIVATE() || reach == AST::M_PROTECTED() {
+            val alone = new ArrayList[AST.MemberDeclaration]()
+            alone.add(field)
+            sec2s.add(new AST.AccessSection(param.location(), reach, alone))
+          } else {
+            members.add(field)
+          }
           assigns.add(new AST.Assignment(param.location(),
             new AST.MemberSelection(param.location(), new AST.CurrentInstance(param.location()), param.name()),
             new AST.Id(param.location(), param.name())))
@@ -427,8 +468,12 @@ protected:
         i += 1
       }
       val superInits = if superArgs != null { superArgs } else { NO_EXPRS }
+      val stored = assigns.size()
+      val init = takeInit(sec1, sec2s)
+      if init != null { assigns.add(init.block()) }
+      val throwsTypes = if init != null { init.throwsTypesList() } else { NO_TYPES }
       members.add(new AST.ConstructorDeclaration(p(t1), 0, ctorArgs, superInits,
-        new AST.BlockExpression(p(t1), assigns, null), false, true, assigns.size(), NO_TYPES))
+        new AST.BlockExpression(p(t1), assigns, null), false, true, stored, throwsTypes))
       sec2s.add(new AST.AccessSection(p(t1), AST::M_PUBLIC(), members))
     }
     popTypeHost()

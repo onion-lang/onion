@@ -5,6 +5,7 @@ import {
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.Items
+  onion.compiler.Modifier
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Types::*
@@ -124,7 +125,20 @@ final class OnionNameResolution conforms TypeNameResolver {
         if found != null { return found }
       }
     }
-    return null
+    return caseOfEnum(name)
+  }
+
+  /** `Shape.Circle` for `enum Shape { case Circle(..) }`: the case is a record beside its type. */
+  def caseOfEnum(name: String): TypedAST.ClassType? {
+    val dot = name.lastIndexOf(".")
+    val prefix = name.substring(0, dot)
+    val outer: TypedAST.ClassType? = forName(prefix, prefix.contains("."))
+    if outer == null || outer is TypedAST.TypeVariableType || !outer.isInterface() { return null }
+    val outerName = outer.name()
+    val beside = outerName.substring(0, Math::max(outerName.lastIndexOf("."), outerName.lastIndexOf("$")) + 1)
+    val found: TypedAST.ClassType? = host.loadOrNull(beside + name.substring(dot + 1))
+    if found == null || !host.isRecordOf(found as TypedAST.ClassType, outer as TypedAST.ClassType) { return null }
+    return found
   }
 
   /**
@@ -177,6 +191,8 @@ final class OnionNameResolution conforms TypeNameResolver {
       found = host.loadOrNull(matches[i])
       if found == null { found = forDollarNested(matches[i]) }
     }
+    // A record pattern's name comes here with its dots.
+    if found == null && name.contains(".") { found = caseOfEnum(name) }
     host.memoizeScan(name, found as TypedAST.ClassType, generation)
     return found
   }
@@ -497,6 +513,26 @@ public:
 
   // The class table.
   def loadOrNull(name: String): TypedAST.ClassType? = SourceNames::visible(typing.table_().loadOrNull(name))
+  /** Whether `record` is a record that names the sealed `parent` as its interface. */
+  def isRecordOf(found: TypedAST.ClassType, parent: TypedAST.ClassType): Boolean {
+    if !(found is TypedAST.ClassDefinition) {
+      if !found.isCompiledRecord() { return false }
+      foreach i in found.interfaces() { if i.name() == parent.name() { return true } }
+      return false
+    }
+    // The header pass has not resolved the record's interfaces yet: go by what is written.
+    val node: Object? = typing.lookupAST(found as TypedAST.ClassDefinition)
+    if !(node is AST.RecordDeclaration) || !Modifier::isSealed(parent.modifier()) { return false }
+    val simple = parent.name().substring(Math::max(parent.name().lastIndexOf("."), parent.name().lastIndexOf("$")) + 1)
+    foreach written in (node as AST.RecordDeclaration).superInterfacesList() {
+      var desc: AST.TypeDescriptor = written.desc()
+      if desc is AST.ParameterizedType { desc = (desc as AST.ParameterizedType).component() }
+      if desc is AST.ReferenceType && writtenName((desc as AST.ReferenceType).name()) == simple { return true }
+    }
+    return false
+  }
+  static def writtenName(name: String): String =
+    name.substring(Math::max(name.lastIndexOf("."), name.lastIndexOf("$")) + 1)
   def loadDottedOrNull(name: String): TypedAST.ClassType? = SourceNames::visible(typing.table_().loadDottedOrNull(name))
   def lookup(name: String): TypedAST.ClassType? = typing.table_().lookup(name)
   /** A class of this compilation; null when there is none. */

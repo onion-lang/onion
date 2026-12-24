@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/** `Event.Added` for `enum Event { case Added(..) }`, as in Scala, Swift and Rust. */
+class EnumCaseQualifiedName extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("works wherever a type stands") {
+      assertEquals(out("""
+enum Event { case Added(id: Int, text: String); case Closed
+public: def n(): Int = this match { case Event.Added(i, _) => i case _: Event.Closed => 0 } }
+def text(e: Event.Added): String = e.text()
+val e: Event = new Event.Added(1, "x")
+println(e.n() + text(new Event.Added(2, "y")) + (e is Event.Added) + (e as Event.Added).id() + new Event.Closed().n())
+"""), "1ytrue10\n")
+    }
+
+    test("works for a generic enum and one inside a class") {
+      assertEquals(out("""
+enum Opt[T] { case Full(v: T); case Empty }
+class Host { public: enum In { case P(x: Int); case Q }
+  static def make(): In = new In.P(4) }
+val o: Opt[Int] = new Opt.Full(3)
+println(o match { case Opt.Full(v) => v + 1 case _: Opt.Empty => 0 })
+println(Host::make() match { case Host.In.P(x) => x case _: Host.In.Q => 9 })
+"""), "4\n4\n")
+    }
+
+    test("names only the type's own cases") {
+      val rest = "record Other(a: Int)\ninterface I { }\nrecord R(a: Int) conforms I\n"
+      foreach name in ["Event.Other(1)", "Event.Nope()", "I.R(1)"] {
+        assertEquals(errorCodes("enum Event { case Added }\n" + rest + "println(new " + name + ")\n", "Test.on", 10), ["E0003"])
+      }
+    }
+
+    test("a missing case is still E0042") {
+      assertEquals(errorCodes("""enum Event { case Added(id: Int); case Closed }
+val e: Event = new Event.Closed()
+println(e match { case Event.Added(i) => i })
+""", "Test.on", 10), ["E0042"])
+    }
+
+    test("a case without fields used as a value names `new`") {
+      val text = errors("enum Event { case Closed }\nval e: Event = Closed\n", "Test.on", 10).toString()
+      assert(text.contains("E0091") && text.contains("new Closed()"), text)
+    }
+  }
+}
+
+new EnumCaseQualifiedName().run()

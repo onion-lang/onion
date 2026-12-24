@@ -275,6 +275,161 @@ extension[T] Iterable[T] {
 
   // The elements as text, with `separator` between them.
   def join(separator: String): String = this.toList().join(separator)
+
+  // The same.
+  def mkString(separator: String): String = this.toList().mkString(separator)
+
+  // The first element, or null when there is none.
+  def first(): T? {
+    foreach x in this { return x }
+    return null
+  }
+
+  // The last element, or null when there is none.
+  def last(): T? = this.toList().last()
+
+  // True if `p` accepts at least one element; stops there. The same as `exists`.
+  def any(p: T -> Boolean): Boolean = this.exists(p)
+
+  // True if `p` accepts every element. The same as `forAll`.
+  def all(p: T -> Boolean): Boolean = this.forAll(p)
+
+  // True if `p` accepts no element.
+  def none(p: T -> Boolean): Boolean = !this.exists(p)
+
+  // f(...f(f(x1, x2), x3)..., xn), or null for no elements.
+  def reduce(f: (T, T) -> T): T? {
+    val all = this.toList()
+    if all.isEmpty() { return null }
+    var acc: T = all.get(0)
+    for var i = 1; i < all.size(); i++ { acc = f.call(acc, all.get(i)) }
+    return acc
+  }
+
+  // Folds from the left, starting with `init`. The same as `foldl`.
+  def fold[R](init: R, f: (R, T) -> R): R = this.foldl(init, f)
+
+  // The first `n` elements; it asks the iterable for no more than those.
+  def take(n: Int): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    if n <= 0 { return out }
+    foreach x in this {
+      out.add(x)
+      if out.size() == n { return out }
+    }
+    return out
+  }
+
+  // The elements after the first `n`.
+  def drop(n: Int): List[T] = this.toList().drop(n)
+
+  // The elements before the first one `p` refuses; it asks for no more than those.
+  def takeWhile(p: T -> Boolean): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach x in this {
+      val keep: Boolean? = p.call(x)
+      if keep == null || !keep { return out }
+      out.add(x)
+    }
+    return out
+  }
+
+  // The elements from the first one `p` refuses.
+  def dropWhile(p: T -> Boolean): List[T] = this.toList().dropWhile(p)
+
+  // The elements in the opposite order.
+  def reverse(): List[T] = this.toList().reverse()
+
+  // The elements without repeats, in first-seen order.
+  def distinct(): List[T] = this.toList().distinct()
+
+  // The elements as a set, in first-seen order.
+  def toSet(): Set[T] = this.toList().toSet()
+
+  // Lists of `size` elements each; the last may be shorter. None for a size below 1.
+  def chunked(size: Int): List[List[T]] {
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    if size <= 0 { return out }
+    var last: List[T] = new ArrayList[T]()
+    foreach x in this {
+      if last.isEmpty() { out.add(last) }
+      last.add(x)
+      if last.size() == size { last = new ArrayList[T]() }
+    }
+    return out
+  }
+
+  // Every run of `size` neighbours.
+  def windowed(size: Int): List[List[T]] {
+    val all = this.toList()
+    val out: List[List[T]] = new ArrayList[List[T]]()
+    if size <= 0 { return out }
+    for var i = 0; i + size <= all.size(); i++ { out.add(new ArrayList[T](all.subList(i, i + size))) }
+    return out
+  }
+
+  // `f` of the elements at the same position here and in `other`, up to the shorter end.
+  def zip[U, R](other: Iterable[U], f: (T, U) -> R): List[R] = this.toList().zip(other.toList(), f)
+
+  // Each element under its position, from 0: `foreach (i, x) in xs.withIndex()`.
+  def withIndex(): Map[Int, T] = this.toList().withIndex()
+
+  // `f` of each position and element.
+  def mapIndexed[R](f: (Int, T) -> R): List[R] = this.toList().mapIndexed(f)
+
+  // Calls `f` with each position and element.
+  def forEachIndexed(f: (Int, T) -> ?): void { this.toList().forEachIndexed { i, x -> f.call(i, x) } }
+
+  // The position of the first element `p` accepts, or -1.
+  def indexOfFirst(p: T -> Boolean): Int = this.toList().indexOfFirst(p)
+
+  // The mean of `f` over the elements; 0.0 for none.
+  def averageBy[R extends Number](f: T -> R): Double {
+    var total = 0.0
+    var n = 0
+    foreach x in this {
+      val value: R? = f.call(x)
+      if value != null { total += value.doubleValue() }
+      n += 1
+    }
+    return if n == 0 { 0.0 } else { total / n }
+  }
+
+  // True when there is no element.
+  def isEmpty(): Boolean = !this.iterator().hasNext()
+
+  // True when there is an element.
+  def isNotEmpty(): Boolean = this.iterator().hasNext()
+
+  // True if an element equals `x`.
+  def contains(x: T): Boolean = this.toList().contains(x)
+}
+
+// What an Iterable whose elements have a natural order can do.
+extension[C extends Comparable[C]] Iterable[C] {
+  // The elements in their natural order.
+  def sorted(): List[C] = this.toList().sorted()
+
+  // The same, greatest first.
+  def sortedDescending(): List[C] = this.toList().sortedDescending()
+
+  // The smallest element; NoSuchElementException when there is none.
+  def min(): C = this.toList().min()
+
+  // The greatest element; NoSuchElementException when there is none.
+  def max(): C = this.toList().max()
+
+  // The smallest element, or null when there is none.
+  def minOrNull(): C? = this.toList().minOrNull()
+
+  // The greatest element, or null when there is none.
+  def maxOrNull(): C? = this.toList().maxOrNull()
+}
+
+// What an Iterable of numbers can do. Its `sum` is `Stats::sum`.
+extension[N extends Number] Iterable[N] {
+  // The mean of the elements; 0.0 for none.
+  def average(): Double = Stats::average(this.toList())
 }
 
 // Sorting a List whose elements have a natural order. The bound is why this is a block of

@@ -1338,9 +1338,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format(message("suggestion.stdlibNotDefaultImported"), [findOwner("never", name, argTypes) as String, name])
     } else if collectionName != null && isListType(targetType) {
       suggestion = format1(message("suggestion.didYouMean"), collectionName as String)
-    } else if name == "fold" {
-      // Every Iterable but a List has only `foldl` (#2053).
-      suggestion = format1(message("suggestion.didYouMean"), "foldl")
     } else if isObjectType(targetType) {
       val kind = if isUnqualifiedCall { -1 } else if calledStatically { 1 } else { 0 }
       suggestion = formatSuggestion(name, rankedCallCandidates(asObjectType(targetType as Object), name, argTypes, kind))

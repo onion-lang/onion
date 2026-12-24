@@ -2074,9 +2074,50 @@ r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
+r.reduce((a, b) -> a * b)                           // 120
+r.fold(100, (a, x) -> a + x)                        // 115; foldl と同じ
+r.first()                                           // 1
+r.last()                                            // 5
+r.take(2)                                           // [1, 2]
+r.drop(2)                                           // [3, 4, 5]
+r.takeWhile(x -> x < 3)                             // [1, 2]
+r.dropWhile(x -> x < 3)                             // [3, 4, 5]
+r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
+r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
+r.withIndex()                                       // {0=1, 1=2, ...}
+r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
+r.forEachIndexed((i, x) -> println(i + ": " + x))
+r.indexOfFirst(x -> x > 3)                          // 3
+r.reverse()                                         // [5, 4, 3, 2, 1]
+r.distinct()                                        // [1, 2, 3, 4, 5]
+r.toSet()                                           // 要素の Set
+r.any(x -> x > 4)                                   // true; exists と同じ
+r.all(x -> x > 4)                                   // false; forAll と同じ
+r.none(x -> x > 9)                                  // true
+r.averageBy(x -> x * 2)                             // 6.0
+r.mkString("-")                                     // "1-2-3-4-5"
+r.contains(3)                                       // true
+r.isEmpty()                                         // false
+r.isNotEmpty()                                      // true
 ```
 
-ここでの `maxBy`、`minBy`、`find` は `T?` を返します。該当する要素がなければ null です。
+ここでの `maxBy`、`minBy`、`find`、`first`、`last`、`reduce` は `T?` を返します。該当する要素がなければ null です。
+`take`、`takeWhile`、`first` は、必要な分だけを読みます。
+
+自然な順序を持つ要素は並べ替えができ、数は平均を求められます。
+要素がないとき、`min` と `max` は `NoSuchElementException` を投げ、`average` は `0.0` です。
+
+```onion
+val r = 1..5
+r.sorted()              // [1, 2, 3, 4, 5]
+r.sortedDescending()    // [5, 4, 3, 2, 1]
+r.min()                 // 1
+r.max()                 // 5
+r.minOrNull()           // 1
+r.maxOrNull()           // 5
+r.average()             // 3.0
+```
 
 ### List と Set での `map`、`filter`、`toList`
 
@@ -2103,8 +2144,7 @@ ys.add(8)                           // ys は [2, 4, 6, 8]。xs は変わりま�
 - **Java の不変コレクションのファクトリは例外です。** 変更不可のコレクションを返します。
 - **読み取り専用の結果がほしいとき**は包みます: `java.util.Collections::unmodifiableList(xs.take(2))`。
 
-`exists`、`forAll`、`foldl` はどのレシーバでも同じです。`fold` は `List` のメソッドです。
-ほかの Iterable では `foldl` を使います。
+`exists`、`forAll`、`foldl` はどのレシーバでも同じです。
 
 ### `fold`、`reduce`、`foldl` は初期値から始まります
 

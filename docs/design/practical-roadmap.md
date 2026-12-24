@@ -242,8 +242,7 @@ keeps what the language offers in one file.
 ## Eleventh round: algorithms, a log report, a payment flow, a matrix, a small service
 
 - [x] An empty literal beside a value: `m[key] ?: []`, and `[]` as one `case` or `catch`.
-- [ ] A call with the wrong arguments lists the ones the function takes.
-- [ ] A range, a `Set` and an `Iterable` of one's own have what a `List` has: `reduce`, `take`, `zip`, `chunked`.
+- [x] A range, a `Set` and an `Iterable` of one's own have what a `List` has: `reduce`, `take`, `zip`, `chunked`.
 - [ ] `flatMap` with a function that returns an array: `lines.flatMap { l -> l.split(" ") }`.
 - [ ] A range as a pattern: `case 1..3 =>`.
 - [ ] An interface with several methods implemented on the spot.

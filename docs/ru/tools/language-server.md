@@ -221,7 +221,7 @@ dap.configurations.onion = {
 
 Они используются для автодополнения, символов документа и символов рабочей области. Последние охватывают также классы, методы и поля остальных файлов в проекте открытого документа.
 
-<!-- en: 6605b03149 -->
+<!-- en: 9caa180455 -->
 ## Интеграция с VSCode
 
-Установите расширение `vscode-onion`. Оно запускает `onion-lsp`, когда вы открываете файл `.on`, и отлаживает его по нажатию F5: `src/` проекта как `onion run`, его `tests/` как `onion test`, а любой другой файл как скрипт. [Установка](../getting-started/installation.md#visual-studio-code) рассказывает, как его получить.
+Установите [расширение Onion Language](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Оно запускает `onion-lsp`, когда вы открываете файл `.on`, и отлаживает файл по нажатию F5: `src/` проекта как `onion run`, его `tests/` как `onion test`, а любой другой файл как скрипт. Как его получить, сказано в разделе [Установка](../getting-started/installation.md#visual-studio-code).

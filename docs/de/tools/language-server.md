@@ -221,7 +221,7 @@ Der Language Server erfasst diese Symbole aus den offenen Dokumenten:
 
 Sie dienen der Vervollständigung, den Dokumentsymbolen und den Arbeitsbereichssymbolen. Letztere umfassen auch die Klassen, Methoden und Felder der übrigen Dateien im Projekt eines offenen Dokuments.
 
-<!-- en: 6605b03149 -->
+<!-- en: 9caa180455 -->
 ## Einbindung in VSCode
 
-Installieren Sie die Erweiterung `vscode-onion`. Sie startet `onion-lsp`, wenn Sie eine `.on`-Datei öffnen, und debuggt sie, wenn Sie F5 drücken: das `src/` eines Projekts wie `onion run`, sein `tests/` wie `onion test` und jede andere Datei als Skript. [Installation](../getting-started/installation.md#visual-studio-code) sagt, wie Sie sie bekommen.
+Installieren Sie die [Erweiterung Onion Language](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Sie startet `onion-lsp`, wenn Sie eine `.on`-Datei öffnen, und debuggt die Datei, wenn Sie F5 drücken: das `src/` eines Projekts wie `onion run`, sein `tests/` wie `onion test` und jede andere Datei als Skript. Unter [Installation](../getting-started/installation.md#visual-studio-code) steht, wie Sie sie bekommen.

@@ -169,10 +169,12 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## Настройка среды разработки
 
-<!-- en: eb9cd273d0 -->
+<!-- en: 060facffeb -->
 ### Visual Studio Code
 
-С `--vscode` установщик добавляет и расширение Onion. Оно работает также в Cursor, VSCodium и Windsurf.
+Найдите «Onion Language» в панели расширений или откройте [страницу в Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Откройте файл `.on`, и расширение предложит установить и сам Onion.
+
+В терминале с `--vscode` установщик добавит и расширение. Это работает также для Cursor, VSCodium и Windsurf.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
@@ -184,7 +186,6 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 
 Откройте файл `.on`, щёлкните слева от номера строки, чтобы поставить точку останова, и нажмите F5. Вам доступны ошибки, автодополнение, ссылки и отладчик ([языковой сервер](../tools/language-server.md)).
 
-- **Если у вас есть только расширение,** при открытии файла `.on` оно предложит установить Onion.
 - **Если Onion находится в другом месте,** задайте в `ONION_HOME` каталог, в котором лежит `bin`, или укажите в VS Code в параметре `onion.serverPath` путь к `onion-lsp`.
 - **Чтобы добавить расширение вручную,** возьмите `editors/onion-lang.vsix` из дистрибутива и выполните `code --install-extension onion-lang.vsix`. В выпусках оно есть начиная с 0.171.0.
 

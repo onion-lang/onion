@@ -169,10 +169,12 @@ El demonio se detiene solo tras 30 minutos sin trabajo; `java -cp onion.jar onio
 <!-- en: 663008ccfa -->
 ## Configuración del IDE
 
-<!-- en: eb9cd273d0 -->
+<!-- en: 060facffeb -->
 ### Visual Studio Code
 
-Con `--vscode`, el instalador añade también la extensión de Onion. Funciona igualmente con Cursor, VSCodium y Windsurf.
+Busca "Onion Language" en la vista de extensiones, o abre [su página en el Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Abre un archivo `.on` y la extensión te ofrecerá instalar también Onion.
+
+Desde una terminal, con `--vscode` el instalador añade también la extensión. Funciona igualmente con Cursor, VSCodium y Windsurf.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
@@ -184,7 +186,6 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 
 Abre un archivo `.on`, haz clic a la izquierda de un número de línea para poner un punto de interrupción y pulsa F5. Tendrás errores, autocompletado, referencias y un depurador ([servidor de lenguaje](../tools/language-server.md)).
 
-- **Si solo tienes la extensión,** te ofrece instalar Onion cuando abres un archivo `.on`.
 - **Si Onion está en otro lugar,** define `ONION_HOME` con el directorio que contiene `bin`, o pon en `onion.serverPath`, en VS Code, la ruta de `onion-lsp`.
 - **Para añadir la extensión a mano,** saca `editors/onion-lang.vsix` de la distribución y ejecuta `code --install-extension onion-lang.vsix`. Las versiones la incluyen desde la 0.171.0.
 

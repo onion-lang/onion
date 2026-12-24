@@ -3,7 +3,7 @@
 
 Onion 直接使用 Java 的集合类，并在此之上加入了字面量、流水线操作和区间遍历。
 
-<!-- en: ac2359664c -->
+<!-- en: f7a0dbce65 -->
 ## 列表字面量
 
 ```onion
@@ -22,6 +22,21 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 并排写在一起的字面量共用一个元素类型：`[["a", 1], ["b", null]]` 是 `List[List[Object?]]`，所以可以写 `xs[1].size`。变量中的列表保持自己的类型。
 
 声明的类型还会拓宽其中的数值：`val xs: List[Double] = [1, 2.5]` 包含 `1.0` 和 `2.5`，`xs.add(3)` 添加的是 `3.0`。没有声明时，`[1, 2.5]` 是 `List[Object]`。
+
+最后一个元素后面可以写逗号。写成多行时，每一行的形式就都相同，增加一行也只改动一行。实参、形参、记录组件、映射条目和类型实参同样可以这样写：
+
+```onion
+record Server(
+  host: String,
+  port: Int = 80,
+)
+
+val servers = [
+  new Server("a"),
+  new Server("b", port = 8080),
+]
+println(servers.size)   // 2
+```
 
 <!-- en: 757361882a -->
 ## 映射字面量

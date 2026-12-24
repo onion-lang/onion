@@ -221,7 +221,7 @@ dap.configurations.onion = {
 
 它们用于补全、文档符号和工作区符号。工作区符号还包括打开的文档所属项目中其他文件的类、方法和字段。
 
-<!-- en: 6605b03149 -->
+<!-- en: 9caa180455 -->
 ## VSCode 集成
 
-安装 `vscode-onion` 扩展。打开 `.on` 文件时它会启动 `onion-lsp`；按 F5 时它会调试该文件：项目的 `src/` 按 `onion run` 运行，`tests/` 按 `onion test` 运行，其他文件作为脚本运行。安装方法见[安装](../getting-started/installation.md#visual-studio-code)。
+安装 [Onion Language 扩展](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)。打开 `.on` 文件时，它会启动 `onion-lsp`；按 F5 时，它会调试该文件：项目的 `src/` 按 `onion run`，`tests/` 按 `onion test`，其他文件按脚本运行。获取方法见[安装](../getting-started/installation.md#visual-studio-code)。

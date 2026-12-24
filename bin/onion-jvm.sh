@@ -3,12 +3,9 @@
 # Expects ONION_HOME to be set. Leaves the flags to pass before -classpath in
 # ONION_JVM_ARGS; the user's own flags stay in ONION_JAVA_OPTS.
 #
-# This exists because there are two launcher implementations — these scripts, which ship
-# in the distribution zip and are what a source checkout runs, and the ones `install.sh`
-# writes for a `curl | sh` install — and they had silently diverged. The installed
-# launchers had class-data sharing and the `sun.misc.Unsafe` workaround; these had
-# neither, so the same program started in half the time depending on how you got Onion.
-# `LauncherParitySpec` now fails the build if the two drift apart again.
+# This file exists because `install.sh` once wrote launchers of its own, and the two sets had
+# silently diverged: the same program started in half the time depending on how you got Onion.
+# The installers now start these launchers, and `LauncherParitySpec` keeps it that way.
 #
 # Environment:
 #   ONION_JAVA_OPTS     extra JVM flags (heap, an agent, -XX:TieredStopAtLevel=1, …).

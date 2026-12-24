@@ -46,7 +46,7 @@ println(getCurrentTime())
 
 ### Function with No Return Value
 
-Functions that don't return a value implicitly return nothing:
+A function that returns no value has the return type `void`:
 
 ```onion
 def printMessage(msg: String): void {
@@ -232,7 +232,7 @@ def total(xs: List[Int]): Int {
 
 ### Lambda Syntax
 
-Anonymous functions use the `(params) -> { body }` syntax. Function values can be invoked with `f(args)`, which is shorthand for `f(args)`:
+Anonymous functions use the `(params) -> { body }` syntax. Call a function value like any function, with `f(args)`:
 
 ```onion
 val double: (Int) -> Int = (x: Int) -> { return x * 2; }

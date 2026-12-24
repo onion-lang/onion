@@ -276,7 +276,10 @@ extension[T] Iterable[T] {
   // The elements as text, with `separator` between them.
   def join(separator: String): String = this.toList().join(separator)
 
-  // The same.
+  // The same between a `prefix` and a `suffix`.
+  def join(separator: String, prefix: String, suffix: String): String = this.toList().join(separator, prefix, suffix)
+
+  // `join(separator)` by another name.
   def mkString(separator: String): String = this.toList().mkString(separator)
 
   // The first element, or null when there is none.

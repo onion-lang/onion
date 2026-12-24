@@ -2389,6 +2389,8 @@ Files::walk("dir")                     // dir 以下の全ファイルを再帰�
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // ディレクトリと不足する親ディレクトリを作成
+Files::withTempDir { dir -> build(dir) } // ブロックの間だけの一時ディレクトリ。終わると削除
+Files::replaceText(path, text)         // 1 回の操作で置き換える。書きかけの内容は誰にも見えない
 Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
 Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
@@ -2637,6 +2639,7 @@ xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除い�
 xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - 短い方に合わせて切り詰め
 xs.zip(ys).toMap()                // x0 -> y0, ... の Map。Pair か Map.Entry のリストから作る。同じキーは後が残る
 xs.groupBy { x -> x % 2 }         // キーごとの要素の List を値に持つ Map
+xs.join(", ", "[", "]")           // "[1, 2, 3]" - 前後に文字列を付ける
 xs.mkString(", ")                 // "1, 2, 3" - 要素を文字列として連結（join は別名）
 xs.isNotEmpty()                   // true - isEmpty の否定
 m.filterMap { k, v -> k == "name" }   // 条件に合うエントリだけの Map

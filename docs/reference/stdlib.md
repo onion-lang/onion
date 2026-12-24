@@ -1737,6 +1737,8 @@ Files::walk("dir")                     // every file under dir, recursively: rel
 Files::delete(path) / Files::exists(path)
 Files::isFile(path) / Files::isDirectory(path)
 Files::mkdirs(path)                    // creates dir + missing parents
+Files::withTempDir { dir -> build(dir) } // a temporary directory for the block, deleted afterwards
+Files::replaceText(path, text)         // replaces the file in one step: no reader sees half of it
 Files::createTempDir("report")         // a new, empty temporary directory; returns its path
 Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
@@ -2551,6 +2553,7 @@ xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - as many as the shorter list has
 xs.zip(ys).toMap()                // Map x0 -> y0, ...: from a list of Pair or of Map.Entry; the later one wins
 xs.groupBy { x -> x % 2 }         // Map from key to the List of elements with that key
+xs.join(", ", "[", "]")           // "[1, 2, 3]" - with a prefix and a suffix
 xs.mkString(", ")                 // "1, 2, 3" - joins elements into a String (join is an alias)
 xs.isNotEmpty()                   // true - the negation of isEmpty
 m.filterMap { k, v -> k == "name" }   // Map with only the matching entries

@@ -1,0 +1,78 @@
+import {
+  regression.ShellSuite
+  java.io.File
+  java.io.IOException
+  java.nio.file.Files as JFiles
+  java.nio.file.Paths
+  java.nio.file.attribute.PosixFilePermissions
+}
+
+/** `Files::withTempDir`, `Files::replaceText` and `join` with a prefix. */
+class FilesReplace extends ShellSuite {
+public:
+  def this {
+    test("a temporary directory lives as long as its block") {
+      var seen = ""
+      val text = Files::withTempDir { dir ->
+        seen = dir
+        Files::writeText(dir + "/a.txt", "x")
+        Files::readText(dir + "/a.txt")
+      }
+      assertEquals(text, "x")
+      assert(!Files::exists(seen))
+    }
+
+    test("it goes away when the block throws") {
+      var seen = ""
+      try {
+        Files::withTempDir { dir ->
+          seen = dir
+          throw new IllegalStateException("no")
+        }
+      } catch e: IllegalStateException { }
+      assert(seen != "" && !Files::exists(seen))
+    }
+
+    test("replaceText makes or replaces a file, and leaves nothing beside it") {
+      Files::withTempDir { dir ->
+        val path = dir + "/a.txt"
+        Files::replaceText(path, "one")
+        Files::replaceText(path, "two あ")
+        assertEquals(Files::readText(path), "two あ")
+        assertEquals(new File(dir).list().toList, ["a.txt"])
+      }
+    }
+
+    test("replaceText keeps the permissions, and a link stays a link") {
+      Files::withTempDir { dir ->
+        val file = Paths::get(dir, "a.txt")
+        if JFiles::getFileStore(Paths::get(dir)).supportsFileAttributeView("posix") {
+          Files::writeText(file.toString(), "one")
+          JFiles::setPosixFilePermissions(file, PosixFilePermissions::fromString("rwx------"))
+          val link = JFiles::createSymbolicLink(Paths::get(dir, "b.txt"), file)
+          Files::replaceText(link.toString(), "two")
+          assert(JFiles::isSymbolicLink(link))
+          assertEquals(Files::readText(file.toString()), "two")
+          assertEquals(PosixFilePermissions::toString(JFiles::getPosixFilePermissions(file)), "rwx------")
+        }
+      }
+    }
+
+    test("replaceText into a directory that is not there throws") {
+      Files::withTempDir { dir ->
+        var failed = false
+        try { Files::replaceText(dir + "/no/a.txt", "x") } catch e: IOException { failed = true }
+        assert(failed)
+      }
+    }
+
+    test("join takes a prefix and a suffix") {
+      assertEquals(["a", "b"].join(", ", "[", "]"), "[a, b]")
+      assertEquals((1..3).join("+", "=", ";"), "=1+2+3;")
+      val none: List[String] = []
+      assertEquals(none.join(", ", "(", ")"), "()")
+    }
+  }
+}
+
+new FilesReplace().run()

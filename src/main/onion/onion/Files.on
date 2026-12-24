@@ -11,6 +11,7 @@ import {
   java.io.OutputStreamWriter
   java.nio.charset.Charset
   java.nio.charset.StandardCharsets
+  java.nio.file.AtomicMoveNotSupportedException
   java.nio.file.FileVisitResult
   java.nio.file.LinkOption
   java.nio.file.Path
@@ -19,6 +20,7 @@ import {
   java.nio.file.SimpleFileVisitor
   java.nio.file.StandardCopyOption
   java.nio.file.attribute.BasicFileAttributes
+  java.nio.file.attribute.PosixFilePermissions
   java.util.ArrayList
   java.util.Arrays
   java.util.Collections
@@ -111,6 +113,34 @@ public:
     }
   }
 
+  /**
+   * Writes a file so that no one ever sees half of it: the text goes to a new file beside it,
+   * which then takes its place in one step. When writing fails, the old file is untouched.
+   * The file keeps its permissions, and a symbolic link still points at it.
+   */
+  static def replaceText(path: String, content: String): void throws IOException {
+    val link = Paths::get(path)
+    val target = if JFiles::exists(link) { link.toRealPath() } else { link.toAbsolutePath() }
+    val fresh = JFiles::createTempFile(target.getParent(), "." + target.getFileName(), ".tmp")
+    try {
+      try (val out = new FileOutputStream(fresh.toFile())) {
+        out.write(content.getBytes(StandardCharsets::UTF_8))
+        out.getFD().sync()
+      }
+      if JFiles::getFileStore(fresh).supportsFileAttributeView("posix") {
+        JFiles::setPosixFilePermissions(fresh,
+          if JFiles::exists(target) { JFiles::getPosixFilePermissions(target) } else { PosixFilePermissions::fromString("rw-r--r--") })
+      }
+      try {
+        JFiles::move(fresh, target, StandardCopyOption::ATOMIC_MOVE, StandardCopyOption::REPLACE_EXISTING)
+      } catch e: AtomicMoveNotSupportedException {
+        JFiles::move(fresh, target, StandardCopyOption::REPLACE_EXISTING)
+      }
+    } finally {
+      JFiles::deleteIfExists(fresh)
+    }
+  }
+
   static def writeLines(path: String, lines: List[String]): void throws IOException {
     writeLines(new File(path), lines)
   }
@@ -166,6 +196,19 @@ public:
   /** Like createTempDir(), with the start of the directory's name. */
   static def createTempDir(prefix: String): String throws IOException =
     JFiles::createTempDirectory(prefix).toString()
+
+  /**
+   * Runs `body` with a new, empty temporary directory, and deletes it with everything in it
+   * afterwards, also when `body` throws. Returns what `body` returns.
+   */
+  static def withTempDir[T](body: String -> T): T throws IOException {
+    val dir = createTempDir()
+    try {
+      return body(dir)
+    } finally {
+      deleteDir(dir)
+    }
+  }
 
   /**
    * Deletes a directory and everything in it. A symbolic link inside it is removed, not followed.

@@ -240,6 +240,10 @@ public:
   /** Alias for `mkString(list, separator)`. */
   static def join[T](list: List[T], separator: String): String = mkString(list, separator)
 
+  /** `["a", "b"].join(", ", "[", "]")` -> `"[a, b]"`. */
+  static def join[T](list: List[T], separator: String, prefix: String, suffix: String): String =
+    prefix + mkString(list, separator) + suffix
+
   /** The smallest element of a non-empty list of comparable elements. */
   static def min[T extends Comparable[T]](list: List[T]): T {
     if list.isEmpty() { throw new NoSuchElementException("min of empty list") }

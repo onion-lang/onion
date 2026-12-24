@@ -260,6 +260,7 @@ keeps what the language offers in one file.
 - [x] `Crypt` encrypts with a key; `Hash::hmacSha256` signs; `Rand::token()` makes a secret.
 - [x] `Toml` reads and writes TOML; `shape doc = toml` reads it into records.
 - [x] A `json`, `yaml` or `toml` shape reads dates, money (`BigDecimal`), enums, `UUID` and `Map[String, T]`.
+- [x] `Files::withTempDir`, `Files::replaceText` (all or nothing), `join` with a prefix and a suffix.
 - [x] A file with only imports or comments runs, and does nothing.
 - [x] `user.toJson()` on a `derive!(Json)` record; `pairs.toMap()`, `scan`, `"abc".take(2)`.
 - [x] Every Onion example in the documentation compiles, and a test keeps it so.

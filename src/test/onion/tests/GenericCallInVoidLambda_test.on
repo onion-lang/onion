@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/** `() -> void` whose last expression is a generic call: the result is dropped, not asked to be `void`. */
+class GenericCallInVoidLambda extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("a Runnable ends in a call with a block") {
+      assertEquals(out("""
+def apply[T](body: String -> T): T = body("p")
+def go(body: Runnable): void { body.run() }
+go { apply { s -> println(s) } }
+go { apply { s -> s.length() } }
+go { new Retry(3).run { println("r") } }
+"""), "p\nr\n")
+    }
+
+    test("a void function of a script does too") {
+      assertEquals(out("""
+class K { public: static def apply[T](body: String -> T): T = body("p") }
+def go(body: () -> void): void { body() }
+def f(): void = K::apply { s -> println(s) }
+f()
+go { K::apply { s -> println(s) } }
+"""), "p\np\n")
+    }
+  }
+}
+
+new GenericCallInVoidLambda().run()

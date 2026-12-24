@@ -38,8 +38,10 @@ Hello, World!
 onionc Hello.on
 
 # Javaで実行
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+`Hello.on` の文は、`HelloMain` というクラスになります。`onion.jar` は、Onionをインストールしたディレクトリにあります。Windowsでは `:` の代わりに `;` を書きます。
 
 ## コードの解説
 

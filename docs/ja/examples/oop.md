@@ -346,7 +346,7 @@ class Calculator extends JFrame conforms ActionListener {
 ```
 
 **トピック:**
-- 多重継承（JFrameの拡張とActionListenerの実装）
+- スーパークラスとインターフェースの併用（`extends JFrame conforms ActionListener`）
 - Swing GUIコンポーネント
 - イベント処理
 - `this` 参照

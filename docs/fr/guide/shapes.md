@@ -138,7 +138,7 @@ intList.print(evilInts)   // throws: element at index 1 contains the separator, 
 
 `shape name = config` offre la même protection un niveau plus haut : une ligne `key = value` va jusqu'au bout de la ligne, et une valeur dont le texte contient un saut de ligne ne peut donc pas non plus être représentée. `print` et `printLossless` lèvent une exception qui nomme le champ fautif, au lieu d'introduire une fausse entrée.
 
-<!-- en: bb0121ca70 -->
+<!-- en: a0f46e4061 -->
 ## Documents
 
 Nommer un format au lieu d'un motif permet de lire un document structuré, avec les noms des composants comme clés :
@@ -152,15 +152,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-Les formats pris en charge sont `json`, `yaml` et `config`. Un nom inconnu est une erreur de compilation (E0076).
+Les formats pris en charge sont `json`, `yaml`, `toml` et `config`. Un nom inconnu est une erreur de compilation (E0076).
 
-<!-- en: d9ea8af842 -->
+<!-- en: c9b248ab11 -->
 ### Listes, enregistrements imbriqués et clés absentes
 
-Un shape `json` ou `yaml` lit une structure, et pas seulement des scalaires. Outre les types scalaires, ses composants peuvent être :
+Un shape `json`, `yaml` ou `toml` lit une structure, et pas seulement des scalaires. Outre les types scalaires, ses composants peuvent être :
 
 - `List[S]` d'un scalaire `S` : un tableau JSON de ce scalaire
-- `R`, un enregistrement qui déclare son propre shape json ou yaml : un objet imbriqué
+- `R`, un enregistrement qui déclare son propre shape json, yaml ou toml : un objet imbriqué
 - `List[R]` d'un tel enregistrement : un tableau d'objets
 - une énumération avec des `case` qui déclare un shape json : [un objet parmi plusieurs](#one-of-several)
 - `T?` de n'importe lequel d'entre eux : la clé peut être absente ou `null`, et le composant vaut alors `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Un enregistrement imbriqué est lu par son **premier** shape json dans l'ordre de déclaration, ou par son premier shape yaml s'il n'en a pas de json. L'enregistrement peut être déclaré n'importe où, et même se contenir lui-même (`record Node(name: String, kids: List[Node])`).
+Un enregistrement imbriqué est lu par son **premier** shape json dans l'ordre de déclaration, ou par son premier shape yaml ou toml s'il n'en a pas de json. L'enregistrement peut être déclaré n'importe où, et même se contenir lui-même (`record Node(name: String, kids: List[Node])`).
 
 Les échecs s'accumulent toujours, et chacun donne le chemin complet de l'endroit où il s'est produit. Un mauvais élément ne masque jamais ses voisins :
 
@@ -193,7 +193,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-Un shape yaml lit de la même façon un workflow ou un fichier compose, et chaque défaut indique la ligne :
+Un shape `yaml` lit de la même façon un workflow ou un fichier compose, un shape `toml` un `Cargo.toml`, et chaque défaut indique la ligne :
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -204,10 +204,10 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 77a4cdaedb -->
+<!-- en: 5c7ade45af -->
 ### Valeurs par défaut
 
-La valeur par défaut d'un composant est utilisée quand sa clé est absente d'un document `json`, `yaml` ou `config` :
+La valeur par défaut d'un composant est utilisée quand sa clé est absente d'un document `json`, `yaml`, `toml` ou `config` :
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -226,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` écrit tous les composants. `parseLossless` et `printLossless` d'un shape `config` n'ajoutent aucune ligne pour une valeur par défaut utilisée. Un shape `config` ne peut pas écrire `null` pour un composant à valeur par défaut, et lève `IllegalArgumentException`.
 - Un shape à expression régulière et `derive!` n'utilisent pas les valeurs par défaut.
 
-<!-- en: 5b2d0a4e76 -->
+<!-- en: 9693a76422 -->
 ### Ce que lit chaque format
 
-Seuls `json` et `yaml` vont aussi loin. Un shape à expression régulière ou `config` s'en tient aux scalaires et, comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange aussi. E0061 nomme la clause qui ne peut pas lire le composant.
+Seuls `json`, `yaml` et `toml` vont aussi loin. Un shape à expression régulière ou `config` s'en tient aux scalaires et, comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange aussi. E0061 nomme la clause qui ne peut pas lire le composant.
 
-Un shape à expression régulière ou `config` accepte néanmoins `T?` d'un scalaire, comme `json` et `yaml` : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
+Un shape à expression régulière ou `config` accepte néanmoins `T?` d'un scalaire, comme les autres : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
 
 <!-- en: c74b8c01ce -->
 ### Un parmi plusieurs {#one-of-several}
@@ -376,10 +376,10 @@ public:
 
 Un prédicat dont le type d'un paramètre ne peut pas être échantillonné est une erreur (E0113), et non une omission silencieuse : une vérification qui ne s'exécute pas ne doit pas passer pour une vérification réussie.
 
-<!-- en: 0dfe11497e -->
+<!-- en: 13975a5aed -->
 ## Écrire votre propre shape
 
-Les dérivations fournies (`re""`, `json`, `yaml`, `config`) forment volontairement un ensemble fermé, et leurs lois les accompagnent. Pour un format que le compilateur ne connaît pas (enregistrements à largeur fixe, trames binaires, protocole maison), implémentez directement `onion.Shape[T]` :
+Les dérivations fournies (`re""`, `json`, `yaml`, `toml`, `config`) forment volontairement un ensemble fermé, et leurs lois les accompagnent. Pour un format que le compilateur ne connaît pas (enregistrements à largeur fixe, trames binaires, protocole maison), implémentez directement `onion.Shape[T]` :
 
 ```onion
 class FixedWidth conforms Shape[Person] {
@@ -411,7 +411,7 @@ La compilation vérifie l'aller-retour d'un shape que vous écrivez, sans que vo
 
 Un prédicat comme `fixedWidthL1` ajoute une valeur que vous avez choisie. S'il est faux, c'est E0113.
 
-<!-- en: 0b6a089b10 -->
+<!-- en: 7b40655664 -->
 ## Quand utiliser directement `Shapes`
 
 `onion.Shapes` offre, sous forme d'API ordinaire, les quatre mêmes constructions que dérive `shape name = ...`, pour un shape portant sur un type que vous n'avez pas déclaré :
@@ -419,6 +419,7 @@ Un prédicat comme `fixedWidthL1` ajoute une valeur que vous avez choisie. S'il 
 - `Shapes::regex` : la forme `re"..."`
 - `Shapes::json` : la forme `json` ; sa surcharge à cinq arguments prend les étiquettes de composant étendues (`List[Int]`, `Nested`, un `?` final) et, pour chaque composant, une fonction qui renvoie le shape imbriqué
 - `Shapes::yaml` : la forme `yaml`
+- `Shapes::toml` : la forme `toml`
 - `Shapes::config` : la forme `config`, sans perte (`parseLossless`/`printLossless`) comme `shape name = config`
 
 <!-- en: 357ead54ab -->

@@ -164,13 +164,7 @@ val celsius = 25.0
 println(celsius + "C = " + celsius.celsiusToFahrenheit().rounded(2) + "F")
 ```
 
-## 次のステップ
-
-- [JSONとHTTPの例](json-http.md) - ネットワークとデータ形式のスクリプト
-- [エラーハンドリングの例](error-handling.md) - 入力の検証と失敗の処理
-- [ツール: スクリプトランナー](../tools/script-runner.md) - スクリプトを直接実行
-
-### ログを読んで、読めなかった行も報告する
+## ログを読んで、読めなかった行も報告する
 
 `parseAll` は壊れた行を痕跡なく捨てます。shape は行ごとに `Outcome` を返すので、
 読めた行と読めなかった行の両方が、行番号つきで手に入ります。
@@ -222,3 +216,9 @@ tool setport(path: String, port: Int): Int
 
 コメント・空行・キー順・スペーシング・未知キーはすべて生き残り、`diff` は1行だけを
 示します。`--plan` は実行前に読み書きを見せてくれます。
+
+## 次のステップ
+
+- [JSONとHTTPの例](json-http.md) - ネットワークとデータ形式のスクリプト
+- [エラーハンドリングの例](error-handling.md) - 入力の検証と失敗の処理
+- [ツール: スクリプトランナー](../tools/script-runner.md) - スクリプトを直接実行

@@ -33,7 +33,7 @@ onion Hello.on
 Hello, World!
 ```
 
-<!-- en: 4739d9e0c1 -->
+<!-- en: 105bb8f8e9 -->
 ### Способ 2: компиляция командой `onionc`
 
 Скомпилируйте программу в файлы `.class` и запустите её с помощью Java:
@@ -43,8 +43,10 @@ Hello, World!
 onionc Hello.on
 
 # Run with Java
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+Инструкции из `Hello.on` становятся классом `HelloMain`. `onion.jar` лежит в каталоге, куда установлен Onion. В Windows пишите `;` вместо `:`.
 
 <!-- en: 34f9ce5e40 -->
 ## Разбор кода

@@ -562,7 +562,7 @@ if n != null { f(n) }
 - 检查可以解决局部变量的问题。字段或顶层的 `var` 请先读入一个 `val`。
 - 对 `List[Int]` 调用 `xs.add(null)` 无法编译。拿到这个列表的 Java 代码仍可能放入 null，而从 `xs` 读取时不会对此发出警告。
 
-<!-- en: 79745a88da -->
+<!-- en: 3ab09bdab5 -->
 ### 可能返回 null 的库调用
 
 用 null 表示“这里没有”的标准库调用具有可空类型。不经检查就使用它的结果是 E0070：
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | 头、选项或路径不存在 | 服务器请求或响应的 `header(name)`、`Args` 的 `option(name)`、`Config::get` |
 | 键不存在，或存放的是其他类型 | `Json::get`、`getString`、`getInt` 等取值方法，以及 `asObject`、`asArray` |
-| 文本无法解析 | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| 文本无法解析 | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
 | 没有更多内容可读 | `Net` 的 `readLine()`，通道的 `receive()` 和 `receiveTimeout(n)` |
 | 没有值 | `orNull()`、`minOrNull()`、`maxOrNull()`，以及 `Json::value` 的 `asString()` 和 `raw()` |
 

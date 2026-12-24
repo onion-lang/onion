@@ -213,6 +213,8 @@ Source Files (.on)
 - `Db` - JDBC access (connect, query, update, transactions)
 - `Migration` - Schema changes in a project's `db/migrate`, as in Rails (`createTable`, `addColumn`; `change` runs backward too); `onion generate migration`, `onion db:migrate`, `db.migrate()`. `Schema` / `Seeds` - `db/schema.on` (written from the database) and `db/seeds.on` (`insertOnce`); `onion db:setup`
 - `Archive` - Zip/gzip creation and extraction
+- `Retry` - `new Retry(3).run { download(url) }`: tries again with growing waits; `onlyIf { e -> }`, `runUntil(() -> call()) { r -> r.isOk() }`
+- `Cache` - `new Cache[Long, User](1000, 60000L)`: `get(key) { load }` loads a key once, also across threads; `find`, `put`, `remove`
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)
 - `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)
@@ -783,7 +785,7 @@ These are frequently confused with other languages. **Always check these:**
 - Generics are erasure-based (no reified type info; type arguments are invariant — no variance or wildcards); nullability of type parameters is tracked at compile time (bare `[T]` is nullable, `[T extends B]` is non-null, Java type variables are platform)
 - Diagnostics are still improving; some errors may be reported later in the pipeline than ideal
 - Tail call optimization covers direct and mutual self-recursion (not general continuation-passing style)
-- Inference is local (left-to-right, no deferred/global unification), so a type argument is pinned by what is written to its left; annotate the target when a later expression should determine it
+- Inference is local to one call (no global unification): the arguments of a call settle its type arguments together, and a lambda waits for the others; annotate the target when a later statement should determine it
 
 ## Entry Points for Execution
 

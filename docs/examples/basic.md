@@ -55,7 +55,7 @@ for var i: Int = 0; i < list.size; i = i + 1 {
 ```
 
 **Topics:**
-- Array literals
+- List literals
 - String concatenation with `+`
 - `.size` property
 - System output
@@ -88,7 +88,7 @@ Hello, Alice!
 
 ## Dynamic Lists
 
-Using ArrayList with the `<<` append operator:
+Growing a list with the `<<` append operator:
 
 **File: `List.on`**
 ```onion
@@ -105,8 +105,7 @@ for var i: Int = 0; i < list.size; i = i + 1 {
 ```
 
 **Topics:**
-- Importing Java classes
-- ArrayList creation
+- Creating an empty list
 - `<<` append operator
 - Index-based access on collections
 
@@ -164,7 +163,7 @@ value match {
 - `match` statement
 - Multiple values per case
 - `case _` for everything else
-- Type casting with `$`
+- Casting with `as`
 - `Math::random()` function
 
 ## Complete Example: Array Processing
@@ -262,7 +261,7 @@ public:
 
 **Topics:**
 - CSV parsing with `Csv::parseWithHeader`
-- Iterating over a `List<Map<String, String>>`
+- Iterating over a `List[Map[String, String]]`
 - Parsing strings to integers with `JInt::parseInt`
 - Null-safe field access
 

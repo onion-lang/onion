@@ -1,0 +1,68 @@
+import { regression.ShellSuite }
+
+/** A lambda takes its parameter types from what the other arguments of the call settle, wherever they stand. */
+class LambdaArgumentOrderSpec extends ShellSuite {
+  static val PRELUDE: String = """
+def both[T](make: () -> T, test: T -> Boolean): Boolean = test.call(make.call())
+def flipped[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+def three[A, B, C](c: B -> C, b: A -> B, a: () -> A): C = c.call(b.call(a.call()))
+class Host {
+public:
+  static def chained[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+  def on[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+}
+extension[T] List[T] {
+  def index[K, V](key: T -> K, value: T -> V, show: (K, V) -> String): String = show.call(key.call(this[0]), value.call(this[0]))
+}
+"""
+
+  def out(program: String): String = captureScript(PRELUDE + program, "None", []).output()
+
+public:
+  def this {
+    test("a lambda takes what an earlier lambda gives") {
+      assertEquals(out("""
+println(both(() -> 3) { x -> x > 2 })
+println(chain(3, (x) -> x + 1) { y -> y > 3 })
+println(chain(3, (x) -> "n" + x) { s -> s.length() == 2 })
+println(Host::chained(3, (x) -> x + 1) { y -> y > 3 })
+println(new Host().on(3, (x) -> x + 1) { y -> y > 3 })
+"""), "true\ntrue\ntrue\ntrue\ntrue\n")
+    }
+
+    test("a body with return settles it too") {
+      assertEquals(out("""
+println(both(() -> { val n = 3; return n }) { x -> x > 2 })
+println(chain(3, { x -> if x > 5 { return "big" }; return "small" }) { s -> s.length() == 5 })
+"""), "true\ntrue\n")
+    }
+
+    test("a lambda takes what a later argument gives") {
+      assertEquals(out("""
+println(flipped((x) -> x > 2, () -> 3))
+println(flipped((x) -> x > 2) { 3 })
+println(three((b) -> b.length(), (a) -> "n" + (a + 1)) { 9 })
+"""), "true\ntrue\n3\n")
+    }
+
+    test("an extension method with several lambdas") {
+      assertEquals(out("""println([7].index((x) -> x * 2, (x) -> "v" + x) { k, v -> v.length() + k + v })"""), "16v7\n")
+    }
+
+    test("arguments still run in the order they are written") {
+      assertEquals(out("""
+def say(s: String): Int { println(s); return 1 }
+def pair[T](f: T -> Boolean, a: Int, make: () -> T): Boolean = f.call(make.call())
+println(pair((x) -> x > 0, say("first"), () -> say("made")))
+"""), "first\nmade\ntrue\n")
+    }
+
+    test("a mistake in one lambda is the only error") {
+      assertEquals(errorCodes(PRELUDE + "println(chain(3, (x) -> missing(x)) { y -> y > 3 })", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes(PRELUDE + "println(flipped((x) -> x.missing()) { 3 })", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new LambdaArgumentOrderSpec().run()

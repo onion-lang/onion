@@ -562,7 +562,7 @@ if n != null { f(n) }
 - Uma verificação resolve o caso de uma variável local. Leia antes em um `val` os campos e os `var` do nível superior.
 - `xs.add(null)` em uma `List[Int]` não compila. O código Java que recebe a lista ainda pode colocar um null nela, e uma leitura de `xs` não avisa sobre isso.
 
-<!-- en: 79745a88da -->
+<!-- en: 3ab09bdab5 -->
 ### Chamadas da biblioteca que podem retornar null
 
 Uma chamada da biblioteca padrão que responde null para “não há nada aqui” tem um tipo anulável. Usar o resultado sem verificar é E0070:
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | o cabeçalho, a opção ou o caminho não existe | `header(name)` de uma requisição do servidor ou de uma resposta, `option(name)` de `Args`, `Config::get` |
 | a chave não existe ou contém outro tipo | `Json::get`, `getString`, `getInt` e os demais métodos de leitura, `asObject`, `asArray` |
-| o texto não pode ser analisado | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| o texto não pode ser analisado | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
 | não há mais nada para ler | `readLine()` de `Net`, `receive()` e `receiveTimeout(n)` de um canal |
 | não há nenhum valor | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` e `raw()` de um `Json::value` |
 

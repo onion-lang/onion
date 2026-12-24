@@ -562,7 +562,7 @@ if n != null { f(n) }
 - Un test règle le cas d'une variable locale. Lisez d'abord dans un `val` un champ ou un `var` de premier niveau.
 - `xs.add(null)` sur une `List[Int]` ne compile pas. Du code Java qui reçoit la liste peut encore y mettre un null, et une lecture de `xs` n'en avertit pas.
 
-<!-- en: 79745a88da -->
+<!-- en: 3ab09bdab5 -->
 ### Appels de la bibliothèque qui peuvent renvoyer null
 
 Un appel de la bibliothèque standard qui répond null pour « rien ici » a un type nullable. Utiliser son résultat sans le vérifier donne E0070 :
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | l'en-tête, l'option ou le chemin est absent | `header(name)` d'une requête du serveur ou d'une réponse, `option(name)` de `Args`, `Config::get` |
 | la clé est absente ou contient un autre type | `Json::get`, `getString`, `getInt` et les autres méthodes de lecture, `asObject`, `asArray` |
-| le texte ne peut pas être analysé | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| le texte ne peut pas être analysé | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
 | il n'y a plus rien à lire | `readLine()` de `Net`, `receive()` et `receiveTimeout(n)` d'un canal |
 | il n'y a pas de valeur | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` et `raw()` d'un `Json::value` |
 

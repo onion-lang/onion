@@ -34,13 +34,6 @@ protected:
     return new AST.TypeNode(p(t), new AST.PrimitiveType(primitiveKind(t.kind)), false)
   }
 
-  static val RAW_TYPE_FOLLOW: Int[] = kinds([K::DOT, K::LBRACKET, K::RBRACKET, K::ASSIGN, K::RPAREN, K::LPAREN, K::COMMA, K::SEMI, K::GT,
-    K::LBRACE, K::QUESTION, K::ID, K::EOL, K::EOF,
-    // What may follow a type here: `case o: Result.Ok =>`,
-    // an `if` guard, `&&`/`||`, `->`, `}`, a vararg `...`, `?[`, and `|` in
-    // `catch e: java.io.IOException | Other`.
-    K::COLON, K::K_IF, K::FATARROW, K::AND, K::OR, K::ARROW, K::RBRACE, K::ELLIPSIS, K::SAFE_INDEX, K::BAR])
-
   def classType(): AST.TypeNode {
     if kind(1) == K::FQCN {
       val n = next()
@@ -75,10 +68,8 @@ protected:
     return new AST.TypeNode(p(t), new AST.ReferenceType(if boxed == null { t.image } else { boxed }, true), false)
   }
 
-  def rawTypeDotContinues(): Boolean {
-    if kind(1) != K::DOT || kind(2) != K::ID { return false }
-    return contains(RAW_TYPE_FOLLOW, kind(3))
-  }
+  /** A member cannot be selected right after a type, so a dot always goes on with its name: `Http.Response`. */
+  def rawTypeDotContinues(): Boolean = kind(1) == K::DOT && kind(2) == K::ID
 
   def rawType(): AST.TypeNode {
     val k = kind(1)

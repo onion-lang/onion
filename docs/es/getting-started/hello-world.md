@@ -33,7 +33,7 @@ Salida:
 Hello, World!
 ```
 
-<!-- en: 4739d9e0c1 -->
+<!-- en: 105bb8f8e9 -->
 ### Método 2: compilación con `onionc`
 
 Compila a archivos `.class` y ejecuta con Java:
@@ -43,8 +43,10 @@ Compila a archivos `.class` y ejecuta con Java:
 onionc Hello.on
 
 # Run with Java
-java Hello
+java -cp "/path/to/onion.jar:." HelloMain
 ```
+
+Las sentencias de `Hello.on` se convierten en la clase `HelloMain`. `onion.jar` está en el directorio donde se instaló Onion. En Windows, escribe `;` en lugar de `:`.
 
 <!-- en: 34f9ce5e40 -->
 ## Entender el código

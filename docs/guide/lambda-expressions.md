@@ -101,6 +101,18 @@ val upper = (s: String) -> { return s.toUpperCase(); }
 
 When no target function type is available, parameter types must be explicit.
 
+A lambda also takes its parameter types from the other arguments, wherever they stand:
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` gives an Int, so `n` is an Int
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s` is a String
+```
+
+The arguments still run in the order they are written.
+
 ## Calling Lambdas
 
 Function values are called directly with function-call syntax:

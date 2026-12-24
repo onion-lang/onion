@@ -1,0 +1,138 @@
+import {
+  java.io.IOException
+  java.util.concurrent.atomic.AtomicInteger
+  onion.test.FunSuite
+}
+
+/** `Retry` and `Cache`, from one thread and from many. */
+class RetryAndCacheSpec extends FunSuite {
+  def refused(body: () -> Object?): Boolean {
+    try {
+      body()
+      return false
+    } catch e: IllegalArgumentException { return true }
+  }
+
+public:
+  def this {
+    test("run tries again until the body returns") {
+      var tries = 0
+      val answer = new Retry(3, 1L).run {
+        tries += 1
+        if tries < 3 { throw new IOException("try " + tries) }
+        "done"
+      }
+      Assert::equals("done", answer)
+      Assert::equals(3, tries)
+    }
+
+    test("the last failure is thrown") {
+      var tries = 0
+      var message: String? = null
+      try {
+        new Retry(3, 1L).run {
+          tries += 1
+          throw new IOException("try " + tries)
+        }
+      } catch e: IOException { message = e.getMessage() }
+      Assert::equals("try 3", message)
+    }
+
+    test("onlyIf throws another exception at once") {
+      var tries = 0
+      var thrown = false
+      try {
+        new Retry(5, 1L).onlyIf((e) -> e is IOException).run {
+          tries += 1
+          throw new IllegalStateException("no")
+        }
+      } catch e: IllegalStateException { thrown = true }
+      Assert::isTrue(thrown)
+      Assert::equals(1, tries)
+    }
+
+    test("runUntil looks at the result, and gives the last one") {
+      val n = new AtomicInteger()
+      Assert::equals(3, new Retry(5, 1L).runUntil(() -> n.incrementAndGet()) { r -> r == 3 })
+      Assert::equals(5, new Retry(2, 1L).runUntil(() -> n.incrementAndGet()) { r -> r == 99 })
+    }
+
+    test("the wait doubles up to its limit") {
+      val start = Timing::nanos()
+      try { new Retry(5, 20L, 40L).run { throw new IOException("x") } } catch e: IOException { }
+      val waited = Timing::elapsedNanos(start) / 1000000L
+      // 20, 40, 40, 40, each between half and all of it.
+      Assert::isTrue(waited >= 70L, "" + waited)
+      Assert::isTrue(refused { new Retry(0) })
+      Assert::isTrue(refused { new Retry(1, -1L) })
+    }
+
+    test("a cache loads a key once, and lets the least used go") {
+      val loads: List[String] = []
+      val cache = new Cache[String, Int](2)
+      foreach key in ["a", "b", "a", "c", "a", "b"] {
+        cache.get(key) { loads << key; key.length() }
+      }
+      Assert::equals(["a", "b", "c", "b"], loads)
+      Assert::equals(2, cache.size)
+      Assert::isNull(cache.find("c"))
+      Assert::equals(1, cache.find("b"))
+    }
+
+    test("an entry ends with its time") {
+      val cache = new Cache[String, Int](10, 30L)
+      Assert::equals(1, cache.get("a") { 1 })
+      Assert::equals(1, cache.get("a") { 2 })
+      Timing::sleep(50L)
+      Assert::isNull(cache.find("a"))
+      Assert::equals(3, cache.get("a") { 3 })
+      cache.put("b", 4)
+      Assert::equals(4, cache.find("b"))
+      Timing::sleep(50L)
+      Assert::isNull(cache.find("b"))
+    }
+
+    test("put, remove and clear") {
+      val cache = new Cache[String, Int](10)
+      cache.put("a", 1)
+      cache.put("a", 2)
+      Assert::equals(2, cache.get("a") { 3 })
+      cache.remove("a")
+      Assert::equals(3, cache.get("a") { 3 })
+      cache.clear()
+      Assert::equals(0, cache.size)
+      Assert::isTrue(refused { new Cache[String, Int](0) })
+      Assert::isTrue(refused { new Cache[String, Int](1, 0L) })
+    }
+
+    test("a load that fails is not kept") {
+      val cache = new Cache[String, Int](10)
+      var message: String? = null
+      try { cache.get("a") { throw new IOException("down") } } catch e: IOException { message = e.getMessage() }
+      Assert::equals("down", message)
+      Assert::equals(0, cache.size)
+      Assert::equals(1, cache.get("a") { 1 })
+    }
+
+    test("many threads that ask for one key share one load") {
+      val cache = new Cache[Int, String](100)
+      val loads = new AtomicInteger()
+      val pool = Concurrent::pool(8)
+      val got = pool.mapAll((1..400).toList) { i ->
+        cache.get(i % 10) { loads.incrementAndGet(); Timing::sleep(2L); "v" + i % 10 }
+      }
+      pool.close()
+      Assert::equals(10, loads.get())
+      Assert::equals((1..400).map { i -> "v" + i % 10 }, got)
+    }
+
+    test("a load that asks for its own key is an error, not a wait without end") {
+      val cache = new Cache[String, Int](10)
+      var thrown = false
+      try { cache.get("a") { cache.get("a") { 1 } } } catch e: IllegalStateException { thrown = true }
+      Assert::isTrue(thrown)
+    }
+  }
+}
+
+new RetryAndCacheSpec().run()

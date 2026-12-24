@@ -203,7 +203,7 @@ def max(a: Int, b: Int): Int {
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: 62736527fa -->
+<!-- en: f20a24262e -->
 ## 局部函数
 
 写在方法或任意代码块中的 `def` 声明一个只有该代码块可见的函数：
@@ -223,11 +223,38 @@ def total(xs: List[Int]): Int {
 
 - 它可以读取和修改周围的局部变量（如上面的 `sum`）。
 - 它可以调用自己。从声明处到代码块结尾都可见。
+- 紧挨着声明的函数可以按任意顺序互相调用（[示例](#local-functions-that-call-each-other)）。
 - 在代码块内，它会遮蔽所有同名的函数和方法。传入它不能接受的实参是编译错误，不会再去尝试外层的函数。
 - 它是一个函数值，因此可以传递：`val f: (Int) -> Int = fact`。
 - 括号必须写，没有参数时也一样：`def now(): Long = ...`。
 - 参数不能有默认值，也不能是可变参数。它没有自己的类型参数，但可以使用外层方法的类型参数。
 - 返回位置上的自调用与方法中一样，会变成[循环](#tail-recursion)，不会让栈增长。
+
+<!-- en: da65e290b9 -->
+### 互相调用的局部函数
+
+`sum` 调用在它之后声明的 `atom`：
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+这适用于紧挨着声明的函数。中间如果有别的语句，例如 `val`，这一组就结束了：上面的函数看不到下面的函数。
 
 <!-- en: d0b7621d36 -->
 ## Lambda 表达式

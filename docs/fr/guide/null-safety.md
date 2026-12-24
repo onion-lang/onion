@@ -263,6 +263,31 @@ foreach s: String in words {
 
 Cela couvre aussi la boucle de lecture classique `while (line = next()) != null { ... }`, où `line` est affinée au début du corps. Une réaffectation *après* l'utilisation n'annule pas l'affinement, mais un `var` capturé par une fermeture y reste nullable, car la fermeture peut s'exécuter après la modification de la variable.
 
+<!-- en: 8944988a39 -->
+### Vérifier une valeur à l'intérieur d'une autre
+
+Une vérification vaut aussi pour un composant d'un enregistrement et pour un champ `val`, atteints par des valeurs qui ne peuvent pas changer :
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` dit aussi que `x` n'est pas null.
+- `is` fonctionne de même : après `if e.left() is Num`, `e.left()` est un `Num`.
+- Le chemin part d'une variable locale jamais réaffectée, de `this` ou d'un `val` de premier niveau.
+- Un `var` sur le chemin, ou une méthode que vous avez écrite, y met fin, car la seconde lecture peut différer. Rangez la valeur dans un `val` et vérifiez celui-ci.
+
 <!-- en: 4078164b5b -->
 ### Où un test de null affine le type
 

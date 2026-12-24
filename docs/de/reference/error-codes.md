@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 Lösung: Berichtigen Sie das Muster.
 
+<!-- en: ccfba498e0 -->
+### `E0131` — Ungültiges Zeitdauer-Literal
+
+Der Text eines Literals `duration"..."` ist keine Zeitdauer.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+Lösung: Schreiben Sie Zahlen mit den Einheiten `w`, `d`, `h`, `m`, `s` und `ms`, von groß nach klein: `duration"5m"`, `duration"1h30m"`.
+
 <!-- en: eb89a48646 -->
 ### `E0060`: Fanggruppen passen nicht zu den Namen
 
@@ -2060,7 +2071,7 @@ Ein mit **(reserved)** (reserviert) markierter Code ist deklariert und kann bei 
 | `W0033` | ein Funktionstyp steht an einer Typposition als `Function1[A, B]` (oder `Function0[R]`, `Function2[A, B, R]`, ...). Das ist derselbe Typ wie `A -> B`, `() -> R`, `(A, B) -> R`; schreiben Sie die Pfeilform. `onion migrate` schreibt alle Stellen um. Beim vollen Namen `onion.Function1[...]` und in einem `import` wird nichts gemeldet. |
 | `W0034` | `split` eines `String` nimmt einen regulären Ausdruck und bekommt ein einzelnes Sonderzeichen: `path.split(".")` ergibt gar keine Teile, und `split("\|")` trennt zwischen je zwei Buchstaben. Um am Zeichen selbst zu trennen, schreiben Sie `path.split(re"\.")`; auch das ergibt eine `List`. |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## Alle Diagnosecodes
 
 Die vorigen Abschnitte erklären mit Beispielen die Codes, denen Sie am ehesten begegnen. Diese Tabelle zählt alle `E`- und `I`-Codes auf, sodass Sie jeden Code aus einem Build-Protokoll nachschlagen können. Zu den `W`-Codes siehe [Warnungen](#warnings).
@@ -2191,6 +2202,7 @@ Die vorigen Abschnitte erklären mit Beispielen die Codes, denen Sie am ehesten 
 | `E0128` | Methode …(…) von … implementiert eine Methode des Interface … und muss daher öffentlich sein |
 | `E0129` | dieses `match` wird als Wert verwendet und braucht daher ein `case _ =>` |
 | `E0130` | Feld … bleibt ohne Wert |
+| `E0131` | „…“ ist keine Zeitdauer |
 
 <!-- en: 73c9499ed9 -->
 ## Siehe auch

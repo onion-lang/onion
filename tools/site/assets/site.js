@@ -65,13 +65,15 @@
     const page = item => item.u.split('#')[0], known = new Set(own.map(page))
     return own.concat(english.filter(item => !known.has(words.prefix + page(item))))
   }
+  // Turkish: `İ` in lower case has a dot of its own, and `ı` is often typed as `i`.
+  const fold = text => text.toLowerCase().replaceAll('\u0307', '').replaceAll('ı', 'i')
   const load = () => index ??= readAll()
-    .then(list => list.map(item => ({ ...item, page: item.p.toLowerCase(), head: item.h.toLowerCase(), text: item.t.toLowerCase() })))
+    .then(list => list.map(item => ({ ...item, page: fold(item.p), head: fold(item.h), text: fold(item.t) })))
     .catch(error => { index = null; throw error })
 
   // Japanese has no spaces, so a query is cut where the script changes: `map関数` is `map` and `関数`.
   const termsOf = text => {
-    const lower = text.normalize('NFKC').toLowerCase()
+    const lower = fold(text.normalize('NFKC'))
     return [...new Set(lower.match(new RegExp(`[${CJK}]+|[^\\s${CJK}]+`, 'g')) || [])]
   }
   const pairsOf = terms => {

@@ -84,14 +84,15 @@
 /* The same character is drawn differently in Chinese, Japanese and Korean, so each has its own fonts. */
 html:lang(ja) { --sans: "Inter", "Noto Sans JP", "Hiragino Sans", Meiryo, sans-serif; --mono: "JetBrains Mono", "Noto Sans JP", "Hiragino Sans", Meiryo, monospace; line-break: strict; }
 html:lang(zh-Hans) { --sans: "Inter", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; --mono: "JetBrains Mono", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace; }
+html:lang(zh-Hant) { --sans: "Inter", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", "Noto Sans TC", sans-serif; --mono: "JetBrains Mono", "PingFang TC", "Microsoft JhengHei", "Noto Sans CJK TC", monospace; }
 html:lang(ko) { --sans: "Inter", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR", sans-serif; --mono: "JetBrains Mono", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", monospace; word-break: keep-all; }
-html:lang(ja), html:lang(zh-Hans) { text-autospace: normal; }
+html:lang(ja), html:lang(zh-Hans), html:lang(zh-Hant) { text-autospace: normal; }
 html:lang(ja) :is(h1, h2, h3, h4) { font-feature-settings: "palt"; letter-spacing: .02em; word-break: auto-phrase; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-padding-top: calc(var(--head) + 1rem); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { margin: 0; background: var(--page); color: var(--text); font: 1.0625rem/1.7 var(--sans); }
-html:lang(ja) body, html:lang(zh-Hans) body, html:lang(ko) body { line-height: 1.9; }
+html:lang(ja) body, html:lang(zh-Hans) body, html:lang(zh-Hant) body, html:lang(ko) body { line-height: 1.9; }
 a { color: var(--accent); text-underline-offset: .22em; text-decoration-thickness: 1px; text-decoration-color: color-mix(in srgb, currentColor 40%, transparent); }
 a:hover { text-decoration-color: currentColor; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
@@ -194,7 +195,7 @@ pre code { padding: 0; background: none; font-size: inherit; }
 .f { color: var(--call); }
 .a { color: var(--escape); }
 .c { color: var(--comment); font-style: italic; }
-:lang(ja) .c, :lang(zh-Hans) .c, :lang(ko) .c { font-style: normal; }
+:lang(ja) .c, :lang(zh-Hans) .c, :lang(zh-Hant) .c, :lang(ko) .c { font-style: normal; }
 .table { overflow-x: auto; }
 table { min-width: 100%; border-collapse: collapse; font-size: .95rem; line-height: 1.65; }
 th, td { min-width: 6rem; padding: .5rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }

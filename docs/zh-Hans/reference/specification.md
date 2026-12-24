@@ -77,7 +77,7 @@ yield
 - **可空类型**：`T?`，见下文
 - **空类型**（`null` 的类型）和**底类型**（不会返回的表达式，如 `return`/`throw`/`break`/`continue`）
 
-<!-- en: a7ceba42cc -->
+<!-- en: 58b277bcc9 -->
 ### 可空类型与空安全
 
 `T` 不能持有 `null`，`T?` 可以。`T → T?` 会隐式拓宽；`T? → T` 需要解包：
@@ -87,6 +87,7 @@ yield
 - `x ?: default`：Elvis 运算符；后备值不可能为 null 时，结果类型不再可空
 - `x!!`：非空断言（为 null 时抛出 `NullPointerException`）
 - 智能转换：`if x != null { ... }` 会收窄不可变的局部变量和从未被赋值的参数；`is` 检查同样会收窄，`!(cond)` 则交换被收窄的分支
+- 对于每次都给出同一个值的路径也是如此，例如 `task.due()`：从不可变的局部变量、`this` 或静态 `val` 出发的记录组件和 `val` 字段。`a?.b() != null` 会同时收窄 `a` 和 `a.b()`
 - 把 `null` 字面量赋给不可空类型会产生警告（W0012）
 - `Object` 接受任何可空值（它是顶层类型，类似 Scala 的 `Any`）
 
@@ -588,7 +589,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // comprehension
 
 `x <- e; rest` 转换为 `e.bind((x) -> rest)`；如果绑定之后直接是最后的 `yield e2`，则成为 `e.map((x) -> e2)`。任何具有 `bind`/`map`（实例方法或扩展方法）的类型都可以使用 do：`Option`、`Result`、`Future`、`List`（列表推导），以及用户定义的类型。在脚本的顶层也可以使用。
 
-<!-- en: a1e6aa39a6 -->
+<!-- en: 6ba7d2ba8f -->
 ### 带前缀的字面量
 
 ```onion
@@ -598,7 +599,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` 表示调用 `prefix("raw")`，**任何标识符**都可以作前缀。`re`、`file` 和 `http` 是 `onion.Resources` 的函数，默认已导入。定义一个函数，就有了自己的前缀：`sql"SELECT ..."` 调用 `sql("SELECT ...")`。如果值不是字面量，请直接调用函数：`file(path)`。
+`prefix"raw"` 表示调用 `prefix("raw")`，**任何标识符**都可以作前缀。`re`、`file`、`http` 和 `duration` 是 `onion.Resources` 的函数，默认已导入。定义一个函数，就有了自己的前缀：`sql"SELECT ..."` 调用 `sql("SELECT ...")`。如果值不是字面量，请直接调用函数：`file(path)`。
 
 - 内容是原始文本：反斜杠就是反斜杠。`\"` 表示引号，并保留反斜杠。
 - 前缀与引号之间不能有空格。

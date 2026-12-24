@@ -203,7 +203,7 @@ Pour les fonctions courtes, préférez un corps réduit à une expression, avec 
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: 62736527fa -->
+<!-- en: f20a24262e -->
 ## Fonctions locales
 
 Un `def` placé dans une méthode, ou dans n'importe quel bloc, déclare une fonction visible de ce seul bloc :
@@ -223,11 +223,38 @@ def total(xs: List[Int]): Int {
 
 - Elle lit et modifie les variables locales qui l'entourent (`sum` ci-dessus).
 - Elle peut s'appeler elle-même. Elle est visible de sa déclaration à la fin du bloc.
+- Des fonctions déclarées juste l'une après l'autre peuvent s'appeler dans n'importe quel ordre ([exemple](#local-functions-that-call-each-other)).
 - Dans le bloc, elle masque toute fonction ou méthode du même nom. Lui passer des arguments qu'elle n'accepte pas est une erreur de compilation ; la fonction externe n'est pas essayée.
 - C'est une valeur de fonction, elle peut donc être transmise : `val f: (Int) -> Int = fact`.
 - Les parenthèses sont obligatoires, même sans paramètre : `def now(): Long = ...`.
 - Les paramètres n'admettent ni valeur par défaut ni arguments variables. Elle n'a pas de paramètres de type propres, mais ceux de la méthode englobante sont visibles.
 - Un appel à elle-même en position de retour devient [une boucle](#tail-recursion), comme dans une méthode : la pile ne grandit pas.
+
+<!-- en: da65e290b9 -->
+### Des fonctions locales qui s'appellent entre elles
+
+`sum` appelle `atom`, déclarée après elle :
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+Cela marche pour des fonctions déclarées juste l'une après l'autre. Une autre instruction entre elles, comme un `val`, met fin au groupe : une fonction placée avant ne voit pas celle placée après.
 
 <!-- en: d0b7621d36 -->
 ## Expressions lambda

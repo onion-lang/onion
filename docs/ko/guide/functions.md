@@ -203,7 +203,7 @@ def max(a: Int, b: Int): Int {
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: 62736527fa -->
+<!-- en: f20a24262e -->
 ## 지역 함수
 
 메서드나 블록 안에 쓴 `def`는 그 블록에서만 보이는 함수를 선언합니다.
@@ -223,11 +223,38 @@ def total(xs: List[Int]): Int {
 
 - 주변의 지역 변수를 읽고 바꿀 수 있습니다(위의 `sum`).
 - 자기 자신을 호출할 수 있습니다. 선언한 곳부터 블록 끝까지 보입니다.
+- 바로 이어서 선언한 함수들은 어떤 순서로든 서로 호출할 수 있습니다([예](#local-functions-that-call-each-other)).
 - 블록 안에서는 같은 이름의 함수와 메서드를 모두 가립니다. 받을 수 없는 인자를 주면 컴파일 오류이며, 바깥 함수를 대신 찾지 않습니다.
 - 함수 값이므로 다른 곳에 넘길 수 있습니다: `val f: (Int) -> Int = fact`.
 - 매개변수가 없어도 괄호가 필요합니다: `def now(): Long = ...`.
 - 매개변수에 기본값이나 가변 인자를 쓸 수 없습니다. 자체 타입 매개변수는 없지만, 바깥 메서드의 것은 쓸 수 있습니다.
 - 반환 위치의 자기 호출은 메서드에서처럼 [반복문](#tail-recursion)이 되어 스택이 늘어나지 않습니다.
+
+<!-- en: da65e290b9 -->
+### 서로 호출하는 지역 함수
+
+`sum`은 그 뒤에 선언된 `atom`을 호출합니다.
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+이것은 바로 이어서 선언한 함수들에서 됩니다. 사이에 `val` 같은 다른 문이 있으면 묶음이 끝나며, 위의 함수는 아래의 함수를 볼 수 없습니다.
 
 <!-- en: d0b7621d36 -->
 ## 람다 표현식

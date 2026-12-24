@@ -263,6 +263,31 @@ foreach s: String in words {
 
 Isso também cobre o laço de leitura usual `while (line = next()) != null { ... }`, em que `line` está estreitada no início do corpo. Uma reatribuição *depois* do uso não desfaz o estreitamento, mas um `var` capturado por uma closure continua anulável dentro dela, já que a closure pode rodar depois que a variável mudou.
 
+<!-- en: 8944988a39 -->
+### Verificar um valor dentro de outro
+
+Uma verificação também vale para um componente de um registro e para um campo `val`, alcançados por valores que não podem mudar:
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` indica que `x` também não é null.
+- `is` funciona do mesmo jeito: depois de `if e.left() is Num`, `e.left()` é um `Num`.
+- O caminho começa em uma variável local que nunca é reatribuída, em `this` ou em um `val` de nível superior.
+- Um `var` no caminho, ou um método que você escreveu, encerra o caminho, já que a segunda leitura pode ser diferente. Guarde o valor em um `val` e verifique esse `val`.
+
 <!-- en: 4078164b5b -->
 ### Onde uma verificação de null estreita o tipo
 

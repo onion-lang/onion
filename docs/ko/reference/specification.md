@@ -77,7 +77,7 @@ yield
 - **널 가능 타입**: `T?`, 아래에서 설명합니다
 - **널 타입**(`null`의 타입)과 **바닥 타입**(`return`/`throw`/`break`/`continue`처럼 돌아오지 않는 표현식)
 
-<!-- en: a7ceba42cc -->
+<!-- en: 58b277bcc9 -->
 ### 널 가능 타입과 널 안전성
 
 `T`는 `null`을 담을 수 없고 `T?`는 담을 수 있습니다. `T → T?`는 암시적으로 넓혀지고, `T? → T`는 값을 꺼내야 합니다.
@@ -87,6 +87,7 @@ yield
 - `x ?: default`: 엘비스 연산자. 대체 값이 널일 수 없으면 결과 타입은 널 가능이 아니게 됩니다
 - `x!!`: 널이 아님을 단언합니다(널이면 `NullPointerException` 발생)
 - 스마트 캐스트: `if x != null { ... }`은 불변 지역 변수와 대입된 적이 없는 매개변수를 좁힙니다. `is` 검사도 비슷하게 좁히고, `!(cond)`는 좁혀지는 분기를 맞바꿉니다
+- `task.due()`처럼 매번 같은 값을 주는 경로도 마찬가지입니다. 불변 지역 변수, `this`, 정적 `val`에서 시작하는 레코드 구성 요소와 `val` 필드입니다. `a?.b() != null`은 `a`와 `a.b()`를 모두 좁힙니다
 - 널 가능이 아닌 타입에 `null` 리터럴을 대입하면 경고(W0012)가 나옵니다
 - `Object`는 널 가능한 값을 모두 받습니다(Scala의 `Any`처럼 최상위 타입입니다)
 
@@ -588,7 +589,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // comprehension
 
 `x <- e; rest`는 `e.bind((x) -> rest)`로 변환되고, 바로 뒤에 마지막 `yield e2`가 오는 묶기는 `e.map((x) -> e2)`가 됩니다. `bind`/`map`(인스턴스 메서드나 확장 메서드)이 있는 타입이면 무엇이든 쓸 수 있습니다: `Option`, `Result`, `Future`, `List`(컴프리헨션), 사용자 타입. 스크립트의 최상위에서도 동작합니다.
 
-<!-- en: a1e6aa39a6 -->
+<!-- en: 6ba7d2ba8f -->
 ### 접두사가 붙은 리터럴
 
 ```onion
@@ -598,7 +599,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"`는 `prefix("raw")`라는 호출을 뜻하며, **어떤 식별자든** 됩니다. `re`, `file`, `http`는 기본으로 가져오는 `onion.Resources`의 함수입니다. 함수를 정의하면 자신만의 접두사가 됩니다. `sql"SELECT ..."`는 `sql("SELECT ...")`를 호출합니다. 리터럴이 아닌 값에는 함수를 호출하세요: `file(path)`.
+`prefix"raw"`는 `prefix("raw")`라는 호출을 뜻하며, **어떤 식별자든** 됩니다. `re`, `file`, `http`, `duration`은 기본으로 가져오는 `onion.Resources`의 함수입니다. 함수를 정의하면 자신만의 접두사가 됩니다. `sql"SELECT ..."`는 `sql("SELECT ...")`를 호출합니다. 리터럴이 아닌 값에는 함수를 호출하세요: `file(path)`.
 
 - 본문은 원시 텍스트이므로 백슬래시는 그냥 백슬래시입니다. `\"`는 따옴표이며 백슬래시도 남습니다.
 - 접두사와 따옴표 사이에는 공백을 둘 수 없습니다.

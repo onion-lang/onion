@@ -1260,6 +1260,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+<!-- en: 8dcb41015d -->
+### Un límite de tiempo
+
+`f.timeout(limit)` es un Future que falla con una `TimeoutException` cuando `f` no tiene resultado a tiempo. A diferencia de `awaitTimeout`, no bloquea nada, así que la respuesta se puede dar en la cadena:
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+La tarea en sí no se detiene. Solo se deja de esperar su resultado.
+
 <!-- en: aa8c88ab94 -->
 ### Consultas de estado
 
@@ -1753,18 +1766,30 @@ try (val watcher = Files::watch("src")) {
 - `watcher.close()` termina un `next()` de otro hilo, con una lista vacía.
 - Funciona en una unidad de red y en el directorio montado de un contenedor. Mira los archivos unas diez veces por segundo, y con menos frecuencia cuando son muchos.
 
-<!-- en: 9ea39eaaa2 -->
+<!-- en: 477fe20f4b -->
 ## Módulo Resources
 
-Las funciones que hay detrás de los literales de cadena con prefijo de Onion (`onion.Resources`). Están en la lista de importaciones estáticas por defecto, así que las tres se llaman sin calificar, igual que el literal al que corresponden:
+Las funciones que hay detrás de los literales de cadena con prefijo de Onion (`onion.Resources`). Están en la lista de importaciones estáticas por defecto, así que todas se llaman sin calificar, igual que el literal al que corresponden:
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"` se convierte en la llamada sin calificar `file("x")`; para una ruta dinámica se usa directamente la función (`file(pathVariable)`). El literal y la función son equivalentes por completo. Lo mismo vale para `http"…"` / `http(url)` y `re"…"` / `re(pattern)`.
+
+`duration"1h30m"` es una duración, escrita con las unidades `w`, `d`, `h`, `m`, `s` y `ms`. Un literal que no lo es da un error de compilación (E0131). Un texto que viene de fuera pasa por `Format::parseDuration`, que da `null` en lugar de lanzar una excepción. Estas llamadas aceptan una duración:
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 <!-- en: f6463ae8a4 -->
 ## FileResource

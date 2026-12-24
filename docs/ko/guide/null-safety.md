@@ -263,6 +263,31 @@ foreach s: String in words {
 
 읽기 반복의 관용구 `while (line = next()) != null { ... }`에도 적용되어, 반복 본문의 시작에서 `line`이 좁혀집니다. 사용한 *뒤*의 재대입은 영향을 주지 않습니다. 다만 클로저가 캡처한 `var`는 클로저 안에서 계속 널을 허용합니다. 변수가 바뀐 뒤에 클로저가 실행될 수 있기 때문입니다.
 
+<!-- en: 8944988a39 -->
+### 다른 값 안에 있는 값 검사하기
+
+바뀔 수 없는 값을 거쳐 도달하는 레코드의 구성 요소와 `val` 필드에도 검사가 유효합니다.
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null`은 `x`도 null이 아님을 알려 줍니다.
+- `is`도 똑같이 동작합니다. `if e.left() is Num` 뒤에서 `e.left()`는 `Num`입니다.
+- 경로는 다시 대입되지 않는 지역 변수, `this`, 최상위 `val` 중 하나에서 시작합니다.
+- 경로에 `var`나 직접 작성한 메서드가 있으면 거기서 끝납니다. 두 번째로 읽은 값이 다를 수 있기 때문입니다. 값을 `val`에 담고 그것을 검사하세요.
+
 <!-- en: 4078164b5b -->
 ### null 검사로 타입이 좁혀지는 곳
 

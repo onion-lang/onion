@@ -1260,6 +1260,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+<!-- en: 8dcb41015d -->
+### Ограничение времени
+
+`f.timeout(limit)` — это Future, который завершается с ошибкой `TimeoutException`, если `f` не дал результата вовремя. В отличие от `awaitTimeout`, он ничего не блокирует, поэтому ответ можно задать в цепочке:
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+Сама задача не останавливается. Просто её результата больше не ждут.
+
 <!-- en: aa8c88ab94 -->
 ### Запросы состояния
 
@@ -1753,18 +1766,30 @@ try (val watcher = Files::watch("src")) {
 - `watcher.close()` завершает `next()` в другом потоке, и тот даёт пустой список.
 - Работает на сетевом диске и в подключённом каталоге контейнера. Файлы проверяются примерно десять раз в секунду, а если их много, то реже.
 
-<!-- en: 9ea39eaaa2 -->
+<!-- en: 477fe20f4b -->
 ## Модуль Resources
 
-Функции, на которых основаны строковые литералы Onion с префиксом (`onion.Resources`). Они входят в список статических импортов по умолчанию, поэтому все три вызываются без уточнения, как и соответствующий литерал:
+Функции, на которых основаны строковые литералы Onion с префиксом (`onion.Resources`). Они входят в список статических импортов по умолчанию, поэтому все они вызываются без уточнения, как и соответствующий литерал:
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"` превращается в неуточнённый вызов `file("x")`; для динамического пути используйте саму функцию (`file(pathVariable)`). Литерал и функция полностью равнозначны. То же верно для `http"…"` / `http(url)` и `re"…"` / `re(pattern)`.
+
+`duration"1h30m"` — это длительность, записанная с единицами `w`, `d`, `h`, `m`, `s` и `ms`. Литерал, который ею не является, — ошибка компиляции (E0131). Текст извне передавайте в `Format::parseDuration`: он даёт `null`, а не бросает исключение. Длительность принимают такие вызовы:
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 <!-- en: f6463ae8a4 -->
 ## FileResource

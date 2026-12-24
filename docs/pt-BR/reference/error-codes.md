@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 Correção: corrija o padrão.
 
+<!-- en: ccfba498e0 -->
+### `E0131` — Literal de duração inválido
+
+O texto de um literal `duration"..."` não é uma duração.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+Correção: escreva números com as unidades `w`, `d`, `h`, `m`, `s` e `ms`, da maior para a menor: `duration"5m"`, `duration"1h30m"`.
+
 <!-- en: eb89a48646 -->
 ### `E0060`: os grupos de captura não correspondem aos nomes
 
@@ -2060,7 +2071,7 @@ Um código marcado como **(reserved)** (reservado) está declarado e pode ser ci
 | `W0033` | um tipo de função está escrito como `Function1[A, B]` (ou `Function0[R]`, `Function2[A, B, R]`, ...) na posição de um tipo. É o mesmo tipo que `A -> B`, `() -> R`, `(A, B) -> R`; escreva a forma com seta. `onion migrate` reescreve todos os casos. Não é apontado com o nome completo `onion.Function1[...]` nem em um `import`. |
 | `W0034` | `split` de uma `String` recebe uma expressão regular, e recebeu um único caractere especial: `path.split(".")` não dá nenhuma parte, e `split("\|")` corta entre duas letras quaisquer. Para dividir no próprio caractere, escreva `path.split(re"\.")`, que também dá uma `List`. |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## Todos os códigos de diagnóstico
 
 As seções anteriores explicam com exemplos os códigos que você tem mais chance de encontrar. Esta tabela lista todos os códigos `E` e `I`, para que você sempre possa procurar o que aparece em um log de compilação. Para os códigos `W`, veja [Avisos](#warnings).
@@ -2191,6 +2202,7 @@ As seções anteriores explicam com exemplos os códigos que você tem mais chan
 | `E0128` | o método …(…) de … implementa um método da interface …, então deve ser público |
 | `E0129` | este `match` é usado como valor, então precisa de um `case _ =>` |
 | `E0130` | o campo … fica sem valor |
+| `E0131` | “…” não é uma duração |
 
 <!-- en: 73c9499ed9 -->
 ## Veja também

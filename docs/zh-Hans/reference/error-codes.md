@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 修正：改正模式。
 
+<!-- en: ccfba498e0 -->
+### `E0131` — 无效的时长字面量
+
+`duration"..."` 字面量的文本不是时长。
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+解决办法：用单位 `w`、`d`、`h`、`m`、`s` 和 `ms` 书写数字，从大到小：`duration"5m"`、`duration"1h30m"`。
+
 <!-- en: eb89a48646 -->
 ### `E0060`：正则捕获组与绑定的个数不匹配
 
@@ -2060,7 +2071,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | 在类型的位置把函数类型写成了 `Function1[A, B]`（或 `Function0[R]`、`Function2[A, B, R]` 等）。它与 `A -> B`、`() -> R`、`(A, B) -> R` 是同一个类型，请写箭头形式。`onion migrate` 会改写所有位置。带限定名的 `onion.Function1[...]` 和 `import` 中的不会报告。 |
 | `W0034` | `String` 的 `split` 接受正则表达式，而这里给它的是一个特殊字符：`path.split(".")` 得不到任何部分，`split("\|")` 会在任意两个字母之间切开。要在该字符本身处切分，请写 `path.split(re"\.")`，它给出的也是 `List`。 |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## 所有诊断代码
 
 上面各节用示例说明了最容易遇到的代码。下表列出所有 `E` 和 `I` 代码，所以构建日志中出现的代码总能在这里查到。`W` 代码见上面的[警告](#warnings)。
@@ -2191,6 +2202,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0128` | … 中的方法 …(…) 实现了接口 … 的方法，所以必须是公开的 |
 | `E0129` | 这个 `match` 用作值，所以需要 `case _ =>` |
 | `E0130` | 字段 … 没有值 |
+| `E0131` | “…”不是时长 |
 
 <!-- en: 73c9499ed9 -->
 ## 另请参阅

@@ -263,6 +263,31 @@ foreach s: String in words {
 
 Das gilt auch für die übliche Leseschleife `while (line = next()) != null { ... }`, in der `line` am Anfang des Rumpfs eingeengt ist. Eine Neuzuweisung *nach* der Verwendung hebt die Einengung nicht auf. Ein von einer Closure eingefangenes `var` bleibt in der Closure jedoch nullbar, da sie erst laufen kann, nachdem sich die Variable geändert hat.
 
+<!-- en: 8944988a39 -->
+### Einen Wert in einem anderen Wert prüfen
+
+Eine Prüfung gilt auch für eine Komponente eines Records und für ein `val`-Feld, wenn der Weg dorthin über Werte führt, die sich nicht ändern können:
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` sagt auch, dass `x` nicht null ist.
+- `is` funktioniert genauso: Nach `if e.left() is Num` ist `e.left()` ein `Num`.
+- Der Weg beginnt bei einer lokalen Variable, der nie neu zugewiesen wird, bei `this` oder bei einem `val` auf oberster Ebene.
+- Ein `var` auf dem Weg oder eine selbst geschriebene Methode beendet ihn, weil das zweite Lesen etwas anderes ergeben kann. Speichern Sie den Wert in einem `val` und prüfen Sie diesen.
+
 <!-- en: 4078164b5b -->
 ### Wo eine Prüfung auf null einengt
 

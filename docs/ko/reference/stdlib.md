@@ -1260,6 +1260,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+<!-- en: 8dcb41015d -->
+### 시간제한
+
+`f.timeout(limit)`은 `f`의 결과가 제때 나오지 않으면 `TimeoutException`으로 실패하는 Future입니다. `awaitTimeout`과 달리 아무것도 막지 않으므로, 대응을 체인 안에 쓸 수 있습니다.
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+작업 자체는 멈추지 않습니다. 결과를 더 기다리지 않을 뿐입니다.
+
 <!-- en: aa8c88ab94 -->
 ### 상태 조회
 
@@ -1753,18 +1766,30 @@ try (val watcher = Files::watch("src")) {
 - `watcher.close()`는 다른 스레드의 `next()`를 빈 리스트로 끝냅니다.
 - 네트워크 드라이브와 컨테이너의 마운트된 디렉터리에서도 동작합니다. 파일을 1초에 약 열 번 살펴보며, 파일이 많으면 횟수가 줄어듭니다.
 
-<!-- en: 9ea39eaaa2 -->
+<!-- en: 477fe20f4b -->
 ## Resources 모듈
 
-Onion의 접두사 문자열 리터럴 뒤에 있는 함수들입니다(`onion.Resources`). 기본 정적 임포트 목록에 있으므로, 세 함수 모두 대응하는 리터럴처럼 한정자 없이 부를 수 있습니다.
+Onion의 접두사 문자열 리터럴 뒤에 있는 함수들입니다(`onion.Resources`). 기본 정적 임포트 목록에 있으므로, 이 함수들은 모두 대응하는 리터럴처럼 한정자 없이 부를 수 있습니다.
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"`는 한정자 없는 호출 `file("x")`로 바뀝니다. 경로가 변수이면 함수 형태(`file(pathVariable)`)를 바로 씁니다. 리터럴과 함수는 완전히 같습니다. `http"…"` / `http(url)`과 `re"…"` / `re(pattern)`도 마찬가지입니다.
+
+`duration"1h30m"`은 단위 `w`, `d`, `h`, `m`, `s`, `ms`로 쓰는 시간의 길이입니다. 시간의 길이가 아닌 리터럴은 컴파일 오류(E0131)입니다. 외부에서 온 텍스트는 `Format::parseDuration`으로 읽으며, 이것은 예외를 던지는 대신 `null`을 줍니다. 다음 호출은 시간의 길이를 받습니다.
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 <!-- en: f6463ae8a4 -->
 ## FileResource

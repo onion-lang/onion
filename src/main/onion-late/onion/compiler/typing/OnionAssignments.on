@@ -335,7 +335,7 @@ public:
     val method = host.tryFindMethodOn(selection, targetType, setter(name), terms1(value), asType(targetType))
     if method != null {
       if bottom(value) { return value }
-      return new TypedAST.Call(target, method, terms1(value))
+      return new TypedAST.Call(target, method, host.widenedArguments(target, method, terms1(value)))
     }
     // No field and no setter: the target does not exist.
     if bottom(value) { return value }

@@ -38,6 +38,8 @@ final class OnionConstraints {
   // Variables an argument fixed inside another type (`xs: List[T]`, `f: T -> R`). Such a binding
   // is exact; one that only bare `a: T` arguments gave may widen to the expected type.
   val fixedInside: HashSet[String]
+  // The primitive type of the bare arguments that gave a variable, while they all have that one.
+  val givenPrimitive: HashMap[String, TypedAST.Type]
   // How many type constructors enclose the formal being unified.
   var nesting: Int
   // Set once the constraints are collected and `withDefaults()` checks the bounds: a bound
@@ -222,9 +224,11 @@ final class OnionConstraints {
     if prev0 == null {
       inferred.put(name, bound)
       if viaView { boundByView.add(name) }
+      if !returnContext && nesting == 0 && isPlainBasic(actual) { givenPrimitive.put(name, actual) }
       return
     }
     val prev = prev0 as TypedAST.Type
+    if !returnContext && !isBasic(actual) { givenPrimitive.remove(name) }
     if prev === bound { return }
     var merged: TypedAST.Type? = mergeNullability(prev, bound)
     if merged == null { merged = mergeBoxedNullable(prev, bound) }
@@ -255,7 +259,13 @@ final class OnionConstraints {
    */
   def mayWiden(name: String, given: TypedAST.Type, wanted: TypedAST.Type): Boolean =
     inferredFromArgs.containsKey(name) && !fixedInside.contains(name) && !boundByView.contains(name) &&
-      !mentionsTypeVariable(wanted) && isAssignableForBounds(wanted, given)
+      !mentionsTypeVariable(wanted) && (isAssignableForBounds(wanted, given) || widensNumber(name, wanted))
+
+  /** `Option::some(1)` where an `Option[Long]` is expected. */
+  def widensNumber(name: String, wanted: TypedAST.Type): Boolean {
+    val primitive: TypedAST.Type? = givenPrimitive.get(name)
+    return primitive != null && TypeRelations::widensIntoBox(wanted, primitive as TypedAST.Type)
+  }
 
   static def sameRawClass(c1: TypedAST.ClassType, c2: TypedAST.ClassType): Boolean =
     c1 === c2 || nameOf(c1) == nameOf(c2)
@@ -481,6 +491,7 @@ public:
     this.boundByView = new HashSet[String]()
     this.inferredFromArgs = new HashMap[String, TypedAST.Type]()
     this.fixedInside = new HashSet[String]()
+    this.givenPrimitive = new HashMap[String, TypedAST.Type]()
     this.nesting = 0
     this.finalInference = false
     this.conflict = false

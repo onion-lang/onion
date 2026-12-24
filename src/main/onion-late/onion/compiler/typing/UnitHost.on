@@ -106,6 +106,20 @@ public:
     AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
+  /** The arguments of a call built from an operator, each number a wider box takes widened: `doubles << 1` adds `1.0`. */
+  def widenedArguments(target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term[] {
+    if params.length != method.argumentCount() { return params }
+    val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
+    val slots = AppliedTypeViews::paramArgs(method, subst, TypeSubstitution::noSubst())
+    val out = new TypedAST.Term[params.length]
+    for var i: Int = 0; i < out.length; i++ {
+      out[i] = params[i]
+      if TypeRelations::widensIntoBox(slots[i], params[i].`type`()) {
+        out[i] = OnionBoxingRules::boxForSlot(bodyContext.table(), params[i], slots[i])
+      }
+    }
+    return out
+  }
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =

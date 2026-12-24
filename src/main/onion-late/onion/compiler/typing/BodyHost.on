@@ -85,7 +85,7 @@ public:
   def operatorCall(left: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[], targetType: TypedAST.ObjectType): TypedAST.Term {
     val subst = TypeSubstitution::classSubstitution(asType(targetType))
     val result = TypeSubstitution::substituteType(method.returnType(), subst, emptyTypes(), true)
-    return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
+    return TypeSubst::withCast(new TypedAST.Call(left, method, widenedArguments(left, method, params)), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
     body.tryExtensionOperatorMethod(node, name, target, targetType, param, Absent::noType()) as TypedAST.Term

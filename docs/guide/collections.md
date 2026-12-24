@@ -20,6 +20,9 @@ A `List[Circle]` and a `List[Square]` make a list of what both are, again a `Lis
 A literal that mixes types you declared holds what they share: `[new Circle(1), new Square(2)]` is a
 `List[Shape]`. When they share only `Object` or a Java type, as in `["a", 1]`, it is a `List[Object]`.
 
+A declared type also widens the numbers inside: `val xs: List[Double] = [1, 2.5]` holds `1.0` and `2.5`,
+and `xs.add(3)` adds `3.0`. Without the declaration, `[1, 2.5]` is a `List[Object]`.
+
 ## Map Literals
 
 ```onion

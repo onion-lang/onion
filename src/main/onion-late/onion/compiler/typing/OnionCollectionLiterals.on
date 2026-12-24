@@ -99,10 +99,13 @@ final class OnionCollectionLiterals {
       val inner = (slot as TypedAST.NullableType).innerType()
       if inner.isBasicType() && !host.isVoid(inner) {
         val boxedNullable = TypedAST.NullableType::of(host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type)
-        return fitsLiteralSlot(boxedNullable, t.`type`())
+        if fitsLiteralSlot(boxedNullable, t.`type`()) { return true }
       }
     }
-    return false
+    // `[1, 2.5]` as a `List[Double]`, `[100]` as a `List[Byte]`: what `val d: Double = 1` takes.
+    if TypeRelations::widensIntoBox(slot, t.`type`()) { return true }
+    val primitive = host.unboxedType(nonNull) as Object? as TypedAST.Type?
+    return primitive != null && OnionTypingChecks::fitsLiteral(primitive as TypedAST.BasicType, t)
   }
 
   /** The primitive a non-nullable expected element stands for (`Int` in `List[Int]`). */
@@ -137,7 +140,8 @@ final class OnionCollectionLiterals {
     if slotType.isBasicType() { target = slotType } else { target = host.unboxedType(slotType) as Object? as TypedAST.Type? }
     if target == null { return element }
     val t = target as TypedAST.Type
-    if host.isVoid(t) || host.isBoolean(t) || t === from || !TypedAST.TypeRules::isAssignable(t, from) { return element }
+    if host.isVoid(t) || host.isBoolean(t) || t === from { return element }
+    if !TypedAST.TypeRules::isAssignable(t, from) && !OnionTypingChecks::fitsLiteral(t as TypedAST.BasicType, element) { return element }
     return new TypedAST.AsInstanceOf(element.location(), element, t)
   }
 

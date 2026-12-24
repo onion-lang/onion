@@ -803,6 +803,8 @@ final class OnionBlockElements {
       val method = methods.get(i)
       val compType = TypeSubst::withClassOnly(method.returnType(), initType)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
+      // `val (_, _, c) = t`: `_` ignores a value, as often as needed.
+      if existing != null && name == "_" { continue }
       if existing != null {
         host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(name))
         return new TypedAST.NOP(node.location())
@@ -845,6 +847,8 @@ final class OnionBlockElements {
     for var i: Int = 0; i < names.size(); i++ {
       val name: String = names.get(i)
       val existing: Object? = context.lookupOnlyCurrentScope(name)
+      // `val (_, _, c) = t`: `_` ignores a value, as often as needed.
+      if existing != null && name == "_" { continue }
       if existing != null {
         host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(name))
         return new TypedAST.NOP(node.location())

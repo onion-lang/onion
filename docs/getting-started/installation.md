@@ -2,31 +2,75 @@
 
 This guide will help you install and set up the Onion programming language on your system.
 
-## Prerequisites
+## Install
 
-Onion runs on the JVM and requires:
+One command. It needs neither Java nor an administrator, and works from an empty machine.
 
-- **Java Development Kit (JDK) 17 or later**
+**Linux and macOS**
 
-Building from source needs nothing else.
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-## Installation Methods
+**Windows** (PowerShell)
 
-### Method 1: Download Pre-built Binary (Recommended)
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. Download the latest release from the [GitHub Releases page](https://github.com/onion-lang/onion/releases)
+Open a new terminal and try it:
+
+```bash
+onion repl          # type Onion, see the result
+onion new hello     # start a project
+```
+
+What the installer does:
+
+- **Onion:** it downloads the latest release and checks it against the release's checksums. You get
+  `onion`, `onionc`, `onion-repl`, and `onion-lsp` for editors.
+- **Java:** it uses your JDK 17 or later. Without one, it downloads a JDK
+  ([Eclipse Temurin](https://adoptium.net/)) that only Onion uses. Your own Java stays as it is.
+- **PATH:** it adds the commands to the `PATH`, in your shell's startup file or your Windows user
+  settings.
+
+| | Linux and macOS | Windows |
+|---|---|---|
+| Where it installs | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| Update | Run the command again | Run the command again |
+| Another place | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| A certain release | `--version=0.170.0` | `-Version 0.170.0` |
+| No JDK download | `--no-jdk` | `-NoJdk` |
+| Leave the `PATH` alone | `--no-modify-path` | `-NoModifyPath` |
+| Remove Onion | `--uninstall` | `-Uninstall` |
+
+Options go at the end:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+## Other Ways to Install
+
+### Download the ZIP
+
+This needs a JDK 17 or later.
+
+1. Download `onion-dist-<version>.zip` from the [releases page](https://github.com/onion-lang/onion/releases).
 2. Extract the archive:
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. Add the `bin` directory to your PATH:
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. Add its `bin` directory to your `PATH`.
 
-### Method 2: Build from Source
+### Build from Source
+
+This needs a JDK 17 or later, and nothing else.
 
 1. Clone the repository:
    ```bash
@@ -163,9 +207,9 @@ npm run package                                     # writes onion-lang-<version
 code --install-extension onion-lang-*.vsix
 ```
 
-- **The language server** is `bin/onion-lsp` of the ZIP distribution, or of a build from source.
-  The `curl | sh` installer does not include it. Without it, you get colours only.
-- **To let the extension find it**, set `ONION_HOME` to the directory that holds `bin`, or set
+- **The language server** is `onion-lsp`, which every way to install Onion includes. The extension
+  finds it on the `PATH`. Without it, you get colours only.
+- **If Onion is somewhere else**, set `ONION_HOME` to the directory that holds `bin`, or set
   `onion.serverPath` in VS Code to the path of `onion-lsp`.
 
 ### Other editors

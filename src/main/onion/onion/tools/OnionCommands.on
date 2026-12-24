@@ -1,0 +1,156 @@
+module onion.tools
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.toolbox.Similarity
+}
+
+/** One `onion` command: what it is for, how it is written, and what its options mean. */
+record CommandHelp(name: String, summary: String, forms: List[String], options: List[String])
+
+/** The commands listed together under one heading of `onion --help`. */
+record CommandGroup(title: String, commands: List[CommandHelp])
+
+/**
+ * The `onion` commands and their help: the usage text of the launcher, `onion help <command>`
+ * and the name a mistyped command was meant to be all come from this table.
+ */
+final class OnionCommands {
+  static def command(name: String, summary: String, forms: List[String], options: List[String]): CommandHelp =
+    new CommandHelp(name, summary, forms, options)
+
+  static val DATABASE: String = "--database <url>     The database, when not the one in DATABASE_URL"
+  static val NO_DUMP: String = "--no-dump            Leave db/schema.on as it is"
+  static val VERBOSE: String = "--verbose            Show more, such as Java's stack trace of an error"
+  static val NONE: List[String] = new ArrayList[String]()
+
+  static val GROUPS: List[CommandGroup] = [
+    new CommandGroup("Start", [
+      command("new", "Create a project in a new directory", ["onion new [--web] <name>"],
+        ["--web                Start with an HTTP API and a page that calls it"]),
+      command("init", "Make this directory a project", ["onion init [--web] [<name>]"],
+        ["--web                Start with an HTTP API and a page that calls it"]),
+      command("repl", "Try Onion line by line", ["onion repl [repl-options...]"], NONE),
+      command("help", "List the commands, or explain one", ["onion help [<command>]"], NONE)
+    ]),
+    new CommandGroup("Write and run", [
+      command("build", "Compile the project", ["onion build [--verbose]"], [VERBOSE]),
+      command("run", "Compile the project and run it", ["onion run [--verbose] [-- <arguments...>]"],
+        [VERBOSE, "-- <arguments...>    What the program itself gets, such as `onion run -- --help`"]),
+      command("test", "Run the tests, or those whose names contain a word",
+        ["onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]"],
+        [VERBOSE, "--coverage           Write target/coverage: which lines the tests ran",
+         "--report-xml <path>  Write a JUnit report for CI"]),
+      command("check", "Report errors and warnings, running nothing",
+        ["onion check [--format text|json|github] [--deny-warnings] [<path>...]"],
+        ["--format <format>    text for people, json for programs, github for GitHub Actions",
+         "--deny-warnings      Fail when there is a warning"]),
+      command("debug", "Show the variables where a program fails",
+        ["onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test"], NONE),
+      command("explain", "Explain an error or warning code", ["onion explain <code>"], NONE),
+      command("fmt", "Format sources", ["onion fmt [--check] [<path>...]"],
+        ["--check              Change nothing; fail when a file is not formatted"]),
+      command("migrate", "Rewrite syntax that a newer Onion no longer takes",
+        ["onion migrate [--check] [-classpath <path>] <path>..."],
+        ["--check              Change nothing; fail when a file needs a rewrite"]),
+      command("doc", "Write API documentation as HTML", ["onion doc [-d <dir>] [<source.on>...]"],
+        ["-d <dir>             Where to write it"]),
+      command("clean", "Delete what the other commands wrote to target", ["onion clean"], NONE)
+    ]),
+    new CommandGroup("Dependencies", [
+      command("search", "Find a library", ["onion search [<word>...]"], NONE),
+      command("add", "Add a library to the project",
+        ["onion add [--test] <group:artifact[:version]>", "onion add --path <dir>", "onion add --git <url> [--tag <tag> | --rev <commit>]"],
+        ["--test               Only the tests use it", "--path <dir>         Another project on this machine",
+         "--git <url>          A project in a git repository"]),
+      command("remove", "Remove a library from the project", ["onion remove <name>..."], NONE),
+      command("outdated", "List the libraries that have a newer version", ["onion outdated"], NONE),
+      command("update", "Move libraries to a newer version", ["onion update [--major] [<name>...]"],
+        ["--major              Also across a major version, which may break code"])
+    ]),
+    new CommandGroup("Database", [
+      command("generate", "Write a new migration, or db/seeds.on",
+        ["onion generate migration <Name> [<column>:<type>...]", "onion generate seeds"], NONE),
+      command("db:migrate", "Apply the migrations that have not run",
+        ["onion db:migrate [--to <version>] [--no-dump] [--database <url>]"],
+        ["--to <version>       Go forward or back to this version", NO_DUMP, DATABASE]),
+      command("db:rollback", "Undo the latest migration", ["onion db:rollback [--steps <n>] [--no-dump] [--database <url>]"],
+        ["--steps <n>          How many to undo", NO_DUMP, DATABASE]),
+      command("db:migrate:redo", "Undo the latest migration and apply it again",
+        ["onion db:migrate:redo [--steps <n>] [--no-dump] [--database <url>]"],
+        ["--steps <n>          How many to redo", NO_DUMP, DATABASE]),
+      command("db:migrate:status", "List the migrations and whether each has run",
+        ["onion db:migrate:status [--database <url>]"], [DATABASE]),
+      command("db:schema:load", "Create the tables from db/schema.on", ["onion db:schema:load [--database <url>]"], [DATABASE]),
+      command("db:schema:dump", "Write db/schema.on from the database", ["onion db:schema:dump [--database <url>]"], [DATABASE]),
+      command("db:seed", "Run db/seeds.on", ["onion db:seed [--database <url>]"], [DATABASE]),
+      command("db:setup", "Load the schema, then the seeds", ["onion db:setup [--database <url>]"], [DATABASE])
+    ]),
+    new CommandGroup("Share", [
+      command("package", "Write one jar that runs with java -jar", ["onion package [-o <file.jar>]"],
+        ["-o <file.jar>        Where to write it"]),
+      command("publish", "Publish the project's library on Maven Central", ["onion publish [--dry-run | --release]"],
+        ["--dry-run            Check everything and send nothing", "--release            Release it too, which cannot be taken back"]),
+      command("mcp", "Serve the compiler to an AI agent over MCP", ["onion mcp [--read-only]"],
+        ["--read-only          Leave out the tools that run code"])
+    ])
+  ]
+
+public:
+  /** The command called `name`, or null. */
+  static def find(name: String): CommandHelp? {
+    foreach group in GROUPS {
+      foreach each in group.commands() { if each.name() == name { return each } }
+    }
+    return null
+  }
+
+  /** The command `word` was probably meant to be, or null. */
+  static def nearest(word: String): String? {
+    val names = new ArrayList[String]()
+    foreach group in GROUPS { foreach each in group.commands() { names.add(each.name()) } }
+    return Similarity::nearest(word, names, if word.length() < 4 { 1 } else { 2 })
+  }
+
+  /** How each command is written, one line per form. */
+  static def forms(): String {
+    val sb = new StringBuilder()
+    foreach group in GROUPS {
+      foreach each in group.commands() {
+        foreach form in each.forms() { sb.append("  ").append(form).append("\n") }
+      }
+    }
+    return sb.toString()
+  }
+
+  /** Every command with its summary, under the headings of the groups. */
+  static def summaries(): String {
+    val sb = new StringBuilder()
+    foreach group in GROUPS {
+      sb.append(group.title()).append(":\n")
+      foreach each in group.commands() {
+        sb.append("  ").append(each.name()).append(" ".repeat(28 - each.name().length())).append(each.summary()).append("\n")
+      }
+      sb.append("\n")
+    }
+    return sb.toString()
+  }
+
+  /** What `onion help <command>` prints. */
+  static def helpOf(help: CommandHelp): String {
+    val sb = new StringBuilder()
+    sb.append(help.summary()).append(".\n\n").append(usageOf(help))
+    if !help.options().isEmpty() {
+      sb.append("\nOptions:\n")
+      foreach option in help.options() { sb.append("  ").append(option).append("\n") }
+    }
+    return sb.toString()
+  }
+
+  static def usageOf(help: CommandHelp): String {
+    val sb = new StringBuilder("Usage:\n")
+    foreach form in help.forms() { sb.append("  ").append(form).append("\n") }
+    return sb.toString()
+  }
+}

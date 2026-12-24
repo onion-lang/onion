@@ -65,6 +65,7 @@ new MainSuite().run()
 ## Commands
 
 ```text
+onion help [<command>]
 onion new [--web] <name>
 onion init [--web] [<name>]
 onion build [--verbose]
@@ -98,6 +99,33 @@ onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
 onion migrate [--check] [-classpath <path>] <path>...
 ```
+
+### `onion help`
+
+`onion help` lists every command with one line on each. `onion help <command>`, or
+`onion <command> --help`, shows how it is written and what its options mean:
+
+```text
+$ onion help package
+Write one jar that runs with java -jar.
+
+Usage:
+  onion package [-o <file.jar>]
+
+Options:
+  -o <file.jar>        Where to write it
+```
+
+A mistyped command gets a suggestion, and exits with `2`:
+
+```text
+$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+```
+
+What follows `--` belongs to the program: `onion run -- --help` shows the program's own help.
 
 ### `onion init`
 
@@ -219,6 +247,7 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
   build evaluates are not evaluated either: `onion build` can still report `E0113`. Other Onion
   projects it depends on by path or git are the exception: they are built first, as in a build.
 - **The exit code** is `1` when there is an error. `--deny-warnings` makes it `1` for a warning too.
+- **`--hook`** is for a coding agent, after an edit: [Onion with an AI Agent](ai-agents.md#checking-from-another-agent).
 
 | `--format` | For |
 |---|---|

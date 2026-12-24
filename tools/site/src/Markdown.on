@@ -32,6 +32,8 @@ public:
   val problems: ArrayList[Problem] = new ArrayList[Problem]()
   /** The first paragraph with a sentence in it, as plain text. */
   var summary: String = ""
+  /** How many parts are English text in place of a translation. */
+  var stale: Int = 0
 }
 
 /** The cells of a table row, and where a list item's text starts. */
@@ -52,7 +54,6 @@ public:
  * Syntax outside that set is reported as a problem and never guessed at.
  */
 class Markdown {
-  static val FENCE: Pattern = Pattern::compile("^(`{3,}|~{3,})\\s*([^`]*)$")
   static val HEADING: Pattern = re"^(#{1,6})(?:\s+(.*?))??(?:\s+#+)?\s*$"
   static val HEADING_ID: Pattern = Pattern::compile("^(.*?)\\s*\\{:?\\s*#([^\\s}]+)\\s*\\}$")
   static val RULE: Pattern = Pattern::compile("^(?:(?:\\*\\s*){3,}|(?:-\\s*){3,}|(?:_\\s*){3,})$")
@@ -70,6 +71,8 @@ class Markdown {
   val slugs: Slugs = new Slugs()
 
 public:
+  static val FENCE: Pattern = Pattern::compile("^(`{3,}|~{3,})\\s*([^`]*)$")
+
   def this(file: String) {
     page = new Document(file)
     page.sections.add(new Section(null, new StringBuilder()))
@@ -78,24 +81,43 @@ public:
   /** What stands in the HTML for the address of the page's `n`th link. */
   static def hole(n: Int): String = "\u0002" + n + "\u0003"
 
-  static def render(file: String, text: String): Document {
-    val markdown = new Markdown(file)
+  static def isHeading(text: String): Boolean = HEADING.matcher(text).matches()
+
+  static def lines(text: String): List[Line] {
     val lines = new ArrayList[Line]()
     var number = 0
     foreach line in text.replace("\r\n", "\n").split("\n", -1) {
       number += 1
       lines.add(new Line(expandTabs(line), number))
     }
+    return lines
+  }
+
+  static def render(file: String, text: String): Document = render(file, [new Part(lines(text), false)])
+
+  /** Renders the parts in order as one page. The mistakes in a stale part are the English page's. */
+  static def render(file: String, parts: List[Part]): Document {
+    val markdown = new Markdown(file)
     // Ids written in the source are taken before any heading is given one.
-    foreach line in lines {
+    foreach line in parts.flatMap { p -> p.lines() } {
       val heading = HEADING.matcher(line.text())
       if heading.matches() && heading.group(2) != null {
         val named = HEADING_ID.matcher(heading.group(2))
         if named.matches() { markdown.slugs.reserve(named.group(2)) }
       }
     }
-    markdown.page.html.append(markdown.blocks(lines, true, true))
-    return markdown.page
+    val page = markdown.page
+    foreach part in parts {
+      val known = page.problems.size()
+      if part.stale() { page.html.append("<div class=\"english\" lang=\"en\">\n") }
+      page.html.append(markdown.blocks(part.lines(), true, true))
+      if part.stale() {
+        page.html.append("</div>\n")
+        page.stale += 1
+        while page.problems.size() > known { page.problems.remove(page.problems.size() - 1) }
+      }
+    }
+    return page
   }
 
 private:
@@ -566,12 +588,12 @@ private:
     return text
   }
 
-  /** Two spaces end a line with a break. Between two CJK characters a line end is no space. */
+  /** Two spaces end a line with a break. Between two Chinese or Japanese characters a line end is no space. */
   static def joinLines(text: String, at: Int, plain: StringBuilder): void {
     if at >= 2 && text.substring(at - 2, at) == "  " {
       while plain.length() > 0 && plain.charAt(plain.length() - 1) == ' ' { plain.setLength(plain.length() - 1) }
       plain.append("<br>\n")
-    } else if at > 0 && at + 1 < text.length() && Html::isWide(text.charAt(at - 1)) && Html::isWide(text.charAt(at + 1)) {
+    } else if at > 0 && at + 1 < text.length() && Html::isUnspaced(text.charAt(at - 1)) && Html::isUnspaced(text.charAt(at + 1)) {
       return
     } else { plain.append("\n") }
   }

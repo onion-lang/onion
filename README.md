@@ -81,14 +81,20 @@ completion, references and rename.
 
 ## Installation
 
-Install the latest release with one command (requires Java 17+):
+One command, on a machine with nothing on it. Without a JDK 17 or later, it brings one of its own.
 
 ```sh
+# Linux and macOS
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
 ```
 
-This downloads `onion.jar` from the latest GitHub Release and installs the
-`onion`, `onionc` and `onion-repl` commands into `~/.local/bin`.
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
+
+Run it again to update. [Options, other ways to install, and how to remove
+it](https://onion-lang.org/getting-started/installation/).
 
 Once installed, run scripts directly — shebang scripts work too:
 
@@ -113,6 +119,17 @@ onion test
 
 See the [Project CLI guide](https://onion-lang.org/tools/project-cli/)
 for the manifest, source layout, build cache, and test conventions.
+
+## With an AI agent
+
+A plugin teaches Claude Code, Codex and Antigravity to write Onion. It checks the code after each edit
+and gives the agent tools to run, test, debug and look things up. In Claude Code:
+
+```txt
+/plugin install onion --marketplace onion-lang/onion
+```
+
+[The other agents, and what is in it](docs/tools/ai-agents.md).
 
 ## Language Snapshot
 

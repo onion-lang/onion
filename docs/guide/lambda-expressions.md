@@ -48,6 +48,19 @@ retry(times = 3) { 5 }
 
 An overload that takes the arguments in their written order comes first.
 
+A parameter that is a record, a `Map.Entry`, a list or an array can be taken apart on the spot.
+Parentheses mark the parts, and `_` ignores one:
+
+```onion
+val prices = ["tea", "milk"].zip([300, 200])
+println(prices.map { (name, yen) -> "#{name}: #{yen}" })       // [tea: 300, milk: 200]
+println(prices.fold(0) { total, (_, yen) -> total + yen })     // 500
+```
+
+- `{ (a, b) -> ... }` takes **one** value of two parts. `{ a, b -> ... }` takes **two** values, as
+  a map's own methods give: `ages.filter { name, age -> age > 20 }`.
+- Using one where the other is needed is E0101, with a hint that shows the right form.
+
 In a condition position -- the condition of `if`, `while` and `do ... while`,
 the collection of `foreach ... in`, the scrutinee of `match`, the `for`
 header -- a bare `{` is the statement block, so `if flag { ... }` and

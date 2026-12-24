@@ -1,0 +1,97 @@
+import {
+  java.io.PrintStream
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.Arrays
+  onion.tools.LegacyCommands
+  onion.tools.OnionCli
+  onion.tools.OnionCliArguments
+  onion.tools.OnionCommands
+  onion.tools.ScriptRunner
+  onion.tools.project.ProjectCommands
+  regression.Invocation
+  regression.ProjectSuite
+}
+
+class ScriptCalls conforms LegacyCommands {
+public:
+  val calls: List[List[String]] = new ArrayList[List[String]]()
+  def this {}
+  def script(args: String[]): Int {
+    calls.add(Arrays::asList(args))
+    return 0
+  }
+  def repl(args: String[]): Int = 17
+}
+
+class OnionCommandHelpSpec extends ProjectSuite {
+  def run(args: List[String], legacy: LegacyCommands = new ScriptCalls()): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> OnionCli::run(args.toArray(new String[0]), scratch(), out, err, legacy, new ProjectCommands()))
+
+  /** Checks the exit code of `onion <words>`, and that its message contains `expected`. */
+  def script(words: List[String], code: Int, expected: String): void {
+    val saved = System::err
+    val buffer = new java.io.ByteArrayOutputStream()
+    var actual = 0
+    try (val err = new PrintStream(buffer, true, "UTF-8")) {
+      try {
+        System::setErr(err)
+        actual = ScriptRunner::runMain(words.toArray(new String[0]))
+      } finally { System::setErr(saved) }
+    }
+    val text = buffer.toString("UTF-8")
+    assertEquals(actual, code)
+    assert(text.contains(expected), text)
+  }
+
+public:
+  def this {
+    test("every command has help, by either spelling") {
+      foreach line in OnionCliArguments::usage().split("\n") {
+        val words = line.trim().split(" ")
+        if words.size < 2 || words[0] != "onion" || words[1].startsWith("[") { continue }
+        val name = words[1]
+        val asked = run(["help", name])
+        assertEquals(asked.exitCode(), 0)
+        assert(asked.stdout().contains("onion " + name), name)
+        // `debug` has a longer page of its own.
+        if name != "debug" { assertEquals(run([name, "--help"]).stdout(), asked.stdout()) }
+      }
+    }
+
+    test("`onion help` and `onion version` answer as the options do") {
+      val legacy = new ScriptCalls()
+      run(["help"], legacy)
+      run(["version"], legacy)
+      assertEquals(legacy.calls, [["--help"], ["--version"]])
+    }
+
+    test("a wrong use shows only that command's form") {
+      val result = run(["new"])
+      assertEquals(result.exitCode(), 2)
+      assert(result.stderr().contains("onion new [--web] <name>"))
+      assert(!result.stderr().contains("onion publish"))
+    }
+
+    test("the program's own --help is left to it") {
+      assert(!OnionCliArguments::asksForHelp(["--", "--help"].toArray(new String[0])))
+      assert(OnionCliArguments::asksForHelp(["--verbose", "-h"].toArray(new String[0])))
+    }
+
+    test("a mistyped command is answered with the nearest one") {
+      assertEquals(OnionCommands::nearest("buidl"), "build")
+      assertEquals(OnionCommands::nearest("db:migrat"), "db:migrate")
+      assertEquals(OnionCommands::nearest("zzzzzz"), null)
+      script(["buidl"], 2, "onion build")
+      assertEquals(run(["help", "tset"]).exitCode(), 2)
+    }
+
+    test("a missing file, a directory and an unknown option are named") {
+      script(["no-such.on"], -1, "no-such.on")
+      script([scratch().toString()], -1, "onion run")
+      script(["--nope"], -1, "--nope")
+    }
+  }
+}
+
+new OnionCommandHelpSpec().run()

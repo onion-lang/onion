@@ -31,10 +31,13 @@ public:
     text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
       .replace("&nbsp;", " ").replace("&amp;", "&")
 
-  /** A character of a script written without spaces between words. */
+  /** A character as wide as two Latin ones, where a line may break on either side. */
   static def isWide(c: Char): Boolean =
     (c >= '\u3000' && c <= '\u30ff') || (c >= '\u3400' && c <= '\u9fff') ||
     (c >= '\uac00' && c <= '\ud7a3') || (c >= '\uf900' && c <= '\ufaff') || (c >= '\uff01' && c <= '\uff60')
+
+  /** Korean characters are wide too, but Korean puts spaces between its words. */
+  static def isUnspaced(c: Char): Boolean = isWide(c) && !(c >= '\uac00' && c <= '\ud7a3')
 
   static def shorten(text: String, limit: Int): String {
     if text.length() <= limit { return text }

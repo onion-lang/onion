@@ -10,7 +10,7 @@ Use `derive!(Json)` on a record to automatically generate `toJson` and `fromJson
 record User(id: Int, name: String, email: String) derive!(Json)
 
 val user = new User(1, "Alice", "alice@example.com")
-val json = User::toJson(user)
+val json = user.toJson()
 println(json)
 
 val parsed: User? = User::fromJson(json)
@@ -99,7 +99,7 @@ try {
 
 // Round-trip
 val bob = new User(42, "Bob", "bob@example.com")
-val back = User::fromJson(User::toJson(bob))
+val back = User::fromJson(bob.toJson())
 if back != null {
   println("roundtrip=" + back.name())
 }

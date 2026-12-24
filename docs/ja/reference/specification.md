@@ -401,7 +401,8 @@ record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json, Yaml)
 | `Json` | `R::fromJson(s: String): R?` | `R::toJson(v: R): String` |
 | `Yaml` | `R::fromYaml(s: String): R?` | `R::toYaml(v: R): String` |
 
-合成されるメソッドは static です。`v.toJson()` ではなく、`R::toJson(v)` のように record 型に対して呼びます。
+合成されるメソッドは static です。値に対する呼び出し `v.toJson()` は `R::toJson(v)` を実行します。`toYaml` と `toMap` も同じです。
+同じ名前のメソッド、コンポーネント、拡張メソッドがあれば、そちらが優先されます。
 コンポーネントがこれらと同じ名前を持っても構いません。
 `record P(toJson: Int, n: Int) derive!(Json)` では、`p.toJson()` はコンポーネントのアクセサ、
 `P::toJson(p)` はシリアライザです。

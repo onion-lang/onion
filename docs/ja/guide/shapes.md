@@ -24,7 +24,7 @@
 | 成分 | スカラーと、スカラーの `T?` | スカラー、`T?`、`List`、入れ子のレコード |
 | 失敗 | `null` | すべての欠陥とそのパスを持つ `Outcome` |
 | 形式 | JSON と YAML | JSON のみ |
-| 呼び出し | `User::toJson(u)`、`User::fromJson(s)` | `Doc::doc().print(d)`、`Doc::doc().parse(s)` |
+| 呼び出し | `u.toJson()`、`User::fromJson(s)` | `Doc::doc().print(d)`、`Doc::doc().parse(s)` |
 | 付随機能 | `toMap` / `fromMap` | `jsonSchema()`、法則（law） |
 
 - **`derive!(Json, Yaml)`:** スカラーだけの平らなレコードで、1 行で呼びたいとき、または YAML が必要なときです。

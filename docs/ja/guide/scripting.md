@@ -119,14 +119,14 @@ val one  = Access::parse(line)                          // Access?（不一致�
 
 ## シリアライズの導出（derive!）
 
-`derive!(Json)` / `derive!(Yaml)` でレコードの形から双方向のシリアライズを導出します。`derive!` は型クラスではなくマクロです（`!` が展開の印）。導出されるメソッドは static です。`u.toJson()` ではなく `User::toJson(u)` と呼びます。
+`derive!(Json)` / `derive!(Yaml)` でレコードの形から双方向のシリアライズを導出します。`derive!` は型クラスではなくマクロです（`!` が展開の印）。書き出しは `u.toJson()`、読み込みは `User::fromJson(s)` です。
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)
 
-User::toJson(u)            // {"name":"ko","age":3}
+u.toJson()                 // {"name":"ko","age":3}
 val a = User::fromJson(s)  // User?
-User::toYaml(u)            // name: ko\nage: 3
+u.toYaml()                 // name: ko\nage: 3
 val b = User::fromYaml(s)  // User?
 ```
 

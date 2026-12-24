@@ -31,8 +31,9 @@ public:
     test("emphasis next to Japanese punctuation") {
       assertEquals(html("これは**「強調」**です。"), "<p>これは<strong>「強調」</strong>です。</p>")
     }
-    test("a line end between Japanese characters is not a space") {
+    test("a line end between Japanese characters is not a space, between Korean ones it is") {
       assertEquals(html("日本語の\n文章 and\nEnglish"), "<p>日本語の文章 and\nEnglish</p>")
+      assertEquals(html("한국어\n문장"), "<p>한국어\n문장</p>")
     }
     test("headings carry ids and may name their own") {
       assertEquals(ids("# One\n## Two {#own}\n## Three {: #third }"), ["one", "own", "third"])

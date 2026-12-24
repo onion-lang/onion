@@ -35,3 +35,6 @@
 # and the en/ja parity specs still catch a duplicate or missing key at build time.
 src/main/resources/errorMessage.properties    merge=union
 src/main/resources/errorMessage_ja.properties merge=union
+
+# Coding agents run the hook with sh, which refuses CRLF.
+plugins/onion/hooks/*.sh text eol=lf

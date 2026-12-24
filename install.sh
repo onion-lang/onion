@@ -1,214 +1,289 @@
 #!/bin/sh
-# Onion Language Installer
+# Installs Onion on Linux and macOS. On Windows, use install.ps1.
 #
-# Quick install (downloads the latest release):
 #   curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
 #
-# Install a specific version:
-#   curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.2.0
-#
-# Build from a source checkout instead of downloading:
-#   ./install.sh --from-source
-#
-# Environment variables:
-#   ONION_INSTALL_DIR  Install prefix (default: ~/.local)
-#   ONION_VERSION      Release tag to install (default: latest)
-set -e
+# Nothing has to be there first: without a JDK 17 or later, it installs one for Onion alone.
+# Run it again to update. Options go after `sh -s --`; --help lists them.
+set -eu
 
-REPO="onion-lang/onion"
-INSTALL_DIR="${ONION_INSTALL_DIR:-$HOME/.local}"
-VERSION="${ONION_VERSION:-latest}"
-FROM_SOURCE=0
+RELEASES="${ONION_RELEASES:-https://github.com/onion-lang/onion/releases}"   # only the tests set these two
+JDK_API="${ONION_JDK_API:-https://api.adoptium.net}"
+JDK_FEATURE=25
+MARK="# added by the Onion installer"
 
-for arg in "$@"; do
-  case "$arg" in
-    --from-source) FROM_SOURCE=1 ;;
-    --version=*) VERSION="${arg#--version=}" ;;
-    -h|--help)
-      sed -n '2,16p' "$0" 2>/dev/null || echo "see header of install.sh"
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $arg" >&2
-      exit 1
-      ;;
-  esac
-done
-
-BIN_DIR="$INSTALL_DIR/bin"
-LIB_DIR="$INSTALL_DIR/lib/onion"
-
-echo "=== Onion Language Installer ==="
-echo ""
-echo "Install location: $INSTALL_DIR"
-
-# ---- Check Java ----
-if ! command -v java >/dev/null 2>&1; then
-  echo "Error: Java not found. Please install Java 17+." >&2
+fail() {
+  echo "Error: $1" >&2
   exit 1
-fi
-JAVA_VERSION=$(java -version 2>&1 | head -1 | cut -d'"' -f2 | cut -d'.' -f1)
-case "$JAVA_VERSION" in
-  ''|*[!0-9]*)
-    echo "Warning: could not determine Java version; continuing." ;;
-  *)
-    if [ "$JAVA_VERSION" -lt 17 ]; then
-      echo "Error: Java 17+ is required (found $JAVA_VERSION)." >&2
-      exit 1
-    fi
-    echo "Found Java version: $JAVA_VERSION" ;;
-esac
-
-mkdir -p "$BIN_DIR" "$LIB_DIR"
-
-# ---- Obtain onion.jar ----
-if [ "$FROM_SOURCE" = "1" ]; then
-  # Find the checkout: the directory this script lives in, or the current directory.
-  SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" 2>/dev/null && pwd)
-  if [ -f "$SCRIPT_DIR/build.on" ]; then
-    SRC_DIR="$SCRIPT_DIR"
-  elif [ -f "./build.on" ]; then
-    SRC_DIR="$(pwd)"
-  else
-    echo "Error: --from-source requires running inside an onion checkout." >&2
-    echo "  git clone https://github.com/$REPO && cd onion && ./install.sh --from-source" >&2
-    exit 1
-  fi
-  echo ""
-  echo "Building onion.jar from source ($SRC_DIR)..."
-  (cd "$SRC_DIR" && java -jar bootstrap/seed/onion-seed.jar build.on assembly)
-  JAR_PATH="$SRC_DIR/target/standalone/onion-assembly.jar"
-  if [ ! -f "$JAR_PATH" ]; then
-    echo "Error: onion.jar not found after build" >&2
-    exit 1
-  fi
-  cp "$JAR_PATH" "$LIB_DIR/onion.jar"
-else
-  fetch() { # fetch URL [output]
-    if command -v curl >/dev/null 2>&1; then
-      if [ -n "$2" ]; then curl -fL --progress-bar -o "$2" "$1"; else curl -fsSL "$1"; fi
-    elif command -v wget >/dev/null 2>&1; then
-      if [ -n "$2" ]; then wget -q --show-progress -O "$2" "$1"; else wget -qO- "$1"; fi
-    else
-      echo "Error: curl or wget is required." >&2
-      exit 1
-    fi
-  }
-
-  if [ "$VERSION" = "latest" ]; then
-    # 'releases/latest' ignores prereleases, so resolve the newest release
-    # (prereleases included) through the API instead.
-    VERSION=$(fetch "https://api.github.com/repos/$REPO/releases?per_page=1" \
-      | grep '"tag_name"' | head -1 | sed 's/.*"tag_name"[^"]*"\([^"]*\)".*/\1/')
-    if [ -z "$VERSION" ]; then
-      echo "Error: could not determine the latest release of $REPO." >&2
-      exit 1
-    fi
-    echo ""
-    echo "Latest release: $VERSION"
-  fi
-  # Release assets are versioned (onion-<version>.jar), so resolve the jar's
-  # download URL from the release rather than assuming a fixed name.
-  URL=$(fetch "https://api.github.com/repos/$REPO/releases/tags/$VERSION" \
-    | grep '"browser_download_url"' \
-    | sed 's/.*"browser_download_url"[^"]*"\([^"]*\)".*/\1/' \
-    | grep -E '/onion-[^/]*\.jar$' | head -1)
-  if [ -z "$URL" ]; then
-    # Fallback: the conventional versioned name (tag without a leading 'v').
-    URL="https://github.com/$REPO/releases/download/$VERSION/onion-${VERSION#v}.jar"
-  fi
-  echo ""
-  echo "Downloading $URL ..."
-  fetch "$URL" "$LIB_DIR/onion.jar.tmp"
-  mv "$LIB_DIR/onion.jar.tmp" "$LIB_DIR/onion.jar"
-fi
-echo "  $LIB_DIR/onion.jar"
-
-# ---- Extra JVM flags (suppress the harmless sun.misc.Unsafe warning on new JDKs) ----
-JVM_FLAGS=""
-if java --sun-misc-unsafe-memory-access=allow -version >/dev/null 2>&1; then
-  JVM_FLAGS="--sun-misc-unsafe-memory-access=allow"
-fi
-
-# ---- AppCDS archive (halves JVM startup for scripts) ----
-echo ""
-echo "Making the startup archive (faster startup)..."
-rm -f "$LIB_DIR/onion.jsa" "$LIB_DIR/onion.jsa.key"
-if ! java -cp "$LIB_DIR/onion.jar" onion.tools.StartupArchive make "$LIB_DIR/onion.jsa" >/dev/null 2>&1; then
-# Releases up to 0.171 have no StartupArchive.
-CDS_TMP="$(mktemp /tmp/onion-cds-XXXXXX.on)"
-echo 'IO::println("")' > "$CDS_TMP"
-if java $JVM_FLAGS -XX:+UseParallelGC -XX:ArchiveClassesAtExit="$LIB_DIR/onion.jsa" \
-     -cp "$LIB_DIR/onion.jar" onion.tools.OnionCli "$CDS_TMP" >/dev/null 2>&1 \
-   && [ -f "$LIB_DIR/onion.jsa" ]; then :; else rm -f "$LIB_DIR/onion.jsa"; fi
-rm -f "$CDS_TMP"
-fi
-if [ -f "$LIB_DIR/onion.jsa" ]; then
-  echo "  $LIB_DIR/onion.jsa"
-else
-  echo "  (skipped: this JVM cannot make one)"
-fi
-
-# ---- Write launchers ----
-write_launcher() {
-  name="$1"
-  main_class="$2"
-  extra="$3"
-  cat > "$BIN_DIR/$name" <<LAUNCHER
-#!/bin/sh
-ONION_JAR="$LIB_DIR/onion.jar"
-if [ -z "\$JAVA_HOME" ]; then
-    JAVA_CMD="java"
-else
-    JAVA_CMD="\$JAVA_HOME/bin/java"
-fi
-# The parallel collector: a compile is one short-lived burst of allocation, and G1 costs it
-# about 10% of its time for nothing (see bin/onion-jvm.sh in the distribution). A
-# collector named in ONION_JAVA_OPTS wins -- the JVM refuses two.
-GC_FLAGS=""
-case "\$ONION_JAVA_OPTS" in
-    *GC*) ;;
-    *) GC_FLAGS="-XX:+UseParallelGC" ;;
-esac
-CDS_FLAGS="-Donion.startup.archive=$LIB_DIR/onion.jsa"
-if [ -f "$LIB_DIR/onion.jsa" ]; then
-    # -Xshare:auto means an archive built by a different JDK, or for an install that has
-    # since moved, is refused and the JVM carries on normally -- but it says so on stderr
-    # every run, which lands in anything capturing this tool's output. Silence it unless
-    # ONION_DEBUG_STARTUP asks to see it.
-    CDS_FLAGS="\$CDS_FLAGS -XX:SharedArchiveFile=$LIB_DIR/onion.jsa -Xshare:auto"
-    [ -z "\$ONION_DEBUG_STARTUP" ] && CDS_FLAGS="\$CDS_FLAGS -Xlog:cds=off -Xlog:cds+dynamic=off"
-fi
-$extra
-exec "\$JAVA_CMD" $JVM_FLAGS \$GC_FLAGS \$CDS_FLAGS \$ONION_JAVA_OPTS -cp "\$ONION_JAR\${CLASSPATH:+:\$CLASSPATH}" $main_class "\$@"
-LAUNCHER
-  chmod +x "$BIN_DIR/$name"
-  echo "  $BIN_DIR/$name"
 }
 
-write_launcher onion onion.tools.OnionCli ""
-write_launcher onionc onion.tools.CompilerFrontend ""
-write_launcher onionjar onion.tools.OnionJar ""
-write_launcher onion-repl onion.tools.Repl ""
+usage() {
+  cat <<'USAGE'
+usage: install.sh [--version=X.Y.Z] [--no-jdk] [--no-modify-path] [--from-source] [--uninstall]
 
-echo ""
-echo "=== Installation Complete ==="
-echo ""
+  --version=X.Y.Z     a release other than the latest
+  --no-jdk            never download a JDK
+  --no-modify-path    leave the shell's startup file alone
+  --from-source       build the checkout this script is in, in place of a download
+  --uninstall         remove what this script installed
 
-case ":$PATH:" in
-  *":$BIN_DIR:"*) ;;
-  *)
-    echo "Add this to your ~/.bashrc or ~/.zshrc:"
-    echo ""
-    echo "  export PATH=\"$BIN_DIR:\$PATH\""
-    echo ""
-    ;;
-esac
+Environment variables:
+  ONION_INSTALL_DIR   where to install (default: ~/.local)
+  ONION_VERSION       the same as --version
+USAGE
+}
 
-echo "Usage:"
-echo "  onion script.on      # Run a script"
-echo "  onion repl           # Start the REPL"
-echo "  onionc -d out src/   # Compile to .class files"
-echo ""
-echo "Shebang scripts work too:"
-echo "  #!/usr/bin/env onion"
+# fetch URL FILE
+fetch() {
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL --retry 3 -o "$2" "$1"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -q -O "$2" "$1"
+  else
+    fail "curl or wget is required."
+  fi
+}
+
+# verify FILE SHA256
+verify() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    actual=$(sha256sum < "$1")
+  else
+    actual=$(shasum -a 256 < "$1")   # macOS
+  fi
+  [ -n "$2" ] && [ "${actual%% *}" = "$2" ] || fail "The checksum of $(basename "$1") does not match. Nothing was changed; try again."
+}
+
+# A word that the shell reads back as it is.
+quoted() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
+
+# ---- Java ----
+
+# What the Java that the launchers would start is: a `jdk`, only a `runtime` (without the module
+# jdk.jdi, Onion runs but its debugger does not), or `none` that is new enough. On macOS,
+# /usr/bin/java exists without any Java, so ask it.
+java_kind() {
+  java="java"
+  [ -z "${JAVA_HOME:-}" ] || java="$JAVA_HOME/bin/java"
+  major=$("$java" -version 2>&1 | sed -n 's/.* version "\(1\.\)\{0,1\}\([0-9]*\).*/\2/p' | head -n 1) || true
+  if [ -z "$major" ] || [ "$major" -lt 17 ]; then
+    echo none
+  elif "$java" --list-modules 2>/dev/null | grep '^jdk\.jdi' >/dev/null; then
+    echo jdk
+  else
+    echo runtime
+  fi
+}
+
+install_jdk() {
+  case "$(uname -s)" in
+    Darwin) os=mac ;;
+    Linux) if ls /lib/ld-musl-* >/dev/null 2>&1; then os=alpine-linux; else os=linux; fi ;;
+    *) fail "There is no JDK to download for $(uname -s). Install a JDK 17 or later first." ;;
+  esac
+  case "$(uname -m)" in
+    x86_64|amd64) arch=x64 ;;
+    arm64|aarch64) arch=aarch64 ;;
+    *) fail "There is no JDK to download for $(uname -m). Install a JDK 17 or later first." ;;
+  esac
+  fetch "$JDK_API/v3/assets/latest/$JDK_FEATURE/hotspot?architecture=$arch&image_type=jdk&os=$os&vendor=eclipse" "$work/jdk.json" ||
+    fail "Cannot reach $JDK_API. Install a JDK 17 or later yourself, then run this again."
+  # The answer has an installer too on some systems; the archive is the one called "package".
+  tr ',{}' '\n\n\n' < "$work/jdk.json" | awk '/"package"/ { on = 1 } on' > "$work/package"
+  url=$(sed -n 's/^ *"link" *: *"\([^"]*\)".*/\1/p' "$work/package" | head -n 1)
+  sum=$(sed -n 's/^ *"checksum" *: *"\([^"]*\)".*/\1/p' "$work/package" | head -n 1)
+  [ -n "$url" ] && [ -n "$sum" ] || fail "There is no JDK $JDK_FEATURE for $os $arch. Install a JDK 17 or later yourself, then run this again."
+  if [ "$(cat "$JDK_DIR/onion-checksum" 2>/dev/null)" = "$sum" ]; then return; fi
+
+  echo "Downloading a JDK for Onion (Eclipse Temurin $JDK_FEATURE, about 140 MB)..."
+  fetch "$url" "$work/jdk.tar.gz" || fail "Cannot download $url"
+  verify "$work/jdk.tar.gz" "$sum"
+  mkdir "$work/jdk"
+  tar -xzf "$work/jdk.tar.gz" -C "$work/jdk"
+  for root in "$work"/jdk/*/Contents/Home "$work"/jdk/*; do   # the first one is macOS
+    if [ -x "$root/bin/java" ]; then
+      echo "$sum" > "$root/onion-checksum"
+      # The JDK for macOS comes without its own class archive, which Onion's builds on.
+      [ -f "$root/lib/server/classes.jsa" ] || "$root/bin/java" -Xshare:dump >/dev/null 2>&1 || true
+      rm -rf "${JDK_DIR:?}"
+      mv "$root" "$JDK_DIR"
+      return
+    fi
+  done
+  fail "The JDK archive has no bin/java."
+}
+
+# ---- Onion ----
+
+download_onion() {
+  VERSION="${VERSION#v}"
+  if [ "$VERSION" = latest ]; then
+    from="$RELEASES/latest/download"
+  else
+    case "$VERSION" in
+      *[!0-9A-Za-z.+-]*) fail "Not an Onion version: $VERSION" ;;
+      [0-9]*.[0-9]*.[0-9]*) ;;
+      *) fail "Not an Onion version: $VERSION" ;;
+    esac
+    from="$RELEASES/download/v$VERSION"
+  fi
+  fetch "$from/checksums.txt" "$work/checksums.txt" || fail "Cannot download Onion $VERSION from $RELEASES"
+  zip=$(awk '$2 ~ /^onion-dist-.*\.zip$/ { print $2; exit }' "$work/checksums.txt")
+  sum=$(awk '$2 ~ /^onion-dist-.*\.zip$/ { print $1; exit }' "$work/checksums.txt")
+  [ -n "$zip" ] || fail "Release $VERSION has no onion-dist ZIP."
+  VERSION="${zip#onion-dist-}"
+  VERSION="${VERSION%.zip}"
+  echo "Downloading Onion $VERSION..."
+  fetch "$RELEASES/download/v$VERSION/$zip" "$work/$zip" || fail "Cannot download $zip"
+  verify "$work/$zip" "$sum"
+  mkdir "$work/dist"
+  if command -v unzip >/dev/null 2>&1; then
+    unzip -q "$work/$zip" -d "$work/dist"
+  else
+    # Many servers and containers have no unzip. A JDK has jar.
+    jar=jar
+    [ -z "${JAVA_HOME:-}" ] || jar="$JAVA_HOME/bin/jar"
+    [ ! -x "$JDK_DIR/bin/jar" ] || jar="$JDK_DIR/bin/jar"
+    (cd "$work/dist" && "$jar" -xf "$work/$zip") || fail "Cannot unpack $zip. Install unzip."
+  fi
+}
+
+build_onion() {
+  source=$(CDPATH= cd -- "$(dirname "$0")" 2>/dev/null && pwd) || source=.
+  [ -f "$source/build.on" ] || source=$(pwd)
+  [ -f "$source/build.on" ] || fail "--from-source needs a checkout: git clone https://github.com/onion-lang/onion"
+  java="java"
+  [ -z "${JAVA_HOME:-}" ] || java="$JAVA_HOME/bin/java"
+  [ ! -x "$JDK_DIR/bin/java" ] || java="$JDK_DIR/bin/java"
+  echo "Building Onion in $source..."
+  (cd "$source" && "$java" -jar bootstrap/seed/onion-seed.jar build.on build)
+  cp -R "$source/target/standalone/dist" "$work/dist"
+}
+
+# A command in $BIN_DIR starts the one of the distribution, with the JDK that was installed for it.
+write_command() {
+  cat > "$work/command" <<COMMAND
+#!/bin/sh
+$MARK
+unset ONION_HOME
+if [ -x $(quoted "$JDK_DIR/bin/java") ]; then
+    JAVA_HOME=$(quoted "$JDK_DIR")
+    export JAVA_HOME
+fi
+exec $(quoted "$HOME_DIR/bin/$1") "\$@"
+COMMAND
+  chmod +x "$work/command"
+  mv -f "$work/command" "$BIN_DIR/$1"
+}
+
+install_onion() {
+  if [ -d "$HOME_DIR" ] && [ ! -f "$HOME_DIR/onion.jar" ] && [ -n "$(ls -A "$HOME_DIR")" ]; then
+    fail "$HOME_DIR holds something other than Onion. Set ONION_INSTALL_DIR to another directory."
+  fi
+  chmod +x "$work"/dist/bin/*
+  rm -rf "${HOME_DIR:?}"
+  mv "$work/dist" "$HOME_DIR"
+  for file in "$HOME_DIR"/bin/*; do
+    case "$file" in *.bat|*.sh) ;; *) write_command "$(basename "$file")" ;; esac
+  done
+  echo 'println("ok")' > "$work/check.on"
+  # This first run also writes the class archive that halves the time later runs take to start.
+  # A JVM that cannot write one still runs the program.
+  # The JVM writes its remarks on the archive between the program's lines.
+  ONION_GENERATE_CDS=1 "$BIN_DIR/onion" "$work/check.on" > "$work/log" 2>&1 || true
+  grep -x ok "$work/log" >/dev/null || { cat "$work/log" >&2; fail "Onion is installed in $HOME_DIR, but does not run."; }
+}
+
+# ---- PATH ----
+
+startup_file() {
+  case "$(basename "${SHELL:-sh}")" in
+    zsh) echo "${ZDOTDIR:-$HOME}/.zshrc" ;;
+    bash) if [ "$(uname -s)" = Darwin ]; then echo "$HOME/.bash_profile"; else echo "$HOME/.bashrc"; fi ;;
+    fish) echo "${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/onion.fish" ;;
+    *) echo "$HOME/.profile" ;;
+  esac
+}
+
+modify_path() {
+  case ":$PATH:" in *":$BIN_DIR:"*) return ;; esac
+  file=$(startup_file)
+  case "$file" in
+    *.fish) line="set -gx PATH $(quoted "$BIN_DIR") \$PATH" ;;
+    *) line="export PATH=$(quoted "$BIN_DIR"):\"\$PATH\"" ;;
+  esac
+  if [ "$MODIFY_PATH" = 0 ]; then
+    printf '\nTo use the commands, add this to %s:\n\n  %s\n' "$file" "$line"
+    return
+  fi
+  if ! grep -F "$line" "$file" >/dev/null 2>&1; then
+    mkdir -p "$(dirname "$file")"
+    printf '\n%s  %s\n' "$line" "$MARK" >> "$file"
+    echo "Added $BIN_DIR to the PATH in $file."
+  fi
+  printf '\nOpen a new terminal, or run this in the current one:\n\n  %s\n' "$line"
+}
+
+uninstall() {
+  [ -f "$HOME_DIR/onion.jar" ] || fail "There is no Onion in $HOME_DIR."
+  for file in "$BIN_DIR"/onion*; do
+    if grep -F -e "$MARK" -e "$HOME_DIR/onion.jar" "$file" >/dev/null 2>&1; then rm -f "${file:?}"; fi
+  done
+  rm -rf "${HOME_DIR:?}" "${JDK_DIR:?}"
+  file=$(startup_file)
+  if grep -F "$MARK" "$file" >/dev/null 2>&1; then
+    grep -v -F "$MARK" "$file" > "$work/startup" || true
+    cat "$work/startup" > "$file"   # not mv: the file may be a link
+  fi
+  echo "Onion is removed."
+}
+
+# Everything runs from here, so that a download cut in the middle runs nothing.
+main() {
+  VERSION="${ONION_VERSION:-latest}"
+  FROM_SOURCE=0
+  JDK=1
+  MODIFY_PATH=1
+  UNINSTALL=0
+  for arg in "$@"; do
+    case "$arg" in
+      --version=*) VERSION="${arg#--version=}" ;;
+      --no-jdk) JDK=0 ;;
+      --no-modify-path) MODIFY_PATH=0 ;;
+      --from-source) FROM_SOURCE=1 ;;
+      --uninstall) UNINSTALL=1 ;;
+      -h|--help) usage; exit 0 ;;
+      *) echo "Unknown option: $arg" >&2; usage >&2; exit 2 ;;
+    esac
+  done
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) fail "On Windows, run this in PowerShell: irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex" ;;
+  esac
+
+  prefix="${ONION_INSTALL_DIR:-$HOME/.local}"
+  mkdir -p "$prefix/bin" "$prefix/lib"
+  prefix=$(CDPATH= cd -- "$prefix" && pwd)
+  BIN_DIR="$prefix/bin"
+  HOME_DIR="$prefix/lib/onion"
+  JDK_DIR="$prefix/lib/onion-jdk"
+  # On the same disk as the target, so that putting a finished download in place is one step.
+  work=$(mktemp -d "$prefix/lib/onion-install-XXXXXX")
+  trap 'rm -rf "${work:?}"' EXIT
+  trap 'exit 1' HUP INT TERM
+
+  if [ "$UNINSTALL" = 1 ]; then uninstall; return; fi
+
+  if [ "$JDK" = 0 ]; then
+    [ -d "$JDK_DIR" ] || [ "$(java_kind)" != none ] || fail "Onion needs Java 17 or later. Install it, or leave out --no-jdk."
+  elif [ -d "$JDK_DIR" ] || [ "$(java_kind)" != jdk ]; then
+    install_jdk   # or update it
+  fi
+  if [ "$FROM_SOURCE" = 1 ]; then build_onion; else download_onion; fi
+  install_onion
+  version=$("$BIN_DIR/onion" --version 2>/dev/null | sed -n 's/.*version //p')
+  echo "Installed Onion $version in $HOME_DIR"
+  modify_path
+  printf '\nThen try it:\n\n  onion repl          # type Onion, see the result\n  onion new hello     # start a project\n'
+}
+
+main "$@"

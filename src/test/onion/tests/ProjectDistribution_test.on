@@ -83,13 +83,6 @@ public:
       assert(!contents.contains("onion.tools.ScriptRunner"))
     }
 
-    test("installer writes a unified launcher and standalone compiler and REPL") {
-      val contents = Files::readString(root.resolve("install.sh"))
-      assert(contents.contains("write_launcher onion onion.tools.OnionCli \"\""))
-      assert(contents.contains("write_launcher onionc onion.tools.CompilerFrontend \"\""))
-      assert(contents.contains("write_launcher onion-repl onion.tools.Repl \"\""))
-    }
-
     test("the distribution creates, runs, tests and cleans a project") {
       val defaultDist = root.resolve("target/standalone/dist")
       val dist = Path::of(System::getProperty("onion.dist.path", defaultDist.toString())).toRealPath()

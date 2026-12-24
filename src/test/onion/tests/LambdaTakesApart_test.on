@@ -1,0 +1,45 @@
+import {
+  regression.ShellSuite
+}
+
+/** `{ (a, b) -> ... }`: a parameter of a trailing lambda that is taken apart. */
+class LambdaTakesApartSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    val pairs = "val ps = [1, 2].zip([3, 4])\n"
+
+    test("a pair, a record, a list, an array and a map entry are taken apart") {
+      assertEquals(out(pairs + "println(ps.map { (a, b) -> a * b })\n"), "[3, 8]\n")
+      assertEquals(out("record P(x: Int, y: Int)\nprintln([new P(1, 2)].map { (x, y) -> x - y })\n"), "[-1]\n")
+      assertEquals(out("println([[1, 2], [3, 4]].map { (a, b) -> a + b })\n"), "[3, 7]\n")
+      assertEquals(out("println([\"a=1\"].map { s -> s.split(\"=\") }.map { (k, v) -> v + k })\n"), "[1a]\n")
+      assertEquals(out("println([\"a\": 1].toList.map { (k, v) -> k + v })\n"), "[a1]\n")
+    }
+
+    test("it stands beside other parameters") {
+      assertEquals(out(pairs + "println(ps.fold(0) { acc, (a, b) -> acc + a * b })\n"), "11\n")
+      assertEquals(out(pairs + "println(ps.mapIndexed { i, (a, _) -> i + a })\n"), "[1, 3]\n")
+    }
+
+    test("one lambda inside another keeps its own parts") {
+      assertEquals(out(pairs + "println(ps.map { (a, b) -> ps.map { (c, d) -> a + b + c + d } })\n"), "[[8, 10], [10, 12]]\n")
+    }
+
+    test("in a condition it is still a lambda") {
+      assertEquals(out(pairs + "if ps.any { (a, b) -> a + b > 5 } { println(\"yes\") }\n"), "yes\n")
+    }
+
+    test("the parts have their types") {
+      assertEquals(out("println([1].zip([\"ab\"]).map { (n, s) -> n + s.length() })\n"), "[3]\n")
+    }
+
+    test("`_` ignores as many values as needed") {
+      assertEquals(out("val (_, _, c) = [1, 2, 3]\nprintln(c)\n"), "3\n")
+      assertEquals(out("println([[1, 2, 3]].map { (_, _, c) -> c })\n"), "[3]\n")
+    }
+  }
+}
+
+new LambdaTakesApartSpec().run()

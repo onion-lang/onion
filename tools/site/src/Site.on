@@ -34,6 +34,8 @@ class Settings(val file: String) {
 public:
   val texts: HashMap[String, String] = new HashMap[String, String]()
   val excluded: ArrayList[String] = new ArrayList[String]()
+  /** The languages translated section by section (`Translation`); the site takes them from `docs/<code>/`. */
+  val translations: ArrayList[String] = new ArrayList[String]()
   /** Each language other than English, with the navigation group that holds its pages. */
   val languages: LinkedHashMap[String, Entry] = new LinkedHashMap[String, Entry]()
   val root: Entry = new Entry("", null, null)
@@ -57,11 +59,12 @@ public:
       }
     }
     foreach key in data.keySet() {
-      if !KEYS.contains(key) && !["exclude", "languages", "nav"].contains(key) {
+      if !KEYS.contains(key) && !["exclude", "languages", "translations", "nav"].contains(key) {
         settings.problems.add(new Problem(file, 0, "unknown setting `" + key + "`"))
       }
     }
     if data.get("exclude") != null { foreach item in Json::asArray(data.get("exclude")) { settings.excluded.add(item.toString()) } }
+    if data.get("translations") != null { foreach item in Json::asArray(data.get("translations")) { settings.translations.add(item.toString()) } }
     if data.get("nav") != null { settings.group(settings.root, Json::asArray(data.get("nav"))) }
     if data.get("languages") != null {
       val named = Json::asObject(data.get("languages"))
@@ -83,6 +86,9 @@ public:
     foreach code in languages.keySet() { if entry.isWithin(languages.get(code)) { return code } }
     return "en"
   }
+
+  /** Every language's code, English first. */
+  def codes(): List[String] = ["en"] + languages.keySet().toList
 
   /** The entries shown as tabs in a language. */
   def tabs(language: String): List[Entry] {
@@ -122,6 +128,9 @@ public:
     return stem + "/"
   }
 
+  /** The path of the English page. In a translation, links are written as that page writes them. */
+  def original(): String = if language == "en" { source } else { source.substring(language.length() + 1) }
+
   def isHome(): Boolean = address.isEmpty() || address == language + "/"
 }
 
@@ -133,6 +142,7 @@ public:
   val files: TreeMap[String, File] = new TreeMap[String, File]()
   val problems: ArrayList[Problem] = new ArrayList[Problem]()
   val skipped: HashSet[String] = new HashSet[String]()
+  val languages: LinkedHashMap[String, Language] = new LinkedHashMap[String, Language]()
 
   static def load(docs: File): Site {
     val file = new File(docs, "site.json")
@@ -201,12 +211,59 @@ private:
         problems.addAll(content.problems)
       }
     }
+    foreach code in settings.translations { translation(code) }
     foreach file in files.keySet() {
       if file.endsWith(".md") { problem(shown(file), 0, "this page is not in the navigation; add it to " + settings.file + " or exclude it") }
     }
     foreach page in pages.values() { foreach link in page.content.links { resolve(page, link, true) } }
     foreach file in files.keySet() { if file.endsWith(".html") { checkHtml(file) } }
     fences()
+  }
+
+  /** Adds the pages of `docs/<code>/`. The navigation is the English one, with a page's own language where it has one. */
+  def translation(code: String): void {
+    val setting = code + "/language.json"
+    val language = Language::read(code, shown(setting), if files.containsKey(setting) { Files::readText(files.get(setting)) } else { null }, problems)
+    files.remove(setting)
+    languages.put(code, language)
+    if !files.containsKey(code + "/index.md") { problem(shown(code + "/index.md"), 0, "a language needs its home page") }
+    val root = new Entry(language.name, null, null)
+    settings.languages.put(code, root)
+    foreach entry in settings.root.children { if !settings.languages.containsValue(entry) { mirror(entry, root, language) } }
+    foreach file in files.keySet().toList {
+      if file.startsWith(code + "/") && file.endsWith(".md") {
+        problem(shown(file), 0, "this translates no page in the navigation; move or delete it with its English page")
+        files.remove(file)
+      }
+    }
+  }
+
+  def mirror(entry: Entry, parent: Entry, language: Language): void {
+    val named: String? = language.titles.get(entry.title)
+    val path = entry.path
+    if path == null {
+      val group = new Entry(named ?: entry.title, null, parent)
+      parent.children.add(group)
+      foreach child in entry.children { mirror(child, group, language) }
+      return
+    }
+    val own = language.code + "/" + path
+    if !pages.containsKey(path) || !files.containsKey(own) {
+      parent.children.add(new Entry(named ?: entry.title, path, parent))
+      return
+    }
+    val source = pages.get(path).content
+    val parts = Translation::compose(shown(own), Files::readText(new File(docs, path!!)), source, Files::readText(files.get(own)), problems)
+    val content = Markdown::render(shown(own), parts)
+    problems.addAll(content.problems)
+    val title = if named != null { named!! } else if content.headings.isEmpty() { entry.title } else { content.headings[0].text() }
+    val mine = new Entry(title, own, parent)
+    parent.children.add(mine)
+    settings.entries.add(mine)
+    val page = new Page(own, mine, language.code, content)
+    foreach heading in content.headings { page.ids.add(heading.id()) }
+    pages.put(own, page)
+    files.remove(own)
   }
 
   /** Where a link leads. With `check`, a link that leads nowhere is reported. */
@@ -221,17 +278,20 @@ private:
     val mark = target.indexOf("#")
     val path = decode(if mark < 0 { target } else { target.substring(0, mark) })
     val fragment = if mark < 0 { "" } else { decode(target.substring(mark + 1)) }
-    val full = if path.isEmpty() { page.source } else { Site::join(page.source, path) }
+    val from = if languages.containsKey(page.language) { page.original() } else { page.source }
+    val full = if path.isEmpty() { from } else { Site::join(from, path) }
     if full == null {
       if check { problem(file, link.line(), "`" + target + "` is outside " + docs.getName() + "/; link to it on GitHub") }
       return target
     }
     if pages.containsKey(full) {
-      val other = pages.get(full)
+      // A translation has its page's English ids, so the anchor is looked up there.
+      val source = pages.get(full)
+      val other = pages.get(page.language + "/" + full) ?: source
       val address = if other === page && mark >= 0 { "" } else { Site::relative(page.address, other.address) }
       if mark < 0 { return address }
       if fragment.isEmpty() { return address + "#" }
-      val id = Site::anchor(other, fragment)
+      val id = Site::anchor(source, fragment)
       if id == null {
         if check { problem(file, link.line(), "`" + target + "`: " + shown(full!!) + " has no heading `#" + fragment + "`") }
         return target

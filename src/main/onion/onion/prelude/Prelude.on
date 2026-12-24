@@ -594,6 +594,100 @@ extension Char {
   def digit(): Int = Character::digit(this, 10)
 }
 
+// Arithmetic as methods, so that it reads in a pipeline: `(a - b).abs().max(1)`.
+extension Int {
+  // Throws ArithmeticException for the smallest Int, whose absolute value is no Int.
+  def abs(): Int = Math::absExact(this)
+  def min(other: Int): Int = Math::min(this, other)
+  def max(other: Int): Int = Math::max(this, other)
+  def min(other: Long): Long = Math::min(this as Long, other)
+  def max(other: Long): Long = Math::max(this as Long, other)
+  def min(other: Double): Double = Math::min(this as Double, other)
+  def max(other: Double): Double = Math::max(this as Double, other)
+
+  // The nearest value of `low..high`: `120.clamp(0, 100)` is 100.
+  def clamp(low: Int, high: Int): Int {
+    if low > high { throw new IllegalArgumentException("clamp: " + low + " is greater than " + high) }
+    return if this < low { low } else if this > high { high } else { this }
+  }
+
+  // `2.pow(10)` is 1024. Throws ArithmeticException when the result is no Int.
+  def pow(exponent: Int): Int {
+    if exponent < 0 { throw new ArithmeticException("negative exponent: " + exponent) }
+    var result: Int = 1
+    var base: Int = this
+    var left = exponent
+    while left > 0 {
+      if left % 2 == 1 { result = Math::multiplyExact(result, base) }
+      left = left / 2
+      if left > 0 { base = Math::multiplyExact(base, base) }
+    }
+    return result
+  }
+
+  // The digits in another base: `255.toRadix(16)` is "ff".
+  def toRadix(radix: Int): String {
+    if radix < 2 || radix > 36 { throw new IllegalArgumentException("radix " + radix + " is not in 2..36") }
+    return JInteger::toString(this, radix)
+  }
+}
+
+extension Long {
+  // Throws ArithmeticException for the smallest Long, whose absolute value is no Long.
+  def abs(): Long = Math::absExact(this)
+  def min(other: Long): Long = Math::min(this, other)
+  def max(other: Long): Long = Math::max(this, other)
+  def min(other: Double): Double = Math::min(this as Double, other)
+  def max(other: Double): Double = Math::max(this as Double, other)
+
+  // The nearest value of `low..high`: `120.clamp(0, 100)` is 100.
+  def clamp(low: Long, high: Long): Long {
+    if low > high { throw new IllegalArgumentException("clamp: " + low + " is greater than " + high) }
+    return if this < low { low } else if this > high { high } else { this }
+  }
+
+  // `2L.pow(10)` is 1024. Throws ArithmeticException when the result is no Long.
+  def pow(exponent: Int): Long {
+    if exponent < 0 { throw new ArithmeticException("negative exponent: " + exponent) }
+    var result: Long = 1L
+    var base: Long = this
+    var left = exponent
+    while left > 0 {
+      if left % 2 == 1 { result = Math::multiplyExact(result, base) }
+      left = left / 2
+      if left > 0 { base = Math::multiplyExact(base, base) }
+    }
+    return result
+  }
+
+  // The digits in another base: `255L.toRadix(16)` is "ff".
+  def toRadix(radix: Int): String {
+    if radix < 2 || radix > 36 { throw new IllegalArgumentException("radix " + radix + " is not in 2..36") }
+    return JLong::toString(this, radix)
+  }
+}
+
+extension Double {
+  def abs(): Double = Math::abs(this)
+  def min(other: Double): Double = Math::min(this, other)
+  def max(other: Double): Double = Math::max(this, other)
+  def clamp(low: Double, high: Double): Double = onion.OnionMath::clamp(this, low, high)
+  def pow(exponent: Double): Double = Math::pow(this, exponent)
+  def sqrt(): Double = Math::sqrt(this)
+  def floor(): Double = Math::floor(this)
+  def ceil(): Double = Math::ceil(this)
+
+  // The nearest whole number; a half goes up, as `Math::round` does.
+  def round(): Long = Math::round(this)
+
+  // Rounded to `digits` decimals, a half away from zero: `2.345.round(2)` is 2.35. It rounds the digits
+  // the number prints with. NaN and the infinities stay as they are.
+  def round(digits: Int): Double {
+    if this.isNaN() || this.isInfinite() { return this }
+    return java.math.BigDecimal::valueOf(this).setScale(digits, java.math.RoundingMode::HALF_UP).doubleValue()
+  }
+}
+
 extension Int[] {
   def toList(): List[Int] {
     val out: List[Int] = []

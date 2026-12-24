@@ -4,10 +4,12 @@ import {
   java.io.File
 }
 
-/** The command line: `build [--out site]` and `deploy [--out site] [--remote origin] [--branch gh-pages]`. */
+/** The command line: `build [--out site]`, `translate <language> [page.md ...]` and `deploy [--out site] [--remote origin] [--branch gh-pages]`. */
 class Main {
   static val USAGE: String = """Usage, from the repository root:
   build  [--out site]                                         check docs/ and write the site
+  translate                                                   show how far each translation is
+  translate <language> [page.md ...]                          bring translated pages up to date with docs/
   deploy [--out site] [--remote origin] [--branch gh-pages]   publish a built site"""
 
 public:
@@ -15,6 +17,7 @@ public:
 
   /** Runs a command for the repository at `root` and returns the exit code. */
   static def run(args: List[String], root: File): Int {
+    if !args.isEmpty() && args[0] == "translate" { return translate(root, args.subList(1, args.size())) }
     val options = ["out": "site", "remote": "origin", "branch": "gh-pages"]
     val command = if args.isEmpty() { "" } else { args[0] }
     var i = 1
@@ -53,6 +56,53 @@ public:
     new Writer(site, new File(root, "tools/site/assets"), out).write()
     println("wrote " + site.pages.size() + " pages to " + out + " in " + (System::currentTimeMillis() - started) + " ms")
     return 0
+  }
+
+  /** Without arguments, reports. Otherwise writes `docs/<language>/<page>` with its new sections in English. */
+  static def translate(root: File, args: List[String]): Int {
+    val docs = new File(root, "docs")
+    val settings = Settings::read("docs/site.json", Files::readText(new File(docs, "site.json")))
+    if args.isEmpty() {
+      foreach code in settings.translations {
+        val pages = translated(docs, code)
+        println(code + ": " + pages.size() + " pages")
+        foreach page in pages {
+          val left = behind(docs, code, page)
+          if left > 0 { println("  " + page + ": " + left + " section(s) to translate") }
+        }
+      }
+      return 0
+    }
+    val code = args[0]
+    if !settings.translations.contains(code) {
+      System::err.println("`" + code + "` is not in `translations` of docs/site.json")
+      return 1
+    }
+    foreach page in (if args.size() > 1 { args.subList(1, args.size()) } else { translated(docs, code) }) {
+      val english = new File(docs, page)
+      if !english.isFile() {
+        System::err.println("no docs/" + page)
+        return 1
+      }
+      val file = new File(docs, code + "/" + page)
+      val old = if file.isFile() { Files::readText(file) } else { "" }
+      val fresh = Translation::refresh(file.getPath(), Files::readText(english), old)
+      if fresh != old {
+        file.getParentFile().mkdirs()
+        Files::writeText(file, fresh)
+      }
+      val left = behind(docs, code, page)
+      if left > 0 { println("docs/" + code + "/" + page + ": " + left + " section(s) to translate, marked `todo`") }
+    }
+    return 0
+  }
+
+  static def translated(docs: File, code: String): List[String] =
+    Files::walk(new File(docs, code).getPath()).filter { f -> f.endsWith(".md") && new File(docs, f).isFile() }.sort()
+
+  static def behind(docs: File, code: String, page: String): Int {
+    val fresh = Translation::refresh(page, Files::readText(new File(docs, page)), Files::readText(new File(docs, code + "/" + page)))
+    return fresh.lines().toList().count { l -> l.matches("<!-- en: [0-9a-f]+ todo -->") }
   }
 
   static def usage(): Int {

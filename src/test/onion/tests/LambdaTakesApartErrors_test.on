@@ -1,0 +1,43 @@
+import { regression.CompilerSuite }
+
+/** What `{ (a, b) -> ... }` cannot take apart, and the hints for the form that fits. */
+class LambdaTakesApartErrorsSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+  def text(source: String): String = {
+    val sb = new StringBuilder()
+    foreach e in errors(source, "Test.on", 10) { sb.append(e.message()).append("\n") }
+    sb.toString()
+  }
+
+public:
+  def this {
+    test("a method that passes two values wants them without parentheses") {
+      val source = "println([\"a\": 1].map { (k, v) -> k + v })\n"
+      assertEquals(codes(source), ["E0101"])
+      assert(text(source).contains("{ k, v -> ... }"), text(source))
+    }
+
+    test("a method that passes one value wants the parentheses") {
+      val source = "println([1].zip([2]).map { a, b -> a + b })\n"
+      assertEquals(codes(source), ["E0101"])
+      assert(text(source).contains("{ (a, b) -> ... }"), text(source))
+    }
+
+    test("a value with no parts, or with another number of them, is an error") {
+      assertEquals(codes("println([1].map { (a, b) -> a })\n"), ["E0047"])
+      assertEquals(codes("println([1].zip([2]).map { (a, b, c) -> a })\n"), ["E0046"])
+    }
+
+    test("a name given twice is an error, and one in parentheses alone is not a pattern") {
+      assertEquals(codes("val (a, a) = [1, 2]\n"), ["E0007"])
+      assert(errors("println([1].map { (x) -> x })\n", "Test.on", 10).size > 0)
+    }
+
+    test("a part cannot be assigned") {
+      assertEquals(codes("println([1].zip([2]).map { (a, b) -> a = 3; a })\n"), ["E0036"])
+    }
+  }
+}
+
+new LambdaTakesApartErrorsSpec().run()

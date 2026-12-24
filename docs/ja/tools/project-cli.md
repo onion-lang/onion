@@ -65,6 +65,7 @@ new MainSuite().run()
 ## コマンド
 
 ```text
+onion help [<command>]
 onion new [--web] <name>
 onion init [--web] [<名前>]
 onion build [--verbose]
@@ -98,6 +99,33 @@ onion doc [-d <ディレクトリ>] [<source.on>...]
 onion fmt [--check] [<パス>...]
 onion migrate [--check] [-classpath <パス>] <パス>...
 ```
+
+### `onion help`
+
+`onion help` は、すべてのコマンドを1行ずつの説明とともに一覧します。`onion help <command>` か
+`onion <command> --help` で、書き方とオプションの意味を見られます。
+
+```text
+$ onion help package
+Write one jar that runs with java -jar.
+
+Usage:
+  onion package [-o <file.jar>]
+
+Options:
+  -o <file.jar>        Where to write it
+```
+
+コマンドを打ち間違えると、近い名前を示し、`2` で終了します。
+
+```text
+$ onion buidl
+エラー: `buidl` という onion のコマンドもファイルもありません。
+もしかして: `onion build`
+コマンドの一覧は `onion help` で見られます。
+```
+
+`--` の後ろはプログラムに渡します。`onion run -- --help` は、プログラム自身のヘルプを表示します。
 
 ### `onion init`
 
@@ -220,6 +248,7 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
   述語も評価しないので、`onion build` があとから `E0113` を報告することはあります。ただし、パスや
   git で依存しているほかの Onion プロジェクトは、ビルドのときと同じく先にビルドします。
 - **終了コード**は、エラーがあれば `1` です。`--deny-warnings` を付けると、警告でも `1` になります。
+- **`--hook`** は、エージェントが編集の直後に使うものです。[AIエージェントとOnion](ai-agents.md#ほかのエージェントから検査する)を見てください。
 
 | `--format` | 用途 |
 |---|---|

@@ -6,13 +6,30 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 
 ## 設定
 
+まず 0.170.0 より新しい Onion をインストールし、次にエージェント用のプラグインを入れます。
+
 | エージェント | すること |
 |---|---|
-| Claude Code | `claude mcp add onion -- onion mcp` |
-| Codex | `codex mcp add onion -- onion mcp` |
+| Claude Code | `claude plugin marketplace add onion-lang/onion`、続けて `claude plugin install onion@onion-lang` |
+| Codex | `codex plugin marketplace add onion-lang/onion`、続けて `codex plugin add onion@onion-lang` |
+| Antigravity | `git clone --depth 1 https://github.com/onion-lang/onion`、続けて `agy plugin install ./onion/plugins/onion` |
 | そのほか | 標準入出力で話すサーバーとして、`onion` を引数 `mcp` で起動する |
 
-プロジェクトの全員で使うには、最上位に `.mcp.json` を置いてコミットします。
+プラグインには次のものが入っています。
+
+| 部品 | すること | 使えるエージェント |
+|---|---|---|
+| スキル | 言語を 1 ページで教えます。読み込むのは Onion を書くときだけです | 3 つすべて |
+| MCP サーバー | 下の表のツール | 3 つすべて |
+| 編集のたびの検査 | プロジェクトに `onion check` をかけ、エラーをエージェントに渡します。エージェントは聞き返さずに直せます | Claude Code、Codex |
+| 言語サーバー | 定義への移動、参照の検索 | Claude Code |
+
+- **Codex は、検査を信頼するかを一度だけ確認します。** 内容は `/hooks` で見られます。
+- **エラーがなければ、検査は何も言いません。** `.on` 以外のファイルでは何も起動しません。
+- **プラグインを使わない場合は、** `claude mcp add onion -- onion mcp` か `codex mcp add onion -- onion mcp` で
+  ツールだけを追加できます。
+
+ツールをプロジェクトの全員で使うには、最上位に `.mcp.json` を置いてコミットします。
 
 ```json
 {
@@ -33,7 +50,7 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 | `test` | プロジェクトのテストを、すべてまたは名前を指定して実行します |
 | `debug` | 実行して変数を見せます。例外の時点、指定した行、または関数の各行のものです |
 | `members` | `List[Int]` などの型のメソッドを、シグネチャ付きで返します |
-| `docs` | このドキュメントを検索するか、1 ページを返します |
+| `docs` | このドキュメントを検索し、答えになる部分を返します。ページや、その中の 1 節も返します |
 | `explain` | エラーコードの意味 |
 
 - **相対パス**は、サーバーを起動したディレクトリから始まります。
@@ -49,8 +66,8 @@ Claude Code や Codex のような AI エージェントは、Java・Scala・Kot
 エージェントは `AGENTS.md` や `CLAUDE.md` を最初に読みます。数行で足ります。
 
 ```markdown
-This project is written in Onion. Before writing it, read the page tools/ai-agents
-with the `docs` tool of the onion MCP server.
+This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
 When a result is wrong, look at the variables with `onion debug` instead of adding println.
 ```
@@ -166,7 +183,7 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
-## よくある間違い
+### よくある間違い
 
 | 誤り | Onion |
 |---|---|
@@ -182,6 +199,16 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 | レコードの `point.x` | `point.x()` |
 | `x ?? y` | `x ?: y` |
 | `import java.util.*;` | `import { java.util.* }` |
+
+## ほかのエージェントから検査する
+
+`onion check --hook` は、エージェントが今したことを標準入力から JSON で読み、そこに書かれた `.on`
+ファイルを検査します。エラーがあれば標準エラー出力に表示し、終了コード `2` で終わります。
+
+| エージェント | 読み取るイベント |
+|---|---|
+| Claude Code | `{"tool_input": {"file_path": "/work/cart.on"}}` |
+| Codex | `{"cwd": "/work", "tool_input": {"command": "*** Update File: cart.on ..."}}` |
 
 ## MCP を使わないとき
 

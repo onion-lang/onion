@@ -249,6 +249,7 @@ keeps what the language offers in one file.
 - [x] `zip` with a typed pair instead of `List[Object]`.
 - [x] `find`, `first` and `last` on a list say in their type that they may give null.
 - [x] A field that no constructor sets does not give a silent null.
+- [x] Arithmetic as methods: `n.abs()`, `a.max(b)`, `2.pow(10)`, `d.round(2)`.
 - [x] Every Onion example in the documentation compiles, and a test keeps it so.
 
 ## Not planned

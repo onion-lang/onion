@@ -24,7 +24,7 @@ Both turn a record into JSON and back. They differ in reach and in what a failur
 | Components | scalars and `T?` of a scalar | scalars, `T?`, `List`, nested records |
 | Failure | `null` | `Outcome` with every defect and its path |
 | Formats | JSON and YAML | JSON only |
-| Call | `User::toJson(u)`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
+| Call | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, laws |
 
 - **`derive!(Json, Yaml)`:** a flat record of scalars, you want the one-line call, or you need YAML.

@@ -18,22 +18,20 @@ class SetupActionSpec extends TempSuite {
   var checksum: String = ""
   var zip: Byte[] = new Byte[0]
 
-  /** A distribution whose only command prints its version. */
+  /** A distribution whose command knows its version, and prints ok for any program. */
   def distribution(): Byte[] {
     val bytes = new java.io.ByteArrayOutputStream()
     try (val out = new ZipOutputStream(bytes)) {
       out.putNextEntry(new ZipEntry("bin/onion"))
-      out.write("#!/bin/sh\necho fake 1.2.0\n".getBytes("UTF-8"))
+      out.write("#!/bin/sh\n[ \"$1\" = --version ] && echo fake version 1.2.0 || echo ok\n".getBytes("UTF-8"))
+      out.closeEntry()
+      out.putNextEntry(new ZipEntry("onion.jar"))
       out.closeEntry()
     }
     return bytes.toByteArray()
   }
 
-  def install(version: String): Int = install(version, "")
-
-  /** `prelude` is shell code that runs before the script. */
-  def install(version: String, prelude: String): Int {
-    Files::writeString(scratch().resolve("prelude"), prelude)
+  def install(version: String): Int {
     val builder = new ProcessBuilder(["bash", script.toString()]).redirectErrorStream(true)
       .redirectOutput(scratch().resolve("log").toFile())
     val env = builder.environment()
@@ -41,7 +39,6 @@ class SetupActionSpec extends TempSuite {
     env.put("NO_PROXY", "localhost")
     env.put("no_proxy", "localhost")
     env.put("ONION_VERSION", version)
-    env.put("BASH_ENV", scratch().resolve("prelude").toString())
     env.put("RUNNER_TEMP", scratch().toString())
     foreach name in ["PATH", "ENV", "OUTPUT"] { env.put("GITHUB_" + name, scratch().resolve(name).toString()) }
     return builder.start().waitFor()
@@ -61,10 +58,9 @@ class SetupActionSpec extends TempSuite {
 public:
   override def beforeAll(): void {
     zip = distribution()
-    server.get("/releases/latest") { req ->
-      Server::status(302, "").withHeader("Location", "/releases/tag/v1.2.0")
+    server.get("/releases/latest/download/checksums.txt") { req ->
+      Server::status(302, "").withHeader("Location", "/releases/download/v1.2.0/checksums.txt")
     }
-    server.get("/releases/tag/v1.2.0") { req -> Server::text("the release page") }
     server.get("/releases/download/v1.2.0/onion-dist-1.2.0.zip") { req -> Server::bytes(zip, "application/zip") }
     server.get("/releases/download/v1.2.0/checksums.txt") { req ->
       Server::text("0000  onion-1.2.0.jar\n#{checksum}  onion-dist-1.2.0.zip\n")
@@ -86,19 +82,15 @@ public:
         test("installs " + version) {
           assertEquals(install(version), 0)
           assertEquals(written("OUTPUT"), "version=1.2.0")
-          assertEquals(written("ENV") + "/bin", "ONION_HOME=" + written("PATH"))
-          assertEquals(Proc::run(written("PATH") + "/onion").trim(), "fake 1.2.0")
+          assert(Files::exists(Path::of(written("ENV").substring("ONION_HOME=".length()), "onion.jar")))
+          assertEquals(Proc::run(written("PATH") + "/onion", "--version").trim(), "fake version 1.2.0")
         }
-      }
-      test("installs where there is no unzip, as on Windows") {
-        assertEquals(install("1.2.0", "command() { [ \"$2\" != unzip ] && builtin command \"$@\"; }\nunzip() { return 127; }"), 0)
-        assertEquals(Proc::run(written("PATH") + "/onion").trim(), "fake 1.2.0")
       }
       test("refuses a file that does not match its checksum") {
         checksum = "0".repeat(64)
         refuses("1.2.0", "checksum of onion-dist-1.2.0.zip does not match")
       }
-      test("says that a release does not exist") { refuses("9.9.9", "There is no Onion release 9.9.9") }
+      test("says that a release does not exist") { refuses("9.9.9", "Cannot download Onion 9.9.9") }
       test("refuses text that is not a version") { refuses("1.2.0/../x", "Not an Onion version") }
     }
   }

@@ -14,7 +14,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
-| **データ形式** | `Json`, `Yaml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
+| **データ形式** | `Json`, `Yaml`, `Toml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
 | **エンコード** | `Codec`（base64/hex/url）, `Hash`（md5/sha256/…） |
 | **関数型** | `Option`, `Result`, `Future`, `Outcome`・`Defect`（外部データの読み取り） |
 | **位置情報** | `Origin`（値がどのテキストのどこから来たか） |
@@ -1517,6 +1517,47 @@ val viaJson = User::fromJson(u.toJson())   // == u
 val viaYaml = User::fromYaml(u.toYaml())  // == u
 ```
 
+## Toml モジュール
+
+`onion.toml`、`Cargo.toml`、`pyproject.toml` の形式である TOML 1.0 を読み書きします（`onion.Toml`）。
+複数行のインラインテーブルなど、TOML 1.1 で加わった書き方も読めます。
+
+| TOML | Onion |
+|---|---|
+| テーブル、インラインテーブル | `LinkedHashMap[String, Object]` |
+| リスト、`[[tables]]` | `ArrayList[Object]` |
+| 文字列、整数、浮動小数点数、真偽値 | `String`、`Long`、`Double`、`Boolean` |
+| 日付、時刻、日時、オフセット付きの日時 | `LocalDate`、`LocalTime`、`LocalDateTime`、`OffsetDateTime` |
+
+```onion
+val data = Toml::parse("title = \"x\"\n[server]\nport = 8080\n")
+val server = data["server"] as Map[String, Object]
+println(server["port"])                     // 8080（Long）
+val project = file"onion.toml".toml()       // ファイルを読みます
+```
+
+- TOML でないテキストは `Toml.TomlParseException` になります。`getLine()` が行番号です。`Toml::parseOrNull(text)` は代わりに `null` を返します。
+- ファイルをレコードに読み、誤りをすべて知りたいときは、[`shape doc = toml`](../guide/shapes.md) を使います。
+
+`Toml::stringify(table)` は `Map` を書き出します。入れ子のマップは `[tables]` に、マップのリストは `[[tables]]` になります。
+
+```onion
+val table: Map[String, Object] = ["name": "x", "server": ["port": 8080], "jobs": [["id": 1], ["id": 2]]]
+println(Toml::stringify(table))
+// name = "x"
+//
+// [server]
+// port = 8080
+//
+// [[jobs]]
+// id = 1
+//
+// [[jobs]]
+// id = 2
+```
+
+TOML に null はありません。値が `null` の項目は省かれ、リストの中の `null` は `IllegalArgumentException` になります。
+
 ## Config モジュール
 
 パース済み JSON に対するドット記法アクセスと設定読み込み（`onion.Config`）。内部では `Json::parse` をそのまま使うので、object / array / scalar の形は Json と同じです。YAML や `.env` 形式には対応せず、あくまで JSON とドット区切りパス、環境変数によるオーバーライドを提供します。
@@ -2316,6 +2357,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // 全体を読み込まずに1行ずつ
 f.json()                               // パース済みの JSON 値（Json::parse を参照）
 f.csv()                                // List of List of String（Csv::parse を参照）
+f.toml()                               // テキストを Toml::parse したもの
 f.yaml()                               // テキストを Yaml::parse したもの
 f.csvRows()                            // List of Map、ヘッダー -> 値（Csv::parseWithHeader を参照）
 

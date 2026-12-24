@@ -351,8 +351,8 @@ record Person(name: String, age: Int) {
 `Json.JsonParseException` が持っていて `derive!` の経路が捨てていた位置情報です。
 未知のフォーマット名は **E0076** です。
 
-`json` と `yaml` の shape の成分はスカラーを超えられます。スカラーの `List[S]`、自身もそのような shape を
-宣言したレコードか `case` enum（最初の json shape、なければ最初の yaml shape で読む）、そのようなレコードの `List[R]`、そして
+`json`、`yaml`、`toml` の shape の成分はスカラーを超えられます。スカラーの `List[S]`、自身もそのような shape を
+宣言したレコードか `case` enum（最初の json shape、なければ最初の yaml か toml の shape で読む）、そのようなレコードの `List[R]`、そして
 これらすべての `T?`（キーが欠けても `null` でもよい）です。成分に既定値があれば、キーが欠けたときに
 使います（`config` も同じです）。構造の内側の欠陥はパスを持ち
 （`actions[2].owner`）、`jsonSchema()` は `json` の shape が読む文書を JSON Schema として
@@ -728,7 +728,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // 内包表記
 
 ```onion
 val p    = re"\d+-\d+"                        // コンパイル済み Pattern（RAW: \\ エスケープなし）
-val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/yaml/write/append
+val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/yaml/toml/write/append
 val rows = file"data.csv".csvRows()           // Map（ヘッダ -> 値）の List、RFC 4180
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
@@ -748,7 +748,7 @@ val body = http"https://api.example.com".get() // HttpResource: get/getJson/post
 #### shape でリソースを読む
 
 `file"…"` と `http"…"` はそれぞれ固定のメニューを持ちます —— `file"…"` は
-`text`、`lines`、`json`、`yaml`、`csv`、`csvRows`、`http"…"` は `get`、`getJson`、
+`text`、`lines`、`json`、`yaml`、`toml`、`csv`、`csvRows`、`http"…"` は `get`、`getJson`、
 `post`、`postJson`、`put`、`delete` —— どのゲッタを呼ぶかでパース方法が決まるため、
 読み方の集合が閉じています。`read(shape)` はこれを開きます。
 

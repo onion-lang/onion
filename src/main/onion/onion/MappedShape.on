@@ -35,6 +35,7 @@ import {
 internal final class MappedShape[T] conforms Shape[T], TreeShape[T] {
   internal static val JSON: Codec = new JsonCodec()
   internal static val YAML: Codec = new YamlCodec()
+  internal static val TOML: Codec = new TomlCodec()
 
   val codec: Codec
   val names: List[String]
@@ -94,8 +95,9 @@ public:
       doc = codec.read(text, positions)
     } catch e: Exception {
       // The parser knows where it gave up; say so.
-      val at = if e is Yaml.YamlParseException {
-        Origin::atLine(if origin == null { "<input>" } else { origin.source() }, (e as Yaml.YamlParseException).getLine())
+      val line = codec.lineOf(e)
+      val at = if line > 0 {
+        Origin::atLine(if origin == null { "<input>" } else { origin.source() }, line)
       } else {
         positionOf(text, codec.offsetOf(e), origin)
       }
@@ -484,6 +486,9 @@ private:
     /** A character offset from a parse failure, or -1 when the format does not report one. */
     def offsetOf(e: Exception): Int
 
+    /** The line of a parse failure, for a format that reports that instead; or 0. */
+    def lineOf(e: Exception): Int = 0
+
     def name(): String
   }
 
@@ -517,10 +522,29 @@ private:
 
     def write(fields: Map[String, Object]): String = Yaml::stringify(fields)
 
-    // Yaml reports a line, which readDocument asks for.
     def offsetOf(e: Exception): Int = -1
 
+    override def lineOf(e: Exception): Int = if e is Yaml.YamlParseException { (e as Yaml.YamlParseException).getLine() } else { 0 }
+
     def name(): String = "YAML"
+  }
+
+  internal final class TomlCodec conforms Codec {
+  public:
+    def this { }
+
+    def read(text: String): Object throws Exception = Toml::parse(text)
+
+    override def read(text: String, positions: IdentityHashMap[Object, Map[Object, JInteger]]): Object throws Exception =
+      Toml::parse(text, positions)
+
+    def write(fields: Map[String, Object]): String = Toml::stringify(fields)
+
+    def offsetOf(e: Exception): Int = -1
+
+    override def lineOf(e: Exception): Int = if e is Toml.TomlParseException { (e as Toml.TomlParseException).getLine() } else { 0 }
+
+    def name(): String = "TOML"
   }
 
   /** One component: what it reads, parsed once out of its tag. */

@@ -618,7 +618,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | the header, option or path is absent | `header(name)` of a server request or a response, `Args`' `option(name)`, `Config::get` |
 | the key is absent or holds another type | `Json::get`, `getString`, `getInt` and the other getters, `asObject`, `asArray` |
-| the text cannot be parsed | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| the text cannot be parsed | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
 | there is nothing more to read | `Net`'s `readLine()`, a channel's `receive()` and `receiveTimeout(n)` |
 | there is no value | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` and `raw()` of a `Json::value` |
 

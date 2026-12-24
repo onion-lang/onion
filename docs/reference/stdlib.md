@@ -14,7 +14,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
-| **Data formats** | `Json`, `Yaml`, `Csv`, `Config` (dot-notation config access) |
+| **Data formats** | `Json`, `Yaml`, `Toml`, `Csv`, `Config` (dot-notation config access) |
 | **Encoding** | `Codec` (base64/hex/url), `Hash` (md5/sha256/…) |
 | **Functional** | `Option`, `Result`, `Future`, `Outcome` + `Defect` (reading external data) |
 | **Positions** | `Origin` (where a value came from, in the text it was read out of) |
@@ -1779,6 +1779,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // each line, without loading the whole file
 f.json()                               // parsed JSON value (see Json::parse)
 f.csv()                                // List of List of String (see Csv::parse)
+f.toml()                               // Toml::parse of the text
 f.yaml()                               // Yaml::parse of the text
 f.csvRows()                            // List of Map, header -> value (see Csv::parseWithHeader)
 
@@ -2020,6 +2021,47 @@ val u = new User("ko", 3)
 val viaJson = User::fromJson(u.toJson())   // == u
 val viaYaml = User::fromYaml(u.toYaml())  // == u
 ```
+
+## Toml Module
+
+Reads and writes TOML 1.0, the format of `onion.toml`, `Cargo.toml` and `pyproject.toml` (`onion.Toml`).
+What TOML 1.1 adds is read too, such as an inline table over several lines.
+
+| TOML | Onion |
+|---|---|
+| table, inline table | `LinkedHashMap[String, Object]` |
+| list, `[[tables]]` | `ArrayList[Object]` |
+| text, integer, float, boolean | `String`, `Long`, `Double`, `Boolean` |
+| date, time, both, both with an offset | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` |
+
+```onion
+val data = Toml::parse("title = \"x\"\n[server]\nport = 8080\n")
+val server = data["server"] as Map[String, Object]
+println(server["port"])                     // 8080, a Long
+val project = file"onion.toml".toml()       // reads a file
+```
+
+- A text that is not TOML throws `Toml.TomlParseException`; `getLine()` is the line. `Toml::parseOrNull(text)` gives `null` instead.
+- To read a file into records, with every mistake reported, use [`shape doc = toml`](../guide/shapes.md).
+
+`Toml::stringify(table)` writes a `Map`. Nested maps become `[tables]`, and lists of maps `[[tables]]`:
+
+```onion
+val table: Map[String, Object] = ["name": "x", "server": ["port": 8080], "jobs": [["id": 1], ["id": 2]]]
+println(Toml::stringify(table))
+// name = "x"
+//
+// [server]
+// port = 8080
+//
+// [[jobs]]
+// id = 1
+//
+// [[jobs]]
+// id = 2
+```
+
+TOML has no null. An entry whose value is `null` is left out, and a `null` in a list throws `IllegalArgumentException`.
 
 ## Config Module
 

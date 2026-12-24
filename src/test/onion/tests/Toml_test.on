@@ -1,0 +1,92 @@
+import {
+  java.time.*
+  onion.Toml
+  onion.test.FunSuite
+}
+
+/** TOML 1.0, checked against what other readers answer. */
+class TomlSpec extends FunSuite {
+  def failure(text: String): String {
+    try { return "read " + Toml::parse(text) } catch e: Toml.TomlParseException { return e.getLine() + ": " + e.getMessage() }
+  }
+
+public:
+  def this {
+    test("tables, lists of tables and dotted keys") {
+      Assert::equals("{title=x, a={b={c=1, d=2}}, servers={alpha={ip=10.0.0.1}, n=1}, p=[{n=1, q=[{m=2}, {m=3}]}, {n=4}]}",
+        "" + Toml::parse("""title = "x"
+a.b.c = 1
+a . "b" . d = 2
+[servers.alpha]
+ip = '10.0.0.1'   # comment
+[servers]
+n = 1
+[[p]]
+n = 1
+[[p.q]]
+m = 2
+[[p.q]]
+m = 3
+[[p]]
+n = 4
+"""))
+    }
+
+    test("numbers in every notation") {
+      Assert::equals("[0, 1, -17, 1000, 57005, 493, 13]", "" + Toml::parse("a = [0, +1, -17, 1_000, 0xDEAD, 0o755, 0b1101]\n")["a"])
+      Assert::equals("[1.0, 314.0, -0.001, Infinity, -Infinity, NaN]", "" + Toml::parse("a = [1.0, 3.14e2, -1E-3, inf, -inf, nan]\n")["a"])
+    }
+
+    test("dates and times are java.time values") {
+      val data = Toml::parse("a = 1979-05-27T07:32:00-08:00\nb = 1979-05-27 07:32:00Z\nc = 1979-05-27T00:32:00.5\nd = 1979-05-27\ne = 07:32:00\n")
+      Assert::equals(OffsetDateTime::parse("1979-05-27T07:32:00-08:00"), data["a"])
+      Assert::equals(OffsetDateTime::parse("1979-05-27T07:32:00Z"), data["b"])
+      Assert::equals(LocalDateTime::parse("1979-05-27T00:32:00.5"), data["c"])
+      Assert::equals(LocalDate::of(1979, 5, 27), data["d"])
+      Assert::equals(LocalTime::of(7, 32), data["e"])
+      Assert::equals("e = 07:32:00\n", Toml::stringify(["e": LocalTime::of(7, 32)]))
+    }
+
+    test("the four kinds of text") {
+      val q = "\"\"\""
+      val data = Toml::parse("a = \"\\u00e9\\t\\\"\"\nb = 'C:\\x'\nc = " + q + "\nx \\\n   y \"\" z\n" + q + "\nd = '''\nraw \\n'''\ne = " + q + "a\"" + q + "\n")
+      Assert::equals("" + (0xE9 as Char) + "\t\"", data["a"])
+      Assert::equals("C:\\x", data["b"])
+      Assert::equals("x y \"\" z\n", data["c"])
+      Assert::equals("raw \\n", data["d"])
+      Assert::equals("a\"", data["e"])
+    }
+
+    test("lists and inline tables run over lines") {
+      Assert::equals("{a=[1, 2, [x]], b={c=1, d={e=[]}}}", "" + Toml::parse("a = [\n 1, # one\n 2,\n ['x'],\n]\nb = {c = 1,\n d.e = [],\n}\n"))
+    }
+
+    test("a mistake names its line") {
+      foreach (text, line) in [["[a]\nb = 1\n[a]\n", "3"], ["a = 1\na = 2\n", "2"], ["[a.b]\nc = 1\n[a]\nb.d = 2\n", "4"],
+          ["a.b = 1\n[a]\n", "2"], ["a = {b = 1}\n[a.c]\n", "2"], ["a = [1]\n[[a]]\n", "2"], ["a = 012\n", "1"], ["\na = x\n", "2"],
+          ["a = \"x\nb = 1\n", "1"], ["a = \"\\q\"\n", "1"], ["a = 1 b = 2\n", "1"], ["a = 2026-02-30\n", "1"], ["\n[a\nb = 1\n", "2"],
+          ["a = [1 2]\n", "1"], ["a = 1\n= 2\n", "2"], ["a = [\n1,\n", "1"], ["a = 99999999999999999999\n", "1"]] {
+        Assert::isTrue(failure(text).startsWith(line + ": "), text + failure(text))
+      }
+      Assert::isNull(Toml::parseOrNull("a = x"))
+      Assert::isTrue(failure("a = " + "[".repeat(100000)).contains("Nested"))
+    }
+
+    test("stringify writes tables that read back") {
+      val value: Map[String, Object] = ["name": "a \"b\"\n", "n": 1.5, "server": ["port": 80L, "x y": ["z": true]],
+        "jobs": [["id": 1L, "of": ["k": "v"]], ["id": 2L]], "mixed": [1L, ["a": 1L]], "none": [], "empty": [:]]
+      Assert::equals(value, Toml::parse(Toml::stringify(value)))
+      val table: Map[String, Object] = ["t": ["b": 2], "a": 1, "l": [["c": 3]]]
+      Assert::equals("a = 1\n\n[t]\nb = 2\n\n[[l]]\nc = 3\n", Toml::stringify(table))
+    }
+
+    test("null has no place in TOML: an entry is left out, an item is refused") {
+      Assert::equals("b = 1\n", Toml::stringify(["a": null, "b": 1]))
+      var refused = false
+      try { Toml::stringify(["a": [1, null]]) } catch e: IllegalArgumentException { refused = true }
+      Assert::isTrue(refused)
+    }
+  }
+}
+
+new TomlSpec().run()

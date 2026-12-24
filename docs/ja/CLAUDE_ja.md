@@ -210,7 +210,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、stddev)
 - `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長)
-- `Yaml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）およびRFC 4180 CSVのパース/シリアライズ
+- `Yaml`, `Toml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ
 - `Config` - パース済みJSONに対するドット記法での設定アクセス
 - `Codec` - Base64/hex/URLエンコード・デコード
 - `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)
@@ -629,7 +629,7 @@ try {
 | `onion.Result`/`Option`/`Outcome`をケースでマッチ？ | `r match { case o: Result.Ok => o.value(); case e: Result.Err => e.error() }`（`Option.Some`/`Option.None`、`Outcome.Ok`/`Outcome.Bad`も同様） - sealedなインターフェースにネストしたレコード。型でマッチするか分解でき（`case Result.Ok(v) => v`）、スクルーティニーの型引数で束縛され、全ケースをそろえれば網羅的 |
 | レコードから手でパーサーを書く | `record R(...) from re"..."` - `R::parse(s): R?`（アンカー一致、非マッチ/変換失敗はnull）と `R::parseAll(text): List` を合成する。`from` は `conforms` より前に書く |
 | `null` ではなく失敗理由すべてが欲しい、あるいはレコード1つに複数の境界を名付けたい？ | `record R(...) { shape name = re"..." }` - `R::name(): onion.Shape[R]` を合成する。`.parse(s)` は `Outcome[R]`（値、またはそれが得られなかった全理由を `Defect` として保持する）を返し、可逆な場合は `.print(v)` で書き戻せる。`shape` 節はレコード1つに複数付けられる（正規表現以外に `shape name = json`/`config` という書式指定も可）。`from re"..."` と共存できる |
-| `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json か yaml の shape （正規表現/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの `List[S]`、自身もそのような shape を宣言したレコード `R`（その最初の json shape で読む）、`List[R]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |
+| `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json か yaml か toml の shape （正規表現/config はスカラーのままで、それ以外は句を名指しする E0061）はスカラーの `List[S]`、自身もそのような shape を宣言したレコード `R`（その最初の json shape で読む）、`List[R]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |
 | いくつかのうちの1つであるJSON（タグ付きunion）？ | `enum Event { shape doc = json; case Renamed(title: String); case Closed }` - `{"type":"Renamed","title":"..."}`。句は最初の`case`の前に書く。`json`だけ（それ以外はE0122）で、ジェネリックなenumや`case`のないenumには書けない。レコードのjson shapeの成分にもなる。`api.typescript()`はunion、`jsonSchema()`は`anyOf`を出す |
 | レコードを手でシリアライズ（JSON/YAML） | `record R(...) derive!(Json, Yaml)` - 共通の `toMap`/`fromMap` を介して `R::fromJson`/`toJson`/`fromYaml`/`toYaml` をマクロ生成する。`r.toJson()` は `R::toJson(r)` を呼ぶ（`toYaml` と `toMap` も同じ）。スカラー型のコンポーネントのみ（それ以外はE0062）、未知のマーカーはE0063。`from re"..."` と共存できる |
 | 別スイートでレコードをテストする | `record R(...) { law name(p: T) { boolExpr } example { boolExpr } }` - `law`/`example`/`shape` 節はレコードの波括弧本体の中にメソッドと並べて書く（節の後の `;` は構文エラー）。コンパイラがビルド時に実行する。偽の `example` はE0065、反証された `law` はE0064（反例付き）になる。`parse∘format==id` のような性質を機械的に検証できる |

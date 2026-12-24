@@ -553,7 +553,7 @@ tool same(b: String): Int requires { console } { IO::println("B"); return 0 }
 
     test("E0076 unknown shape format") {
       failsWith("E0076", """record P(x: Int) {
-  shape d = toml
+  shape d = xml
 }
 class Test {
 public:

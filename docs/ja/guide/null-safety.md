@@ -391,7 +391,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | ヘッダー、オプション、パスがない | サーバーのリクエストとレスポンスの `header(name)`、`Args` の `option(name)`、`Config::get` |
 | キーがない、または別の型の値が入っている | `Json::get`、`getString`、`getInt` などの読み出し、`asObject`、`asArray` |
-| テキストを解析できない | `Json::parseOrNull`、`Yaml::parseOrNull` |
+| テキストを解析できない | `Json::parseOrNull`、`Yaml::parseOrNull`、`Toml::parseOrNull` |
 | もう読むものがない | `Net` の `readLine()`、チャンネルの `receive()` と `receiveTimeout(n)` |
 | 値がない | `orNull()`、`minOrNull()`、`maxOrNull()`、`Json::value` の `asString()` と `raw()` |
 

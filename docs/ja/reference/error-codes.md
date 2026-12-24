@@ -709,8 +709,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner はサポ�
 です。`derive!(Json, Yaml)` も同じ「欠けていれば null」という意味論で `T?` を受け付けます
 —— 詳細は E0062 を参照してください。
 
-`shape name = json` 句と `yaml` 句はそれより多くを読みます。スカラーに加えて、スカラーの `List[S]`、
-自身も json か yaml の shape を宣言したレコード `R`、`List[R]`、およびこれらすべての `T?` です。
+`shape name = json`、`yaml`、`toml` の句はそれより多くを読みます。スカラーに加えて、スカラーの `List[S]`、
+自身も json か yaml か toml の shape を宣言したレコード `R`、`List[R]`、およびこれらすべての `T?` です。
 それ以外は json 句でも E0061 のままです —— `Map`、配列、`List[List[S]]`、`List[S?]`、
 json shape を持たないレコード、受け付ける型を指す型エイリアスなど。
 
@@ -808,7 +808,7 @@ foreach k: String in m.keySet() { println(k) }
 
 ```onion
 record Pt(x: Int, y: Int) {
-  shape doc = toml     // E0076: サポートしているのは json, yaml, config
+  shape doc = xml      // E0076: サポートしているのは json, yaml, toml, config
 }
 ```
 

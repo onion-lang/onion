@@ -714,8 +714,8 @@ still gets. `T?` is only accepted when the inner type `T` is itself a supported 
 `Inner?` for an unsupported `Inner` is still E0061. `derive!(Json, Yaml)` accepts `T?`
 too, with the same null-for-absent semantics — see E0062.
 
-A `shape name = json` or `yaml` clause reads more: besides the scalars, `List[S]` of a scalar, a
-record `R` that declares a json or yaml shape of its own, `List[R]`, and `T?` of any of these.
+A `shape name = json`, `yaml` or `toml` clause reads more: besides the scalars, `List[S]` of a scalar, a
+record `R` that declares a json, yaml or toml shape of its own, `List[R]`, and `T?` of any of these.
 Anything else is still E0061 for it — a `Map`, an array, `List[List[S]]`, `List[S?]`, a
 record with no json shape, or a type alias standing for one of the accepted types:
 
@@ -812,7 +812,7 @@ what is supported.
 
 ```onion
 record Pt(x: Int, y: Int) {
-  shape doc = toml     // E0076: supported formats are json, yaml, config
+  shape doc = xml      // E0076: supported formats are json, yaml, toml, config
 }
 ```
 

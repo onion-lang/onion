@@ -3,10 +3,10 @@
 
 Onion é uma linguagem de tipagem estática: toda variável tem um tipo determinado na compilação.
 
-<!-- en: ea48c519af -->
+<!-- en: a8bc8d5ab9 -->
 ## Anotações de tipo
 
-Declarações `val` / `var` locais e de nível superior podem omitir o tipo quando têm um valor inicial. Os campos de uma classe sempre precisam dele, assim como uma declaração sem valor inicial:
+Declarações `val` / `var` locais e de nível superior podem omitir o tipo quando têm um valor inicial. Um campo de uma classe só pode omiti-lo quando o próprio valor nomeia o tipo, como fazem `new T(...)` ou um literal. Uma declaração sem valor inicial sempre precisa dele:
 
 ```onion
 val name = "Alice"
@@ -290,10 +290,10 @@ println(names.size)       // a top-level value of geo
 - Um nome que existe em duas bibliotecas importadas não é encontrado. Escreva a classe dele: `geoMain::area(3, 2)` para `area` de `geo.on`.
 - `internal def` mantém uma função dentro do seu módulo.
 
-<!-- en: f8eeaf8ef6 -->
+<!-- en: 16601c5aae -->
 ## Inferência de tipos
 
-Onion infere o tipo de um `val` / `var` local ou de nível superior a partir do valor inicial. Os campos de uma classe precisam de um tipo explícito:
+Onion infere o tipo de um `val` / `var` local ou de nível superior a partir do valor inicial. Em um campo de uma classe é preciso escrever o tipo, a menos que o próprio valor o nomeie, como fazem `new T(...)` ou um literal:
 
 ```onion
 // With explicit type

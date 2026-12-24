@@ -3,10 +3,10 @@
 
 Onion est un langage à typage statique : le type de chaque variable est déterminé à la compilation.
 
-<!-- en: ea48c519af -->
+<!-- en: a8bc8d5ab9 -->
 ## Annotations de type
 
-Les déclarations `val` / `var` locales et de premier niveau peuvent omettre le type quand elles ont une valeur initiale. Les champs d'une classe en ont toujours besoin, tout comme une déclaration sans valeur initiale :
+Les déclarations `val` / `var` locales et de premier niveau peuvent omettre le type quand elles ont une valeur initiale. Un champ de classe ne peut l'omettre que si la valeur elle-même nomme le type, comme `new T(...)` ou un littéral. Une déclaration sans valeur initiale en a toujours besoin :
 
 ```onion
 val name = "Alice"
@@ -290,10 +290,10 @@ println(names.size)       // a top-level value of geo
 - Un nom présent dans deux bibliothèques importées est introuvable. Écrivez sa classe : `geoMain::area(3, 2)` pour `area` de `geo.on`.
 - `internal def` garde une fonction à l'intérieur de son module.
 
-<!-- en: f8eeaf8ef6 -->
+<!-- en: 16601c5aae -->
 ## Inférence de types
 
-Onion déduit le type d'un `val` / `var` local ou de premier niveau de sa valeur initiale. Les champs d'une classe ont besoin d'un type explicite :
+Onion déduit le type d'un `val` / `var` local ou de premier niveau de sa valeur initiale. Pour un champ de classe, il faut écrire le type, sauf si la valeur elle-même le nomme, comme `new T(...)` ou un littéral :
 
 ```onion
 // With explicit type

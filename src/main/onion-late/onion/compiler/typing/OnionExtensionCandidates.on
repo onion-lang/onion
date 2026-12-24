@@ -57,6 +57,23 @@ final class OnionExtensionCandidates {
     return false
   }
 
+  /** Whether `actual` can be what `written` stands for: `Pair[K, V]` is never a `String` or a `Map.Entry[Int, Int]`. */
+  def canStandFor(written: TypedAST.Type, actual: TypedAST.Type): Boolean {
+    if !(written is TypedAST.AppliedClassType) || !isClassType(actual) || isTypeVariable(actual) { return true }
+    if nameOf(rawOf(asClassType(written))) != nameOf(rawOf(asClassType(actual))) { return false }
+    if !(actual is TypedAST.AppliedClassType) { return true }
+    val ws = host.typeArguments(written as TypedAST.AppliedClassType)
+    val xs = host.typeArguments(actual as TypedAST.AppliedClassType)
+    for var i: Int = 0; i < ws.length && i < xs.length; i++ { if !canStandFor(ws[i], xs[i]) { return false } }
+    return true
+  }
+
+  /** The receiver's elements can be the ones the block is written for: `Iterable[Pair[K, V]]` takes no `List[String]`. */
+  def receiverElementsMatch(declared: TypedAST.Type, actual: TypedAST.ClassType): Boolean {
+    if !(declared is TypedAST.AppliedClassType) || !(actual is TypedAST.AppliedClassType) { return true }
+    return nameOf(rawOf(asClassType(declared))) != nameOf(rawOf(actual)) || canStandFor(declared, asType(actual))
+  }
+
   /** A block whose type arguments differ from the receiver's own is no candidate (#2457). */
   def receiverArgumentsMatch(declared: TypedAST.Type, actual: TypedAST.ClassType): Boolean {
     if declared is TypedAST.AppliedClassType && actual is TypedAST.AppliedClassType {
@@ -95,7 +112,8 @@ final class OnionExtensionCandidates {
     if isClassType(current) {
       val classType = asClassType(current)
       foreach m in host.lookupExtensionMethods(nameOf(classType)) {
-        if m.name() == name && (isBuiltinExtension(m) || receiverArgumentsMatch(m.receiverType(), classType)) { result.add(m) }
+        if m.name() != name || !receiverElementsMatch(m.receiverType(), classType) { continue }
+        if isBuiltinExtension(m) || receiverArgumentsMatch(m.receiverType(), classType) { result.add(m) }
       }
     } else if isArray(current) {
       foreach m in host.lookupExtensionMethods(host.arrayExtensionReceiver()) {

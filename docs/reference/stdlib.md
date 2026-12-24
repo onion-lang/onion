@@ -1027,6 +1027,9 @@ r.first()                                           // 1
 r.last()                                            // 5
 r.take(2)                                           // [1, 2]
 r.drop(2)                                           // [3, 4, 5]
+r.takeLast(2)                                       // [4, 5]
+r.dropLast(2)                                       // [1, 2, 3]
+r.scan(0, (a, x) -> a + x)                          // [0, 1, 3, 6, 10, 15]
 r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
@@ -1568,6 +1571,13 @@ Shaping and decomposition:
 
 ```onion
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::take("2026-12-24", 4)           // "2026", also "2026-12-24".take(4); n is clamped
+Strings::drop("2026-12-24", 5)           // "12-24"
+Strings::takeLast("2026-12-24", 2)       // "24"
+Strings::dropLast("2026-12-24", 3)       // "2026-12"
+Strings::takeWhile("12px", (c) -> c.isDigit()) // "12", also "12px".takeWhile { c -> c.isDigit() }
+Strings::dropWhile("12px", (c) -> c.isDigit()) // "px"
+Strings::toList("abc")                   // ['a', 'b', 'c'], a List[Char]
 Strings::removeSuffix("running", "ing")  // "runn"
 Strings::truncate("hello world", 8, "...")   // "hello..."
 Strings::center("hi", 6, '*')            // "**hi**"
@@ -2409,9 +2419,11 @@ xs.first()                        // first element, or null if empty
 xs.last()                         // last element, or null if empty
 xs.tail()                         // all but the first element (throws on an empty list)
 xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped
+xs.takeLast(2) / xs.dropLast(1)   // last n elements / all but the last n; n is clamped
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate
 xs.dropWhile { x -> x < 3 }       // xs with that leading run removed
 xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - as many as the shorter list has
+xs.zip(ys).toMap()                // Map x0 -> y0, ...: from a list of Pair or of Map.Entry; the later one wins
 xs.groupBy { x -> x % 2 }         // Map from key to the List of elements with that key
 xs.mkString(", ")                 // "1, 2, 3" - joins elements into a String (join is an alias)
 xs.isNotEmpty()                   // true - the negation of isEmpty
@@ -2422,6 +2434,7 @@ xs.none { x -> x > 5 }            // true if no element matches
 xs.find { x -> x > 1 }            // first matching element, or null
 xs.forEach { x -> println(x) }    // runs an action per element, returns nothing
 xs.count { x -> x > 1 }           // how many elements match
+xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - fold that keeps every step
 xs.reverse()                      // new List, elements in reverse order
 xs.contains(2)                    // true if some element equals 2
 xs.isEmpty()                      // true if xs has no elements

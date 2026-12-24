@@ -35,6 +35,16 @@ final class CompiledExtensions {
     return null
   }
 
+  /** The classes a receiver's own arguments are written with: `Iterable[Pair[K, V]]` is told from `Iterable[Map.Entry[K, V]]`. */
+  static def elements(tp: TypedAST.Type): String {
+    if !(tp is TypedAST.AppliedClassType) { return "" }
+    val names = new StringBuilder()
+    foreach a in (tp as TypedAST.AppliedClassType).typeArguments() {
+      if a is TypedAST.AppliedClassType { names.append("<").append((a as TypedAST.AppliedClassType).raw().name()) }
+    }
+    return names.toString()
+  }
+
 public:
   def this { }
 
@@ -45,7 +55,7 @@ public:
       if !Modifier::isStatic(method.modifier()) || !Modifier::isPublic(method.modifier()) || args.length == 0 { continue }
       val key = receiver(args[0])
       if key == null { continue }
-      val signature = new StringBuilder(key).append("#").append(method.name())
+      val signature = new StringBuilder(key).append(elements(args[0])).append("#").append(method.name())
       foreach arg in args { signature.append(Erasure::asmType(arg).getDescriptor()) }
       if !signatures.add(signature.toString()) { continue }
       val rest = new TypedAST.Type[args.length - 1]

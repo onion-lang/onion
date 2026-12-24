@@ -505,9 +505,11 @@ public:
     val ext = chosen[0]
     val staticArgs = new TypedAST.Term[1]
     staticArgs[0] = staticReceiver(nonNullableReceiverForLookup(target), ext)
-    val statics = ext.containerClass().findMethod(name, staticArgs)
+    // `xs.sum`: what the caller leaves out (a default, a `Numeric` instance) is filled as for `xs.sum()`.
+    val filled = ext.arguments().length > 0
+    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ext.containerClass().findMethod(name, staticArgs) }
     if statics.length != 1 { return Absent::noTerm() }
-    return host.buildSafeStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false,
+    return host.buildSafeStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, filled,
       target, receiverBasicType(ext))
   }
 
@@ -528,9 +530,11 @@ public:
     val ext = chosen[0]
     val staticArgs = new TypedAST.Term[1]
     staticArgs[0] = staticReceiver(target, ext)
-    val statics = ext.containerClass().findMethod(name, staticArgs)
+    // `xs.sum`: what the caller leaves out (a default, a `Numeric` instance) is filled as for `xs.sum()`.
+    val filled = ext.arguments().length > 0
+    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ext.containerClass().findMethod(name, staticArgs) }
     if statics.length != 1 { return Absent::noTerm() }
-    return host.buildStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, false)
+    return host.buildStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, filled)
   }
 
   /**

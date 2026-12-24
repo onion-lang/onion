@@ -1,0 +1,20 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "onion",
+  "displayName": "Onion",
+  "version": "1.0.0",
+  "description": "Onion for coding agents: the language on one page, a compiler check after each edit, and tools to run, test, debug and look things up",
+  "author": {
+    "name": "The Onion project",
+    "url": "https://github.com/onion-lang"
+  },
+  "homepage": "https://github.com/onion-lang/onion/blob/main/docs/tools/ai-agents.md",
+  "repository": "https://github.com/onion-lang/onion",
+  "license": "BSD-3-Clause",
+  "keywords": [
+    "onion",
+    "jvm",
+    "language",
+    "mcp"
+  ]
+}

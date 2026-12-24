@@ -131,17 +131,17 @@ final class McpServer {
     return true
   }
 
-  static def initialized(params: Map[String, Object?]): Map[String, Object?] {
+  def initialized(params: Map[String, Object?]): Map[String, Object?] {
     val asked = params["protocolVersion"]
     val version: Object? = if WITH_HANDSHAKE.contains(asked) { asked } else { WITH_HANDSHAKE[0] }
     val capabilities: Map[String, Object?] = ["tools": Json::object()]
-    return ["protocolVersion": version, "capabilities": capabilities, "serverInfo": identity(), "instructions": McpTools::INSTRUCTIONS]
+    return ["protocolVersion": version, "capabilities": capabilities, "serverInfo": identity(), "instructions": tools.instructions()]
   }
 
-  static def discovered(): Map[String, Object?] {
+  def discovered(): Map[String, Object?] {
     val capabilities: Map[String, Object?] = ["tools": Json::object()]
     val versions: List[String] = [CURRENT]
-    return ["supportedVersions": versions, "capabilities": capabilities, "instructions": McpTools::INSTRUCTIONS]
+    return ["supportedVersions": versions, "capabilities": capabilities, "instructions": tools.instructions()]
   }
 
   def call(id: Object, params: Map[String, Object?], modern: Boolean): void {
@@ -235,6 +235,12 @@ public:
 
 /** onion mcp [--read-only] */
 final class McpCommand {
+  /** False when an agent started the server in the folder of the plugin that brought it. */
+  static def inProject(cwd: Path): Boolean {
+    val plugin = System::getenv("PLUGIN_ROOT")
+    return plugin == null || !cwd.toAbsolutePath().normalize().startsWith(Path::of(plugin!!).toAbsolutePath().normalize())
+  }
+
 public:
   static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
     val readOnly = args.length == 1 && args[0] == "--read-only"
@@ -246,7 +252,7 @@ public:
     val before = System::out
     System::setOut(err)
     try {
-      new McpServer(new McpTools(cwd, readOnly, err), new PrintStream(out, false, "UTF-8")).serve(System::`in`)
+      new McpServer(new McpTools(cwd, readOnly, err, inProject(cwd)), new PrintStream(out, false, "UTF-8")).serve(System::`in`)
     } finally { System::setOut(before) }
     return 0
   }

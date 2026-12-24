@@ -1,0 +1,104 @@
+import {
+  java.io.ByteArrayInputStream
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.tools.check.HookCheck
+  onion.tools.mcp.McpCall
+  onion.tools.mcp.McpTools
+  regression.ProjectSuite
+}
+
+/** The plugin for coding agents (plugins/onion), and the check that it runs after each edit. */
+class AgentPluginSpec extends ProjectSuite {
+  def read(path: String): String = Files::readString(Path::of("../../..").resolve(path))
+
+  def json(path: String): Map[String, Object] = Json::asObject(Json::parse(read("plugins/onion/" + path)))!!
+
+  /** The exit code of `onion check --hook` for `event` in `directory`, and what it said. */
+  def hook(directory: Path, event: String): String {
+    val said = new ByteArrayOutputStream()
+    val code = HookCheck::run(directory, new ByteArrayInputStream(event.getBytes(StandardCharsets::UTF_8)), new PrintStream(said, true, "UTF-8"))
+    return code + ":" + said.toString(StandardCharsets::UTF_8)
+  }
+
+  def edit(file: Path): String = Json::stringify(["tool_name": "Edit", "tool_input": ["file_path": file.toString()]])
+
+public:
+  def this {
+    test("both manifests describe the same plugin") {
+      val claude = json(".claude-plugin/plugin.json")
+      val antigravity = json(".antigravity-plugin/plugin.json")
+      foreach key in ["name", "displayName", "version", "description", "license"] { assertEquals(antigravity[key], claude[key]) }
+    }
+
+    test("both MCP files start the same server") {
+      assertEquals(json("mcp_config.json"), json(".mcp.json"))
+    }
+
+    // With one at the top, Codex takes the portable format: it starts the server in the plugin's folder and runs no hook.
+    test("there is no portable manifest at the top") {
+      assert(!Files::exists(Path::of("../../../plugins/onion/plugin.json")))
+    }
+
+    test("the skill teaches the language as the documentation does") {
+      val page = read("docs/tools/ai-agents.md")
+      val lesson = page.substring(page.indexOf("## The language on one page"), page.indexOf("## Checking from another agent")).trim()
+      assert(read("plugins/onion/skills/onion/SKILL.md").trim().endsWith(lesson), "copy the lesson of docs/tools/ai-agents.md into SKILL.md")
+    }
+
+    test("an edit that breaks a script is reported with exit code 2") {
+      val directory = scratch()
+      val file = Files::writeString(directory.resolve("a.on"), "val n: Int = \"x\"\n")
+      val said = hook(directory, edit(file))
+      assert(said.startsWith("2:onion check: 1 error(s)"), said)
+      assert(said.contains("a.on:1") && said.contains("E0000"), said)
+    }
+
+    test("an edit without errors says nothing") {
+      val directory = scratch()
+      val file = Files::writeString(directory.resolve("a.on"), "println(1)\n")
+      assertEquals(hook(directory, edit(file)), "0:")
+    }
+
+    test("a Codex patch names its files relative to the event's directory") {
+      val directory = scratch()
+      Files::createDirectories(directory.resolve("sub"))
+      Files::writeString(directory.resolve("sub/new.on"), "println(missing)\n")
+      val patch = "*** Begin Patch\n*** Delete File: gone.on\n*** Add File: new.on\n+println(missing)\n*** End Patch"
+      val event = Json::stringify(["cwd": directory.resolve("sub").toString(), "tool_name": "apply_patch", "tool_input": ["command": patch]])
+      val said = hook(directory, event)
+      assert(said.startsWith("2:") && said.contains("E0002"), said)
+    }
+
+    test("other files, deleted files and other tools are passed over") {
+      val directory = scratch()
+      val text = Files::writeString(directory.resolve("a.txt"), "val")
+      assertEquals(hook(directory, edit(text)), "0:")
+      assertEquals(hook(directory, edit(directory.resolve("gone.on"))), "0:")
+      assertEquals(hook(directory, Json::stringify(["tool_input": ["command": "cat a.on"]])), "0:")
+      assertEquals(hook(directory, "{}"), "0:")
+    }
+
+    test("a server that was started in the plugin's folder asks for the project's") {
+      val file = Files::writeString(scratch().resolve("placed.on"), "println(1)\n").toString()
+      val tools = new McpTools(scratch(), true, System::err, false)
+      assert(tools.instructions().contains("Give `directory`"), tools.instructions())
+      val refused = tools.call("check", ["paths": ["placed.on"]], new McpCall())
+      assert(refused.isError() && refused.text().startsWith("Give `directory`"), refused.text())
+      val accepted: List[Map[String, Object?]] = [["paths": [file]], ["code": "println(1)"], ["paths": ["placed.on"], "directory": scratch().toString()]]
+      foreach arguments in accepted {
+        val answer = tools.call("check", arguments, new McpCall())
+        assert(!answer.isError(), answer.text())
+      }
+    }
+
+    test("an event that is not JSON is an error of the hook, not of the program") {
+      assert(hook(scratch(), "nonsense").startsWith("1:error:"))
+    }
+  }
+}
+
+new AgentPluginSpec().run()

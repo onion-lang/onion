@@ -6,13 +6,30 @@ documentation of the version you have installed.
 
 ## Set it up
 
+Install Onion, then the plugin for your agent:
+
 | Agent | What to do |
 |---|---|
-| Claude Code | `claude mcp add onion -- onion mcp` |
-| Codex | `codex mcp add onion -- onion mcp` |
+| Claude Code | `claude plugin marketplace add onion-lang/onion`, then `claude plugin install onion@onion-lang` |
+| Codex | `codex plugin marketplace add onion-lang/onion`, then `codex plugin add onion@onion-lang` |
+| Antigravity | `git clone --depth 1 https://github.com/onion-lang/onion`, then `agy plugin install ./onion/plugins/onion` |
 | Others | Start `onion` with the argument `mcp`, over standard input and output |
 
-To share it with everyone who works on a project, commit a `.mcp.json` at its top:
+The plugin brings:
+
+| Part | What it does | Where |
+|---|---|---|
+| Skill | Teaches the language on one page, only when the agent writes Onion | All three |
+| MCP server | The tools below | All three |
+| Check after each edit | Runs `onion check` on the project and hands the errors to the agent, which fixes them without asking | Claude Code, Codex |
+| Language server | Go to definition, find references | Claude Code |
+
+- **Codex asks once** whether to trust the check. Look at it with `/hooks`.
+- **The check says nothing** when there are no errors, and starts nothing for files other than `.on`.
+- **Without the plugin,** `claude mcp add onion -- onion mcp` or `codex mcp add onion -- onion mcp` adds
+  the tools alone.
+
+To share the tools with everyone who works on a project, commit a `.mcp.json` at its top:
 
 ```json
 {
@@ -181,6 +198,16 @@ if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 | `point.x` on a record | `point.x()` |
 | `x ?? y` | `x ?: y` |
 | `import java.util.*;` | `import { java.util.* }` |
+
+## Checking from another agent
+
+`onion check --hook` reads what the agent just did, as JSON on standard input, and checks the `.on`
+files it names. With errors it prints them to standard error and exits with `2`.
+
+| Agent | The event it reads |
+|---|---|
+| Claude Code | `{"tool_input": {"file_path": "/work/cart.on"}}` |
+| Codex | `{"cwd": "/work", "tool_input": {"command": "*** Update File: cart.on ..."}}` |
 
 ## Without MCP
 

@@ -1,0 +1,82 @@
+module onion.tools.check
+
+import {
+  java.io.InputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.LinkedHashSet
+  onion.tools.project.ProjectFailure
+}
+
+/**
+ * `onion check --hook`: what a coding agent runs after it edited a file. The event is JSON on standard
+ * input. Errors go to standard error with exit code 2, which Claude Code and Codex hand to the model;
+ * nothing is said when there are none.
+ */
+final class HookCheck {
+  static val SHOWN: Int = 20
+  // The lines of a Codex patch that name a file which exists afterwards.
+  static val PATCHED: List[String] = ["*** Add File: ", "*** Update File: ", "*** Move to: "]
+
+  static def objectOf(value: Object?): Map[String, Object?] =
+    if value is Map { value as Map[String, Object?] } else { new java.util.LinkedHashMap[String, Object?]() }
+
+public:
+  /** The .on files that the event says were written, and that exist. */
+  static def edited(event: Map[String, Object?], cwd: Path): List[Path] {
+    val input = objectOf(event["tool_input"])
+    val names = new ArrayList[String]()
+    // Claude Code names the file; Codex passes the patch.
+    val file = input["file_path"]
+    if file is String { names.add(file as String) }
+    val patch = input["command"]
+    if patch is String {
+      foreach line in (patch as String).split("\r?\n") {
+        foreach head in PATCHED { if line.startsWith(head) { names.add(line.substring(head.length()).strip()) } }
+      }
+    }
+    val given = event["cwd"]
+    val base = if given is String { cwd.resolve(given as String) } else { cwd }
+    val found = new LinkedHashSet[Path]()
+    foreach name in names {
+      val path = base.resolve(name).normalize()
+      if name.endsWith(".on") && Files::isRegularFile(path) { found.add(path) }
+    }
+    return new ArrayList[Path](found)
+  }
+
+  /** The errors, those of the edited files first. */
+  static def report(result: CheckResult, cwd: Path, files: List[Path]): String {
+    val errors = new ArrayList[Finding]()
+    foreach f in result.findings() { if f.isError() && files.contains(cwd.resolve(f.file()).normalize()) { errors.add(f) } }
+    foreach f in result.findings() { if f.isError() && !errors.contains(f) { errors.add(f) } }
+    val out = new StringBuilder("onion check: " + errors.size() + " error(s) after this edit\n")
+    for var i: Int = 0; i < errors.size() && i < SHOWN; i++ { out.append(errors[i].text()).append("\n") }
+    if errors.size() > SHOWN { out.append("... and " + (errors.size() - SHOWN) + " more\n") }
+    return out.toString()
+  }
+
+  static def run(cwd: Path, input: InputStream, err: PrintStream): Int {
+    var event: Map[String, Object?] = [:]
+    try {
+      event = objectOf(Json::parse(new String(input.readAllBytes(), StandardCharsets::UTF_8)))
+    } catch problem: Json.JsonParseException {
+      err.println("error: check --hook expects the event as JSON on standard input: " + problem.getMessage())
+      return 1
+    }
+    val files = edited(event, cwd)
+    if files.isEmpty() { return 0 }
+    try {
+      val result = new SourceCheck(cwd, err).paths(files)
+      if result.errors() == 0 { return 0 }
+      err.print(report(result, cwd, files))
+      return 2
+    } catch failure: ProjectFailure {
+      err.println("error: " + failure.error().message())
+      return 1
+    }
+  }
+}

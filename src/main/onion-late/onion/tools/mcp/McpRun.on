@@ -85,7 +85,9 @@ public:
     val head = if finished { "exit code: " + process.exitValue() } else { "stopped after " + seconds + " seconds" }
     val text = new StringBuilder(head)
     if !out.text().isEmpty() { text.append("\n--- stdout ---\n").append(out.text()) }
-    if !err.text().isEmpty() { text.append("\n--- stderr ---\n").append(err.text()) }
+    // The JVM's own lines about JAVA_TOOL_OPTIONS are not the program's.
+    val problems = err.text().replaceAll("(?m)^Picked up (_JAVA|JAVA_TOOL|JDK_JAVA)_OPTIONS:.*\\R?", "")
+    if !problems.isEmpty() { text.append("\n--- stderr ---\n").append(problems) }
     return new McpAnswer(text.toString().stripTrailing(), !finished || process.exitValue() != 0)
   }
 }

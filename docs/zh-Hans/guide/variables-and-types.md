@@ -304,7 +304,7 @@ val age = 30         // Int
 var greeting = "Hi"  // String
 ```
 
-<!-- en: 0cb30c480f -->
+<!-- en: debba09019 -->
 ## 解构声明
 
 `val (a, b) = expr` 按位置把名字绑定到记录的各个组成部分（`Map.Entry` 则通过 getKey/getValue）。用 `var` 时，这些绑定是可变的。初始值只求值一次；数量不符是编译错误。
@@ -322,6 +322,8 @@ mx = mx + 1
 ```onion
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
+
+`_` 用来忽略一个值，可以使用任意多次：`val (_, _, year) = date.split("/")`。`foreach`（[控制流](control-flow.md)）和[尾随 lambda](lambda-expressions.md#trailing-lambdas) 也可以用同样的方式拆开一个值。
 
 <!-- en: 770dc7d410 -->
 ## 泛型类型（Java 泛型）

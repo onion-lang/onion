@@ -304,7 +304,7 @@ val age = 30         // Int
 var greeting = "Hi"  // String
 ```
 
-<!-- en: 0cb30c480f -->
+<!-- en: debba09019 -->
 ## 구조 분해 선언
 
 `val (a, b) = expr`는 레코드의 구성 요소에 위치 순서대로 이름을 붙입니다(`Map.Entry`는 getKey/getValue를 씁니다). `var`를 쓰면 바꿀 수 있는 변수가 됩니다. 초깃값은 한 번만 평가되며, 개수가 맞지 않으면 컴파일 오류입니다.
@@ -322,6 +322,8 @@ mx = mx + 1
 ```onion
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
+
+`_`는 값을 무시하며 몇 번이든 쓸 수 있습니다: `val (_, _, year) = date.split("/")`. `foreach`([제어 흐름](control-flow.md))와 [후행 람다](lambda-expressions.md#trailing-lambdas)도 같은 방식으로 값을 분해합니다.
 
 <!-- en: 770dc7d410 -->
 ## 제네릭 타입(Java 제네릭)

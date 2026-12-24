@@ -24,7 +24,7 @@ ann joined
 bob left: no reason
 ```
 
-<!-- en: 82061dd992 -->
+<!-- en: ee41d2d0b4 -->
 ## Escritura
 
 | Kotlin | Onion |
@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`, `["a": 1]`. Ambos se pueden modificar |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `pairs.map { (a, b) -> a + b }` | igual. En un mapa, `m.map { k, v -> ... }`, sin los paréntesis |
 | `val (a, b) = pair` | igual, para registros, listas y entradas de mapas |
 | `a?.b()`, `a ?: b`, `a!!` | igual |
 | `class A : B(), C` | `class A extends B conforms C` |

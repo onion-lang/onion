@@ -304,7 +304,7 @@ val age = 30         // Int
 var greeting = "Hi"  // String
 ```
 
-<!-- en: 0cb30c480f -->
+<!-- en: debba09019 -->
 ## Zerlegende Deklarationen
 
 `val (a, b) = expr` bindet Namen der Reihe nach an die Komponenten eines Records (oder an einen `Map.Entry` über getKey/getValue). Mit `var` sind die Variablen veränderlich. Der Anfangswert wird einmal ausgewertet; stimmt die Anzahl nicht, ist das ein Kompilierfehler.
@@ -322,6 +322,8 @@ Eine `List` und ein Array werden nach Index zerlegt. Gibt es weniger Elemente al
 ```onion
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
+
+`_` ignoriert einen Wert, so oft wie nötig: `val (_, _, year) = date.split("/")`. Ein `foreach` ([Kontrollfluss](control-flow.md)) und ein [nachgestelltes Lambda](lambda-expressions.md#trailing-lambdas) zerlegen einen Wert auf dieselbe Weise.
 
 <!-- en: 770dc7d410 -->
 ## Generische Typen (Java Generics)

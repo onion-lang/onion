@@ -556,7 +556,7 @@ JVM がジェネリックな enum を許さないためです）。
 ### 独自の節が必要な case
 
 `case` 行には本体も `derive!` も `from` も付けられません。ある case だけにメソッド、
-`law`/`example`、独自の JSON 変換、正規表現パーサが必要なときは、その case を削除します。
+ビルド時に検査する述語、独自の JSON 変換、正規表現パーサが必要なときは、その case を削除します。
 代わりに、enum に `conforms` する `record` を enum の外で宣言してください。
 
 ```onion

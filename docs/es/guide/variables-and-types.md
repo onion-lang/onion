@@ -304,7 +304,7 @@ val age = 30         // Int
 var greeting = "Hi"  // String
 ```
 
-<!-- en: 0cb30c480f -->
+<!-- en: debba09019 -->
 ## Declaraciones con desestructuración
 
 `val (a, b) = expr` asocia nombres a los componentes de un registro según su posición (o a un `Map.Entry` mediante getKey/getValue). Con `var`, las variables son mutables. El valor inicial se evalúa una sola vez; si la cantidad no coincide, es un error de compilación.
@@ -322,6 +322,8 @@ Una `List` y un array se separan por índice. Si tiene menos elementos que nombr
 ```onion
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
+
+`_` ignora un valor, tantas veces como haga falta: `val (_, _, year) = date.split("/")`. Un `foreach` ([Control de flujo](control-flow.md)) y una [lambda final](lambda-expressions.md#trailing-lambdas) descomponen un valor de la misma manera.
 
 <!-- en: 770dc7d410 -->
 ## Tipos genéricos (genéricos de Java)

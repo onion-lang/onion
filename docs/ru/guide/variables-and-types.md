@@ -304,7 +304,7 @@ val age = 30         // Int
 var greeting = "Hi"  // String
 ```
 
-<!-- en: 0cb30c480f -->
+<!-- en: debba09019 -->
 ## Объявления с деструктуризацией
 
 `val (a, b) = expr` связывает имена с компонентами записи по порядку (для `Map.Entry` — через getKey/getValue). С `var` эти переменные изменяемы. Начальное значение вычисляется один раз; несовпадение количества — ошибка компиляции.
@@ -322,6 +322,8 @@ mx = mx + 1
 ```onion
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
+
+`_` пропускает значение, сколько бы раз это ни понадобилось: `val (_, _, year) = date.split("/")`. `foreach` ([Управление потоком](control-flow.md)) и [лямбда в конце вызова](lambda-expressions.md#trailing-lambdas) разбирают значение так же.
 
 <!-- en: 770dc7d410 -->
 ## Обобщённые типы (generics Java)

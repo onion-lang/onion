@@ -562,7 +562,7 @@ if n != null { f(n) }
 - Для локальной переменной достаточно проверки. Поле или `var` верхнего уровня сначала прочитайте в `val`.
 - `xs.add(null)` для `List[Int]` не компилируется. Код Java, получивший этот список, всё же может положить в него null, и чтение из `xs` об этом не предупреждает.
 
-<!-- en: 3ab09bdab5 -->
+<!-- en: f39894bfc6 -->
 ### Вызовы библиотеки, которые могут вернуть null
 
 Вызов стандартной библиотеки, который отвечает null в смысле «здесь ничего нет», имеет тип, допускающий null. Использование результата без проверки даёт E0070:
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | нет заголовка, параметра или пути | `header(name)` запроса к серверу или ответа, `option(name)` у `Args`, `Config::get` |
 | ключа нет или в нём значение другого типа | `Json::get`, `getString`, `getInt` и другие методы чтения, `asObject`, `asArray` |
-| текст не удаётся разобрать | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
+| текст не удаётся разобрать | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull`, `Xml::parseOrNull` |
 | больше нечего читать | `readLine()` у `Net`, `receive()` и `receiveTimeout(n)` у канала |
 | значения нет | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` и `raw()` у `Json::value` |
 

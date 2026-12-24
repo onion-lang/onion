@@ -3,7 +3,7 @@
 
 Onion verwendet die Collection-Klassen von Java direkt und ergänzt sie um Literale, verkettbare Operationen und das Durchlaufen von Bereichen.
 
-<!-- en: ac2359664c -->
+<!-- en: f7a0dbce65 -->
 ## Listenliterale
 
 ```onion
@@ -22,6 +22,21 @@ Ein Literal, das von Ihnen deklarierte Typen mischt, enthält deren gemeinsamen 
 Nebeneinander geschriebene Literale teilen sich einen Elementtyp: `[["a", 1], ["b", null]]` ist eine `List[List[Object?]]`, daher funktioniert `xs[1].size`. Eine Liste in einer Variablen behält ihren eigenen Typ.
 
 Ein angegebener Typ erweitert auch die Zahlen darin: `val xs: List[Double] = [1, 2.5]` enthält `1.0` und `2.5`, und `xs.add(3)` fügt `3.0` hinzu. Ohne die Angabe ist `[1, 2.5]` eine `List[Object]`.
+
+Nach dem letzten Element darf ein Komma stehen. Über mehrere Zeilen hat dann jede Zeile dieselbe Form, und eine weitere ändert nur eine Zeile. Auch Argumente, Parameter, Record-Komponenten, Map-Einträge und Typargumente erlauben es:
+
+```onion
+record Server(
+  host: String,
+  port: Int = 80,
+)
+
+val servers = [
+  new Server("a"),
+  new Server("b", port = 8080),
+]
+println(servers.size)   // 2
+```
 
 <!-- en: 757361882a -->
 ## Map-Literale

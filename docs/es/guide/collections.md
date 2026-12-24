@@ -3,7 +3,7 @@
 
 Onion usa directamente las clases de colecciones de Java y les añade literales, operaciones encadenables e iteración por rangos.
 
-<!-- en: ac2359664c -->
+<!-- en: f7a0dbce65 -->
 ## Literales de lista
 
 ```onion
@@ -22,6 +22,21 @@ Un literal que mezcla tipos declarados por ti contiene lo que comparten: `[new C
 Los literales escritos uno junto a otro comparten un mismo tipo de elemento: `[["a", 1], ["b", null]]` es una `List[List[Object?]]`, así que `xs[1].size` funciona. Una lista guardada en una variable conserva su propio tipo.
 
 Un tipo declarado también amplía los números que contiene: `val xs: List[Double] = [1, 2.5]` guarda `1.0` y `2.5`, y `xs.add(3)` añade `3.0`. Sin la declaración, `[1, 2.5]` es una `List[Object]`.
+
+Puede haber una coma después del último elemento. Así, si se escribe en varias líneas, todas tienen la misma forma y añadir una cambia solo una línea. También la admiten los argumentos, los parámetros, los componentes de registro, las entradas de un map y los argumentos de tipo:
+
+```onion
+record Server(
+  host: String,
+  port: Int = 80,
+)
+
+val servers = [
+  new Server("a"),
+  new Server("b", port = 8080),
+]
+println(servers.size)   // 2
+```
 
 <!-- en: 757361882a -->
 ## Literales de mapa

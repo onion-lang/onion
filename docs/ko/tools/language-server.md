@@ -221,7 +221,7 @@ dap.configurations.onion = {
 
 이들은 코드 완성, 문서 기호, 작업 영역 기호에 쓰입니다. 작업 영역 기호는 열린 문서가 속한 프로젝트의 다른 파일에 있는 클래스, 메서드, 필드도 포함합니다.
 
-<!-- en: 6605b03149 -->
+<!-- en: 9caa180455 -->
 ## VSCode 연동
 
-`vscode-onion` 확장을 설치하세요. `.on` 파일을 열면 `onion-lsp`를 시작하고, F5를 누르면 파일을 디버깅합니다. 프로젝트의 `src/`는 `onion run`처럼, `tests/`는 `onion test`처럼, 그 밖의 파일은 스크립트로 실행합니다. 설치 방법은 [설치](../getting-started/installation.md#visual-studio-code)에 있습니다.
+[Onion Language 확장](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)을 설치하세요. `.on` 파일을 열면 `onion-lsp`를 시작하고, F5를 누르면 파일을 디버그합니다. 프로젝트의 `src/`는 `onion run`으로, `tests/`는 `onion test`로, 그 밖의 파일은 스크립트로 실행합니다. 설치 방법은 [설치](../getting-started/installation.md#visual-studio-code)에 있습니다.

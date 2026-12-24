@@ -3,7 +3,7 @@
 
 Onion은 Java의 컬렉션 클래스를 그대로 쓰고, 그 위에 리터럴, 파이프라인, 범위 반복을 더합니다.
 
-<!-- en: ac2359664c -->
+<!-- en: f7a0dbce65 -->
 ## 리스트 리터럴
 
 ```onion
@@ -22,6 +22,21 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 나란히 쓴 리터럴은 하나의 요소 타입을 공유합니다. `[["a", 1], ["b", null]]`은 `List[List[Object?]]`이므로 `xs[1].size`를 쓸 수 있습니다. 변수에 든 리스트는 자신의 타입을 유지합니다.
 
 타입을 선언하면 안의 숫자도 확대됩니다. `val xs: List[Double] = [1, 2.5]`에는 `1.0`과 `2.5`가 들어 있고, `xs.add(3)`은 `3.0`을 추가합니다. 선언이 없으면 `[1, 2.5]`는 `List[Object]`입니다.
+
+마지막 요소 뒤에 쉼표를 써도 됩니다. 여러 줄로 쓸 때 모든 줄의 형태가 같아지고, 한 줄을 추가해도 한 줄만 바뀝니다. 인자, 매개변수, 레코드 구성 요소, 맵 엔트리, 타입 인자에도 쓸 수 있습니다:
+
+```onion
+record Server(
+  host: String,
+  port: Int = 80,
+)
+
+val servers = [
+  new Server("a"),
+  new Server("b", port = 8080),
+]
+println(servers.size)   // 2
+```
 
 <!-- en: 757361882a -->
 ## 맵 리터럴

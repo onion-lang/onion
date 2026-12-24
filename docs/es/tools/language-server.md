@@ -221,7 +221,7 @@ El servidor de lenguaje indexa los siguientes símbolos de los documentos abiert
 
 Se usan para el autocompletado, los símbolos del documento y los del espacio de trabajo. Estos últimos cubren también las clases, los métodos y los campos de los demás archivos del proyecto de un documento abierto.
 
-<!-- en: 6605b03149 -->
+<!-- en: 9caa180455 -->
 ## Integración con VSCode
 
-Instala la extensión `vscode-onion`. Inicia `onion-lsp` cuando abres un archivo `.on` y lo depura cuando pulsas F5: el `src/` de un proyecto como `onion run`, su `tests/` como `onion test`, y cualquier otro archivo como script. [Instalación](../getting-started/installation.md#visual-studio-code) explica cómo obtenerla.
+Instala la [extensión Onion Language](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Inicia `onion-lsp` cuando abres un archivo `.on`, y depura el archivo cuando pulsas F5: el `src/` de un proyecto como `onion run`, su `tests/` como `onion test`, y cualquier otro archivo como script. En [Instalación](../getting-started/installation.md#visual-studio-code) se explica cómo obtenerla.

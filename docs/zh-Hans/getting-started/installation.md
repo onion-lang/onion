@@ -169,10 +169,12 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 设置
 
-<!-- en: eb9cd273d0 -->
+<!-- en: 060facffeb -->
 ### Visual Studio Code
 
-加上 `--vscode` 后，安装程序还会添加 Onion 扩展。它也适用于 Cursor、VSCodium 和 Windsurf。
+在扩展视图中搜索 "Onion Language"，或打开[它的 Marketplace 页面](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)。打开一个 `.on` 文件，扩展就会提议把 Onion 也装上。
+
+在终端里，加上 `--vscode`，安装程序也会一并安装该扩展。它同样适用于 Cursor、VSCodium 和 Windsurf。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
@@ -184,7 +186,6 @@ curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | 
 
 打开一个 `.on` 文件，点击行号左侧设置断点，然后按 F5。你将获得错误提示、补全、引用和调试器（[语言服务器](../tools/language-server.md)）。
 
-- **如果你只有扩展**，打开 `.on` 文件时它会提示安装 Onion。
 - **如果 Onion 在别的位置**，把 `ONION_HOME` 设为包含 `bin` 的目录，或在 VS Code 中把 `onion.serverPath` 设为 `onion-lsp` 的路径。
 - **如果要手动添加扩展**，从发行包中取出 `editors/onion-lang.vsix`，然后运行 `code --install-extension onion-lang.vsix`。从 0.171.0 起的版本都包含它。
 

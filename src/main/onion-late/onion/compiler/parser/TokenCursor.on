@@ -323,6 +323,13 @@ protected:
     return false
   }
 
+  /** After an item of a list that ends with `close`: whether another follows. A comma may stand after the last one. */
+  def another(close: Int): Boolean {
+    if !accept(K::COMMA) { return false }
+    eols()
+    return kind(1) != close
+  }
+
   /** `eols()`: swallow visible EOL tokens. */
   def eols(): void {
     if eolSignificant {

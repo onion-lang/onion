@@ -26,6 +26,23 @@ Literals side by side share one element type: `[["a", 1], ["b", null]]` is a `Li
 A declared type also widens the numbers inside: `val xs: List[Double] = [1, 2.5]` holds `1.0` and `2.5`,
 and `xs.add(3)` adds `3.0`. Without the declaration, `[1, 2.5]` is a `List[Object]`.
 
+A comma may stand after the last element. Over several lines, each line then has the same form, and
+adding one changes only one line. Arguments, parameters, record components, map entries and type
+arguments take it too:
+
+```onion
+record Server(
+  host: String,
+  port: Int = 80,
+)
+
+val servers = [
+  new Server("a"),
+  new Server("b", port = 8080),
+]
+println(servers.size)   // 2
+```
+
 ## Map Literals
 
 ```onion

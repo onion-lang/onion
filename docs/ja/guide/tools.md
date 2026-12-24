@@ -46,11 +46,11 @@ tool speak(msg: String): Int
 それを持ち込んだ呼び出し箇所を名指しします：
 
 ```
-ingest.on:5:8: [E0077] tool `sneaky` performs `write` here (calling
+ingest.on:5:10: [E0077] tool `sneaky` performs `write` here (calling
 onion.Files::writeText) but does not declare it. Add `write` to its
 `requires { ... }` clause.
   5 |   Files::writeText(dst, data)
-    |        ~~
+    |          ~~~~~~~~~~~~~~~~~~~~
 ```
 
 検査は逆方向にも正直です。本体が行使できない capability は飾りではなくエラーです ——
@@ -97,7 +97,8 @@ tool が印字するラムダを作るなら、そのラムダが他所でしか
 ## 宣言からコマンドラインへ
 
 トップレベルに tool を宣言していて、自前の `main` もトップレベル文もないスクリプトは、
-それ自体がコマンドラインプログラムです。コンパイラがすべてを宣言から導出します：
+それ自体がコマンドラインプログラムです。コンパイラがすべてを宣言から導出します。
+ここでは `ingest` に `count: Int = 3` と `loud: Boolean = false` の引数を足し、`console` も宣言しています：
 
 ```bash
 $ onion ingest.on --contract
@@ -116,6 +117,9 @@ usage: ingest.on <src> <dst> [--count <Int>] [--loud]
   --count <int>           Int (default: 3)
   --loud                  Boolean (default: false)
   requires: read(src), write(dst), console
+  --plan                  show what a run would do, without doing it
+  --contract              print the machine-readable contract
+  --help, -h              show this help
 ```
 
 契約が唯一のソースです。`--contract` はそれをそのまま出力し（エージェントが読むのは
@@ -210,10 +214,11 @@ CLI は*この呼び出し*が何をするかを —— 宣言された効果集
 ```bash
 $ onion ingest.on access.log /backup/access.log --plan
 plan: `ingest` would
-  read    src = access.log
-  write   dst = /backup/access.log
+  read    derived from src = access.log
+  write   derived from dst = /backup/access.log
   console
-(nothing was executed)
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
 ```
 
 capability はエフェクトを*パラメータ*に結びつけるので、`write derived from dst = …` は

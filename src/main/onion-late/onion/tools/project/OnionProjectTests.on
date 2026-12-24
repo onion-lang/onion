@@ -55,8 +55,7 @@ public:
     }
   }
 
-  // 1 for a nonzero number, else 0. A compiler-generated auto-CLI wrapper returns void; a
-  // number only comes from a directly invokable raw-argv main.
+  // 1 for a nonzero number, else 0. The number is what `main` returned.
   def exitCode(value: Object?): Int {
     if value == null || !(value is Number) { return 0 }
     return if numericZero(value as Number) { 0 } else { 1 }

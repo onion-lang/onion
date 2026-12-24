@@ -897,6 +897,8 @@ spelling; two parameters whose flags would coincide (`parseURL` and
 `parseUrl`, both `--parse-url`) are a compile error (`E0093`). Values are converted
 to the declared types, default expressions are evaluated when the flag is
 absent, and a usage line is derived from the signature on error.
+When `main` returns an `Int`, that is the program's exit code; `onion run` and a
+packaged jar exit with `1` for any nonzero value.
 Everything after the script file on the `onion` command line is passed to
 the script verbatim.
 

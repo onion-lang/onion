@@ -51,6 +51,19 @@ public:
       assert(out.contains("about to fail"), out)
     }
 
+    test("a typed main's Int is the exit code too") {
+      assertEquals(runCli([writeScript("def main(n: Int = 3): Int = n"), "--n", "5"]).exitCode(), 5)
+      assertEquals(runCli([writeScript("def main(n: Int = 3): Int = n"), "--n", "0"]).exitCode(), 0)
+      assertEquals(runCli([writeScript("def main(): Int { return 2 }")]).exitCode(), 2)
+      assertEquals(runCli([writeScript("def main(first: String, rest: List[String]): Int = rest.size"), "a", "b", "c"]).exitCode(), 2)
+    }
+
+    test("a typed main that returns something else, and the run after a failing one, exit 0") {
+      assertEquals(runCli([writeScript("def main(n: Int = 3): Int = n")]).exitCode(), 3)
+      assertEquals(runCli([writeScript("def main(n: Int = 3): String = \"text\"")]).exitCode(), 0)
+      assertEquals(runCli([writeScript("def main(n: Int = 3): void { }")]).exitCode(), 0)
+    }
+
     test("a main returning 0 keeps exiting 0") {
       val path = writeScript(
         """def main(args: String[]): Int {

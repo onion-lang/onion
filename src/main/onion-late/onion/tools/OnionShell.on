@@ -102,7 +102,7 @@ public:
       val method = search.method()
       if method != null {
         val nothing: Object? = null
-        return new ShellOutcome(true, method!!.invoke(nothing, args as Object), 0)
+        return new ShellOutcome(true, onion.Cli::mainResult(method!!.invoke(nothing, args as Object)), 0)
       }
       val nonPublic: String? = search.nonPublicClass()
       if nonPublic != null {

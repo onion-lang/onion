@@ -349,6 +349,8 @@ onion.IO#format=pure
 # usage-printing entry points also terminate the JVM on failure
 onion.Cli#parse=console,exec
 onion.Cli#requireArgs=console,exec
+onion.Cli#exitCode=pure
+onion.Cli#mainResult=pure
 onion.Cli#tryParse=pure
 onion.Cli#rest=pure
 onion.Cli#kebab=pure

@@ -1288,3 +1288,11 @@ A library's class that shared a name with a standard one was replaced by it, wit
   interface that is not a Java one.
 - **What you see:** E0000 where such a list goes to a `List[Object]`, E0005 where something that is not a `Shape` is added to it.
 - **Fix:** write the type: `val shapes: List[Object] = [new Circle(1), new Square(2)]`.
+
+## The `Int` that a typed `main` returns is the exit code
+
+`def main(path: String): Int { return 1 }` exited with 0. It exits with 1 now, as `def main(args: String[]): Int` always did.
+
+- **Applies to** `onion`, `onion run`, `onion test` and a packaged jar. The last three exit with 1 for any nonzero value.
+- **What you see:** a script that returns a count or another result now looks like a failure to a shell or a CI job.
+- **Fix:** declare `void`, or return 0 on success.

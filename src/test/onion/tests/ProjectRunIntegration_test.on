@@ -211,15 +211,19 @@ public:
 """)), new Invocation(1, "", ""))
     }
 
-    test("auto-CLI compatibility wrappers do not expose user return values as exit status") {
+    test("a typed main's nonzero Int is a failure, as a raw-argv main's is") {
       assertEquals(execute(program("""def main(): Int {
   return 23
 }
-""")), success)
+""")).exitCode, 1)
       assertEquals(execute(program("""def main(value: Int): Int {
   return value + 22
 }
-"""), ["1"]), success)
+"""), ["1"]).exitCode, 1)
+      assertEquals(execute(program("""def main(value: Int): Int {
+  return value
+}
+"""), ["0"]), success)
     }
   }
 }

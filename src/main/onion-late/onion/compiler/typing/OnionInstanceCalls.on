@@ -157,6 +157,8 @@ public:
       }
       val wider: TypedAST.Term? = readWider(node, target, targetType, params, context, expected)
       if wider != null { return wider as TypedAST.Term }
+      val derived: TypedAST.Term? = if params.length == 0 { derivedCall(node, target, targetType, context, expected) } else { null }
+      if derived != null { return derived as TypedAST.Term }
       host.methodNotFound(node, targetType, name, host.types(params), false, Absent::noString())
       return Absent::noTerm()
     }
@@ -176,6 +178,19 @@ public:
     }
     return host.buildCall(node, m, targetTyped, node.typeArgsList(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> newCall(target, m, finalParams))
+  }
+
+  /** `user.toJson()` for the `User::toJson(user)` that `derive!(Json)` writes; null when there is none. */
+  def derivedCall(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext,
+                  expected: TypedAST.Type): TypedAST.Term? {
+    val found: TypedAST.Method? = DerivedConversions::find(targetType, node.name())
+    if found == null { return null }
+    val m = found as TypedAST.Method
+    val params = new TypedAST.Term[1]
+    params[0] = target
+    return host.buildCall(node, m, params, node.typeArgsList(), TypeSubstitution::noSubst(), expected, context,
+      java.util.Collections::singletonList(node.target()),
+      (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(m.affiliation(), m, finalParams))
   }
 
   /** `circle.getOrElse(new Square(2))`: the call on the receiver read at the type both share; null when that does not help. */

@@ -469,6 +469,10 @@ public:
                                        params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, node.name(), params, target)
     if chosen.length == 0 {
+      if params.length == 0 {
+        val derived: TypedAST.Term? = derivedSafeCall(node, node.name(), target, targetType, context, expected)
+        if derived != null { return derived as TypedAST.Term }
+      }
       host.reportMethodNotFound(node, targetType, node.name(), host.types(params))
       return Absent::noTerm()
     }
@@ -479,10 +483,21 @@ public:
     return buildSafeExtensionCall(node, target, targetType, params, context, expected, chosen[0])
   }
 
+  /** `user?.toJson()` for the static that `derive!(Json)` writes; null when there is none. */
+  def derivedSafeCall(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
+                      context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val derived: TypedAST.Method? = DerivedConversions::find(targetType, name)
+    if derived == null { return Absent::noTerm() }
+    val receiver = new TypedAST.Term[1]
+    receiver[0] = nonNullableReceiverForLookup(target)
+    return host.buildSafeStaticCall(node, derived as TypedAST.Method, receiver, host.noTypeArguments(), expected, context, false,
+      target, null)
+  }
+
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                           context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
-    if chosen.length == 0 { return Absent::noTerm() }
+    if chosen.length == 0 { return derivedSafeCall(node, name, target, targetType, context, expected) }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
       return Absent::noTerm()
@@ -499,7 +514,13 @@ public:
   def tryZeroArgExtensionAccess(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                 context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
-    if chosen.length == 0 { return Absent::noTerm() }
+    if chosen.length == 0 {
+      val derived: TypedAST.Method? = DerivedConversions::find(targetType, name)
+      if derived == null { return Absent::noTerm() }
+      val receiver = new TypedAST.Term[1]
+      receiver[0] = target
+      return host.buildStaticCall(node, derived as TypedAST.Method, receiver, host.noTypeArguments(), expected, context, false)
+    }
     if chosen.length == 2 {
       host.reportAmbiguousExtensions(node, name, chosen[0], chosen[1], false)
       return Absent::noTerm()

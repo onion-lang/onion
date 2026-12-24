@@ -128,15 +128,15 @@ has a table of [which one to use](shapes.md#from-re-or-shape).
 
 `derive!(Json)` / `derive!(Yaml)` synthesize both directions of a format from the
 record's shape — no hand-written serializer. `derive!` is a macro (the `!` marks
-expansion at the use site), not a type class. The derived methods are static: call
-`User::toJson(u)`, not `u.toJson()`.
+expansion at the use site), not a type class. Write with `u.toJson()`, and read
+with `User::fromJson(s)`.
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)
 
-User::toJson(u)              // {"name":"ko","age":3}
+u.toJson()                   // {"name":"ko","age":3}
 val a = User::fromJson(s)    // User?  (null on bad input)
-User::toYaml(u)              // name: ko\nage: 3
+u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 

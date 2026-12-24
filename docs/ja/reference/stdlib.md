@@ -1511,7 +1511,7 @@ YAML シーケンスを読みます — マッピングでない要素や変換�
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
 
 val cfg = new ServerConfig("localhost", 8080, false)
-val yaml = ServerConfig::toYaml(cfg)
+val yaml = cfg.toYaml()
 // "host: localhost\nport: 8080\ndebug: false\n"
 
 val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — パース/変換失敗時は null
@@ -1524,8 +1524,8 @@ val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — パース/変換�
 record User(name: String, age: Int) derive!(Json, Yaml)
 
 val u = new User("ko", 3)
-val viaJson = User::fromJson(User::toJson(u))   // == u
-val viaYaml = User::fromYaml(User::toYaml(u))  // == u
+val viaJson = User::fromJson(u.toJson())   // == u
+val viaYaml = User::fromYaml(u.toYaml())  // == u
 ```
 
 ## Config モジュール

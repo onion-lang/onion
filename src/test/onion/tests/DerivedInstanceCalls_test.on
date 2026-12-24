@@ -1,0 +1,50 @@
+import {
+  regression.ShellSuite
+}
+
+/** `user.toJson()` for the static `User::toJson(user)` that `derive!(Json)` writes. */
+class DerivedInstanceCallsSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    val user = "record U(n: String, a: Int) derive!(Json, Yaml)\nval u = new U(\"k\", 3)\n"
+
+    test("toJson, toYaml and toMap are called on the value") {
+      assertEquals(out(user + "println(u.toJson())\n"), "{\"n\":\"k\",\"a\":3}\n")
+      assertEquals(out(user + "println(u.toJson)\n"), "{\"n\":\"k\",\"a\":3}\n")
+      assertEquals(out(user + "print(u.toYaml())\n"), "n: k\na: 3\n")
+      assertEquals(out(user + "println(u.toMap()[\"a\"])\n"), "3\n")
+      assertEquals(out(user + "println([u].map { x -> x.toJson() } == [U::toJson(u)])\n"), "true\n")
+    }
+
+    test("a safe call gives null for no value") {
+      val maybe = user + "val none: U? = null\nval some: U? = u\n"
+      assertEquals(out(maybe + "println(none?.toJson() ?: \"none\")\n"), "none\n")
+      assertEquals(out(maybe + "println(some?.toJson())\n"), "{\"n\":\"k\",\"a\":3}\n")
+    }
+
+    test("a generic record has it too") {
+      assertEquals(out("record B[T](n: String) derive!(Json)\nval b: B[Int] = new B[Int](\"x\")\nprintln(b.toJson())\n"),
+        "{\"n\":\"x\"}\n")
+    }
+
+    test("the receiver is evaluated once") {
+      assertEquals(out("def mk(): U { println(\"once\"); return new U(1) }\nrecord U(n: Int) derive!(Json)\nprintln(mk().toJson())\n"),
+        "once\n{\"n\":1}\n")
+    }
+
+    test("a method, an extension and a component of that name come first") {
+      assertEquals(out("record U(n: Int) derive!(Json) {\npublic:\n  def toJson(): String = \"mine\"\n}\nprintln(new U(1).toJson())\n"), "mine\n")
+      assertEquals(out("record U(n: Int) derive!(Json)\nextension U { def toJson(): String = \"ext\" }\nprintln(new U(1).toJson())\n"), "ext\n")
+      assertEquals(out("record P(toJson: Int, n: Int) derive!(Json)\nprintln(new P(7, 2).toJson())\n"), "7\n")
+    }
+
+    test("a record without the marker has none") {
+      assertFailure(-1, runScript("record U(n: Int)\nprintln(new U(1).toJson())\n", "None"))
+      assertFailure(-1, runScript("record U(n: Int) derive!(Json)\nprintln(new U(1).toYaml())\n", "None"))
+    }
+  }
+}
+
+new DerivedInstanceCallsSpec().run()

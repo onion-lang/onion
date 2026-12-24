@@ -262,6 +262,59 @@ public:
     return out
   }
 
+  /**
+   * What literals written side by side hold together: `[["a", 1], ["b", null]]` is a
+   * `List[List[Object?]]`, not a `List[Object]`. Null unless every term is a list literal, or
+   * every one a map literal.
+   */
+  def sharedLiteralType(terms: TypedAST.Term[]): TypedAST.Type? {
+    if terms.length < 2 { return null }
+    var lists = true
+    var maps = true
+    foreach t in terms {
+      if !(t is TypedAST.ListLiteral) { lists = false }
+      if !(t is TypedAST.MapLiteral) { maps = false }
+    }
+    if lists {
+      val inner = new java.util.ArrayList[TypedAST.Term]()
+      foreach t in terms { foreach e in (t as TypedAST.ListLiteral).elements() { inner.add(e) } }
+      val element = heldBy(inner.toArray(new TypedAST.Term[0]))
+      return if element == null { null } else { host.listOf(element) as Object as TypedAST.Type }
+    }
+    if maps {
+      val keys = new java.util.ArrayList[TypedAST.Term]()
+      val values = new java.util.ArrayList[TypedAST.Term]()
+      foreach t in terms {
+        foreach e in (t as TypedAST.MapLiteral).keys() { keys.add(e) }
+        foreach e in (t as TypedAST.MapLiteral).values() { values.add(e) }
+      }
+      val key = heldBy(keys.toArray(new TypedAST.Term[0]))
+      val value = heldBy(values.toArray(new TypedAST.Term[0]))
+      return if key == null || value == null { null } else { host.mapOf(key, value) as Object as TypedAST.Type }
+    }
+    return null
+  }
+
+  /** The element type of one literal with all of `terms` in it; null when there is none. */
+  def heldBy(terms: TypedAST.Term[]): TypedAST.Type? {
+    if terms.length == 0 { return null }
+    val nested = sharedLiteralType(terms)
+    if nested != null { return nested }
+    var held: TypedAST.Type? = null
+    var sawNull = false
+    foreach t in terms {
+      val next = normalize(t.`type`())
+      if next.isNullType() { sawNull = true }
+      held = if held == null { next } else { merge(held, next) }
+      if held == null { return null }
+    }
+    val h = held as TypedAST.Type
+    return if sawNull && !h.isNullType() && !(h is TypedAST.NullableType) { TypedAST.NullableType::of(h) } else { h }
+  }
+
+  /** Whether the join of the elements lost what they are: `Object` for lists that differ. */
+  def isRootClass(t: TypedAST.Type): Boolean = nameOf(t) == "java.lang.Object"
+
   def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val elements = host.listElements(node)
     val typedElements = new TypedAST.Term[elements.length]
@@ -296,6 +349,11 @@ public:
     }
     val elementFinal = finalType(expectedElem, typedElements, elementType, sawNull)
     var out = typedElements
+    if elementFinal !== expectedElem && isRootClass(elementFinal) {
+      val shared = sharedLiteralType(typedElements)
+      val adopted = if shared == null { null } else { adoptAll(shared as TypedAST.Type, typedElements) }
+      if adopted != null { return new TypedAST.ListLiteral(adopted as TypedAST.Term[], host.listOf(shared as TypedAST.Type)) }
+    }
     if expectedElem != null && elementFinal === expectedElem { out = widenAll(typedElements, elementFinal) }
     return new TypedAST.ListLiteral(out, host.listOf(elementFinal))
   }
@@ -356,6 +414,14 @@ public:
     }
     val keyFinal = finalType(expectedKey, keys, keyType, sawNullKey)
     val valueFinal = finalType(expectedValue, values, valueType, sawNullValue)
+    if valueFinal !== expectedValue && isRootClass(valueFinal) {
+      val shared = sharedLiteralType(values)
+      val adopted = if shared == null { null } else { adoptAll(shared as TypedAST.Type, values) }
+      if adopted != null {
+        val adoptedKeys = if expectedKey != null && keyFinal === expectedKey { widenAll(keys, keyFinal) } else { keys }
+        return new TypedAST.MapLiteral(adoptedKeys, adopted as TypedAST.Term[], host.mapOf(keyFinal, shared as TypedAST.Type))
+      }
+    }
     var outKeys = keys
     var outValues = values
     if expectedKey != null && keyFinal === expectedKey { outKeys = widenAll(keys, keyFinal) }

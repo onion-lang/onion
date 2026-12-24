@@ -107,7 +107,10 @@ public:
       if acc == null {
         acc = t
       } else {
-        val result: TypedAST.Type? = TypeCheckingHelpers::leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypeCheckingHelpers::silent)
+        var result: TypedAST.Type? = OpenTypeVariables::settle(acc as TypedAST.Type, t, bodyContext.typeParams())
+        if result == null {
+          result = TypeCheckingHelpers::leastUpperBound(bodyContext.table(), acc as TypedAST.Type, t, bodyContext.rootClass(), TypeCheckingHelpers::silent)
+        }
         if result == null { return null }
         acc = result
       }

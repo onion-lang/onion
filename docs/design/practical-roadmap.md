@@ -216,6 +216,12 @@ keeps what the language offers in one file.
 - [x] The call that performs an undeclared effect, however deep: `Scanner.files -> onion.Files::walk`.
 - [x] A test file that never starts its suite: `onion test` names the line to add.
 
+## Eighth round: what a data sync ran into
+
+- [x] A lambda's list literal types the result: `xs.flatMap { x -> [x] }` is a `List[Int]`.
+- [ ] `[new Added(a), new Removed(b)]` and `added + removed` as a list of what both are.
+- [ ] `mapNotNull`, and `+` and `-` on sets and maps.
+
 ## Not planned
 
 - **Incremental compilation.** A full build of 38,000 lines takes seconds. Revisit when a real

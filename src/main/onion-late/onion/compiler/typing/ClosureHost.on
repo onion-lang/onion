@@ -73,8 +73,9 @@ public:
     context.setMethod(method)
     context.getContextFrame().parent().setAllClosed(true)
   }
-  def startReturnCollection(context: LocalContext): Object =
-    context.startReturnTypeCollection()
+  /** Only a target the call has yet to fix guides the returns: `return []` against `List[U]` leaves its element open. */
+  def startReturnCollection(context: LocalContext, target: TypedAST.Type?): Object =
+    context.startReturnTypeCollection(if target != null && mentionsOpenVariable(target as TypedAST.Type) { target } else { null })
   def collectedReturns(collection: Object): TypedAST.Type[] =
     (collection as java.util.List[TypedAST.Type]).toArray(new TypedAST.Type[0])
   def stopReturnCollection(context: LocalContext): void =

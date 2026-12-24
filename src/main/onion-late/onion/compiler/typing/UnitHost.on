@@ -84,8 +84,14 @@ public:
     TypeSubstitution::noSubst()
   def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
-  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type {
+    val settled = OpenTypeVariables::settle(left, right, bodyContext.typeParams())
+    if settled != null { return settled as TypedAST.Type }
+    return TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  }
+  /** Whether `t` mentions a type variable of a method being called, still to be inferred. */
+  def mentionsOpenVariable(t: TypedAST.Type): Boolean =
+    OpenTypeVariables::mentions(t, bodyContext.typeParams())
   def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
     return c.isOnionOrigin() && count < c.getArgs().length && count >= c.minArguments()
   }

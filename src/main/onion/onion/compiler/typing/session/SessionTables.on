@@ -70,18 +70,25 @@ public:
  * whole subtree under a node at every bind. Presized, since a few thousand bindings per
  * unit is ordinary and the table doubles by copying.
  *
- * The reverse lookup scans the table: only the REPL and debug output make it.
+ * The checks of overriding ask for the declaration of each method, so those have a table of their
+ * own. The reverse lookup of any other node scans: only the REPL and debug output make it.
  */
 final class AstBindingIndex {
   val bindings: IdentityHashMap[AST.Node, TypedAST.Node] = new IdentityHashMap[AST.Node, TypedAST.Node](1024)
+  val methodSources: IdentityHashMap[TypedAST.Node, AST.Node] = new IdentityHashMap[TypedAST.Node, AST.Node]()
 public:
   def this {}
 
-  def bind(ast: AST.Node, typed: TypedAST.Node): void { bindings.put(ast, typed) }
+  def bind(ast: AST.Node, typed: TypedAST.Node): void {
+    bindings.put(ast, typed)
+    if typed is TypedAST.Method { methodSources.putIfAbsent(typed as TypedAST.Node, ast) }
+  }
 
   def typedOrNull(ast: AST.Node): TypedAST.Node? = bindings.get(ast)
 
+  /** The first node bound to `typed`. */
   def astOrNull(typed: TypedAST.Node): AST.Node? {
+    if typed is TypedAST.Method { return methodSources.get(typed as TypedAST.Node) }
     foreach e in bindings.entrySet() {
       if e.getValue() === typed { return e.getKey() }
     }

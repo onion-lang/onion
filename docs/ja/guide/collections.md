@@ -131,7 +131,6 @@ foreach (name, age) in ages {            // エントリ分割代入
   println(name + " is " + age)
 }
 
-import { java.util.Map }
 foreach e: Map.Entry[String, Integer] in ages.entrySet() { // 明示的エントリ形式
   println(e.getKey() + " is " + e.getValue())
 }

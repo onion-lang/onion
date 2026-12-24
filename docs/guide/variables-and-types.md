@@ -186,7 +186,7 @@ val l: Long = i  // OK (Int → Long)
 Variables declared in methods or blocks:
 
 ```onion
-def method {
+def method: void {
   val local: Int = 10
   if true {
     val nested: Int = 20
@@ -210,7 +210,7 @@ class Counter {
       this.count = 0  // Initialize member
     }
 
-    def increment {
+    def increment: void {
       this.count = this.count + 1  // Access member
     }
 
@@ -224,9 +224,9 @@ Static members belong to the class, not instances:
 
 ```onion
 class MathUtils {
-  static val PI: Double = 3.14159
-
   public:
+    static val PI: Double = 3.14159
+
     static def square(x: Double): Double = x * x
 }
 

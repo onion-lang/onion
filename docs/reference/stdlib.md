@@ -908,7 +908,7 @@ val reader: BufferedReader = new BufferedReader(
   new FileReader("file.txt")
 )
 
-var line: String = null
+var line: String? = null
 while (line = reader.readLine()) != null {
   IO::println(line)
 }
@@ -1511,10 +1511,17 @@ Strings::split("a,b,c", ",")          // List[String] ["a","b","c"]
 Strings::splitRegex("a1b2c", "[0-9]") // List[String] ["a","b","c"]
 Strings::split("a,b,,", ",")          // ["a","b","",""]: trailing empty fields are kept
 Strings::join(parts, "-")             // arrays or Lists
-Strings::upper(s) / Strings::lower(s) / Strings::trim(s)
-Strings::replace(s, "a", "b") / Strings::replaceRegex(s, "[0-9]+", "#")
-Strings::startsWith(s, p) / Strings::endsWith(s, p) / Strings::contains(s, sub)
-Strings::padLeft(s, 8, '0') / Strings::padRight(s, 8, ' ') / Strings::repeat(s, 3)
+Strings::upper(s)
+Strings::lower(s)
+Strings::trim(s)
+Strings::replace(s, "a", "b")
+Strings::replaceRegex(s, "[0-9]+", "#")
+Strings::startsWith(s, p)
+Strings::endsWith(s, p)
+Strings::contains(s, sub)
+Strings::padLeft(s, 8, '0')
+Strings::padRight(s, 8, ' ')
+Strings::repeat(s, 3)
 ```
 
 Case and inspection helpers:
@@ -1523,9 +1530,11 @@ Case and inspection helpers:
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
-Strings::equalsIgnoreCase(a, b) / Strings::containsIgnoreCase(s, sub)
+Strings::equalsIgnoreCase(a, b)
+Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
-Strings::isEmpty("") / Strings::isBlank("   ")   // true / true
+Strings::isEmpty("")  // true
+Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 ```
@@ -1544,22 +1553,27 @@ Strings::center("hi", 6, '*')            // "**hi**"
 Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
-Strings::substring("hello", 1) / Strings::substring("hello", 1, 3)  // "ello" / "el"
+Strings::substring("hello", 1)  // "ello"
+Strings::substring("hello", 1, 3)  // "el"
 Strings::slice("hello", 1..3)            // "ell", what "hello"[1..3] calls; throws outside the string
-Strings::indexOf("hello", "l") / Strings::lastIndexOf("hello", "l")   // 2 / 3
+Strings::indexOf("hello", "l")  // 2
+Strings::lastIndexOf("hello", "l")  // 3
 ```
 
 Parsing that throws `NumberFormatException` (`"not an integer: \"abc\""`) on bad input, by the same rules as the null-safe forms below; also callable as `"42".toInt()`:
 
 ```onion
-Strings::toInt("42") / Strings::toLong("100") / Strings::toDouble("3.14")
+Strings::toInt("42")
+Strings::toLong("100")
+Strings::toDouble("3.14")
 ```
 
 Null-safe parsing (return `null`/fallback instead of throwing):
 
 ```onion
 Strings::toIntOrNull("42")               // 42, or null if not an int
-Strings::toLongOrNull("100") / Strings::toDoubleOrNull("3.14")
+Strings::toLongOrNull("100")
+Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 ```
 
@@ -1763,7 +1777,8 @@ plain Java `Map`/`List`/scalars (`String`/`Long`/`Double`/`Boolean`/`null`):
 ```onion
 val obj = Json::parse("{\"name\": \"kota\"}")
 Json::getString(obj, "name")           // a String?: null if absent; also getInt/getDouble/getBoolean
-Json::stringify(obj) / Json::stringifyPretty(obj)
+Json::stringify(obj)
+Json::stringifyPretty(obj)
 
 // Building a value to stringify
 val m = Json::object()                 // empty Map
@@ -2113,8 +2128,10 @@ Text encoding and decoding (`onion.Codec`): Base64, hex, and URL/percent form.
 ```onion
 val enc = Codec::base64Encode("Hello")    // "SGVsbG8="
 Codec::base64Decode(enc)                  // "Hello"
-Codec::hexEncode("Hi") / Codec::hexDecode("4869")
-Codec::urlEncode("a b&c") / Codec::urlDecode(s)
+Codec::hexEncode("Hi")
+Codec::hexDecode("4869")
+Codec::urlEncode("a b&c")
+Codec::urlDecode(s)
 ```
 
 - `base64Decode` skips whitespace, so a file's trailing newline or `base64`'s 76-column lines decode as is.
@@ -2125,8 +2142,10 @@ These are also builtin extension methods on `String`:
 
 ```onion
 "Hello".base64Encode().base64Decode()   // "Hello"
-"Hi".hexEncode() / "4869".hexDecode()
-"a b&c".urlEncode() / s.urlDecode()
+"Hi".hexEncode()
+"4869".hexDecode()
+"a b&c".urlEncode()
+s.urlDecode()
 ```
 
 ## Stats Module
@@ -2346,7 +2365,8 @@ xs + ys                           // same as concat (also xs.plus(ys), xs += ys)
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
-xs.maxOrNull() / xs.minOrNull()   // like max()/min(), but null for an empty list
+xs.maxOrNull()  // like max()/min(), but null for an empty list
+xs.minOrNull()
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
 xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
@@ -2364,7 +2384,8 @@ xs.sorted()                       // new List, ascending (elements must be Compa
 xs.sortedDescending()             // new List, descending
 xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
-xs.first() / xs.last()            // first / last element, or null if empty
+xs.first()                        // first element, or null if empty
+xs.last()                         // last element, or null if empty
 xs.tail()                         // all but the first element (throws on an empty list)
 xs.take(2) / xs.drop(1)           // first n elements / all but the first n; n is clamped
 xs.takeWhile { x -> x < 3 }       // longest leading run matching the predicate

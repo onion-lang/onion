@@ -39,7 +39,7 @@ println(volume(2, 3, 4))  // 24
 ### Function with No Parameters
 
 ```onion
-def getCurrentTime: String = System::currentTimeMillis() as String
+def getCurrentTime: String = "#{System::currentTimeMillis()}"
 
 println(getCurrentTime())
 ```
@@ -49,7 +49,7 @@ println(getCurrentTime())
 Functions that don't return a value implicitly return nothing:
 
 ```onion
-def printMessage(msg :String) {
+def printMessage(msg: String): void {
   println("Message: " + msg)
 }
 
@@ -184,7 +184,7 @@ An `extension` of your own with the same name takes precedence over them.
 Use `return` to exit a function early:
 
 ```onion
-def max(a :Int, b :Int) :Int {
+def max(a: Int, b: Int): Int {
   if a > b {
     return a
   }
@@ -207,7 +207,7 @@ A `def` inside a method, or inside any block, declares a function that only that
 ```onion
 def total(xs: List[Int]): Int {
   var sum = 0
-  def add(x: Int) { sum += x }
+  def add(x: Int): void { sum += x }
   def fact(k: Int): Int {
     if k <= 1 { return 1 }
     return k * fact(k - 1)
@@ -340,7 +340,7 @@ val result: Int = applyTwice(increment, 5)  // 7
 Functions can call themselves:
 
 ```onion
-def factorial(n :Int) :Int {
+def factorial(n: Int): Int {
   if n <= 1 {
     return 1
   }
@@ -511,12 +511,12 @@ Each function should do one thing well:
 
 ```onion
 // Good: Each function has a single purpose
-def readFile(path :String) :String { ... }
-def parseData(content :String) :Data { ... }
-def validateData(data :Data) :Boolean { ... }
+def readFile(path: String): String { ... }
+def parseData(content: String): Data { ... }
+def validateData(data: Data): Boolean { ... }
 
 // Bad: Function does too much
-def processFile(path :String) :Boolean {
+def processFile(path: String): Boolean {
   // Reads, parses, validates, and saves
   ...
 }
@@ -528,12 +528,12 @@ Use clear, descriptive function names:
 
 ```onion
 // Good
-def calculateTotalPrice(items :Item[]) :Double { ... }
-def isValidEmail(email :String) :Boolean { ... }
+def calculateTotalPrice(items: Item[]): Double { ... }
+def isValidEmail(email: String): Boolean { ... }
 
 // Bad
-def calc(arr :Item[]) :Double { ... }
-def check(s :String) :Boolean { ... }
+def calc(arr: Item[]): Double { ... }
+def check(s: String): Boolean { ... }
 ```
 
 ### Keep Functions Short
@@ -541,7 +541,7 @@ def check(s :String) :Boolean { ... }
 Aim for functions that fit on one screen:
 
 ```onion
-def processOrder(order :Order) :Boolean {
+def processOrder(order: Order): Boolean {
   if !validateOrder(order) {
     return false
   }

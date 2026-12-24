@@ -319,7 +319,7 @@ Vehicle
 ```onion
 class Parent {
   public:
-    def process(value :Int) :Int {
+    def process(value: Int): Int {
       if value < 0 {
         return 0
       }
@@ -329,7 +329,7 @@ class Parent {
 
 class Child extends Parent {
   public:
-    def process(value :Int) :Int {
+    def process(value: Int): Int {
       // 親の振る舞いを維持する
       if value < 0 {
         return 0

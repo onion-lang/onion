@@ -6,6 +6,7 @@
 
 Onionは現在、C言語スタイルのコメントをサポートしています：
 
+<!-- onion-example: fragment reason="Only comments" -->
 ```onion
 // 単一行コメント
 
@@ -320,7 +321,7 @@ x = x + 1
 メソッドやブロック内で宣言された変数は、そのスコープ内でのみ有効：
 
 ```onion
-def method {
+def method: void {
   val local: Int = 10
   // localはここでのみ有効
 }
@@ -336,7 +337,7 @@ class Example {
   val name: String = "default"
 
   public:
-    def increment {
+    def increment: void {
       this.count = this.count + 1
     }
 }

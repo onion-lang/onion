@@ -171,7 +171,7 @@ class Counter {
   var count: Int
 
   public:
-    def increment {
+    def increment: void {
       this.count = this.count + 1
     }
 }

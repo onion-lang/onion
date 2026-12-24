@@ -6,6 +6,7 @@ This guide covers the fundamental syntax elements of the Onion programming langu
 
 Currently, Onion supports C-style comments:
 
+<!-- onion-example: fragment reason="Only comments" -->
 ```onion
 // Single-line comment
 
@@ -321,7 +322,7 @@ Blocks are enclosed in curly braces:
 Variables declared in a method or block are local to that scope:
 
 ```onion
-def method {
+def method: void {
   val local: Int = 10
   // local is only visible here
 }
@@ -337,7 +338,7 @@ class Example {
   val name: String = "default"
 
   public:
-    def increment {
+    def increment: void {
       this.count = this.count + 1
     }
 }

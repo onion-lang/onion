@@ -24,6 +24,7 @@ val file: File = new File("data.txt")
 
 Group related imports together:
 
+<!-- onion-example: fragment reason="Only the imports" -->
 ```onion
 import {
   java.io.File;
@@ -262,7 +263,7 @@ import {
 
 class MyButtonHandler conforms ActionListener {
   public:
-    def actionPerformed(event :ActionEvent) {
+    def actionPerformed(event: ActionEvent): void {
       println("Button clicked!")
       val source: JButton = event.getSource() as JButton
       println("Button text: " + source.getText())
@@ -287,7 +288,7 @@ class MyTask conforms Runnable {
       this.name = n
     }
 
-    def run {
+    def run: void {
       println("Task " + this.name + " is running")
     }
 }
@@ -370,19 +371,19 @@ import {
   java.io.IOException;
 }
 
-def readFile(filename :String) {
+def readFile(filename: String): void {
   try {
     val reader: BufferedReader = new BufferedReader(
       new FileReader(filename)
     )
 
-    var line: String = null
+    var line: String? = null
     while (line = reader.readLine()) != null {
       println(line)
     }
 
     reader.close()
-  } catch e :IOException {
+  } catch e: IOException {
     println("Error reading file: " + e.getMessage())
   }
 }
@@ -399,7 +400,7 @@ import {
   java.io.IOException;
 }
 
-def writeFile(filename :String, content :String) {
+def writeFile(filename: String, content: String): void {
   try {
     val writer: BufferedWriter = new BufferedWriter(
       new FileWriter(filename)
@@ -410,7 +411,7 @@ def writeFile(filename :String, content :String) {
     writer.close()
 
     println("File written successfully")
-  } catch e :IOException {
+  } catch e: IOException {
     println("Error writing file: " + e.getMessage())
   }
 }
@@ -458,7 +459,7 @@ class CalculatorApp extends JFrame conforms ActionListener {
       setVisible(true)
     }
 
-    def actionPerformed(event :ActionEvent) {
+    def actionPerformed(event: ActionEvent): void {
       val text: String = this.textField.getText()
       println("Calculating: " + text)
     }

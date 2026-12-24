@@ -18,6 +18,7 @@ syntax(within)[T] within!(limit:Expr[Duration]) body:Block[T] : T = {
 }
 ```
 
+<!-- onion-example: fragment reason="Imports the module defined above" -->
 ```onion
 // main.on
 import syntax { timing.* }
@@ -62,6 +63,7 @@ There are two forms of use:
 
 `return`, `break` and `continue` in a block act on **your** code, not on the template:
 
+<!-- onion-example: fragment reason="Imports the module defined above" -->
 ```onion
 import syntax { timing.retry }
 
@@ -79,6 +81,7 @@ syntax(eachLine) eachLine!(line:Name "in" text:Expr[String]) body:Loop[void] wit
 }
 ```
 
+<!-- onion-example: fragment reason="Uses the syntax defined above" -->
 ```onion
 eachLine!(row in "a\nb") { println(row) }
 ```

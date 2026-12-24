@@ -19,7 +19,7 @@ class Person {
 
     def greet: String = "Hello, I'm " + this.name + " and I'm " + this.age + " years old"
 
-    def haveBirthday {
+    def haveBirthday: void {
       this.age = this.age + 1
       println("Happy birthday! Now " + this.age)
     }
@@ -108,7 +108,7 @@ students[2] = new Student("Charlie", 78)
 // 成績順にソート
 Arrays::sort(students)
 
-foreach s :Student in students {
+foreach s: Student in students {
   println(s.toString())
 }
 ```
@@ -197,11 +197,11 @@ class ExampleBean conforms Serializable {
     def getValue: Int = this.value
 
     // セッター
-    def setName(name: String) {
+    def setName(name: String): void {
       this.name = name
     }
 
-    def setValue(value: Int) {
+    def setValue(value: Int): void {
       this.value = value
     }
 
@@ -291,7 +291,7 @@ class Calculator extends JFrame conforms ActionListener {
       setVisible(true)
     }
 
-    def actionPerformed(event :ActionEvent): void {
+    def actionPerformed(event: ActionEvent): void {
       val button: JButton = event.getSource() as JButton
       val label: String = button.getText()
 
@@ -323,7 +323,7 @@ class Calculator extends JFrame conforms ActionListener {
         val value: Long = JLong::parseLong(this.text.getText())
         var result: Long = 0L
 
-        this.operator match {
+        (this.operator ?: "") match {
           case "+" =>
             result = this.currentValue + value
           case "-" =>
@@ -339,7 +339,7 @@ class Calculator extends JFrame conforms ActionListener {
       }
     }
 
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       val calc: Calculator = new Calculator
     }
 }

@@ -350,7 +350,7 @@ module com.example.myapp
 
 class MyClass {
   public:
-    static def main(args :String[]): void {
+    static def main(args: String[]): void {
       println("Hello")
     }
 }

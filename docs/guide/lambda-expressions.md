@@ -149,6 +149,7 @@ repeat(3, () -> { println("tick") })
 Nothing takes the value of such a lambda, so the branches of a last `try`, `if` or `match`
 need no common type. The same holds for a Java interface whose method returns `void`:
 
+<!-- onion-example: fragment reason="Uses the function defined above" -->
 ```onion
 repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a number") } }
 ```
@@ -381,12 +382,12 @@ import {
   java.io.FileReader;
 }
 
-def filterFile(filename: String, predicate: (String) -> Boolean) {
+def filterFile(filename: String, predicate: (String) -> Boolean): void {
   val reader: BufferedReader = new BufferedReader(
     new FileReader(filename)
   )
 
-  var line: String = null
+  var line: String? = null
   while (line = reader.readLine()) != null {
     if predicate(line) {
       println(line)
@@ -436,7 +437,7 @@ val alphabetical: (Object, Object) -> Int = (a: Object, b: Object) -> {
 val comparator: LambdaComparator = new LambdaComparator(alphabetical)
 Collections::sort(list, comparator)
 
-foreach item :Object in list {
+foreach item: Object in list {
   println((item as String))
 }
 // Output:

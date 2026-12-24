@@ -37,8 +37,7 @@ val t: Result[String, LlmError] = claude.text("Say hi in Japanese")
 ## インストール
 
 リリースは Maven Central に `org.onion-lang:onion-llm` として、Onion 本体と同じ
-バージョンで公開されます（Central への公開を設定した後の最初のリリースから。
-[リリース手順](../RELEASING.md#publishing-to-maven-central)を参照）。スクリプトに必要なのは
+バージョンで公開されます。スクリプトに必要なのは
 `//> using dep` の行だけです（[スクリプトランナー](../tools/script-runner.md)を参照）:
 
 ```onion
@@ -169,9 +168,9 @@ effort です。effort を下げれば思考も減ります。リクエストは
 
 ## エラー
 
-`LlmError` は、5つのレコードを入れ子に持つ sealed な Java インターフェースです。
-Onion はパターンの中で入れ子の Java 型をドットで書けて、sealed な対象には網羅性を
-検査するので、このページ冒頭の `match` に `case _` は要りません。ケースを書き漏らすと
+`LlmError` は、5つのレコードを入れ子に持つ sealed なインターフェースです。
+入れ子の型は、パターンの中でドットを使って書きます。sealed な型に対する `match` は、
+網羅性が検査されます。そのため、このページ冒頭の `match` に `case _` は要りません。ケースを書き漏らすと
 コンパイルエラー（E0042）になります。
 
 | ケース | 要素 | いつ |
@@ -206,22 +205,31 @@ onion.llm.LlmError#*=pure
 クライアントの組み立ては `pure` です。`ask` と `text` は `net`（`api.anthropic.com`
 宛て）と `env`（`ANTHROPIC_API_KEY` を読む）です。エラーの値は `pure` です。
 
-!!! note "ライブラリ効果テーブルに依存します"
-    コンパイラがクラスパス上の jar から効果テーブルを読むこと、そして上の
-    `effect:operand` 構文は、*ライブラリ効果テーブル* の変更（ブランチ
-    `feat/library-effect-tables`）がマージされてからです。それまではコンパイラはこの
-    テーブルを見ないので、バッテリーの呼び出しは `unknown` です（[効果リファレンス](../reference/effects.md)
-    を参照）。バッテリーを使う `tool` はそれを明示する必要があります:
+コンパイラは、クラスパス上の jar からこの表を読みます（[効果リファレンス](../reference/effects.md)
+を参照）。そのため、Claude を呼ぶ `tool` は本当の効果を宣言します。`net` や `env` を
+書き漏らすとエラー（E0077）です:
 
-    ```onion
-    tool summarize(notes: String, out: String): Int
-      requires { read(notes), write(out), console, unknown }
-    { ... }
-    ```
+```onion
+tool summarize(notes: String, out: String): Int
+  requires { read(notes), write(out), net, env, console } {
+  Llm::claude().ask(Summary::doc(), Files::readText(notes)) match {
+    case Result.Ok(s) => Files::writeText(out, s.title()); return 0
+    case Result.Err(e) => println(e.describe()); return 1
+  }
+}
+```
 
-    テーブルが読まれるようになれば、同じ tool は `requires { read(notes), write(out),
-    net, env, console }` と宣言でき、`--plan` は API を呼ばずに、ファイルの
-    オペランドと並べて `net api.anthropic.com` と `env ANTHROPIC_API_KEY` を表示します。
+`--plan` は、API を呼ばずに、この tool が触れるものを表示します:
+
+```
+$ onion summarize.on --plan notes.txt summary.txt
+plan: `summarize` would
+  read    derived from notes = notes.txt
+  write   derived from out = summary.txt
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+```
 
 ## API キーなしでテストする
 
@@ -241,7 +249,7 @@ def summarizeAgainst(fixture: String): Result[Summary, LlmError] {
     val claude: Claude = Llm::claude().baseUrl("http://127.0.0.1:" + server.port()).apiKey("test-key")
     return claude.ask(Summary::doc(), "notes")
   } finally {
-    server.stop()   // JDK の HTTP ディスパッチャスレッドはデーモンではない
+    server.stop()
   }
 }
 ```

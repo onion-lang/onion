@@ -26,7 +26,7 @@ class InstallScriptSpec extends TempSuite {
     val bytes = new java.io.ByteArrayOutputStream()
     try (val out = new ZipOutputStream(bytes)) {
       foreach (name, content) in ["bin/onion": command, "bin/onion-lsp": command, "bin/onion-jvm.sh": "",
-                                  "bin/onion.bat": "", "onion.jar": "", "editors/onion-lang.vsix": ""] {
+                                  "bin/onion.bat": "", "onion.jar": ""] {
         out.putNextEntry(new ZipEntry(name))
         out.write(content.getBytes("UTF-8"))
         out.closeEntry()
@@ -182,21 +182,6 @@ public:
         }
         installs([], Path::of(System::getProperty("java.home")), "/bin/bash", tools.toString())
         assertEquals(Proc::run(bin("onion"), "--version").trim(), "fake version 1.2.0")
-      }
-      test("--vscode adds the extension to each editor that is there") {
-        val tools = Files::createDirectory(scratch().resolve("editors"))
-        val added = scratch().resolve("added")
-        foreach name in ["code", "cursor"] {
-          Files::writeString(tools.resolve(name), "#!/bin/sh\necho \"#{name} $*\" >> '#{added}'\n")
-          tools.resolve(name).toFile().setExecutable(true)
-        }
-        val path = tools.toString() + ":/usr/bin:/bin"
-        installs([], anyJdk(), "/bin/bash", path)
-        assert(Files::notExists(added) && log().contains("--vscode"), log())
-        installs(["--vscode"], anyJdk(), "/bin/bash", path)
-        val vsix = home().resolve(".local/lib/onion/editors/onion-lang.vsix")
-        assert(Files::exists(vsix))
-        assertEquals(Files::readString(added), "code --install-extension #{vsix} --force\ncursor --install-extension #{vsix} --force\n")
       }
       test("a download that does not match its checksum changes nothing") {
         installs([], anyJdk())

@@ -200,10 +200,11 @@ onion.tools.daemon.DaemonClient stop`（または `status`）で操作できま�
 
 拡張機能の画面で「Onion Language」を検索するか、
 [Marketplace のページ](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)を開きます。
+VSCodium、Cursor、Windsurf では、[Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang) から入ります。
 入れたあとで `.on` ファイルを開くと、Onion 本体をインストールするか聞きます。
 
-ターミナルから入れるときは、インストーラーに `--vscode` を付けます。拡張機能も一緒に入ります。
-Cursor、VSCodium、Windsurf でも同じです。
+ターミナルから入れるときは、インストーラーに `--vscode` を付けます。どのエディタでも、拡張機能が
+一緒に入ります。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

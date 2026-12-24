@@ -200,10 +200,10 @@ own process, as always.
 
 Search for "Onion Language" in the Extensions view, or open
 [its Marketplace page](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang).
+VSCodium, Cursor and Windsurf find it on [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang).
 Open an `.on` file, and the extension offers to install Onion as well.
 
-From a terminal, `--vscode` makes the installer add the extension too. It works for Cursor, VSCodium
-and Windsurf as well.
+From a terminal, `--vscode` makes the installer add the extension too, in any of these editors.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

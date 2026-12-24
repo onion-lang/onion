@@ -246,7 +246,8 @@ Onion のスクリプトやプロジェクトはもともと Onion の上で動�
 1. Marketplace: 発行者 `onion-lang` を作ります。**Trusted Publishing** で、所有者を `onion-lang`、
    リポジトリを `onion`、ワークフローを `publish-extension.yml` とするポリシーを作ります。
 2. Open VSX: [公式の手順](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions)の1から3を
-   行い、トークンをリポジトリのシークレット `OVSX_PAT` に保存します。
+   行い、トークンをリポジトリのシークレット `OVSX_PAT` に保存します。名前空間 `onion-lang` は
+   [専用の画面](https://open-vsx.org/user-settings/namespaces)で作ります。公開専用のトークンでは作れません。
 
 手で公開するときは、リリースのタグからワークフローを動かします。
 

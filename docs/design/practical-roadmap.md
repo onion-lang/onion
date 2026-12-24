@@ -123,11 +123,9 @@ Found by a second set of programs: an inventory, an expression parser, a game of
 
 ### 11. Found on the way, still open
 
-- [ ] A standard library call that can return null says so in its type. `req.header("X")` on the
-      server, a response's `header`, `db.queryOne` and `socket.readLine` are declared non-null, so
-      `req.header("X").trim()` throws when the header is absent. Fixing it is a breaking change.
-- [ ] A record from a compiled library keeps its default values and `copy(name = ...)`. Today both
-      work only when the record's source is compiled with the program.
+- [x] A standard library call that can return null says so in its type, such as `req.header("X")`
+      on the server and `socket.readLine`. A breaking change.
+- [x] A record from a compiled library keeps its default values and `copy(name = ...)`.
 
 ### 12. An app that many people use at once
 
@@ -163,6 +161,8 @@ work. The question for each item was "what would a team ask for in its first wee
       writes JSON and GitHub annotations.
 - [x] `onion explain E0066` says what a code means, offline.
 - [x] `onion mcp`: an MCP server, so that an AI agent can check code, run it and look things up.
+- [x] `onion debug`: the variables at an exception, a line or each line of a function, in one report
+      and without stepping; also a tool of `onion mcp`.
 
 ### 14. Libraries over time
 
@@ -179,6 +179,57 @@ work. The question for each item was "what would a team ask for in its first wee
 
 - [x] Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.
 - [x] A GitHub Action that installs Onion.
+
+## Fourth round
+
+Started 2026-12-23: a program split into a library and an application, or tested from `tests/`,
+keeps what the language offers in one file.
+
+### 17. Compiled code keeps Onion's features
+
+- [x] Defaults, named arguments, `copy` and inferred type arguments of compiled classes, records and functions.
+- [x] Extension methods of a library, and of `src/` in a project's tests.
+- [x] Type aliases, and bare enum constants in `match`.
+- [x] Top-level values: set before another file reads them, and read by name from it.
+- [x] `import { geo.* }` brings the top-level functions and values of a compiled library.
+- [x] A class of one's own module or library comes before `onion.*`'s class of the same name.
+
+## Fifth round: what a billing batch ran into
+
+- [x] A function passed by its name: `xs.map(parse)`.
+- [x] A trailing lambda after arguments left to their defaults: `retry(3) { ... }`.
+- [x] Dependencies that only the tests use: `[test-dependencies]`, `onion add --test`.
+- [x] `maxBy` and `minBy` of any ordered value, such as an amount or a date.
+
+## Sixth round: what a long-running service ran into
+
+- [x] A transaction with a result: `val id = db.transaction { t -> t.insert("...") }`.
+- [x] Work that repeats, `Concurrent::every(60000L) { ... }`, and goes on after a failure.
+- [x] Closing the database after the last request: `server.onStop { db.close() }`.
+- [x] Settings from the environment, read into a record, with every missing one named at once.
+
+## Seventh round: what a command-line tool ran into
+
+- [x] An enum as a tool's parameter: `tool list(dir: String, order: Order = Order::SIZE)`.
+- [x] A list plus a list of a subtype: `shapes + circles`.
+- [x] When a file changed: `Files::lastModified(path)`, which a tool may call with `read`.
+- [x] The call that performs an undeclared effect, however deep: `Scanner.files -> onion.Files::walk`.
+- [x] A test file that never starts its suite: `onion test` names the line to add.
+
+## Eighth round: what a data sync ran into
+
+- [x] A lambda's list literal types the result: `xs.flatMap { x -> [x] }` is a `List[Int]`.
+- [x] `added + removed`, two lists of cases, as a list of what both are.
+- [x] `[new Added(a), new Removed(b)]` as a list of what both are.
+- [x] `mapNotNull`, and `+` and `-` on sets and maps.
+- [x] The exit code of a typed `main`: `def main(url: String): Int`.
+
+## Ninth round: types that had to be written twice
+
+- [x] A number inside a typed list, map or `Option`: `val xs: List[Double] = [1, 2.5]`.
+- [x] Two arguments that share a type: `pick(new Circle(1), new Square(2))`.
+- [x] `xs.fold([]) { acc, x -> acc + [x] }` without a declared type.
+- [x] A fallback of another type: `circle ?: new Square(2)`, `option.getOrElse(new Square(2))`.
 
 ## Not planned
 

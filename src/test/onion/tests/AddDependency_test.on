@@ -68,7 +68,7 @@ public:
     }
 
     test("Windows line ends are kept") {
-      assertEquals(OnionDependencyEdit::edited("[dependencies]\r\na = 1\r\n", "b", "2", null), "[dependencies]\r\na = 1\r\nb = 2\r\n")
+      assertEquals(OnionDependencyEdit::edited("[dependencies]\r\na = 1\r\n", "dependencies", "b", "2", null), "[dependencies]\r\na = 1\r\nb = 2\r\n")
     }
 
     test("nothing is written when the dependency cannot be resolved or is misspelled") {

@@ -13,11 +13,11 @@ import {
   javax.xml.parsers.DocumentBuilderFactory
 }
 
-/** One change in `[dependencies]`: no `value` takes the entry out, no `previous` puts a new one in. */
-record ManifestEdit(key: String, value: String?, previous: String?)
+/** One change in the table `table`: no `value` takes the entry out, no `previous` puts a new one in. */
+record ManifestEdit(table: String, key: String, value: String?, previous: String?)
 
 /**
- * `onion add`: writes one entry into `[dependencies]` and leaves every other byte of `onion.toml`
+ * `onion add`: writes one entry into `[dependencies]` or `[test-dependencies]` and leaves every other byte of `onion.toml`
  * as it was, comments included.
  *
  * The new text is loaded as a manifest before it replaces the file, and must say exactly the old
@@ -25,18 +25,23 @@ record ManifestEdit(key: String, value: String?, previous: String?)
  * reported, never damaged.
  */
 final class OnionDependencyEdit {
-  static val Header: Pattern = Pattern::compile("[ \\t]*\\[[ \\t]*dependencies[ \\t]*\\][ \\t]*(#.*)?")
   static val AnyHeader: Pattern = Pattern::compile("[ \\t]*\\[.*")
   static val PreRelease: Pattern =
     Pattern::compile("(?i).*[.-](alpha|beta|rc|cr|m|milestone|pre|preview|ea|dev|snapshot)[.-]?\\d*([.-].*)?")
   static val Dated: Pattern = Pattern::compile("(19|20)\\d{6}([.-].*)?")
   static val TimeoutMillis: Int = 20000
 
+  static def isHeader(line: String, table: String): Boolean =
+    line.matches("[ \\t]*\\[[ \\t]*" + Pattern::quote(table) + "[ \\t]*\\][ \\t]*(#.*)?")
+
 public:
+  static val PROGRAM: String = "dependencies"
+  static val TESTS: String = "test-dependencies"
+
   def this {}
 
-  /** Adds `group:artifact` or `group:artifact:version`; without a version, the newest release. */
-  def addMaven(paths: ProjectPaths, coordinate: String, resolver: DependencyResolver, out: PrintStream, err: PrintStream): void {
+  /** Adds `group:artifact` or `group:artifact:version`; without a version, the newest release. With `tests`, for the tests only. */
+  def addMaven(paths: ProjectPaths, coordinate: String, tests: Boolean, resolver: DependencyResolver, out: PrintStream, err: PrintStream): void {
     val manifest = ProjectManifest::load(paths.manifest())
     val parts = coordinate.split(":", -1)
     if (parts.length != 2 && parts.length != 3) || !coordinate.matches("[^\\s:\"\\\\]+(:[^\\s:\"\\\\]+)+") {
@@ -45,6 +50,12 @@ public:
     if parts.length == 3 && !new OnionProjectFiles().isExactVersion(parts[2]) {
       throw ProjectGlue::failure("Not an exact version: " + parts[2])
     }
+    foreach each in if tests { manifest.dependencies() } else { manifest.testDependencies() } {
+      if each.group() == parts[0] && each.artifact() == parts[1] {
+        val name = parts[0] + ":" + parts[1]
+        throw ProjectGlue::failure(name + " is already in [" + (if tests { PROGRAM } else { TESTS }) + "]. To move it, take it out first: onion remove " + name)
+      }
+    }
     val version = if parts.length == 3 { parts[2] } else { newest(parts[0], parts[1], manifest.repositories()) }
     val dependency = new Dependency(parts[0], parts[1], version)
     // A misspelled coordinate is found here, before the manifest changes.
@@ -52,7 +63,7 @@ public:
 
     val expected = new ArrayList[Dependency]()
     var previous: String? = null
-    foreach each in manifest.dependencies() {
+    foreach each in if tests { manifest.testDependencies() } else { manifest.dependencies() } {
       if each.group() == parts[0] && each.artifact() == parts[1] { previous = each.version() } else { expected.add(each) }
     }
     expected.add(dependency)
@@ -61,7 +72,8 @@ public:
       out.println(key + " = \"" + version + "\" is already in onion.toml")
       return
     }
-    store(paths, [new ManifestEdit(key, "\"" + version + "\"", if previous == null { null } else { "\"" + previous + "\"" })], expected, manifest.projects())
+    store(paths, [new ManifestEdit(if tests { TESTS } else { PROGRAM }, key, "\"" + version + "\"", if previous == null { null } else { "\"" + previous + "\"" })],
+      if tests { manifest.copy(testDependencies = expected) } else { manifest.copy(dependencies = expected) })
     out.println((if previous == null { "Added " } else { "Changed " }) + key + " = \"" + version + "\"" +
       (if previous == null { "" } else { " (was \"" + previous + "\")" }))
   }
@@ -106,17 +118,17 @@ public:
     }
   }
 
-  /** `text` with `key = value` in `[dependencies]`; `previous` is the value to replace, if there is one. */
-  static def edited(text: String, key: String, value: String, previous: String?): String {
+  /** `text` with `key = value` in `[<table>]`; `previous` is the value to replace, if there is one. */
+  static def edited(text: String, table: String, key: String, value: String, previous: String?): String {
     val newline = if text.contains("\r\n") { "\r\n" } else { "\n" }
     val lines = new ArrayList[String](java.util.Arrays::asList(text.split("\\r?\\n", -1)))
     var header = -1
     for var i: Int = 0; i < lines.size(); i++ {
-      if Header.matcher(lines[i]).matches() { header = i; break }
+      if isHeader(lines[i], table) { header = i; break }
     }
     if header < 0 {
       while !lines.isEmpty() && lines[lines.size() - 1].trim().isEmpty() { lines.remove(lines.size() - 1) }
-      lines.addAll(["", "[dependencies]", key + " = " + value, ""])
+      lines.addAll(["", "[" + table + "]", key + " = " + value, ""])
       return String::join(newline, lines)
     }
     var last = header
@@ -150,21 +162,21 @@ public:
     return MavenResolution::newestOf(candidates)
   }
 
-  /** Changes `onion.toml` when the result says exactly `dependencies` and `projects`. */
-  def store(paths: ProjectPaths, edits: List[ManifestEdit], dependencies: List[Dependency], projects: List[ProjectDependency]): void {
+  /** Changes `onion.toml` when the result says exactly what `expected` does about dependencies. */
+  def store(paths: ProjectPaths, edits: List[ManifestEdit], expected: ProjectManifest): void {
     val file = paths.manifest()
     var temporary: Path? = null
     try {
       var text = Files::readString(file, StandardCharsets::UTF_8)
       foreach each in edits {
-        text = if each.value() == null { removed(text, each.key(), each.previous()!!) } else { edited(text, each.key(), each.value()!!, each.previous()) }
+        text = if each.value() == null { removed(text, each.table(), each.key(), each.previous()!!) } else { edited(text, each.table(), each.key(), each.value()!!, each.previous()) }
       }
       // Named onion.toml, in a directory of its own, so an error position reads as usual.
       val directory = Files::createTempDirectory("onion-add-")
       temporary = directory
       val candidate = Files::writeString(directory.resolve("onion.toml"), text, StandardCharsets::UTF_8)
-      if !says(candidate, dependencies, projects) {
-        throw ProjectGlue::failure("Could not edit [dependencies] in onion.toml. " + byHand(edits))
+      if !says(candidate, expected) {
+        throw ProjectGlue::failure("Could not edit [" + edits[0].table() + "] in onion.toml. " + byHand(edits))
       }
       Files::writeString(file, text, StandardCharsets::UTF_8)
     } catch error: IOException {
@@ -177,8 +189,8 @@ public:
     }
   }
 
-  /** `text` without the entry `key = previous` of `[dependencies]`; unchanged when it is not written so. */
-  static def removed(text: String, key: String, previous: String): String {
+  /** `text` without the entry `key = previous` of `[<table>]`; unchanged when it is not written so. */
+  static def removed(text: String, table: String, key: String, previous: String): String {
     val entry = Pattern::compile("\\s*" + Pattern::quote(key) + "\\s*=\\s*" + Pattern::quote(previous) + "\\s*(#.*)?")
     var inside = false
     var start = 0
@@ -186,7 +198,7 @@ public:
       val end = text.indexOf("\n", start)
       val next = if end < 0 { text.length() } else { end + 1 }
       val line = text.substring(start, next).stripTrailing()
-      if AnyHeader.matcher(line).matches() { inside = Header.matcher(line).matches() }
+      if AnyHeader.matcher(line).matches() { inside = isHeader(line, table) }
       if inside && entry.matcher(line).matches() { return text.substring(0, start) + text.substring(next) }
       start = next
     }
@@ -194,9 +206,7 @@ public:
   }
 
   /** The checks a build makes of the projects depended on: names, cycles. */
-  def checkProjects(paths: ProjectPaths, manifest: ProjectManifest, dependencies: List[Dependency], projects: List[ProjectDependency], err: PrintStream): void {
-    val changed = new ProjectManifest(manifest.name(), manifest.version(), manifest.path(), manifest.bytes(),
-      dependencies, manifest.repositories(), projects, manifest.publish())
+  def checkProjects(paths: ProjectPaths, changed: ProjectManifest, err: PrintStream): void {
     OnionPathDependencies::of(paths, changed, err).collect(paths.root(), changed)
   }
 
@@ -250,18 +260,20 @@ private:
       }
     }
     expected.add(added)
-    checkProjects(paths, manifest, manifest.dependencies(), expected, err)
+    val changed = manifest.copy(projects = expected)
+    checkProjects(paths, changed, err)
     val value = added.toToml()
-    store(paths, [new ManifestEdit(name, value, previous)], manifest.dependencies(), expected)
+    store(paths, [new ManifestEdit(PROGRAM, name, value, previous)], changed)
     out.println((if previous == null { "Added " } else { "Changed " }) + name + " = " + value +
       (if previous == null { "" } else { " (was " + previous + ")" }))
   }
 
-  static def says(file: Path, dependencies: List[Dependency], projects: List[ProjectDependency]): Boolean {
+  static def says(file: Path, expected: ProjectManifest): Boolean {
     try {
       val manifest = ProjectManifest::load(file)
-      return new java.util.HashSet[Dependency](manifest.dependencies()) == new java.util.HashSet[Dependency](dependencies) &&
-        new java.util.HashSet[ProjectDependency](manifest.projects()) == new java.util.HashSet[ProjectDependency](projects)
+      return new java.util.HashSet[Dependency](manifest.dependencies()) == new java.util.HashSet[Dependency](expected.dependencies()) &&
+        new java.util.HashSet[Dependency](manifest.testDependencies()) == new java.util.HashSet[Dependency](expected.testDependencies()) &&
+        new java.util.HashSet[ProjectDependency](manifest.projects()) == new java.util.HashSet[ProjectDependency](expected.projects())
     } catch failure: ProjectFailure {
       return false
     }

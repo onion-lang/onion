@@ -63,7 +63,7 @@ public:
     casts = new OnionCasts(host)
     elvises = new OnionElvis(host)
     closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
-    references = new OnionMethodReferences(typing, calls, closures)
+    references = new OnionMethodReferences(typing, calls, closures, bodyContext)
     lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
     controlHost = new ControlHost(typing, bodyContext, this)
     control = new OnionControlExpressions(controlHost)
@@ -111,7 +111,7 @@ public:
     val script = new OnionTopLevelTyping()
     val prepared = script.prepareUnit(top, unit)
     script.processToplevels(top, top.toplevels(unit), prepared)
-    script.finishUnit(top, prepared)
+    script.finishUnit(top, unit, prepared)
   }
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
@@ -151,6 +151,19 @@ public:
     }
     val target = new AST.CurrentInstance(node.location())
     return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
+  }
+
+  /** Whether the name is a function's, which is a value only where a function is expected. */
+  def namesFunction(node: AST.Id, context: LocalContext): Boolean = references.namesFunction(node, context)
+
+  /** The type parameters of `method` that the arguments in `given` settle; a null slot says nothing. */
+  def solvedBy(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[]): java.util.Map[String, TypedAST.Type] =
+    GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, given, TypeSubstitution::noSubst(), Absent::noType())
+
+  def identifier(node: AST.Id, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val lambda: AST.ClosureExpression? = references.forTarget(node, expected, context)
+    if lambda != null { return closures.typeClosure(lambda, context, expected) }
+    return names.typeIdentifier(node, context)
   }
 
   def staticMemberSelection(node: AST.StaticMemberSelection, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
@@ -239,12 +252,29 @@ public:
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     lowering.translate(node, context)
 
+  def foreignValue(name: String): Object[]? {
+    val foreign = typing.foreignValues()
+    return if foreign == null { null } else { foreign.find(name) }
+  }
+  /** The type of a top-level `val`/`var` before its turn; null when it cannot be told. */
+  def topLevelValueType(node: AST.LocalVariableDeclaration): TypedAST.Type? {
+    top.useTopClassMapper()
+    top.setCurrentDefinition(top.topClassDefinition())
+    val written: AST.TypeNode? = node.typeRef()
+    if written != null { return typing.mapFrom(written) }
+    val init: AST.Expression? = node.init()
+    if init == null { return null }
+    val context = new LocalContext()
+    val term = typed(init, context, Absent::noType())
+    return if term == null || term.`type`().isNullType() || term.`type`().isBottomType() { null } else { term.`type`() }
+  }
   def processTopLevelVarDeclaration(node: AST.LocalVariableDeclaration, klass: TypedAST.ClassDefinition, context: LocalContext): TypedAST.ActionStatement? =
     typeBodies.processTopLevelVarDeclaration(node, klass, context)
 
   def defaultValue(typeRef: TypedAST.Type): TypedAST.Term =
     TypedAST.Term::defaultValue(typeRef)
 
+  def collectionLiterals(): OnionCollectionLiterals = literals
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
     lookups.findMethod(node, target, name, new TypedAST.Term[0])
 
@@ -271,17 +301,19 @@ public:
 
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
     return calls.typeMethodCall(node, context, expected)
   }
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
+    references.trailingLambda(node, context)
     return calls.typeUnqualifiedMethodCall(node, context, expected)
   }
   def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeMemberSelection(node, context)
   def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
+    references.trailingLambda(node)
     return calls.typeStaticMethodCall(node, context, expected)
   }
   def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =
@@ -321,7 +353,7 @@ public:
   def safeMemberSelection(node: AST.SafeMemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeSafeMemberSelection(node, context)
   def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
     return calls.typeSafeMethodCall(node, context, expected)
   }
   def unaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
@@ -335,7 +367,7 @@ public:
   def newArrayWithValues(node: AST.NewArrayWithValues, context: LocalContext): TypedAST.Term =
     construction.typeNewArrayWithValues(node, context)
   def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
     return construction.typeNewObject(node, context, expected)
   }
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
@@ -343,7 +375,7 @@ public:
   def classLiteral(node: AST.ClassLiteral): TypedAST.Term =
     calls.typeClassLiteral(node)
   def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    references.inArguments(node.argsList())
+    references.inArguments(node.argsList(), context)
     return calls.typeSuperMethodCall(node, context, expected)
   }
   def block(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -387,7 +419,7 @@ public:
       case n: AST.ListLiteral => return literals.typeListLiteral(n, context, expected)
       case n: AST.MapLiteral => return literals.typeMapLiteral(n, context, expected)
       case n: AST.CurrentInstance => return names.typeCurrentInstance(n, context)
-      case n: AST.Id => return names.typeIdentifier(n, context)
+      case n: AST.Id => return identifier(n, context, expected)
       case n: AST.UnqualifiedFieldReference => return names.typeUnqualifiedFieldReference(n, context)
       case n: AST.StringLiteral => return names.typeStringLiteral(n)
       case n: AST.NamedArgument => return typed(n.value(), context, expected) as TypedAST.Term

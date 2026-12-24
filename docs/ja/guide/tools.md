@@ -171,11 +171,31 @@ tool count(path: String): Int requires { read(path), console } {
 ```
 
 すべての `tool` のすべてのパラメータは、CLI に変換可能な型 —
-`String`・`Int`・`Long`・`Double`・`Float`・`Boolean`・`Short`・`Byte` —
+`String`・`Int`・`Long`・`Double`・`Float`・`Boolean`・`Short`・`Byte`、または enum —
 のいずれかである必要があります。任意の型をコマンドライン文字列から一般的な方法で
 パースする手段は無いためです。それ以外の型（たとえば record）のパラメータを持つ
 `tool` はコンパイルエラーになり、問題の tool とパラメータを名指しします。呼び出されない
 まま黙ってコンパイルが通ってしまうことはありません。
+
+enum のパラメータには、定数の名前を渡します。大文字と小文字は区別しません。
+
+```onion
+enum Order { SIZE, NAME, AGE }
+
+tool list(dir: String, order: Order = Order::SIZE) requires { console } {
+  println(dir + " by " + order)
+}
+```
+
+```bash
+$ onion list.on src --order name
+src by NAME
+$ onion list.on src --order color
+option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
+```
+
+enum は tool と同じモジュールで宣言します。ファイルは別でもかまいません。`case` を持つ enum は
+使えません。`--help` は定数を一覧にし、契約には `"choices"` として入ります。
 
 `--help` の capability 行と契約の `capabilities` フィールドはドキュメントではありません —
 上の節で検査された宣言そのものです。契約が「してよい」と言うことは、コンパイラが

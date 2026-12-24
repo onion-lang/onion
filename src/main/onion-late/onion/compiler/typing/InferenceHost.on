@@ -49,6 +49,11 @@ public:
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(table(), upper, other)
 
+  def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::sharedOwnType(table(), left, right, typing.rootClass())
+
+  def isCollectionLiteral(t: TypedAST.Term): Boolean = t is TypedAST.ListLiteral || t is TypedAST.MapLiteral
+
   /** Empty collection literals carry no element type of their own. */
   def isEmptyCollectionLiteral(t: TypedAST.Term): Boolean {
     if t is TypedAST.ListLiteral { return (t as TypedAST.ListLiteral).elements().length == 0 }

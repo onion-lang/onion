@@ -10,7 +10,17 @@ val empty = []
 xs[0]                 // インデックス読み取り
 xs[1] = 42            // インデックス書き込み
 xs[2] += 1            // 複合代入
+xs + [4, 5]           // 新しいリスト。xs 自身は変わらない
 ```
+
+`+` は部分型のリストも受け取ります。`List[Shape]` と `List[Circle]` を足すと `List[Shape]` になります。
+`List[Circle]` と `List[Square]` を足すと、共通の親のリスト、つまり `List[Shape]` になります。
+
+自分で宣言した型を混ぜたリテラルは、共通の親のリストになります。`[new Circle(1), new Square(2)]` は `List[Shape]` です。
+`["a", 1]` のように、共通なのが `Object` か Java の型だけなら、`List[Object]` になります。
+
+型を宣言すると、中の数値も広い型に変わります。`val xs: List[Double] = [1, 2.5]` の中身は `1.0` と `2.5` です。
+`xs.add(3)` は `3.0` を加えます。宣言がなければ、`[1, 2.5]` は `List[Object]` です。
 
 ## マップリテラル
 
@@ -47,6 +57,15 @@ count([:])    // 0  - [:] は Map[String, Integer] のパラメータ型を受�
 def pick(b: Boolean): List[Int] = if b { [] } else { [1] }   // [] は List[Int]
 def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] は List[Int]
 ```
+
+`fold` も空リテラルから始められます。中身の型はラムダから決まります：
+
+```onion
+val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // List[Int]
+val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
+```
+
+`acc.add(x)` のように `acc` のメソッドを呼ぶだけのラムダからは決まりません。その場合は型を宣言してください。
 
 ## パイプライン
 

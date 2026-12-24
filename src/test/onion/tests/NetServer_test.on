@@ -272,7 +272,7 @@ public:
 
     val client = Net::connect("localhost", port)
     client.writeLine("ping")
-    val reply = client.readLine()
+    val reply = client.readLine()!!
     client.close()
     server.await()
     listener.close()

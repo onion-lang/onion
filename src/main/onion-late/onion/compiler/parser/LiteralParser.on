@@ -143,7 +143,12 @@ protected:
     }
   }
 
-  static def one(e: AST.Expression): JList[AST.Expression] = Collections::singletonList(e)
+  /** The arguments of a call with one. Typing may put a lambda in its place, so the list can be changed. */
+  static def one(e: AST.Expression): JList[AST.Expression] {
+    val result = new ArrayList[AST.Expression]()
+    result.add(e)
+    return result
+  }
 
   static def rangeMarker(image: String): String {
     if image.endsWith("L") { return OnionParser::LongLiteralOutOfRangeMarker() }

@@ -20,6 +20,7 @@ def main(port: Int = 8080, metricsPort: Int = 9100): void {
 
   val server = Server::start(port)
   server.accessLog()
+  server.onStop { db.close() }
   server.get("/health") { req -> Server::text("ok") }
   server.get("/ready") { req ->
     db.queryValue("select 1")
@@ -55,20 +56,28 @@ The jar holds your classes, the libraries and Onion's runtime. Files outside `sr
 | A secret | An environment variable without a usable default. Never the source, a jar or a flag |
 | Many settings that belong together | A file, read into a record. See [Shapes](shapes.md) |
 
-Read them all at the start of `main`. A missing setting then stops the program at once, not at the first
+Read them all at the start of `main`, into a record. A missing setting then stops the program at once, not at the first
 request that needs it:
 
 <!-- onion-example: run -->
 ```onion
-def required(name: String): String =
-  System::getenv(name) ?: throw new IllegalStateException("set the environment variable " + name)
+record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int = 4) { shape doc = json }
 
-try { required("SVC_API_KEY") } catch e: IllegalStateException { println(e.getMessage()) }
+try {
+  val settings = Config::env(Settings::doc())     // SVC_DB_URL, SVC_API_KEY, SVC_WORKERS
+  println(settings.svcWorkers())
+} catch e: IllegalStateException { println(e.getMessage()) }
 ```
 <!-- onion-output: stdout -->
 ```text
-set the environment variable SVC_API_KEY
+the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
 ```
+
+- `svcDbUrl` reads `SVC_DB_URL`. A field with a default, or a `T?`, may be left out.
+- An empty variable counts as not set.
+- In a test, pass a map: `Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])`.
 
 ## Docker
 
@@ -182,7 +191,34 @@ ends. A deployment cuts nobody off.
 
 - It waits 5 seconds. `server.graceSeconds(20)` allows more. Stay below the limit of the system, which is 10
   seconds in Docker and 30 in Kubernetes.
+- `server.onStop { db.close() }` closes what the requests used, after the last one. Do not use a shutdown
+  hook of your own for that: it runs while requests are still being answered.
 - Exit code 143 is the normal end after SIGTERM.
+
+## Work in the background
+
+`Concurrent::every` repeats work inside the service, such as deleting what is out of date:
+
+<!-- onion-example: run -->
+```onion
+val runs = Concurrent::counter()
+val cleanup = Concurrent::every(20L) { runs.increment() }
+
+Timing::sleep(500L)     // the service does its work
+cleanup.close()
+println(runs.get() > 1L)
+```
+<!-- onion-output: stdout -->
+```text
+true
+```
+
+- It runs at once, and again when the pause has passed since the last run ended. Runs never overlap.
+- A run that throws is logged as an error, and the work goes on.
+- `close()` waits for the run in progress. In a server, stop the work before the database:
+  `server.onStop { cleanup.close() }`, then `server.onStop { db.close() }`.
+- With several copies of the service, each one runs it. Let the database decide who does the work, with
+  `select ... for update` in a transaction.
 
 ## Without a container
 

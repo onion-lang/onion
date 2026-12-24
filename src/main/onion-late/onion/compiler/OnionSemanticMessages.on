@@ -164,6 +164,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "ILLEGAL_INHERITANCE" => return "error.semantic.illegalInheritance|s0|r1"
       case "INTERFACE_REQUIRED" => return "error.semantic.interfaceRequired|t0"
       case "UNIMPLEMENTED_ABSTRACT_METHOD" => return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
+      case "MATCH_VALUE_NEEDS_DEFAULT" => return "error.semantic.matchValueNeedsDefault"
       case "IMPLEMENTATION_NOT_PUBLIC" => return "error.semantic.implementationNotPublic|s0|s1|s2|s3|s4"
       case "CONFLICTING_INTERFACE_DEFAULTS" => return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
       case "ABSTRACT_CLASS_INSTANTIATION" => return "error.semantic.abstractClassInstantiation|t0"
@@ -327,8 +328,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def isListOnlyName(name: String): Boolean {
     name match {
       case "size" | "first" | "last" | "join" | "get" | "isEmpty" | "contains" | "indexOf" | "sortedBy" |
-           "sortedByDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
-           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "associateBy" | "fold" =>
+           "sortedByDescending" | "sortedDescending" | "groupBy" | "partition" | "sumBy" | "maxBy" | "minBy" | "take" | "drop" |
+           "chunked" | "windowed" | "reversed" | "withIndex" | "mapIndexed" | "mapNotNull" | "associateBy" | "associateWith" | "fold" =>
         return true
       case _ =>
         return false
@@ -372,6 +373,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else if name == "ret" {
         // The pre-1.0 do-notation keyword: name the new spelling.
         message("suggestion.retRenamedToYield")
+      } else if items.length > 5 && isTrue(items[5]) {
+        format1(message("suggestion.functionNeedsTarget"), name)
       } else if items.length > 4 && isTrue(items[4]) {
         format1(message("suggestion.defaultLaterParameter"), name)
       } else if items.length > 3 && isTrue(items[3]) {
@@ -779,7 +782,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
   }
 
-  /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556). */
+  /** Java's `BlockingQueue`/`ExecutorService` names on `Concurrent`'s channel and pool (#3556), and JUnit's assertions in a `FunSuite` (#4020). */
   static def foreignMemberName(t: Object?, name: String): String? {
     if t == null { return null }
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
@@ -799,6 +802,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "shutdown" => return "close"
         case "shutdownNow" => return "close"
         case "execute" => return "submit"
+        case _ => return null
+      }
+    }
+    // JUnit's and unittest's assertion names inside a FunSuite (#4020).
+    if implementsType(asClassType(t as Object), "onion.test.FunSuite") {
+      name match {
+        case "assertTrue" => return "assert(condition)"
+        case "assertFalse" => return "assert(!condition)"
+        case "assertEqual" => return "assertEquals(actual, expected)"
         case _ => return null
       }
     }

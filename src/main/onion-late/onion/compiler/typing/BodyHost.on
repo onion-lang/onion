@@ -76,6 +76,9 @@ public:
     OnionBoxingRules::asReference(bodyContext.table(), term)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::boxForSlot(bodyContext.table(), term, slot)
+  /** The type that holds a value of either type as it stands; null when only `Object` does. */
+  def widerOf(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::widerOf(table(), left, right, rootClass())
   def elvisTerm(resultType: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ELVIS, resultType, left, right)
   def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term =
@@ -85,7 +88,7 @@ public:
   def operatorCall(left: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[], targetType: TypedAST.ObjectType): TypedAST.Term {
     val subst = TypeSubstitution::classSubstitution(asType(targetType))
     val result = TypeSubstitution::substituteType(method.returnType(), subst, emptyTypes(), true)
-    return TypeSubst::withCast(new TypedAST.Call(left, method, params), result)
+    return TypeSubst::withCast(new TypedAST.Call(left, method, widenedArguments(left, method, params)), result)
   }
   def tryExtensionOperatorMethod(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, param: TypedAST.Term): TypedAST.Term =
     body.tryExtensionOperatorMethod(node, name, target, targetType, param, Absent::noType()) as TypedAST.Term
@@ -134,6 +137,11 @@ public:
     (owner as TypedAST.ClassType).field(name)
   def topLevelClass(): Object =
     bodyContext.topLevelClass()
+  /** The class and field of the top-level value called `name` in another file, if one has it. */
+  def namesFunction(node: AST.Id, context: LocalContext): Boolean = body.namesFunction(node, context)
+  def foreignValue(name: String): Object[]? {
+    return body.foreignValue(name)
+  }
   def isPrimaryParameter(name: String): Boolean =
     bodyContext.definition().primaryParameterNames().contains(name)
   def localNames(context: LocalContext): String[] =
@@ -256,11 +264,6 @@ public:
     if !(field is TypedAST.FieldDefinition) { return false }
     val value: Object? = (field as TypedAST.FieldDefinition).constantValue()
     return value != null
-  }
-  def warnTopLevelValOtherEntry(location: Location, name: String): void {
-    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
-    bodyContext.warningReporter().report(WarningCategory::valueOf("TopLevelValOtherEntry"), location,
-      MessageBundle::apply("warning.W0032", name))
   }
   def warnSuspiciousInterpolation(location: Object, snippet: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())

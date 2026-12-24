@@ -234,6 +234,33 @@ final class OnionArgumentRetyping {
     return retypeAgainst(candidate as TypedAST.Method, sourceType, args, ps, context, receiverType, malleable)
   }
 
+  /** `[1]` as a `List[Long]` holds other values: no reason to leave an overload that takes it as it is. */
+  def convertsNumbers(given: TypedAST.Term[], retyped: TypedAST.Term[], malleable: ArrayList[Integer]): Boolean {
+    foreach boxedIndex in malleable {
+      val i: Int = boxedIndex.intValue()
+      if holdsConvertedNumber(retyped[i]) && !holdsConvertedNumber(given[i]) { return true }
+    }
+    return false
+  }
+
+  static def holdsConvertedNumber(term: TypedAST.Term): Boolean {
+    if term is TypedAST.ListLiteral { return anyConverted((term as TypedAST.ListLiteral).elements(), term.`type`(), 0) }
+    if term is TypedAST.MapLiteral {
+      val map = term as TypedAST.MapLiteral
+      return anyConverted(map.keys(), term.`type`(), 0) || anyConverted(map.values(), term.`type`(), 1)
+    }
+    return false
+  }
+
+  static def anyConverted(elements: TypedAST.Term[], literal: TypedAST.Type, argument: Int): Boolean {
+    foreach e in elements {
+      if holdsConvertedNumber(e) { return true }
+      if e is TypedAST.AsInstanceOf && e.`type`().isBasicType() && (e as TypedAST.AsInstanceOf).target().`type`().isBasicType() &&
+         isApplied(literal) && !asApplied(literal).typeArguments()[argument].isNullable() { return true }
+    }
+    return false
+  }
+
   def retypeForOverloadsOrNull(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[]?,
                                context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type?,
                                resolves: BiPredicate[TypedAST.Term[], TypedAST.Method]): TypedAST.Term[]? {
@@ -253,7 +280,7 @@ final class OnionArgumentRetyping {
     if candidates.size() < 2 { return null }
     foreach c in candidates {
       val updated: TypedAST.Term[]? = retypeAgainst(c, sourceType, args, ps, context, receiverType, malleable)
-      if updated != null && resolves.test(updated as TypedAST.Term[], c) { return updated }
+      if updated != null && !convertsNumbers(ps, updated as TypedAST.Term[], malleable) && resolves.test(updated as TypedAST.Term[], c) { return updated }
     }
     return null
   }
@@ -304,8 +331,15 @@ final class OnionArgumentRetyping {
     // A nested generic factory (`unmodifiableList(emptyList())`) takes its type argument from the
     // slot the outer call's target fixes, as a lambda's result does (#3307).
     val weak = new ArrayList[Integer]()
+    var literals = 0
     for var i: Int = 0; i < args.length; i++ {
-      if !Objects::isNull(params[i]) && (isTargetTypedClosure(args[i]) || isNestedGenericCall(args[i])) { weak.add(i) }
+      if !Objects::isNull(params[i]) && isCollectionLiteral(args[i]) { literals++ }
+      if !Objects::isNull(params[i]) && (isTargetTypedClosure(args[i]) || isNestedGenericCall(args[i]) || isCollectionLiteral(args[i])) { weak.add(i) }
+    }
+    // A literal gives way to the target only when it does not fit as it is: `val o: Object = first([1, 2])`
+    // keeps its `List[Int]`.
+    if literals > 0 && originalFitsSilently(callNode, method, params, classSubst, target) {
+      weak.removeIf { i -> isCollectionLiteral(args[i.intValue()]) }
     }
     if weak.isEmpty() { return params }
     val withoutWeak = copyOf(params)
@@ -390,6 +424,9 @@ public:
     if Objects::isNull(expected) || Objects::isNull(params) { return params }
     return retypeClosures(callNode, method, args, params, classSubst, context, expected)
   }
+
+  /** `[1, 2]` in `Option::some([1, 2])`: a `List[Long]` when an `Option[List[Long]]` is expected. */
+  def isCollectionLiteral(e: AST.Expression): Boolean = e is AST.ListLiteral || e is AST.MapLiteral
 
   /** A generic static or unqualified call, which takes its type arguments from its slot. */
   def isNestedGenericCall(e: AST.Expression): Boolean = e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall

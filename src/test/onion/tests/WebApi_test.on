@@ -125,7 +125,7 @@ public:
         val gone = ask("DELETE", base + "/api/todos/1")
         assertEquals(gone.status(), 204)
         assertEquals(gone.body(), "")
-        assert(ask("PUT", base + "/api/todos", json(), "{\"title\":\"x\"}").header("Set-Cookie").startsWith("last=x;"))
+        assert(ask("PUT", base + "/api/todos", json(), "{\"title\":\"x\"}").header("Set-Cookie")!!.startsWith("last=x;"))
       })
     }
 

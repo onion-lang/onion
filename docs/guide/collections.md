@@ -11,7 +11,17 @@ val empty = []
 xs[0]                        // indexed read
 xs[1] = 42                   // indexed write
 xs[2] += 1                   // compound assignment
+xs + [4, 5]                  // a new list; xs itself stays as it is
 ```
+
+`+` also takes a list of a subtype: a `List[Shape]` and a `List[Circle]` make a `List[Shape]`.
+A `List[Circle]` and a `List[Square]` make a list of what both are, again a `List[Shape]`.
+
+A literal that mixes types you declared holds what they share: `[new Circle(1), new Square(2)]` is a
+`List[Shape]`. When they share only `Object` or a Java type, as in `["a", 1]`, it is a `List[Object]`.
+
+A declared type also widens the numbers inside: `val xs: List[Double] = [1, 2.5]` holds `1.0` and `2.5`,
+and `xs.add(3)` adds `3.0`. Without the declaration, `[1, 2.5]` is a `List[Object]`.
 
 ## Map Literals
 
@@ -54,6 +64,15 @@ of failing:
 def pick(b: Boolean): List[Int] = if b { [] } else { [1] }   // [] is List[Int]
 def orEmpty(o: List[Int]?): List[Int] = o ?: []              // [] is List[Int]
 ```
+
+A `fold` may start from an empty literal, too. The lambda says what it holds:
+
+```onion
+val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // List[Int]
+val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
+```
+
+A lambda that only calls methods on `acc`, such as `acc.add(x)`, does not say it: declare the type then.
 
 ## Pipelines
 

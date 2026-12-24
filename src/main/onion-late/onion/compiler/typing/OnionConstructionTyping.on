@@ -308,7 +308,7 @@ final class OnionConstructionTyping {
     // A supplied argument must fit its formal; a class type variable slot takes the assignment rule.
     for var i: Int = 0; i < params.length; i++ {
       if filled[i] {
-        if !(formalAccepts(formals[i], result[i]) && host.typeVariableSlotFits(formals[i], result[i]) &&
+        if !((formalAccepts(formals[i], result[i]) || TypeRelations::widensIntoBox(formals[i], result[i].`type`())) && host.typeVariableSlotFits(formals[i], result[i]) &&
              !primitiveIntoTypeVariable(typeRef, formals[i], result[i])) {
           host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(affiliation, typesOf(written), affiliation.constructors(), slotTypes))
           return null
@@ -395,7 +395,7 @@ final class OnionConstructionTyping {
     val shapedArgs = new java.util.ArrayList[AST.Expression[]]()
     if !host.hasNamedArguments(node) {
       foreach c in raw.constructors() {
-        if host.isConstructorDefinition(c) {
+        if host.isOnionConstructor(c) {
           val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
           val n = nodeArgs.length
           if c.getArgs().length == n || (c.isVararg() && n >= c.getArgs().length - 1) ||
@@ -560,7 +560,7 @@ final class OnionConstructionTyping {
                 nonNullCore(actual) is TypedAST.TypeVariableType {
         ok = TypedAST.TypeRules::isSuperTypeByIdentity((f as TypedAST.NullableType).innerType(), nonNullCore(actual))
       } else {
-        ok = host.isConstructorArgAssignable(f, actual)
+        ok = host.isConstructorArgAssignable(f, actual) || TypeRelations::widensIntoBox(f, actual)
       }
       if !ok { return false }
     }
@@ -589,7 +589,7 @@ final class OnionConstructionTyping {
   /** Another constructor competes for a lambda when a function value fits its parameter there (#2919). */
   def competes(typeRef: TypedAST.ClassType, c: TypedAST.ConstructorRef, args: AST.Expression[], closures: Int[]): Boolean {
     val formals = c.getArgs()
-    val accepts = if host.isConstructorDefinition(c) {
+    val accepts = if host.isOnionConstructor(c) {
       val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
       withDefaults != null && formals.length >= args.length && args.length >= host.minArguments(c)
     } else {
@@ -664,7 +664,7 @@ public:
       }
       val m = method as TypedAST.Method
       val elementType = TypeSubst::withClassOnly(m.returnType(), asType(targetType))
-      return TypeSubst::withCast(new TypedAST.Call(target, m, params), elementType)
+      return TypeSubst::withCast(new TypedAST.Call(target, m, host.widenedArguments(target, m, params)), elementType)
     }
     if targetType is TypedAST.NullableType {
       host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.lhs(), Items::of((targetType as TypedAST.NullableType).displayName(), "indexing"))
@@ -697,7 +697,7 @@ public:
         return Absent::noTerm()
       }
       val m = method as TypedAST.Method
-      val call = new TypedAST.SafeCall(target, m, params)
+      val call = new TypedAST.SafeCall(target, m, host.widenedArguments(target, m, params))
       val elementType = TypeSubst::withClassOnly(m.returnType(), asType(targetType))
       return TypeSubst::withCast(call, TypedAST.NullableType::of(elementType))
     }
@@ -841,7 +841,7 @@ public:
   }
 
   def warnNullArguments(ctor: TypedAST.ConstructorRef, args: AST.Node[], params: TypedAST.Term[], formals: TypedAST.Type[]): void {
-    if !host.isConstructorDefinition(ctor) { return }
+    if !host.isOnionConstructor(ctor) { return }
     for var i: Int = 0; i < params.length && i < args.length && i < formals.length; i++ {
       val p: TypedAST.Term? = params[i]
       val arg: AST.Node? = args[i]
@@ -862,13 +862,20 @@ public:
     return OnionTypingChecks::fits(formal as TypedAST.BasicType, v)
   }
 
+  /** The constructors that take the arguments boxed; when none does, those that take an `Int` as a `Long`. */
   def findConstructorWithBoxing(typeRef: TypedAST.ClassType, parameters: TypedAST.Term[]): TypedAST.ConstructorRef[] {
+    val boxing = constructorsAccepting(typeRef, parameters, false)
+    return if boxing.length > 0 { boxing } else { constructorsAccepting(typeRef, parameters, true) }
+  }
+
+  def constructorsAccepting(typeRef: TypedAST.ClassType, parameters: TypedAST.Term[], widening: Boolean): TypedAST.ConstructorRef[] {
     val found = new java.util.ArrayList[TypedAST.ConstructorRef]()
     foreach c in typeRef.constructors() {
       val formals = host.substitutedFormals(typeRef, c)
       var fits = formals.length == parameters.length
       for var i: Int = 0; fits && i < formals.length; i++ {
-        fits = formalAccepts(formals[i], parameters[i]) && !primitiveIntoTypeVariable(typeRef, formals[i], parameters[i])
+        fits = (formalAccepts(formals[i], parameters[i]) || (widening && TypeRelations::widensIntoBox(formals[i], parameters[i].`type`()))) &&
+          !primitiveIntoTypeVariable(typeRef, formals[i], parameters[i])
       }
       if fits { found.add(c) }
     }
@@ -1153,7 +1160,7 @@ public:
     val resolved: Object[]? = resolveConstructorWithNamedArgs(node, expressions(node.argsList()), typeRef, context, positional, only)
     if resolved == null { return Absent::noTerm() }
     val r = resolved as Object[]
-    val ctor = r[0] as TypedAST.ConstructorDefinition
+    val ctor = r[0] as TypedAST.ConstructorRef
     if !constructorAccessible(node, ctor) { return Absent::noTerm() }
     val params = host.evaluateInWrittenOrder(node, ctor, r[1] as TypedAST.Term[], context)
     return new TypedAST.NewObject(named(typeRef, ctor), params)
@@ -1206,7 +1213,7 @@ public:
     }
     if candidates.isEmpty() {
       var hasDefinition = false
-      foreach c in typeRef.constructors() { if host.isConstructorDefinition(c) { hasDefinition = true } }
+      foreach c in typeRef.constructors() { if host.isOnionConstructor(c) { hasDefinition = true } }
       var unknown: AST.NamedArgument? = null
       if hasDefinition {
         foreach a in args {
@@ -1251,7 +1258,7 @@ public:
       reportAmbiguous(node, candidates[0], candidates[1])
       return failed
     }
-    val ctor = candidates[0] as TypedAST.ConstructorDefinition
+    val ctor = candidates[0]
     val sources = new AST.Node[host.argumentsWithDefaults(ctor).length]
     val params: TypedAST.Term[]? = processNamedArgs(node, args, typeRef, ctor, context, sources)
     if params == null { return failed }

@@ -35,6 +35,17 @@ val g: Future[Int] = Future::async { -> compute() }   // 同じ意味（矢印�
 Timing::measure("step") { expensiveOperation() }
 ```
 
+デフォルト値のある引数は、ラムダの前で省略できます。ラムダの前の引数には、名前も付けられます。
+
+```onion
+def retry(times: Int, wait: Int = 100, body: () -> Int): Int = body()
+
+retry(3) { 5 }               // retry(3, body = () -> 5)
+retry(times = 3) { 5 }
+```
+
+書いた順のまま引数を受け取れるオーバーロードがあれば、そちらが優先されます。
+
 条件位置 ── `if`・`while`・`do ... while` の条件、`foreach ... in` の反復対象、
 `match` の被検査式、`for` ヘッダ ── では裸の `{` は従来どおり文ブロックです。
 `if flag { ... }` や `foreach x in xs { ... }` の意味は変わりません。そこでラムダに
@@ -130,9 +141,21 @@ repeat(1) { try { Integer::parseInt("x") } catch e: Exception { println("not a n
 
 結果が使われる場所では、これまでどおりすべての分岐に値が必要です（`E0000`）。
 
-## メソッドを渡す
+## 関数やメソッドを渡す
 
-関数が求められる場所では、`型::メソッド` が、そのメソッドを呼ぶラムダの代わりになります。
+関数が求められる場所では、関数の名前だけを書けば渡せます。
+
+```onion
+def twice(n: Int): Int = n * 2
+
+println([1, 2].map(twice))        // [2, 4]
+val f: Int -> Int = twice
+[1, 2].forEach(println)
+```
+
+使える名前は、同じファイルの関数、別のファイルや import したライブラリの関数、今いるクラスのメソッド、import した static メソッドです。同じ名前の変数があれば、変数が優先されます。
+
+ほかのクラスのメソッドは `型::メソッド` と書きます。
 
 ```onion
 val nums = ["1", "2"].map(Json::parse)       // s -> Json::parse(s)
@@ -144,8 +167,8 @@ val larger: (Int, Int) -> Int = Math::max
 - static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドは、最初の引数をレシーバ(呼び出す対象)にします。
 - 同じ名前のメソッドが両方にあるときは、static メソッドを選びます。
 - 呼び出しの引数では、引数の数が最も少ないオーバーロードを使います。ほかのものを使うときはラムダを書きます。
-- static フィールドと、引数なしで値を返す static メソッドは、これまでどおりその値になります。
-- `val f = String::trim` は、どの関数型か決まらないため E0004 になります。
+- static フィールドと、引数なしで値を返す関数は、これまでどおりその値になります。
+- `val f = String::trim` は E0004、`val f = twice` は E0002 になります。どの関数型か決まらないためです。
 
 ## JavaのSAM変換
 

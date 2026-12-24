@@ -15,6 +15,7 @@ import {
  *
  *   numeric           Int + Int, Integer + Long: unboxed, then widened
  *   operator method   `v + w` calls `v.plus(w)` when neither side is a String
+ *   list + list       a `List[Shape]` takes a `List[Circle]`: the result is a new list
  *   concatenation     "a" + x, through String.valueOf, so null reads "null"
  *   anything else     E0001 (or the null-safety error for a nullable operand)
  */
@@ -58,9 +59,48 @@ final class OnionAdditions {
 
   def plusOperator(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     if left.`type`().isObjectType() && !isString(left) && !isString(right) {
+      // The `acc` that an empty literal starts takes the type of what is added to it.
+      val settled = host.settledType(left.`type`(), right.`type`())
+      if settled != null {
+        val whole = settled as TypedAST.Type
+        return host.tryOperatorMethod(node, "+", new TypedAST.AsInstanceOf(left, whole), new TypedAST.AsInstanceOf(right, whole))
+      }
       return host.tryOperatorMethod(node, "+", left, right)
     }
     return null
+  }
+
+  /** The element type of a `List[E]`, or null when `term` is not a list. */
+  static def elementOfList(term: TypedAST.Term): TypedAST.Type? {
+    val t = term.`type`()
+    if !isApplied(t) { return null }
+    val applied = t as TypedAST.AppliedClassType
+    val args = applied.typeArguments()
+    if asType(applied.raw()).name() != "java.util.List" || args.length != 1 || isWildcard(args[0]) { return null }
+    return args[0]
+  }
+
+  /** Every `narrow` value is a `wide` value as it stands; an `Int` is not a `Long`. */
+  def holds(wide: TypedAST.Type, narrow: TypedAST.Type): Boolean {
+    val target = if isNullable(wide) { asType(innerOf(wide)) } else { wide }
+    if !isBasic(target) { return TypedAST.TypeRules::isSuperTypeByIdentity(wide, narrow) }
+    return narrow === target || host.unboxedType(narrow) === target
+  }
+
+  /**
+   * `shapes + circles`: type arguments are invariant, so a `List[Circle]` is no
+   * `List[Shape]`. The sum is a new list, so reading the right one at the left's type is safe.
+   * `circles + squares` is a list of what both are, a `List[Shape]`.
+   */
+  def listsOfSubtype(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val wide = elementOfList(left)
+    val narrow = elementOfList(right)
+    if wide == null || narrow == null { return null }
+    if holds(wide, narrow) { return host.tryOperatorMethod(node, "+", left, new TypedAST.AsInstanceOf(right, left.`type`())) }
+    val shared = host.sharedOwnType(wide, narrow)
+    if shared == null { return null }
+    val both = host.listOf(shared as TypedAST.Type)
+    return host.tryOperatorMethod(node, "+", new TypedAST.AsInstanceOf(left, both), new TypedAST.AsInstanceOf(right, both))
   }
 
   /** A primitive boxed for concatenation; null (E0021 reported) for `void`. */
@@ -132,6 +172,7 @@ public:
     val r = right as TypedAST.Term
     var result: TypedAST.Term? = numericAddition(node, l, r)
     if result == null { result = plusOperator(node, l, r) }
+    if result == null { result = listsOfSubtype(node, l, r) }
     if result == null { result = concatenationOrReport(node, l, r) }
     if result == null { return Absent::noTerm() }
     return result as TypedAST.Term

@@ -135,6 +135,13 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // `a + b` is `a.merge(b)`: b's value wins for a key in both.
+  def plus(other: Map[K, V]): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V](this)
+    out.putAll(other)
+    return out
+  }
+
   // The entries of both maps; a key in both gets combine(this value, other's value).
   def mergeWith(other: Map[K, V], combine: (V, V) -> V): Map[K, V] {
     val out: Map[K, V] = new LinkedHashMap[K, V](this)
@@ -279,6 +286,20 @@ extension[T] Set[T] {
 
   // The elements that are not in `other`.
   def difference(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T](this)
+    out.removeAll(other)
+    return out
+  }
+
+  // `a + b` is `a.union(b)`.
+  def plus(other: Set[T]): Set[T] {
+    val out: Set[T] = new LinkedHashSet[T](this)
+    out.addAll(other)
+    return out
+  }
+
+  // `a - b` is `a.difference(b)`.
+  def minus(other: Set[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
     out.removeAll(other)
     return out

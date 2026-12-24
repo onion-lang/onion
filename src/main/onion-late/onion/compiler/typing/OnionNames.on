@@ -16,7 +16,7 @@ import {
  *
  *   x          a local (smart-cast when narrowed); else a field of the current class
  *              (static, or through `this`), a zero-argument method of it (#2013), or a
- *              top-level val/var
+ *              top-level val/var, of this file or else of another
  *   this       the receiver; in a closure, the enclosing instance; `self` is E0117
  *   1, 'c', "s", true, null    constants; `"$x"` in a plain string is W0026
  *
@@ -104,13 +104,6 @@ final class OnionNames {
     return null
   }
 
-  /** A class member reads a top-level val whose initializer runs only in its file's `start` (#3271). */
-  def warnTopLevelValOtherEntry(node: AST.Node, topClass: Object, field: TypedAST.FieldRef): void {
-    if host.unitCount() > 1 && !host.isDefinition(topClass) && !host.hasConstantValue(field) {
-      host.warnTopLevelValOtherEntry(node.location(), field.name())
-    }
-  }
-
   def reportNotFound(node: AST.Id, context: LocalContext): void {
     // A name whose own declaration failed to type is accounted for by that error (#333).
     if context.isFailedDeclaration(node.name()) { return }
@@ -128,6 +121,10 @@ final class OnionNames {
     }
     if host.namesResolvableClass(name) {
       host.report(SemanticError::CLASS_USED_AS_VALUE, node, Items::of(name))
+      return
+    }
+    if host.namesFunction(node, context) {
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, OnionMethodReferences::notAValue(name, names))
       return
     }
     host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names))
@@ -168,12 +165,14 @@ public:
       val field = host.fieldOf(topClass as Object, name)
       if field != null && host.isStaticMember((field as TypedAST.FieldRef).modifier()) {
         val f = field as TypedAST.FieldRef
-        warnTopLevelValOtherEntry(node, topClass as Object, f)
         val term = host.staticFieldRef(node.location(), topClass as Object, f)
         // A top-level `var` flow-narrowed by a null check (RFC #2031).
         return narrowedTo(term, topLevelVarFlowNarrowing(term, name, context))
       }
     }
+    // The top-level val/var of another file: never narrowed, since that file may set it.
+    val foreign = if context.isFailedDeclaration(name) { null } else { host.foreignValue(name) }
+    if foreign != null { return host.staticFieldRef(node.location(), foreign[0], foreign[1] as TypedAST.FieldRef) }
     reportNotFound(node, context)
     return Absent::noTerm()
   }

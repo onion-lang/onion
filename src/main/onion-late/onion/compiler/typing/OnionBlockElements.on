@@ -292,7 +292,7 @@ final class OnionBlockElements {
         context.collectReturnType(TypedAST.BasicType::VOID)
         return new TypedAST.Return(node.location(), termSlot(null))
       }
-      val returned: TypedAST.Term? = host.typed(node.result(), context, null)
+      val returned: TypedAST.Term? = host.typed(node.result(), context, asType(context.expectedOfCollectedReturns()))
       if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
       context.collectReturnType((returned as TypedAST.Term).`type`())
       return new TypedAST.Return(node.location(), returned as TypedAST.Term)
@@ -743,16 +743,14 @@ final class OnionBlockElements {
     val ct = tp as TypedAST.ClassType
     val raw: Object = if ct is TypedAST.AppliedClassType { (ct as TypedAST.AppliedClassType).raw() } else { ct }
     val found = new ArrayList[TypedAST.Method]()
-    if raw is TypedAST.ClassDefinition {
-      val names: String[]? = CallParts::componentNames(raw as TypedAST.ClassDefinition)
-      if names != null {
-        val components = names as String[]
-        for var i: Int = 0; i < components.length; i++ {
-          val m: TypedAST.Method? = zeroArg(ct, components[i])
-          if m != null { found.add(m as TypedAST.Method) }
-        }
-        return if found.size() == components.length { found } else { null }
+    val names: String[]? = CallParts::componentNames(raw as TypedAST.ClassType)
+    if names != null {
+      val components = names as String[]
+      for var i: Int = 0; i < components.length; i++ {
+        val m: TypedAST.Method? = zeroArg(ct, components[i])
+        if m != null { found.add(m as TypedAST.Method) }
       }
+      return if found.size() == components.length { found } else { null }
     }
     val entryType: TypedAST.ClassType? = host.loadOrNull("java.util.Map" + "$" + "Entry")
     if entryType == null || !TypedAST.TypeRules::isSuperType(asType(entryType as Object), asType(tp)) { return null }

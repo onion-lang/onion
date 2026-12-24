@@ -13,6 +13,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.MultiTable
   onion.compiler.toolbox.OnionTypeConversions
+  onion.compiler.typing.DefaultNames
   onion.compiler.OrderedTable
   onion.compiler.TypedAST
   onion.compiler.contracts.ContractClauses
@@ -25,6 +26,7 @@ import {
   org.objectweb.asm.tree.ClassNode
   org.objectweb.asm.tree.FieldNode
   org.objectweb.asm.tree.MethodNode
+  org.objectweb.asm.tree.RecordComponentNode
 }
 
 /** Source-level types from a class file. A usable OnionSignature takes precedence over a JVM Signature. */
@@ -123,6 +125,62 @@ public:
   }
 }
 
+/**
+ * A compiled Onion member's parameters: their names, and the defaults a call may leave out. A
+ * default is a method beside the member, named after it (`OnionParameterDefaults`).
+ */
+final class RecordedParameters(val owner: TypedAST.ClassType, val memberName: String, val args: TypedAST.Type[]) {
+  /** The class file has one method per default; the exact erased parameters before it pick the overload. */
+  def helper(index: Int, declared: List[TypedAST.Method]): TypedAST.Method? {
+    val exact = memberName + MemberTypes::defaultMarker + (index + 1) + "$" + owner.name().replace('.', '$')
+    val all = new StringBuilder()
+    foreach tp in args { all.append(descriptor(tp)) }
+    val tagged = exact + "$" + DefaultNames::tag(all.toString())
+    var plain: TypedAST.Method? = null
+    foreach candidate in declared {
+      if (candidate.name() == exact || candidate.name() == tagged) && fits(candidate, index) {
+        if candidate.name() == tagged { return candidate }
+        plain = candidate
+      }
+    }
+    return plain
+  }
+
+  static def descriptor(tp: TypedAST.Type): String = Erasure::asmType(tp).getDescriptor()
+
+  def fits(candidate: TypedAST.Method, index: Int): Boolean {
+    if candidate.argumentCount() != index || descriptor(candidate.returnType()) != descriptor(args[index]) { return false }
+    for var i = 0; i < index; i++ {
+      if descriptor(candidate.argumentTypeAt(i)) != descriptor(args[i]) { return false }
+    }
+    return true
+  }
+
+public:
+  def read(names: String[]?, dictionary: Boolean[]?): TypedAST.MethodArgument[] {
+    val result = new TypedAST.MethodArgument[args.length]
+    val helpers = new ArrayList[TypedAST.Method]()
+    if dictionary == null && args.length > 0 {
+      val prefix = memberName + MemberTypes::defaultMarker
+      foreach candidate in owner.methods() {
+        if candidate.name().startsWith(prefix) { helpers.add(candidate) }
+      }
+    }
+    for var i = 0; i < args.length; i++ {
+      var value: java.util.Optional[TypedAST.Term] = java.util.Optional::empty()
+      if dictionary != null {
+        if dictionary!![i] { value = java.util.Optional::of(new TypedAST.NullValue(null) as TypedAST.Term) }
+      } else if !helpers.isEmpty() {
+        val found: TypedAST.Method? = helper(i, helpers)
+        if found != null { value = java.util.Optional::of(new TypedAST.DefaultArgument(null, args[i], found, i) as TypedAST.Term) }
+      }
+      val name = if names != null && names.length == args.length { names[i] } else { "arg" + i }
+      result[i] = new TypedAST.MethodArgument(name, args[i], value)
+    }
+    return result
+  }
+}
+
 final class AsmRefs {
 public:
   class AsmMethodRef conforms TypedAST.Method {
@@ -134,50 +192,6 @@ public:
     val metadata: AsmClassType?
     var named: TypedAST.MethodArgument[]? = null
     var clauses: ContractClauses? = null
-
-    /** Default methods take the exact erased prefix of the method being called. */
-    def defaultFor(index: Int, declared: List[TypedAST.Method]): TypedAST.Method? {
-      val tag = node.name + MemberTypes::defaultMarker + (index + 1) + "$"
-      foreach candidate in declared {
-        if candidate.name().startsWith(tag) && candidate.argumentCount() == index {
-          var same = true
-          for var i = 0; i < index; i++ {
-            if Erasure::asmType(candidate.argumentTypeAt(i)).getDescriptor() != Erasure::asmType(types.args[i]).getDescriptor() {
-              same = false
-              break
-            }
-          }
-          if same { return candidate }
-        }
-      }
-      return null
-    }
-
-    def buildArguments(): TypedAST.MethodArgument[] {
-      val result = new TypedAST.MethodArgument[types.args.length]
-      val defaults = new ArrayList[TypedAST.Method]()
-      if fromOnion && dictionary == null && result.length > 0 && node.name != "<clinit>" &&
-          !node.name.contains(MemberTypes::defaultMarker) {
-        val prefix = node.name + MemberTypes::defaultMarker
-        foreach candidate in owner.methods() {
-          if candidate.name().startsWith(prefix) { defaults.add(candidate) }
-        }
-      }
-      val names: String[]? = if fromOnion && metadata != null { metadata!!.namesOf(node) } else { null }
-      for var i = 0; i < types.args.length; i++ {
-        val t = types.args[i]
-        var value: java.util.Optional[TypedAST.Term] = java.util.Optional::empty()
-        if dictionary != null {
-          if dictionary!![i] { value = java.util.Optional::of(new TypedAST.NullValue(null) as TypedAST.Term) }
-        } else if !defaults.isEmpty() {
-          val helper: TypedAST.Method? = defaultFor(i, defaults)
-          if helper != null { value = java.util.Optional::of(new TypedAST.DefaultArgument(null, t, helper, i) as TypedAST.Term) }
-        }
-        val name = if names != null && names.length == result.length { names[i] } else { "arg" + i }
-        result[i] = new TypedAST.MethodArgument(name, t, value)
-      }
-      return result
-    }
 
   public:
     def this(method: MethodNode, owner: TypedAST.ClassType, table: ClassTable,
@@ -205,7 +219,14 @@ public:
     override def isVararg(): Boolean = (node.access & Opcodes::ACC_VARARGS) != 0
     override def typeParameters(): TypedAST.TypeParameter[] = types.parameters
     override synchronized def argumentsWithDefaults(): TypedAST.MethodArgument[] {
-      if named == null { named = buildArguments() }
+      if named == null {
+        named = if (!fromOnion && dictionary == null) || node.name == "<clinit>" || node.name.contains(MemberTypes::defaultMarker) {
+          TypedAST::positional(types.args)
+        } else {
+          val names: String[]? = if fromOnion && metadata != null { metadata!!.namesOf(node) } else { null }
+          new RecordedParameters(owner, node.name, types.args).read(names, dictionary)
+        }
+      }
       return named!!
     }
     def arguments(): TypedAST.Type[] = types.args.clone() as TypedAST.Type[]
@@ -224,8 +245,18 @@ public:
     def underlying(): FieldNode = node
   }
 
-  class AsmConstructorRef(val node: MethodNode, val owner: TypedAST.ClassType, val types: MemberTypes) conforms TypedAST.ConstructorRef {
+  class AsmConstructorRef(val node: MethodNode, val owner: AsmClassType, val types: MemberTypes) conforms TypedAST.ConstructorRef {
+    var named: TypedAST.MethodArgument[]? = null
   public:
+    override def isOnionOrigin(): Boolean = owner.isOnionOrigin()
+    override synchronized def argumentsWithDefaults(): TypedAST.MethodArgument[] {
+      if named == null {
+        named = if isOnionOrigin() {
+          new RecordedParameters(owner, DefaultNames::CONSTRUCTOR, types.args).read(owner.namesOf(node), null)
+        } else { TypedAST::positional(types.args) }
+      }
+      return named!!
+    }
     def affiliation(): TypedAST.ClassType = owner
     def modifier(): Int = MemberTypes::reader.modifiers(node.access)
     def name(): String = "<init>"
@@ -318,6 +349,8 @@ public:
       this.className = node.name.replace('/', '.')
     }
 
+    override def isOnionOrigin(): Boolean = fromOnion
+
     synchronized def namesOf(m: MethodNode): String[]? {
       if names == null { names = MemberTypes::reader.parameterNames(bytes) }
       return names!!.get(m.name + m.desc)
@@ -374,6 +407,25 @@ public:
         foreach item in node.visibleAnnotations { if (item as AnnotationNode).desc == "Lonion/OnionRecordMarker;" { return true } }
       }
       return false
+    }
+
+    override def compiledRecordComponents(): List[String] {
+      val out = new ArrayList[String]()
+      if node.recordComponents != null {
+        foreach item in node.recordComponents { out.add((item as RecordComponentNode).name) }
+      } else if node.visibleAnnotations != null {
+        foreach item in node.visibleAnnotations {
+          val note = item as AnnotationNode
+          if note.desc == "Lonion/OnionRecordMarker;" && note.values != null {
+            // `values` alternates a name and its value.
+            for var i = 0; i + 1 < note.values.size(); i += 2 {
+              val value: Object = note.values.get(i + 1)
+              if "value" == note.values.get(i) && value is List { foreach name in value as List[Object] { out.add(name.toString()) } }
+            }
+          }
+        }
+      }
+      return out
     }
 
     override synchronized def memberClassNames(): List[String] {

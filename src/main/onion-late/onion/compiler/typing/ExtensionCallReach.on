@@ -57,6 +57,32 @@ public:
   // Arguments and terms.
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
     calls.typed(node, context, expected as TypedAST.Type)
+  /** `List[E]` for `[]` and `Map[K, V]` for `[:]`, with fresh variables standing for what is not known. */
+  def openElementsOf(term: TypedAST.Term): TypedAST.Type? {
+    val name =
+      if term is TypedAST.ListLiteral && (term as TypedAST.ListLiteral).elements().length == 0 { "java.util.List" }
+      else if term is TypedAST.MapLiteral && (term as TypedAST.MapLiteral).keys().length == 0 { "java.util.Map" }
+      else { return null }
+    val raw = typing.load(name)
+    val open = new TypedAST.Type[raw.typeParameters().length]
+    for var i: Int = 0; i < open.length; i++ { open[i] = OpenTypeVariables::fresh(typing.rootClass(), i) }
+    return asType(AppliedTypeViews::appliedType(raw, open))
+  }
+  def withVariable(tp: TypedAST.Type, name: String, value: TypedAST.Type): TypedAST.Type {
+    val one = new java.util.HashMap[String, TypedAST.Type]()
+    one.put(name, value)
+    return TypeSubstitution::substituteType(tp, TypeSubstitution::noSubst(), one, false)
+  }
+  /** What a lambda returns when typed against `slot`; null when it does not type, or leaves a variable open. */
+  def lambdaResult(lambda: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Type? {
+    val term: TypedAST.Term? = typing.withSuppressedReporting(() -> calls.typed(lambda, context, slot))
+    if term == null { return null }
+    val tp = (term as TypedAST.Term).`type`()
+    if !isApplied(tp) { return null }
+    val arguments = asApplied(tp).typeArguments()
+    val result = arguments[arguments.length - 1]
+    return if TypeCheckingHelpers::containsTypeVariable(result) && calls.leavesOpen(result) { null } else { result }
+  }
   def types(params: TypedAST.Term[]): TypedAST.Type[] = calls.types(params)
   def arguments(node: AST.MethodCall): AST.Expression[] {
     val args = node.argsList()

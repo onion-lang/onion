@@ -170,6 +170,19 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 
 フラグは `--name value` と `--name=value` の両形式を受け付けます。`--help`（または `-h`）で生成された usage を表示して終了します。camelCase のパラメータは kebab-case のフラグにもなります。`def main(makeSample: Boolean = false)` は `--make-sample`（usage にはこちらを表示）と `--makeSample` の両方を受け付けます。
 
+`main` が返した `Int` は終了コードになります。シェルや CI のジョブは、これで失敗を見分けられます。
+
+```onion
+def main(path: String): Int {
+  if !Files::exists(path) {
+    System::err.println("no such file: " + path)
+    return 1
+  }
+  println(Files::readLines(path).size)
+  return 0
+}
+```
+
 ## まとめて使う
 
 ```onion

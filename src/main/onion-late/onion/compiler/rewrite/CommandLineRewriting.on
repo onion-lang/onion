@@ -163,7 +163,13 @@ protected:
       for var j: Int = 0; j < toolArgs.size(); j += 1 {
         val a = toolArgs.get(j)
         val raw = call(loc, res, "value", exprs1(int(loc, j)))
-        val cast = syntheticCast(loc, raw, a.typeRef())
+        // The dispatcher hands over an enum as its constant's name.
+        val enumName = cliEnumName(cliKindOfArg(a))
+        val cast = if enumName == null {
+          syntheticCast(loc, raw, a.typeRef())
+        } else {
+          enumConstant(loc, enumName, syntheticCast(loc, raw, typeOf(loc, "java.lang.String")))
+        }
         if a.defaultValue() == null {
           callArgs.add(cast)
         } else {
@@ -247,6 +253,27 @@ protected:
     return null
   }
 
+  /** The constant a default such as `Order::SIZE` names, or null for a computed one. */
+  def enumDefaultRendering(enumName: String, e: AST.Expression): String? {
+    if !(e is AST.StaticMemberSelection) { return null }
+    val selection = e as AST.StaticMemberSelection
+    val constant = selection.name()
+    return if refName(selection.typeRef().desc()) == enumName && cliEnums.get(enumName).contains(constant) { constant } else { null }
+  }
+
+  /** An enum parameter's `"choices":[...],`, or "" for a parameter of another type. */
+  def choicesJson(enumName: String?): String {
+    if enumName == null { return "" }
+    val out = new StringBuilder("\"choices\":[")
+    var first = true
+    foreach constant in cliEnums.get(enumName) {
+      if !first { out.append(",") }
+      first = false
+      out.append("\"" + jsonEscape(constant) + "\"")
+    }
+    return out.append("],").toString()
+  }
+
   /** One tool's contract entry: everything an agent (or `--help`) needs to call it. */
   def toolContractJson(tool: AST.FunctionDeclaration): String {
     val q = "\""
@@ -254,20 +281,21 @@ protected:
     var first = true
     foreach a in tool.argsList() {
       val kind = cliKindOf(a.typeRef())
+      val enumName = cliEnumName(kind)
       val role = if a.defaultValue() == null { "positional" } else if kind == "Boolean" { "switch" } else { "flag" }
       var dflt = ""
       if a.defaultValue() != null {
-        val rendered = defaultRendering(a.defaultValue())
+        val rendered = if enumName == null { defaultRendering(a.defaultValue()) } else { enumDefaultRendering(enumName, a.defaultValue()) }
         dflt = if rendered != null { "," + q + "default" + q + ":" + q + jsonEscape(rendered) + q } else { "," + q + "defaultComputed" + q + ":true" }
       }
       if !first { params.append(",") }
       first = false
-      params.append("{" + q + "name" + q + ":" + q + jsonEscape(a.name()) + q + "," + q + "type" + q + ":" + q + kind + q + "," +
+      params.append("{" + q + "name" + q + ":" + q + jsonEscape(a.name()) + q + "," + q + "type" + q + ":" + q + (enumName ?: kind) + q + "," + choicesJson(enumName) +
         q + "role" + q + ":" + q + role + q + dflt + "}")
     }
     params.append("]")
     var returns = cliKindOf(tool.returnType())
-    if returns == null {
+    if returns == null || cliEnumName(returns) != null {
       returns = if tool.returnType() == null { "void" } else { jsonEscape(tool.returnType().desc().toString()) }
     }
     val caps = new StringBuilder("[")
@@ -283,15 +311,6 @@ protected:
     caps.append("]")
     return "{" + q + "tool" + q + ":" + q + jsonEscape(tool.name()) + q + "," + q + "params" + q + ":" + params.toString() + "," +
       q + "returns" + q + ":" + q + returns + q + "," + q + "capabilities" + q + ":" + caps.toString() + "}"
-  }
-
-  def appendAutoCliCall(toplevels: ArrayList[AST.Toplevel]): void {
-    cliEnumsAllowed = true
-    try {
-      appendAutoCliCall0(toplevels)
-    } finally {
-      cliEnumsAllowed = false
-    }
   }
 
   def allScalar(f: AST.FunctionDeclaration): Boolean {
@@ -330,7 +349,7 @@ protected:
    * positional; defaulted ones become --name flags (Boolean defaults become switches),
    * with the default expression evaluated in-language when the flag is absent.
    */
-  def appendAutoCliCall0(toplevels: ArrayList[AST.Toplevel]): void {
+  def appendAutoCliCall(toplevels: ArrayList[AST.Toplevel]): void {
     val mains = new ArrayList[AST.FunctionDeclaration]()
     foreach top in toplevels {
       if top is AST.FunctionDeclaration && (top as AST.FunctionDeclaration).name() == "main" { mains.add(top as AST.FunctionDeclaration) }
@@ -380,6 +399,17 @@ protected:
     }
   }
 
+  /** The call of the user's `main`. An `Int` result is the exit code, as it is for `main(args: String[]): Int`. */
+  def mainCall(f: AST.FunctionDeclaration, arguments: List[AST.Expression]): AST.Expression {
+    val loc = f.location()
+    val called = new AST.UnqualifiedMethodCall(loc, "main", arguments, java.util.Collections::emptyList[AST.TypeNode]())
+    val result: AST.TypeNode? = f.returnType()
+    if result == null { return called }
+    val written: Object = (result as AST.TypeNode).desc()
+    if !(written is AST.PrimitiveType) || (written as AST.PrimitiveType).kind() !== AST::K_INT() { return called }
+    return staticCall(loc, typeOf(loc, "onion.Cli"), "exitCode", exprs1(called))
+  }
+
   def appendRestMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
     val loc = f.location()
     val args = f.argsList()
@@ -398,7 +428,7 @@ protected:
         argExprs.add(staticCall(loc, typeOf(loc, "onion.Cli"), rest, exprs2(id(loc, "args"), int(loc, k))))
       }
     }
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", argExprs, java.util.Collections::emptyList[AST.TypeNode]()))
+    toplevels.add(mainCall(f, argExprs))
   }
 
   def appendScalarMainCall(toplevels: ArrayList[AST.Toplevel], f: AST.FunctionDeclaration): void {
@@ -406,7 +436,7 @@ protected:
     val args = f.argsList()
     // Zero-arg main: emit a direct call with no CLI preamble
     if args.isEmpty() {
-      toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", NO_EXPRS, java.util.Collections::emptyList[AST.TypeNode]()))
+      toplevels.add(mainCall(f, NO_EXPRS))
       return
     }
     val collisions = flagSpellingCollisions("main", f.argsList())
@@ -440,7 +470,7 @@ protected:
     }
     toplevels.add(decl)
     toplevels.addAll(cliBindings(loc, f.argsList(), argExprs, bound))
-    toplevels.add(new AST.UnqualifiedMethodCall(loc, "main", cliFinalArgs(loc, argExprs, bound), java.util.Collections::emptyList[AST.TypeNode]()))
+    toplevels.add(mainCall(f, cliFinalArgs(loc, argExprs, bound)))
   }
 
   /**
@@ -563,7 +593,7 @@ protected:
       val desc = t.desc()
       if desc is AST.PrimitiveType && (desc as AST.PrimitiveType).kind() === AST::K_CHAR() { return "Char" }
       val name = refName(desc)
-      if name != null && cliEnumsAllowed && cliEnums.containsKey(name) { return "enum:" + name }
+      if name != null && cliEnums.containsKey(name) { return "enum:" + name }
       if desc is AST.NullableType && isStringName(refName((desc as AST.NullableType).inner())) { return "String" }
     }
     val kind: ScalarConversion? = ScalarConversions::ofAst(slot(t))
@@ -576,6 +606,13 @@ protected:
     return if kind == null { null } else { kind.tag() }
   }
 
+  /** The enum a CLI conversion kind names, or null for every other kind. */
+  static def cliEnumName(kind: String?): String? =
+    if kind != null && kind.startsWith("enum:") { kind.substring("enum:".length()) } else { null }
+
+  static def enumConstant(loc: Location, enumName: String, constant: AST.Expression): AST.Expression =
+    staticCall(loc, new AST.TypeNode(loc, new AST.ReferenceType(enumName, false), false), "valueOf", exprs1(constant))
+
   /**
    * Builds the AST converting a raw CLI string to the parameter's type. Numeric types go
    * through onion.Cli.parseInt/parseLong/..., which report a friendly error instead of
@@ -586,11 +623,11 @@ protected:
     if kind == "Char" { return staticCall(loc, cliType, "parseChar", exprs2(str(loc, paramName), raw)) }
     if kind.startsWith("enum:") {
       // The flag names a constant, matched without regard to case; a bad one lists the choices.
-      val name = kind.substring("enum:".length())
+      val name = cliEnumName(kind) as String
       val choices = new ArrayList[AST.Expression]()
       foreach constant in cliEnums.get(name) { choices.add(str(loc, constant)) }
       val chosen = staticCall(loc, cliType, "choice", exprs3(str(loc, paramName), raw, new AST.ListLiteral(loc, choices)))
-      return staticCall(loc, new AST.TypeNode(loc, new AST.ReferenceType(name, false), false), "valueOf", exprs1(chosen))
+      return enumConstant(loc, name, chosen)
     }
     val k: ScalarConversion? = ScalarConversions::byTag(kind)
     if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, cliType, k.cliParseMethod(), exprs2(str(loc, paramName), raw)) }

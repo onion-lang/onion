@@ -134,6 +134,11 @@ public:
 
   def classes(): OrderedTable[TypedAST.ClassDefinition] = definitions
   def packageExistsOnClasspath(pkg: String): Boolean = files.packageExists(pkg)
+  /** Whether a library, not directory `output`, has a class file for this `extension` block. */
+  def hasExtensionOutside(className: String, output: String): Boolean = files.hasExtensionOutside(className, output)
+  /** The names of the classes on the classpath that hold the `extension` blocks of module `pkg` ("" for none). */
+  def extensionContainers(pkg: String): List[String] = files.extensionContainers(pkg)
+  def topLevelContainers(pkg: String): List[String] = files.topLevelContainers(pkg)
 
   def importScanMemo(imports: Object): HashMap[String, ImportResolution] {
     val known: HashMap[String, ImportResolution]? = scans.get(imports)

@@ -10,7 +10,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **ネットワーク** | `Http`（HTTPクライアント）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
-| **並行処理** | `Future`, `Concurrent`（プール・カウンタ・ロック・チャネル） |
+| **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
@@ -544,7 +544,7 @@ json shape の成分には、スカラーの `List[S]`、json shape を宣言し
 そのようなレコードの `List[R]`、およびこれらすべての `T?`（キーが欠けても `null` でもよい）
 も使えます。構造の内側の欠陥はパスを持ちます（`actions[2].owner`）。その裏にあるのが
 オーバーロード `Shapes::json(names, tags, nested, build, explode)` です。タグは
-`List[K]`・`Nested`・末尾の `?` を受け付け、`nested` は `Nested` の成分ごとに入れ子の
+`List[K]`・`Nested`・末尾の `?`・既定値を持つ成分の末尾の `=`（`Shapes::isMissing(part)` を参照）を受け付け、`nested` は `Nested` の成分ごとに入れ子の
 shape を返す `Function0` を持ちます（それ以外は `null`）。
 
 `hasJsonSchema()` は、その shape が読むものを JSON Schema として記述できるかに答えます。
@@ -1528,6 +1528,18 @@ Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
 
+`Config::env` は、複数の環境変数を JSON の shape でレコードに読み込みます。
+
+```onion
+record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
+
+val settings = Config::env(Settings::doc())   // DATABASE_URL と WORKERS
+```
+
+- レコードの項目はスカラーだけです。省略できるのは `T?` と既定値のある項目だけで、空の環境変数は設定されていないものとして扱います。
+- 足りないものと型の合わないものを、`IllegalStateException` がすべて挙げます。
+- `Config::env(shape, variables)` は、代わりにマップを読みます。テストで使います。
+
 ## Strings モジュール
 
 文字列ユーティリティ（`onion.Strings`、自動 import）：
@@ -1735,6 +1747,7 @@ xs.countBy((x: Item) -> x.category())   // 頻度の Map[K, Int]。変更可能
 
 ```onion
 m.merge(other)                                 // 両方にあるキーは other の値が優先
+m + other                                      // 同じ。m.plus(other) や、var なら m += other も可
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // 両方にあるキーは combine(m の値, other の値)
 m.update("a", (v: Int) -> v + 1)               // 1つの値を置き換え。キーがなければ単なるコピー
 ```
@@ -1760,9 +1773,9 @@ a.toList()                             // List に戻す: 変更可能、反復�
 
 | 呼び出し | 結果 |
 |------|--------|
-| `a.union(b)` | どちらかにある要素すべて。変更可能 |
+| `a.union(b)`、`a + b`、`a.plus(b)` | どちらかにある要素すべて。変更可能 |
 | `a.intersection(b)` | 両方にある要素。変更可能 |
-| `a.difference(b)` | `a` の要素のうち `b` にないもの。変更可能 |
+| `a.difference(b)`、`a - b`、`a.minus(b)` | `a` の要素のうち `b` にないもの。変更可能 |
 | `a.symmetricDifference(b)` | どちらか一方だけにある要素。変更可能 |
 | `a.isSubsetOf(b)` | `a` の要素がすべて `b` にあれば `true` |
 | `a.isSupersetOf(b)` | `b` の要素がすべて `a` にあれば `true` |
@@ -2122,6 +2135,7 @@ Files::mkdirs(path)                    // ディレクトリと不足する親�
 Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
 Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
+Files::lastModified(path)              // Long。DateTime で使うエポックミリ秒（存在しなければ0）
 Files::copy(src, dst)                  // dst が既にあれば置き換える
 Files::move(src, dst)                  // 移動（リネーム）。dst が既にあれば置き換える
 Files::copyDir(src, dst)               // ディレクトリを再帰的にコピー（dst が src の内部/同一なら拒否）
@@ -2332,9 +2346,11 @@ people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい 
 xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
+xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull() / xs.minOrNull()   // max()/min() と同じだが、空の List では null
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): 添字 -> 要素 の順序付き Map
+xs.mapNotNull { x -> f(x) }       // map。f が返した null は除く
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
 xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消
@@ -2347,6 +2363,7 @@ xs.toSet()                        // xs の要素から作った Set
 xs.distinct()                     // 重複を除去、最初に出現した順を保持
 xs.slice(0, 2)                    // [0, 2) の部分リスト、範囲内にクランプ
 xs.sorted()                       // 昇順の新しい List（要素は Comparable である必要がある）
+xs.sortedDescending()             // 降順の新しい List
 xs.sortedByDescending { x -> x }  // sortedBy と同様だが降順
 xs.head()                         // 先頭要素、空ならnull（first の別名）
 xs.first() / xs.last()            // 先頭 / 末尾の要素、空ならnull
@@ -2393,8 +2410,8 @@ xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - 最大3件のバッ
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - 1要素ずつスライドする窓
 ps.sumBy((p) -> p.age())          // Int - セレクタの合計。sum と同じく型はセレクタの型（Long, Double, ...）
 ps.averageBy((p) -> p.age())      // Double - セレクタの平均、空なら0.0
-ps.maxBy((p) -> p.age())          // セレクタの値が最大の要素、空ならnull
-ps.minBy((p) -> p.age())          // セレクタの値が最小の要素、空ならnull
+ps.maxBy((p) -> p.age())          // キーが最大の要素、空ならnull
+ps.minBy((p) -> p.born())         // キーが最小の要素。キーは数、日付、金額、文字列など
 
 xs.chunked(2).map { b -> (b as List).size() }   // 他のパイプライン段と同様に連結できる
 ```
@@ -2530,6 +2547,9 @@ Http.HttpFailure                           // 値であり、投げられるこ�
   - null のヘッダー名・値
   - JDK クライアントが自分で管理するヘッダー（`Host`・`Content-Length` など）
   - 正でないタイムアウト
+- 利用者の入力など、プログラムの外から来た URL の不正はプログラミングの誤りではない。先に
+  `if !Http::isUrl(text) { ... }` で確かめる。見るのは文字列だけなので、ホストが自分のネットワークの
+  内側にあることもある。
 - 効果: 組み立ては pure。`send()`/`sendOrThrow()` は `net`、`download` は `net` と `write`。`--plan` はビルダーの
   ステップをたどってリテラル URL まで戻り、そのホストを示す（`net api.example.com`）。
 
@@ -2559,6 +2579,7 @@ Http::delete(url): String
 ### URL ユーティリティ
 
 ```
+Http::isUrl(str): Boolean                // 絶対形式の http・https の URL かどうか
 Http::encodeUrl(str): String
 Http::decodeUrl(str): String            // Codec::urlDecode と同じ
 Http::buildQuery(params): String        // params: キーと値を交互に並べる
@@ -2936,6 +2957,8 @@ WebSocket は最初に閉じます。
 
 - 待つのは最長 5 秒です。`server.graceSeconds(n)` で変えられます。それまでに終わらないものは打ち切ります。
 - `await()` 中のサーバーは、プロセスが SIGTERM や Ctrl-C を受け取ったときも、同じように止まります。
+- `server.onStop { db.close() }` は、それが済んだ後に実行されます。複数あれば追加した順に実行し、例外が出たものは
+  ログに残して次へ進みます。
 - この時間は、システムがプロセスを強制終了するまでの時間より短くしてください。Docker では 10 秒、
   Kubernetes では 30 秒です。
 
@@ -3244,6 +3267,20 @@ API 一覧:
 - `pool.awaitClose(timeoutMillis)` - 新規の受け付けを止め、実行中のものを待つ。
   タイムアウト内に全て終わったかを返す
 
+### 繰り返し
+
+```onion
+val cleanup = Concurrent::every(60000L) { store.purge() }   // すぐに1回、その後は終わるたびに1分空けて
+cleanup.close()                                             // 実行中の回を待つ
+```
+
+- 1本のスレッドで実行するので、同時に2回は動きません。
+- 例外が出た回はエラーとしてログに残り、次の回はそのまま実行されます。
+- `close()` は実行中の回を中断しません。`awaitClose(timeoutMillis)` は指定の時間までしか待たず、
+  処理が終わったかを返します。
+- 本体から `close()` を呼ぶこともできます。その回が最後になります。
+- `isClosed()` は、閉じたかどうかを返します。スレッドはデーモンなので、プログラムの終了を妨げません。
+
 ### Counter・Lock・Channel
 
 ```onion
@@ -3320,7 +3357,8 @@ db.close()
 どんな名前でも安全で、うっかり文字列連結してしまう余地がそもそもありません。
 
 トランザクションは本体が正常終了すればコミット、例外を投げればロールバックし、そのうえで
-再スローします。`begin`/`commit` のペアを忘れる余地はありません。手動のペアの間で例外が投げられると
+再スローします。本体の結果はそのまま返ります
+（`val id = db.transaction { t -> t.insert("...") }`）。`begin`/`commit` のペアを忘れる余地はありません。手動のペアの間で例外が投げられると
 接続はトランザクションを開いたままになり、次の無関係な文がそれに巻き込まれます。
 
 行は「列ラベル → 値」の `Map` で、選択した順序を保ちます。列名ではなくラベルなので

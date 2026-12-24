@@ -6,6 +6,7 @@ import {
   java.util.concurrent.ArrayBlockingQueue
   java.util.concurrent.BlockingQueue
   java.util.concurrent.CompletableFuture
+  java.util.concurrent.CountDownLatch
   java.util.concurrent.ExecutorService
   java.util.concurrent.Executors
   java.util.concurrent.TimeUnit
@@ -31,6 +32,9 @@ import {
  *   val chan = Concurrent::channel[String](16)
  *   chan.send("work")
  *   val item = chan.receive()
+ *
+ *   val cleanup = Concurrent::every(60000L) { store.purge() }
+ *   cleanup.close()
  *
  * Virtual threads are deliberately absent: they need Java 21 and Onion targets 17.
  */
@@ -66,6 +70,79 @@ public:
         "Concurrent: a channel needs capacity of at least one, got " + capacity)
     }
     return new Channel[T](capacity)
+  }
+
+  /**
+   * Runs the body now, and again each time `pauseMillis` have passed since it last ended.
+   * It runs on a thread of its own, one run at a time.
+   *
+   * A run that throws is logged as an error, and the next one still takes place.
+   */
+  static def every(pauseMillis: Long, body: () -> void): Repeating {
+    if pauseMillis < 1L {
+      throw new IllegalArgumentException("Concurrent.every: the pause must be at least 1 millisecond, got " + pauseMillis)
+    }
+    if body == null { throw new IllegalArgumentException("Concurrent.every: body must not be null") }
+    return new Repeating(pauseMillis, body)
+  }
+
+  // ========== Repeating ==========
+
+  /** Work that repeats until it is closed. Made by `Concurrent::every`. */
+  final class Repeating conforms AutoCloseable {
+    val closing: CountDownLatch = new CountDownLatch(1)
+    val worker: Thread
+
+    internal def this(pauseMillis: Long, body: () -> void) {
+      this.worker = new Thread(() -> repeat(pauseMillis, body), "onion-every")
+      // A daemon, like the threads of a pool: a script that forgets to close it still ends.
+      worker.setDaemon(true)
+      worker.start()
+    }
+
+    def repeat(pauseMillis: Long, body: () -> void): void {
+      while closing.getCount() > 0L {
+        try {
+          body.call()
+        } catch e: Throwable {
+          Log::error("repeated work failed", e)
+        }
+        // An interrupt is the body's own: it must neither end the work nor skip the pause.
+        Thread::interrupted()
+        try {
+          closing.await(pauseMillis, TimeUnit::MILLISECONDS)
+        } catch e: InterruptedException { }
+      }
+    }
+
+  public:
+    /**
+     * Starts no further run, and waits for the one in progress without interrupting it.
+     * The body may call it too: that run is then the last. Idempotent.
+     */
+    def close(): void { awaitClose(0L, false) }
+
+    /**
+     * The same, but waits no longer than the timeout.
+     *
+     * @return true when no run is in progress any more.
+     */
+    def awaitClose(timeoutMillis: Long): Boolean = awaitClose(timeoutMillis, true)
+
+    def isClosed(): Boolean = closing.getCount() == 0L
+
+  private:
+    def awaitClose(timeoutMillis: Long, limited: Boolean): Boolean {
+      closing.countDown()
+      if Thread::currentThread() === worker { return false }
+      try {
+        // `join(0)` would wait for ever.
+        if !limited { worker.join() } else if timeoutMillis > 0L { worker.join(timeoutMillis) }
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+      }
+      return !worker.isAlive()
+    }
   }
 
   // ========== Pool ==========
@@ -255,7 +332,7 @@ public:
     }
 
     /** Blocks until something arrives; returns null once the channel is closed and drained. */
-    def receive(): T {
+    def receive(): T? {
       try {
         while true {
           val item = queue.poll(25L, TimeUnit::MILLISECONDS)
@@ -270,7 +347,7 @@ public:
     }
 
     /** Waits up to the timeout, then returns null. */
-    def receiveTimeout(timeoutMillis: Long): T {
+    def receiveTimeout(timeoutMillis: Long): T? {
       try {
         return queue.poll(Math::max(0L, timeoutMillis), TimeUnit::MILLISECONDS)
       } catch e: InterruptedException {

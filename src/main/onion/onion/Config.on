@@ -2,6 +2,7 @@ module onion
 
 import {
   java.io.IOException
+  java.util.LinkedHashMap
   java.util.List
   java.util.Map
   onion.Json.JsonParseException
@@ -42,15 +43,14 @@ public:
    * @param config the config object
    * @param path dot-separated path (e.g., "database.host")
    */
-  static def get(config: Object?, path: String): Object {
+  static def get(config: Object?, path: String): Object? {
     // -1 keeps a trailing empty segment: "database." names the key "" under
     // database, not database itself, as "a..b" already treats its empty middle key
     var current: Object? = config
     foreach key: String in path.split("\\.", -1) {
       current = step(current, key)
     }
-    // The plain return type keeps existing callers free of a null check
-    return current as Object
+    return current
   }
 
   /** Gets a string value at path, or returns default if not found. */
@@ -119,6 +119,49 @@ public:
   }
 
   /**
+   * Reads the environment into a record, by its JSON shape:
+   *
+   *   record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
+   *
+   *   val settings = Config::env(Settings::doc())      // DATABASE_URL and WORKERS
+   *
+   * - The component `databaseUrl` reads the variable `DATABASE_URL`.
+   * - A variable that is empty counts as not set. Only a `T?` or a component
+   *   with a default may be left out.
+   *
+   * Throws IllegalStateException that names every variable that is missing or does not fit,
+   * and IllegalArgumentException if the shape is not the JSON shape of a record of scalars.
+   */
+  static def env[T](shape: Shape[T]): T = env(shape, System::getenv())
+
+  /** The same from a map instead of the real environment, as a test wants it. */
+  static def env[T](shape: Shape[T], variables: Map[String, String]): T {
+    val given = shape as Object
+    if !(given is MappedShape) || !(given as MappedShape[T]).isScalar() {
+      throw new IllegalArgumentException(
+        "Config.env: needs the JSON shape of a record of scalars, got " + shape.describe())
+    }
+    val reader = given as MappedShape[T]
+    val values = new LinkedHashMap[String, List[String]]()
+    foreach name in reader.componentNames() {
+      val value: String? = variables.get(variableName(name))
+      if value != null && !value.isEmpty() { values.put(name, [value]) }
+    }
+    val outcome = reader.readQuery(values)
+    if outcome.isOk() { return outcome.get() }
+    val message = new StringBuilder("the environment lacks settings, or has wrong ones:")
+    foreach defect: Defect in outcome.defects() {
+      message.append("\n  " + variableName(defect.path()) + ": ")
+      if values.containsKey(defect.path()) {
+        message.append("expected " + defect.expected() + ", found " + defect.actual())
+      } else {
+        message.append("not set (" + defect.expected() + ")")
+      }
+    }
+    throw new IllegalStateException(message.toString())
+  }
+
+  /**
    * Gets a config value with environment variable override.
    * The environment variable takes precedence if set.
    */
@@ -135,6 +178,11 @@ public:
   }
 
 private:
+  /** `databaseUrl` and `databaseURL` are both `DATABASE_URL`. */
+  static def variableName(component: String): String =
+    component.replaceAll("([a-z0-9])([A-Z])", "$1_$2").replaceAll("([A-Z])([A-Z][a-z])", "$1_$2")
+      .toUpperCase(java.util.Locale::ROOT)
+
   /** What `key` names directly inside `container`; null when it names nothing. */
   static def step(container: Object?, key: String): Object? {
     if container is Map {

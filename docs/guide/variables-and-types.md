@@ -235,6 +235,46 @@ val pi: Double = MathUtils::PI
 val result: Double = MathUtils::square(5.0)
 ```
 
+### Top-Level Values in Several Files
+
+The files of a project see each other's top-level `val`s and `var`s by name, as they do
+functions:
+
+```onion
+// src/config.on
+val names = ["a", "b"]
+def size(): Int = names.size
+```
+
+```onion
+// src/main.on
+println(names[0])   // a
+println(size())     // 2
+```
+
+- **The file that runs** gives its values in order, among its other statements.
+- **Any other file** gives all of its values at once, just before a function, method or class
+  that reads one is used. Its other statements do not run, and `args` is empty there.
+- A file's own name comes first. A name that two other files declare is E0002.
+- A `var` can be set from another file of `src/`. A test in `tests/` can only read it.
+- When two values in different files need each other's type, write the type of one:
+  `val limit: Int = ...`.
+
+A compiled library's functions and values arrive with its module. Its `var`s are read-only:
+
+```onion
+import { geo.* }          // the library has `module geo`
+
+println(area(3, 2))       // a top-level function of geo
+println(names.size)       // a top-level value of geo
+```
+
+- Your project's own names come first, and so do static imports. `max(1, 2)` stays `Math::max`,
+  which every file imports; write `geoMain::max(1, 2)` for the library's.
+- A name that two imported libraries have is not found. Write its class: `geoMain::area(3, 2)`
+  for `area` in `geo.on`.
+- `internal def` keeps a function inside its module.
+
 ## Type Inference
 
 Onion can infer the type of **local** `val` / `var` declarations when an initializer is present (fields and top-level declarations still require explicit types):

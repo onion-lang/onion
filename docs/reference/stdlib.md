@@ -10,7 +10,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Network** | `Http` (HTTP client), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
-| **Concurrency** | `Future`, `Concurrent` (pools, counters, locks, channels) |
+| **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
@@ -605,12 +605,13 @@ A json shape's components may also be `List[S]` of a scalar, a nested record tha
 declares a json shape, `List[R]` of such records, and `T?` of any of these (the key may be
 absent or `null`); a defect inside a structure carries its path (`actions[2].owner`).
 `Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags
-take `List[K]`, `Nested` and a trailing `?`, and `nested` holds a `Function0` returning
+take `List[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see
+`Shapes::isMissing(part)`), and `nested` holds a `Function0` returning
 the nested shape for each `Nested` component (`null` for the others).
 
 `hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema —
 true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object`
-with one property per component, `required` listing every non-nullable one, and
+with one property per component, `required` listing every non-nullable one without a default, and
 `additionalProperties: false`, recursing into arrays and nested objects — the form an
 LLM's structured-output mode takes:
 
@@ -1591,6 +1592,7 @@ Files::mkdirs(path)                    // creates dir + missing parents
 Files::createTempDir("report")         // a new, empty temporary directory; returns its path
 Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
+Files::lastModified(path)              // Long, epoch milliseconds for DateTime (0 if missing)
 Files::copy(src, dst)                  // replaces dst if it exists
 Files::move(src, dst)                  // rename; replaces dst if it exists
 Files::copyDir(src, dst)               // recursive directory copy; rejects dst inside/equal to src
@@ -1676,7 +1678,7 @@ plain Java `Map`/`List`/scalars (`String`/`Long`/`Double`/`Boolean`/`null`):
 
 ```onion
 val obj = Json::parse("{\"name\": \"kota\"}")
-Json::getString(obj, "name")           // typed accessors: getInt/getDouble/getBoolean
+Json::getString(obj, "name")           // a String?: null if absent; also getInt/getDouble/getBoolean
 Json::stringify(obj) / Json::stringifyPretty(obj)
 
 // Building a value to stringify
@@ -1946,6 +1948,18 @@ when set, which is useful for overriding a checked-in config value at deploy tim
 Config::getEnv("PORT", "3000")
 Config::getWithEnvOverride(config, "database.host", "DB_HOST", "localhost")
 ```
+
+`Config::env` reads several variables into a record, by its JSON shape:
+
+```onion
+record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
+
+val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
+```
+
+- The record's fields are scalars. Only a `T?` or one with a default may be left out, and an empty variable counts as not set.
+- An `IllegalStateException` names every variable that is missing or does not fit.
+- `Config::env(shape, variables)` reads a map instead, for a test.
 
 ## Csv Module
 
@@ -2246,9 +2260,11 @@ Each one chains into a pipeline:
 xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
+xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull() / xs.minOrNull()   // like max()/min(), but null for an empty list
 foreach (i, x) in xs.withIndex() { ... }   // withIndex(): ordered Map index -> element
+xs.mapNotNull { x -> f(x) }       // map, without the nulls f gives
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
@@ -2261,6 +2277,7 @@ xs.toSet()                        // Set built from xs's elements
 xs.distinct()                     // duplicates removed, first-seen order preserved
 xs.slice(0, 2)                    // sublist [0, 2), clamped into range
 xs.sorted()                       // new List, ascending (elements must be Comparable)
+xs.sortedDescending()             // new List, descending
 xs.sortedByDescending { x -> x }  // like sortedBy, but descending
 xs.head()                         // first element, or null if empty (alias for first)
 xs.first() / xs.last()            // first / last element, or null if empty
@@ -2307,8 +2324,8 @@ xs.chunked(3)                     // [[1,2,3],[4,5,6],[7]] - batches of at most 
 xs.windowed(3)                    // [[1,2,3],[2,3,4],[3,4,5]] - sliding windows, one step at a time
 ps.sumBy((p) -> p.age())          // Int - sum of the selector, typed by it as sum is (Long, Double, ...)
 ps.averageBy((p) -> p.age())      // Double - average of the selector, 0.0 if empty
-ps.maxBy((p) -> p.age())          // the element with the greatest selector value, null if empty
-ps.minBy((p) -> p.age())          // the element with the smallest selector value, null if empty
+ps.maxBy((p) -> p.age())          // the element with the greatest key, null if empty
+ps.minBy((p) -> p.born())         // the element with the smallest key: a number, a date, an amount, a string
 
 xs.chunked(2).map { b -> (b as List).size() }   // chains like any other pipeline stage
 ```
@@ -2443,6 +2460,9 @@ Http.HttpFailure                           // a value, never thrown
   - a null header name or value
   - a header the JDK client manages itself (`Host`, `Content-Length`, ...)
   - a non-positive timeout
+- A URL from outside the program, such as a user's input, is not a programming error. Check it first:
+  `if !Http::isUrl(text) { ... }`. This looks at the text only, so the host may still be one inside your
+  own network.
 - Effects: building is pure. `send()`/`sendOrThrow()` are `net`, and `download` is `net` and `write`. `--plan` follows the
   builder steps back to a literal URL and shows its host (`net api.example.com`).
 
@@ -2472,6 +2492,7 @@ Http::delete(url): String
 ### URL Utilities
 
 ```
+Http::isUrl(str): Boolean                // an absolute http or https URL
 Http::encodeUrl(str): String
 Http::decodeUrl(str): String            // same as Codec::urlDecode
 Http::buildQuery(params): String        // params: alternating keys and values
@@ -2853,6 +2874,8 @@ Feeds and WebSockets are closed first.
 
 - It waits at most 5 seconds. `server.graceSeconds(n)` changes that. What is not done by then is cut off.
 - A server in `await()` stops the same way when the process gets SIGTERM or Ctrl-C.
+- `server.onStop { db.close() }` runs once that is done. Several actions run in the order they were added,
+  and one that throws is logged and does not hold up the others.
 - Keep the time below what the system allows before it kills the process: 10 seconds under
   Docker, 30 under Kubernetes.
 
@@ -3164,6 +3187,20 @@ Full API:
 - `pool.awaitClose(timeoutMillis)` - stops accepting work and waits for what is running;
   returns whether everything finished within the timeout
 
+### Repeated work
+
+```onion
+val cleanup = Concurrent::every(60000L) { store.purge() }   // now, then a minute after each run ends
+cleanup.close()                                             // waits for the run in progress
+```
+
+- The runs take place on one thread, so two never overlap.
+- A run that throws is logged as an error, and the next one still takes place.
+- `close()` never interrupts a run. `awaitClose(timeoutMillis)` waits no longer than the timeout, and
+  returns whether the work has ended.
+- The body may call `close()` itself: that run is then the last.
+- `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
+
 ### Counter, Lock, Channel
 
 ```onion
@@ -3241,6 +3278,7 @@ Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is s
 any name and there is no way to build the string by accident.
 
 A transaction commits when the body returns and rolls back when it throws, then rethrows.
+It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`.
 There is no `begin`/`commit` pair to forget: a body that throws between a manual pair
 leaves the connection holding an open transaction, and the next unrelated statement joins
 it.
@@ -3620,6 +3658,7 @@ Each returns a new mutable map and leaves the receiver unchanged.
 
 ```onion
 m.merge(other)                                 // other's value wins for a key in both
+m + other                                      // the same; also m.plus(other), and m += other for a var
 m.mergeWith(other, (x: Int, y: Int) -> x + y)  // a key in both gets combine(m's, other's)
 m.update("a", (v: Int) -> v + 1)               // one value replaced; a plain copy when the key is absent
 ```
@@ -3650,9 +3689,9 @@ A result set keeps the receiver's iteration order.
 
 | Call | Result |
 |------|--------|
-| `a.union(b)` | every element of either set; mutable |
+| `a.union(b)`, `a + b`, `a.plus(b)` | every element of either set; mutable |
 | `a.intersection(b)` | the elements in both; mutable |
-| `a.difference(b)` | the elements of `a` that are not in `b`; mutable |
+| `a.difference(b)`, `a - b`, `a.minus(b)` | the elements of `a` that are not in `b`; mutable |
 | `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
 | `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
 | `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |

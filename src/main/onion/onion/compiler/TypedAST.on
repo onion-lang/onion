@@ -815,6 +815,7 @@ public:
     def this(modifier: Int, owner: ClassType, args: Type[], body: StatementBlock, init: Super):
       this(null, modifier, owner, args, body, init, new TypeParameter[0]) {}
     def name(): String = "new"
+    def isOnionOrigin(): Boolean = true
     def getArgs(): Type[] = _arguments
     def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
     static def newDefaultConstructor(owner: ClassType): ConstructorDefinition {
@@ -1043,6 +1044,10 @@ public:
       val parent: Object? = superClass()
       return parent != null && (parent as Type).name() == "java.lang.Record"
     }
+    /** The components of such a record, in order; empty for any other class. */
+    def compiledRecordComponents(): List[String] = TypedAST::emptyList()
+    /** A class file the Onion compiler wrote. */
+    def isOnionOrigin(): Boolean = false
   }
 
   abstract class AbstractObjectType conforms ObjectType {
@@ -1279,6 +1284,12 @@ public:
     def getArgs(): Type[]
     def typeParameters(): TypeParameter[] = new TypeParameter[0]
     def isVararg(): Boolean = false
+    /** Written in Onion, here or in a compiled library: its parameters have names, and maybe defaults. */
+    def isOnionOrigin(): Boolean = false
+    def argumentsWithDefaults(): MethodArgument[] = TypedAST::positional(getArgs())
+    def minArguments(): Int = TypedAST::required(argumentsWithDefaults())
+    /** The first parameter whose default could not be typed yet; none by default. */
+    def defaultsOmittableFrom(): Int = 2147483647
   }
   interface Method conforms MemberRef {
     def isJavaOrigin(): Boolean = false

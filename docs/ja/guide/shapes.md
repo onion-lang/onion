@@ -200,6 +200,30 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
+### 既定値
+
+`json`・`yaml`・`config` の文書では、キーがないときに成分の既定値を使います。
+
+```onion
+record Service(host: String, port: Int = 8080, note: String? = "none") {
+  shape doc = json
+}
+
+println(Service::doc().parse("{\"host\": \"a\"}").get())
+println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
+// Service(host=a, port=8080, note=none)
+// Service(host=a, port=8080, note=null)
+```
+
+- キーがあれば、これまでどおりに読みます。値が不正なら欠陥になり、既定値では補いません。
+- 明示的な `null` は、`T?` ならそのまま `null` です。それ以外の成分では欠陥になります。
+- 既定値から前の成分を参照できます。例: `record Span(from: Int, to: Int = from + 1)`
+- `print` はすべての成分を書き出します。`config` の shape の `parseLossless` と `printLossless` は、使った
+  既定値の行を追加しません。既定値のある成分の `null` は `config` では書けず、`IllegalArgumentException` になります。
+- 正規表現の shape と `derive!` は、既定値を使いません。
+
+### フォーマットごとの違い
+
 ここまで読めるのは `json` だけです。正規表現・`yaml`・`config` の shape はスカラーに
 留まり、レコードの shape はすべて同じ成分を読むので、それらを混在させたレコードも
 同様です —— E0061 は成分を読めない句を名指しします。
@@ -256,8 +280,8 @@ Summary::doc().jsonSchema()
 //  "additionalProperties":false}
 ```
 
-どのオブジェクトも閉じており（`additionalProperties: false`）、null 非許容の成分を
-すべて `required` に挙げます。null 許容の成分は `required` から外れ、`null` を許します。
+どのオブジェクトも閉じており（`additionalProperties: false`）、既定値のない null 非許容の
+成分をすべて `required` に挙げます。null 許容の成分は `null` を許します。
 整数型は `integer`、`Double`/`Float` は `number` になります。スキーマは JSON テキストで、
 リクエスト本文に埋め込むには `Json::parse` でマップにします。
 

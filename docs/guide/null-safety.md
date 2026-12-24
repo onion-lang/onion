@@ -112,6 +112,26 @@ val s2: String? = "hello"
 val len2: Int = s2?.length() ?: -1  // 5
 ```
 
+### A Fallback of Another Type
+
+The value and its fallback settle on the type they share:
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+val circles: Map[String, Circle] = [:]
+val shape: Shape = circles["a"] ?: new Square(2)
+
+val found: Option[Circle] = Option::none()
+val other: Shape = found.getOrElse(new Square(2))
+```
+
+- `orElse`, `orElseGet`, `recover` and `recoverWith` do the same, on an `Option`, a `Result`, an
+  `Outcome` or a `Future`.
+- Two types that share only `Object` are an error: E0001 for `?:`, E0005 for a method.
+
 ### Elvis with a Control Expression on the Right
 
 The right-hand side of `?:` can be any expression, including control-flow
@@ -579,6 +599,27 @@ if n != null { f(n) }
 - A check settles a local. Read a field or a top-level `var` into a `val` first.
 - `xs.add(null)` on a `List[Int]` does not compile. Java code that is handed the
   list can still put a null in it, and a read from `xs` does not warn about that.
+
+### Library calls that can return null
+
+A standard library call that answers null for "nothing here" has a nullable type.
+Using its result unchecked is E0070:
+
+```onion
+def agent(req: Server.Request): String = req.header("User-Agent") ?: "unknown"
+
+def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
+```
+
+| Null when | Calls |
+|---|---|
+| the header, option or path is absent | `header(name)` of a server request or a response, `Args`' `option(name)`, `Config::get` |
+| the key is absent or holds another type | `Json::get`, `getString`, `getInt` and the other getters, `asObject`, `asArray` |
+| the text cannot be parsed | `Json::parseOrNull`, `Yaml::parseOrNull` |
+| there is nothing more to read | `Net`'s `readLine()`, a channel's `receive()` and `receiveTimeout(n)` |
+| there is no value | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` and `raw()` of a `Json::value` |
+
+`Json::parse` has the plain type `Object`, though the document `null` parses to null.
 
 ## Next Steps
 

@@ -158,7 +158,7 @@ final class OnionUnqualifiedCalls {
     var foundMethod: TypedAST.Method? = null
     var count = 0
     val definition = host.definition()
-    foreach other: TypedAST.ClassType in host.otherTopLevelClasses() {
+    foreach other: TypedAST.ClassType in host.topLevelClassesFor(node.name()) {
       val methods = staticMethodsOf(other, node.name(), params)
       val reachable = new java.util.ArrayList[TypedAST.Method]()
       foreach m: TypedAST.Method in methods {
@@ -367,6 +367,8 @@ final class OnionUnqualifiedCalls {
       if callable != null { return lookupResult(callable as Object[]) }
       val topLevel: Object[]? = resolveTopLevelStaticCall(node, params, context, expected)
       if topLevel != null { return lookupResult(topLevel as Object[]) }
+      val value: Object[]? = host.resolveForeignValue(node, params, context, expected)
+      if value != null { return lookupResult(value as Object[]) }
       return notFound(node, params, context)
     }
     if methods.length > 1 {
@@ -413,7 +415,7 @@ final class OnionUnqualifiedCalls {
     }
     val local: Object[]? = localCallableWithClosures(node, context, expected, indices)
     if local != null { return lookupResult(local as Object[]) }
-    val sole: Object[]? = host.soleImportedTypeFor(node, context, expected, indices)
+    val sole: Object[]? = host.soleFunctionOwnerFor(node, context, expected, indices)
     if sole != null {
       val found = sole as Object[]
       if found.length == 1 { return Absent::noTerm() }
@@ -478,6 +480,8 @@ final class OnionUnqualifiedCalls {
     }
     val allCandidates = host.methodsNamed(target, name)
     if allCandidates.isEmpty() {
+      val function: Object[]? = host.resolveNamedFunction(node, expected, context)
+      if function != null { return lookupResult(function as Object[]) }
       host.reportNoMethod(node, target, name)
       return Absent::noTerm()
     }

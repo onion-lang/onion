@@ -12,7 +12,7 @@ import {
  * nonzero number returned by `main` is the exit code 1. Which class to start is in
  * `META-INF/onion/package.properties`.
  *
- * It ships in every such jar without the compiler, so it uses only the JDK and `ConsoleEncoding`.
+ * It ships in every such jar without the compiler, so it uses only the JDK, `ConsoleEncoding` and `onion.Cli`.
  */
 final class PackagedProgram {
 public:
@@ -34,7 +34,7 @@ public:
     var result: Object? = null
     try {
       val nothing: Object? = null
-      result = entry.invoke(nothing, args as Object)
+      result = onion.Cli::mainResult(entry.invoke(nothing, args as Object))
     } catch error: InvocationTargetException {
       throw error.getCause()
     }

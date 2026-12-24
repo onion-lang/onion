@@ -53,6 +53,8 @@ Run these from the root of the checkout. On Windows, write
 
 - Run a script: `onion path/to/script.on [args]`
 - Start the REPL: `onion repl`
+- See the variables when a program fails or its result is wrong: `onion debug [--at 12] [--trace total] script.on`
+  (also `onion debug run`, `onion debug test <name>`; `docs/guide/debugging.md`)
 - Compile to class files: `onionc -d out path/to/file.on`
 
 **The seed is stage 0.** It compiles `src/main/onion` before Java.

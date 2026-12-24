@@ -20,6 +20,7 @@ def main(port: Int = 8080, metricsPort: Int = 9100): void {
 
   val server = Server::start(port)
   server.accessLog()
+  server.onStop { db.close() }
   server.get("/health") { req -> Server::text("ok") }
   server.get("/ready") { req ->
     db.queryValue("select 1")
@@ -55,20 +56,28 @@ jar には、自分のクラス、ライブラリ、Onion のランタイムが�
 | 秘密の値 | 使える既定値を持たない環境変数。ソース、jar、フラグには書きません |
 | まとまった多くの設定 | ファイル。レコードに読み込みます。[Shape](shapes.md)を参照 |
 
-すべて `main` の最初に読みます。設定が足りなければ、それを使う最初のリクエストではなく、起動したときに
+すべて `main` の最初に、レコードへ読み込みます。設定が足りなければ、それを使う最初のリクエストではなく、起動したときに
 止まります。
 
 <!-- onion-example: run -->
 ```onion
-def required(name: String): String =
-  System::getenv(name) ?: throw new IllegalStateException("set the environment variable " + name)
+record Settings(svcDbUrl: String, svcApiKey: String, svcWorkers: Int = 4) { shape doc = json }
 
-try { required("SVC_API_KEY") } catch e: IllegalStateException { println(e.getMessage()) }
+try {
+  val settings = Config::env(Settings::doc())     // SVC_DB_URL, SVC_API_KEY, SVC_WORKERS
+  println(settings.svcWorkers())
+} catch e: IllegalStateException { println(e.getMessage()) }
 ```
 <!-- onion-output: stdout -->
 ```text
-set the environment variable SVC_API_KEY
+the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
 ```
+
+- `svcDbUrl` は `SVC_DB_URL` を読みます。既定値のある項目と `T?` の項目は省略できます。
+- 空の環境変数は、設定されていないものとして扱います。
+- テストでは、`Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])` のようにマップを渡します。
 
 ## Docker
 
@@ -182,7 +191,34 @@ SIGTERM か Ctrl-C を受けると、`await()` 中のサーバーは新しい接
 
 - 待つのは 5 秒までです。`server.graceSeconds(20)` で延ばせます。システムの上限より短くしてください。
   Docker は 10 秒、Kubernetes は 30 秒です。
+- `server.onStop { db.close() }` は、最後のリクエストが終わった後に実行されます。自前のシャットダウンフックは
+  使わないでください。リクエストの処理中に動いてしまいます。
 - 終了コード 143 は、SIGTERM による正常な終了です。
+
+## 裏で動く処理
+
+`Concurrent::every` は、サービスの中で処理を繰り返します。古くなったデータの削除などに使います。
+
+<!-- onion-example: run -->
+```onion
+val runs = Concurrent::counter()
+val cleanup = Concurrent::every(20L) { runs.increment() }
+
+Timing::sleep(500L)     // サービスが動いている間
+cleanup.close()
+println(runs.get() > 1L)
+```
+<!-- onion-output: stdout -->
+```text
+true
+```
+
+- すぐに1回実行します。その後は、前の回が終わってから指定の時間がたつたびに実行します。同時に2回は動きません。
+- 例外が出た回はエラーとしてログに残り、処理は続きます。
+- `close()` は、実行中の回が終わるのを待ちます。サーバーでは、データベースより先に止めます。
+  `server.onStop { cleanup.close() }`、`server.onStop { db.close() }` の順に書いてください。
+- サービスを複数動かすと、それぞれが実行します。どれが担当するかは、トランザクションの中の
+  `select ... for update` でデータベースに決めさせてください。
 
 ## コンテナを使わないとき
 

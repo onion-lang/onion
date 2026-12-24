@@ -40,6 +40,16 @@ return "" + m.get("a").length()"""))
 return "" + [3, 7, 5].maxOrNull() + [3, 7, 5].minOrNull() + (e.maxOrNull() ?: -1) + (e.minOrNull() ?: -2)"""))
     }
 
+    test("mapNotNull maps and drops the nulls, and its elements are not nullable") {
+      assertSuccess("11", eval("val g = [1, 2, 3].mapNotNull { x -> if x > 1 { x * 2 } else { null } }\nreturn \"\" + (g[0] + g[1] + 1)"))
+      assertSuccess("A1", eval("val g = [\"a\", null].mapNotNull { s -> s?.toUpperCase() }\nreturn g[0] + g[0].length()"))
+      assertSuccess("[]", eval("return \"\" + [1, 2].mapNotNull { x -> null as String? }"))
+    }
+
+    test("mapNotNull takes a map lookup, whose type does not say that it may be null") {
+      assertSuccess("2", eval("val m = [\"a\": 1]\nval g = [\"a\", \"b\"].mapNotNull { k -> m[k] }\nreturn \"\" + (g[0] + g.size)"))
+    }
+
     // names hinting at first/last
     test("firstOrNull hints at first") {
       assert(messagesOf("""val xs: List[Int] = [1]

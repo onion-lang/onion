@@ -1,0 +1,102 @@
+module onion.tools.debug
+
+import {
+  java.util.ArrayList
+}
+
+/** A place to look at: a line (`file` is null for the script itself) or a function, and when. */
+record DebugPlace(written: String, file: String?, line: Int, function: String?, condition: String?, isTrace: Boolean) {
+public:
+  /** `[file:]line` or `[Class.]function`, then maybe ` if <condition>`; null for anything else. */
+  static def read(written: String, isTrace: Boolean): DebugPlace? {
+    val at = written.indexOf(" if ")
+    val where = (if at < 0 { written } else { written.substring(0, at) }).strip()
+    val condition: String? = if at < 0 { null } else { written.substring(at + 4).strip() }
+    if condition != null && condition!!.isEmpty() { return null }
+    val line = re"(?:(.+):)?(\d{1,7})".matcher(where)
+    if line.matches() {
+      if isTrace || Integer::parseInt(line.group(2)) == 0 { return null }
+      return new DebugPlace(written, line.group(1), Integer::parseInt(line.group(2)), null, condition, false)
+    }
+    if !re"[\p{L}_][\p{L}\p{N}_]*(\.[\p{L}_][\p{L}\p{N}_]*)*".matcher(where).matches() { return null }
+    return new DebugPlace(written, null, 0, where, condition, isTrace)
+  }
+}
+
+/** The arguments of `onion debug`. `program` is what follows its options. */
+final class DebugOptions {
+  internal val places: ArrayList[DebugPlace] = new ArrayList[DebugPlace]()
+  internal val shown: ArrayList[String] = new ArrayList[String]()
+  internal val program: ArrayList[String] = new ArrayList[String]()
+  internal var classpath: String? = null
+  internal var caught: Boolean = false
+  internal var hits: Int = 5
+  internal var timeout: Int = 60
+
+  static def number(written: String, name: String, most: Int): Int {
+    if !re"[1-9]\d{0,8}".matcher(written).matches() || Integer::parseInt(written) > most {
+      throw new IllegalArgumentException(name + " expects a number from 1 to " + most)
+    }
+    return Integer::parseInt(written)
+  }
+
+public:
+  static val USAGE: String =
+    "Usage:\n" +
+    "  onion debug [options] <script.on> [arguments...]\n" +
+    "  onion debug [options] run [-- arguments...]\n" +
+    "  onion debug [options] test [<name>...]\n" +
+    "\n" +
+    "Runs the program and reports the variables at each exception that its code does not catch,\n" +
+    "and what it was doing when it did not end in time. It never waits for input of yours.\n" +
+    "\n" +
+    "  --at <place>       also report at a line or a function: 12, cart.on:12, total, Cart.total\n" +
+    "                     with a condition: --at \"12 if sum > 100\"\n" +
+    "  --trace <function> also report each line the function runs, and the variables it changes\n" +
+    "  --show <expr>      at the places of --at, report this expression instead of all variables\n" +
+    "  --caught           also report the exceptions that the program catches\n" +
+    "  --hits <n>         reports for each place (default: 5)\n" +
+    "  --timeout <s>      seconds the program may take (default: 60)\n" +
+    "  -classpath <path>  classpath of a script\n"
+
+  /** Throws IllegalArgumentException for arguments that are not accepted. */
+  static def read(args: String[]): DebugOptions {
+    val out = new DebugOptions()
+    var i = 0
+    while i < args.length && args[i].startsWith("-") {
+      val name = args[i]
+      if name == "--caught" {
+        out.caught = true
+        i += 1
+        continue
+      }
+      if !["--at", "--trace", "--show", "--hits", "--timeout", "-classpath"].contains(name) { throw new IllegalArgumentException("debug has no option " + name) }
+      if i + 1 == args.length { throw new IllegalArgumentException(name + " expects a value") }
+      val value = args[i + 1]
+      if name == "--at" || name == "--trace" {
+        val place = DebugPlace::read(value, name == "--trace")
+        if place == null {
+          throw new IllegalArgumentException(name + (if name == "--at" { " expects a line or a function, such as 12, cart.on:12 or Cart.total, not " }
+            else { " expects a function, such as total or Cart.total, not " }) + value)
+        }
+        out.places.add(place!!)
+      } else if name == "--show" { out.shown.add(value) }
+      else if name == "--hits" { out.hits = number(value, name, 1000) }
+      else if name == "--timeout" { out.timeout = number(value, name, 86400) }
+      else { out.classpath = value }
+      i += 2
+    }
+    while i < args.length {
+      out.program.add(args[i])
+      i += 1
+    }
+    if out.program.isEmpty() { throw new IllegalArgumentException("debug expects a script, run or test") }
+    if out.program[0] == "run" && out.program.size() > 1 {
+      if out.program[1] != "--" { throw new IllegalArgumentException("the program's arguments must follow --") }
+      out.program.remove(1)
+    }
+    return out
+  }
+
+  def isProject(): Boolean = program[0] == "run" || program[0] == "test"
+}

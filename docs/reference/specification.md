@@ -365,7 +365,8 @@ path discards. An unrecognised format name is **E0076**.
 
 A `json` shape's components may go beyond the scalars: `List[S]` of a scalar, a record
 or `case` enum that declares a json shape of its own (read through its first json shape),
-`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. A defect
+`List[R]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
+key takes the component's default if it has one, also in `yaml` and `config`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
 documents such a shape reads as a JSON Schema. Other formats and regex shapes keep to the
 scalars (**E0061**, naming the clause).
@@ -594,6 +595,20 @@ extension[T extends Comparable[T]] List[T] {
 }
 ```
 
+The files compiled together see each other's extensions. Those of a compiled library reach a file
+that imports its module with a wildcard, or that belongs to the same module:
+
+```onion
+import { geo.text.* }        // every extension of module geo.text
+println("a".shout())
+```
+
+- `import { geo.text.Point }` brings in the class only.
+- Files without a module see the extensions of class files without one. So a project's tests see
+  those of its `src/`.
+- Your own extension replaces a library's with the same receiver and parameters.
+- Two libraries with the same extension make the call ambiguous (E0006).
+
 ### Syntax Definitions
 
 `syntax(name)` at the top level of a file defines a macro. Its pattern gives each part a syntactic
@@ -616,7 +631,17 @@ syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = { ... }
 
 ```onion
 type Names = List[String]
+type Table[K, V] = Map[K, List[V]]
 ```
+
+Aliases still work after compiling. `import { geo.* }` brings in those of module `geo`,
+and `import { geo.Names }` or `import { geo.Names as N }` brings in one.
+
+### Top-Level Functions and Values of a Library
+
+`import { geo.* }` also brings in the top-level functions and values of module `geo`. A file of the
+same module needs no import. This file's names, static imports and the files compiled with it come
+before a library's. An `internal def` is visible in its module only.
 
 ### Delegation
 
@@ -832,8 +857,18 @@ import {
 ```
 
 `onion.*`, `java.lang.*`, `java.io.*`, `java.util.*` are imported by
-default (with `onion.*` taking priority). Single-class imports of unknown
-classes are compile errors.
+default. Single-class imports of unknown classes are compile errors.
+
+When several imports offer one simple name, the first of these is meant:
+
+1. a class of a single-class import (`import { geo.Server }`)
+2. an Onion class of the file's own module, or of a module imported with a wildcard (`import { geo.* }`)
+3. a default import, `onion.*` first
+4. any other wildcard import
+
+So `Server` is `geo.Server` after `import { geo.* }`. A Java package does not hide a default import:
+after `import { java.nio.file.* }`, `Files` is still `onion.Files`. Import `java.nio.file.Files as JFiles`
+to use the other one.
 
 ## Entry Points
 
@@ -845,8 +880,9 @@ first top-level statement. Top-level statements, `def` functions and `val`/
 ### Auto-CLI
 
 A top-level `main` whose parameters are CLI-convertible types (`String`,
-`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`) is invoked
-automatically with arguments parsed from the command line:
+`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, or an enum of the
+same module, read by constant name) is invoked automatically with arguments
+parsed from the command line:
 
 ```onion
 def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
@@ -861,6 +897,8 @@ spelling; two parameters whose flags would coincide (`parseURL` and
 `parseUrl`, both `--parse-url`) are a compile error (`E0093`). Values are converted
 to the declared types, default expressions are evaluated when the flag is
 absent, and a usage line is derived from the signature on error.
+When `main` returns an `Int`, that is the program's exit code; `onion run` and a
+packaged jar exit with `1` for any nonzero value.
 Everything after the script file on the `onion` command line is passed to
 the script verbatim.
 
@@ -887,6 +925,25 @@ arguments as a list. Like `String[]`, it may be the only parameter
 have no default. A misplaced or defaulted one is E0095.
 
 ## Class Files
+
+### Parameter Names and Defaults
+
+A compiled class keeps the names of its parameters and their defaults. A call to it may name
+its arguments and leave out the ones with a default:
+
+```onion
+// geo.on, compiled first
+record Endpoint(host: String, port: Int = 8080)
+```
+
+```onion
+// use.on, run with the class files of geo.on
+println(new Endpoint("a"))                  // Endpoint(host=a, port=8080)
+println(new Endpoint("a").copy(port = 9))   // Endpoint(host=a, port=9)
+```
+
+The library computes the default. A changed default takes effect without recompiling the
+program that uses it.
 
 ### The OnionSignature Attribute
 

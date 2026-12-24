@@ -187,7 +187,7 @@ public:
     def id(): String = exchange.id
 
     /** One header, case-insensitively, or null when absent. */
-    def header(name: String): String = exchange.getRequestHeaders().getFirst(name)
+    def header(name: String): String? = exchange.getRequestHeaders().getFirst(name)
 
     /** Every header, as a name-to-value Map — not an array, per the stdlib's habit. */
     def headers(): Map[String, String] {
@@ -1096,6 +1096,7 @@ public:
     val certificate: Certificate?
     volatile var strict: Long = -1L
     val helpers: List[Instance] = new CopyOnWriteArrayList[Instance]()
+    val farewells: List[() -> void] = new CopyOnWriteArrayList[() -> void]()
     val counted: HttpMetrics = new HttpMetrics()
     val gzip: HttpGzip = new HttpGzip()
     volatile var compresses: Boolean = true
@@ -1162,7 +1163,7 @@ public:
       if refusal != null { return refusal }
       val socket = new WebSocket(request, bodyLimit)
       wired(socket)
-      val key = request.header("Sec-WebSocket-Key").trim()
+      val key = request.header("Sec-WebSocket-Key")!!.trim()   // `refusal` has checked it
       return Response::streaming(101, (exchange: HttpWire.Exchange) -> {
         sockets.add(socket)
         try { socket.run() } finally { sockets.remove(socket) }
@@ -1469,8 +1470,27 @@ public:
     }
 
     /**
+     * Runs the action when the server has stopped, by `stop()` or by a signal during `await()`:
+     *
+     *   server.onStop { db.close() }
+     *
+     * By then the requests in flight are answered, or cut off after `graceSeconds`. Several
+     * actions run one after the other, in the order they were added. One that throws is
+     * logged as an error, and the others still run.
+     *
+     * Throws IllegalStateException if the server has stopped already.
+     */
+    synchronized def onStop(action: () -> void): Instance {
+      if action == null { throw new IllegalArgumentException("Server.onStop: action must not be null") }
+      if ended { throw new IllegalStateException("Server.onStop: the server has stopped already") }
+      farewells.add(action)
+      return this
+    }
+
+    /**
      * Stops accepting, and waits for the requests in flight as long as `graceSeconds` allows.
-     * Feeds and WebSockets are closed. A second call waits for the first.
+     * Feeds and WebSockets are closed, and then the actions of `onStop` run. A second call
+     * waits for the first.
      */
     synchronized def stop(): void {
       if ended { return }
@@ -1487,6 +1507,13 @@ public:
       val soon = System::nanoTime() + 1000000000L
       foreach socket: WebSocket in sockets { socket.awaitEnd(soon) }
       wire.end()
+      foreach action: () -> void in farewells {
+        try {
+          action.call()
+        } catch e: Throwable {
+          Log::error("an action of onStop failed", e)
+        }
+      }
     }
 
     /** Same as `stop`, so a server works in try-with-resources. */
@@ -1777,6 +1804,8 @@ public:
         }
         body.clear()
       }
+      // A client that waits for "100 Continue" sends nothing until it gets one: answer now.
+      if exchange.waits() { return null }
       // A client that is still sending reads the answer only afterwards, and closing on it
       // would lose the answer. Throw away a reasonable amount first.
       val scratch = new Byte[8192]

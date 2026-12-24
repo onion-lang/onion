@@ -14,6 +14,7 @@ import {
  *
  *   left        a reference: a nullable primitive is its box
  *   fallback    takes the left's slot, so `Long? ?: 5` boxes a Long (#2727)
+ *               or shares a type with it: `circle ?: new Square(2)` is a `Shape`
  *   result      non-null when the fallback cannot be null: `T? ?: T` is `T`
  */
 final class OnionElvis {
@@ -65,6 +66,8 @@ public:
     // `o ?: 5` with `o: Comparable[String]?`: the erasure fits, the arguments do not (#2649).
     if leftT.isBasicType() || (!leftNonNull.isBottomType() && (!TypedAST.TypeRules::isAssignable(leftNonNull, rightNonNull) ||
         host.ownViewRejects(leftNonNull, rightNonNull))) {
+      val shared = if leftT.isBasicType() || right0.isBasicType() { null } else { host.widerOf(leftNonNull, right.`type`()) }
+      if shared != null { return host.elvisTerm(shared as TypedAST.Type, left, right) }
       val types = new TypedAST.Type[2]
       types[0] = leftT
       types[1] = right0.`type`()

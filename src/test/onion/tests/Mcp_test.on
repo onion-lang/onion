@@ -21,7 +21,7 @@ class McpSpec extends ProjectSuite {
     val replies: Map[String, Object] = [:]
     foreach line in bytes.toString(StandardCharsets::UTF_8).lines().toList() {
       val reply = Json::parse(line)
-      replies.put("" + Json::asObject(reply)["id"], reply)
+      replies.put("" + Json::asObject(reply)!!["id"], reply)
     }
     return replies
   }
@@ -37,18 +37,18 @@ class McpSpec extends ProjectSuite {
 
   def field(value: Object?, path: String): Object? {
     var at: Object? = value
-    foreach name in path.split("/") { at = Json::asObject(at)[name] }
+    foreach name in path.split("/") { at = Json::asObject(at)!![name] }
     return at
   }
 
   /** A tool's text and whether it is an error. */
   def tool(name: String, arguments: Map[String, Object?]): String {
     val reply = talk([request(1, "tools/call", ["name": name, "arguments": arguments])])["1"]
-    val content = Json::asArray(field(reply, "result/content"))
+    val content = Json::asArray(field(reply, "result/content"))!!
     return (if field(reply, "result/isError") == true { "ERROR " } else { "" }) + Json::getString(content[0], "text")
   }
 
-  def names(reply: Object?): List[String] = Json::asArray(field(reply, "result/tools")).map { t -> Json::getString(t, "name") }
+  def names(reply: Object?): List[String] = Json::asArray(field(reply, "result/tools"))!!.map { t -> Json::getString(t, "name")!! }
 
 public:
   def this {
@@ -58,7 +58,7 @@ public:
         request(4, "initialize", ["protocolVersion": "1999-01-01"])])
       assertEquals(field(replies["1"], "result/protocolVersion"), "2025-06-18")
       assertEquals(field(replies["1"], "result/serverInfo/name"), "onion")
-      assertEquals(names(replies["3"]), ["check", "run", "test", "members", "docs", "explain"])
+      assertEquals(names(replies["3"]), ["check", "run", "test", "debug", "members", "docs", "explain"])
       assertEquals(field(replies["4"], "result/protocolVersion"), "2025-11-25")
       assertEquals(replies.size, 4)
     }
@@ -119,6 +119,15 @@ public:
       assert(tool("test", ["names": ["good"]]).contains("1 tests, 1 passed"))
       assert(tool("test", [:]).startsWith("ERROR exit code: 1"))
       assert(tool("test", ["names": ["--verbose"]]).startsWith("ERROR Not a test name"))
+    }
+    test("debug reports the variables where a program fails, and is no error") {
+      val text = tool("debug", ["code": "def half(n: Int): Int {\n  return 10 / n\n}\nprintln(half(0) + args[0])\n", "args": ["x"], "at": ["half"], "show": ["n + 1"]])
+      assert(text.startsWith("[1] code.on:2 in codeMain.half"), text)
+      assert(text.contains("n + 1: Int = 1"), text)
+      assert(text.contains("ArithmeticException: / by zero  (not caught)"), text)
+      assert(text.endsWith("exit code: 1"), text)
+      assert(tool("debug", ["code": "1", "path": "a.on"]).startsWith("ERROR Give one of"))
+      assert(tool("debug", ["code": "1", "at": ["-"]]).startsWith("ERROR exit code: 2"))
     }
     test("members lists instance, extension and static members") {
       assert(tool("members", ["type": "List[Int]"]).contains("map((Int) -> U): List[U]"))

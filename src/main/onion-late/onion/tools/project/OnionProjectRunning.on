@@ -96,7 +96,7 @@ private:
       }
       val invokeArgs = new Object[1]
       invokeArgs[0] = args
-      return new ProgramResult.Success(method.invoke(null, invokeArgs))
+      return new ProgramResult.Success(onion.Cli::mainResult(method.invoke(null, invokeArgs)))
     } catch error: ClassNotFoundException {
       return new ProgramResult.Failure("Entrypoint class " + className + " was not found", error)
     } catch error: InvocationTargetException {

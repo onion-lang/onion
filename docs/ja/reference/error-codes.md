@@ -833,6 +833,9 @@ tool sneaky(src: String, dst: String): void
 }
 ```
 
+プログラム内の関数がさらに先で効果を実行しているときは、そこまでの呼び出しも示します。
+例: `calling app.Report.save -> onion.Files::writeText`。
+
 修正方法: 不足している capability を追加する — `requires { read(src), write(dst) }`。
 
 ### `E0078` — 本体が実行できない capability が宣言されている
@@ -946,7 +949,8 @@ record P(x: Int)
 
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: パラメータ `p` の型 P は引数から読み取れません。
-//        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte。
+//        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte、
+//        または同じモジュールの enum。
 ```
 
 以前はこれが無言でした。CLI 合成がそのスクリプトを黙って飛ばし、`main` のない何も実行
@@ -995,7 +999,7 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 ### `E0094` — `main` のパラメータの型をコマンドラインから読み取れない
 
 トップレベルの自動 CLI `main` のパラメータの型が、対応するスカラー型（`String`、`Int`、
-`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、最後のパラメータとしての
+`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、同じモジュールの enum でも、最後のパラメータとしての
 `String[]` か `List[String]` の rest collector でもありません。
 
 ```onion
@@ -1761,6 +1765,17 @@ protected:
 対処: メソッドを `public:` セクションに移すか、`internal` を外してください。
 抽象クラスでは、すべての具象サブクラスが public なメソッドでオーバーライドするなら、そのままで構いません。
 
+### `E0129` — 値として使う `match` に既定の case がない
+
+結果を使う `match`（代入、`return`、引数）に `case _ =>` がありません。
+どの case にも一致しないと、値がありません。
+
+```onion
+val r: String = v match { case 1 => "a" }   // E0129
+```
+
+対処: `case _ => ...` を加えます。sealed 型の全 case を並べた `match` には不要です（足りなければ E0042）。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2210,7 +2225,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0028` | メソッドが `ensures` を破りうる。本体が節を偽にして終わる値をソルバーが見つけた |
 | `W0030` | `override` のないメソッドが、継承した具象メソッドと `?` かボックス化だけ違う（`Base.dec(k: Int)` に対する `dec(k: Int?)`、またはその逆）。これは別のオーバーロードで、基底型を通した呼び出しは基底のメソッドを実行する。オーバーライドは基底のパラメータ型をそのまま使うので、その型で `override` を付ける（`override def dec(k: Int)`）か、別のメソッドとして残すなら名前を変える |
 | `W0031` | ワイルドカード import（`import { totally.nonexistent.pkg.* }`）の package に、JDK・クラスパス・ソースのどこにもクラスがありません。綴りを確認するか、jar をクラスパスに追加してください。 |
-| `W0032` | リテラルでない初期化式を持つトップレベル `val` をクラスが読み、ビルドに複数ファイルがあります。値は自分のファイルのスクリプトが走るときだけ設定されるため、別ファイルから入ると `0`/`null` を読みます。クラスの `static val` に移してください。 |
+| `W0032` | 現在は報告されません。トップレベルの `val` を読むクラスは、どのファイルから始まっても、設定済みの値を読みます。 |
 | `W0033` | 関数型を型の位置で `Function1[A, B]`（`Function0[R]`、`Function2[A, B, R]` なども）と書いています。`A -> B`、`() -> R`、`(A, B) -> R` と同じ型です。矢印の形で書いてください。`onion migrate` がすべての箇所を書き換えます。`onion.Function1[...]` のような修飾名や `import` では報告しません。 |
 
 ## 診断コード一覧
@@ -2343,6 +2358,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
+| `E0129` | この `match` は値として使われています。`case _ =>` が必要です |
 
 ## 関連項目
 

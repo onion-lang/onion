@@ -1,6 +1,8 @@
 module onion.tools.project
 
 import {
+  onion.compiler.AST
+  onion.compiler.CompiledClass
   onion.test.TestSession
   java.io.ByteArrayOutputStream
   java.io.IOException
@@ -53,8 +55,7 @@ public:
     }
   }
 
-  // 1 for a nonzero number, else 0. A compiler-generated auto-CLI wrapper returns void; a
-  // number only comes from a directly invokable raw-argv main.
+  // 1 for a nonzero number, else 0. The number is what `main` returned.
   def exitCode(value: Object?): Int {
     if value == null || !(value is Number) { return 0 }
     return if numericZero(value as Number) { 0 } else { 1 }
@@ -475,6 +476,9 @@ public:
     if result.classes().isEmpty() {
       return testFailure("Internal project error: successful test compilation returned no classes", diagnostics)
     }
+    if !hasClass(result.classes(), entry!!.className()) {
+      return testFailure("nothing runs here. " + startHint(units!![0]), diagnostics)
+    }
     try {
       ProjectGlue::writeClasses(result.classes())
     } catch failure: ProjectFailure {
@@ -498,6 +502,25 @@ public:
   }
 
 private:
+  static def hasClass(classes: java.util.List[CompiledClass], name: String): Boolean {
+    foreach c in classes { if c.className() == name { return true } }
+    return false
+  }
+
+  /** What to add to a file that has only declarations: its suite started, or any statement. */
+  static def startHint(unit: AST.CompilationUnit): String {
+    foreach top in unit.toplevelsList() {
+      if top is AST.ClassDeclaration {
+        val declared = top as AST.ClassDeclaration
+        val parent: AST.TypeNode? = declared.superClass()
+        if parent != null && declared.typeParametersList().isEmpty() {
+          return "End the file with `new " + declared.name() + "().run()`."
+        }
+      }
+    }
+    return "Add statements that check something, or a suite and `new MySuite().run()`."
+  }
+
   def validateOutputTopology(paths: ProjectPaths): void {
     val root = paths.root().toAbsolutePath().normalize()
     if root.toRealPath() != root { throw new IOException("Project root is not canonical: " + root) }

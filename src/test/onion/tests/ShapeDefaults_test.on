@@ -1,0 +1,109 @@
+import { regression.ShellSuite }
+
+/** A document shape uses a component's default when the key is absent. */
+class ShapeDefaultsSpec extends ShellSuite {
+  val service: String = """
+record Service(host: String, port: Int = 8080, note: String? = "none") {
+  shape doc = json
+  shape yml = yaml
+  shape cfg = config
+}
+"""
+
+public:
+  def this {
+    test("an absent key takes the default in json, yaml and config") {
+      val result = runScript(service + """
+class Test {
+public:
+  static def main(args: String[]): String =
+    Service::doc().parse("{\"host\": \"a\"}").get() + "|" + Service::yml().parse("host: a").get() + "|" + Service::cfg().parse("host = a").get()
+}
+""", "ShapeDefaultsFormats.on")
+      val one = "Service(host=a, port=8080, note=none)"
+      assertSuccess(one + "|" + one + "|" + one, result)
+    }
+
+    test("a key that is there is read, null included, and a wrong value is a defect") {
+      val result = runScript(service + """
+class Test {
+public:
+  static def main(args: String[]): String {
+    val given = Service::doc().parse("{\"host\": \"a\", \"port\": 1, \"note\": null}").get()
+    val wrong = Service::doc().parse("{\"port\": \"x\"}").defects().map { d -> d.path() }
+    val none = Service::doc().parse("{\"host\": \"a\", \"port\": null}").defects().map { d -> d.path() }
+    return given + "|" + wrong + "|" + none
+  }
+}
+""", "ShapeDefaultsGiven.on")
+      assertSuccess("Service(host=a, port=1, note=null)|[host, port]|[port]", result)
+    }
+
+    test("defaults of lists and nested records, one that reads an earlier component, one with do") {
+      val result = runScript("""
+type Port = Int
+record Inner(a: Int = 1) { shape doc = json }
+record Outer(host: String = "ab", port: Port = host.length() * 10, inner: Inner = new Inner(5), all: List[Inner] = [],
+             tags: List[String] = do[List] { x <- ["t"]; yield x + "u" }, rate: Double = 1.5) {
+  shape doc = json
+public:
+  def this { if port < 0 { throw new IllegalArgumentException("port") } }
+}
+class Test {
+public:
+  static def main(args: String[]): String =
+    Outer::doc().parse("{}").get() + "|" + Outer::doc().parse("{\"host\": \"abc\", \"inner\": {}, \"all\": [{}], \"tags\": []}").get()
+}
+""", "ShapeDefaultsNested.on")
+      assertSuccess("Outer(host=ab, port=20, inner=Inner(a=5), all=[], tags=[tu], rate=1.5)|" +
+        "Outer(host=abc, port=30, inner=Inner(a=1), all=[Inner(a=1)], tags=[], rate=1.5)", result)
+    }
+
+    test("the JSON Schema does not require a component with a default") {
+      val result = runScript(service + """
+class Test {
+public:
+  static def main(args: String[]): String = "" + Json::get(Json::parse(Service::doc().jsonSchema()), "required")
+}
+""", "ShapeDefaultsSchema.on")
+      assertSuccess("[host]", result)
+    }
+
+    test("a lossless config document stays as it was, gets a line for an edit, and refuses a null") {
+      val result = runScript(service + """
+class Test {
+public:
+  static def main(args: String[]): String {
+    val read = Service::cfg().parseLossless("# c\nhost = a\n").get()
+    val same = Service::cfg().printLossless(read.value(), read.residue())
+    val edited = Service::cfg().printLossless(read.value().copy(port = 9), read.residue())
+    var refused = ""
+    try { Service::cfg().print(new Service("a", 1, null)) } catch e: IllegalArgumentException { refused = "refused" }
+    try { Service::cfg().printLossless(read.value().copy(note = null), read.residue()) } catch e: IllegalArgumentException { refused = refused + " twice" }
+    return same + edited + refused
+  }
+}
+""", "ShapeDefaultsLossless.on")
+      assertSuccess("# c\nhost = a\n# c\nhost = a\nport = 9\nrefused twice", result)
+    }
+
+    test("Config::env, and a case of an enum use defaults too") {
+      val result = runScript("""
+record Settings(url: String, workers: Int = 4) { shape doc = json }
+enum Event {
+  shape doc = json
+  case Up(n: Int = 2)
+  case Down
+}
+class Test {
+public:
+  static def main(args: String[]): String =
+    Config::env(Settings::doc(), ["URL": "u"]) + "|" + Event::doc().parse("{\"type\": \"Up\"}").get()
+}
+""", "ShapeDefaultsElsewhere.on")
+      assertSuccess("Settings(url=u, workers=4)|Up(n=2)", result)
+    }
+  }
+}
+
+new ShapeDefaultsSpec().run()

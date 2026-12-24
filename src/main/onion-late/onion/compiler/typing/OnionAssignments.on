@@ -115,7 +115,8 @@ final class OnionAssignments {
     }
     val inherited = definition.findField(name)
     if staticField(inherited) { return pairOf(definition, inherited) }
-    return null
+    if inherited != null { return null }
+    return host.foreignValue(name)
   }
 
   def compoundSimple(node: AST.Expression, lhs: AST.Expression, rhs: AST.Expression, kind: Object, context: LocalContext): TypedAST.Term {
@@ -147,7 +148,9 @@ final class OnionAssignments {
       host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node.lhs(), Items::of(field.affiliation(), field.name(), host.definition()))
       return Absent::noTerm()
     }
-    if AssignmentTyping::isReadOnly(field) {
+    // A class file does not say which of its top-level values are `var`s.
+    val compiled = !(field is TypedAST.FieldDefinition) && TopLevelReadiness::holderOf(field.affiliation()) != null
+    if compiled || AssignmentTyping::isReadOnly(field) {
       host.report(SemanticError::CANNOT_ASSIGN_TO_VAL, node.lhs(), Items::of(field.name()))
       return Absent::noTerm()
     }
@@ -332,7 +335,7 @@ public:
     val method = host.tryFindMethodOn(selection, targetType, setter(name), terms1(value), asType(targetType))
     if method != null {
       if bottom(value) { return value }
-      return new TypedAST.Call(target, method, terms1(value))
+      return new TypedAST.Call(target, method, host.widenedArguments(target, method, terms1(value)))
     }
     // No field and no setter: the target does not exist.
     if bottom(value) { return value }

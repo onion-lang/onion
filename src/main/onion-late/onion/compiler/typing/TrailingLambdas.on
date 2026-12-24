@@ -1,0 +1,80 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * A last lambda goes to the last parameter, over the ones left to their defaults.
+ *
+ *   def retry(times: Int, wait: Int = 100, body: () -> Int): Int
+ *   retry(3) { load() }            retry(3, body = { load() })
+ *   retry(times = 3) { load() }    retry(times = 3, body = { load() })
+ *
+ * The lambda is given that parameter's name, and the call goes on as one with named arguments.
+ * Nothing changes when an overload takes the arguments in their written order, or when the
+ * overloads that need this do not agree on the name.
+ */
+final class TrailingLambdas {
+  static def isFunction(tp: TypedAST.Type?): Boolean {
+    val inner = if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+    return inner is TypedAST.ClassType && (inner as TypedAST.ClassType).isInterface()
+  }
+
+  /** The names written before the lambda. */
+  static def writtenNames(args: JList[AST.Expression]): ArrayList[String] {
+    val names = new ArrayList[String]()
+    foreach arg in args { if arg is AST.NamedArgument { names.add((arg as AST.NamedArgument).name()) } }
+    return names
+  }
+
+  /** The name of the last of `params` when the lambda after `before` arguments skips to it; null otherwise. */
+  static def skipsTo(params: TypedAST.MethodArgument[], before: Int, names: ArrayList[String]): String? {
+    val last = params.length - 1
+    val positional = before - names.size()
+    if last < 0 || positional > last || !isFunction(params[last].argType()) { return null }
+    if names.contains(params[last].name()) { return null }
+    if names.isEmpty() && before == last { return null }
+    for var i: Int = positional; i < last; i++ {
+      if params[i].defaultValue().isEmpty() && !names.contains(params[i].name()) { return null }
+    }
+    return params[last].name()
+  }
+
+public:
+  def this { }
+
+  /** Whether the call ends in a lambda without a name. */
+  static def endsIn(args: JList[AST.Expression]): Boolean =
+    !args.isEmpty() && args.get(args.size() - 1) is AST.ClosureExpression
+
+  /** Names the last lambda of `args` when one parameter list of `overloads` asks for it. */
+  static def bind(args: JList[AST.Expression], overloads: JList[TypedAST.MethodArgument[]]): void {
+    if !endsIn(args) { return }
+    val before = args.size() - 1
+    val names = writtenNames(args)
+    var target: String? = null
+    foreach params: TypedAST.MethodArgument[] in overloads {
+      // In the written order the lambda is this parameter's, or an element of a vararg.
+      if names.isEmpty() && before < params.length && isFunction(params[before].argType()) { return }
+      if names.isEmpty() && params.length > 0 && params[params.length - 1].argType().isArrayType() && before >= params.length - 1 { return }
+      val name = skipsTo(params, before, names)
+      if name == null { continue }
+      if target != null && target != name { return }
+      target = name
+    }
+    if target == null { return }
+    val lambda = args.get(before)
+    args.set(before, new AST.NamedArgument(lambda.location(), target!!, lambda))
+  }
+
+  static def bindMethods(args: JList[AST.Expression], candidates: java.lang.Iterable[TypedAST.Method]): void {
+    if !endsIn(args) { return }
+    val overloads = new ArrayList[TypedAST.MethodArgument[]]()
+    foreach m: TypedAST.Method in candidates { overloads.add(m.argumentsWithDefaults()) }
+    bind(args, overloads)
+  }
+}

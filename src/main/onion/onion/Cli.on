@@ -40,7 +40,23 @@ final class Cli {
    */
   static volatile var currentUsage: String?
 
+  /** What a typed `main` returned, until the launcher takes it: the class's own `main(String[])` returns nothing. */
+  static val returned: ThreadLocal[JInteger] = new ThreadLocal[JInteger]()
+
 public:
+  /** Called with the result of a typed `main`, `def main(name: String): Int`: the program's exit code. */
+  static def exitCode(code: Int): void { returned.set(JInteger::valueOf(code)) }
+
+  /**
+   * For what starts a program: the value of its `main`. `value` is what the call of `main(String[])`
+   * gave; when that is null, the code a typed `main` returned, or null when there is none.
+   */
+  static def mainResult(value: Object?): Object? {
+    val code: Object? = returned.get()
+    returned.remove()
+    return if value == null { code } else { value }
+  }
+
   /**
    * The kebab-case spelling of a parameter name, the form a command line conventionally
    * uses: `makeSample` becomes `make-sample`, `parseURL` becomes `parse-url`, `URLPath`

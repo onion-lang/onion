@@ -84,22 +84,45 @@ public:
     TypeSubstitution::noSubst()
   def isAssignableWithBoxing(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(expected, actual, bodyContext.table(), true)
-  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type =
-    TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
-  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
-    if !(c is TypedAST.ConstructorDefinition) { return false }
-    val ctor = c as TypedAST.ConstructorDefinition
-    val args = ctor.argumentsWithDefaults()
-    return args != null && count < args.length && count >= ctor.minArguments()
+  def leastUpperBound(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type {
+    val settled = OpenTypeVariables::settle(left, right, bodyContext.typeParams())
+    if settled != null { return settled as TypedAST.Type }
+    return TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   }
-  def isConstructorDefinition(c: TypedAST.ConstructorRef): Boolean =
-    (c is TypedAST.ConstructorDefinition)
+  /** `Shape` for `Circle` and `Square`; null when only `Object` or a Java type holds both. */
+  def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::sharedOwnType(bodyContext.table(), left, right, bodyContext.rootClass())
+  /** The type two collections agree on when one of them has elements still to be inferred; null otherwise. */
+  def settledType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    OpenTypeVariables::settle(left, right, bodyContext.typeParams())
+  /** Whether `t` mentions a type variable of a method being called, still to be inferred. */
+  def mentionsOpenVariable(t: TypedAST.Type): Boolean =
+    OpenTypeVariables::mentions(t, bodyContext.typeParams())
+  def fillsDefaults(c: TypedAST.ConstructorRef, count: Int): Boolean {
+    return c.isOnionOrigin() && count < c.getArgs().length && count >= c.minArguments()
+  }
+  /** Written in Onion, in this compilation or in a compiled library. */
+  def isOnionConstructor(c: TypedAST.ConstructorRef): Boolean = c.isOnionOrigin()
   def isConstructorArgAssignable(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypeRelations::isConstructorArgAssignable(target, source, bodyContext.table())
   def typeVariableSlotFits(slot: TypedAST.Type, arg: TypedAST.Term): Boolean =
     AssignabilitySupport::typeVariableSlotFits(slot, arg, bodyContext.table())
   def adaptArgument(term: TypedAST.Term, formal: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::adaptArgument(bodyContext.table(), term, formal)
+  /** The arguments of a call built from an operator, each number a wider box takes widened: `doubles << 1` adds `1.0`. */
+  def widenedArguments(target: TypedAST.Term, method: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term[] {
+    if params.length != method.argumentCount() { return params }
+    val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
+    val slots = AppliedTypeViews::paramArgs(method, subst, TypeSubstitution::noSubst())
+    val out = new TypedAST.Term[params.length]
+    for var i: Int = 0; i < out.length; i++ {
+      out[i] = params[i]
+      if TypeRelations::widensIntoBox(slots[i], params[i].`type`()) {
+        out[i] = OnionBoxingRules::boxForSlot(bodyContext.table(), params[i], slots[i])
+      }
+    }
+    return out
+  }
   def adaptArguments(terms: TypedAST.Term[], formals: TypedAST.Type[]): TypedAST.Term[] =
     OnionBoxingRules::adaptArguments(bodyContext.table(), terms, formals)
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =

@@ -10,7 +10,6 @@ import {
 
 final class ExtensionHost(val typing: Typing, val calls: CallTyping) {
   val resolver: OnionExtensionCandidates = new OnionExtensionCandidates(this)
-  val builtin: HashSet[String] = new HashSet[String]()
   val prelude: HashSet[String] = new HashSet[String]()
 
   def prepend(receiver: TypedAST.Type, args: TypedAST.Type[]): TypedAST.Type[] {
@@ -23,7 +22,7 @@ public:
   def candidates(): OnionExtensionCandidates = resolver
 
   def collect(targetType: TypedAST.ObjectType, name: String, widen: Boolean): TypedAST.ExtensionMethodDefinition[] {
-    val found = typing.table_().extensionCandidatesOf(targetType, name,
+    val found = typing.table_().extensionCandidatesOf(targetType, typing.extensionScope() + name,
       () -> java.util.Arrays::asList(resolver.collectUncached(targetType, name)))
     if found.isEmpty() && widen { return resolver.widened(targetType, name) }
     return found.toArray(new TypedAST.ExtensionMethodDefinition[0])
@@ -32,10 +31,7 @@ public:
   def lookupExtensionMethods(name: String): TypedAST.ExtensionMethodDefinition[] =
     typing.lookupExtensionMethods(name).toArray(new TypedAST.ExtensionMethodDefinition[0])
   def arrayExtensionReceiver(): String = "<array>"
-  def isBuiltinContainer(name: String): Boolean {
-    if builtin.isEmpty() { foreach entry in ExtensionContainers::builtins() { builtin.add(entry) } }
-    return builtin.contains(name)
-  }
+  def isBuiltinContainer(name: String): Boolean = ExtensionContainers::isBuiltin(name)
   def isPreludeContainer(name: String): Boolean {
     if prelude.isEmpty() { foreach entry in ExtensionContainers::prelude() { prelude.add(entry) } }
     return prelude.contains(name)

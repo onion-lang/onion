@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  java.util.IdentityHashMap
   java.util.List
   java.util.ArrayList
   java.util.Set
@@ -52,6 +53,9 @@ final class TypingRun(val typing: Typing) {
     for var i: Int = 0; i < units.length; i++ {
       passes[i] = new TypingBodyPass(typing, session.activate(units[i]))
     }
+    val passOf = new IdentityHashMap[AST.CompilationUnit, TypingBodyPass]()
+    for var i: Int = 0; i < units.length; i++ { passOf.put(units[i], passes[i]) }
+    typing.setForeignValues(new ForeignValues(typing, passOf))
     val syntaxes = new ArrayList[AST.SyntaxDefinition]()
     for var i: Int = 0; i < units.length; i++ {
       foreach top in units[i].toplevelsList() {
@@ -113,6 +117,9 @@ public:
     contracts.checkOverrides(host, units)
     if typing.contractsEnabled() { contracts.verifyEnsures(new ContractPassHost(typing, true), units) }
     contracts.checkFraming(host, classes)
+    // After the checks: they look at what the program says, not at the calls added here.
+    val readiness = new TopLevelReadiness(typing)
+    foreach cls in classes { readiness.prepare(cls) }
     return typing.finish()
   }
 }

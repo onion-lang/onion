@@ -105,7 +105,7 @@ public:
     }
 
     /** The value of --name=v / --name v, or null. */
-    def option(name: String): String {
+    def option(name: String): String? {
       askedOption.add(name)
       return options[name]
     }

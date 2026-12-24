@@ -1285,3 +1285,67 @@ Both already returned null for no row or SQL NULL. Their types now say so.
 - **To update:** use `?.`, `?:` with a default, or `!!` if a row is certain.
 - **No `onion migrate` rule:** the right fix depends on what your program should do when
   there is no row, so a tool cannot choose it.
+
+## A library call that can return null has a nullable type
+
+These calls already returned null for "nothing here". Their types now say so.
+
+| Before | Now |
+|---|---|
+| `req.header("X").trim()` throws when the header is absent | E0070. Write `req.header("X")?.trim()` |
+| `val n: Int = Json::getInt(obj, "n")` is a warning, W0015 | E0070. Write `Json::getInt(obj, "n") ?: 0` or `Json::getIntOr(obj, "n", 0)` |
+| `val s: String = Json::getString(obj, "s")` | E0070. Declare `String?`, or give a default |
+
+- **Applies to** the calls in [the null safety guide](../guide/null-safety.md#library-calls-that-can-return-null).
+- **To update:** use `?.`, `?:` with a default, a null check, or `!!` if the value is certain.
+- **No `onion migrate` rule:** the right fix depends on what your program should do when
+  there is no value, so a tool cannot choose it.
+
+## `internal def` at the top level stays in its module
+
+`internal` before a top-level function had no effect. Now it means what it means on a method.
+
+- **What changed:** another module can no longer call the function.
+- **What you see:** E0005 for `helper()`, E0013 for `geoMain::helper()`.
+- **Fix:** remove `internal` if other modules may call it.
+
+## A class of your own module comes before the standard library's
+
+A library's class that shared a name with a standard one was replaced by it, without a word.
+
+- **What changed:** after `import { geo.* }`, `Server` is `geo.Server` when `geo` is an Onion module. Before,
+  it was `onion.Server`. A project's tests see the classes of `src/` first in the same way.
+- **What you see:** an error such as E0005 where the code meant the standard class.
+- **Fix:** name the standard class: `import { onion.Server }`.
+- **Unchanged:** Java packages. After `import { java.nio.file.* }`, `Files` is still `onion.Files`.
+
+## A shape uses the default values of a record
+
+`record Service(host: String, port: Int = 8080) { shape doc = json }` ignored the default when it read a document.
+
+| A document without the key | Before | Now |
+|---|---|---|
+| `port: Int = 8080` | a defect, "expected Int, found absent" | 8080 |
+| `note: String? = "none"` | `null` | `"none"` |
+
+- **Applies to** `json`, `yaml` and `config` shapes, and so to a typed API's body and query.
+- **JSON Schema:** a component with a default is no longer in `required`.
+- **To keep a key mandatory:** remove the default from the component.
+- **Unchanged:** a regex shape and `derive!`.
+
+## A list of several subtypes is a list of what they share
+
+`val shapes = [new Circle(1), new Square(2)]` was a `List[Object]`. It is a `List[Shape]` now.
+
+- **Applies to** list and map literals with no expected type, whose elements share a class or
+  interface that is not a Java one.
+- **What you see:** E0000 where such a list goes to a `List[Object]`, E0005 where something that is not a `Shape` is added to it.
+- **Fix:** write the type: `val shapes: List[Object] = [new Circle(1), new Square(2)]`.
+
+## The `Int` that a typed `main` returns is the exit code
+
+`def main(path: String): Int { return 1 }` exited with 0. It exits with 1 now, as `def main(args: String[]): Int` always did.
+
+- **Applies to** `onion`, `onion run`, `onion test` and a packaged jar. The last three exit with 1 for any nonzero value.
+- **What you see:** a script that returns a count or another result now looks like a failure to a shell or a CI job.
+- **Fix:** declare `void`, or return 0 on success.

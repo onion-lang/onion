@@ -10,6 +10,7 @@ import {
   java.util.concurrent.ConcurrentHashMap
   java.util.zip.ZipFile
   onion.compiler.ExplicitClasspathClassLoader
+  onion.compiler.toolbox.ExtensionNames
 }
 
 /** Class bytes and package discovery for a single classpath. */
@@ -24,7 +25,7 @@ final class ClassFileTable {
 
   /** `File.toURI` stats the path to decide on a trailing slash, so the URL is kept by path and that bit. */
   static val urls: ConcurrentHashMap[String, URL] = new ConcurrentHashMap[String, URL]()
-  static val jarPackageCache: ConcurrentHashMap[String, java.util.Set[String]] = new ConcurrentHashMap[String, java.util.Set[String]]()
+  static val jarCache: ConcurrentHashMap[String, JarContents] = new ConcurrentHashMap[String, JarContents]()
   /** What the cache holds for a class that is not there: no class file is empty. */
   static val MISSING: Byte[] = new Byte[0]
 
@@ -54,9 +55,51 @@ public:
         if file.isDirectory() {
           if new File(file, path).isDirectory() { return true }
         } else if file.isFile() {
-          if jarPackages(file).contains(pkg) { return true }
+          if jarContents(file).packages().contains(pkg) { return true }
         }
       }
+    }
+    return false
+  }
+
+  /** The classes of `pkg` on the classpath that are named as `extension` blocks are compiled (`Extension$String`). */
+  def extensionContainers(pkg: String): java.util.List[String] = classesNamed(pkg, false)
+
+  /** The classes of `pkg` on the classpath that are named as a file's top level is compiled (`geoMain`). */
+  def topLevelContainers(pkg: String): java.util.List[String] = classesNamed(pkg, true)
+
+  def classesNamed(pkg: String, topLevel: Boolean): java.util.List[String] {
+    val names = new java.util.TreeSet[String]()
+    if !jdkPackages.contains(pkg) {
+      val prefix = if pkg.isEmpty() { "" } else { pkg + "." }
+      foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
+        if entry.isEmpty() { continue }
+        val file = new File(entry)
+        if file.isDirectory() {
+          val found: String[]? = new File(file, pkg.replace('.', '/')).list()
+          if found != null {
+            foreach n in found { if (if topLevel { isTopLevelFile(n) } else { isExtensionFile(n) }) { names.add(prefix + n.substring(0, n.length() - 6)) } }
+          }
+        } else if file.isFile() {
+          foreach n in if topLevel { jarContents(file).topLevels() } else { jarContents(file).extensions() } {
+            if n.substring(0, n.lastIndexOf('.') + 1) == prefix { names.add(n) }
+          }
+        }
+      }
+    }
+    return new ArrayList[String](names)
+  }
+
+  /** Whether the classpath has a class file for this `extension` block in another place than directory `output`. */
+  def hasExtensionOutside(className: String, output: String): Boolean {
+    val written = new File(output).getAbsoluteFile().toPath().normalize()
+    foreach entry in Strings::splitAll(classPathString, File::pathSeparator) {
+      if entry.isEmpty() { continue }
+      val file = new File(entry)
+      if file.isDirectory() {
+        if file.getAbsoluteFile().toPath().normalize() != written &&
+            new File(file, className.replace('.', '/') + ".class").isFile() { return true }
+      } else if file.isFile() && jarContents(file).extensions().contains(className) { return true }
     }
     return false
   }
@@ -107,31 +150,48 @@ private:
     return new ExplicitClasspathClassLoader(found.toArray(new URL[0]), Thread::currentThread().getContextClassLoader())
   }
 
-  /** The packages that hold a `.class` entry in `jar`, found from the entry names. */
-  static def jarPackages(jar: File): java.util.Set[String] {
+  static def isExtensionFile(name: String): Boolean =
+    name.endsWith(".class") && ExtensionNames::receiverPart(name.substring(0, name.length() - 6)) != null
+
+  static def isTopLevelFile(name: String): Boolean =
+    name.endsWith("Main.class") && name.length() > 10 && name.indexOf('$') < 0
+
+  /** The packages that hold a `.class` entry in `jar`, and its extension and top-level containers, found from the entry names. */
+  static def jarContents(jar: File): JarContents {
     val key = jar.getPath() + "@" + jar.lastModified()
-    val known = jarPackageCache.get(key)
-    if known != null { return known as java.util.Set[String] }
+    val known = jarCache.get(key)
+    if known != null { return known as JarContents }
     val packages = new HashSet[String]()
+    val extensions = new ArrayList[String]()
+    val topLevels = new ArrayList[String]()
     try {
       val zip = new ZipFile(jar)
       try {
         val entries = zip.entries()
         while entries.hasMoreElements() {
           val n = entries.nextElement().getName()
-          if n.endsWith(".class") && n.contains("/") { packages.add(n.substring(0, n.lastIndexOf('/')).replace('/', '.')) }
+          if n.endsWith(".class") {
+            val slash = n.lastIndexOf('/')
+            if slash >= 0 { packages.add(n.substring(0, slash).replace('/', '.')) }
+            if isExtensionFile(n.substring(slash + 1)) { extensions.add(n.substring(0, n.length() - 6).replace('/', '.')) }
+            if isTopLevelFile(n.substring(slash + 1)) { topLevels.add(n.substring(0, n.length() - 6).replace('/', '.')) }
+          }
         }
       } finally {
         zip.close()
       }
     } catch e: IOException {
       packages.clear()
+      extensions.clear()
+      topLevels.clear()
     }
-    val fixed = Collections::unmodifiableSet(packages)
-    jarPackageCache.putIfAbsent(key, fixed)
-    return jarPackageCache.get(key) as java.util.Set[String]
+    jarCache.putIfAbsent(key, new JarContents(packages, extensions, topLevels))
+    return jarCache.get(key) as JarContents
   }
 }
+
+/** What a jar's entry names say, read once per jar and modification time. */
+record JarContents(packages: java.util.Set[String], extensions: java.util.List[String], topLevels: java.util.List[String])
 
 /** `String.split(sep, -1)`, retaining empty entries for the caller to skip. */
 final class Strings {

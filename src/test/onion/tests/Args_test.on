@@ -113,7 +113,7 @@ class Test {
 public:
   static def main(args: String[]): String {
     val o = Args::parse(args)
-    return o.option("threshold")
+    return o.option("threshold")!!
   }
 }
 """, "ArgsNegativeDecimalValue.on", ["--threshold", "-3.14"].toArray(new String[0]))

@@ -117,7 +117,7 @@ final class OnionNameResolution conforms TypeNameResolver {
     val dot = name.indexOf(".")
     val head = name.substring(0, dot)
     val rest = name.substring(dot + 1).replace(".", "$")
-    val matches = host.importMatches(head)
+    val matches = importCandidates(head)
     for var i: Int = 0; i < matches.length; i++ {
       if host.loadOrNull(matches[i]) != null {
         val found: TypedAST.ClassType? = host.loadOrNull(matches[i] + "$" + rest)
@@ -126,6 +126,27 @@ final class OnionNameResolution conforms TypeNameResolver {
     }
     return null
   }
+
+  /**
+   * The classes a simple name may mean, the first that exists being meant: a single-class
+   * import (#2025); an Onion class of the file's own module or of one it imports with a
+   * wildcard; then the default imports and any other wildcard, in their order. So `Config` of
+   * one's own library is not `onion.Config`, while `Files` beside `java.nio.file.*` still is
+   * `onion.Files`.
+   */
+  def importCandidates(name: String): String[] {
+    val matches = host.importMatchesExplicitFirst(name)
+    val explicit = host.explicitMatchCount(name)
+    val out = new java.util.LinkedHashSet[String]()
+    for var i: Int = 0; i < explicit; i++ { out.add(matches[i]) }
+    for var i: Int = explicit; i < matches.length; i++ {
+      if !isDefaultOrJava(packageOf(matches[i])) && host.isOnionClass(matches[i]) { out.add(matches[i]) }
+    }
+    foreach m in matches { out.add(m) }
+    return out.toArray(new String[0])
+  }
+  static def isDefaultOrJava(pkg: String): Boolean =
+    pkg == "onion" || pkg.startsWith("java.") || pkg.startsWith("javax.")
 
   /** The class (or type parameter) a name denotes; null when none. */
   def forName(name: String, qualified: Boolean): TypedAST.ClassType? {
@@ -151,7 +172,7 @@ final class OnionNameResolution conforms TypeNameResolver {
     // An explicit import shadows a class an on-demand import would give (#2025). A candidate
     // is already qualified: a class, or a member class under one.
     var found: TypedAST.ClassType? = null
-    val matches = host.importMatchesExplicitFirst(name)
+    val matches = importCandidates(name)
     for var i: Int = 0; i < matches.length && found == null; i++ {
       found = host.loadOrNull(matches[i])
       if found == null { found = forDollarNested(matches[i]) }
@@ -179,6 +200,21 @@ final class OnionNameResolution conforms TypeNameResolver {
     } finally {
       host.leaveAlias(entry)
     }
+  }
+
+  /** The type a compiled library's `type` alias of this name stands for; null for none. */
+  def libraryAlias(ref: AST.ReferenceType, args: TypedAST.Type[]): TypedAST.Type? {
+    val names = if ref.qualified() { [ref.name()] } else {
+      val all = new java.util.ArrayList[String]()
+      all.add(host.createFQCN(host.moduleName(), ref.name()))
+      foreach m in host.importMatchesExplicitFirst(ref.name()) { all.add(m) }
+      all
+    }
+    foreach name in names {
+      val alias: TypedAST.Method? = host.libraryAlias(name)
+      if alias != null { return LibraryAliases::target(alias, args) }
+    }
+    return null
   }
 
   def nestedCandidates(name: String): String[] {
@@ -217,7 +253,7 @@ public:
         return resolved as TypedAST.Type
       }
       val found: TypedAST.ClassType? = forName(ref.name(), ref.qualified())
-      if found == null { return Absent::noType() }
+      if found == null { return libraryAlias(ref, new TypedAST.Type[0]) as TypedAST.Type }
       return asType(found)
     }
     if descriptor is AST.ParameterizedType {
@@ -233,6 +269,7 @@ public:
           val resolved: TypedAST.Type? = resolveTypeAlias(entry as TypeAliasEntry, args)
           return resolved as TypedAST.Type
         }
+        if forName(ref.name(), ref.qualified()) == null { return libraryAlias(ref, args) as TypedAST.Type }
       }
       val raw: TypedAST.Type? = map(base)
       if raw == null { return Absent::noType() }
@@ -517,6 +554,17 @@ public:
     }
     return Items::strings(names)
   }
+  /** How many of them come from single-class imports. */
+  def explicitMatchCount(name: String): Int {
+    var n = 0
+    foreach item in imports() { if !item.isOnDemand() && item.resolve(name) != null { n++ } }
+    return n
+  }
+  /** A class written in Onion, in this compilation or in a class file. */
+  def isOnionClass(name: String): Boolean {
+    val found: TypedAST.ClassType? = loadOrNull(name)
+    return found != null && (found is TypedAST.ClassDefinition || found.isOnionOrigin())
+  }
   def explicitImportNames(): String[] {
     val names = new java.util.ArrayList[String]()
     foreach item in imports() {
@@ -537,6 +585,8 @@ public:
   }
 
   // Type aliases.
+  /** How a class file records an alias (see `LibraryAliases`); null for none. */
+  def libraryAlias(fqcn: String): TypedAST.Method? = LibraryAliases::find(typing.table_(), fqcn)
   def hasAliases(): Boolean = !typing.typeAliases_().isEmpty()
   def alias(fqcn: String): TypeAliasEntry? {
     return typing.typeAliases_().get(fqcn)

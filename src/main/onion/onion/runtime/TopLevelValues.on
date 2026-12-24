@@ -1,0 +1,49 @@
+module onion.runtime
+
+import {
+  java.lang.reflect.InvocationTargetException
+  java.util.concurrent.atomic.AtomicBoolean
+}
+
+/**
+ * Whether the top-level `val`s and `var`s of a source file have their values.
+ *
+ * When the file is the program that runs, its `start` or `main` gives them their values and
+ * says so with `entered`. When another file calls into it instead, nothing has: the code that
+ * reads them calls `ensure` first, and the first call runs the initializers.
+ */
+final class TopLevelValues {
+  val owner: Class[?]
+  val ready: AtomicBoolean = new AtomicBoolean(false)
+  var running: Boolean = false
+  var failure: Throwable? = null
+
+  /** Other threads wait here; the thread that runs the initializers may come back in. */
+  synchronized def initialize(): void {
+    if ready.get() || running { return }
+    if failure != null { throw failure!! }
+    running = true
+    try {
+      val constructor = owner.getDeclaredConstructor()
+      constructor.setAccessible(true)
+      val initializers = owner.getDeclaredMethod("onion$" + "fieldinit", (new String[0]).getClass())
+      initializers.setAccessible(true)
+      val arguments = new Object[1]
+      arguments[0] = new String[0]
+      initializers.invoke(constructor.newInstance(), arguments)
+      ready.set(true)
+    } catch e: InvocationTargetException {
+      failure = e.getCause()
+      throw e.getCause()
+    } finally {
+      running = false
+    }
+  }
+
+public:
+  def this(owner: Class[?]) { this.owner = owner }
+
+  def entered(): void = ready.set(true)
+
+  def ensure(): void { if !ready.get() { initialize() } }
+}

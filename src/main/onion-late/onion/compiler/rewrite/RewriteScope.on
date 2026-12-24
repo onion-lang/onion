@@ -26,10 +26,9 @@ protected:
   // The command-line checks run before typing resolves aliases, so they follow these
   // themselves: `tool greet(name: S)` with `type S = String` is a String parameter (#2503).
   var cliAliases: Map[String, AST.TypeDescriptor] = new HashMap[String, AST.TypeDescriptor]()
-  // The plain enums this file declares, with their constant names: an auto-CLI `main`
-  // may take one (#2576).
+  // The plain enums this module declares, in any file, with their constant names: an
+  // auto-CLI `main` (#2576) or a `tool` may take one.
   var cliEnums: Map[String, List[String]] = new HashMap[String, List[String]]()
-  var cliEnumsAllowed: Boolean = false
 
   // The aliases `dealiasDeep` may expand inside the unit (see `recordAliasesOf`).
   var recordAliases: Map[String, AST.TypeDescriptor] = new HashMap[String, AST.TypeDescriptor]()

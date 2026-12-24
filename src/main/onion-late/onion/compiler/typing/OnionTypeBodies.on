@@ -280,7 +280,7 @@ final class OnionTypeBodies {
       val term = value as TypedAST.Term
       val fieldType: TypedAST.Type = if explicitType != null { explicitType as TypedAST.Type } else { host.termType(term) }
       if host.isVoid(fieldType) { return Absent::noStatement() }
-      val field = host.addStaticField(node.location(), klass, name, fieldType, false)
+      val field = host.topLevelField(node, klass, fieldType, false)
       host.addField(klass, field)
       val adapted: TypedAST.Term? = host.processAssignable(init as AST.Expression, fieldType, term)
       if adapted == null { return Absent::noStatement() }
@@ -292,7 +292,7 @@ final class OnionTypeBodies {
     val binding = found as ClosureLocalBinding
     val fieldType = binding.tp()
     if host.isVoid(fieldType) { return localStatement }
-    val field = host.addStaticField(node.location(), klass, name, fieldType, true)
+    val field = host.topLevelField(node, klass, fieldType, true)
     host.setConstantValue(field, host.constantValueOf(init as AST.Expression, fieldType))
     host.addField(klass, field)
     val read = host.readLocal(node.location(), binding, fieldType)

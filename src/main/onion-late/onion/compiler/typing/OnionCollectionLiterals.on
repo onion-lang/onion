@@ -99,10 +99,13 @@ final class OnionCollectionLiterals {
       val inner = (slot as TypedAST.NullableType).innerType()
       if inner.isBasicType() && !host.isVoid(inner) {
         val boxedNullable = TypedAST.NullableType::of(host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type)
-        return fitsLiteralSlot(boxedNullable, t.`type`())
+        if fitsLiteralSlot(boxedNullable, t.`type`()) { return true }
       }
     }
-    return false
+    // `[1, 2.5]` as a `List[Double]`, `[100]` as a `List[Byte]`: what `val d: Double = 1` takes.
+    if TypeRelations::widensIntoBox(slot, t.`type`()) { return true }
+    val primitive = host.unboxedType(nonNull) as Object? as TypedAST.Type?
+    return primitive != null && OnionTypingChecks::fitsLiteral(primitive as TypedAST.BasicType, t)
   }
 
   /** The primitive a non-nullable expected element stands for (`Int` in `List[Int]`). */
@@ -137,7 +140,8 @@ final class OnionCollectionLiterals {
     if slotType.isBasicType() { target = slotType } else { target = host.unboxedType(slotType) as Object? as TypedAST.Type? }
     if target == null { return element }
     val t = target as TypedAST.Type
-    if host.isVoid(t) || host.isBoolean(t) || t === from || !TypedAST.TypeRules::isAssignable(t, from) { return element }
+    if host.isVoid(t) || host.isBoolean(t) || t === from { return element }
+    if !TypedAST.TypeRules::isAssignable(t, from) && !OnionTypingChecks::fitsLiteral(t as TypedAST.BasicType, element) { return element }
     return new TypedAST.AsInstanceOf(element.location(), element, t)
   }
 
@@ -173,6 +177,9 @@ final class OnionCollectionLiterals {
     if leftBound != null { return merge(leftBound, r) }
     val rightBound = TypeCheckingHelpers::boundOf(r)
     if rightBound != null { return merge(l, rightBound) }
+    // `[new Circle(1), new Square(2)]` holds what both are.
+    val shared = host.sharedOwnType(l, r)
+    if shared != null { return shared }
     if !l.isBasicType() && !r.isBasicType() { return host.rootClass() as Object as TypedAST.Type }
     return null
   }
@@ -206,7 +213,10 @@ final class OnionCollectionLiterals {
       if expected != null { return expected as TypedAST.Type }
       return host.rootClass() as Object as TypedAST.Type
     }
-    if expected != null && fitsAll(expected as TypedAST.Type, terms) { return expected as TypedAST.Type }
+    // A variable the call has yet to infer is no element type: the elements are to fix it.
+    if expected != null && !host.mentionsOpenVariable(expected as TypedAST.Type) && fitsAll(expected as TypedAST.Type, terms) {
+      return expected as TypedAST.Type
+    }
     val j = joined as TypedAST.Type
     if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return TypedAST.NullableType::of(j) }
     return j
@@ -215,6 +225,41 @@ final class OnionCollectionLiterals {
 public:
   def this(host: BodyHost) {
     this.host = host
+  }
+
+  /** A typed literal as `slot` takes it: `[new Circle(1)]` for a `List[Shape]`, `[1]` for a `List[Long]`. Null when it does not. */
+  def adoptedBy(slot: TypedAST.Type, term: TypedAST.Term): TypedAST.Term? {
+    if term is TypedAST.ListLiteral {
+      val element = expectedListElement(slot)
+      if element == null { return null }
+      val elements = adoptAll(element as TypedAST.Type, (term as TypedAST.ListLiteral).elements())
+      return if elements == null { null } else { new TypedAST.ListLiteral(elements, host.listOf(element)) }
+    }
+    if term is TypedAST.MapLiteral {
+      val key = expectedMapArgument(slot, 0)
+      val value = expectedMapArgument(slot, 1)
+      if key == null || value == null { return null }
+      val keys = adoptAll(key as TypedAST.Type, (term as TypedAST.MapLiteral).keys())
+      val values = adoptAll(value as TypedAST.Type, (term as TypedAST.MapLiteral).values())
+      return if keys == null || values == null { null } else { new TypedAST.MapLiteral(keys, values, host.mapOf(key, value)) }
+    }
+    return null
+  }
+
+  def adoptAll(slot: TypedAST.Type, terms: TypedAST.Term[]): TypedAST.Term[]? {
+    val out = new TypedAST.Term[terms.length]
+    for var i: Int = 0; i < terms.length; i++ {
+      val tp = terms[i].`type`()
+      if (tp.isNullType() || tp is TypedAST.NullableType) && !(slot is TypedAST.NullableType) { return null }
+      if fitsExpectedSlot(slot, terms[i]) {
+        out[i] = widenToSlot(terms[i], slot)
+      } else {
+        val nested = adoptedBy(slot, terms[i])
+        if nested == null { return null }
+        out[i] = nested as TypedAST.Term
+      }
+    }
+    return out
   }
 
   def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {

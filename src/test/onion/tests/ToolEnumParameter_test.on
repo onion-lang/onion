@@ -1,0 +1,65 @@
+import {
+  regression.ShellSuite
+}
+
+/** A `tool` parameter whose type is an enum: read by constant name, and listed in the contract. */
+class ToolEnumParameterSpec extends ShellSuite {
+  static val TOOL: String = """enum Order { SIZE, NAME }
+tool list(dir: String, order: Order = Order::SIZE, then: Order = Order::values()[1]) requires { console } {
+  val chosen: Order = order
+  IO::println(dir + " " + chosen + " " + then)
+}
+"""
+  static val POSITIONAL: String = """enum Order { SIZE, NAME }
+tool by(order: Order): Order { return order }
+"""
+
+  def output(source: String, args: List[String]): String {
+    val captured = captureScript(source, "None", args)
+    return captured.output()
+  }
+
+public:
+  def this {
+    test("binds the defaults when the flags are omitted") {
+      assert(output(TOOL, ["src"]).contains("src SIZE NAME"), output(TOOL, ["src"]))
+    }
+
+    test("reads a constant's name in any case") {
+      val out = output(TOOL, ["src", "--order", "name", "--then=Size"])
+      assert(out.contains("src NAME SIZE"), out)
+    }
+
+    test("refuses another name with exit code 1 and lists the constants") {
+      val captured = captureScript(TOOL, "None", ["src", "--order", "color"])
+      assertSuccess(1, captured.result())
+      assert(captured.output().contains("SIZE, NAME"), captured.output())
+    }
+
+    test("is a positional without a default, and a tool may return one") {
+      val out = output(POSITIONAL, ["name"])
+      assert(out.contains("NAME"), out)
+    }
+
+    test("the contract has the type, the constants and the default") {
+      val out = output(TOOL, ["--contract"])
+      assert(out.contains("\"type\":\"Order\",\"choices\":[\"SIZE\",\"NAME\"],\"role\":\"flag\",\"default\":\"SIZE\""), out)
+      assert(out.contains("\"defaultComputed\":true"), out)
+      assert(output(POSITIONAL, ["--contract"]).contains("\"returns\":\"Order\""))
+    }
+
+    test("--help lists the constants") {
+      val out = output(TOOL, ["--help"])
+      assert(out.contains("Order (SIZE, NAME) (default: SIZE)"), out)
+    }
+
+    test("an enum with cases is still E0081") {
+      val r = runScript("""enum Shape { case Circle(r: Int); case Dot }
+tool draw(shape: Shape) requires { console } { IO::println(shape) }
+""", "None")
+      assertFailure(-1, r)
+    }
+  }
+}
+
+new ToolEnumParameterSpec().run()

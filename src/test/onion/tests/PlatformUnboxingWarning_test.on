@@ -6,13 +6,12 @@ import {
 class PlatformUnboxingWarningSpec extends WarningSuite {
 public:
   def this {
-    test("warns when Json::getInt (boxed Integer) is assigned to a non-null Int") {
+    test("warns when a Java method's boxed Integer is assigned to a non-null Int") {
       val result = compileWarnings("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val obj = Json::parse("{}")
-    val n: Int = Json::getInt(obj, "missing")
+    val n: Int = JInteger::getInteger("no.such.property")
     return n
   }
 }
@@ -220,6 +219,38 @@ println(n)
       assert(w15.size() == 1)
     }
 
+    test("does not warn when a transaction's or withConnection's body returns a non-null primitive, or throws") {
+      val result = compileWarnings("""
+import { onion.Db }
+def f(conn: Db.Conn, pool: Db.Pool, session: Db.Session): Long {
+  val a: Int = conn.transaction { t -> t.update("x") }
+  val b: Long = pool.transaction { t -> t.insert("x") }
+  val c: Int = session.transaction { t ->
+    if t.update("x") == 0 { throw new RuntimeException("none") }
+    5
+  }
+  val d: Int = pool.withConnection { t -> t.update("x") }
+  return a + b + c + d
+}
+println(1)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty())
+    }
+
+    test("still warns when a transaction's body returns a platform value") {
+      val result = compileWarnings("""
+import { onion.Db }
+def f(conn: Db.Conn, ages: java.util.Map[String, Integer]): Int {
+  val a: Int = conn.transaction { t -> ages.get("x") }
+  return a
+}
+println(1)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").size() == 1)
+    }
+
     test("does not warn when Timing::measure's lambda returns a non-null primitive (#3570)") {
       val result = compileWarnings("""
 def f(n: Int): Int = n + 1
@@ -356,8 +387,7 @@ println(s(new java.util.HashMap[String, Integer](), 2) + t(new java.util.HashMap
 
     test("names the source file even when it is the very first warning of the compilation (#2238)") {
       val result = compileWarnings("""
-val obj = Json::parse("{}")
-val n: Int = Json::getInt(obj, "missing")
+val n: Int = JInteger::getInteger("no.such.property")
 """)
       assert(!result.hasErrors(), result.diagnostics().toString())
       val w15 = warnings(result, "W0015")
@@ -407,7 +437,7 @@ val m: Map[String, Int] = ["a": 1]
 val xs: List[String] = ["a", "zz"]
 val t: Int = xs.fold(0) { acc, k -> m.get(k) }
 val r: Int = xs.reduce(0) { acc, k -> m.get(k) }
-val j: Int = xs.foldl(0, (acc, k) -> Json::getInt(Json::parse("{}"), "zz"))
+val j: Int = xs.foldl(0, (acc, k) -> JInteger::getInteger("no.such.property"))
 println(t + r + j)
 """)
       assert(!result.hasErrors(), result.diagnostics().toString())
@@ -432,8 +462,7 @@ println(v + w)
 class Test {
 public:
   static def main(args: String[]): Int {
-    val obj = Json::parse("{}")
-    val n: Int = Json::getInt(obj, "missing")
+    val n: Int = JInteger::getInteger("no.such.property")
     return n
   }
 }

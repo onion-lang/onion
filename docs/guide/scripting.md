@@ -216,6 +216,19 @@ the generated usage and exits. A camelCase parameter is a kebab-case flag as wel
 `def main(makeSample: Boolean = false)` accepts `--make-sample` (shown in the
 usage) and `--makeSample`.
 
+An `Int` that `main` returns is the exit code, so a shell or a CI job can tell a failure:
+
+```onion
+def main(path: String): Int {
+  if !Files::exists(path) {
+    System::err.println("no such file: " + path)
+    return 1
+  }
+  println(Files::readLines(path).size)
+  return 0
+}
+```
+
 ## Putting It Together
 
 ```onion

@@ -221,7 +221,11 @@ private:
   def post(address: String, content: Map[String, Object]?): HttpAnswer throws IOException, InterruptedException {
     val payload = if content == null { "" } else { url(Json::stringify(content).getBytes(StandardCharsets::UTF_8)) }
     for var tries = 0; ; tries++ {
-      if nonce.isEmpty() { nonce = Http::request("HEAD", endpoint("newNonce")).timeoutSeconds(30).sendOrThrow().header("Replay-Nonce") }
+      if nonce.isEmpty() {
+        val fresh = Http::request("HEAD", endpoint("newNonce")).timeoutSeconds(30).sendOrThrow().header("Replay-Nonce")
+        if fresh == null { throw new IOException("The certificate authority sent no Replay-Nonce") }
+        nonce = fresh
+      }
       val head = new LinkedHashMap[String, Object]()
       head.put("alg", "ES256")
       head.put("nonce", nonce)

@@ -838,6 +838,9 @@ tool sneaky(src: String, dst: String): void
 }
 ```
 
+When a function of the program performs the effect further down, the message shows the
+calls that lead to it, for example `calling app.Report.save -> onion.Files::writeText`.
+
 Fix: add the missing capability — `requires { read(src), write(dst) }`.
 
 ### `E0078` — Declared capability the body cannot perform
@@ -952,7 +955,8 @@ record P(x: Int)
 
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
-//        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte.
+//        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
+//        or an enum of the same module.
 ```
 
 This used to be silent: CLI synthesis skipped such a script, which then compiled to a
@@ -1001,7 +1005,8 @@ are not checked.
 ### `E0094` — `main` parameter has a type auto-CLI cannot read
 
 A top-level auto-CLI `main` parameter's type is neither a supported scalar (`String`,
-`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`) nor, as the last
+`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), an enum of the same
+module, nor, as the last
 parameter, a `String[]` or `List[String]` rest collector.
 
 ```onion
@@ -1777,6 +1782,17 @@ protected:
 Fix: move the method to a `public:` section, or remove `internal`.
 An abstract class may keep it, if every concrete subclass overrides it with a public one.
 
+### `E0129` — A `match` used as a value has no default
+
+A `match` whose result is used (assigned, returned, passed) has no `case _ =>`.
+When no case matches, there would be no value.
+
+```onion
+val r: String = v match { case 1 => "a" }   // E0129
+```
+
+Fix: add `case _ => ...`. A `match` on a sealed type that lists every case needs none (E0042 otherwise).
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2237,7 +2253,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0028` | a method can break its `ensures`: the solver found values for which the body ends with the clause false |
 | `W0030` | a method without `override` differs from an inherited concrete method only by `?` or boxing (`dec(k: Int?)` beside `Base.dec(k: Int)`, or the reverse), so it is a separate overload and a call through the base type runs the base method. An override takes the base's parameter types exactly: add `override` with them (`override def dec(k: Int)`), or rename the method to keep a separate one |
 | `W0031` | a wildcard import (`import { totally.nonexistent.pkg.* }`) names a package that holds no class in the JDK, on the classpath or in the sources. Check the spelling, or add the jar to the classpath. |
-| `W0032` | a class reads a top-level `val` whose initializer is not a literal, and the build holds more than one file. The value is set only when its own file's script runs, so a class entered from another file reads `0`/`null`. Move it into a class as `static val`. |
+| `W0032` | no longer reported. A class that reads a top-level `val` now finds it set, whichever file the program starts in. |
 | `W0033` | a function type is written `Function1[A, B]` (or `Function0[R]`, `Function2[A, B, R]`, ...) in a type position. It is the same type as `A -> B`, `() -> R`, `(A, B) -> R`; write the arrow form. `onion migrate` rewrites every place. Not reported for a qualified `onion.Function1[...]` or in an `import`. |
 
 ## Every diagnostic code
@@ -2370,6 +2386,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0126` | syntax definition: the pattern or the template cannot work |
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
+| `E0129` | this `match` is used as a value, so it needs a `case _ =>` |
 
 ## See also
 

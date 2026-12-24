@@ -90,6 +90,7 @@ final class OnionSafeNavigations {
   def typeSafeMethodCallOnObject(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                  params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val name = node.name()
+    if TrailingLambdas::endsIn(node.argsList()) { TrailingLambdas::bindMethods(node.argsList(), host.instanceCandidates(targetType, name)) }
     if host.hasNamedArguments(node) { return typeSafeMethodCallWithNamedArgs(node, target, targetType, context, expected) }
 
     // Zero-arg record copy is a full clone: p?.copy()

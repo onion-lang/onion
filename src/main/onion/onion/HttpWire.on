@@ -551,6 +551,38 @@ public:
     }
   }
 
+  /** A body whose client waits for "100 Continue": it is sent at the first read. */
+  internal final class Prompted extends InputStream {
+    val in: InputStream
+    val out: OutputStream
+    /** Whether the client still waits, and has sent none of the body. */
+    internal var waiting: Boolean = true
+
+    internal def this(in: InputStream, out: OutputStream) {
+      this.in = in
+      this.out = out
+    }
+
+  public:
+    override def read(): Int throws IOException {
+      prompt()
+      return in.read()
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      prompt()
+      return in.read(to, from, count)
+    }
+
+    /** Sends "100 Continue" unless it is sent already or the answer has begun. */
+    internal def prompt(): void throws IOException {
+      if !waiting { return }
+      waiting = false
+      out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
+      out.flush()
+    }
+  }
+
   /** The way to the client. `HttpWire.watch` closes it when the client stops taking anything. */
   internal final class Timed extends OutputStream {
     val client: Socket
@@ -684,13 +716,12 @@ public:
       val hosts: List[String]? = asked.get("Host")
       if (if hosts == null { !old } else { hosts.size() != 1 }) { throw new BadRequest(400, "not one Host") }
       if hosts != null && !isHost(hosts[0]) { throw new BadRequest(400, "no host") }
-      val exchange = new Exchange(client, in, out, share, parts[0], target, old, asked,
-        bodyOf(new Paced((millis: Int) -> client.setSoTimeout(millis), in), asked, old))
-      if lists(asked, "Expect", "100-continue") && !exchange.old {
-        out.write("HTTP/1.1 100 Continue\r\n\r\n".getBytes(StandardCharsets::ISO_8859_1))
-        out.flush()
-      }
-      return exchange
+      val body = bodyOf(new Paced((millis: Int) -> client.setSoTimeout(millis), in), asked, old)
+      // The client waits for "100 Continue" before it sends the body. It is sent when the body
+      // is first read, so an answer the headers already decide (413, 429) comes without it.
+      val asks = lists(asked, "Expect", "100-continue") && !old
+      return new Exchange(client, in, out, share, parts[0], target, old, asked,
+        if asks { new Prompted(body, out) } else { body })
     }
 
     /**
@@ -742,6 +773,9 @@ public:
       val over = stream
       if over == null { HttpWire::refuse(client, in, out, e) } else { over.refuse(e) }
     }
+
+    /** Whether the client still waits for "100 Continue" and has sent none of the body. */
+    internal def waits(): Boolean = body is Prompted && (body as Prompted).waiting
 
     /** Tells the client that the connection ends with this answer. */
     internal def last(): void { persists = false }
@@ -796,6 +830,12 @@ public:
         sent = new Body(over.answer(status, given, if none { 0L } else if length == 0L { -1L } else { length }),
           if none { 0L } else if length == 0L { -1L } else { length }, false)
         return
+      }
+      if waits() {
+        // A final answer instead of "100 Continue": the client may still send the body, or
+        // not, so nothing after it on this connection can be read as a request.
+        (body as Prompted).waiting = false
+        persists = false
       }
       if length == 0L && old { persists = false }
       if lists(given, "Connection", "close") { persists = false }

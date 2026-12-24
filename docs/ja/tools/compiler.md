@@ -159,7 +159,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0030` | `unmarked-nullable-overload` | `override` のないメソッドが、継承メソッドと `?` かボックス化だけ違うので、オーバーライドではなくオーバーロードになっている |
 | `W0031` | `unknown-import-package` | ワイルドカード import の package にクラスがありません |
 | `W0033` | `function-type-spelling` | 関数型を `Function1[A, B]` と書いています。`A -> B` と書いてください（`onion migrate` が書き換えます） |
-| `W0032` | `top-level-val-other-entry` | クラスが定数でないトップレベル `val` を読んでいます。複数ファイルでは別の入口からは既定値が見えます |
+| `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

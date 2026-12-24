@@ -32,11 +32,11 @@ final class OnionEntryPoints {
   }
 
   /**
-   * A field-initializer-only instance method sharing `start`'s frame, called first thing in the
-   * user's `main`, so top-level `val`/`var` initializers run before `main` does (#270).
+   * A field-initializer-only instance method sharing `start`'s frame. It runs when `start` does
+   * not: before the user's `main` (#270), or when another file is the program that runs.
    */
-  static def prependFieldInitializers(host: EntryPointHost, klass: TypedAST.ClassDefinition, main: TypedAST.MethodDefinition,
-                                      fieldInitStatements: List[TypedAST.ActionStatement], context: LocalContext, argsType: TypedAST.Type): void {
+  static def addFieldInitializers(host: EntryPointHost, klass: TypedAST.ClassDefinition, fieldInitStatements: List[TypedAST.ActionStatement],
+                                  context: LocalContext, argsType: TypedAST.Type): TypedAST.MethodDefinition {
     val initMethod = host.newMethod(null, Modifier::PUBLIC, klass, "onion$" + "fieldinit", types1(argsType), TypedAST.BasicType::VOID)
     val initStatements = new ArrayList[TypedAST.ActionStatement](fieldInitStatements)
     initStatements.add(new TypedAST.Return(null))
@@ -44,6 +44,12 @@ final class OnionEntryPoints {
     // The field initializers reference locals in `start`'s frame; share it.
     initMethod.setFrame(context.getContextFrame())
     klass.add(initMethod)
+    return initMethod
+  }
+
+  /** Runs `initMethod` first thing in the user's `main`. */
+  static def prependFieldInitializers(klass: TypedAST.ClassDefinition, main: TypedAST.MethodDefinition,
+                                      initMethod: TypedAST.MethodDefinition, argsType: TypedAST.Type): void {
     // `new TopClass().onion$fieldinit(args)`: `args` is the first parameter of the static
     // `main`, so it lives at local slot 0.
     val constructor = klass.findConstructor(new TypedAST.Term[0])[0]
@@ -78,9 +84,18 @@ public:
     return method
   }
 
+  /** `callable`: whether another file, or a class of this one, can read the values without running `start`. */
   def attachStartAndMain(host: EntryPointHost, klass: TypedAST.ClassDefinition, startMethod: TypedAST.MethodDefinition,
                          statements: List[TypedAST.ActionStatement], fieldInitStatements: List[TypedAST.ActionStatement],
-                         context: LocalContext, argsType: TypedAST.Type): void {
+                         context: LocalContext, argsType: TypedAST.Type, callable: Boolean): void {
+    var initMethod: TypedAST.MethodDefinition? = null
+    var entered: TypedAST.ActionStatement? = null
+    if callable && TopLevelReadiness::needsInitializers(klass) {
+      initMethod = addFieldInitializers(host, klass, fieldInitStatements, context, argsType)
+      val first = host.trackValues(klass)
+      entered = first
+      statements.add(0, first)
+    }
     statements.add(new TypedAST.Return(null))
     startMethod.setBlock(new TypedAST.StatementBlock(statements))
     startMethod.setFrame(context.getContextFrame())
@@ -102,13 +117,20 @@ public:
     // `start` never runs, so the top-level `val`/`var` initializers would leave the fields at
     // their defaults (#270): run them before `main`'s body.
     if !fieldInitStatements.isEmpty() {
-      prependFieldInitializers(host, klass, main, fieldInitStatements, context, argsType)
+      if initMethod == null { initMethod = addFieldInitializers(host, klass, fieldInitStatements, context, argsType) }
+      prependFieldInitializers(klass, main, initMethod!!, argsType)
+      if entered != null {
+        val body = new ArrayList[TypedAST.ActionStatement]()
+        body.add(entered)
+        foreach statement in main.getBlock().statements() { body.add(statement) }
+        main.setBlock(new TypedAST.StatementBlock(body))
+      }
     }
     // Any other top-level statement never runs either: say so (#278).
     var first: TypedAST.ActionStatement? = null
     var count = 0
     foreach statement in statements {
-      if !(statement is TypedAST.Return) && !fieldInitStatements.contains(statement) {
+      if !(statement is TypedAST.Return) && statement !== entered && !fieldInitStatements.contains(statement) {
         if first == null { first = statement }
         count = count + 1
       }
@@ -310,11 +332,16 @@ public:
     }
   }
 
-  def finishUnit(host: TopLevelHost, prepared: PreparedTopLevel): void {
+  def finishUnit(host: TopLevelHost, unit: AST.CompilationUnit, prepared: PreparedTopLevel): void {
     val klass: Object = prepared.klass()
+    // A script that declares nothing but values and runs statements has nothing to call.
+    var callable = prepared.statements().size() == prepared.fieldInitStatements().size()
+    foreach element: Object in host.toplevels(unit) {
+      if element is AST.TypeDeclaration || element is AST.FunctionDeclaration || element is AST.ExtensionDeclaration { callable = true }
+    }
     if klass != null {
       new OnionEntryPoints().attachStartAndMain(host.entryHost(), prepared.klass(), prepared.startMethod(),
-        prepared.statements(), prepared.fieldInitStatements(), prepared.context(), prepared.argsType())
+        prepared.statements(), prepared.fieldInitStatements(), prepared.context(), prepared.argsType(), callable)
     }
   }
 }

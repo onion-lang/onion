@@ -1,0 +1,143 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.io.PrintStream
+  java.nio.charset.StandardCharsets
+  onion.tools.debug.DebugCommand
+  regression.ProjectSuite
+}
+
+class DebugCommandSpec extends ProjectSuite {
+  static val CART: String = """record Item(name: String, price: Int)
+class Cart {
+  var items: List[Item] = []
+public:
+  def this {}
+  def add(i: Item): void {
+    items.add(i)
+  }
+  def total(rate: Int): Int {
+    var sum = 0
+    foreach i in items {
+      if i.price() < 0 { throw new IllegalStateException("negative: " + i.name()) }
+      sum = sum + i.price() * rate
+    }
+    return sum
+  }
+}
+val cart = new Cart()
+cart.add(new Item("pen", 120))
+cart.add(new Item("pad", 300))
+println("total " + cart.total(2))
+"""
+
+  /** The exit code and both streams of `onion debug`. */
+  def debug(arguments: List[String]): String {
+    val out = new ByteArrayOutputStream()
+    val err = new ByteArrayOutputStream()
+    val args = new String[arguments.size]
+    for var i: Int = 0; i < args.length; i++ { args[i] = arguments[i] }
+    val code = DebugCommand::run(scratch(), args, new PrintStream(out, true, "UTF-8"), new PrintStream(err, true, "UTF-8"))
+    return code + "\n" + (out.toString(StandardCharsets::UTF_8) + err.toString(StandardCharsets::UTF_8)).replace("\r", "")
+  }
+
+  def contains(report: String, parts: List[String]): void {
+    var from = 0
+    foreach part in parts {
+      val at = report.indexOf(part, from)
+      assert(at >= 0, "no `#{part}` in its place in:\n#{report}")
+      from = at + part.length()
+    }
+  }
+
+public:
+  def this {
+    test("an exception that nobody catches is reported with the variables of each call") {
+      write(scratch(), "cart.on", CART + "cart.add(new Item(\"ink\", -1))\nprint(\"last\")\nprintln(cart.total(3))\n")
+      val report = debug(["cart.on"])
+      contains(report, ["0\n", "out| total 840\n", "out| last\n", "[1] exception java.lang.IllegalStateException: negative: ink  (not caught)\n",
+        "  at cart.on:12 in Cart.total\n    12 | if i.price() < 0", "    this.items: ArrayList = [Item(name=pen, price=120), ",
+        "    rate: Int = 3\n    sum: Int = 1260\n    i: Item = Item(name=ink, price=-1)\n",
+        "  at cart.on:24 in cartMain.start\n    24 | println(cart.total(3))\n", "err| ", "exit code: 1\n"])
+    }
+    test("--at stops at a line or a function, with a condition") {
+      write(scratch(), "cart.on", CART)
+      val report = debug(["--at", "13 if sum > 100", "--at", "Cart.add", "--hits", "1", "cart.on"])
+      contains(report, ["[1] cart.on:7 in Cart.add, called from cart.on:19\n", "i: Item = Item(name=pen, price=120)",
+        "[2] cart.on:13 in Cart.total, called from cart.on:21\n", "sum: Int = 240\n", "out| total 840", "note: only the first 1 hits of ", "exit code: 0"])
+      assert(!report.contains("[3]"), report)
+    }
+    test("--show reports expressions, and says why one has no value") {
+      write(scratch(), "cart.on", CART)
+      contains(debug(["--at", "cart.on:15", "--show", "sum / 2", "--show", "items[0].name()", "--show", "nope", "cart.on"]),
+        ["    15 | return sum\n    sum / 2: Int = 420\n    items[0].name(): String = \"pen\"\n    nope: no variable nope here\n"])
+    }
+    test("--trace follows a call with what each line changed") {
+      write(scratch(), "cart.on", CART)
+      contains(debug(["--trace", "total", "cart.on"]),
+        ["[1] trace of Cart.total, called from cart.on:21\n", "    rate: Int = 2\n", "    10 | var sum = 0    # sum = 0\n",
+         "# i = Item(name=pen, price=120)\n", "# sum: 0 -> 240\n", "# sum: 240 -> 840\n", "    15 | return sum    # returns 840\n", "out| total 840"])
+    }
+    test("--caught reports what the program catches; a library's catch is always reported") {
+      write(scratch(), "a.on", """try { Integer::parseInt("x") } catch e: NumberFormatException { println("bad") }
+val f = Future::async { Integer::parseInt("y") }
+Thread::sleep(300L)
+""")
+      val plain = debug(["a.on"])
+      contains(plain, ["For input string: \"y\"  (caught by java.util.concurrent."])
+      assert(!plain.contains("\"x\"  ("), plain)
+      contains(debug(["--caught", "a.on"]), ["For input string: \"x\"  (caught at a.on:1)", "out| bad"])
+    }
+    test("a program that does not end is stopped, with its variables") {
+      write(scratch(), "spin.on", "def spin(n: Int): void {\n  var x = n\n  while x != 0 {\n    x = if x > 0 { -n } else { n }\n  }\n}\nspin(7)\n")
+      contains(debug(["--timeout", "4", "spin.on"]), ["[1] still running after 4 s", "  thread main\n", " in spinMain.spin\n", "n: Int = 7"])
+    }
+    test("of a deadlock it says who holds the lock") {
+      write(scratch(), "dead.on", """val a = new Object()
+val b = ["b"]
+def take(x: Object, y: Object): void { synchronized x { Thread::sleep(300L); synchronized y { println("got") } } }
+val t = new Thread(() -> take(a, b), "other")
+t.start()
+take(b, a)
+""")
+      contains(debug(["--timeout", "4", "dead.on"]), ["thread main, waits for the lock of Object@", " that thread other holds\n", "x: ArrayList = [\"b\"]",
+        "thread other, waits for the lock of ArrayList@", " that thread main holds\n"])
+    }
+    test("a recursion without end does not fill the report, and nor does a long output") {
+      write(scratch(), "deep.on", "def deep(k: Int): Int { return 1 + deep(k + 1) }\nforeach i in 1..500 { println(i) }\ndeep(0)\n")
+      val report = debug(["deep.on"])
+      contains(report, ["out| 1\n", "... (460 more lines)\n", "out| 500\n", "exception java.lang.StackOverflowError", " more calls at deep.on:1)\n", " calls in all)\n"])
+      assert(report.length() < 6000, "" + report.length())
+    }
+    test("places that were not reached are named") {
+      write(scratch(), "a.on", "def never(): void {\n  println(1)\n}\nprintln(2)\n")
+      contains(debug(["--at", "2", "--at", "nope", "--at", "99", "a.on"]),
+        ["note: 2 was never reached\n", "note: no loaded class has a function nope\n", "note: no code was loaded for 99\n"])
+    }
+    test("test reports the assertion that failed, in a project's sources") {
+      manifest(scratch())
+      write(scratch(), "src/main.on", "println(1)\n")
+      write(scratch(), "src/stats.on", "module demo\ndef middle(xs: List[Int]): Int {\n  val at = xs.size / 2\n  return xs[at]\n}\n")
+      write(scratch(), "tests/stats_test.on", """import { onion.test.FunSuite; demo.* }
+class StatsSuite extends FunSuite {
+public:
+  def this { test("middle") { assertEquals(middle([1, 2, 3]), 3) } }
+}
+new StatsSuite().run()
+""")
+      contains(debug(["--at", "stats.on:4", "test", "middle"]), ["stats.on:4 in ", "at: Int = 1", "AssertionError", "(caught by onion.test."])
+      assert(!debug(["test", "middle"]).contains("this.tests"))
+    }
+    test("wrong arguments are refused before anything runs") {
+      write(scratch(), "a.on", "println(1)\n")
+      contains(debug(["--bogus", "a.on"]), ["2\n", "error: debug has no option --bogus"])
+      contains(debug(["--at", "0", "a.on"]), ["2\n", "error: --at expects a line or a function"])
+      contains(debug(["--trace", "12", "a.on"]), ["2\n", "error: --trace expects a function"])
+      contains(debug(["--at", "b.on:1", "a.on"]), ["2\n", "error: there is no source b.on"])
+      contains(debug(["none.on"]), ["2\n", "error: there is no file none.on"])
+      contains(debug(["run"]), ["2\n", "error: there is no project here"])
+      contains(debug([]), ["2\n", "error: debug expects a script, run or test"])
+    }
+  }
+}
+
+new DebugCommandSpec().run()

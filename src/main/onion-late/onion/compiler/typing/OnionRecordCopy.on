@@ -56,20 +56,21 @@ public:
                     target: TypedAST.Term, targetType: TypedAST.ObjectType, buildCallOn: CopyCallBuilder): CopyOutcome {
     val notCopy: CopyOutcome? = null
     if name != "copy" { return notCopy as CopyOutcome }
-    val definitionOrNull: TypedAST.ClassDefinition? = host.recordDefinition(targetType)
+    val definitionOrNull: TypedAST.ClassType? = host.recordClass(targetType)
     if definitionOrNull == null { return notCopy as CopyOutcome }
-    val definition = definitionOrNull as TypedAST.ClassDefinition
+    val definition = definitionOrNull as TypedAST.ClassType
     val namesOrNull: String[]? = CallParts::componentNames(definition)
     if namesOrNull == null { return notCopy as CopyOutcome }
     val componentNames = namesOrNull as String[]
-    val componentTypes = host.componentTypes(definition)
+    val componentTypes = host.componentTypes(definition, componentNames)
     // A record that declares its own `copy` gets no generated one; a call that does not fit
     // the components is then an ordinary call to the declared overloads (#2705).
-    val copies = host.methodsNamed(definition, "copy")
+    val copies = definition.methods("copy")
     var declaresCopy = true
     foreach m in copies {
-      if host.isSyntheticRecordMethod(m) { declaresCopy = false }
+      if host.isGeneratedCopy(definition, m, componentNames) { declaresCopy = false }
     }
+    if copies.length == 0 { return notCopy as CopyOutcome } // a Java record has none
 
     val named = new LinkedHashMap[String, AST.Expression]()
     foreach a in args {

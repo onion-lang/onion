@@ -1,0 +1,53 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/**
+ * A class of one's own module, or of an Onion module imported with a wildcard, is meant before a
+ * default import of the same name (`onion.Server`). A Java package's is not: `Files` beside
+ * `java.nio.file.*` is `onion.Files`.
+ */
+class OwnNamesFirstSpec extends ClassFilesSuite {
+  static val LIBRARY: String = """module geo
+class Server { public: static def name(): String = "mine"; record Port(n: Int) }
+enum Shape { case Circle(r: Int); case Origin }
+"""
+
+  def against(library: String, program: String, entry: String = "AppMain"): String {
+    val lib = compiled([], ["lib.on": library])
+    val app = compiled([lib], ["App.on": program])
+    return mainOutput(loadFrom([app, lib], entry))
+  }
+
+public:
+  def this {
+    test("a wildcard import of an Onion module wins over onion.*") {
+      val program = """import { geo.* }
+println(Server::name())
+println(new Server.Port(80).n())
+def show(s: Shape): String = s match { case c: Circle => "c" + c.r() case o: Origin => "o" }
+println(show(new Origin()))
+"""
+      assertEquals("mine\n80\no", against(LIBRARY, program))
+      assertEquals("mine\n80\no", mainOutput(loadFrom([compiled([], ["lib.on": LIBRARY, "App.on": program])], "AppMain")))
+    }
+
+    test("so does a class file of the file's own module, or of none") {
+      assertEquals("mine", against(LIBRARY, "module geo\nprintln(Server::name())", "geo.AppMain"))
+      assertEquals("mine", against(LIBRARY.replace("module geo\n", ""), "println(Server::name())"))
+    }
+
+    test("the standard class is still reached by its full name or an import of its own") {
+      assertEquals("onion.Server", against(LIBRARY, "import { geo.*; onion.Server }\nprintln(Server::class.getName())"))
+      assertEquals("geo.Server", against(LIBRARY, "import { onion.Server as Web; geo.* }\nval w: Class[?] = Web::class\nprintln(Server::class.getName())"))
+    }
+
+    test("a Java package does not hide a default import") {
+      assertEquals("onion.Files\nonion.Future", against(LIBRARY,
+        "import { java.nio.file.*; java.util.concurrent.* }\nprintln(Files::class.getName())\nprintln(Future::class.getName())"))
+    }
+  }
+}
+
+new OwnNamesFirstSpec().run()

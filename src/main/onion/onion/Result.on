@@ -149,7 +149,7 @@ sealed interface Result[T, E] {
   def orElseGet(supplier: () -> T): T = if isOk() { get() } else { supplier.call() }
 
   /** The value, or null on an Err. */
-  def orNull(): T = if isOk() { get() } else { null }
+  def orNull(): T? = if isOk() { get() } else { null }
 
   /** Whether this is Ok and the value satisfies `predicate`. */
   def exists(predicate: T -> Boolean): Boolean {

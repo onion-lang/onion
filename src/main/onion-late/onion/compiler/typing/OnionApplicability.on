@@ -76,6 +76,22 @@ final class OnionApplicability(val typing: Typing, val calls: CallTyping) {
     return calls.isAssignableWithBoxing((last as TypedAST.ArrayType).base(), actual)
   }
 
+  def accepts(method: TypedAST.Method, slots: TypedAST.Type[], params: TypedAST.Term[], partial: Boolean): Boolean =
+    if partial { acceptsKnown(method, slots, params) }
+    else { rank.isStaticApplicable(method, slots, params, typing.table_()) }
+
+  /** The arguments as their slots take them: a number in the slot's wider box, a literal of the slot's elements. */
+  def convertedTo(slots: TypedAST.Type[], params: TypedAST.Term[]): TypedAST.Term[] {
+    val out = new TypedAST.Term[params.length]
+    for var i: Int = 0; i < params.length; i++ {
+      out[i] = params[i]
+      if params[i] != null && i < slots.length && !TypeCheckingHelpers::containsTypeVariable(slots[i]) {
+        out[i] = calls.convertedTo(slots[i], params[i])
+      }
+    }
+    return out
+  }
+
   def acceptsKnown(method: TypedAST.Method, expected: TypedAST.Type[], params: TypedAST.Term[]): Boolean {
     for var i: Int = 0; i < params.length; i++ {
       val term = params[i]
@@ -148,26 +164,36 @@ public:
 
   def collect(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
       expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean): List[ApplicableMethod] {
-    val result = new ArrayList[ApplicableMethod]()
-    val classSubst = TypeSubstitution::classSubstitution(receiver)
     var known = params
     if partial {
       val terms = new ArrayList[TypedAST.Term]()
       foreach term in params { if term != null { terms.add(term) } }
       known = terms.toArray(new TypedAST.Term[0])
     }
+    val asTheyAre = fitting(receiver, candidates, node, params, known, expected, partial, mapped, report, false)
+    if !asTheyAre.isEmpty() { return asTheyAre }
+    return fitting(receiver, candidates, node, params, known, expected, partial, mapped, false, true)
+  }
+
+  /** The candidates that take the arguments: as they are, or (`converting`) once a number widens,
+   *  a literal adopts its slot, or two arguments settle on the type they share. */
+  def fitting(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
+      known: TypedAST.Term[], expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean,
+      converting: Boolean): List[ApplicableMethod] {
+    val result = new ArrayList[ApplicableMethod]()
+    val classSubst = TypeSubstitution::classSubstitution(receiver)
     foreach m in candidates {
       if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
       val bindings = if mapped == null {
-        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected)
+        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected, converting)
       } else {
         GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
       }
       if bindings != null {
         val slots = AppliedTypeViews::args(m, classSubst, bindings)
-        val fits = if partial { acceptsKnown(m, slots, params) }
-          else { rank.isStaticApplicable(m, slots, params, typing.table_()) }
-        if fits { result.add(new ApplicableMethod(m, slots, bindings)) }
+        if accepts(m, slots, if converting { convertedTo(slots, params) } else { params }, partial) {
+          result.add(new ApplicableMethod(m, slots, bindings))
+        }
       }
     }
     return result

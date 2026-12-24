@@ -7,7 +7,7 @@ import {
 }
 
 class CheckSpec extends ProjectSuite {
-  def found(result: Invocation): List[Object] = Json::asArray(Json::get(Json::parse(result.stdout()), "diagnostics"))
+  def found(result: Invocation): List[Object] = Json::asArray(Json::get(Json::parse(result.stdout()), "diagnostics"))!!
 
   def summary(files: Int, errors: Int, warnings: Int): String =
     "Checked " + files + " file(s): " + errors + " error(s), " + warnings + " warning(s)\n"

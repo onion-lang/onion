@@ -16,8 +16,8 @@ record TestArguments(verbose: Boolean, report: Path?, names: List[String], cover
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
 record PackageArguments(output: Path?)
 
-/** `onion add`'s arguments: a Maven coordinate, the directory of another project, or a git URL with a tag or a commit. */
-record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?)
+/** `onion add`'s arguments: a Maven coordinate (`tests`: only the tests use it), the directory of another project, or a git URL with a tag or a commit. */
+record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?, tests: Boolean)
 
 /** What follows an `onion db:` command. `steps` is 1 when not given; `url` and `to` are null. */
 record DatabaseArguments(url: String?, steps: Int, to: String?, dump: Boolean, verbose: Boolean)
@@ -39,9 +39,10 @@ public:
     "  onion run [--verbose] [-- <arguments...>]\n" +
     "  onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]\n" +
     "  onion check [--format text|json|github] [--deny-warnings] [<path>...]\n" +
+    "  onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test\n" +
     "  onion explain <code>\n" +
     "  onion search [<word>...]\n" +
-    "  onion add <group:artifact[:version]>\n" +
+    "  onion add [--test] <group:artifact[:version]>\n" +
     "  onion add --path <dir>\n" +
     "  onion add --git <url> [--tag <tag> | --rev <commit>]\n" +
     "  onion remove <name>...\n" +
@@ -134,14 +135,15 @@ public:
   }
 
   static def add(args: String[]): AddArguments? {
-    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null, null, null, null) }
+    if args.length == 1 && !args[0].startsWith("-") { return new AddArguments(args[0], null, null, null, null, false) }
+    if args.length == 2 && args[0] == "--test" && !args[1].startsWith("-") { return new AddArguments(args[1], null, null, null, null, true) }
     if args.length == 2 && args[0] == "--path" && !args[1].isEmpty() {
-      return new AddArguments(null, Paths::get(args[1], new String[0]), null, null, null)
+      return new AddArguments(null, Paths::get(args[1], new String[0]), null, null, null, false)
     }
     if args.length >= 2 && args[0] == "--git" && !args[1].isEmpty() {
-      if args.length == 2 { return new AddArguments(null, null, args[1], null, null) }
-      if args.length == 4 && args[2] == "--tag" { return new AddArguments(null, null, args[1], args[3], null) }
-      if args.length == 4 && args[2] == "--rev" { return new AddArguments(null, null, args[1], null, args[3]) }
+      if args.length == 2 { return new AddArguments(null, null, args[1], null, null, false) }
+      if args.length == 4 && args[2] == "--tag" { return new AddArguments(null, null, args[1], args[3], null, false) }
+      if args.length == 4 && args[2] == "--rev" { return new AddArguments(null, null, args[1], null, args[3], false) }
     }
     return null
   }

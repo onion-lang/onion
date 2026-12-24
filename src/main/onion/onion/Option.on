@@ -103,7 +103,7 @@ sealed interface Option[T] {
   def orElseGet(supplier: () -> T): T = if isDefined() { get() } else { supplier.call() }
 
   /** The value, or null. */
-  def orNull(): T = if isDefined() { get() } else { null }
+  def orNull(): T? = if isDefined() { get() } else { null }
 
   /** This option when it has a value, else `alternative`. */
   def orElse(alternative: Option[T]): Option[T] = if isDefined() { this } else { alternative }

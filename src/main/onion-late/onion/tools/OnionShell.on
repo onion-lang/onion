@@ -19,6 +19,7 @@ import {
   onion.compiler.toolbox.MessageBundle
   onion.tools.check.CheckCommand
   onion.tools.check.ExplainCommand
+  onion.tools.debug.DebugCommand
   onion.tools.format.FormatCommand
   onion.tools.mcp.McpCommand
   onion.tools.migrate.MigrateCommand
@@ -101,7 +102,7 @@ public:
       val method = search.method()
       if method != null {
         val nothing: Object? = null
-        return new ShellOutcome(true, method!!.invoke(nothing, args as Object), 0)
+        return new ShellOutcome(true, onion.Cli::mainResult(method!!.invoke(nothing, args as Object)), 0)
       }
       val nonPublic: String? = search.nonPublicClass()
       if nonPublic != null {
@@ -221,12 +222,12 @@ public:
     }
     if command == "add" {
       val add: AddArguments? = OnionCliArguments::add(tail)
-      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version], --path <dir>, or --git <url> with an optional --tag <tag> or --rev <commit>", err) }
+      if add == null { return OnionCliArguments::usageError("add expects group:artifact[:version] (after --test, for the tests only), --path <dir>, or --git <url> with an optional --tag <tag> or --rev <commit>", err) }
       val url: String? = add!!.git()
       if url != null { return projects.addGit(cwd, url!!, add!!.tag(), add!!.rev(), out, err) }
       val directory: Path? = add!!.path()
       return if directory != null { projects.addPath(cwd, directory!!, out, err) }
-        else { projects.addMaven(cwd, add!!.coordinate()!!, out, err) }
+        else { projects.addMaven(cwd, add!!.coordinate()!!, add!!.tests(), out, err) }
     }
     if command == "outdated" {
       if tail.length == 0 { return projects.outdated(cwd, out, err) }
@@ -279,6 +280,7 @@ public:
     }
     if command == "doc" { return projects.doc(cwd, tail, out, err) }
     if command == "check" { return CheckCommand::run(cwd, tail, out, err) }
+    if command == "debug" { return DebugCommand::run(cwd, tail, out, err) }
     if command == "explain" { return ExplainCommand::run(tail, out, err) }
     if command == "mcp" { return McpCommand::run(cwd, tail, out, err) }
     if command == "fmt" { return FormatCommand::run(cwd, tail, out, err) }

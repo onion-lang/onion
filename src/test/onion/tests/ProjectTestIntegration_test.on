@@ -129,6 +129,20 @@ continued
       checkCleanup(project)
     }
 
+    test("a file that never starts its suite is told what to add") {
+      val project = fixture()
+      write(project.root(), "tests/idle_test.on", """import { onion.test.FunSuite }
+class IdleSuite extends FunSuite {
+public:
+  def this { test("never runs") { } }
+}
+""")
+      val result = execute(project.root)
+      assertEquals(result.exitCode, 1)
+      assert(result.stderr.contains("error: tests/idle_test.on: nothing runs here. End the file with `new IdleSuite().run()`.\n"), result.stderr)
+      checkCleanup(project)
+    }
+
     test("reports a failed assertion inside a function at the assertion, not the call") {
       val project = fixture()
       write(project.root(), "tests/helper_test.on", """def check(n: Int): void {
@@ -163,7 +177,7 @@ Checks::positive(-1)
 """)
     }
 
-    test("a nonzero raw-argv main fails while an auto-CLI wrapper remains successful") {
+    test("a nonzero main fails, whether it takes raw arguments or typed ones") {
       val project = fixture()
       write(project.root(), "tests/a_nonzero_test.on", """def main(args: String[]): Int {
   return 7
@@ -176,13 +190,14 @@ Checks::positive(-1)
       val result = execute(project.root)
       assertEquals(result.exitCode, 1)
       assertEquals(result.stdout, """test tests/a_nonzero_test.on ... FAILED
-test tests/b_auto_cli_test.on ... ok
+test tests/b_auto_cli_test.on ... FAILED
 
-2 tests, 1 passed, 1 failed
+2 tests, 0 passed, 2 failed
 """)
       assertEquals(result.stderr, """[W0006] tests/a_nonzero_test.on:1:10: warning: #{MessageBundle::apply("warning.W0006", "args")}
 1 warning(s)
 error: tests/a_nonzero_test.on: Test returned nonzero numeric result: 7
+error: tests/b_auto_cli_test.on: Test returned nonzero numeric result: 7
 """)
     }
 

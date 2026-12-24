@@ -1,0 +1,636 @@
+module onion.tools.debug
+
+import {
+  com.sun.jdi.IncompatibleThreadStateException
+  com.sun.jdi.Location
+  com.sun.jdi.Method
+  com.sun.jdi.ObjectReference
+  com.sun.jdi.ReferenceType
+  com.sun.jdi.StackFrame
+  com.sun.jdi.StringReference
+  com.sun.jdi.ThreadReference
+  com.sun.jdi.VMDisconnectedException
+  com.sun.jdi.Value
+  com.sun.jdi.VirtualMachine
+  com.sun.jdi.connect.ListeningConnector
+  com.sun.jdi.event.BreakpointEvent
+  com.sun.jdi.event.ClassPrepareEvent
+  com.sun.jdi.event.Event
+  com.sun.jdi.event.EventSet
+  com.sun.jdi.event.ExceptionEvent
+  com.sun.jdi.event.LocatableEvent
+  com.sun.jdi.event.MethodExitEvent
+  com.sun.jdi.event.StepEvent
+  com.sun.jdi.request.BreakpointRequest
+  com.sun.jdi.request.EventRequest
+  com.sun.jdi.request.MethodExitRequest
+  com.sun.jdi.request.StepRequest
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  java.util.Optional
+  java.util.concurrent.LinkedBlockingQueue
+  java.util.concurrent.TimeUnit
+  onion.tools.dap.DapBreakpoints
+  onion.tools.dap.DapEvaluator
+  onion.tools.dap.DapFailure
+  onion.tools.dap.DapSession
+  onion.tools.dap.DapSources
+  onion.tools.dap.DapValues
+  onion.tools.dap.DapVariable
+}
+
+/** A place in the running program: where it is bound, and how often it was reported. */
+final class DebugPoint(val place: DebugPlace, val path: String?, val line: Int) {
+  internal var bound: Boolean = false
+  internal var reports: Int = 0
+  internal var complained: Boolean = false
+  internal val requests: ArrayList[EventRequest] = new ArrayList[EventRequest]()
+}
+
+/** A call that `--trace` follows, line by line. */
+final class DebugTrace(val thread: ThreadReference, val depth: Int, val method: Method, val exits: MethodExitRequest) {
+  internal var line: Int = 0
+  internal var lines: Int = 0
+  internal var before: LinkedHashMap[String, String] = new LinkedHashMap[String, String]()
+}
+
+/**
+ * `onion debug`: runs a program under the JVM's debug interface and writes what it saw, for a
+ * reader who asks once instead of stepping. The stopped program always goes on by itself.
+ *
+ * One thread reads the program's events, so that a method run for a value cannot block on one;
+ * the thread that called `run` looks at the program and writes the report.
+ */
+final class DebugRun(val options: DebugOptions, val directory: Path, val output: DebugOutput) {
+  static val TRACED_LINES: Int = 100
+  static val FRAMES: Int = 8
+  /** A stack overflow has hundreds of thousands of calls, and reading each takes a while. */
+  static val DEEPEST: Int = 300
+  static val VARIABLES: Int = 30
+  static val REPEATED: Int = 60
+
+  val sources: DapSources = new DapSources()
+  val values: DapValues = new DapValues()
+  val points: ArrayList[DebugPoint] = new ArrayList[DebugPoint]()
+  /** What needs a look; empty when the program has ended. */
+  val stops: LinkedBlockingQueue[Optional[EventSet]] = new LinkedBlockingQueue[Optional[EventSet]]()
+  /** The exceptions already reported: one that a `finally` lets pass is thrown again. */
+  val seen: HashSet[Object] = new HashSet[Object]()
+  val thrown: HashMap[String, Int] = new HashMap[String, Int]()
+  var started: Boolean = false
+  var trace: DebugTrace? = null
+  var number: Int = 0
+
+  // ---- names and places ----
+
+  def isUser(tp: ReferenceType): Boolean = sources.fileOf(tp) != null
+
+  static def fileName(path: String): String = Path::of(path).getFileName().toString()
+
+  def place(at: Location): String {
+    val path = sources.fileOf(at.declaringType())
+    return (if path == null { at.declaringType().name() } else { fileName(path!!) }) + ":" + at.lineNumber()
+  }
+
+  def source(at: Location): String {
+    val path = sources.fileOf(at.declaringType())
+    return at.lineNumber() + " | " + (if path == null { "" } else { sources.lineText(path!!, at.lineNumber()) })
+  }
+
+  static def top(thread: ThreadReference): List[StackFrame] = thread.frames(0, Math::min(DEEPEST, thread.frameCount()))
+
+  /** The program's own frames. A constructor or a bridge without a line says nothing. */
+  def userFrames(thread: ThreadReference): List[Int] {
+    val out = new ArrayList[Int]()
+    val all = top(thread)
+    for var i: Int = 0; i < all.size(); i++ {
+      val at = all[i].location()
+      if at.lineNumber() > 0 && isUser(at.declaringType()) { out.add(i) }
+    }
+    return out
+  }
+
+  /** The points that the options name. A file that is not there is an error now, not a silence later. */
+  def findPoints(script: Path?): void {
+    foreach p in options.places {
+      if p.function() != null {
+        points.add(new DebugPoint(p, null, 0))
+        continue
+      }
+      var path: String? = if script == null { null } else { script!!.toString() }
+      if p.file() != null {
+        val found = sources.named(p.file()!!)
+        if found.isEmpty() { throw new IllegalArgumentException("there is no source " + p.file()) }
+        if found.size() > 1 { throw new IllegalArgumentException(p.file() + " can be any of " + String::join(", ", found)) }
+        path = found[0]
+      }
+      if path == null { throw new IllegalArgumentException("--at " + p.written() + " needs a file, such as main.on:" + p.written()) }
+      points.add(new DebugPoint(p, path, sources.codeLine(path!!, p.line())))
+    }
+  }
+
+  // ---- requests ----
+
+  static def simple(tp: ReferenceType): String = tp.name().substring(tp.name().lastIndexOf(".") + 1).replace('$', '.')
+
+  def bind(point: DebugPoint, at: Location): void {
+    val request = at.virtualMachine().eventRequestManager().createBreakpointRequest(at)
+    request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+    request.putProperty("point", point)
+    request.enable()
+    point.bound = true
+    point.requests.add(request)
+  }
+
+  synchronized def prepared(tp: ReferenceType): void {
+    val path = sources.fileOf(tp)
+    if path == null { return }
+    if !started {
+      started = true
+      // Before this, the exceptions are those of the compiler that the program runs in.
+      val request = tp.virtualMachine().eventRequestManager().createExceptionRequest(null, true, true)
+      request.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+      request.enable()
+    }
+    foreach point in points {
+      val function = point.place.function()
+      if function == null {
+        if point.path == path { foreach at in DapBreakpoints::starts(tp, point.line) { bind(point, at) } }
+        continue
+      }
+      val dot = function!!.lastIndexOf(".")
+      val name = function!!.substring(dot + 1)
+      if dot >= 0 && !("." + tp.name().replace('$', '.')).endsWith("." + function!!.substring(0, dot)) { continue }
+      foreach m in tp.methodsByName(name) {
+        if m.declaringType() != tp || m.isAbstract() || m.isNative() || m.isBridge() || m.isSynthetic() { continue }
+        val at: Location? = m.location()
+        if at != null { bind(point, at!!) }
+      }
+    }
+  }
+
+  def close(point: DebugPoint): void { foreach r in point.requests { r.disable() } }
+
+  // ---- what the program does ----
+
+  def events(from: VirtualMachine): void {
+    try {
+      while true {
+        val set = from.eventQueue().remove()
+        var look = false
+        foreach e in set {
+          if e is ClassPrepareEvent { prepared((e as ClassPrepareEvent).referenceType()) }
+          else if e is LocatableEvent && !values.isRunning() { look = true }
+        }
+        if look { stops.add(Optional::of(set)) } else { set.resume() }
+      }
+    } catch gone: VMDisconnectedException { }
+    stops.add(Optional::empty())
+  }
+
+  def text(thread: ThreadReference): DebugText = new DebugText(values, thread, false)
+
+  /** The variables a script shares with its functions, for a frame of that script. */
+  def shared(thread: ThreadReference, depth: Int): List[DapVariable] {
+    val host = new DapEvaluator(values, thread, depth).host()
+    return if isUser(host) { DapValues::staticsOf(host) } else { new ArrayList[DapVariable]() }
+  }
+
+  /** `known` has the long values already written in this report, with their names: they are not written twice. */
+  def variables(text: DebugText, depth: Int, shared: List[DapVariable], known: HashMap[String, String]): void {
+    val all = text.names(depth, shared)
+    var shown = 0
+    foreach (name, value) in all {
+      if shown == VARIABLES {
+        output.say("    ... (" + (all.size() - VARIABLES) + " more)")
+        break
+      }
+      shown += 1
+      val written = text.text(value)
+      val same: String? = known[written]
+      if same != null { output.say("    " + name + ": " + values.typeOf(value) + " = (as " + same + " above)") }
+      else { output.say("    " + text.line(name, value, written)) }
+      if same == null && written.length() > REPEATED { known.put(written, name) }
+    }
+  }
+
+  def heading(text: String): void {
+    number += 1
+    output.settle()
+    output.say("[" + number + "] " + text)
+  }
+
+  def callers(thread: ThreadReference): String {
+    val out = new ArrayList[String]()
+    val frames = userFrames(thread)
+    foreach i in frames {
+      if i == 0 { continue }
+      if out.size() == FRAMES {
+        out.add("... (" + (frames.size() - 1 - FRAMES) + " more)")
+        break
+      }
+      out.add(place(thread.frame(i as Int).location()))
+    }
+    return if out.isEmpty() { "" } else { ", called from " + String::join(" < ", out) }
+  }
+
+  def reached(point: DebugPoint, thread: ThreadReference): void {
+    if trace != null && point.place.isTrace() { return }
+    var complaint = ""
+    if point.place.condition() != null {
+      try {
+        if !new DapEvaluator(values, thread, 0).holds(point.place.condition()!!) { return }
+      } catch problem: DapFailure {
+        if point.complained { return }
+        point.complained = true
+        complaint = "  (the condition failed: " + problem.getMessage() + ")"
+      }
+    }
+    if output.isFull() {
+      close(point)
+      return
+    }
+    point.reports += 1
+    val at = thread.frame(0).location()
+    val text = text(thread)
+    if point.place.isTrace() {
+      heading("trace of " + DapSession::frameName(at) + callers(thread) + complaint)
+      variables(text, 0, new ArrayList[DapVariable](), new HashMap[String, String]())
+      follow(thread, text)
+    } else {
+      heading(place(at) + " in " + DapSession::frameName(at) + callers(thread) + complaint)
+      output.say("    " + source(at))
+      if options.shown.isEmpty() { variables(text, 0, shared(thread, 0), new HashMap[String, String]()) }
+      foreach expression in options.shown {
+        try {
+          output.say("    " + text.line(expression, new DapEvaluator(values, thread, 0).evaluate(expression)))
+        } catch problem: DapFailure { output.say("    " + expression + ": " + problem.getMessage()) }
+      }
+    }
+    if point.reports == options.hits { close(point) }
+  }
+
+  // ---- following a call ----
+
+  def snapshot(thread: ThreadReference, text: DebugText): LinkedHashMap[String, String] {
+    val out = new LinkedHashMap[String, String]()
+    foreach (name, value) in text.names(0, shared(thread, 0)) { out.put(name, text.text(value)) }
+    return out
+  }
+
+  def follow(thread: ThreadReference, text: DebugText): void {
+    val at = thread.frame(0).location()
+    val manager = thread.virtualMachine().eventRequestManager()
+    val exits = manager.createMethodExitRequest()
+    exits.addClassFilter(at.declaringType())
+    exits.addThreadFilter(thread)
+    exits.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+    exits.enable()
+    val made = new DebugTrace(thread, thread.frameCount(), at.method(), exits)
+    made.line = at.lineNumber()
+    made.before = snapshot(thread, text)
+    trace = made
+    next(thread)
+  }
+
+  def next(thread: ThreadReference): void {
+    val step = thread.virtualMachine().eventRequestManager().createStepRequest(thread, StepRequest::STEP_LINE, StepRequest::STEP_OVER)
+    foreach library in ["java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*"] { step.addClassExclusionFilter(library) }
+    if !sources.declares("onion") { step.addClassExclusionFilter("onion.*") }
+    step.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+    step.enable()
+  }
+
+  /** Ends the step that is under way, if any. */
+  static def forgetStep(thread: ThreadReference): void {
+    val manager = thread.virtualMachine().eventRequestManager()
+    foreach s in new ArrayList[StepRequest](manager.stepRequests()) { if s.thread() == thread { manager.deleteEventRequest(s) } }
+  }
+
+  def untrace(): void {
+    val t = trace!!
+    forgetStep(t.thread)
+    t.thread.virtualMachine().eventRequestManager().deleteEventRequest(t.exits)
+    trace = null
+  }
+
+  /** Reports the line that has just run, by what it changed. */
+  def ran(t: DebugTrace, note: String): void {
+    val now = snapshot(t.thread, text(t.thread))
+    val changes = new ArrayList[String]()
+    foreach (name, value) in now {
+      val old: String? = t.before[name]
+      if old == null { changes.add(name + " = " + value) } else if old != value { changes.add(name + ": " + old + " -> " + value) }
+    }
+    if !note.isEmpty() { changes.add(note) }
+    output.settle()
+    val path = sources.fileOf(t.method.declaringType())!!
+    output.say("    " + t.line + " | " + sources.lineText(path, t.line) + (if changes.isEmpty() { "" } else { "    # " + String::join(", ", changes) }))
+    t.before = now
+    t.lines += 1
+  }
+
+  def stepped(thread: ThreadReference): void {
+    if trace == null || trace!!.thread != thread { return }
+    val t = trace!!
+    forgetStep(thread)
+    val depth = thread.frameCount()
+    if depth < t.depth || depth == t.depth && thread.frame(0).location().method() != t.method {
+      output.say("    " + t.line + " | left by an exception")
+      untrace()
+      return
+    }
+    if depth == t.depth {
+      ran(t, "")
+      t.line = thread.frame(0).location().lineNumber()
+      if t.lines >= TRACED_LINES || output.isFull() {
+        output.say("    ... (the call goes on; " + t.lines + " lines shown)")
+        untrace()
+        return
+      }
+    }
+    next(thread)
+  }
+
+  def left(e: MethodExitEvent): void {
+    if trace == null || trace!!.thread != e.thread() || e.method() != trace!!.method || e.thread().frameCount() != trace!!.depth { return }
+    val nothing = e.method().returnTypeName() == "void"
+    ran(trace!!, if nothing { "returns" } else { "returns " + text(e.thread()).text(DapValues::unboxed(e.returnValue())) })
+    untrace()
+  }
+
+  // ---- exceptions ----
+
+  /** Who catches it, or null when it is not to be reported. */
+  def fate(e: ExceptionEvent): String? {
+    val frames = userFrames(e.thread())
+    if frames.isEmpty() { return null }
+    val at: Location? = e.catchLocation()
+    val all = top(e.thread())
+    if at == null {
+      // The JVM itself catches what goes wrong while it links a call.
+      for var i: Int = 0; i < frames[0]; i++ {
+        if all[i].location().declaringType().name() == "java.lang.invoke.MethodHandleNatives" { return null }
+      }
+      return "not caught"
+    }
+    val catcher = at!!.declaringType()
+    if isUser(catcher) { return if options.caught { "caught at " + place(at!!) } else { null } }
+    // A library that catches what it threw itself is no business of the program's.
+    for var i: Int = 0; i < all.size() && all[i].location().method() != at!!.method(); i++ {
+      if frames.contains(i) { return if DapSession::isLauncher(catcher.name()) { "not caught" } else { "caught by " + catcher.name() } }
+    }
+    return null
+  }
+
+  def message(thread: ThreadReference, exception: ObjectReference): String {
+    try {
+      val found = values.ask(thread, exception, "getMessage", "()Ljava/lang/String;")
+      if found is StringReference { return ": " + DebugText::cut((found as StringReference).value()) }
+    } catch problem: DapFailure { }
+    return ""
+  }
+
+  def raised(e: ExceptionEvent): void {
+    val fate = fate(e)
+    if fate == null || !seen.add(e.exception().uniqueID()) { return }
+    val thread = e.thread()
+    val frames = userFrames(thread)
+    val origin = place(thread.frame(frames[0]).location())
+    val times = (thrown[origin] ?: 0) + 1
+    thrown.put(origin, times)
+    if times > options.hits || output.isFull() && fate != "not caught" { return }
+    heading("exception " + DebugText::cut(e.exception().referenceType().name()) + message(thread, e.exception()) + "  (" + fate + ")")
+    stack(text(thread), frames)
+  }
+
+  /** Each of the program's frames with its variables; a script's shared ones come once. */
+  def stack(text: DebugText, frames: List[Int]): void {
+    val thread = text.stopped()
+    val hosts = new HashSet[Object]()
+    val known = new HashMap[String, String]()
+    // A frame is only good until a method is run in its thread.
+    val all = new ArrayList[Location]()
+    foreach f: StackFrame in top(thread) { all.add(f.location()) }
+    var shown = 0
+    for var i: Int = 0; i < frames.size(); i++ {
+      if shown == FRAMES {
+        output.say("  ... (" + (frames.size() - i) + " more calls)")
+        break
+      }
+      val at = all[frames[i]]
+      // A recursion says all there is to say in its first calls.
+      var same = i
+      while i >= 2 && same < frames.size() && all[frames[same]] == at && all[frames[i - 1]] == at && all[frames[i - 2]] == at { same += 1 }
+      if same > i {
+        output.say("  ... (" + (same - i) + " more calls at " + place(at) + ")")
+        i = same - 1
+        continue
+      }
+      shown += 1
+      output.say("  at " + place(at) + " in " + DapSession::frameName(at))
+      output.say("    " + source(at))
+      val shared = if hosts.add(new DapEvaluator(values, thread, frames[i]).host()) { shared(thread, frames[i]) } else { new ArrayList[DapVariable]() }
+      variables(text, frames[i], shared, known)
+    }
+    if thread.frameCount() > DEEPEST { output.say("  (" + thread.frameCount() + " calls in all)") }
+  }
+
+  // ---- a program that does not end ----
+
+  /** Stops the program where it is: at the next instruction of its own code, or, when it waits, anywhere. */
+  def interrupt(machine: VirtualMachine): ThreadReference? {
+    machine.suspend()
+    val manager = machine.eventRequestManager()
+    manager.deleteAllBreakpoints()
+    manager.deleteEventRequests(new ArrayList[StepRequest](manager.stepRequests()))
+    foreach r in manager.exceptionRequests() { r.disable() }
+    if trace != null { trace!!.exits.disable() }
+    foreach thread in machine.allThreads() {
+      if frames(thread).isEmpty() { continue }
+      val step = manager.createStepRequest(thread, StepRequest::STEP_MIN, StepRequest::STEP_INTO)
+      foreach library in ["java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*", "onion.*"] { step.addClassExclusionFilter(library) }
+      step.setSuspendPolicy(EventRequest::SUSPEND_ALL)
+      step.enable()
+    }
+    machine.resume()
+    val until = System::nanoTime() + 500000000L
+    while System::nanoTime() < until {
+      val stop = stops.poll(100L, TimeUnit::MILLISECONDS)
+      if stop == null { continue }
+      if stop!!.isEmpty() { return null }
+      foreach e in stop!!.get() { if e is StepEvent { return (e as StepEvent).thread() } }
+      stop!!.get().resume()
+    }
+    machine.suspend()
+    return null
+  }
+
+  def frames(thread: ThreadReference): List[Int] {
+    try {
+      return userFrames(thread)
+    } catch ended: IncompatibleThreadStateException { return new ArrayList[Int]() }
+  }
+
+  /** Why a thread stands still: the lock it wants and who has it, or the library method it is in. */
+  def waiting(thread: ThreadReference, inside: Boolean): String {
+    val lock: ObjectReference? = if thread.virtualMachine().canGetCurrentContendedMonitor() { thread.currentContendedMonitor() } else { null }
+    if lock != null && thread.status() == ThreadReference::THREAD_STATUS_MONITOR {
+      val owner: ThreadReference? = if thread.virtualMachine().canGetMonitorInfo() { lock!!.owningThread() } else { null }
+      return ", waits for the lock of " + simple(lock!!.referenceType()) + "@" + lock!!.uniqueID() + (if owner == null { "" } else { " that thread " + owner!!.name() + " holds" })
+    }
+    if inside { return "" }
+    val top = thread.frame(0).location()
+    return ", in " + top.declaringType().name() + "." + top.method().name()
+  }
+
+  def late(machine: VirtualMachine): void {
+    val able = interrupt(machine)
+    heading("still running after " + options.timeout + " s; stopped here")
+    var any = false
+    foreach thread in machine.allThreads() {
+      val frames = frames(thread)
+      if frames.isEmpty() { continue }
+      any = true
+      output.say("  thread " + thread.name() + waiting(thread, frames[0] == 0))
+      stack(new DebugText(values, thread, thread != able), frames)
+    }
+    if !any { output.say("  no thread is in the program's own code") }
+  }
+
+  // ---- the whole run ----
+
+  /** Looks at a stop and lets the program go on, whatever happens: without that it would stand still for good. */
+  def look(set: EventSet): void {
+    try {
+      inspect(set)
+    } catch gone: VMDisconnectedException {
+      throw gone
+    } catch problem: RuntimeException {
+      output.say("note: the debugger could not look at this stop: " + problem)
+    }
+    set.resume()
+  }
+
+  def inspect(set: EventSet): void {
+    foreach e: Event in set { if e is StepEvent { stepped((e as StepEvent).thread()) } }
+    foreach e: Event in set { if e is MethodExitEvent { left(e as MethodExitEvent) } }
+    foreach e: Event in set {
+      if e is BreakpointEvent { reached(e.request().getProperty("point") as DebugPoint, (e as BreakpointEvent).thread()) }
+      else if e is ExceptionEvent { raised(e as ExceptionEvent) }
+    }
+  }
+
+  def notes(): void {
+    foreach point in points {
+      val where = point.place.written()
+      if point.reports >= options.hits { output.say("note: only the first " + options.hits + " hits of " + where + " are shown (--hits)") }
+      else if point.reports == 0 && !point.bound && started {
+        output.say("note: " + (if point.place.function() == null { "no code was loaded for " } else { "no loaded class has a function " }) + where)
+      }
+      else if point.reports == 0 && started && !output.isFull() { output.say("note: " + where + " was never reached") }
+    }
+    foreach (origin, times) in thrown {
+      if times > options.hits { output.say("note: " + times + " exceptions at " + origin + ", the first " + options.hits + " are shown (--hits)") }
+    }
+    if output.isFull() { output.say("note: the report was cut; ask for less with a condition, --show or --hits") }
+  }
+
+  def command(address: String): List[String] {
+    val vm = new ArrayList[String](["-Xss16m", "-Dstdout.encoding=UTF-8", "-Dstderr.encoding=UTF-8", "-Dsun.stdout.encoding=UTF-8", "-Dsun.stderr.encoding=UTF-8"])
+    foreach name in ["user.language", "user.country"] {
+      val value: String? = System::getProperty(name)
+      if value != null && !value!!.isEmpty() { vm.add("-D" + name + "=" + value) }
+    }
+    val arguments = new LinkedHashMap[String, Object]()
+    arguments.put("vmArgs", vm)
+    arguments.put(if options.isProject() { "command" } else { "program" }, options.program[0])
+    arguments.put("args", new ArrayList[String](options.program.subList(1, options.program.size())))
+    if options.classpath != null { arguments.put("classpath", [options.classpath!!]) }
+    return DapSession::commandLine(arguments, address)
+  }
+
+  static def kill(process: Process): void {
+    val children = process.descendants().toList()
+    process.destroyForcibly()
+    foreach each in children { each.destroyForcibly() }
+  }
+
+  def watch(machine: VirtualMachine, until: Long): Boolean {
+    while true {
+      val stop = stops.poll(Math::max(0L, until - System::nanoTime()), TimeUnit::NANOSECONDS)
+      if stop == null {
+        late(machine)
+        return false
+      }
+      if stop!!.isEmpty() { return true }
+      look(stop!!.get())
+    }
+  }
+
+public:
+  /** Runs the program to its end. Throws IllegalArgumentException when the options do not fit it. */
+  def run(): void {
+    val script: Path? = if options.isProject() { null } else { directory.resolve(options.program[0]).toAbsolutePath().normalize() }
+    if script != null && !JFiles::isRegularFile(script!!) { throw new IllegalArgumentException("there is no file " + options.program[0]) }
+    val root = DapSources::projectOf(script ?: directory.toAbsolutePath().resolve("x.on"))
+    if script == null && root == null { throw new IllegalArgumentException("there is no project here (no onion.toml)") }
+    if root != null { sources.addProject(root!!) }
+    if script != null { sources.add(script!!.toString()) }
+    findPoints(script)
+
+    val listen = DapSession::connector("com.sun.jdi.SocketListen") as ListeningConnector
+    val listening = listen.defaultArguments()
+    listening.get("localAddress").setValue("127.0.0.1")
+    listening.get("port").setValue("0")
+    listening.get("timeout").setValue("60000")
+    val address = listen.startListening(listening)
+    val builder = new ProcessBuilder(command("127.0.0.1:" + address.substring(address.lastIndexOf(":") + 1)))
+    builder.directory(directory.toFile()).redirectInput(ProcessBuilder.Redirect::INHERIT)
+    builder.environment().remove("ONION_DAEMON")
+    val process = builder.start()
+    val ending = new Thread(() -> kill(process))
+    Runtime::getRuntime().addShutdownHook(ending)
+    val until = System::nanoTime() + options.timeout * 1000000000L
+    val streams = [output.follow(process.getInputStream(), "out| "), output.follow(process.getErrorStream(), "err| ")]
+    var finished = true
+    try {
+      val machine = listen.accept(listening)
+      listen.stopListening(listening)
+      val prepare = machine.eventRequestManager().createClassPrepareRequest()
+      foreach library in ["java.*", "javax.*", "jdk.*", "sun.*", "com.sun.*"] { prepare.addClassExclusionFilter(library) }
+      if !sources.declares("onion") { prepare.addClassExclusionFilter("onion.*") }
+      prepare.setSuspendPolicy(EventRequest::SUSPEND_EVENT_THREAD)
+      prepare.enable()
+      background("events") { events(machine) }
+      // A method that is run to show a value may never come back.
+      background("limit") {
+        Thread::sleep(options.timeout * 1000L + 5000L)
+        kill(process)
+      }
+      try {
+        finished = watch(machine, until)
+      } catch gone: VMDisconnectedException { }
+    } finally {
+      if !finished { kill(process) }
+    }
+    if finished { finished = process.waitFor(5L, TimeUnit::SECONDS) }
+    kill(process)
+    // A child it left behind may hold the streams open.
+    foreach each in streams { each.join(2000L) }
+    Runtime::getRuntime().removeShutdownHook(ending)
+    output.end()
+    notes()
+    if finished { output.say("exit code: " + process.exitValue()) }
+  }
+
+  static def background(name: String, body: () -> void): void {
+    val thread = new Thread(() -> body(), "onion-debug-" + name)
+    thread.setDaemon(true)
+    thread.start()
+  }
+}

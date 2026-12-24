@@ -192,6 +192,11 @@ public:
 
   static def size(file: File?): Long = if file == null { 0L } else { file.length() }
 
+  /** When the file was last changed, in epoch milliseconds as `DateTime` takes; 0 when it does not exist. */
+  static def lastModified(path: String): Long = new File(path).lastModified()
+
+  static def lastModified(file: File?): Long = if file == null { 0L } else { file.lastModified() }
+
   // ========== Path operations ==========
 
   /** Joins path segments given as a list. */

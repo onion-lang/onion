@@ -361,8 +361,57 @@ public:
     return host.lookupNotFound()
   }
 
-  def soleImportedTypeFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type, untyped: Object): Object {
-    val imported = staticCandidates(node.name())
+  def importedFunctions(name: String): ArrayList[ImportedStatics] = staticCandidates(name)
+
+  /** The static methods called `name` that a bare call may reach in each of `owners`. */
+  def functionsOf(owners: JList[TypedAST.ClassType], name: String): ArrayList[ImportedStatics] {
+    val out = new ArrayList[ImportedStatics]()
+    foreach owner: TypedAST.ClassType in owners {
+      val visible = new TreeSet[TypedAST.Method](host.candidates(owner, name, true))
+      visible.removeIf { m -> !MemberAccess::isMemberAccessible(m, host.definition()) }
+      if !visible.isEmpty() { out.add(new ImportedStatics(owner, visible)) }
+    }
+    return out
+  }
+
+  /** `name(b = 1)` among the functions of `imported`. Null when none has that name. */
+  def resolveNamed(node: AST.UnqualifiedMethodCall, imported: ArrayList[ImportedStatics], expected: TypedAST.Type, context: LocalContext): Object {
+    val args = node.argsList()
+    val pretyped = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    var owner: TypedAST.ClassType? = null
+    var chosen: TypedAST.Method? = null
+    foreach i: ImportedStatics in imported {
+      val classSubst = host.classSubstitution(i.owner())
+      val pick: CallPick? = host.pickNamed(i.candidates(), args, context, (m: TypedAST.Method) -> classSubst, pretyped)
+      if pick == null { return host.lookupError() }
+      val first = if pick.kind() == 0 { null } else { CallBits::method(pick.first()) }
+      if first != null && first !== chosen {
+        val second = if pick.kind() == 2 { CallBits::method(pick.second()) } else { chosen }
+        if second != null {
+          host.ambiguousMethod(node, first, second, Absent::noString(), Absent::noTypes())
+          return host.lookupError()
+        }
+        owner = i.owner()
+        chosen = first
+      }
+    }
+    if chosen == null {
+      if imported.size() != 1 { return host.lookupNotFound() }
+      val only = imported.get(0)
+      CallBits::reportNoNamedMatch(host, only.candidates(), node, args, only.owner(), node.name(), true, Absent::noString())
+      return host.lookupError()
+    }
+    val method = chosen as TypedAST.Method
+    val typeRef = owner as TypedAST.ClassType
+    val params: TypedAST.Term[]? = host.processNamedArguments(node, args, method, context, pretyped)
+    if params == null { return host.lookupError() }
+    return Items::of(host.buildNamedCall(node, method, params as TypedAST.Term[], node.typeArgsList(), host.classSubstitution(typeRef),
+      expected, context, args, (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, method, finalParams) as TypedAST.Term)))
+  }
+
+  /** The one type of `imported` whose method fits the arguments that need no expected type, with those arguments. */
+  def soleTypeFor(node: AST.UnqualifiedMethodCall, imported: ArrayList[ImportedStatics], context: LocalContext,
+                  expected: TypedAST.Type, untyped: Object): Object {
     if imported.isEmpty() { return host.noSoleType() }
     val typed: TypedAST.Term[]? = host.preliminaryParams(node.argsList(), context, untyped)
     if typed == null { return host.soleTypeFailed() }

@@ -46,6 +46,11 @@ public:
 
 public:
   def this {
+    test("+ is merge, and leaves the operands alone") {
+      val source = "val a = [\"x\": 1]\nval b = a + [\"x\": 2, \"y\": 3]\nvar c: Map[String, Int] = [:]\nc += a\nprintln(a.toString() + b + c)"
+      assert(captureScript(source, "None", []).output().contains("{x=1}{x=2, y=3}{x=1}"))
+    }
+
     test("getOrElse: the value, or the supplier's result when the key is absent") {
       assertSuccess("1 7", eval("return \"\" + m.getOrElse(\"a\") { 7 } + \" \" + m.getOrElse(\"z\") { 7 }"))
     }

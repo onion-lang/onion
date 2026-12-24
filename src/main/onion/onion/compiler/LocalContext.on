@@ -19,7 +19,9 @@ final class ReturnCollection {
 public:
   var depth: Int = 0
   val types: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
-  def this {}
+  /** What each `return` is typed against, or null. */
+  val expected: TypedAST.Type?
+  def this(expected: TypedAST.Type?) { this.expected = expected }
 }
 
 record LocalTypingView(visible: Map[String, TypedAST.Type], stable: Map[String, TypedAST.Type], flow: Map[String, TypedAST.Type])
@@ -374,8 +376,9 @@ public:
 
   // Each inference run has its own buffer and nesting depth. A nested lambda's
   // returns must never be collected for the enclosing one.
-  def startReturnTypeCollection(): List[TypedAST.Type] {
-    val collector = new ReturnCollection()
+  def startReturnTypeCollection(): List[TypedAST.Type] = startReturnTypeCollection(null)
+  def startReturnTypeCollection(expected: TypedAST.Type?): List[TypedAST.Type] {
+    val collector = new ReturnCollection(expected)
     collectors.push(collector)
     return collector.types
   }
@@ -388,6 +391,8 @@ public:
   def popReturnTypeCollectionDepth(): void {
     if hasReturnTypeCollector() && collectors.peek().depth > 0 { collectors.peek().depth -= 1 }
   }
+  def expectedOfCollectedReturns(): TypedAST.Type? =
+    if collectingReturnTypes() { collectors.peek().expected } else { null }
   def collectReturnType(tp: TypedAST.Type): void {
     if collectingReturnTypes() && tp != null { collectors.peek().types.add(tp) }
   }

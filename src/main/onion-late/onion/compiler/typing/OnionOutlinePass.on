@@ -634,7 +634,9 @@ final class OnionOutlinePass {
     }
     if !userDefined.contains("copy") {
       // A generic record's copy returns the record at its own type arguments (#3101).
-      definition.add(host.newMethod(node.location(), Modifier::PUBLIC | Modifier::SYNTHETIC_RECORD, definition, "copy", argTypes, asType(definition.selfType())))
+      val copy = host.newMethod(node.location(), Modifier::PUBLIC | Modifier::SYNTHETIC_RECORD, definition, "copy", argTypes, asType(definition.selfType()))
+      copy.setArgumentsWithDefaults(host.named(node.argsList(), argTypes))
+      definition.add(copy)
     }
     processRecordClauses(run, node, argTypes)
   }
@@ -898,13 +900,17 @@ final class OnionOutlinePass {
     })
   }
 
+  /** The top level of a file is public, but for what is written `internal`: that stays in its module. */
+  static def topLevelAccess(modifiers: Int): Int =
+    if Modifier::isInternal(modifiers) { modifiers } else { modifiers | Modifier::PUBLIC }
+
   static def processGlobalVariable(run: OutlineRun, node: AST.GlobalVariableDeclaration): void {
     val host = run.host
     val typeRef: Object = host.mapFrom(node.typeRef())
     if typeRef == null { return }
     // Not final on the JVM: the initializer runs in `start`, and only <clinit> may write a
     // static final field. The type checker still keeps a `val` immutable.
-    val withPublic = node.modifiers() | Modifier::PUBLIC
+    val withPublic = topLevelAccess(node.modifiers()) | Modifier::STATIC
     val modifier = withPublic - (withPublic & Modifier::FINAL)
     val top: Object = host.topClass()
     // A top class that is not a source class (a classpath collision) gets nothing.
@@ -940,7 +946,7 @@ final class OnionOutlinePass {
         if top is TypedAST.ClassDefinition {
           val container = top as TypedAST.ClassDefinition
           // Final: a top-level function is never overridden, so tail calls become loops.
-          val modifier = node.modifiers() | Modifier::PUBLIC | Modifier::FINAL | Modifier::STATIC
+          val modifier = topLevelAccess(node.modifiers()) | Modifier::FINAL | Modifier::STATIC
           val throwsTypes = host.throwsTypes(node.throwsTypesList())
           val hasVararg = lastIsVararg(node.argsList())
           val annotations = host.annotationNames(node.annotationsList())
@@ -959,7 +965,7 @@ final class OnionOutlinePass {
     if entry == null { return }
     val aliasTypeParams = host.createTypeParams(node.typeParametersList())
     host.setAliasTypeParams(entry as TypeAliasEntry, aliasTypeParams)
-    host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, entry as TypeAliasEntry) })
+    host.withTypeParams(aliasTypeParams, true, () -> { host.checkAliasTarget(node, host.typeAlias(host.fqcn(node.name()))) })
   }
 
 public:

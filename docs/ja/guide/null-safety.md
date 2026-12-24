@@ -81,6 +81,25 @@ val s2: String? = "hello"
 val len2: Int = s2?.length() ?: -1  // 5
 ```
 
+### 型の違うフォールバック
+
+値とフォールバックの型が違うときは、共通の型に決まります。
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+val circles: Map[String, Circle] = [:]
+val shape: Shape = circles["a"] ?: new Square(2)
+
+val found: Option[Circle] = Option::none()
+val other: Shape = found.getOrElse(new Square(2))
+```
+
+- `orElse`、`orElseGet`、`recover`、`recoverWith` も同じです。`Option`、`Result`、`Outcome`、`Future` で使えます。
+- 共通の型が `Object` しかないときはエラーです。`?:` では E0001、メソッドでは E0005 になります。
+
 ### 右辺に制御式を書けるElvis
 
 `?:` の右辺には `throw` や `return` などの制御式も書けます。値が欠けているときに早期に失敗・脱出する簡潔な書き方になります。
@@ -353,6 +372,27 @@ if n != null { f(n) }
 - `List[Int]` への `xs.add(null)` はコンパイルできません。ただし、リストを受け取った Java のコードは null を入れられます。その場合、`xs` からの読み出しは警告しません。
 
 詳細は[仕様](../reference/specification.md)を参照してください。
+
+### null を返し得るライブラリの呼び出し
+
+「何もない」を null で答える標準ライブラリの呼び出しは、nullable な型を返します。
+結果を確かめずに使うと E0070 になります。
+
+```onion
+def agent(req: Server.Request): String = req.header("User-Agent") ?: "unknown"
+
+def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
+```
+
+| null になるとき | 呼び出し |
+|---|---|
+| ヘッダー、オプション、パスがない | サーバーのリクエストとレスポンスの `header(name)`、`Args` の `option(name)`、`Config::get` |
+| キーがない、または別の型の値が入っている | `Json::get`、`getString`、`getInt` などの読み出し、`asObject`、`asArray` |
+| テキストを解析できない | `Json::parseOrNull`、`Yaml::parseOrNull` |
+| もう読むものがない | `Net` の `readLine()`、チャンネルの `receive()` と `receiveTimeout(n)` |
+| 値がない | `orNull()`、`minOrNull()`、`maxOrNull()`、`Json::value` の `asString()` と `raw()` |
+
+`Json::parse` の型は `Object` のままです。ただし、文書が `null` なら結果も null です。
 
 ## 次のステップ
 

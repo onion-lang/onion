@@ -1,6 +1,6 @@
 import { regression.HintSuite }
 
-class ObjectMemberHintI18nSpec extends HintSuite {
+class AnonymousClassHintI18nSpec extends HintSuite {
   val key: String = "error.parsing.hint.object_member"
   def compileErrors(src: String): String = messages(src, "test.on", 10, "\n")
 
@@ -88,4 +88,4 @@ if xs.isEmpty() { println("empty") }
   }
 }
 
-new ObjectMemberHintI18nSpec().run()
+new AnonymousClassHintI18nSpec().run()

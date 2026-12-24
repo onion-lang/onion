@@ -788,6 +788,19 @@ public:
     return result as TypedAST.Term
   }
 
+  /** The body of a method of `new L { ... }`, as a value of `function`, with the parameter types the method declares. */
+  def typeMethodBody(node: AST.ClosureExpression, context: LocalContext, function: TypedAST.ClassType, argTypes: TypedAST.Type[],
+                     isVoid: Boolean): TypedAST.Term? {
+    val call = host.methods(host.rawOf(function))[0]
+    val subst = TypeSubstitution::classSubstitution(asType(function))
+    val result = host.typeArguments(asType(function))[argTypes.length]
+    val typedMethod = new ClosureMethod(call, argTypes, result)
+    val inferred: TypedAST.Type? = if isVoid { TypedAST.BasicType::VOID } else { null }
+    val term: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, substitutedArgs(call, subst), result, call,
+      typedMethod, inferred, !host.containsReturn(node.body()), function, false))
+    return if term == null { null } else { term as TypedAST.Term }
+  }
+
   /** Whether the function type `target` has an abstract method of `arity` parameters. */
   def takes(target: TypedAST.ClassType, arity: Int): Boolean {
     foreach m in host.methods(host.rawOf(AppliedTypeViews::functionalView(target))) {

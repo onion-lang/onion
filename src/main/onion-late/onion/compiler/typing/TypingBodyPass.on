@@ -27,6 +27,7 @@ final class TypingBodyPass {
   val casts: OnionCasts
   val elvises: OnionElvis
   val closures: OnionClosures
+  val anonymous: OnionAnonymousObjects
   val references: OnionMethodReferences
   val lowering: OnionBlockElements
   val controlHost: ControlHost
@@ -64,6 +65,8 @@ public:
     elvises = new OnionElvis(host)
     closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
     references = new OnionMethodReferences(typing, calls, closures, bodyContext)
+    anonymous = new OnionAnonymousObjects(this, new ConstructionHost(typing, bodyContext, this), new OutlinePassHost(typing, unitContext),
+      new DuplicationAccess(typing, unitContext))
     lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
     controlHost = new ControlHost(typing, bodyContext, this)
     control = new OnionControlExpressions(controlHost)
@@ -96,6 +99,7 @@ public:
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def operators(): OnionOperatorTyping = ops
   def controlExpressionTyping(): OnionControlExpressions = control
+  def closureTyping(): OnionClosures = closures
   def constructionTyping(): OnionConstructionTyping = construction
   def typeSelectStatement(node: AST.MatchExpression, context: LocalContext): TypedAST.Term =
     selections.typeMatch(node, context, true, null)
@@ -149,7 +153,7 @@ public:
       }
       return null
     }
-    val target = new AST.CurrentInstance(node.location())
+    val target = AST.CurrentInstance::enclosing(node.location())
     return calls.tryMemberSelectionQuiet(new AST.MemberSelection(node.location(), target, node.name()), context)
   }
 
@@ -302,7 +306,8 @@ public:
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
-    return calls.typeMethodCall(node, context, expected)
+    val made: TypedAST.Term? = calls.typeMethodCall(node, context, expected)
+    return if made == null { Absent::noTerm() } else { calls.throughAccessor(made as TypedAST.Term) }
   }
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
@@ -369,6 +374,10 @@ public:
   def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     return construction.typeNewObject(node, context, expected)
+  }
+  def anonymousObject(node: AST.AnonymousObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    references.inArguments(node.argsList(), context)
+    return anonymous.typeAnonymousObject(node, context, expected)
   }
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typePostUpdate(node, term, symbol, kind, context)

@@ -94,6 +94,7 @@ public:
   }
   def fieldAccessorDescriptor(field: TypedAST.FieldRef, write: Boolean): String = owner.accessorDescriptor(field, write)
   def hostName(): String = owner.currentHostName()
+  def noteConstructed(made: Object): void { owner.noteConstructed(made) }
   def superTarget(superClass: TypedAST.ClassType, method: TypedAST.Method): TypedAST.Method {
     val nothing: TypedAST.Method? = null
     return nothing as TypedAST.Method
@@ -230,6 +231,9 @@ final class OnionCodeGeneration {
     try {
       val main = new CompiledClass(classDef.name(), outputDirectory(), classEmitter.emitClass(classDef))
       val closures = st.book().closures()
+      foreach anonymous in st.book().anonymous() {
+        foreach compiled in generateIsolated(anonymous) { closures.add(compiled) }
+      }
       val all = new CompiledClass[closures.size() + 1]
       all[0] = main
       for var i: Int = 0; i < closures.size(); i++ { all[i + 1] = closures.get(i) }
@@ -283,6 +287,11 @@ public:
     }
     val nothing: TypedAST.ClassDefinition? = null
     return nothing as TypedAST.ClassDefinition
+  }
+
+  /** The class of `new L { ... }` is written out with the class whose code makes the object. */
+  def noteConstructed(made: Object): void {
+    if made is TypedAST.ClassDefinition && (made as TypedAST.ClassDefinition).isAnonymous() { state().book().addAnonymous(made as TypedAST.ClassDefinition) }
   }
 
   /** The class whose code (methods and closures) is being generated. */

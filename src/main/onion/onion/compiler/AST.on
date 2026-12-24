@@ -66,6 +66,8 @@ public:
     declaration.copy(argsList = args, block = block)
   static def withMethodParts(method: MethodDeclaration, args: List[Argument], block: BlockExpression): MethodDeclaration =
     method.copy(argsList = args, block = block)
+  static def withoutBody(method: MethodDeclaration): MethodDeclaration = method.copy(block = null)
+  static def withInit(field: FieldDeclaration, value: Expression): FieldDeclaration = field.copy(init = value)
   static def withoutRequires(method: MethodDeclaration): MethodDeclaration =
     method.copy(requiresList = Collections::emptyList[Expression]())
 
@@ -410,7 +412,15 @@ public:
   /** The parser retains whether the source used self instead of this. */
   final class CurrentInstance(val rawlocation: Location) conforms Expression {
     var selfFlag: Boolean = false
+    var enclosingFlag: Boolean = false
   public:
+    /** The object of the class around, where `this` is an object made by `new L { ... }`. */
+    static def enclosing(location: Location): CurrentInstance {
+      val made = new CurrentInstance(location)
+      made.enclosingFlag = true
+      return made
+    }
+    def isEnclosing(): Boolean = enclosingFlag
     def spelledSelf(): Boolean = selfFlag
     def writtenAsSelf(): CurrentInstance { selfFlag = true; return this }
     def location(): Location = rawlocation
@@ -638,6 +648,20 @@ public:
   record NewArrayWithValues(location: Location, typeRef: TypeNode, valuesList: List[Expression]) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), typeRef(), valuesList())
+  }
+
+  /** A method written in the body of an [[AnonymousObject]]: its header, and its body as a lambda whose first parameter is `this`. */
+  record AnonymousMethod(header: MethodDeclaration, body: ClosureExpression) conforms Node {
+  public:
+    def location(): Location = header.location()
+    def components(): Object[] = AST::values(header(), body())
+  }
+
+  /** `new L(args) { def f(): Int = 1 }`: an object of an unnamed class that extends or implements `typeRef`. */
+  record AnonymousObject(location: Location, typeRef: TypeNode, argsList: List[Expression], fieldsList: List[FieldDeclaration],
+      methodsList: List[AnonymousMethod]) conforms Expression {
+  public:
+    def components(): Object[] = AST::values(location(), typeRef(), argsList(), fieldsList(), methodsList())
   }
 
   record NewObject(location: Location, typeRef: TypeNode, argsList: List[Expression]) conforms Expression {

@@ -148,15 +148,26 @@ val thread: Thread = new Thread(task)
 thread.start()
 ```
 
-Onion には匿名クラスがありません。Java の `new Runnable() { ... }` は構文エラーになります。
-抽象メソッドが 1 つのインターフェースなら、代わりにラムダを渡します：
+抽象メソッドが 1 つのインターフェースなら、ラムダで足ります：
 
 ```onion
 val thread: Thread = new Thread(() -> println("Task is running"))
 thread.start()
 ```
 
-そうでなければ、上のように名前付きクラスを宣言します（クラスなら `extends`、インターフェースなら `conforms`）。
+メソッドが複数あるときや Java のクラスを継承するときは、Java の匿名クラスのようにその場で実装できます（[詳しくは](inheritance.md#implementing-on-the-spot)）：
+
+```onion
+import { java.util.* }
+
+val recent = new LinkedHashMap[String, Int](16, 0.75f, true) {
+  override def removeEldestEntry(e: Map.Entry[String, Int]): Boolean = size() > 2
+}
+recent["a"] = 1
+recent["b"] = 2
+recent["c"] = 3
+println(recent)   // {b=2, c=3}
+```
 
 ## Javaクラスの拡張
 

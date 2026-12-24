@@ -158,6 +158,12 @@ public:
   def tryFindMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): Object =
     MethodCallGlue::tryFindMethod(calls, node, target, name, params)
 
+  /** `name` in the superclass of `contextClass`, which may be the class of a `new L { ... }`. */
+  def tryFindInherited(node: AST.Node, contextClass: TypedAST.ClassDefinition, name: String, params: TypedAST.Term[]): Object {
+    val receiver: TypedAST.Type? = if contextClass.isAnonymous() { contextClass } else { null }
+    return calls.tryFindMethod(node, contextClass.superClass(), name, params, receiver as TypedAST.Type)
+  }
+
   // ---- retyping arguments
   def retypeForExpected(target: TypedAST.ObjectType, name: String, xs: java.util.List[AST.Expression], params: TypedAST.Term[], context: LocalContext,
                         isStatic: Boolean, receiver: Object?): TypedAST.Term[] =

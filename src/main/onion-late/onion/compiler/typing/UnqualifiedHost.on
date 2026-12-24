@@ -92,6 +92,13 @@ public:
   def existsMethod(target: TypedAST.ClassType, name: String, kind: Int): Boolean =
     calls.existsMethodMatching(target, name, (m: TypedAST.Method) ->
       if kind == 1 { calls.isInstanceMethod(m) } else if kind == 2 { calls.isStaticMethod(m) } else { true })
+  /**
+   * `f(..)` in the body of `new L { ... }`, where `f` is a method of that object: `this.f(..)`.
+   */
+  def callOnSelf(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val loc = node.location()
+    return calls.pass().methodCall(new AST.MethodCall(loc, new AST.CurrentInstance(loc), node.name(), node.argsList(), node.typeArgsList()), context, expected)
+  }
   def resolveArgsAfterFailure(target: TypedAST.ClassType, node: AST.UnqualifiedMethodCall, context: LocalContext, onlyStatic: Boolean): TypedAST.Term[] =
     calls.resolveArgsAfterFailure(target, node.name(), node.argsList(), context,
       (m: TypedAST.Method) -> !onlyStatic || calls.isStaticMethod(m), null)

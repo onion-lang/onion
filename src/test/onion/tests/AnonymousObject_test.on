@@ -1,0 +1,143 @@
+import { regression.ShellSuite }
+
+/** `new L { members }`: an interface or a class implemented where the object is made. */
+class AnonymousObjectSpec extends ShellSuite {
+  val counter: String = """interface Counter {
+  def add(n: Int): void
+  def total(): Int
+}
+"""
+
+  def lines(program: String): String = captureScript(program, "None", []).output().trim().replace("\r", "").replace("\n", " ")
+
+public:
+  def this {
+    test("an interface with two methods") {
+      assert(lines(counter + """val c = new Counter {
+  var sum: Int = 0
+  def add(n: Int): void { sum += n }
+  def total(): Int = sum
+}
+c.add(2); c.add(3)
+println(c.total())
+""") == "5")
+    }
+
+    test("the body reads and writes the locals around it") {
+      assert(lines(counter + """def make(start: Int): Counter {
+  var sum = start
+  return new Counter {
+    def add(n: Int): void { sum = sum + n }
+    def total(): Int = sum
+  }
+}
+val a = make(1)
+val b = make(10)
+a.add(1); b.add(5)
+println(a.total() + " " + b.total())
+""") == "2 15")
+    }
+
+    test("the body uses private members of the class around it") {
+      assert(lines(counter + """class Shop {
+  var sold: Int = 0
+  def note(n: Int): void { sold += n }
+public:
+  def counter(): Counter = new Counter {
+    def add(n: Int): void { note(n); sold++ }
+    def total(): Int = sold
+  }
+}
+val c = new Shop().counter()
+c.add(4)
+println(c.total())
+""") == "5")
+    }
+
+    test("the type arguments come from the expected type or are written") {
+      assert(lines("""import { java.util.* }
+val it: Iterator[Int] = new Iterator {
+  var i: Int = 0
+  def hasNext(): Boolean = i < 3
+  def next(): Int { i++; return i }
+}
+var sum = 0
+while it.hasNext() { sum += it.next() }
+val byLength = new Comparator[String] {
+  def compare(a: String, b: String): Int = a.length() - b.length()
+}
+println(sum + " " + ["ccc", "a"].sortedWith(byLength))
+""") == "6 [a, ccc]")
+    }
+
+    test("a class with arguments, super and an inherited protected method") {
+      assert(lines("""abstract class Job(val name: String) {
+protected:
+  def step(n: Int): String = "step" + n
+public:
+  abstract def work(): String
+  def run(): String = name + ":" + work()
+  def tag(): String = "job"
+}
+val j = new Job("clean") {
+  def work(): String = step(4) + this.step(5)
+  override def tag(): String = super.tag() + "!"
+}
+println(j.run() + " " + j.tag())
+""") == "clean:step4step5 job!")
+    }
+
+    test("a Java class of another package, with its protected method") {
+      assert(lines("""import { java.util.* }
+val recent = new LinkedHashMap[String, Int](16, 0.75f, true) {
+  override def removeEldestEntry(e: Map.Entry[String, Int]): Boolean = size() > 2
+}
+recent["a"] = 1; recent["b"] = 2; recent["c"] = 3
+val loader = new ClassLoader() {
+  override def toString(): String { val me = this; return "" + findLibrary("q") + me.findLibrary("q") }
+}
+println(recent.toString() + " " + loader)
+""") == "{b=2, c=3} nullnull")
+    }
+
+    test("the superclass's constructor may call a method of the body") {
+      assert(lines("""abstract class Base {
+public:
+  def this { println(name()) }
+  abstract def name(): String
+}
+val word = "ready"
+val b = new Base { def name(): String = word }
+""") == "ready")
+    }
+
+    test("one inside another, in a lambda, a field and a constructor") {
+      assert(lines("""interface A { def f(): Int; def g(): Int }
+class Holder {
+  val inField: A = new A { def f(): Int = n; def g(): Int = 0 }
+  val n: Int = 4
+public:
+  val inConstructor: A
+  def this(k: Int) { inConstructor = new A { def f(): Int = k; def g(): Int = 0 } }
+  def sum(): Int = inField.f() + inConstructor.f()
+}
+val nested = new A {
+  def f(): Int {
+    val inner = new A { def f(): Int = 7; def g(): Int = 0 }
+    return inner.f() + g()
+  }
+  def g(): Int = 1
+}
+val many = [1, 2].map { x -> new A { def f(): Int = x * 2; def g(): Int = x } }
+println(new Holder(3).sum() + " " + nested.f() + " " + many.map { a -> a.f() })
+""") == "7 8 [2, 4]")
+    }
+
+    test("a `{` after a condition is still the block") {
+      assert(lines("""if new Object() == null { println(1) } else { println(2) }
+""") == "2")
+    }
+  }
+}
+
+new AnonymousObjectSpec().run()

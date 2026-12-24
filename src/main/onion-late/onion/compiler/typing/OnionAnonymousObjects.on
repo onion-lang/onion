@@ -1,0 +1,360 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.Absent
+  onion.compiler.ClosureLocalBinding
+  onion.compiler.Items
+  onion.compiler.LocalContext
+  onion.compiler.LocalFrame
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.NodeVisitor
+  onion.compiler.OnionAstScans
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  java.lang.Integer as JInteger
+}
+
+/** Finds a `return` with a value in the body of a method that gives none. */
+final class ValueReturn(val scans: OnionAstScans) conforms NodeVisitor {
+public:
+  var found: AST.Node? = null
+
+  def visit(node: AST.Node): void {
+    if node is AST.ClosureExpression { return }
+    if node is AST.ReturnExpression {
+      val result: AST.Expression? = (node as AST.ReturnExpression).result()
+      if result != null { found = node }
+    }
+    scans.visitChildren(node, this)
+  }
+}
+
+/** A method of an unnamed class: what it declares, the field that holds its body, and that body as a function. */
+final class AnonymousBody(val node: AST.AnonymousMethod, val method: TypedAST.MethodDefinition, val params: List[TypeParam],
+    val function: TypedAST.ClassType, val field: TypedAST.FieldDefinition) {
+public:
+  def node(): AST.AnonymousMethod = node
+  def method(): TypedAST.MethodDefinition = method
+  def params(): List[TypeParam] = params
+  def function(): TypedAST.ClassType = function
+  def field(): TypedAST.FieldDefinition = field
+}
+
+/**
+ * `new L(args) { members }`: an object of an unnamed class that extends or implements `L`.
+ *
+ * Each method's body is typed as a lambda written in the same place, whose first parameter is
+ * `this`. So it sees the locals, fields and methods around it the way any lambda does. The class
+ * itself keeps these functions in fields, and its methods only call them:
+ *
+ *   val it = new Host$Anon1(args, (this, n) -> ..., ...)   the bodies, after L's own arguments
+ *   it.count = 0                                           the fields, in the order written
+ *
+ * The class exists in the typed tree only as the owner of that constructor. Code generation
+ * writes it out where the object is made, so a second typing of the same source leaves nothing behind.
+ */
+final class OnionAnonymousObjects {
+  val pass: TypingBodyPass
+  val host: ConstructionHost
+  val outline: OutlinePassHost
+  val duplication: DuplicationAccess
+  /** The number in the name of each object's class. */
+  val numbers: IdentityHashMap[AST.Node, JInteger] = new IdentityHashMap[AST.Node, JInteger]()
+
+  static def rawOf(t: TypedAST.ClassType): TypedAST.ClassType =
+    if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
+
+  def numberOf(node: AST.Node): Int {
+    val known: JInteger? = numbers.get(node)
+    if known != null { return known.intValue() }
+    val number = numbers.size() + 1
+    numbers.put(node, number)
+    return number
+  }
+
+  /** `new L(args)`, with `L` allowed to be abstract; for an interface, nothing to construct. */
+  def construct(node: AST.AnonymousObject, context: LocalContext, expected: TypedAST.Type): TypedAST.NewObject? {
+    val made = new AST.NewObject(node.location(), node.typeRef(), node.argsList())
+    val term: TypedAST.Term? = pass.constructionTyping().typeForSubclass(made, context, expected)
+    if term is TypedAST.NewObject { return term as TypedAST.NewObject }
+    return null
+  }
+
+  def interfaceType(node: AST.AnonymousObject, context: LocalContext, expected: TypedAST.Type): TypedAST.ClassType? {
+    val made = new AST.NewObject(node.location(), node.typeRef(), node.argsList())
+    val fromExpected = pass.constructionTyping().diamondType(made, expected)
+    if fromExpected != null { return fromExpected }
+    val mapped: TypedAST.Type? = outline.mapFrom(node.typeRef())
+    return if mapped is TypedAST.ClassType { mapped as TypedAST.ClassType } else { null }
+  }
+
+  /** Whether `t` may have a subclass here; an error otherwise. */
+  def extensible(node: AST.AnonymousObject, t: TypedAST.ClassType): Boolean {
+    val raw = rawOf(t)
+    if Modifier::isFinal(raw.modifier()) {
+      host.report(SemanticError::ILLEGAL_INHERITANCE, node.typeRef(), Items::of(asType(raw).name(), "finalSuper"))
+      return false
+    }
+    if Modifier::isSealed(raw.modifier()) || !raw.javaPermittedSubclassNames().isEmpty() {
+      host.report(SemanticError::ILLEGAL_INHERITANCE, node.typeRef(), Items::of(asType(raw).name(), "sealedSuper"))
+      return false
+    }
+    return true
+  }
+
+  def boxed(t: TypedAST.Type): TypedAST.Type =
+    if host.isVoid(t) { asType(host.rootClass()) } else if t is TypedAST.BasicType { asType(host.boxedType(t as TypedAST.BasicType)) } else { t }
+
+  /** `FunctionN[this, params..., result]`. */
+  def functionType(unnamed: TypedAST.ClassDefinition, args: TypedAST.Type[], result: TypedAST.Type): TypedAST.ClassType {
+    val typeArgs = new TypedAST.Type[args.length + 2]
+    typeArgs[0] = unnamed
+    for var i: Int = 0; i < args.length; i++ { typeArgs[i + 1] = boxed(args[i]) }
+    typeArgs[args.length + 1] = boxed(result)
+    return AppliedTypeViews::appliedType(host.load("onion.Function" + (args.length + 1)), typeArgs)
+  }
+
+  static def callOf(function: TypedAST.ClassType): TypedAST.Method = rawOf(function).methods("call")[0]
+
+  /** Declares a method, and the field its body goes into. Null after an error. */
+  def declare(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousMethod, index: Int): AnonymousBody? {
+    val header = node.header()
+    val written: AST.TypeNode? = header.returnType()
+    if written == null {
+      host.report(SemanticError::RETURN_TYPE_REQUIRED, header, Items::of(header.name()))
+      return null
+    }
+    if header.argsList().size() > 9 {
+      host.report(SemanticError::LAMBDA_ARITY_MISMATCH, header, Items::of(header.argsList().size(), unnamed, 9))
+      return null
+    }
+    val params = outline.createTypeParams(header.typeParametersList())
+    val made = new ArrayList[AnonymousBody]()
+    outline.withTypeParams(params, false, () -> {
+      val args: TypedAST.Type[]? = outline.typesOf(header.argsList())
+      val result: TypedAST.Type? = outline.mapFrom(written as AST.TypeNode)
+      if args != null && result != null {
+        val isVararg = !header.argsList().isEmpty() && header.argsList()[header.argsList().size() - 1].isVararg()
+        val method = outline.newMethod(header.location(), header.modifiers() | Modifier::PUBLIC, unnamed, header.name(), args as TypedAST.Type[],
+          result as TypedAST.Type, outline.typeParameters(params), outline.throwsTypes(header.throwsTypesList()), isVararg,
+          outline.annotationNames(header.annotationsList()))
+        val function = functionType(unnamed, args as TypedAST.Type[], result as TypedAST.Type)
+        val field = new TypedAST.FieldDefinition(header.location(), Modifier::PRIVATE | Modifier::SYNTHETIC, unnamed, "body#" + index, rawOf(function))
+        made.add(new AnonymousBody(node, method, params, function, field))
+      }
+    })
+    return if made.isEmpty() { null } else { made[0] }
+  }
+
+  /** `def f(n: Int): Int`, as a call of the function in the field: `return body.call(this, n)`. */
+  def callBody(unnamed: TypedAST.ClassDefinition, body: AnonymousBody): void {
+    val method = body.method()
+    val frame = new LocalFrame(null)
+    val args = method.arguments()
+    val passed = new TypedAST.Term[args.length + 1]
+    passed[0] = new TypedAST.This(unnamed)
+    for var i: Int = 0; i < args.length; i++ {
+      val slot = frame.add("arg" + i, args[i])
+      val ref = new TypedAST.RefLocal(new ClosureLocalBinding(0, slot, args[i], false, false))
+      passed[i + 1] = if args[i] is TypedAST.BasicType { host.boxing(ref) } else { ref }
+    }
+    val call = new TypedAST.Call(new TypedAST.RefField(new TypedAST.This(unnamed), body.field()), callOf(body.function()), passed)
+    val result = method.returnType()
+    val statements = new ArrayList[TypedAST.ActionStatement]()
+    if host.isVoid(result) {
+      statements.add(new TypedAST.ExpressionActionStatement(call))
+      statements.add(new TypedAST.Return(null))
+    } else {
+      val value = new TypedAST.AsInstanceOf(call, boxed(result))
+      statements.add(new TypedAST.Return(if result is TypedAST.BasicType { host.unboxing(value, result as TypedAST.BasicType) } else { value }))
+    }
+    method.setBlock(new TypedAST.StatementBlock(null, statements.toArray(new TypedAST.ActionStatement[0])))
+    method.setFrame(frame)
+  }
+
+  /** The body of a method as a function of `this` and its parameters. */
+  def bodyOf(unnamed: TypedAST.ClassDefinition, body: AnonymousBody, context: LocalContext): TypedAST.Term? {
+    val method = body.method()
+    if host.isVoid(method.returnType()) {
+      val search = new ValueReturn(new OnionAstScans())
+      search.visit(body.node().body().body())
+      if search.found != null {
+        host.report(SemanticError::CANNOT_RETURN_VALUE, search.found as AST.Node, Items::of(TypedAST.BasicType::VOID))
+        return null
+      }
+    }
+    val args = method.arguments()
+    val types = new TypedAST.Type[args.length + 1]
+    types[0] = unnamed
+    for var i: Int = 0; i < args.length; i++ { types[i + 1] = args[i] }
+    val typed = new ArrayList[TypedAST.Term]()
+    outline.withTypeParams(body.params(), false, () -> {
+      val term: TypedAST.Term? = pass.closureTyping().typeMethodBody(body.node().body(), context, body.function(), types, host.isVoid(method.returnType()))
+      if term != null { typed.add(term as TypedAST.Term) }
+    })
+    return if typed.isEmpty() { null } else { typed[0] }
+  }
+
+  /** The constructor: `L`'s own arguments, then a function for each method, stored before `super(...)` runs. */
+  def constructor(unnamed: TypedAST.ClassDefinition, superArgs: TypedAST.Type[], bodies: List[AnonymousBody]): TypedAST.ConstructorDefinition {
+    val frame = new LocalFrame(null)
+    val types = new TypedAST.Type[superArgs.length + bodies.size()]
+    val passed = new TypedAST.Term[superArgs.length]
+    for var i: Int = 0; i < superArgs.length; i++ {
+      types[i] = superArgs[i]
+      passed[i] = new TypedAST.RefLocal(new ClosureLocalBinding(0, frame.add("arg" + i, superArgs[i]), superArgs[i], false, false))
+    }
+    val stores = new TypedAST.ActionStatement[bodies.size()]
+    for var i: Int = 0; i < stores.length; i++ {
+      val field = bodies[i].field()
+      val slot = superArgs.length + i
+      types[slot] = field.`type`()
+      val ref = new TypedAST.RefLocal(new ClosureLocalBinding(0, frame.add("body" + i, field.`type`()), field.`type`(), false, false))
+      stores[i] = new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(unnamed), field, ref))
+    }
+    val made = new TypedAST.ConstructorDefinition(Modifier::PUBLIC, unnamed, types,
+      new TypedAST.StatementBlock(null, new TypedAST.ActionStatement[0]), new TypedAST.Super(unnamed.superClass(), superArgs, passed))
+    made.setBeforeSuper(stores)
+    made.setFrame(frame)
+    return made
+  }
+
+  def declareFields(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousObject, context: LocalContext): Boolean {
+    var fine = true
+    foreach field in node.fieldsList() {
+      val tp: TypedAST.Type? = outline.mapFrom(field.typeRef())
+      val init: AST.Expression? = field.init()
+      if tp == null {
+        fine = false
+      } else if context.lookup(field.name()) != null || unnamed.field(field.name()) as TypedAST.FieldRef? != null {
+        // The body would read the local, whose name is nearer than a member's.
+        host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, field, Items::of(field.name()))
+        fine = false
+      } else if init == null && FieldAssignment::needsValue(field.modifiers(), tp as TypedAST.Type) {
+        host.report(SemanticError::FIELD_WITHOUT_VALUE, field, Items::of(field.name(), tp, false))
+        fine = false
+      } else {
+        val made = new TypedAST.FieldDefinition(field.location(), Modifier::PUBLIC, unnamed, field.name(), tp as TypedAST.Type)
+        made.setReadOnly(Modifier::isFinal(field.modifiers()))
+        unnamed.add(made)
+      }
+    }
+    return fine
+  }
+
+  /** The object in a local named `this`, its fields set in the order written. */
+  def withFields(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousObject, made: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    val terms = new ArrayList[TypedAST.Term]()
+    context.add("this", unnamed, false)
+    val bind = context.lookupOnlyCurrentScope("this")
+    terms.add(new TypedAST.SetLocal(bind, made))
+    var fine = true
+    foreach field in node.fieldsList() {
+      val init: AST.Expression? = field.init()
+      if init != null {
+        val declared = unnamed.field(field.name())
+        val value: TypedAST.Term? = host.typed(init as AST.Expression, context, declared.`type`())
+        val fitted: TypedAST.Term? = if value == null { null } else { host.processAssignable(init as AST.Expression, declared.`type`(), value as TypedAST.Term) }
+        if fitted == null {
+          fine = false
+        } else {
+          terms.add(new TypedAST.SetField(new TypedAST.RefLocal(bind), declared, fitted as TypedAST.Term))
+        }
+      }
+    }
+    if !fine { return null }
+    terms.add(new TypedAST.RefLocal(bind))
+    return new TypedAST.Begin(terms.toArray(new TypedAST.Term[0]))
+  }
+
+public:
+  def this(pass: TypingBodyPass, host: ConstructionHost, outline: OutlinePassHost, duplication: DuplicationAccess) {
+    this.pass = pass
+    this.host = host
+    this.outline = outline
+    this.duplication = duplication
+  }
+
+  /** The class of `this` in the body of `new L { ... }`; null elsewhere. */
+  static def selfIn(context: LocalContext): TypedAST.ClassDefinition? {
+    val bound: ClosureLocalBinding? = context.lookup("this")
+    if bound == null { return null }
+    val tp: Object = bound.tp()
+    if !(tp is TypedAST.ClassDefinition) || !(tp as TypedAST.ClassDefinition).isAnonymous() { return null }
+    return tp as TypedAST.ClassDefinition
+  }
+
+  def typeAnonymousObject(node: AST.AnonymousObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val named: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
+    val isInterface = named is TypedAST.ClassType && (named as TypedAST.ClassType).isInterface()
+    var parent: TypedAST.ClassType? = null
+    var superArgs = new TypedAST.Type[0]
+    var superTerms = new TypedAST.Term[0]
+    if isInterface {
+      parent = interfaceType(node, context, expected)
+      if parent != null && !node.argsList().isEmpty() {
+        val terms: TypedAST.Term[]? = host.typedTerms(node.argsList().toArray(new AST.Expression[0]), context)
+        if terms != null {
+          host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(parent, host.types(terms as TypedAST.Term[]), new TypedAST.ConstructorRef[0]))
+        }
+        return Absent::noTerm()
+      }
+    } else {
+      val made = construct(node, context, expected)
+      if made != null {
+        parent = made.constructor().affiliation()
+        superArgs = made.constructor().getArgs()
+        superTerms = made.parameters()
+      }
+    }
+    if parent == null { return Absent::noTerm() }
+    val supertype = parent as TypedAST.ClassType
+    if !extensible(node, supertype) { return Absent::noTerm() }
+
+    val interfaces = new TypedAST.ClassType[if isInterface { 1 } else { 0 }]
+    if isInterface { interfaces[0] = supertype }
+    val dollar = "$"
+    val unnamed = TypedAST.ClassDefinition::newClass(node.location(), Modifier::PUBLIC | Modifier::FINAL,
+      host.definition().name() + dollar + "Anon" + numberOf(node), if isInterface { host.rootClass() } else { supertype }, interfaces)
+    unnamed.setAnonymous(true)
+    unnamed.setResolutionComplete(true)
+    unnamed.setSourceFile(host.definition().getSourceFile())
+    var fine = declareFields(unnamed, node, context)
+    val bodies = new ArrayList[AnonymousBody]()
+    foreach method in node.methodsList() {
+      val body = declare(unnamed, method, bodies.size())
+      if body == null { fine = false } else {
+        bodies.add(body as AnonymousBody)
+        unnamed.add(body.method())
+      }
+    }
+    if !fine { return Absent::noTerm() }
+    foreach body in bodies { unnamed.add(body.field()) }
+    val problems = outline.typing.problemCount()
+    duplication.checkClass(unnamed, node.location())
+    if outline.typing.problemCount() != problems { return Absent::noTerm() }
+
+    val params = new ArrayList[TypedAST.Term]()
+    foreach term in superTerms { params.add(term) }
+    foreach body in bodies {
+      val function = bodyOf(unnamed, body, context)
+      if function == null { fine = false } else { params.add(function as TypedAST.Term) }
+      callBody(unnamed, body)
+    }
+    if !fine { return Absent::noTerm() }
+    val constructor = constructor(unnamed, superArgs, bodies)
+    unnamed.add(constructor)
+    var made: TypedAST.Term = new TypedAST.NewObject(node.location(), constructor, params.toArray(new TypedAST.Term[0]))
+    if !node.fieldsList().isEmpty() {
+      val whole: Object? = context.openScope(() -> withFields(unnamed, node, made, context))
+      if whole == null { return Absent::noTerm() }
+      made = whole as TypedAST.Term
+    }
+    return new TypedAST.AsInstanceOf(made, supertype)
+  }
+}

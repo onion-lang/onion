@@ -368,6 +368,7 @@ final class OnionEffectWalk {
     // A top-level function is named as written, not through its synthetic owner.
     val callee = reference(m)
     if Modifier::isStatic(m.modifier()) { initializes(m.affiliation(), location) }
+    if unnamed(m.affiliation()) { unnamedMethod(m); return }
     if m is TypedAST.MethodDefinition && isUnit(m) {
       state.callee(m)
       state.internalSite(location as Location, callee, m, true)
@@ -410,7 +411,26 @@ final class OnionEffectWalk {
     }
   }
 
+  static def unnamed(owner: Object?): Boolean = owner is TypedAST.ClassDefinition && (owner as TypedAST.ClassDefinition).isAnonymous()
+
+  /** What `new L { ... }` does beyond its methods' bodies, which count where the object is made, as a lambda's does: `L`'s constructor. */
+  def superConstructor(made: TypedAST.ConstructorDefinition, location: Location?): void {
+    val passed = made.superInitializer()
+    val parent = passed.classType()
+    if nameOf(parent) == OBJECT { return }
+    foreach candidate in parent.constructors() {
+      if sameTypes(candidate.getArgs(), passed.arguments()) { constructor(candidate, location, passed.terms()); return }
+    }
+    state.unknownNode()
+  }
+
+  /** A call to a method of `new L { ... }` itself: the body counted already, `super.f()` through its accessor did not. */
+  def unnamedMethod(m: TypedAST.Method): void {
+    if m is TypedAST.MethodDefinition && m.name().startsWith("access$super$") { statementOrNull((m as TypedAST.MethodDefinition).block()) }
+  }
+
   def constructor(c: TypedAST.ConstructorRef, location: Location?, args: TypedAST.Term[]): void {
+    if unnamed(c.affiliation()) && c is TypedAST.ConstructorDefinition { superConstructor(c as TypedAST.ConstructorDefinition, location); return }
     val owner = nameOf(c.affiliation())
     val callee = "new " + owner
     initializes(c.affiliation(), location)

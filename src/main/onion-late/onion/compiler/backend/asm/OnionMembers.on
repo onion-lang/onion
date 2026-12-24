@@ -248,6 +248,7 @@ public:
 
     val localVars = new OnionLocalVarContext(gen).withNames(ctor.frame()).withParameters(false, argTypes).withBoxedVariables(ctor.frame())
     localVars.withThis(AsmUtil::objectType(className).getDescriptor())
+    host.emitStatements(gen, ctor.beforeSuper(), className, localVars)
     superCall(gen, ctor, className, localVars)
 
     if ctor.block() != null {

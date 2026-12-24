@@ -85,7 +85,20 @@ public:
   /** A protected instance member reached only because `context` subclasses its owner also needs
    *  the receiver to be `context` or a subclass of it (JLS 6.6.2.1, #2900). */
   static def isMemberAccessible(member: TypedAST.MemberRef, context: TypedAST.ClassType, receiver: TypedAST.Type): Boolean =
-    isMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)
+    (isMemberAccessible(member, context) && protectedReceiverAllowed(member, context, receiver)) || inheritedByUnnamed(member, receiver)
+
+  static def samePackage(a: TypedAST.ClassType, b: TypedAST.ClassType): Boolean = hasSamePackage(a, b)
+
+  /**
+   * A protected member that the object of `new L { ... }` inherits: its body reaches the methods, and
+   * the fields when `L` is of the same package (the JVM lets no other class read them).
+   */
+  static def inheritedByUnnamed(member: TypedAST.MemberRef, receiver: TypedAST.Type?): Boolean {
+    if !(receiver is TypedAST.ClassDefinition) || !(receiver as TypedAST.ClassDefinition).isAnonymous() { return false }
+    val unnamed = receiver as TypedAST.ClassDefinition
+    if !isMemberAccessible(member, unnamed) { return false }
+    return member is TypedAST.Method || hasSamePackage(unnamed, member.affiliation())
+  }
 
   /** A protected constructor of a class in another package is callable only through `super(...)`,
    *  never `new` (JLS 6.6.2.2, #2918). */

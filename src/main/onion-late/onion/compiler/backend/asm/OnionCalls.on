@@ -388,6 +388,7 @@ public:
   }
 
   def emitNewObject(node: TypedAST.NewObject): void {
+    host.noteConstructed(node.constructor().affiliation())
     val classType = AsmUtil::objectType(nameOf(node.constructor().affiliation()))
     val argTypes = AsmUtil::asmTypes(node.constructor().getArgs())
     val params = node.parameters()

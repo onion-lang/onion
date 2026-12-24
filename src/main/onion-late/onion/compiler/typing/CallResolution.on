@@ -273,6 +273,6 @@ public:
   }
   static def interfaces(t: TypedAST.ObjectType): TypedAST.ClassType[] = t.interfaces().toArray(new TypedAST.ClassType[0])
   static def accessorMethod(owner: TypedAST.ClassDefinition, name: String, args: TypedAST.Type[], method: TypedAST.Method): TypedAST.MethodDefinition =
-    new TypedAST.MethodDefinition(null, Modifier::PRIVATE | Modifier::SYNTHETIC, owner, name, args, method.returnType(), null, method.typeParameters())
+    new TypedAST.MethodDefinition(null, (if owner.isAnonymous() { Modifier::PUBLIC } else { Modifier::PRIVATE }) | Modifier::SYNTHETIC, owner, name, args, method.returnType(), null, method.typeParameters())
   static def block(statements: TypedAST.ActionStatement[]): TypedAST.StatementBlock = new TypedAST.StatementBlock(null, statements)
 }

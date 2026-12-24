@@ -163,6 +163,39 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
+### Implementing on the Spot
+
+`new L { ... }` implements an interface, or extends a class, where the object is made. Use it
+when the implementation is needed once and a lambda is not enough: several methods, or state.
+
+```onion
+interface Counter {
+  def add(n: Int): void
+  def total(): Int
+}
+
+def startingAt(start: Int): Counter = new Counter {
+  var sum: Int = start
+  def add(n: Int): void { sum += n }
+  def total(): Int = sum
+}
+
+val c = startingAt(10)
+c.add(5)
+println(c.total())   // 15
+```
+
+- The body holds `def`, `override def`, `val` and `var` members. They are public, and every method has a body.
+- The body reads and assigns the locals around it, and uses the private members of the class around it.
+- `this` is the new object. To reach the object around it, name that one first: `val outer = this`.
+- A class takes its constructor arguments: `new Thread("worker") { override def run(): void { ... } }`.
+- Type arguments come from the expected type: `val it: Iterator[Int] = new Iterator { ... }`.
+- The value has the type `L`, so a method that `L` does not declare is visible only in the body.
+- After `if`, `while`, `foreach` or `match`, put the expression in parentheses, or its `{` starts the block.
+- A field cannot have the name of a local around it (E0007). A `protected` field of a class from another package is out of reach (E0014).
+
+For an interface with one abstract method, a lambda is shorter.
+
 ## Combining Inheritance and Interfaces
 
 Use both `extends` (extend a class) and `conforms` (implement an interface):

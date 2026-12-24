@@ -416,6 +416,25 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     }
   }
 
+  /** `new L(args) { members }`: the body of each method is a lambda whose first parameter is `this`. */
+  def anonymousObject(n: AST.AnonymousObject, scope: LspNames): void {
+    typeNode(n.typeRef(), scope)
+    foreach a in n.argsList() { visit(a, scope) }
+    foreach field in n.fieldsList() {
+      typeNode(field.typeRef(), scope)
+      visit(field.init(), scope)
+    }
+    foreach method in n.methodsList() {
+      typeNode(method.header().returnType(), scope)
+      val inner = new LspNames(scope)
+      foreach arg in method.header().argsList() {
+        typeNode(arg.typeRef(), scope)
+        argument(arg, inner, null)
+      }
+      visit(method.body().body(), inner)
+    }
+  }
+
   def construct(n: AST.NewObject, scope: LspNames): void {
     typeNode(n.typeRef(), scope)
     val term = unwrap(bound(n), { each -> each is TypedAST.NewObject }, 0)
@@ -602,6 +621,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     }
     else if node is AST.StaticMemberSelection { staticMember(node as AST.StaticMemberSelection, scope) }
     else if node is AST.NewObject { construct(node as AST.NewObject, scope) }
+    else if node is AST.AnonymousObject { anonymousObject(node as AST.AnonymousObject, scope) }
     else if node is AST.ClosureExpression { closure(node as AST.ClosureExpression, scope) }
     else if node is AST.BlockExpression {
       val inner = new LspNames(scope)

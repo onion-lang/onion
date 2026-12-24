@@ -562,7 +562,7 @@ if n != null { f(n) }
 - Una comprobación resuelve el caso de una variable local. Lee antes en un `val` los campos y los `var` del nivel superior.
 - `xs.add(null)` en una `List[Int]` no compila. El código Java que reciba la lista aún puede meter un null, y una lectura de `xs` no advierte de ello.
 
-<!-- en: 3ab09bdab5 -->
+<!-- en: f39894bfc6 -->
 ### Llamadas de la biblioteca que pueden devolver null
 
 Una llamada de la biblioteca estándar que responde null para «aquí no hay nada» tiene un tipo anulable. Usar su resultado sin comprobarlo es E0070:
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | falta la cabecera, la opción o la ruta | `header(name)` de una petición del servidor o de una respuesta, `option(name)` de `Args`, `Config::get` |
 | falta la clave o contiene otro tipo | `Json::get`, `getString`, `getInt` y los demás métodos de lectura, `asObject`, `asArray` |
-| el texto no se puede analizar | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
+| el texto no se puede analizar | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull`, `Xml::parseOrNull` |
 | no queda nada por leer | `readLine()` de `Net`, `receive()` y `receiveTimeout(n)` de un canal |
 | no hay ningún valor | `orNull()`, `minOrNull()`, `maxOrNull()`, `asString()` y `raw()` de un `Json::value` |
 

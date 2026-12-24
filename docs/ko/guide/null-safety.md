@@ -562,7 +562,7 @@ if n != null { f(n) }
 - 지역 변수는 검사로 해결됩니다. 필드나 최상위 `var`는 먼저 `val`에 읽어 두세요.
 - `List[Int]`에 대한 `xs.add(null)`은 컴파일되지 않습니다. 그 리스트를 넘겨받은 Java 코드는 여전히 null을 넣을 수 있으며, `xs`에서 읽을 때 이에 대한 경고는 나오지 않습니다.
 
-<!-- en: 3ab09bdab5 -->
+<!-- en: f39894bfc6 -->
 ### null을 반환할 수 있는 라이브러리 호출
 
 “여기에 없음”을 null로 답하는 표준 라이브러리 호출의 타입은 널을 허용합니다. 그 결과를 검사하지 않고 쓰면 E0070입니다.
@@ -577,7 +577,7 @@ def port(config: Object): Int = Json::getInt(config, "port") ?: 8080
 |---|---|
 | 헤더, 옵션, 경로가 없을 때 | 서버 요청이나 응답의 `header(name)`, `Args`의 `option(name)`, `Config::get` |
 | 키가 없거나 다른 타입이 들어 있을 때 | `Json::get`, `getString`, `getInt` 등의 조회 메서드, `asObject`, `asArray` |
-| 텍스트를 해석할 수 없을 때 | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull` |
+| 텍스트를 해석할 수 없을 때 | `Json::parseOrNull`, `Yaml::parseOrNull`, `Toml::parseOrNull`, `Xml::parseOrNull` |
 | 더 읽을 것이 없을 때 | `Net`의 `readLine()`, 채널의 `receive()`와 `receiveTimeout(n)` |
 | 값이 없을 때 | `orNull()`, `minOrNull()`, `maxOrNull()`, `Json::value`의 `asString()`과 `raw()` |
 

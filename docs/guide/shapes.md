@@ -162,11 +162,11 @@ Supported formats are `json`, `yaml` and `config`. An unrecognised name is a com
 
 ### Lists, nested records and absent keys
 
-A `json` shape reads structure, not just scalars. Beyond the scalar component types, a
-json shape's components may be:
+A `json` or `yaml` shape reads structure, not just scalars. Beyond the scalar component types, its
+components may be:
 
 - `List[S]` for a scalar `S` — a JSON array of that scalar
-- `R`, a record that declares a json shape of its own — a nested JSON object
+- `R`, a record that declares a json or yaml shape of its own — a nested object
 - `List[R]` of such a record — an array of objects
 - an enum with `case`s that declares a json shape — [one of several objects](#one-of-several)
 - `T?` of any of these — the key may be absent or `null`, and the component is then `null`
@@ -188,8 +188,8 @@ public:
 }
 ```
 
-A nested record is read through its **first** json shape in declaration order, so a record
-with several json shapes puts the one it wants nested first. The record may be declared
+A nested record is read through its **first** json shape in declaration order, or its first yaml
+shape when it has no json one. The record may be declared
 anywhere, and may even contain itself (`record Node(name: String, kids: List[Node])`).
 
 Failures still accumulate, and each names the whole path to where it happened. A bad
@@ -200,6 +200,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+A yaml shape reads a workflow or a compose file the same way, and a defect names the line:
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 ### Default values
@@ -227,11 +238,11 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### What each format reads
 
-Only `json` reaches this far. A regex, `yaml` or `config` shape keeps to the scalars, and
+Only `json` and `yaml` reach this far. A regex or `config` shape keeps to the scalars, and
 because every shape of a record reads the same components, a record that mixes them does
 too — E0061 names the clause that cannot read the component.
 
-A regex, `yaml` or `config` shape does accept `T?` of a scalar, the same as `json`: an
+A regex or `config` shape does accept `T?` of a scalar, the same as `json` and `yaml`: an
 absent key, or a capture group that did not participate in the match, reads as `null`
 instead of the non-null sentinel a missing non-nullable component gets (`""` for a
 `String`). `derive!(Json, Yaml)` accepts `T?` too: a missing/JSON-null key reads as

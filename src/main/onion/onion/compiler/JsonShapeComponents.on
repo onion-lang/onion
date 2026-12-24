@@ -5,7 +5,7 @@ import {
 }
 
 /**
- * JSON shapes accept nullable keys, lists, and records with their own JSON shapes.
+ * JSON and YAML shapes accept nullable keys, lists, and records with such a shape of their own.
  * The hidden method returns the first such shape without depending on its source name.
  */
 final class JsonShapeComponents {
@@ -18,11 +18,18 @@ public:
   static def HiddenShapeMethod(): String = "onion" + "$" + "$" + "jsonShape"
   static def isJsonFormat(format: String): Boolean = format.equalsIgnoreCase("json")
 
-  static def firstJsonClause(declaration: AST.RecordDeclaration): AST.ShapeClause? {
+  /** Whether a format reads lists and nested records, not only scalars. */
+  static def readsStructure(format: String): Boolean = isJsonFormat(format) || format.equalsIgnoreCase("yaml")
+
+  /** The shape through which another record reads this one: the first json shape, or else the first yaml one. */
+  static def nestingClause(declaration: AST.RecordDeclaration): AST.ShapeClause? {
+    var other: AST.ShapeClause? = null
     foreach clause in declaration.shapesList() {
       if isJson(clause) { return clause }
+      val source = clause.source()
+      if other == null && source is AST.FormatSource && readsStructure((source as AST.FormatSource).format()) { other = clause }
     }
-    return null
+    return other
   }
 
   static def tagOfAst(typeRef: AST.TypeNode?): String? = ComponentTags::inOnion.jsonTagOfAst(typeRef)

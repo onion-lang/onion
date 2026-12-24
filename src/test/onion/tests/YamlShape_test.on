@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+/** `shape doc = yaml` over nested data, and the lines its defects name. */
+class YamlShapeSpec extends ShellSuite {
+  static val SERVICE: String = """
+record Port(from: Int, to: Int = from) { shape doc = yaml }
+record Service(image: String, ports: List[Port], tags: List[String] = [], env: Port?) { shape doc = yaml }
+"""
+
+  def out(program: String): String = captureScript(SERVICE + program, "None", []).output()
+
+public:
+  def this {
+    test("lists, nested records, defaults and an absent key") {
+      assertEquals(out("""
+val s = Service::doc().parse("image: nginx\nports:\n  - from: 1\n  - {from: 2, to: 3}\n").get()
+println(s)
+println(Service::doc().parse(Service::doc().print(s)).get() == s)
+"""), "Service(image=nginx, ports=[Port(from=1, to=1), Port(from=2, to=3)], tags=[], env=null)\ntrue\n")
+    }
+
+    test("a defect names the line of its entry") {
+      assertEquals(out("""
+foreach d in Service::doc().parse("image: 1\nports:\n  - to: x\n\n  - 5\n").defects() { println("" + d.origin() + " " + d.path()) }
+"""), "<input>:1 image\n<input>:1 ports[0].from\n<input>:3 ports[0].to\n<input>:5 ports[1]\n")
+    }
+
+    test("a text that is no YAML names the line where reading stopped") {
+      assertEquals(out("""
+println(Service::doc().parse("image: a\n b: 1\n").defects()[0].origin())
+"""), "<input>:2\n")
+    }
+
+    test("a json shape may hold a record with only a yaml shape, and describe it") {
+      assertEquals(out("""
+record Both(p: Port) {
+  shape j = json
+  shape y = yaml
+}
+println(Both::j().parse("{\"p\": {\"from\": 1}}").get())
+println(Both::y().parse("p: {from: 2}").get())
+println(Both::j().jsonSchema().contains("\"from\":{\"type\":\"integer\"}"))
+"""), "Both(p=Port(from=1, to=1))\nBoth(p=Port(from=2, to=2))\ntrue\n")
+    }
+  }
+}
+
+new YamlShapeSpec().run()

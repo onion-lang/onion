@@ -138,7 +138,7 @@ intList.print(evilInts)   // throws: element at index 1 contains the separator, 
 
 `shape name = config` hat denselben Schutz eine Ebene höher: Eine Zeile `key = value` reicht bis zum Zeilenende, daher lässt sich auch ein Wert, dessen Text einen Zeilenumbruch enthält, nicht darstellen. `print` und `printLossless` werfen eine Exception, die das Feld nennt, statt einen falschen Eintrag einzuschleusen.
 
-<!-- en: bb0121ca70 -->
+<!-- en: a0f46e4061 -->
 ## Dokumente
 
 Nennen Sie statt eines Musters ein Format, wird ein strukturiertes Dokument gelesen, mit den Namen der Komponenten als Schlüsseln:
@@ -152,15 +152,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-Unterstützt werden die Formate `json`, `yaml` und `config`. Ein unbekannter Name ist ein Kompilierfehler (E0076).
+Unterstützt werden die Formate `json`, `yaml`, `toml` und `config`. Ein unbekannter Name ist ein Kompilierfehler (E0076).
 
-<!-- en: d9ea8af842 -->
+<!-- en: c9b248ab11 -->
 ### Listen, verschachtelte Records und fehlende Schlüssel
 
-Ein `json`- oder `yaml`-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen seine Komponenten sein:
+Ein `json`-, `yaml`- oder `toml`-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen seine Komponenten sein:
 
 - `List[S]` für einen Skalar `S`: ein JSON-Array dieses Skalars
-- `R`, ein Record mit eigenem json- oder yaml-Shape: ein verschachteltes Objekt
+- `R`, ein Record mit eigenem json-, yaml- oder toml-Shape: ein verschachteltes Objekt
 - `List[R]` eines solchen Records: ein Array von Objekten
 - ein Enum mit `case`, das einen json-Shape deklariert: [eines von mehreren Objekten](#one-of-several)
 - `T?` von all diesen: Der Schlüssel darf fehlen oder `null` sein, und die Komponente ist dann `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Ein verschachtelter Record wird über seinen **ersten** json-Shape in Deklarationsreihenfolge gelesen, oder über seinen ersten yaml-Shape, wenn er keinen json-Shape hat. Der Record darf überall deklariert sein und sich sogar selbst enthalten (`record Node(name: String, kids: List[Node])`).
+Ein verschachtelter Record wird über seinen **ersten** json-Shape in Deklarationsreihenfolge gelesen, oder über seinen ersten yaml- oder toml-Shape, wenn er keinen json-Shape hat. Der Record darf überall deklariert sein und sich sogar selbst enthalten (`record Node(name: String, kids: List[Node])`).
 
 Fehlschläge sammeln sich weiterhin, und jeder nennt den ganzen Pfad zu seiner Stelle. Ein fehlerhaftes Element verdeckt nie seine Nachbarn:
 
@@ -193,7 +193,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-Ein yaml-Shape liest einen Workflow oder eine Compose-Datei genauso, und ein Defekt nennt die Zeile:
+Ein `yaml`-Shape liest einen Workflow oder eine Compose-Datei genauso, ein `toml`-Shape eine `Cargo.toml`, und ein Defekt nennt die Zeile:
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -204,10 +204,10 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 77a4cdaedb -->
+<!-- en: 5c7ade45af -->
 ### Vorgabewerte
 
-Der Vorgabewert einer Komponente gilt, wenn ihr Schlüssel in einem `json`-, `yaml`- oder `config`-Dokument fehlt:
+Der Vorgabewert einer Komponente gilt, wenn ihr Schlüssel in einem `json`-, `yaml`-, `toml`- oder `config`-Dokument fehlt:
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -226,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` schreibt jede Komponente. `parseLossless` und `printLossless` eines `config`-Shapes fügen für einen verwendeten Vorgabewert keine Zeile hinzu. Ein `config`-Shape kann für eine Komponente mit Vorgabewert kein `null` schreiben und wirft `IllegalArgumentException`.
 - Ein Regex-Shape und `derive!` verwenden keine Vorgabewerte.
 
-<!-- en: 5b2d0a4e76 -->
+<!-- en: 9693a76422 -->
 ### Was jedes Format liest
 
-Nur `json` und `yaml` reichen so weit. Ein Regex- oder `config`-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
+Nur `json`, `yaml` und `toml` reichen so weit. Ein Regex- oder `config`-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
 
-`T?` eines Skalars nimmt ein Regex- oder `config`-Shape ebenso an wie `json` und `yaml`: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
+`T?` eines Skalars nimmt ein Regex- oder `config`-Shape ebenso an wie die anderen: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
 
 <!-- en: c74b8c01ce -->
 ### Eines von mehreren {#one-of-several}
@@ -376,10 +376,10 @@ public:
 
 Ein Prädikat, für dessen Parametertyp sich keine Stichproben erzeugen lassen, ist ein Fehler (E0113) und wird nicht stillschweigend übersprungen: Eine Prüfung, die nicht läuft, darf nicht wie eine bestandene aussehen.
 
-<!-- en: 0dfe11497e -->
+<!-- en: 13975a5aed -->
 ## Einen eigenen Shape schreiben
 
-Die mitgelieferten Ableitungen (`re""`, `json`, `yaml`, `config`) sind absichtlich eine geschlossene Menge, und ihre Gesetze gehören dazu. Für ein Format, das der Compiler nicht kennt (Datensätze fester Breite, binäre Frames, ein eigenes Übertragungsprotokoll), implementieren Sie `onion.Shape[T]` direkt:
+Die mitgelieferten Ableitungen (`re""`, `json`, `yaml`, `toml`, `config`) sind absichtlich eine geschlossene Menge, und ihre Gesetze gehören dazu. Für ein Format, das der Compiler nicht kennt (Datensätze fester Breite, binäre Frames, ein eigenes Übertragungsprotokoll), implementieren Sie `onion.Shape[T]` direkt:
 
 ```onion
 class FixedWidth conforms Shape[Person] {
@@ -411,7 +411,7 @@ Den Hin- und Rückweg eines selbst geschriebenen Shapes prüft der Build von sic
 
 Ein Prädikat wie `fixedWidthL1` ergänzt einen Wert, den Sie selbst gewählt haben. Ist es falsch, ist das E0113.
 
-<!-- en: 0b6a089b10 -->
+<!-- en: 7b40655664 -->
 ## Wann Sie `Shapes` direkt verwenden
 
 `onion.Shapes` bietet als gewöhnliche API dieselben vier Konstruktionen, die `shape name = ...` ableitet, für einen Shape über einem Typ, den Sie nicht deklariert haben:
@@ -419,6 +419,7 @@ Ein Prädikat wie `fixedWidthL1` ergänzt einen Wert, den Sie selbst gewählt ha
 - `Shapes::regex`: die Form `re"..."`
 - `Shapes::json`: die Form `json`; ihre Überladung mit fünf Argumenten nimmt die erweiterten Komponentenangaben (`List[Int]`, `Nested`, ein `?` am Ende) und je Komponente eine Funktion, die den verschachtelten Shape liefert
 - `Shapes::yaml`: die Form `yaml`
+- `Shapes::toml`: die Form `toml`
 - `Shapes::config`: die Form `config`, verlustfrei (`parseLossless`/`printLossless`) wie `shape name = config`
 
 <!-- en: 357ead54ab -->

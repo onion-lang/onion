@@ -138,10 +138,10 @@ ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5
 
 `ONION_DEBUG_STARTUP=1`을 설정하면 실행 스크립트가 클래스 공유에 관한 JVM 메시지를 숨기지 않습니다. 아카이브가 무시되는 이유를 이것으로 알아낼 수 있습니다.
 
-<!-- en: d8a3ec02db -->
+<!-- en: 994d935ab4 -->
 ### 콘솔 인코딩(Windows)
 
-Windows에서 `onion`, `onionc`, `onion repl`과 프로젝트 명령은 출력 대상이 Windows 콘솔이 아닐 때, 곧 파이프, 파일, Git Bash(mintty) 같은 터미널일 때 출력과 진단 메시지를 UTF-8로 씁니다. 실제 콘솔(cmd.exe, PowerShell, Windows Terminal, VS Code 터미널)은 자기 코드 페이지를 유지하며, 이미 올바르게 표시됩니다. stdout과 stderr는 따로 판단하므로 `onion script.on > out.txt`는 파일에 UTF-8로 쓰고, 콘솔에 나오는 진단 메시지는 그대로 읽을 수 있습니다. 다른 플랫폼에서는 달라지는 것이 없습니다. 소스 파일은 `-encoding`으로 달리 지정하지 않는 한 UTF-8로 읽습니다.
+Windows에서 `onion`, `onionc`, `onion repl`과 프로젝트 명령은 출력 대상이 Windows 콘솔이 아닐 때, 곧 파이프, 파일, Git Bash(mintty) 같은 터미널일 때 출력과 진단 메시지를 UTF-8로 씁니다. 실제 콘솔(cmd.exe, PowerShell, Windows Terminal, VS Code 터미널)은 자기 코드 페이지를 유지하며, 이미 올바르게 표시됩니다. stdout과 stderr는 따로 판단하므로 `onion script.on > out.txt`는 파일에 UTF-8로 쓰고, 콘솔에 나오는 진단 메시지는 그대로 읽을 수 있습니다. 다른 플랫폼에서는 로캘이 없을 때만 달라집니다. 컨테이너나 cron에서는 Java가 출력, 인수, 파일 이름의 `é`를 모두 `?`로 바꿔 버립니다. 이때 Onion은 UTF-8을 사용합니다. 소스 파일은 `-encoding`으로 달리 지정하지 않는 한 UTF-8로 읽습니다.
 
 표준 입력도 같은 규칙을 따릅니다. `IO::readLine`을 비롯한 `IO`의 읽기 메서드는 JDK 17과 JDK 18+ 모두에서 파이프나 파일을 UTF-8로 해독하고(`echo 日本語 | onion script.on`), Windows 콘솔은 그 콘솔의 코드 페이지로 해독합니다. 다른 플랫폼은 JDK 18+가 원래 하던 대로 stdin을 UTF-8로 읽습니다. `onion.Files`와 `file"…"`은 플랫폼의 문자 집합과 상관없이 항상 텍스트를 UTF-8로 읽고 씁니다. 다른 인코딩이 필요하면 `Files::readText`/`writeText`에 `java.nio.charset.Charset`을 넘기세요.
 

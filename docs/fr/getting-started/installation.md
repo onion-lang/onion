@@ -138,10 +138,10 @@ ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5
 
 Avec `ONION_DEBUG_STARTUP=1`, le lanceur ne masque plus les messages de la JVM sur le partage de classes. C'est le moyen de savoir pourquoi une archive est ignorée.
 
-<!-- en: d8a3ec02db -->
+<!-- en: 994d935ab4 -->
 ### Encodage de la console (Windows)
 
-Sous Windows, `onion`, `onionc`, `onion repl` et les commandes de projet écrivent leur sortie et leurs diagnostics en UTF-8 quand la sortie n'est pas une console Windows : un tube, un fichier ou un terminal comme Git Bash (mintty). Une vraie console (cmd.exe, PowerShell, Windows Terminal, le terminal de VS Code) garde sa propre page de codes, qu'elle affiche déjà correctement. stdout et stderr sont examinés séparément : `onion script.on > out.txt` écrit donc de l'UTF-8 dans le fichier, et les diagnostics restent lisibles dans la console. Rien ne change sur les autres plateformes. Les fichiers source sont lus en UTF-8, sauf indication contraire de `-encoding`.
+Sous Windows, `onion`, `onionc`, `onion repl` et les commandes de projet écrivent leur sortie et leurs diagnostics en UTF-8 quand la sortie n'est pas une console Windows : un tube, un fichier ou un terminal comme Git Bash (mintty). Une vraie console (cmd.exe, PowerShell, Windows Terminal, le terminal de VS Code) garde sa propre page de codes, qu'elle affiche déjà correctement. stdout et stderr sont examinés séparément : `onion script.on > out.txt` écrit donc de l'UTF-8 dans le fichier, et les diagnostics restent lisibles dans la console. Sur les autres plateformes, seule l'absence de paramètres régionaux compte : dans un conteneur ou sous cron, Java transformerait chaque `é` en `?`, dans la sortie, les arguments et les noms de fichiers. Onion y utilise l'UTF-8. Les fichiers source sont lus en UTF-8, sauf indication contraire de `-encoding`.
 
 L'entrée standard suit la même règle : `IO::readLine` et les autres lecteurs de `IO` décodent un tube ou un fichier en UTF-8 (`echo 日本語 | onion script.on`), et une console Windows dans sa propre page de codes, sur JDK 17 comme sur JDK 18+. Les autres plateformes lisent stdin en UTF-8, comme le faisait déjà JDK 18+. `onion.Files` et `file"…"` lisent et écrivent toujours le texte en UTF-8, quel que soit le jeu de caractères de la plateforme ; pour un autre encodage, `Files::readText`/`writeText` acceptent un `java.nio.charset.Charset`.
 

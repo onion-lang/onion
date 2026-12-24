@@ -138,7 +138,7 @@ intList.print(evilInts)   // throws: element at index 1 contains the separator, 
 
 `shape name = config` tem a mesma proteção um nível acima: uma linha `key = value` vai até o fim da linha, então um valor cujo texto contém uma quebra de linha também não pode ser representado. `print` e `printLossless` lançam uma exceção que nomeia o campo, em vez de inserir uma entrada falsa.
 
-<!-- en: bb0121ca70 -->
+<!-- en: a0f46e4061 -->
 ## Documentos
 
 Nomear um formato em vez de um padrão lê um documento estruturado, com os nomes dos componentes como chaves:
@@ -152,15 +152,15 @@ Person::doc().parse("{\"age\": 30}")
 //   name: expected String, found absent
 ```
 
-Os formatos aceitos são `json`, `yaml` e `config`. Um nome desconhecido é um erro de compilação (E0076).
+Os formatos aceitos são `json`, `yaml`, `toml` e `config`. Um nome desconhecido é um erro de compilação (E0076).
 
-<!-- en: d9ea8af842 -->
+<!-- en: c9b248ab11 -->
 ### Listas, registros aninhados e chaves ausentes
 
-Um shape `json` ou `yaml` lê estrutura, não só escalares. Além dos tipos escalares, seus componentes podem ser:
+Um shape `json`, `yaml` ou `toml` lê estrutura, não só escalares. Além dos tipos escalares, seus componentes podem ser:
 
 - `List[S]` de um escalar `S`: um array JSON desse escalar
-- `R`, um registro que declara o próprio shape json ou yaml: um objeto aninhado
+- `R`, um registro que declara o próprio shape json, yaml ou toml: um objeto aninhado
 - `List[R]` de um registro assim: um array de objetos
 - uma enumeração com `case` que declara um shape json: [um entre vários objetos](#one-of-several)
 - `T?` de qualquer um deles: a chave pode faltar ou ser `null`, e então o componente é `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Um registro aninhado é lido pelo seu **primeiro** shape json na ordem de declaração, ou pelo primeiro shape yaml quando não tem nenhum json. O registro pode ser declarado em qualquer lugar e até conter a si mesmo (`record Node(name: String, kids: List[Node])`).
+Um registro aninhado é lido pelo seu **primeiro** shape json na ordem de declaração, ou pelo primeiro shape yaml ou toml quando não tem nenhum json. O registro pode ser declarado em qualquer lugar e até conter a si mesmo (`record Node(name: String, kids: List[Node])`).
 
 As falhas continuam se acumulando, e cada uma dá o caminho completo de onde ocorreu. Um elemento ruim nunca esconde os irmãos:
 
@@ -193,7 +193,7 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   actions[1]: expected object, found 5
 ```
 
-Um shape yaml lê do mesmo jeito um fluxo de trabalho ou um arquivo compose, e cada defeito indica a linha:
+Um shape `yaml` lê do mesmo jeito um fluxo de trabalho ou um arquivo compose, um shape `toml` um `Cargo.toml`, e cada defeito indica a linha:
 
 ```onion
 record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
@@ -204,10 +204,10 @@ job.defects().forEach { d -> println(d) }
 // <input>:4: steps[1].run: expected String, found 5
 ```
 
-<!-- en: 77a4cdaedb -->
+<!-- en: 5c7ade45af -->
 ### Valores padrão
 
-O valor padrão de um componente é usado quando a chave está ausente em um documento `json`, `yaml` ou `config`:
+O valor padrão de um componente é usado quando a chave está ausente em um documento `json`, `yaml`, `toml` ou `config`:
 
 ```onion
 record Service(host: String, port: Int = 8080, note: String? = "none") {
@@ -226,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` escreve todos os componentes. `parseLossless` e `printLossless` de um shape `config` não acrescentam linha por um padrão que foi usado. Um shape `config` não pode escrever `null` em um componente com valor padrão, e lança `IllegalArgumentException`.
 - Shapes de expressão regular e `derive!` não usam valores padrão.
 
-<!-- en: 5b2d0a4e76 -->
+<!-- en: 9693a76422 -->
 ### O que cada formato lê
 
-Só `json` e `yaml` chegam tão longe. Um shape de expressão regular ou `config` fica nos escalares e, como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura também. E0061 nomeia a cláusula que não consegue ler o componente.
+Só `json`, `yaml` e `toml` chegam tão longe. Um shape de expressão regular ou `config` fica nos escalares e, como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura também. E0061 nomeia a cláusula que não consegue ler o componente.
 
-Um shape de expressão regular ou `config` aceita `T?` de um escalar, como `json` e `yaml`: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
+Um shape de expressão regular ou `config` aceita `T?` de um escalar, como os demais: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
 
 <!-- en: c74b8c01ce -->
 ### Um entre vários {#one-of-several}
@@ -376,10 +376,10 @@ public:
 
 Um predicado com um parâmetro de tipo que não pode ser amostrado é um erro (E0113), não uma omissão silenciosa: uma verificação que não roda não pode parecer uma que passou.
 
-<!-- en: 0dfe11497e -->
+<!-- en: 13975a5aed -->
 ## Escrevendo seu próprio shape
 
-As derivações incluídas (`re""`, `json`, `yaml`, `config`) são de propósito um conjunto fechado, e suas leis vêm junto. Para um formato que o compilador não conhece (registros de largura fixa, quadros binários, um protocolo próprio), implemente `onion.Shape[T]` diretamente:
+As derivações incluídas (`re""`, `json`, `yaml`, `toml`, `config`) são de propósito um conjunto fechado, e suas leis vêm junto. Para um formato que o compilador não conhece (registros de largura fixa, quadros binários, um protocolo próprio), implemente `onion.Shape[T]` diretamente:
 
 ```onion
 class FixedWidth conforms Shape[Person] {
@@ -411,7 +411,7 @@ A compilação verifica a ida e volta de um shape escrito por você sem que voc�
 
 Um predicado como `fixedWidthL1` acrescenta um valor escolhido por você. Se for falso, é E0113.
 
-<!-- en: 0b6a089b10 -->
+<!-- en: 7b40655664 -->
 ## Quando usar `Shapes` diretamente
 
 `onion.Shapes` oferece, como API comum, as mesmas quatro construções que `shape name = ...` deriva, para um shape de um tipo que você não declarou:
@@ -419,6 +419,7 @@ Um predicado como `fixedWidthL1` acrescenta um valor escolhido por você. Se for
 - `Shapes::regex`: a forma `re"..."`
 - `Shapes::json`: a forma `json`; sua sobrecarga de cinco argumentos recebe as marcas de componente estendidas (`List[Int]`, `Nested`, um `?` final) e, por componente, uma função que devolve o shape aninhado
 - `Shapes::yaml`: a forma `yaml`
+- `Shapes::toml`: a forma `toml`
 - `Shapes::config`: a forma `config`, sem perda (`parseLossless`/`printLossless`) como `shape name = config`
 
 <!-- en: 357ead54ab -->

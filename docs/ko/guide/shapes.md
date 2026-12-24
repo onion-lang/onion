@@ -154,13 +154,13 @@ Person::doc().parse("{\"age\": 30}")
 
 지원하는 형식은 `json`, `yaml`, `config`입니다. 알 수 없는 이름은 컴파일 오류입니다(E0076).
 
-<!-- en: 15f4e03634 -->
+<!-- en: d9ea8af842 -->
 ### 리스트, 중첩된 레코드, 없는 키
 
-`json` shape는 스칼라뿐 아니라 구조도 읽습니다. 스칼라 타입 외에 json shape의 구성 요소로 쓸 수 있는 것은 다음과 같습니다.
+`json`이나 `yaml` shape는 스칼라뿐 아니라 구조도 읽습니다. 스칼라 타입 외에 구성 요소로 쓸 수 있는 것은 다음과 같습니다.
 
 - 스칼라 `S`의 `List[S]`: 그 스칼라의 JSON 배열
-- 자신의 json shape를 선언한 레코드 `R`: 중첩된 JSON 객체
+- 자신의 json 또는 yaml shape를 선언한 레코드 `R`: 중첩된 객체
 - 그런 레코드의 `List[R]`: 객체의 배열
 - `case`가 있고 json shape를 선언한 열거형: [여러 객체 중 하나](#one-of-several)
 - 이들의 `T?`: 키가 없거나 `null`일 수 있으며, 그러면 구성 요소는 `null`입니다
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-중첩된 레코드는 선언 순서로 **첫 번째** json shape를 통해 읽습니다. 따라서 json shape가 여러 개인 레코드는 중첩에 쓸 것을 맨 앞에 둡니다. 레코드는 어디에 선언해도 되고, 자기 자신을 포함할 수도 있습니다(`record Node(name: String, kids: List[Node])`).
+중첩된 레코드는 선언 순서로 **첫 번째** json shape를 통해 읽고, json shape가 없으면 첫 번째 yaml shape를 씁니다. 레코드는 어디에 선언해도 되고, 자기 자신을 포함할 수도 있습니다(`record Node(name: String, kids: List[Node])`).
 
 실패는 여기서도 누적되며, 각각 발생한 위치의 전체 경로를 알려 줍니다. 잘못된 요소가 옆의 요소를 가리는 일은 없습니다.
 
@@ -191,6 +191,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+yaml shape는 워크플로나 compose 파일도 같은 방법으로 읽고, 결함은 줄 번호를 알려 줍니다.
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 <!-- en: 77a4cdaedb -->
@@ -215,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print`는 모든 구성 요소를 씁니다. `config` shape의 `parseLossless`와 `printLossless`는 쓰인 기본값에 대해 줄을 추가하지 않습니다. 기본값이 있는 구성 요소에는 `config` shape가 `null`을 쓸 수 없으며 `IllegalArgumentException`을 던집니다.
 - 정규식 shape와 `derive!`는 기본값을 쓰지 않습니다.
 
-<!-- en: 54234d7bb5 -->
+<!-- en: 5b2d0a4e76 -->
 ### 각 형식이 읽을 수 있는 것
 
-여기까지 할 수 있는 것은 `json`뿐입니다. 정규식, `yaml`, `config` shape는 스칼라만 다룹니다. 레코드의 모든 shape는 같은 구성 요소를 읽으므로 이들을 섞은 레코드도 마찬가지입니다. E0061이 그 구성 요소를 읽을 수 없는 절을 알려 줍니다.
+여기까지 할 수 있는 것은 `json`과 `yaml`뿐입니다. 정규식과 `config` shape는 스칼라만 다룹니다. 레코드의 모든 shape는 같은 구성 요소를 읽으므로 이들을 섞은 레코드도 마찬가지입니다. E0061이 그 구성 요소를 읽을 수 없는 절을 알려 줍니다.
 
-정규식, `yaml`, `config` shape도 `json`처럼 스칼라의 `T?`는 받습니다. 키가 없거나 캡처 그룹이 일치에 참여하지 않았으면 `null`로 읽습니다. 널 비허용 구성 요소가 없을 때 얻는 null이 아닌 대체 값(`String`이면 `""`)이 아닙니다. `derive!(Json, Yaml)`도 `T?`를 받습니다. 없는 키나 JSON null은 `null`로 읽고, `null`인 구성 요소는 키를 생략하지 않고 실제 JSON/YAML `null`로 씁니다. 어느 쪽이든 키가 있는데 타입이 틀리면 레코드 전체가 실패합니다.
+정규식과 `config` shape도 `json`, `yaml`처럼 스칼라의 `T?`는 받습니다. 키가 없거나 캡처 그룹이 일치에 참여하지 않았으면 `null`로 읽습니다. 널 비허용 구성 요소가 없을 때 얻는 null이 아닌 대체 값(`String`이면 `""`)이 아닙니다. `derive!(Json, Yaml)`도 `T?`를 받습니다. 없는 키나 JSON null은 `null`로 읽고, `null`인 구성 요소는 키를 생략하지 않고 실제 JSON/YAML `null`로 씁니다. 어느 쪽이든 키가 있는데 타입이 틀리면 레코드 전체가 실패합니다.
 
 <!-- en: c74b8c01ce -->
 ### 여러 객체 중 하나 {#one-of-several}

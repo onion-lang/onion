@@ -154,13 +154,13 @@ Person::doc().parse("{\"age\": 30}")
 
 支持的格式有 `json`、`yaml` 和 `config`。无法识别的名字是编译错误（E0076）。
 
-<!-- en: 15f4e03634 -->
+<!-- en: d9ea8af842 -->
 ### 列表、嵌套的记录和缺少的键
 
-`json` shape 读取的是结构，不只是标量。除了标量类型，json shape 的组件还可以是：
+`json` 或 `yaml` shape 读取的是结构，不只是标量。除了标量类型，它的组件还可以是：
 
 - 标量 `S` 的 `List[S]`：由该标量组成的 JSON 数组
-- `R`，即自己声明了 json shape 的记录：嵌套的 JSON 对象
+- `R`，即自己声明了 json 或 yaml shape 的记录：嵌套的对象
 - 这种记录的 `List[R]`：对象数组
 - 带有 `case` 并声明了 json shape 的枚举：[多种对象之一](#one-of-several)
 - 以上任意一种的 `T?`：键可以缺少或为 `null`，此时组件为 `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-嵌套的记录通过按声明顺序的**第一个** json shape 来读取，所以有多个 json shape 的记录要把用于嵌套的那个放在最前面。记录可以在任何地方声明，甚至可以包含它自己（`record Node(name: String, kids: List[Node])`）。
+嵌套的记录通过按声明顺序的**第一个** json shape 来读取；没有 json shape 时，使用第一个 yaml shape。记录可以在任何地方声明，甚至可以包含它自己（`record Node(name: String, kids: List[Node])`）。
 
 失败仍会累积，每个失败都给出发生位置的完整路径。坏元素不会掩盖它的兄弟元素：
 
@@ -191,6 +191,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+yaml shape 用同样的方式读取工作流或 compose 文件，缺陷信息会指出所在的行：
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 <!-- en: 77a4cdaedb -->
@@ -215,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` 会写出每个组件。`config` shape 的 `parseLossless` 和 `printLossless` 不会为使用了的默认值添加行。对有默认值的组件，`config` shape 无法写出 `null`，会抛出 `IllegalArgumentException`。
 - 正则 shape 和 `derive!` 不使用默认值。
 
-<!-- en: 54234d7bb5 -->
+<!-- en: 5b2d0a4e76 -->
 ### 每种格式能读什么
 
-只有 `json` 能做到这么多。正则、`yaml` 和 `config` 的 shape 只支持标量；由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
+只有 `json` 和 `yaml` 能做到这么多。正则和 `config` 的 shape 只支持标量；由于记录的每个 shape 读取的是相同的组件，混用它们的记录也受此限制。E0061 会指出无法读取该组件的子句。
 
-正则、`yaml` 和 `config` 的 shape 与 `json` 一样接受标量的 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
+正则和 `config` 的 shape 与 `json`、`yaml` 一样接受标量的 `T?`：键不存在，或捕获组没有参与匹配时，读作 `null`，而不是缺少的非空组件所得到的非空替代值（`String` 为 `""`）。`derive!(Json, Yaml)` 也接受 `T?`：缺少的键或 JSON 的 null 读作 `null`，`null` 组件会写回真正的 JSON/YAML `null`，而不是省略键。无论哪种方式，键存在但类型错误时，整个记录仍会失败。
 
 <!-- en: c74b8c01ce -->
 ### 多种对象之一 {#one-of-several}

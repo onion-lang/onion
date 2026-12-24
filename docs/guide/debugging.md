@@ -77,7 +77,7 @@ $ onion debug --trace total cart.on
     4 | var sum = 0    # sum = 0
     5 | foreach i in items {    # i = Item(name=pen, price=120, count=2)
     6 | if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
-    7 | sum = sum + i.price() * i.count()    # sum: 0 -> 240
+    7 | sum += i.price() * i.count()    # sum: 0 -> 240
     5 | foreach i in items {    # i = Item(name=ink, price=80, count=-1)
 ```
 

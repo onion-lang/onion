@@ -154,13 +154,13 @@ Person::doc().parse("{\"age\": 30}")
 
 Os formatos aceitos são `json`, `yaml` e `config`. Um nome desconhecido é um erro de compilação (E0076).
 
-<!-- en: 15f4e03634 -->
+<!-- en: d9ea8af842 -->
 ### Listas, registros aninhados e chaves ausentes
 
-Um shape `json` lê estrutura, não só escalares. Além dos tipos escalares, os componentes de um shape json podem ser:
+Um shape `json` ou `yaml` lê estrutura, não só escalares. Além dos tipos escalares, seus componentes podem ser:
 
 - `List[S]` de um escalar `S`: um array JSON desse escalar
-- `R`, um registro que declara o próprio shape json: um objeto JSON aninhado
+- `R`, um registro que declara o próprio shape json ou yaml: um objeto aninhado
 - `List[R]` de um registro assim: um array de objetos
 - uma enumeração com `case` que declara um shape json: [um entre vários objetos](#one-of-several)
 - `T?` de qualquer um deles: a chave pode faltar ou ser `null`, e então o componente é `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Um registro aninhado é lido pelo seu **primeiro** shape json na ordem de declaração, então um registro com vários põe primeiro o que deseja aninhar. O registro pode ser declarado em qualquer lugar e até conter a si mesmo (`record Node(name: String, kids: List[Node])`).
+Um registro aninhado é lido pelo seu **primeiro** shape json na ordem de declaração, ou pelo primeiro shape yaml quando não tem nenhum json. O registro pode ser declarado em qualquer lugar e até conter a si mesmo (`record Node(name: String, kids: List[Node])`).
 
 As falhas continuam se acumulando, e cada uma dá o caminho completo de onde ocorreu. Um elemento ruim nunca esconde os irmãos:
 
@@ -191,6 +191,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+Um shape yaml lê do mesmo jeito um fluxo de trabalho ou um arquivo compose, e cada defeito indica a linha:
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 <!-- en: 77a4cdaedb -->
@@ -215,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` escreve todos os componentes. `parseLossless` e `printLossless` de um shape `config` não acrescentam linha por um padrão que foi usado. Um shape `config` não pode escrever `null` em um componente com valor padrão, e lança `IllegalArgumentException`.
 - Shapes de expressão regular e `derive!` não usam valores padrão.
 
-<!-- en: 54234d7bb5 -->
+<!-- en: 5b2d0a4e76 -->
 ### O que cada formato lê
 
-Só `json` chega tão longe. Um shape de expressão regular, `yaml` ou `config` fica nos escalares e, como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura também. E0061 nomeia a cláusula que não consegue ler o componente.
+Só `json` e `yaml` chegam tão longe. Um shape de expressão regular ou `config` fica nos escalares e, como todos os shapes de um registro leem os mesmos componentes, um registro que os mistura também. E0061 nomeia a cláusula que não consegue ler o componente.
 
-Um shape de expressão regular, `yaml` ou `config` aceita `T?` de um escalar, como `json`: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
+Um shape de expressão regular ou `config` aceita `T?` de um escalar, como `json` e `yaml`: uma chave ausente, ou um grupo de captura que não participou da correspondência, é lida como `null`, e não como o valor substituto não nulo que um componente não anulável ausente recebe (`""` para uma `String`). `derive!(Json, Yaml)` também aceita `T?`: uma chave ausente ou um null do JSON é lido como `null`, e um componente `null` é escrito como um `null` real de JSON/YAML, sem omitir a chave. Nos dois casos, uma chave presente com o tipo errado faz o registro inteiro falhar.
 
 <!-- en: c74b8c01ce -->
 ### Um entre vários {#one-of-several}

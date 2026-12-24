@@ -3,7 +3,7 @@
 
 本指南帮助你在自己的系统上安装并设置 Onion 编程语言。
 
-<!-- en: 6dfa0e0906 -->
+<!-- en: baa24277b8 -->
 ## 安装
 
 只需一条命令。它不需要 Java，也不需要管理员权限，在一台全新的机器上就能运行。
@@ -40,6 +40,7 @@ onion new hello     # start a project
 | 换一个位置 | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
 | 指定版本 | `--version=0.170.0` | `-Version 0.170.0` |
 | 不下载 JDK | `--no-jdk` | `-NoJdk` |
+| 添加 VS Code 扩展 | `--vscode` | `-VSCode` |
 | 不修改 `PATH` | `--no-modify-path` | `-NoModifyPath` |
 | 卸载 Onion | `--uninstall` | `-Uninstall` |
 
@@ -168,21 +169,24 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 设置
 
-<!-- en: 30a7a1d37e -->
+<!-- en: eb9cd273d0 -->
 ### Visual Studio Code
 
-Onion 扩展为 `.on` 文件着色，并通过[语言服务器](../tools/language-server.md)显示错误、补全和引用。它不在 Marketplace 上。请自行构建一次，需要 [Node.js](https://nodejs.org/) 20 或更高版本：
+加上 `--vscode` 后，安装程序还会添加 Onion 扩展。它也适用于 Cursor、VSCodium 和 Windsurf。
 
 ```bash
-git clone https://github.com/onion-lang/onion.git
-cd onion/vscode-onion
-npm ci
-npm run package                                     # writes onion-lang-<version>.vsix
-code --install-extension onion-lang-*.vsix
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
 ```
 
-- **语言服务器**是 `onion-lsp`，无论用哪种方式安装 Onion 都会包含它。扩展会在 `PATH` 中找到它。没有它时只有着色功能。
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+```
+
+打开一个 `.on` 文件，点击行号左侧设置断点，然后按 F5。你将获得错误提示、补全、引用和调试器（[语言服务器](../tools/language-server.md)）。
+
+- **如果你只有扩展**，打开 `.on` 文件时它会提示安装 Onion。
 - **如果 Onion 在别的位置**，把 `ONION_HOME` 设为包含 `bin` 的目录，或在 VS Code 中把 `onion.serverPath` 设为 `onion-lsp` 的路径。
+- **如果要手动添加扩展**，从发行包中取出 `editors/onion-lang.vsix`，然后运行 `code --install-extension onion-lang.vsix`。从 0.171.0 起的版本都包含它。
 
 <!-- en: 2d5c74c8b5 -->
 ### 其他编辑器

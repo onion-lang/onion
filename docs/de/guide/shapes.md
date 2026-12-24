@@ -154,13 +154,13 @@ Person::doc().parse("{\"age\": 30}")
 
 Unterstützt werden die Formate `json`, `yaml` und `config`. Ein unbekannter Name ist ein Kompilierfehler (E0076).
 
-<!-- en: 15f4e03634 -->
+<!-- en: d9ea8af842 -->
 ### Listen, verschachtelte Records und fehlende Schlüssel
 
-Ein `json`-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen die Komponenten eines json-Shapes sein:
+Ein `json`- oder `yaml`-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen seine Komponenten sein:
 
 - `List[S]` für einen Skalar `S`: ein JSON-Array dieses Skalars
-- `R`, ein Record mit eigenem json-Shape: ein verschachteltes JSON-Objekt
+- `R`, ein Record mit eigenem json- oder yaml-Shape: ein verschachteltes Objekt
 - `List[R]` eines solchen Records: ein Array von Objekten
 - ein Enum mit `case`, das einen json-Shape deklariert: [eines von mehreren Objekten](#one-of-several)
 - `T?` von all diesen: Der Schlüssel darf fehlen oder `null` sein, und die Komponente ist dann `null`
@@ -182,7 +182,7 @@ public:
 }
 ```
 
-Ein verschachtelter Record wird über seinen **ersten** json-Shape in Deklarationsreihenfolge gelesen. Ein Record mit mehreren stellt also den voran, der verschachtelt werden soll. Der Record darf überall deklariert sein und sich sogar selbst enthalten (`record Node(name: String, kids: List[Node])`).
+Ein verschachtelter Record wird über seinen **ersten** json-Shape in Deklarationsreihenfolge gelesen, oder über seinen ersten yaml-Shape, wenn er keinen json-Shape hat. Der Record darf überall deklariert sein und sich sogar selbst enthalten (`record Node(name: String, kids: List[Node])`).
 
 Fehlschläge sammeln sich weiterhin, und jeder nennt den ganzen Pfad zu seiner Stelle. Ein fehlerhaftes Element verdeckt nie seine Nachbarn:
 
@@ -191,6 +191,17 @@ Summary::doc().parse("{\"title\": \"t\", \"decisions\": [\"a\", 3], \"actions\":
 //   decisions[1]: expected String, found 3
 //   actions[0].task: expected String, found absent
 //   actions[1]: expected object, found 5
+```
+
+Ein yaml-Shape liest einen Workflow oder eine Compose-Datei genauso, und ein Defekt nennt die Zeile:
+
+```onion
+record Step(name: String?, uses: String?, run: String?) { shape doc = yaml }
+record Job(steps: List[Step]) { shape doc = yaml }
+
+val job = Job::doc().parse(Files::readText("job.yaml"))
+job.defects().forEach { d -> println(d) }
+// <input>:4: steps[1].run: expected String, found 5
 ```
 
 <!-- en: 77a4cdaedb -->
@@ -215,12 +226,12 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` schreibt jede Komponente. `parseLossless` und `printLossless` eines `config`-Shapes fügen für einen verwendeten Vorgabewert keine Zeile hinzu. Ein `config`-Shape kann für eine Komponente mit Vorgabewert kein `null` schreiben und wirft `IllegalArgumentException`.
 - Ein Regex-Shape und `derive!` verwenden keine Vorgabewerte.
 
-<!-- en: 54234d7bb5 -->
+<!-- en: 5b2d0a4e76 -->
 ### Was jedes Format liest
 
-Nur `json` reicht so weit. Ein Regex-, `yaml`- oder `config`-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
+Nur `json` und `yaml` reichen so weit. Ein Regex- oder `config`-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
 
-`T?` eines Skalars nimmt ein Regex-, `yaml`- oder `config`-Shape ebenso an wie `json`: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
+`T?` eines Skalars nimmt ein Regex- oder `config`-Shape ebenso an wie `json` und `yaml`: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
 
 <!-- en: c74b8c01ce -->
 ### Eines von mehreren {#one-of-several}

@@ -3,7 +3,7 @@
 
 Onion verwendet die Collection-Klassen von Java direkt und ergänzt sie um Literale, verkettbare Operationen und das Durchlaufen von Bereichen.
 
-<!-- en: f3c7195778 -->
+<!-- en: ac2359664c -->
 ## Listenliterale
 
 ```onion
@@ -18,6 +18,8 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 `+` nimmt auch eine Liste eines Untertyps an: Eine `List[Shape]` und eine `List[Circle]` ergeben eine `List[Shape]`. Eine `List[Circle]` und eine `List[Square]` ergeben eine Liste ihres gemeinsamen Typs, wieder eine `List[Shape]`.
 
 Ein Literal, das von Ihnen deklarierte Typen mischt, enthält deren gemeinsamen Typ: `[new Circle(1), new Square(2)]` ist eine `List[Shape]`. Haben sie nur `Object` oder einen Java-Typ gemeinsam, wie in `["a", 1]`, ist es eine `List[Object]`.
+
+Nebeneinander geschriebene Literale teilen sich einen Elementtyp: `[["a", 1], ["b", null]]` ist eine `List[List[Object?]]`, daher funktioniert `xs[1].size`. Eine Liste in einer Variablen behält ihren eigenen Typ.
 
 Ein angegebener Typ erweitert auch die Zahlen darin: `val xs: List[Double] = [1, 2.5]` enthält `1.0` und `2.5`, und `xs.add(3)` fügt `3.0` hinzu. Ohne die Angabe ist `[1, 2.5]` eine `List[Object]`.
 

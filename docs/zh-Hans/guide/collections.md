@@ -3,7 +3,7 @@
 
 Onion 直接使用 Java 的集合类，并在此之上加入了字面量、流水线操作和区间遍历。
 
-<!-- en: f3c7195778 -->
+<!-- en: ac2359664c -->
 ## 列表字面量
 
 ```onion
@@ -18,6 +18,8 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 `+` 也接受子类型的列表：`List[Shape]` 加 `List[Circle]` 得到 `List[Shape]`。`List[Circle]` 加 `List[Square]` 得到两者共有类型的列表，同样是 `List[Shape]`。
 
 如果字面量混合了你声明的多种类型，它的元素类型就是它们共有的类型：`[new Circle(1), new Square(2)]` 是 `List[Shape]`。如果只共有 `Object` 或某个 Java 类型，例如 `["a", 1]`，它就是 `List[Object]`。
+
+并排写在一起的字面量共用一个元素类型：`[["a", 1], ["b", null]]` 是 `List[List[Object?]]`，所以可以写 `xs[1].size`。变量中的列表保持自己的类型。
 
 声明的类型还会拓宽其中的数值：`val xs: List[Double] = [1, 2.5]` 包含 `1.0` 和 `2.5`，`xs.add(3)` 添加的是 `3.0`。没有声明时，`[1, 2.5]` 是 `List[Object]`。
 

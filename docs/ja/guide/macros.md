@@ -61,6 +61,26 @@ within!(t.plus(2s)) { println("working") }
 
 ## ブロック
 
+`timing.on` に、もう1つ構文を足します。ブロックが例外を投げたら、もう一度実行する構文です。
+
+```onion
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = {
+  var result: T = null
+  var done = false
+  var left = n
+  while !done {
+    left -= 1
+    try {
+      result = body
+      done = true
+    } catch e: Exception {
+      if left <= 0 { throw e }
+    }
+  }
+  result
+}
+```
+
 ブロックの中の `return`、`break`、`continue` は、雛形ではなく**自分のコード**に効きます。
 
 <!-- onion-example: fragment reason="Imports the module defined above" -->

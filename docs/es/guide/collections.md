@@ -3,7 +3,7 @@
 
 Onion usa directamente las clases de colecciones de Java y les añade literales, operaciones encadenables e iteración por rangos.
 
-<!-- en: f3c7195778 -->
+<!-- en: ac2359664c -->
 ## Literales de lista
 
 ```onion
@@ -18,6 +18,8 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 `+` también admite una lista de un subtipo: una `List[Shape]` y una `List[Circle]` dan una `List[Shape]`. Una `List[Circle]` y una `List[Square]` dan una lista de lo que ambas son, de nuevo una `List[Shape]`.
 
 Un literal que mezcla tipos declarados por ti contiene lo que comparten: `[new Circle(1), new Square(2)]` es una `List[Shape]`. Si solo comparten `Object` o un tipo de Java, como en `["a", 1]`, es una `List[Object]`.
+
+Los literales escritos uno junto a otro comparten un mismo tipo de elemento: `[["a", 1], ["b", null]]` es una `List[List[Object?]]`, así que `xs[1].size` funciona. Una lista guardada en una variable conserva su propio tipo.
 
 Un tipo declarado también amplía los números que contiene: `val xs: List[Double] = [1, 2.5]` guarda `1.0` y `2.5`, y `xs.add(3)` añade `3.0`. Sin la declaración, `[1, 2.5]` es una `List[Object]`.
 

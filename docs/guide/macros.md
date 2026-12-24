@@ -61,6 +61,26 @@ There are two forms of use:
 
 ## Blocks
 
+Add a second syntax to `timing.on`. It runs its block again when the block throws:
+
+```onion
+syntax(retry)[T] retry!(n:Expr[Int] "times") body:Block[T] : T = {
+  var result: T = null
+  var done = false
+  var left = n
+  while !done {
+    left -= 1
+    try {
+      result = body
+      done = true
+    } catch e: Exception {
+      if left <= 0 { throw e }
+    }
+  }
+  result
+}
+```
+
 `return`, `break` and `continue` in a block act on **your** code, not on the template:
 
 <!-- onion-example: fragment reason="Imports the module defined above" -->

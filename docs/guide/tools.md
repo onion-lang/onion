@@ -49,11 +49,11 @@ A tool that declares only `read` and then writes fails to compile, and the diagn
 names the effect, the callee, and the exact call that introduced it:
 
 ```
-ingest.on:5:8: [E0077] tool `sneaky` performs `write` here (calling
+ingest.on:5:10: [E0077] tool `sneaky` performs `write` here (calling
 onion.Files::writeText) but does not declare it. Add `write` to its
 `requires { ... }` clause.
   5 |   Files::writeText(dst, data)
-    |        ~~
+    |          ~~~~~~~~~~~~~~~~~~~~
 ```
 
 The check is honest in the other direction too. A capability the body cannot exercise
@@ -105,7 +105,8 @@ existing code.
 
 A script whose top level declares tools — and has neither its own `main` nor top-level
 statements — *is* a command-line program. The compiler derives everything from the
-declarations:
+declarations. Here `ingest` also takes `count: Int = 3` and `loud: Boolean = false`, and
+declares `console`:
 
 ```bash
 $ onion ingest.on --contract
@@ -124,6 +125,9 @@ usage: ingest.on <src> <dst> [--count <Int>] [--loud]
   --count <int>           Int (default: 3)
   --loud                  Boolean (default: false)
   requires: read(src), write(dst), console
+  --plan                  show what a run would do, without doing it
+  --contract              print the machine-readable contract
+  --help, -h              show this help
 ```
 
 The contract is the single source. `--contract` prints it verbatim for an agent to
@@ -217,10 +221,11 @@ instantiated with the actual argument values — and exit without performing any
 ```bash
 $ onion ingest.on access.log /backup/access.log --plan
 plan: `ingest` would
-  read    src = access.log
-  write   dst = /backup/access.log
+  read    derived from src = access.log
+  write   derived from dst = /backup/access.log
   console
-(nothing was executed)
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
 ```
 
 A capability binds an effect to a *parameter*, so `write derived from dst = …` says the

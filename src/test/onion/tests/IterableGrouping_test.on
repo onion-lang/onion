@@ -1,0 +1,60 @@
+import { regression.ShellSuite }
+
+/** What a List does with a key or a predicate, a range, a Set and one's own Iterable do too. */
+class IterableGroupingSpec extends ShellSuite {
+  static val BAG: String = "class Bag conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [3, 1, 2].iterator()\n}\n"
+
+  def output(body: String): String = captureScript(body, "None", []).output().trim()
+  def lines(body: String): List[String] = output(body).lines().toList()
+
+public:
+  def this {
+    test("grouping and counting") {
+      assert(lines("""println((1..5).groupBy { x -> x % 2 })
+println((1..5).countBy { x -> x % 2 })
+println((1..5).count { x -> x > 3 })
+println((1..5).partition { x -> x > 3 })""") == ["{1=[1, 3, 5], 0=[2, 4]}", "{1=3, 0=2}", "2", "[[4, 5], [1, 2, 3]]"])
+    }
+
+    test("ordering, on a class of one's own") {
+      assert(lines(BAG + """println(new Bag().sortedBy { x -> x })
+println(new Bag().sortedByDescending { x -> x })
+println(new Bag().sortedWith { a, b -> b - a })
+println(new Bag().maxBy { x -> x })
+println(new Bag().minBy { x -> x })""") == ["[1, 2, 3]", "[3, 2, 1]", "[3, 2, 1]", "3", "1"])
+    }
+
+    test("maxBy and minBy are null for nothing, and say so in their type") {
+      assert(output("val none: Set[Int] = new java.util.HashSet[Int]()\nval n: Int = none.maxBy { x -> x } ?: -1\nprintln(n)") == "-1")
+      assert(errorCodes("val s: Set[String] = Set::of(\"a\")\nprintln(s.maxBy { x -> x.length() }.length())", "Test.on", 10) == ["E0070"])
+    }
+
+    test("building collections") {
+      assert(lines("""println((1..3).flatMap { x -> [x, x] })
+println((1..4).mapNotNull { x -> if x > 2 { x } else { null } })
+println((1..3).associateWith { x -> x * x })
+println((1..2).associateBy { x -> "k" + x })
+println((1..3).find { x -> x > 1 })
+println((1..3).join(", "))""") == ["[1, 1, 2, 2, 3, 3]", "[3, 4]", "{1=1, 2=4, 3=9}", "{k1=1, k2=2}", "2", "1, 2, 3"])
+    }
+
+    test("sumBy keeps the selector's type and is not null") {
+      assert(output("val n: Int = (1..3).sumBy { x -> x * 2 }\nval d: Double = (1..3).sumBy { x -> x * 0.5 }\nprintln(\"\" + n + \" \" + d)") == "12 3.0")
+      assert(errorCodes("val n: Int = (1..3).sumBy { x -> x * 2 }\nprintln(n)", "Test.on", 10).isEmpty())
+    }
+
+    test("the entries and the values of a map") {
+      assert(lines("""val m = ["a": 3, "b": 1]
+println(m.entrySet().sortedBy { e -> e.value }.map { e -> e.key })
+println(m.values().maxBy { v -> v })""") == ["[b, a]", "3"])
+    }
+
+    test("a List's, a class's and an extension of one's own still win") {
+      assert(output("val xs = new java.util.ArrayList[String]([\"bb\", \"a\"])\nprintln(\"\" + xs.maxBy { x -> x.length() }.length() + xs.sumBy { x -> x.length() } + xs.sortedBy { x -> x })") == "23[a, bb]")
+      assert(output("class Own conforms Iterable[Int] {\npublic:\n  def iterator(): java.util.Iterator[Int] = [1].iterator()\n  def count(p: Int -> Boolean): Int = 42\n}\nprintln(new Own().count { x -> true })") == "42")
+      assert(output("extension[T] Iterable[T] { def join(s: String): String = \"mine\" }\nprintln((1..3).join(\",\"))") == "mine")
+    }
+  }
+}
+
+new IterableGroupingSpec().run()

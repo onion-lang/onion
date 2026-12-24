@@ -134,7 +134,10 @@ public:
   def isBuiltinExtension(m: TypedAST.ExtensionMethodDefinition): Boolean = host.isBuiltinContainer(nameOf(m.containerClass()))
 
   /** `a` is a strict subtype of `b`, comparing raw classes (`Set[T]` is below `Iterable[T]`). */
-  def isMoreSpecificReceiver(a: TypedAST.Type, b: TypedAST.Type): Boolean {
+  def isMoreSpecificReceiver(a0: TypedAST.Type, b0: TypedAST.Type): Boolean {
+    // `List[T]?` is a receiver that takes null, too: its class ranks as without the `?`.
+    val a = if isNullable(a0) { asType(innerOf(a0)) } else { a0 }
+    val b = if isNullable(b0) { asType(innerOf(b0)) } else { b0 }
     if !isClassType(a) || !isClassType(b) { return false }
     val ar = rawOf(asClassType(a))
     val br = rawOf(asClassType(b))
@@ -296,11 +299,12 @@ public:
     return host.isAssignableWithBoxing(firstParam, receiver)
   }
 
-  /** The candidates in the order tried; the prelude's keep their places, but among themselves
-   *  the more specific receiver goes first (`aHashSet.map(f)` is `Set`'s `map`). */
-  def preludeBySpecificity(candidates: TypedAST.ExtensionMethodDefinition[]): TypedAST.ExtensionMethodDefinition[] {
+  /** The candidates in the order tried; the builtin ones keep their places, but among themselves
+   *  the more specific receiver goes first (`aHashSet.map(f)` is `Set`'s `map`, and
+   *  `anArrayList.maxBy(f)` is `List`'s `maxBy`). */
+  def builtinBySpecificity(candidates: TypedAST.ExtensionMethodDefinition[]): TypedAST.ExtensionMethodDefinition[] {
     val remaining = new ArrayList[TypedAST.ExtensionMethodDefinition]()
-    foreach m in candidates { if host.isPreludeContainer(nameOf(m.containerClass())) { remaining.add(m) } }
+    foreach m in candidates { if isBuiltinExtension(m) { remaining.add(m) } }
     if remaining.size() < 2 { return candidates }
     val ordered = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     while !remaining.isEmpty() {
@@ -323,7 +327,7 @@ public:
     val out = new TypedAST.ExtensionMethodDefinition[candidates.length]
     var k = 0
     for var i: Int = 0; i < candidates.length; i++ {
-      if host.isPreludeContainer(nameOf(candidates[i].containerClass())) {
+      if isBuiltinExtension(candidates[i]) {
         out[i] = ordered.get(k)
         k++
       } else {

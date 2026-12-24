@@ -102,7 +102,7 @@ final class AssignmentConversion(val host: BodyHost) {
     val name = call.method().name()
     val args = call.parameters()
     if owner == "onion.Stats" && name == "sum" && args.length == 2 ||
-       owner == "onion.Colls" && name == "sumBy" && args.length == 3 {
+       (owner == "onion.Colls" || owner == "onion.prelude.Extension" + "$" + "Iterable_T") && name == "sumBy" && args.length == 3 {
       val tp: Object = args[args.length - 1].`type`()
       return tp is TypedAST.ClassType && asType(tp).name().startsWith("onion.typeclass.Numeric" + "$" + "$")
     }

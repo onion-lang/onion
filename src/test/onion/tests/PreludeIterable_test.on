@@ -250,7 +250,9 @@ public:
     }
 
     test("finds the prelude's Iterable methods and the List's sort by reflection") {
-      checkMethods(IterableContainer, ["toList", "map", "filter", "foldl", "exists", "forAll"])
+      checkMethods(IterableContainer, ["toList", "map", "filter", "foldl", "exists", "forAll",
+        "flatMap", "mapNotNull", "find", "count", "partition", "groupBy", "countBy", "associateBy", "associateWith",
+        "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join"])
       checkMethods(SortContainer, ["sort"])
     }
 

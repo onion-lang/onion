@@ -34,8 +34,11 @@ public:
   }
 }
 
-/** The tools of `onion mcp`. `cwd` is what relative paths start from. */
-final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream) {
+/**
+ * The tools of `onion mcp`. `cwd` is what relative paths start from. A server that is not `placed` was
+ * started somewhere else than in the user's project, as some agents start the server of a plugin.
+ */
+final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream, val placed: Boolean = true) {
   static val SHOWN_FINDINGS: Int = 40
   static val SHOWN_SECTIONS: Int = 5
   static val SECTION_LENGTH: Int = 4000
@@ -47,7 +50,7 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream)
     return ["type": "array", "items": item, "description": description]
   }
 
-  static def directory(): Map[String, Object?] = text("Working directory. Default: the server's.")
+  static def directory(): Map[String, Object?] = text("Absolute path of the project. Default: where the server was started.")
 
   static def all(): List[McpTool] {
     val seconds: Map[String, Object?] = ["type": "integer", "minimum": 1, "maximum": 600, "description": "Time limit. Default: 60."]
@@ -123,8 +126,21 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream)
     return (value as Number).intValue()
   }
 
+  /** Whether the call depends on the working directory: it gives neither `code` nor absolute paths only. */
+  static def needsPlace(arguments: Map[String, Object?]): Boolean {
+    if arguments["code"] != null { return false }
+    val paths = strings(arguments, "paths")
+    val path = string(arguments, "path")
+    if path != null { paths.add(path!!) }
+    foreach each in paths { if !Path::of(each).isAbsolute() { return true } }
+    return paths.isEmpty()
+  }
+
   def directoryOf(arguments: Map[String, Object?]): Path {
     val given = string(arguments, "directory")
+    if given == null && !placed && needsPlace(arguments) {
+      throw new IllegalArgumentException("Give `directory`, the absolute path of the project: this server was not started there")
+    }
     val chosen = if given == null { cwd } else { cwd.resolve(given!!).normalize() }
     if !Files::isDirectory(chosen) { throw new IllegalArgumentException("No such directory: " + chosen) }
     return chosen
@@ -305,7 +321,7 @@ public:
   // Clients cut this text at about 2 KB.
   static val INSTRUCTIONS: String =
     "Onion is a statically typed JVM language for scripts and programs (.on files). It is not Java, Scala or Kotlin. " +
-    "Read the docs page tools/ai-agents before writing much of it. After each edit, call `check`. " +
+    "Load the onion skill, or read the docs page tools/ai-agents, before writing much of it. After each edit, call `check`. " +
     "Look a method up with `members` or `docs` instead of guessing. " +
     "When a program fails or its result is wrong, `debug` shows the variables.\n" +
     "Most often wrong:\n" +
@@ -318,6 +334,10 @@ public:
     "- Records: record P(x: Int, y: Int); read a component with p.x()\n" +
     "- Imports: import { java.time.LocalDate; java.util.concurrent.* }\n" +
     "- No ternary, use if c { a } else { b }; no ??, use a ?: b; a null check narrows a val"
+
+  /** What the client tells the model about the server. */
+  def instructions(): String =
+    if placed { INSTRUCTIONS } else { INSTRUCTIONS + "\nGive `directory`, the absolute path of the project, to check, run, test and debug." }
 
   def has(name: String): Boolean {
     foreach each in all() { if each.name() == name { return each.readOnly() || !readOnly } }

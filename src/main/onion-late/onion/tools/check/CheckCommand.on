@@ -60,10 +60,11 @@ public:
   }
 }
 
-/** onion check [--format text|json|github] [--deny-warnings] [<path>...] */
+/** onion check [--format text|json|github] [--deny-warnings] [<path>...], or onion check --hook */
 final class CheckCommand {
 public:
   static def run(cwd: Path, args: String[], out: PrintStream, err: PrintStream): Int {
+    if args.length == 1 && args[0] == "--hook" { return HookCheck::run(cwd, System::`in`, err) }
     val paths = new ArrayList[Path]()
     var format = "text"
     var strict = false

@@ -1,0 +1,9 @@
+{
+  "onion": {
+    "command": "onion-lsp",
+    "extensionToLanguage": {
+      ".on": "onion"
+    },
+    "diagnostics": false
+  }
+}

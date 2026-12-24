@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "onion": {
+      "command": "onion",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

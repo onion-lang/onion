@@ -219,6 +219,7 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
   build evaluates are not evaluated either: `onion build` can still report `E0113`. Other Onion
   projects it depends on by path or git are the exception: they are built first, as in a build.
 - **The exit code** is `1` when there is an error. `--deny-warnings` makes it `1` for a warning too.
+- **`--hook`** is for a coding agent, after an edit: [Onion with an AI Agent](ai-agents.md#checking-from-another-agent).
 
 | `--format` | For |
 |---|---|

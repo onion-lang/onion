@@ -114,6 +114,17 @@ onion test
 See the [Project CLI guide](https://onion-lang.org/tools/project-cli/)
 for the manifest, source layout, build cache, and test conventions.
 
+## With an AI agent
+
+A plugin teaches Claude Code, Codex and Antigravity to write Onion. It checks the code after each edit
+and gives the agent tools to run, test, debug and look things up. In Claude Code:
+
+```txt
+/plugin install onion --marketplace onion-lang/onion
+```
+
+[The other agents, and what is in it](docs/tools/ai-agents.md).
+
 ## Language Snapshot
 
 Local `val` / `var` declarations can omit types when an initializer is present, and control-flow constructs such as `if` are expressions.

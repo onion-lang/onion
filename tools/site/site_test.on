@@ -113,6 +113,25 @@ public:
       assert(out("sitemap.xml").contains("<loc>https://x.org/ja/guide/types/</loc>"))
       assertEquals(out("api/index.html"), Files::readText(new File(folder, "docs/api/index.html")))
     }
+    test("the site serves its fonts, and a page loads the ones it needs at once") {
+      foreach name in ["inter-latin.woff2", "noto-sans-jp-common.woff2", "LICENSE.txt", "README.md"] { write("tools/site/assets/fonts/" + name, name) }
+      assertEquals(Main::run(["build"], folder), 0)
+      assertEquals(out("assets/fonts/LICENSE.txt"), "LICENSE.txt")
+      assert(!new File(folder, "site/assets/fonts/README.md").exists())
+      val japanese = "rel=\"preload\" as=\"font\" type=\"font/woff2\" crossorigin href=\"../../../assets/fonts/noto-sans-jp-common.woff2\""
+      assert(out("ja/guide/types/index.html").contains(japanese))
+      assert(out("guide/types/index.html").contains("href=\"../../assets/fonts/inter-latin.woff2\""))
+      assert(!out("guide/types/index.html").contains("noto-sans-jp"))
+    }
+    test("the home page has a button for each first step that exists") {
+      settings("[{\"Home\": \"index.md\"}, {\"Start\": [{\"Install\": \"getting-started/installation.md\"}]}, {\"Types\": \"guide/types.md\"}, {\"API\": \"api/index.html\"}, {\"日本語\": [{\"ホーム\": \"ja/index.md\"}, {\"型\": \"ja/guide/types.md\"}]}]")
+      write("docs/index.md", "# Home\n\nThe tagline.\n\n- one\n")
+      write("docs/getting-started/installation.md", "# Installation\n")
+      assertEquals(problems(), "")
+      assertEquals(Main::run(["build"], folder), 0)
+      assert(out("index.html").contains("<p>The tagline.</p>\n<div class=\"start\">\n<a href=\"getting-started/installation/\">Install</a>\n</div>\n<ul>"))
+      assert(!out("ja/index.html").contains("class=\"start\""))
+    }
     test("broken links and anchors are reported with their line") {
       write("docs/index.md", "# Home\n\n[a](gone.md)\n[b](guide/types.md#gone)\n[c](../README.md)\n[d](#gone)\n[e](/guide/)\n[f](api/index.html#gone)\n[g](private/x.md)\n")
       write("docs/private/x.md", "# X\n")

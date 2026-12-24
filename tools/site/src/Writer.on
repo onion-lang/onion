@@ -41,6 +41,7 @@ public:
     Writer::clear(out)
     foreach path in site.files.keySet() { copy(site.files.get(path), path) }
     foreach name in ["site.css", "site.js"] { copy(new File(assets, name), "assets/" + name) }
+    foreach name in fonts() { copy(new File(assets, "fonts/" + name), "assets/fonts/" + name) }
     val order = new LinkedHashMap[String, ArrayList[Page]]()
     foreach entry in site.settings.entries {
       val page: Page? = site.pages.get(entry.path)
@@ -60,6 +61,33 @@ public:
     }
     save("404.html", notFound())
     save("sitemap.xml", sitemap())
+  }
+
+  /** The fonts the site serves, and their licences. */
+  def fonts(): List[String] {
+    val names = new File(assets, "fonts").list()
+    return if names == null { [] } else { names.toList.filter { name -> !name.endsWith(".md") }.sorted() }
+  }
+
+  /** The fonts a page needs at once, which the browser then loads together with the stylesheet. */
+  def preloads(from: String?, language: String): String {
+    val needed = ["inter-latin.woff2"] + (if language == "ja" { ["noto-sans-jp-common.woff2"] } else { [] })
+    val present = fonts()
+    return needed.filter { name -> present.contains(name) }
+      .map { name -> "<link rel=\"preload\" as=\"font\" type=\"font/woff2\" crossorigin href=\"" + site.href(from, "assets/fonts/" + name) + "\">\n" }.join("")
+  }
+
+  /** The home page's buttons: the first steps, under the names the navigation gives them. */
+  def start(page: Page): String {
+    val home = page.source.substring(0, page.source.lastIndexOf("/") + 1)
+    val links = new StringBuilder()
+    foreach path in ["getting-started/installation.md", "getting-started/quick-start.md"] {
+      val target: Page? = site.pages.get(home + path)
+      if target != null {
+        links.append("<a href=\"").append(Html::attribute(site.href(page.address, target!!.address))).append("\">").append(Html::escape(target!!.entry.title)).append("</a>\n")
+      }
+    }
+    return if links.length() == 0 { "" } else { "<div class=\"start\">\n" + links + "</div>\n" }
   }
 
   /** Empties the output directory, but only one that an earlier build wrote. */
@@ -104,13 +132,15 @@ private:
     val main = new StringBuilder()
     val contents = contents(page.content.headings)
     if page.isHome() { main.append("<img class=\"mark\" src=\"").append(site.href(page.address, settings.text("logo"))).append("\" alt=\"\" width=\"112\" height=\"112\">\n") }
-    val small = if contents.isEmpty() { "" } else { "<details class=\"contents-small\"><summary>" + words.contents() + "</summary>" + contents + "</details>\n" }
+    val small = if page.isHome() || contents.isEmpty() { "" } else { "<details class=\"contents-small\"><summary>" + words.contents() + "</summary>" + contents + "</details>\n" }
     // On a narrow screen the contents follow the title.
     val body = site.body(page)
     val start = body.indexOf("</h1>\n") + 6
     main.append(body.substring(0, start)).append(small)
     if page.content.stale > 0 { main.append("<p class=\"partly\">").append(Html::escape(words.partly())).append("</p>\n") }
-    main.append(body.substring(start))
+    val introduced = if page.isHome() { body.indexOf("<ul>", start) } else { -1 }
+    if introduced < 0 { main.append(body.substring(start)) }
+    else { main.append(body.substring(start, introduced)).append(start(page)).append(body.substring(introduced)) }
     main.append("<footer class=\"page-end\">\n<p><a class=\"edit\" href=\"").append(Html::attribute(settings.text("edit") + page.source)).append("\">").append(words.edit()).append("</a></p>\n")
     if previous != null || next != null {
       main.append("<nav class=\"turn\" aria-label=\"").append(words.previous()).append(" / ").append(words.next()).append("\">\n")
@@ -119,7 +149,7 @@ private:
       main.append("</nav>\n")
     }
     main.append("</footer>\n")
-    val aside = if contents.isEmpty() { "" } else { "<nav class=\"contents\" aria-label=\"" + words.contents() + "\"><p>" + words.contents() + "</p>" + contents + "</nav>\n" }
+    val aside = if page.isHome() || contents.isEmpty() { "" } else { "<nav class=\"contents\" aria-label=\"" + words.contents() + "\"><p>" + words.contents() + "</p>" + contents + "</nav>\n" }
     val canonical = settings.text("url") + page.address
     val head = new StringBuilder("<link rel=\"canonical\" href=\"" + Html::attribute(canonical) + "\">\n")
     foreach other in translations(page).values() {
@@ -219,7 +249,7 @@ private:
 <meta property="og:description" content="#{Html::attribute(summary)}">
 #{head}<link rel="icon" href="#{site.href(from, settings.text("favicon"))}">
 <script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
-<link rel="stylesheet" href="#{site.href(from, "assets/site.css")}">
+#{preloads(from, language)}<link rel="stylesheet" href="#{site.href(from, "assets/site.css")}">
 <script defer src="#{site.href(from, "assets/site.js")}"></script>
 </head>
 <body class="#{layout}" data-root="#{root}" data-copy="#{words.copyCode()}" data-copied="#{words.copied()}" data-none="#{words.none()}" data-results="#{words.results()}" data-failed="#{words.failed()}"#{if site.languages.containsKey(language) { " data-prefix=\"" + language + "/\"" } else { "" }}>

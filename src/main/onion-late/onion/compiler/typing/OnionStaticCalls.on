@@ -201,18 +201,13 @@ public:
     val preliminaryExpected = host.preliminaryParamTypes(m, classSubst, preliminarySubst as Object)
 
     val argNodes = host.args(args)
-    val finalParams = new TypedAST.Term[argNodes.length]
-    var hasError = false
-    for var i: Int = 0; i < argNodes.length; i++ {
-      if host.contains(untyped, i) {
-        val expectedType = ApplicableMethod::lambdaSlotOf(m, preliminaryExpected, i) as TypedAST.Type
-        val term: TypedAST.Term? = host.typed(argNodes[i], context, expectedType)
-        if term != null { finalParams[i] = term as TypedAST.Term } else { hasError = true }
-      } else {
-        finalParams[i] = known[i]
-      }
-    }
-    if hasError { return Absent::noTerm() }
+    val written = explicit
+    val completed: TypedAST.Term[]? = LambdaArguments::complete(m, known, CallReachParts::indices(untyped), preliminaryExpected,
+      (given: TypedAST.Term[]) -> host.preliminaryParamTypes(m, classSubst,
+        if written != null { written as Object } else { host.inferWithoutDefaults(node, m, given, classSubst, expected) }),
+      (i: Int, slot: TypedAST.Type) -> host.typed(argNodes[i], context, slot))
+    if completed == null { return Absent::noTerm() }
+    val finalParams = completed as TypedAST.Term[]
 
     var finalSubst: Object? = explicit
     if finalSubst == null { finalSubst = host.infer(node, m, finalParams, classSubst, expected) }

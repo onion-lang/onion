@@ -73,7 +73,7 @@ val h: () -> Int = { -> 7 }
 twice({ "c" })     // E0005: the argument is the String "c"
 ```
 
-<!-- en: 2cd1394db3 -->
+<!-- en: 3046f6048b -->
 ## 类型推断
 
 如果目标函数类型已知，可以省略参数类型：
@@ -89,6 +89,18 @@ val upper = (s: String) -> { return s.toUpperCase(); }
 ```
 
 没有目标函数类型时，必须明确写出参数类型。
+
+无论其他实参写在哪个位置，Lambda 也会从它们那里得到自己的参数类型：
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` gives an Int, so `n` is an Int
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s` is a String
+```
+
+实参仍然按书写顺序执行。
 
 <!-- en: 6e2551e387 -->
 ## 调用 lambda

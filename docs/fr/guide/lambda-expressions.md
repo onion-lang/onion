@@ -73,7 +73,7 @@ val h: () -> Int = { -> 7 }
 twice({ "c" })     // E0005: the argument is the String "c"
 ```
 
-<!-- en: 2cd1394db3 -->
+<!-- en: 3046f6048b -->
 ## Inférence de types
 
 Quand le type de fonction attendu est connu, les types des paramètres peuvent être omis :
@@ -89,6 +89,18 @@ val upper = (s: String) -> { return s.toUpperCase(); }
 ```
 
 Quand aucun type de fonction n'est attendu, les types des paramètres doivent être explicites.
+
+Une lambda tire aussi les types de ses paramètres des autres arguments, où qu'ils se trouvent :
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` gives an Int, so `n` is an Int
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s` is a String
+```
+
+Les arguments s'exécutent toujours dans l'ordre où ils sont écrits.
 
 <!-- en: 6e2551e387 -->
 ## Appeler des lambdas

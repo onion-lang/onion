@@ -5,7 +5,7 @@ The `onion` command compiles and executes Onion source files directly in memory,
 ## Usage
 
 ```bash
-onion [options] source files... [program arguments]
+onion [options] source_file [program arguments]
 ```
 
 ## Options
@@ -230,7 +230,7 @@ elsewhere. Deleting it is always safe; the next run resolves afresh.
 
 ## Program Arguments
 
-Arguments after the source file(s) are passed to your program:
+Arguments after the source file are passed to your program:
 
 ```bash
 onion MyScript.on arg1 arg2 arg3
@@ -420,38 +420,46 @@ about half the time.
 - The script is compiled again when its text, its options, Onion, the JDK, a jar or a class file
   that it uses has changed.
 - Warnings are printed on every run, compiled or not.
-- An `example` or a `law` is checked when the script is compiled, so not on a run that reuses the
-  classes.
+- A contract, such as a `static def` that states `ensures result`, is checked when the script is
+  compiled, so not on a run that reuses the classes.
 - `--verbose` and the options that print something about the compile always compile.
 - `ONION_SCRIPT_CACHE=off` turns this off. Deleting the directory is always safe.
 
 ## Multiple Source Files
 
-Compile and run multiple files:
+`onion` runs one file; what follows it is passed to the program. Compile the other files first, and
+put their classes on the classpath:
 
 ```bash
-onion Main.on Utils.on Helper.on
+onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
 ```
 
-All files are compiled together, and the entry point is determined from the first file.
+For more than a few files, make a [project](project-cli.md): `onion run` compiles them together.
 
 ## Error Handling
 
 ### Compilation Errors
 
-```bash
+```text
 $ onion bad_syntax.on
-Error: Type mismatch at bad_syntax.on:5
-Compilation failed
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
 ```
 
 ### Runtime Errors
 
-```bash
+```text
 $ onion runtime_error.on
-Exception in thread "main" java.lang.ArithmeticException: / by zero
-    at RuntimeError.main(runtime_error.on:10)
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  (run with --stacktrace for the full JVM trace)
 ```
+
+[`onion debug`](../guide/debugging.md) runs the script and shows the variables where it failed.
 
 ## Debugging with Breakpoints
 

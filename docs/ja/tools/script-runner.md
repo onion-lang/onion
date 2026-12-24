@@ -5,7 +5,7 @@
 ## 使い方
 
 ```bash
-onion [オプション] ソースファイル... [プログラム引数]
+onion [オプション] ソースファイル [プログラム引数]
 ```
 
 ## オプション
@@ -423,37 +423,46 @@ Lines: 42
 - スクリプトの内容、オプション、Onion、JDK、使っている jar やクラスファイルが変わると、
   コンパイルし直します。
 - 警告は、コンパイルしない実行でも毎回表示します。
-- `example` と `law` はコンパイル時に検査します。結果を再利用する実行では検査しません。
+- `ensures result` を書いた `static def` のような契約は、コンパイル時に検査します。結果を再利用する
+  実行では検査しません。
 - `--verbose` や、コンパイルについて何かを表示するオプションを付けると、必ずコンパイルします。
 - `ONION_SCRIPT_CACHE=off` で使わなくなります。このディレクトリはいつ削除しても安全です。
 
 ## 複数ソースファイル
 
-複数のファイルをまとめてコンパイル・実行できます。
+`onion` が実行するのは1つのファイルです。その後ろに書いたものは、プログラムに渡されます。ほかの
+ファイルは先にコンパイルし、そのクラスをクラスパスに置きます。
 
 ```bash
-onion Main.on Utils.on Helper.on
+onionc -d classes Utils.on Helper.on
+onion -classpath classes Main.on
 ```
 
-すべてのファイルが一緒にコンパイルされ、エントリーポイントは最初のファイルから決定されます。
+ファイルが増えたら[プロジェクト](project-cli.md)にします。`onion run` がまとめてコンパイルします。
 
 ## エラー処理
 
 ### コンパイルエラー
 
-```bash
+```text
 $ onion bad_syntax.on
-Error: Type mismatch at bad_syntax.on:5
-Compilation failed
+bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "a"
+    |              ~~~
+1 error to fix.
 ```
 
 ### 実行時エラー
 
-```bash
+```text
 $ onion runtime_error.on
-Exception in thread "main" java.lang.ArithmeticException: / by zero
-    at RuntimeError.main(runtime_error.on:10)
+runtime_error.on:1: error: division by zero
+  1 | def f(n: Int): Int = 10 / n
+  (run with --stacktrace for the full JVM trace)
 ```
+
+[`onion debug`](../guide/debugging.md) は、スクリプトを実行し、失敗した場所の変数を表示します。
 
 ## ブレークポイントを使ったデバッグ
 

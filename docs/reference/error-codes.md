@@ -1493,20 +1493,16 @@ Fix: give one constructor different parameter types, or remove the duplicate.
 
 ### `E0026` — Duplicate generated method
 
-A record's `law`/`example` clauses synthesize a check method per clause,
-named after the clause. Two `law` (or two `example`) clauses with the same
-name and the same parameter types mangle to the same method, colliding at
-codegen. Without this check the collision surfaced later as a raw JVM
-`ClassFormatError` instead of a normal diagnostic.
+A clause such as `shape doc = json` generates a method named after it, here `doc()`. The name is
+already taken: by the accessor of a component, or by another clause.
 
 ```onion
-record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" {
-  law roundtrip(p: Point) { Point::parse(Point::format(p)) == p }
-  law roundtrip(p: Point) { Point::parse(Point::format(p)) == p }   // E0026
+record Point(x: Int, doc: String) {
+  shape doc = json   // E0026
 }
 ```
 
-Fix: rename one of the clauses, or remove the duplicate.
+Fix: rename the clause or the component.
 
 ### `E0029` — Duplicate type parameter
 

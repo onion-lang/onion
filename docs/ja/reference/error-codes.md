@@ -1475,20 +1475,16 @@ public:
 
 ### `E0026` — 生成されたメソッドの重複
 
-record の `law`/`example` 節は、節ごとに検査用メソッドを1つ合成し、その節の名前を
-付けます。同じ名前・同じパラメータ型を持つ2つの `law`（または2つの `example`）は
-同じメソッドへとマングルされ、コード生成時に衝突します。このチェックがなければ、
-この衝突は通常の診断ではなく、生の JVM `ClassFormatError` として後になって表面化
-していました。
+`shape doc = json` のような節は、その名前のメソッド（ここでは `doc()`）を生成します。その名前が
+すでに使われています。コンポーネントのアクセサか、別の節の名前と同じです。
 
 ```onion
-record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" {
-  law roundtrip(p: Point) { Point::parse(Point::format(p)) == p }
-  law roundtrip(p: Point) { Point::parse(Point::format(p)) == p }   // E0026
+record Point(x: Int, doc: String) {
+  shape doc = json   // E0026
 }
 ```
 
-対処: 一方の節の名前を変更するか、重複を削除してください。
+対処: 節かコンポーネントの名前を変えてください。
 
 ### `E0029` — 型パラメータの重複
 

@@ -226,6 +226,33 @@ An Onion script or project already runs on Onion, so it names only the battery:
 "org.onion-lang:onion-llm" = "<version>"
 ```
 
+## Publishing the VS Code extension
+
+Every stable release starts `publish-extension.yml`. It takes `editors/onion-lang.vsix` out of the
+released ZIP and publishes it to two stores:
+
+| Store | Editors | Sign-in |
+|---|---|---|
+| [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage) | VS Code | Trusted Publishing, no token |
+| [Open VSX](https://open-vsx.org) | VSCodium, Cursor, Windsurf | the secret `OVSX_PAT` |
+
+A store that already has the version is left alone. To publish a change, raise `version` in
+`vscode-onion/package.json`.
+
+### One-time setup
+
+1. Marketplace: create the publisher `onion-lang`. Under **Trusted Publishing**, create a policy with
+   the owner `onion-lang`, the repository `onion` and the workflow `publish-extension.yml`.
+2. Open VSX: follow steps 1 to 3 of
+   [its guide](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions), and save the token as
+   the repository secret `OVSX_PAT`.
+
+To publish by hand, run the workflow from a release tag:
+
+```bash
+gh workflow run publish-extension.yml --ref v0.171.0
+```
+
 ## Hotfix releases
 
 For a hotfix against an already-released version, branch from the release tag,

@@ -1,0 +1,85 @@
+name: publish-extension
+
+# Publishes the VS Code extension to the Visual Studio Marketplace and Open VSX.
+# release.yml starts it for every stable release; it can also be started by hand from a release
+# tag. A version that a store already has is left alone, so the extension is published only when
+# "version" in vscode-onion/package.json has changed.
+#
+# The Marketplace trusts this file by name (Trusted Publishing), so it needs no token: do not
+# rename it without changing the policy there. Open VSX takes the secret OVSX_PAT.
+# Setup: RELEASING.md, "Publishing the VS Code extension".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-extension
+
+jobs:
+  marketplace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Publish only from the tag of a stable release
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::$GITHUB_REF is not the tag of a stable release"; exit 1; }
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Take the extension out of the released ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern 'onion-dist-*.zip' --pattern checksums.txt
+          sha256sum --check --ignore-missing --strict checksums.txt
+          unzip -p onion-dist-*.zip '*editors/onion-lang.vsix' > vscode-onion/onion-lang.vsix
+      - run: npm ci --ignore-scripts
+        working-directory: vscode-onion
+      - name: Publish to the Visual Studio Marketplace
+        working-directory: vscode-onion
+        run: npx --no-install vsce publish --oidc --skip-duplicate --packagePath onion-lang.vsix
+
+  open-vsx:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Publish only from the tag of a stable release
+        run: |
+          [[ "$GITHUB_REF" =~ ^refs/tags/v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
+            echo "::error::$GITHUB_REF is not the tag of a stable release"; exit 1; }
+      - uses: actions/checkout@v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+      - name: Take the extension out of the released ZIP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$GITHUB_REF_NAME" --pattern 'onion-dist-*.zip' --pattern checksums.txt
+          sha256sum --check --ignore-missing --strict checksums.txt
+          unzip -p onion-dist-*.zip '*editors/onion-lang.vsix' > vscode-onion/onion-lang.vsix
+      - run: npm ci --ignore-scripts
+        working-directory: vscode-onion
+      - name: Publish to Open VSX
+        working-directory: vscode-onion
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::error::The secret OVSX_PAT is not set. See RELEASING.md, 'Publishing the VS Code extension'."
+            exit 1
+          fi
+          # The first run creates the namespace; after that this fails and changes nothing.
+          npx --no-install ovsx create-namespace onion-lang || true
+          npx --no-install ovsx publish onion-lang.vsix --skip-duplicate

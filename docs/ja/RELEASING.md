@@ -228,6 +228,32 @@ Onion のスクリプトやプロジェクトはもともと Onion の上で動�
 "org.onion-lang:onion-llm" = "<version>"
 ```
 
+## VS Code拡張の公開
+
+安定版のリリースのたびに、`publish-extension.yml` が動きます。公開済みのZIPから
+`editors/onion-lang.vsix` を取り出し、2つのストアに公開します。
+
+| ストア | エディタ | 認証 |
+|---|---|---|
+| [Visual Studio Marketplace](https://marketplace.visualstudio.com/manage) | VS Code | Trusted Publishing（トークン不要） |
+| [Open VSX](https://open-vsx.org) | VSCodium、Cursor、Windsurf | シークレット `OVSX_PAT` |
+
+同じ版がすでにあるストアには、何もしません。変更を公開するときは、
+`vscode-onion/package.json` の `version` を上げてください。
+
+### 最初に一度だけ行う設定
+
+1. Marketplace: 発行者 `onion-lang` を作ります。**Trusted Publishing** で、所有者を `onion-lang`、
+   リポジトリを `onion`、ワークフローを `publish-extension.yml` とするポリシーを作ります。
+2. Open VSX: [公式の手順](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions)の1から3を
+   行い、トークンをリポジトリのシークレット `OVSX_PAT` に保存します。
+
+手で公開するときは、リリースのタグからワークフローを動かします。
+
+```bash
+gh workflow run publish-extension.yml --ref v0.171.0
+```
+
 ## ホットフィックスリリース
 
 既にリリースされているバージョンに対するホットフィックスは、リリースタグからブランチを作成し、修正を適用してから新しいパッチタグ（例: `v0.2.1`）をプッシュします。

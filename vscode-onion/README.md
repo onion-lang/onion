@@ -87,8 +87,8 @@ npm run compile
 
 ### Packaging
 
-The extension is not on the Marketplace yet. The Onion distribution has it as `editors/onion-lang.vsix`.
-To build it yourself (Node.js 20 or later):
+Each Onion release publishes the extension, and has it as `editors/onion-lang.vsix`.
+To build it yourself (Node.js 22 or later):
 
 ```bash
 cd vscode-onion

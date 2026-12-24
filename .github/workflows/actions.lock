@@ -19,6 +19,9 @@ workflows:
         - 'actions/checkout@v4.4.0'
     '.github/workflows/evolution-veto-window.yml':
         - 'actions/checkout@v4.4.0'
+    '.github/workflows/publish-extension.yml':
+        - 'actions/checkout@v4.4.0'
+        - 'actions/setup-node@v4.4.0'
     '.github/workflows/release.yml':
         - 'actions/checkout@v4.4.0'
         - 'actions/setup-java@v4.9.1'

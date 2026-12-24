@@ -1,0 +1,106 @@
+/**
+ * Runs the same small programs in Onion, Go and Rust, and prints how long each takes.
+ *
+ *   onion benchmarks/languages/Compare.on [--rounds 5] [--only fib,words]
+ *
+ * A time covers the whole process: the start of the JVM, and Onion's compile on the first run of a
+ * script. Go and Rust programs are compiled before, with `go build` and `rustc -O`. A language that
+ * is not installed is left out. The programs of a row must print the same text.
+ */
+import {
+  java.nio.file.Files as Disk
+  java.nio.file.Path
+}
+
+record Finished(millis: Double, output: String)
+
+val programs: Map[String, String] = [
+  "hello": "print one line",
+  "fib": "calls of a small function (fib 42)",
+  "nbody": "arithmetic on objects, 10 million steps",
+  "trees": "allocating binary trees",
+  "sieve": "primes below 20 million, 5 times",
+  "matrix": "product of two 1000 x 1000 matrices, 5 times",
+  "words": "counting 2 million words, 5 times",
+  "sort": "sorting and grouping 500,000 records, 5 times",
+  "strings": "building, splitting and changing text",
+  "json": "300,000 records to JSON and back",
+  "jsontree": "a 7 MB JSON document, read and written 5 times",
+  "lines": "a regular expression on each of 2 million lines",
+  "channel": "2 million items through a channel, 8 threads",
+  "tasks": "100,000 tasks that wait 0.1 s, all at once"
+]
+
+/** Runs a command to its end; its error output goes to this terminal. */
+def run(command: List[String]): Finished {
+  val builder = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect::INHERIT)
+  val start = System::nanoTime()
+  val process = builder.start()
+  val output = new String(process.getInputStream().readAllBytes(), "UTF-8").trim()
+  val code = process.waitFor()
+  val millis = (System::nanoTime() - start) / 1000000.0
+  if code != 0 { throw new IllegalStateException("#{command.join(" ")} exited with #{code}") }
+  return new Finished(millis, output)
+}
+
+def installed(command: List[String]): Boolean {
+  try { run(command); return true } catch e: java.io.IOException { return false }
+}
+
+def median(xs: List[Double]): Double = xs.sorted()[xs.size / 2]
+
+def number(ms: Double?): String = if ms == null { "" } else { String::format(java.util.Locale::ROOT, "%,.0f", ms) }
+
+def main(rounds: Int = 5, only: String = ""): void {
+  val here = Path::of("benchmarks/languages")
+  if !Disk::isDirectory(here) { throw new IllegalStateException("Run this from the root of the checkout.") }
+  val work = Disk::createTempDirectory("onion-languages")
+  val log = work.resolve("log.txt")
+  try (val out = Disk::newBufferedWriter(log)) {
+    foreach i in 0..<2000000 { out.write("INFO key#{i % 50}=#{i}\n") }
+  }
+  val go = installed(["go", "version"])
+  val rust = installed(["rustc", "--version"])
+  val chosen = if only.isEmpty() { programs.keySet().toList } else { only.split(",").toList }
+
+  println("| Program | Onion, first run | Onion, later runs | Go | Rust |")
+  println("|---|--:|--:|--:|--:|")
+  foreach name in chosen {
+    val arguments = if name == "lines" { [log.toString()] } else { [] }
+    // In a new place, so that the first run compiles.
+    val script = Disk::copy(here.resolve("onion/#{name}.on"), work.resolve("#{name}.on")).toString()
+    val commands: Map[String, List[String]] = ["Onion": ["onion", script] + arguments]
+    if go {
+      val binary = work.resolve(name + "-go").toString()
+      run(["go", "build", "-o", binary, here.resolve("go/#{name}.go").toString()])
+      commands["Go"] = [binary] + arguments
+    }
+    val source = here.resolve("rust/#{name}.rs")
+    if rust && Disk::exists(source) {
+      val binary = work.resolve(name + "-rust").toString()
+      run(["rustc", "-O", "--edition", "2021", "-o", binary, source.toString()])
+      commands["Rust"] = [binary] + arguments
+    }
+
+    val first = run(commands["Onion"]!!)
+    val times: Map[String, List[Double]] = [:]
+    // One round after another, so that a slow moment of the machine meets every language.
+    foreach round in 1..rounds {
+      foreach (language, command) in commands {
+        val finished = run(command)
+        if finished.output() != first.output() {
+          throw new IllegalStateException("#{name}: #{language} printed '#{finished.output()}', not '#{first.output()}'")
+        }
+        val kept = times[language] ?: []
+        kept << finished.millis()
+        times[language] = kept
+      }
+    }
+    def shown(language: String): String {
+      val found = times[language]
+      return if found == null { "" } else { number(median(found)) }
+    }
+    println("| #{programs[name] ?: name} | #{number(first.millis())} | #{shown("Onion")} | #{shown("Go")} | #{shown("Rust")} |")
+  }
+  onion.Files::deleteDir(work.toString())
+}

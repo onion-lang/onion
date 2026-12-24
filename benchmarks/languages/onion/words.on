@@ -1,0 +1,15 @@
+// Counts words, sorts them by how often they appear.
+val words: List[String] = []
+var seed = 42L
+foreach i in 0..<2000000 {
+  seed = (seed * 1103515245L + 12345L) % 2147483648L
+  words << "w" + (seed / 65536L) % 5000L
+}
+var top = ""
+foreach round in 1..5 {
+  val counts: Map[String, Int] = [:]
+  foreach w in words { counts[w] = (counts[w] ?: 0) + 1 }
+  val sorted = counts.toList.sortedBy { e -> e.getKey() }.sortedBy { e -> -e.getValue() }
+  top = sorted.take(3).map { e -> e.getKey() + "=" + e.getValue() }.join(" ")
+}
+println(top)

@@ -1,0 +1,20 @@
+class Node(val left: Node?, val right: Node?) {
+public:
+  def count(): Int {
+    val l = left
+    val r = right
+    return if l != null && r != null { 1 + l.count() + r.count() } else { 1 }
+  }
+}
+def make(depth: Int): Node = if depth == 0 { new Node(null, null) } else { new Node(make(depth - 1), make(depth - 1)) }
+val max = 18
+val long = make(max)
+var d = 4
+while d <= max {
+  val times = 1 << (max - d + 4)
+  var total = 0
+  foreach i in 0..<times { total += make(d).count() }
+  println("#{times} trees of depth #{d}: #{total}")
+  d += 4
+}
+println(long.count())

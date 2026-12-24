@@ -1,0 +1,10 @@
+// Four producers and four consumers over a channel.
+val ch = Concurrent::channel[Int](1024)
+val producers = (0..<4).map { p -> Future::async { foreach i in 0..<500000 { ch.send(i) }; 0 } }
+val consumers = (0..<4).map { c -> Future::async {
+  var sum = 0L
+  foreach i in 0..<500000 { sum += ch.receive()!! }
+  sum } }
+var total = 0L
+foreach c in consumers { total += c.await() }
+println(total)

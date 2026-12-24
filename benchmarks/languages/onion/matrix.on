@@ -1,0 +1,13 @@
+def mul(a: Double[][], b: Double[][], n: Int): Double[][] {
+  val c = new Double[n][n]
+  foreach i in 0..<n { foreach k in 0..<n { val x = a[i][k]
+    foreach j in 0..<n { c[i][j] += x * b[k][j] } } }
+  return c
+}
+val n = 1000
+val a = new Double[n][n]
+val b = new Double[n][n]
+foreach i in 0..<n { foreach j in 0..<n { a[i][j] = i + j * 0.5; b[i][j] = i - j * 0.25 } }
+var s = 0.0
+foreach t in 1..5 { s += mul(a, b, n)[t][t * 2] }
+println(Math::round(s))

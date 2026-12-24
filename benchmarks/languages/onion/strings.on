@@ -1,0 +1,8 @@
+var hits = 0
+foreach r in 1..20 {
+  val sb = new StringBuilder()
+  foreach i in 0..<200000 { sb.append("item-#{i};") }
+  val parts = sb.toString().split(";").toList
+  hits += parts.filter { p -> p.endsWith("7") }.map { p -> p.toUpperCase().replace("ITEM", "X") }.filter { p -> p.startsWith("X-1") }.size
+}
+println(hits)

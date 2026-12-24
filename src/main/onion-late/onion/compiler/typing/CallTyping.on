@@ -156,6 +156,12 @@ public:
   def prepareCallParams(node: AST.Node, args: java.util.List[AST.Expression], method: TypedAST.Method,
       params: TypedAST.Term[], expectedArgs: TypedAST.Type[]): TypedAST.Term[] =
     arguments.prepareCallParams(node, args, method, params, expectedArgs)
+  /** `term` as `slot` takes it: a number widened into the slot's box, a literal of its elements, else itself. */
+  def convertedTo(slot: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
+    if TypeRelations::widensIntoBox(slot, term.`type`()) { return host.boxForSlot(term, slot) }
+    return pass.collectionLiterals().adoptedBy(slot, term) ?: term
+  }
+
   def isAssignableWithBoxing(target: TypedAST.Type, source: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(target, source, state.table_(), true)
   def buildResolvedCall(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[],

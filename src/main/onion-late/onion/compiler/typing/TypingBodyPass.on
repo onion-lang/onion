@@ -274,6 +274,7 @@ public:
   def defaultValue(typeRef: TypedAST.Type): TypedAST.Term =
     TypedAST.Term::defaultValue(typeRef)
 
+  def collectionLiterals(): OnionCollectionLiterals = literals
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String): TypedAST.Method =
     lookups.findMethod(node, target, name, new TypedAST.Term[0])
 

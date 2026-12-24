@@ -592,6 +592,23 @@ val b2: Box[String] = new Box[String]("y")  // 明示指定 — 同じ結果
 val b3 = new Box("z")                       // 引数から T を推論
 ```
 
+引数の型が違うときは、共通の型に決まります。関数でもコンストラクタでも同じです：
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+def pick[T](a: T, b: T): T = a
+
+val shape: Shape = pick(new Circle(1), new Square(2))   // T は Shape
+val n: Double = pick(1, 2.5)                            // T は Double
+// pick("a", 1)                                         // E0000: 共通の型が無い
+```
+
+- リストやマップのリテラルは、ほかの引数に合わせます。`Shape` と並ぶ `[new Square(2)]` は `List[Shape]` になります。
+- 変数に入ったリストの型は変わりません。ほかの引数がそのリストに合う必要があります。
+
 引数からの推論は、すべての型パラメータが引数によって決まる場合にのみ働きます。決め手が無い場合、raw なジェネリック型は従来どおりエラーになります（E0066）。期待型を注釈するか、型引数を明示してください：
 
 ```onion

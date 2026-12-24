@@ -80,18 +80,13 @@ final class OnionApplicability(val typing: Typing, val calls: CallTyping) {
     if partial { acceptsKnown(method, slots, params) }
     else { rank.isStaticApplicable(method, slots, params, typing.table_()) }
 
-  /** The arguments with each number its slot takes only as a wider box converted to it; null when there is none. */
-  def widenedInto(slots: TypedAST.Type[], params: TypedAST.Term[]): TypedAST.Term[]? {
-    var out: TypedAST.Term[]? = null
-    for var i: Int = 0; i < params.length && i < slots.length; i++ {
-      val term: TypedAST.Term? = params[i]
-      if term != null && TypeRelations::widensIntoBox(slots[i], (term as TypedAST.Term).`type`()) {
-        if out == null {
-          out = new TypedAST.Term[params.length]
-          for var k: Int = 0; k < params.length; k++ { (out as TypedAST.Term[])[k] = params[k] }
-        }
-        val slot = if slots[i] is TypedAST.NullableType { (slots[i] as TypedAST.NullableType).innerType() } else { slots[i] }
-        (out as TypedAST.Term[])[i] = new TypedAST.AsInstanceOf((term as TypedAST.Term).location(), term as TypedAST.Term, slot)
+  /** The arguments as their slots take them: a number in the slot's wider box, a literal of the slot's elements. */
+  def convertedTo(slots: TypedAST.Type[], params: TypedAST.Term[]): TypedAST.Term[] {
+    val out = new TypedAST.Term[params.length]
+    for var i: Int = 0; i < params.length; i++ {
+      out[i] = params[i]
+      if params[i] != null && i < slots.length && !TypeCheckingHelpers::containsTypeVariable(slots[i]) {
+        out[i] = calls.convertedTo(slots[i], params[i])
       }
     }
     return out
@@ -169,34 +164,39 @@ public:
 
   def collect(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
       expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean): List[ApplicableMethod] {
-    val result = new ArrayList[ApplicableMethod]()
-    val classSubst = TypeSubstitution::classSubstitution(receiver)
     var known = params
     if partial {
       val terms = new ArrayList[TypedAST.Term]()
       foreach term in params { if term != null { terms.add(term) } }
       known = terms.toArray(new TypedAST.Term[0])
     }
-    // Candidates that take a number only once it is widened (`Int` for a `JLong`): asked when no other fits.
-    val widening = new ArrayList[ApplicableMethod]()
+    val asTheyAre = fitting(receiver, candidates, node, params, known, expected, partial, mapped, report, false)
+    if !asTheyAre.isEmpty() { return asTheyAre }
+    return fitting(receiver, candidates, node, params, known, expected, partial, mapped, false, true)
+  }
+
+  /** The candidates that take the arguments: as they are, or (`converting`) once a number widens,
+   *  a literal adopts its slot, or two arguments settle on the type they share. */
+  def fitting(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
+      known: TypedAST.Term[], expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean,
+      converting: Boolean): List[ApplicableMethod] {
+    val result = new ArrayList[ApplicableMethod]()
+    val classSubst = TypeSubstitution::classSubstitution(receiver)
     foreach m in candidates {
       if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
       val bindings = if mapped == null {
-        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected)
+        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected, converting)
       } else {
         GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
       }
       if bindings != null {
         val slots = AppliedTypeViews::args(m, classSubst, bindings)
-        if accepts(m, slots, params, partial) {
+        if accepts(m, slots, if converting { convertedTo(slots, params) } else { params }, partial) {
           result.add(new ApplicableMethod(m, slots, bindings))
-        } else {
-          val widened = widenedInto(slots, params)
-          if widened != null && accepts(m, slots, widened, partial) { widening.add(new ApplicableMethod(m, slots, bindings)) }
         }
       }
     }
-    return if result.isEmpty() { widening } else { result }
+    return result
   }
 
   def build(node: AST.Node, owner: TypedAST.ClassType, method: TypedAST.Method, params: TypedAST.Term[],

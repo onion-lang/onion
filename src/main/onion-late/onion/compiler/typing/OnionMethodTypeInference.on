@@ -40,6 +40,13 @@ final class OnionConstraints {
   val fixedInside: HashSet[String]
   // The primitive type of the bare arguments that gave a variable, while they all have that one.
   val givenPrimitive: HashMap[String, TypedAST.Type]
+  // Whether arguments that disagree on a variable may settle on what they share. Overload
+  // resolution asks for that only when no method takes the arguments as they are.
+  val joins: Boolean
+  // While a list or map literal is unified: its element type gives way to the other arguments.
+  var inLiteral: Boolean
+  // While a function type is unified: what a lambda takes and returns is exact.
+  var inFunction: Boolean
   // How many type constructors enclose the formal being unified.
   var nesting: Int
   // Set once the constraints are collected and `withDefaults()` checks the bounds: a bound
@@ -219,21 +226,28 @@ final class OnionConstraints {
 
   def unifyVariable(name: String, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
     val bound = bindingFor(name, actual, returnContext)
-    if !returnContext && nesting > 0 { fixedInside.add(name) }
+    val wasExact = fixedInside.contains(name)
+    val exact = nesting > 0 && !inLiteral
+    if !returnContext && exact { fixedInside.add(name) }
     val prev0: TypedAST.Type? = inferred.get(name)
     if prev0 == null {
       inferred.put(name, bound)
       if viaView { boundByView.add(name) }
-      if !returnContext && nesting == 0 && isPlainBasic(actual) { givenPrimitive.put(name, actual) }
+      if !returnContext && !exact { notePrimitive(name, actual) }
       return
     }
     val prev = prev0 as TypedAST.Type
-    if !returnContext && !isBasic(actual) { givenPrimitive.remove(name) }
+    val before: TypedAST.Type? = givenPrimitive.get(name)
+    if !returnContext && primitiveGiven(actual) == null { givenPrimitive.remove(name) }
     if prev === bound { return }
     var merged: TypedAST.Type? = mergeNullability(prev, bound)
     if merged == null { merged = mergeBoxedNullable(prev, bound) }
+    val settled: TypedAST.Type? =
+      if merged == null && !returnContext && !viaView && joins { settledOn(name, prev, bound, actual, before, wasExact, exact) } else { null }
     if merged != null {
       inferred.put(name, merged as TypedAST.Type)
+    } else if settled != null {
+      inferred.put(name, settled as TypedAST.Type)
     } else if !returnContext && !viaView && boundByView.contains(name) && isSuperTypeForBounds(prev, bound) {
       // A bare `b: T` argument fits the view's exact binding: keep it.
     } else if !returnContext && viaView && !boundByView.contains(name) && isSuperTypeForBounds(bound, prev) {
@@ -251,6 +265,41 @@ final class OnionConstraints {
     } else {
       report(position, prev, bound)
     }
+  }
+
+  /** The number type `actual` gives a variable that is not exact: its own, or that of a literal's elements. */
+  def primitiveGiven(actual: TypedAST.Type): TypedAST.Type? {
+    if isPlainBasic(actual) { return actual }
+    if !inLiteral || !isClassType(actual) { return null }
+    return onion.compiler.toolbox.OnionBoxingRules::primitiveOfBoxName(nameOf(actual)) as Object? as TypedAST.Type?
+  }
+
+  def notePrimitive(name: String, actual: TypedAST.Type): void {
+    val primitive = primitiveGiven(actual)
+    if primitive != null { givenPrimitive.put(name, primitive as TypedAST.Type) }
+  }
+
+  /**
+   * What `pick(new Circle(1), new Square(2))` makes of `T`: the wider of two types, or what two
+   * cases share. A type that is exact, as in `xs: List[T]`, stays, and the other has to fit it.
+   */
+  def settledOn(name: String, prev: TypedAST.Type, bound: TypedAST.Type, actual: TypedAST.Type, before: TypedAST.Type?,
+                wasExact: Boolean, exact: Boolean): TypedAST.Type? {
+    if inFunction || boundByView.contains(name) || mentionsTypeParam(prev, paramNames) || mentionsTypeParam(bound, paramNames) { return null }
+    // Everything fits `Object`, so settling on it would hide a mistake.
+    if !wasExact && !exact && (prev === asType(rootClass) || bound === asType(rootClass)) { return null }
+    val given = primitiveGiven(actual)
+    if !exact {
+      if isAssignableForBounds(prev, bound) || (given != null && TypeRelations::widensIntoBox(prev, given as TypedAST.Type)) { return prev }
+    }
+    if wasExact { return null }
+    if isAssignableForBounds(bound, prev) { return bound }
+    if before != null && TypeRelations::widensIntoBox(bound, before as TypedAST.Type) {
+      if !exact { notePrimitive(name, actual) }
+      return bound
+    }
+    if exact { return null }
+    return host.sharedOwnType(prev, bound)
   }
 
   /**
@@ -278,11 +327,16 @@ final class OnionConstraints {
     nesting--
   }
 
+  static def isFunctionType(t: TypedAST.ClassType): Boolean = nameOf(t).startsWith("onion.Function")
+
   def unifyWithApplied(apf: TypedAST.AppliedClassType, apa: TypedAST.AppliedClassType, position: AST.Node, returnContext: Boolean, viewOfPlain: Boolean): void {
     val f = argumentsOf(apf)
     val a = argumentsOf(apa)
     if sameRawClass(apf.raw(), apa.raw()) && f.length == a.length {
+      val outer = inFunction
+      inFunction = outer || isFunctionType(apf.raw())
       unifyArguments(f, a, position, returnContext, viewOfPlain)
+      inFunction = outer
     }
   }
 
@@ -410,8 +464,16 @@ final class OnionConstraints {
       // Null actuals (untyped closures still being inferred) are skipped and keep positions
       // aligned (#256); an empty `[]`/`[:]` fixes nothing (#3530).
       for var i: Int = 0; i < formalArgs.length && i < args.length; i++ {
-        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) {
+        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && !(joins && host.isCollectionLiteral(args[i])) {
           unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
+        }
+      }
+      // A literal's elements come last: they give way to what the other arguments fixed.
+      for var i: Int = 0; joins && i < formalArgs.length && i < args.length; i++ {
+        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && host.isCollectionLiteral(args[i]) {
+          inLiteral = true
+          unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
+          inLiteral = false
         }
       }
     }
@@ -477,7 +539,7 @@ final class OnionConstraints {
   }
 
 public:
-  def this(host: InferenceHost, method: TypedAST.Method, args: TypedAST.Term[]) {
+  def this(host: InferenceHost, method: TypedAST.Method, args: TypedAST.Term[], joins: Boolean) {
     this.host = host
     this.method = method
     this.args = args
@@ -492,6 +554,9 @@ public:
     this.inferredFromArgs = new HashMap[String, TypedAST.Type]()
     this.fixedInside = new HashSet[String]()
     this.givenPrimitive = new HashMap[String, TypedAST.Type]()
+    this.joins = joins
+    this.inLiteral = false
+    this.inFunction = false
     this.nesting = 0
     this.finalInference = false
     this.conflict = false

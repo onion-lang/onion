@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/** `pick(new Circle(1), new Square(2))`: arguments of different types settle on the type they share. */
+class ArgumentsShareTypeSpec extends ShellSuite {
+  val shapes: String = """sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(s: Int) conforms Shape
+def pick[T](a: T, b: T): T = a
+def add[T](x: T, xs: List[T]): List[T] = xs + [x]
+def join[T](xs: List[T], ys: List[T]): List[T] = xs + ys
+def name(s: Shape): String = s match { case c: Circle => "c"; case q: Square => "s" }
+"""
+
+  def result(body: String): onion.tools.ShellOutcome =
+    runScript(shapes + "def main(args: String[]): String {\n" + body + "\n}", "None")
+
+public:
+  def this {
+    test("the wider of two arguments wins, in either order") {
+      assertSuccess("cc", result("""  val shape: Shape = new Circle(1)
+  return name(pick(shape, new Square(2))) + name(pick(new Circle(1), shape))"""))
+    }
+
+    test("two cases settle on what they share") {
+      assertSuccess("c", result("  return name(pick(new Circle(1), new Square(2)))"))
+    }
+
+    test("two numbers settle on the wider one") {
+      assertSuccess("1.02.51", result("""  val a: Double = pick(1, 2.5)
+  val b: Double = pick(2.5, 1)
+  val c: Long = pick(1, 2L)
+  return "" + a + b + c"""))
+    }
+
+    test("an argument fits the list beside it, and a literal fits the argument") {
+      assertSuccess("sc.sc.cs.[2.5, 1.0].[1.0, 2.5]", result("""  val shape: Shape = new Circle(1)
+  val all: List[Shape] = [new Square(2)]
+  val a = add(new Circle(1), all).map(name).join("")
+  val b = add(shape, [new Square(2)]).map(name).join("")
+  val c = join([new Circle(1)], [new Square(2)]).map(name).join("")
+  val doubles: List[Double] = [2.5]
+  return a + "." + b + "." + c + "." + add(1, doubles) + "." + add(2.5, [1])"""))
+    }
+
+    test("the expected type decides when there is one") {
+      assertSuccess("sc", result("""  val all: List[Shape] = add(new Circle(1), [new Square(2)])
+  return all.map(name).join("")"""))
+    }
+
+    test("a list that is not a literal keeps its type") {
+      assertFailure(-1, result("""  val circles: List[Circle] = [new Circle(1)]
+  return "" + add(new Square(2), circles)"""))
+    }
+
+    test("types that share nothing of their own are still E0000") {
+      assertFailure(-1, result("  return \"\" + pick(\"a\", 1)"))
+      assertFailure(-1, result("  return \"\" + pick(\"a\", new Object)"))
+    }
+
+    test("an overload that takes the arguments as they are still wins") {
+      assertSuccess("number", runScript("""def f[T](a: T, b: T): String = "generic"
+def f(a: Number, b: Number): String = "number"
+def main(args: String[]): String = f(1, 2.5)""", "None"))
+    }
+
+    test("a literal finds the overload its elements fit") {
+      assertSuccess("lll", runScript("""class K {
+public:
+  static def s(x: String): String = "s"
+  static def s(x: List[Double]): String = "l"
+  def i(x: String): String = "s"
+  def i(x: List[Double]): String = "l"
+}
+def f(x: String): String = "s"
+def f(x: List[Double]): String = "l"
+def main(args: String[]): String = K::s([1, 2.5]) + new K().i([1]) + f([1])""", "None"))
+    }
+  }
+}
+
+new ArgumentsShareTypeSpec().run()

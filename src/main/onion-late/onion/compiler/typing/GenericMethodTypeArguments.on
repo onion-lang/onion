@@ -13,8 +13,8 @@ import {
 final class GenericMethodTypeArguments {
   static def constraints(typing: Typing, callNode: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                          classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type,
-                         reportErrors: Boolean): OnionConstraints =
-    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, classSubst, expectedReturn), method, args)
+                         reportErrors: Boolean, joins: Boolean): OnionConstraints =
+    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, classSubst, expectedReturn), method, args, joins)
 
   static def mismatch(typing: Typing, node: AST.Node, method: TypedAST.Method, count: Int): void {
     val generic = method.typeParameters().length != 0
@@ -90,20 +90,20 @@ public:
   static def inferWithoutDefaults(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                                   classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type] {
     if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
-    return constraints(typing, node, method, args, classSubst, expectedReturn, true).constrainedOnly()
+    return constraints(typing, node, method, args, classSubst, expectedReturn, true, true).constrainedOnly()
   }
 
   static def infer(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                    classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type, reportErrors: Boolean): Subst[String, TypedAST.Type] {
     if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
-    return constraints(typing, node, method, args, classSubst, expectedReturn, reportErrors).withDefaults()
+    return constraints(typing, node, method, args, classSubst, expectedReturn, reportErrors, true).withDefaults()
   }
 
   /** Overload selection must discard a method whose bounds have no solution (#2431). */
   static def inferApplicable(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
-                             classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type]? {
+                             classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type, joins: Boolean): Subst[String, TypedAST.Type]? {
     if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
-    val run = constraints(typing, node, method, args, classSubst, expectedReturn, false)
+    val run = constraints(typing, node, method, args, classSubst, expectedReturn, false, joins)
     val result = run.withDefaults()
     if run.limitsConflict() { return null }
     return result

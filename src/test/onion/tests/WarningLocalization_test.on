@@ -38,7 +38,7 @@ public:
     val keys = en.keySet().toList.filter { it -> it.matches("warning\\.W\\d{4}.*") }.sort()
 
     test("covers the warnings reported by the compiler") {
-      foreach code in ["W0001", "W0003", "W0013", "W0014.one", "W0016.lone", "W0020", "W0026", "W0027", "W0028", "W0031", "W0032", "W0033"] {
+      foreach code in ["W0001", "W0003", "W0013", "W0014.one", "W0016.lone", "W0020", "W0026", "W0027", "W0028", "W0031", "W0032", "W0033", "W0034"] {
         assert(keys.contains("warning." + code), code)
       }
     }

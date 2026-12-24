@@ -242,6 +242,17 @@ public:
   def noSoleType(): Object = null
   def soleTypeFailed(): Object = Items::of(null)
 
+  /** W0034: `path.split(".")` reads its text as a regular expression, and gives no parts at all. */
+  def checkSplit(method: TypedAST.Method, args: java.util.List[AST.Expression]): void {
+    if method.name() != "split" || args.isEmpty() || nameOf(method.affiliation()) != "java.lang.String" { return }
+    val separator: Object = args[0]
+    if !(separator is AST.StringLiteral) { return }
+    val text = (separator as AST.StringLiteral).value()
+    if text.length() == 1 && ".|*+?()[{^$\\".indexOf(text) >= 0 {
+      typing.warningReporter_().splitByPattern((separator as AST.Node).location(), text)
+    }
+  }
+
   // ---- instance calls and their fallbacks
   /**
    * `parser.run(x)` where `run` is a field that holds a function: the field's value, on which the

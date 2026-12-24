@@ -131,6 +131,11 @@ public:
     report(WarningCategory::SuspiciousInterpolation, location, MessageBundle::apply("warning.W0013", snippet), null)
   }
 
+  /** `split(".")`: `separator` is a special character of a regular expression, not a text to split at. */
+  def splitByPattern(location: Location?, separator: String): void {
+    report(WarningCategory::SplitByPattern, location, MessageBundle::apply("warning.W0034", separator), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

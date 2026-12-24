@@ -33,6 +33,18 @@ println(bad)
       assert(messages[0].contains("noSuchMethod"), messages[0])
     }
 
+    test("a lambda that reads the broken name adds no error, whether at the top or in a method") {
+      val top = errors("val xs = [1]\nval bad = xs.nope()\nprintln(xs.filter { n -> bad[n] == 0 })\n")
+      assert(top.size == 1 && top[0].contains("nope"), top.join("; "))
+      val inside = errors("def f(xs: List[Int]): List[Int] {\n  val bad = xs.nope()\n  return xs.map { n -> n + bad }\n}\n")
+      assert(inside.size == 1 && inside[0].contains("nope"), inside.join("; "))
+    }
+
+    test("a lambda with an error of its own still reports it") {
+      val messages = errors("val xs = [1]\nval bad = xs.nope()\nprintln(xs.filter { n -> n.gone() })\n")
+      assert(messages.size == 2 && messages[1].contains("gone"), messages.join("; "))
+    }
+
     test("does not claim the variable is undeclared") {
       val messages = errors(
         """val xs = [1, 2, 3]

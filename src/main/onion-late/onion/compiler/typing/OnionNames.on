@@ -106,7 +106,10 @@ final class OnionNames {
 
   def reportNotFound(node: AST.Id, context: LocalContext): void {
     // A name whose own declaration failed to type is accounted for by that error (#333).
-    if context.isFailedDeclaration(node.name()) { return }
+    if context.isFailedDeclaration(node.name()) {
+      host.noteAccounted()
+      return
+    }
     val name = node.name()
     val names = host.localNames(context)
     if !context.isStatic() && host.definition().findField(name) == null && host.isPrimaryParameter(name) {

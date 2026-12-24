@@ -1432,7 +1432,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         }
       }
     }
-    val withListHint = if listHint != null { listHint } else { withNullable }
+    var withListHint = if listHint != null { listHint } else { withNullable }
+    var listWanted: String? = null
+    foreach m in sameName { if listWanted == null { listWanted = arrayForList(m.arguments(), argTypes) } }
+    if listWanted != null { withListHint = andThen(withListHint, listWanted as String) }
     var roots: List[String]? = null
     var via: List[String]? = null
     foreach m in sameName {
@@ -1479,6 +1482,18 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     case _ => false
   }
 
+  /** `f(line.split(","))` for `f(fields: List[String])`: the hint for the array argument, or null. */
+  static def arrayForList(params: TypedAST.Type[], argTypes: TypedAST.Type[]): String? {
+    if params.length != argTypes.length { return null }
+    for var i: Int = 0; i < params.length; i++ {
+      val actual: Object? = argTypes[i]
+      if actual != null && isArray(strip(actual)) && isListType(strip(params[i])) {
+        return format1(message("suggestion.arrayArgument"), String::valueOf(i + 1))
+      }
+    }
+    return null
+  }
+
   // ---- CONSTRUCTOR_NOT_FOUND ----
 
   static def constructorNotFound(items: Object[]): String {
@@ -1501,6 +1516,13 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         text.append(")")
       }
       suggestion = text.toString()
+    }
+    if constructors != null {
+      var arrayHint: String? = null
+      foreach c: TypedAST.ConstructorRef in constructors as TypedAST.ConstructorRef[] {
+        if arrayHint == null { arrayHint = arrayForList(c.getArgs(), argTypes) }
+      }
+      if arrayHint != null { suggestion = andThen(suggestion, arrayHint as String) }
     }
     var roots: List[String]? = null
     var via: List[String]? = null

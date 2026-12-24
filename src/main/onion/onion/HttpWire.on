@@ -2,7 +2,6 @@ module onion
 
 import {
   com.sun.net.httpserver.Headers
-  java.io.BufferedInputStream
   java.io.BufferedOutputStream
   java.io.IOException
   java.io.InputStream
@@ -15,7 +14,6 @@ import {
   java.net.URISyntaxException
   java.nio.charset.StandardCharsets
   java.time.ZoneOffset
-  java.time.ZonedDateTime
   java.time.format.DateTimeFormatter
   java.util.ArrayList
   java.util.List
@@ -77,9 +75,15 @@ internal final class HttpWire {
   // Not RFC_1123_DATE_TIME, which writes the first days of a month with one digit.
   internal static val DATE: DateTimeFormatter = DateTimeFormatter::ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale::US)
 
+  /** The `Date` header of this second; a busy server writes it into many answers. */
+  static volatile var today: Moment = new Moment(-1L, "")
+
   internal static val VERSION: Pattern = re"HTTP/[0-9]\.[0-9]"
-  internal static val HOST: Pattern = re"([A-Za-z0-9._~%-]*|\[[0-9A-Fa-f:.]+\])(:[0-9]{0,5})?"
-  internal static val TOKEN: Pattern = re"[!#$%&'*+.^_`|~0-9A-Za-z-]+"
+  /** A host given as an address of IPv6; the others are read by `isHost` itself. */
+  internal static val HOST_SIX: Pattern = re"\[[0-9A-Fa-f:.]+\](:[0-9]{0,5})?"
+  internal static val LENGTH: Pattern = re"[0-9]{1,18}"
+  /** What a method or the name of a header is made of, besides letters and digits. */
+  internal static val MARKS: String = "!#$%&'*+.^_`|~-"
   internal static val PERMITS: Int = 64
   internal static val MAX_CONNECTIONS: Int = 10000
   internal static val CLIENT_CONNECTIONS: Int = 2500
@@ -129,6 +133,16 @@ internal final class HttpWire {
 
   /** Whether a line of a request may not hold this; a tab may be there, and a CR is looked at later. */
   internal static def isControl(c: Int): Boolean = (c < 32 && c != 9 && c != 13) || c == 127
+
+  /** The time as the `Date` header gives it. */
+  internal static def now(): String {
+    val second = System::currentTimeMillis() / 1000L
+    val last = today
+    if last.second == second { return last.text }
+    val next = new Moment(second, DATE.format(java.time.Instant::ofEpochSecond(second).atZone(ZoneOffset::UTC)))
+    today = next
+    return next.text
+  }
 
   static def daemon(task: Runnable, name: String): Thread {
     val thread = new Thread(task, name)
@@ -258,7 +272,7 @@ internal final class HttpWire {
       raw.setTcpNoDelay(true)
       client = shaken(raw)
       val shut = client
-      val in = new BufferedInputStream(client.getInputStream(), 8192)
+      val in = new Incoming(client.getInputStream())
       val out = new BufferedOutputStream(new Timed(raw, client.getOutputStream(), writing), 8192)
       if client is javax.net.ssl.SSLSocket && (client as javax.net.ssl.SSLSocket).getApplicationProtocol() == "h2" {
         val two = new HttpTwo(this, raw, client, in, out, handler)
@@ -461,6 +475,62 @@ public:
     }
 
     internal def giveAll(): void { give(own) }
+  }
+
+  internal final class Moment {
+    internal val second: Long
+    internal val text: String
+
+    internal def this(second: Long, text: String) {
+      this.second = second
+      this.text = text
+    }
+  }
+
+  /**
+   * What the client sends, with a buffer. Only the connection's own thread reads it, so unlike
+   * the JDK's it takes no lock for each byte.
+   */
+  internal final class Incoming extends InputStream {
+    val in: InputStream
+    val buffer: Byte[] = new Byte[8192]
+    var at: Int = 0
+    var end: Int = 0
+    /** How often it has asked the connection, which is when a client can keep it waiting. */
+    internal var asked: Int = 0
+
+    internal def this(in: InputStream) { this.in = in }
+
+    def fill(): Boolean throws IOException {
+      asked++
+      at = 0
+      end = 0
+      val n = in.read(buffer, 0, buffer.length)
+      if n > 0 { end = n }
+      return n > 0
+    }
+
+  public:
+    override def read(): Int throws IOException {
+      if at == end && !fill() { return -1 }
+      val one = (buffer[at] as Int) & 0xFF
+      at++
+      return one
+    }
+
+    override def read(to: Byte[], from: Int, count: Int): Int throws IOException {
+      if count == 0 { return 0 }
+      if at == end {
+        if count >= buffer.length { asked++; return in.read(to, from, count) }
+        if !fill() { return -1 }
+      }
+      val n = Math::min(count, end - at)
+      System::arraycopy(buffer, at, to, from, n)
+      at += n
+      return n
+    }
+
+    override def available(): Int throws IOException = end - at + in.available()
   }
 
   /** Bytes that arrive piece by piece, counted against the memory as they do. */
@@ -684,12 +754,12 @@ public:
       if lengths == null { return new Fixed(in, 0L) }
       val length = lengths[0].trim()
       foreach other: String in lengths { if other.trim() != length { throw new BadRequest(400, "two lengths") } }
-      if !length.matches("[0-9]{1,18}") { throw new BadRequest(400, "no length") }
+      if !HttpWire::LENGTH.matcher(length).matches() { throw new BadRequest(400, "no length") }
       return new Fixed(in, length.toLong())
     }
 
     /** The next request, or null when the client is done. */
-    internal static def read(client: Socket, in: InputStream, out: OutputStream, share: Share): Exchange? throws IOException {
+    internal static def read(client: Socket, in: Incoming, out: OutputStream, share: Share): Exchange? throws IOException {
       client.setSoTimeout(HttpWire::IDLE_MILLIS)
       val head = new Head(in, share)
       var line = head.line()
@@ -754,9 +824,24 @@ public:
     }
 
     /** A name or an address, with a port or not. It may be empty, for an address without a host. */
-    internal static def isHost(text: String): Boolean = HttpWire::HOST.matcher(text).matches()
+    internal static def isHost(text: String): Boolean {
+      if text.startsWith("[") { return HttpWire::HOST_SIX.matcher(text).matches() }
+      val colon = text.indexOf(":")
+      val end = if colon < 0 { text.length() } else { colon }
+      for var i = 0; i < end; i++ { if !isPlain(text.charAt(i)) && "._~%-".indexOf(text.charAt(i) as Int) < 0 { return false } }
+      if text.length() - end > 6 { return false }
+      for var i = end + 1; i < text.length(); i++ { if text.charAt(i) < '0' || text.charAt(i) > '9' { return false } }
+      return true
+    }
 
-    internal static def isToken(text: String): Boolean = HttpWire::TOKEN.matcher(text).matches()
+    internal static def isToken(text: String): Boolean {
+      for var i = 0; i < text.length(); i++ {
+        if !isPlain(text.charAt(i)) && HttpWire::MARKS.indexOf(text.charAt(i) as Int) < 0 { return false }
+      }
+      return !text.isEmpty()
+    }
+
+    static def isPlain(c: Char): Boolean = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
 
     internal def isAnswered(): Boolean = answered
     internal def status(): Int = code
@@ -825,7 +910,7 @@ public:
       if chunked { given.set("Transfer-Encoding", "chunked") }
       val over = stream
       if over != null {
-        given.set("Date", HttpWire::DATE.format(ZonedDateTime::now(ZoneOffset::UTC)))
+        given.set("Date", HttpWire::now())
         val none = length < 0L || bare || head
         sent = new Body(over.answer(status, given, if none { 0L } else if length == 0L { -1L } else { length }),
           if none { 0L } else if length == 0L { -1L } else { length }, false)
@@ -840,10 +925,10 @@ public:
       if length == 0L && old { persists = false }
       if lists(given, "Connection", "close") { persists = false }
       if !persists && !switches { given.set("Connection", "close") }
-      given.set("Date", HttpWire::DATE.format(ZonedDateTime::now(ZoneOffset::UTC)))
+      given.set("Date", HttpWire::now())
       val text = new StringBuilder("HTTP/1.1 " + status + " " + HttpWire::phrase(status) + "\r\n")
       foreach (name, values) in given {
-        foreach value: String in values { text.append(name + ": " + value + "\r\n") }
+        foreach value: String in values { text.append(name).append(": ").append(value).append("\r\n") }
       }
       out.write(text.append("\r\n").toString().getBytes(StandardCharsets::ISO_8859_1))
       val none = length < 0L || bare || head
@@ -859,13 +944,14 @@ public:
 
   /** The lines before a request's body, bounded in length and in time. */
   internal final class Head {
-    val in: InputStream
+    val in: Incoming
     var left: Int = HttpWire::MAX_HEAD
     var until: Long = 0L
+    var asked: Int = 0
 
     val share: Share
 
-    internal def this(in: InputStream, share: Share) {
+    internal def this(in: Incoming, share: Share) {
       this.in = in
       this.share = share
     }
@@ -887,7 +973,8 @@ public:
         }
         // The clock starts at the first byte, so a client cannot hold on by sending one at a time.
         if until == 0L { until = System::nanoTime() + HttpWire::IDLE_MILLIS * 1000000L }
-        else if System::nanoTime() > until { throw new BadRequest(408, "too slow") }
+        else if in.asked != asked && System::nanoTime() > until { throw new BadRequest(408, "too slow") }
+        asked = in.asked
         left--
         if left < 0 { throw new BadRequest(431, "too long") }
         if left % HttpWire::PIECE == 0 && !share.take(HttpWire::PIECE as Long) { throw new BadRequest(503, "full") }

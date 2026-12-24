@@ -24,6 +24,7 @@ internal final class HttpFile {
 
   static val TAG: Pattern = re"(?:W/)?\x22[^\x22]*\x22"
   static val RANGE: Pattern = re"(?i:bytes)=\s*(\d*)-(\d*)\s*"
+  static val CONDITIONS: List[String] = ["If-None-Match", "If-Modified-Since", "If-Match", "If-Unmodified-Since"]
   /** Before this, a time says nothing: builds that must be repeatable set it to 0 or to 1980. */
   static val REAL: Instant = Instant::parse("1981-01-01T00:00:00Z")
 
@@ -66,6 +67,7 @@ public:
    * already, 412 when it wants another version only, or 0 when the content is to be sent.
    */
   internal static def refusal(asked: Headers, given: Headers): Int {
+    if !CONDITIONS.any { name -> asked.containsKey(name) } { return 0 } // most requests
     val tag: String? = given.getFirst("ETag")
     val modified = seconds(given.getFirst("Last-Modified"))
     val wanted = all(asked, "If-Match")

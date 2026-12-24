@@ -507,9 +507,10 @@ final class OnionBlockElements {
       val c = collection as TypedAST.Term
       context.add(arg.name(), if host.isRangeLiteral(c) { TypedAST.BasicType::INT } else { inferredElementType(c.`type`()) }, isMutable)
       // The element of an Onion-made `List[Int]` (or a range) is never null (#3610, RFC #3612).
-      if !isMutable && isBoxType(iterableElementType(c.`type`())) && host.onionMadeCollection(c) {
+      if !isMutable && isBoxType(iterableElementType(c.`type`())) && host.elementsTrusted(c) {
         context.markKnownNonNull(arg.name())
       }
+      if !isMutable && host.javaMadeCollection(c) { context.markElementsFromJava(arg.name()) }
       return
     }
     // A raw `Map$Entry` placeholder from `foreach (k, v)` is allowed here; refined below.
@@ -520,6 +521,7 @@ final class OnionBlockElements {
     }
     val elementType = if collection == null { annotated as TypedAST.Type } else { refineElementType(annotated as TypedAST.Type, (collection as TypedAST.Term).`type`()) }
     context.add(arg.name(), elementType, isMutable)
+    if !isMutable && collection != null && host.javaMadeCollection(collection) { context.markElementsFromJava(arg.name()) }
   }
 
   def lowerForeach(node: AST.ForeachExpression, context: LocalContext): TypedAST.ActionStatement {
@@ -817,10 +819,16 @@ final class OnionBlockElements {
         return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val index = context.add(name, compType, !Modifier::isFinal(node.modifiers()))
+      val mutable = !Modifier::isFinal(node.modifiers())
+      val index = context.add(name, compType, mutable)
       context.recordDeclaration(name, node.location(), false)
       val call = new TypedAST.Call(host.refSlot(tmpIndex, initType), method, Items::noTerms())
-      lowered.add(host.setLocal(node.location(), index, compType, TypeSubst::withCast(call, compType)))
+      val part = TypeSubst::withCast(call, compType)
+      // The value itself may come from Java; the hidden local that holds it does not say so.
+      if !mutable && isBoxType(compType) && !host.javaMadeCollection(initTerm) && host.knownNonNullBoxed(part) {
+        context.markKnownNonNull(name)
+      }
+      lowered.add(host.setLocal(node.location(), index, compType, part))
     }
     return host.block(statements(lowered))
   }
@@ -861,8 +869,10 @@ final class OnionBlockElements {
         return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val index = context.add(name, elementType, !Modifier::isFinal(node.modifiers()))
+      val mutable = !Modifier::isFinal(node.modifiers())
+      val index = context.add(name, elementType, mutable)
       context.recordDeclaration(name, node.location(), false)
+      if !mutable && isBoxType(elementType) && host.elementsTrusted(initTerm) { context.markKnownNonNull(name) }
       lowered.add(host.setLocal(node.location(), index, elementType, elementOf(tmpIndex, i)))
     }
     return host.block(statements(lowered))

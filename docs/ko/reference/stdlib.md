@@ -453,12 +453,13 @@ val pi: Double = OnionMath::PI  // 3.14159...
 val e: Double = OnionMath::E    // 2.71828...
 ```
 
-<!-- en: 2902c252b1 todo -->
+<!-- en: 8828aa5fd1 -->
 ## Origin
 
-Where a value came from, in the text it was read out of — the runtime counterpart to the compiler's own source locations. A parser that knows it failed on line 12 can say so, instead of returning a bare `null`.
+텍스트 안의 한 위치입니다(`onion.Origin`). 오류가 어디에서 났는지 알려 줄 수 있게 합니다.
 
-`source` is free-form: a file path, a URL, `"<stdin>"`, `"<literal>"`. Line and column are 1-based. A column of `0` means the position is known only to the line, which is what a line-oriented parser can honestly report.
+- `source`는 파일 경로, URL, `"<stdin>"` 등 어떤 텍스트든 됩니다.
+- 줄과 열은 1부터 시작합니다. 열이 `0`이면 줄만 안다는 뜻입니다.
 
 ```onion
 import { onion.Origin; }
@@ -471,24 +472,26 @@ println(lineOnly.describe())   // data.json:4
 println(lineOnly.hasColumn())  // false
 ```
 
-<!-- en: b882656f32 todo -->
+<!-- en: 1594158736 -->
 ### Origin::at / Origin::atLine / Origin::spanning
 
-`at(source, line, column)` spans a single character; `atLine(source, line)` records a line with no column; `spanning(source, line, column, span)` covers `span` characters.
+- `at(source, line, column)`: 한 문자
+- `atLine(source, line)`: 열이 없는 한 줄
+- `spanning(source, line, column, span)`: `span`개의 문자
 
-<!-- en: 3380ebb6b3 todo -->
+<!-- en: bbffcf46bf -->
 ### origin.onLine / origin.inSource
 
-Parsing a document line by line means each sub-parse reports positions relative to its own line. `onLine` lifts one back into the whole document; `inSource` retargets it.
+텍스트를 한 줄씩 읽으면 위치는 그 줄 안의 것이 됩니다. `onLine`은 그것을 전체 텍스트에서의 줄로 바꾸고, `inSource`는 다른 소스로 바꿉니다.
 
 ```onion
 Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 ```
 
-<!-- en: c4a7bd078d todo -->
+<!-- en: e36b7dfd41 -->
 ### origin.describe
 
-`file:line:column`, or `file:line` when only the line is known — the form every compiler and editor already knows how to parse. `toString` returns the same.
+`file:line:column`을 주고, 줄만 알 때는 `file:line`을 줍니다. 편집기에서 그 위치로 이동할 수 있습니다. `toString`도 같은 것을 줍니다.
 
 <!-- en: 5cbb1dbc18 -->
 ## Pair
@@ -508,12 +511,16 @@ foreach (name, age) in ["Ann", "Bob"].zip([30, 25]) {
 
 두 값에 각각 의미가 있다면, 이름을 붙인 레코드를 선언하세요.
 
-<!-- en: 9db94cb914 todo -->
-## Outcome and Defect
+<!-- en: 0c293c152f -->
+## Outcome과 Defect
 
-The result of reading external data: either a value, or **every** reason it could not be read. `Defect` is one thing that was wrong; `Outcome[T]` is a value or a list of them. `isOk()`/`isBad()` say which case it is.
+외부 데이터를 읽은 결과입니다. 값이거나, 읽을 수 없었던 **모든** 이유입니다. `Outcome[T]`는 값 또는 `Defect`(결함)의 리스트이고, `isOk()`와 `isBad()`가 어느 쪽인지 알려 줍니다.
 
-A `Defect` answers three questions a caller actually has — where in the text (`origin`, which may be absent), where in the value (`path`), and what was expected against what was found. `hasOrigin()` says whether a position is known at all, before `origin()` is read.
+`Defect`는 세 가지를 알려 줍니다.
+
+- 텍스트의 어디인지: `origin()`. `hasOrigin()`이 true일 때 쓸 수 있음
+- 값의 어디인지: `path()`
+- 기대한 것과 실제로 있던 것
 
 ```onion
 import { onion.Outcome; onion.Defect; onion.Origin; }
@@ -527,10 +534,10 @@ println(missing.describe())     // name: expected String, found absent
 println(missing.hasOrigin())    // false -- a missing key has no position to point at
 ```
 
-<!-- en: a36b02bfc6 todo -->
-### Why not Result?
+<!-- en: e30da5af93 -->
+### 왜 Result가 아닌가요?
 
-Because of `zip`. `Result` is monadic: `bind` short-circuits, so the first bad field hides the rest. A record with three malformed fields should report three defects in one pass.
+`Result`는 첫 오류에서 멈춥니다. 레코드의 세 필드가 잘못되었으면 `Outcome`의 `zip`은 셋 모두를 보고합니다.
 
 ```
 Ok(f)   zip Ok(x)   = Ok(f(x))
@@ -545,12 +552,12 @@ val b: Outcome[JInteger] = Outcome::bad(Defect::of("y", "Int", "q"))
 println(a.zip(b) { p, q -> p + q }.defects().size)   // 2, not 1
 ```
 
-`bind` still short-circuits, because it must — the second computation may depend on the first's value. Both are available, and `do[Outcome]` uses `bind`.
+다음 단계에 값이 필요할 수 있으므로 `bind`는 첫 오류에서 멈춥니다. `do[Outcome]`은 `bind`를 씁니다.
 
-<!-- en: 08e88dbb0d todo -->
-### Reading many values
+<!-- en: f3f7dd11e0 -->
+### 여러 값 읽기
 
-`all` is all-or-nothing and accumulates every defect. When a partial result is still worth having — a log file where the good lines matter — `values` and `defects` keep both.
+`all`은 모든 값을 주거나 모든 결함을 줍니다. 로그 파일처럼 잘 읽힌 값만으로도 쓸모가 있으면 `values`와 `defects`를 쓰세요.
 
 ```onion
 val os: List[Outcome[JInteger]] =
@@ -561,20 +568,20 @@ println(Outcome::defects(os).size)   // 1
 println(Outcome::all(os).isOk())     // false
 ```
 
-<!-- en: aeb6d47b07 todo -->
-### Positioning a nested or per-line read
+<!-- en: d53554cffa -->
+### 중첩된 읽기와 줄 단위 읽기의 위치
 
-`under` prefixes every defect's path; `onLine` lifts positions reported relative to one line back into the whole document.
+`under`는 모든 결함의 경로 앞에 접두어를 붙입니다. `onLine`은 한 줄 안의 위치를 전체 텍스트에서의 줄로 바꿉니다.
 
 ```onion
 o.under("address")     // "city" becomes "address.city"
 o.onLine(40)           // a defect at line 1 of a fragment becomes line 40 of the file
 ```
 
-<!-- en: 1799bb1174 todo -->
+<!-- en: de35329e5b -->
 ## Shape
 
-A partial, potentially bidirectional correspondence between external text and a typed value. `Shape[T]` reads text into a `T` and — when the correspondence is invertible — renders one back.
+텍스트와 타입 있는 값의 대응입니다(`onion.Shape`). `Shape[T]`는 텍스트를 `T`로 읽고, 대부분의 shape는 다시 쓸 수도 있습니다. [가이드](../guide/shapes.md)는 처음부터 설명합니다.
 
 ```onion
 import { onion.Shape; onion.Shapes; onion.Outcome; }
@@ -584,44 +591,42 @@ if r.isOk() { println(r.get()) }
 println(pointShape.print(pt))
 ```
 
-<!-- en: 13bc7d3630 todo -->
-### Two laws, deliberately kept apart
+<!-- en: 4846e113ac -->
+### 일부러 구분한 두 가지 법칙
 
 ```
 L1  round-trip      parse(print(v)) == Ok(v)     guaranteed wherever print exists
 L2  normalization   print(parse(t)) == t         false in general
 ```
 
-L2 fails for ordinary reasons — `"007"` is a perfectly good `Int` that prints back as `"7"`. A shape satisfying L2 as well is *lossless*, which is rare and is what a lens needs. Most shapes are L1-only, and saying which is the difference between a reversible language and one that claims to be.
+두 번째 법칙은 자주 깨집니다. `"007"`은 올바른 `Int`이지만 `"7"`로 출력됩니다. 둘 다 지키는 shape를 *무손실*이라고 합니다.
 
-<!-- en: 9ff4141b6b todo -->
+<!-- en: 2979458d6c -->
 ### canPrint
 
-Not every shape can render. A regex with a `\s+` separator has no unique rendering, so the shape is read-only and `canPrint()` says so before `print` is called — rather than the method silently not existing.
+`print`를 쓸 수 있는지 알려 줍니다. 그룹 사이에 `\s+`가 있는 정규식은 읽기만 할 수 있습니다. 공백을 쓰는 방법이 여러 가지이기 때문입니다.
 
-<!-- en: 11eab25cc6 todo -->
+<!-- en: 4a5b67dfc0 -->
 ### printable
 
-`printable(v)` says whether a value is one the shape can print and read back. The round-trip L1 holds on this domain, not on every value of `T`: a fixed-width shape cannot print a name longer than its column. The default admits every value; override it to state a narrower domain. The build samples values and checks `parse(print(v)) == Ok(v)` for each one `printable` admits; a value that does not come back is **E0114**.
+`printable(v)`는 shape가 `v`를 써서 똑같이 다시 읽을 수 있는지 알려 줍니다. 기본적으로 모든 값이 가능합니다. 열보다 긴 이름처럼 안 되는 값이 있으면 재정의하세요.
 
-<!-- en: 8acdae80fc todo -->
+빌드는 `printable`이 받아들이는 표본 값을 시험합니다. 똑같이 다시 읽히지 않는 값은 **E0114**입니다.
+
+<!-- en: 9ea621455a -->
 ### describe
 
-`describe()` names what a shape reads, for use in diagnostics — `re"\d+-\d+"` for a regex shape, for instance. It is what an `UnsupportedOperationException` from `print` or `printLossless` quotes to say *which* shape refused, since "this shape is not invertible" is useless on its own.
+`describe()`는 shape가 무엇을 읽는지 `re"\d+-\d+"`처럼 알려 줍니다. 오류 메시지는 이것으로 shape를 가리킵니다.
 
-<!-- en: fd5971dd59 todo -->
-### Component failures accumulate
+<!-- en: 9fab0260a2 -->
+### 구성 요소의 실패는 쌓입니다
 
-Reading two `Int` components out of `"abc,def"` reports **two** defects, not the first one. That is what `Outcome`'s accumulating `zip` is for.
+`"abc,def"`에서 `Int` 구성 요소 두 개를 읽으면 첫 번째만이 아니라 **두 개**의 결함을 보고합니다.
 
-<!-- en: f11ebf51f7 todo -->
-### Lossless shapes and lenses
+<!-- en: 4ec23a3029 -->
+### 무손실 shape와 렌즈
 
-A shape that also satisfies L2 is *lossless* — `isLossless()` says so, and `parseLossless(text[, origin])` reads a `Lossless[T]` instead of a plain `T`: the value plus the `Residue` of everything around it (comments, spacing, key order, original value spellings). `printLossless(value, residue)` renders back through that residue — unchanged parts reproduce byte for byte, and only deliberately changed values re-render. `Residue` is opaque; hand it back only to the shape that produced it.
-
-`file(p).readLossless(shape)` gives the shape the text without a leading byte order mark (BOM), as `read(shape)` does. `render()` puts the mark back, so the round trip stays byte for byte for every lossless shape, yours included.
-
-`Lossless[T]` is the lens itself: `value()`/`residue()` read the pair, `withValue(v)` swaps the value while keeping the residue, and `edit { v -> ... }` focuses an update. `render()` reassembles the text:
+무손실 shape는 파일의 값 하나를 바꾸고 나머지 바이트는 모두 그대로 둡니다. `isLossless()`가 무손실인지 알려 줍니다.
 
 ```onion
 val r   = file"app.conf".readLossless(configShape).get()
@@ -629,50 +634,70 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 // diff app.conf out  ->  one changed line
 ```
 
-`Shapes::regex` and `Shapes::json` build the shapes behind `shape name = re"..."` / `shape name = json`, and `Shapes::config` and `Shapes::yaml` build the lossless shapes behind `shape name = config` / `shape name = yaml` -- all four for when you want the `Shape[T]` value directly instead of the sugar.
+| 호출 | 결과 |
+|---|---|
+| `shape.parseLossless(text)` | `Lossless[T]`: 값과, 그 주위의 `Residue`(주석, 공백, 키의 순서) |
+| `r.value()`, `r.residue()` | 두 부분 |
+| `r.withValue(v)`, `r.edit { v -> ... }` | 다른 값으로 바꾼 것 |
+| `r.render()` | 다시 텍스트로. 바꾼 곳만 새로 씀 |
+| `shape.printLossless(value, residue)` | 이 둘로 만든 텍스트. residue는 같은 shape에서 나온 것이어야 함 |
 
-A `config` text has one `key = value` a line:
+파일 맨 앞의 바이트 순서 표시(BOM)도 유지됩니다.
 
-- The first `=` splits the line. Spacing around it is free, and a blank line is ignored.
-- A line that starts with `#` is a comment. There is no comment after a value: `host = a.com  # main` reads `host` as `"a.com  # main"`.
-- A value is trimmed. Double quotes keep the spaces: `name = "  padded  "`. Inside them only `\"` and `\\` are escapes, so `\n` stays two characters.
-- `print` puts quotes around a text only when it is padded or starts with `"`.
-- A quoted value with no closing `"`, or with a bare `"` inside, is a `Defect`.
+`Shapes::config`와 `Shapes::yaml`은 `shape name = config`와 `shape name = yaml` 뒤에 있는 무손실 shape를 만듭니다. `Shapes::regex`와 `Shapes::json`은 `shape name = re"..."`와 `shape name = json` 뒤에 있는 shape를 만듭니다.
 
-<!-- en: c3d6aab479 todo -->
-### Structured JSON and JSON Schema
+`config` 텍스트는 한 줄에 `key = value` 하나입니다.
 
-A json shape's components may also be an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID`, `URI`, a nested record that declares a json shape, `List[T]` and `Map[String, T]` of these, and `T?` of any of these (the key may be absent or `null`); a defect inside a structure carries its path (`actions[2].owner`). `Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags take `List[K]`, `Map[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see `Shapes::isMissing(part)`), and `nested` holds a `Function0` returning the nested shape for each `Nested` component (`null` for the others). `Shapes::ofClass(type)` is that shape for a class: the one it declares, or a built-in one for an enum, a date and the like.
+- 첫 번째 `=`이 줄을 나눕니다. 그 주위의 공백은 자유롭고, 빈 줄은 무시합니다.
+- `#`으로 시작하는 줄은 주석입니다. 값 뒤에는 주석을 쓸 수 없습니다. `host = a.com  # main`은 `host`를 `"a.com  # main"`으로 읽습니다.
+- 값의 앞뒤 공백은 없앱니다. 큰따옴표로 감싸면 공백이 남습니다: `name = "  padded  "`. 따옴표 안에서는 `\"`와 `\\`만 이스케이프이므로 `\n`은 두 문자 그대로입니다.
+- `print`는 앞뒤에 공백이 있거나 `"`로 시작하는 텍스트에만 따옴표를 붙입니다.
+- 닫는 `"`가 없거나 안에 이스케이프하지 않은 `"`가 있는 값은 `Defect`입니다.
 
-`hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema — true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object` with one property per component, `required` listing every non-nullable one without a default, and `additionalProperties: false`, recursing into arrays and nested objects — the form an LLM's structured-output mode takes:
+<!-- en: 20c2177991 -->
+### 구조화된 JSON과 JSON Schema
+
+json shape의 구성 요소로는 다음을 쓸 수 있습니다.
+
+- 스칼라, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`
+- json shape를 선언한 레코드
+- 이들의 `List[T]`나 `Map[String, T]`
+- 이 모두의 `T?`: 키가 없거나 `null`이어도 됨
+
+안쪽의 결함에는 `actions[2].owner` 같은 경로가 있습니다.
+
+`jsonSchema()`는 json shape의 JSON Schema를 텍스트로 줍니다. LLM의 구조화된 출력에 맞습니다. 객체는 정해진 키만 받고, `required`에는 `T?`도 아니고 기본값도 없는 구성 요소가 모두 들어갑니다.
 
 ```onion
 val schema = Json::parse(summaryShape.jsonSchema())   // embed in a request body
 ```
 
-Any other shape's `jsonSchema()` throws `UnsupportedOperationException`, as does a recursive record's, which has no finite inline schema.
+- `hasJsonSchema()`는 json shape에서만 true입니다. 다른 shape의 `jsonSchema()`는 `UnsupportedOperationException`을 던집니다.
+- `shape.describe("owner", "Who does it")`은 스키마에 구성 요소 하나의 설명을 더합니다. shape에 없는 이름은 `IllegalArgumentException`입니다.
+- `Shapes::ofClass(type)`은 클래스가 선언한 shape나, enum과 날짜 등의 내장 shape를 줍니다.
+- `Shapes::json(names, tags, nested, build, explode)`는 레코드 없이 shape를 만듭니다. 컴파일러가 씁니다.
 
-`describe(component, text)` returns a shape whose JSON Schema carries `text` as `component`'s `"description"`; parsing, printing and every other component are unchanged, and calls chain (`s.describe("owner", "...").describe("task", "...")`). It throws the same `UnsupportedOperationException` as `jsonSchema()` when `hasJsonSchema()` is false, and `IllegalArgumentException` for a component the shape does not have (RFC #1960, option 3).
+<!-- en: 5e3c5fd15e -->
+### 결합 메서드
 
-<!-- en: c960135633 todo -->
-### Combinators
+| 호출 | 결과 |
+|---|---|
+| `shape.eachLine(text)` | 좋든 나쁘든 줄마다 `Outcome[T]` 하나. `Outcome::values`와 `Outcome::defects`로 나눔 |
+| `shape.lines()` | 한 줄에 값 하나인 `Shape[List[T]]`. 한 줄이라도 잘못되면 실패 |
+| `shape.sepBy(separator)` | 구분자 사이에 있는 값의 `Shape[List[T]]`. 값 하나라도 잘못되면 실패 |
+| `shape.list()` | JSON 배열의 `Shape[List[T]]`. json shape에만 있음 |
+| `shape.xmap(forward, backward)` | 양방향의 함수로 만드는 다른 타입의 shape |
+| `shape.orElse(other)` | 이 shape가 실패하면 `other`로 읽고, 쓸 때는 이 shape를 씀 |
 
-- `eachLine(text[, origin])` — one `Outcome[T]` per line, keeping both the lines that read and the defects of the ones that didn't (`Outcome::values`/`Outcome::defects` split them apart). Use this over `lines()` when a partial result is meaningful, as in a log file where most lines parse.
-- `lines()` — a `Shape[List[T]]` reading one value per line, all or nothing.
-- `sepBy(separator)` — a `Shape[List[T]]` split on a literal separator, all or nothing.
-- `list()` — a `Shape[List[T]]` over a JSON array, for a JSON shape only.
-- `xmap(forward, backward)` — transports a shape along an isomorphism; both directions are required so `print` isn't silently destroyed.
-- `orElse(other)` — this shape, or `other` when it doesn't read; reports both shapes' defects when neither does. Prints with this shape.
+<!-- en: adffaadfc7 -->
+## Scalars 모듈
 
-<!-- en: 97d4cc3915 todo -->
-## Scalars Module
+숫자와 불리언을 엄격하게 읽습니다(`onion.Scalars`). Onion이 `from re"..."`와 `shape`를 위해 만드는 파서가 씁니다.
 
-Strict scalar parsing for boundary derivations, used by `record ... from re"..."`/`shape` generated code (and callable directly) wherever the JDK's own parser is too lenient to serve as one.
+<!-- en: 84b77bd3ee -->
+### 왜 `Boolean::parseBoolean`이 아닌가요?
 
-<!-- en: 61ef91f83b todo -->
-### Why not `Boolean::parseBoolean`?
-
-Every `java.lang.X.parseX` rejects malformed input by throwing — except `Boolean::parseBoolean`, which maps everything that isn't `"true"` to `false`. That is the one failure mode a parser must never have: `"maybe"`, `"yes"` and `"1"` would all silently become `false` with nothing to indicate the data was wrong.
+`Boolean::parseBoolean`은 `"yes"`와 `"1"`을 포함해 `"true"`가 아닌 모든 것을 `false`로 바꿉니다. `Scalars::toBoolean`은 대신 예외를 던집니다.
 
 ```onion
 Scalars::toBoolean("TRUE")     // true
@@ -681,12 +706,10 @@ Scalars::toBoolean("yes")      // throws IllegalArgumentException
 Scalars::isBoolean("yes")      // false -- check before you call toBoolean
 ```
 
-`toBoolean` throws `IllegalArgumentException`, the supertype of the `NumberFormatException` the numeric parsers throw, so a derivation catches both the same way.
-
-<!-- en: 09dd7f2719 todo -->
+<!-- en: 4fe91e5b29 -->
 ### Scalars::read
 
-Reads `text` as the scalar kind named by `tag` (one of `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), reporting a positioned `Defect` rather than throwing.
+태그가 가리키는 타입으로 텍스트를 읽습니다. 태그는 `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`입니다. 잘못된 텍스트는 예외가 아니라 `Defect`가 됩니다.
 
 ```onion
 import { onion.Scalars; onion.Outcome; }
@@ -698,12 +721,12 @@ val bad: Outcome[Object] = Scalars::read("Int", "http", null, "port")
 println(bad.defects().get(0).describe())                // port: expected Int, found http
 ```
 
-`origin` (an `Origin` or `null`) positions the defect in the source text; `path` names where in the value being built this field belongs.
+세 번째 인수는 텍스트의 `Origin` 또는 `null`입니다. 네 번째는 결함이 알려 주는 경로입니다.
 
-<!-- en: d617987b85 todo -->
+<!-- en: 276dbd6898 -->
 ### Scalars::coerce
 
-Coerces an already-parsed document value (from `Json`/`Yaml`/...) to the scalar kind named by `tag`. Unlike `read`, the value arrives typed — a JSON number is already a `Number`, so this narrows rather than parses; a value of the wrong shape entirely (a string where an `Int` was required) is a defect, not a silent `null`.
+`Json`이나 `Yaml`에서 온 것처럼 이미 읽은 값에 같은 일을 합니다. 종류가 다른 값은 결함입니다.
 
 ```onion
 Scalars::coerce("Int", 8080, null, "port")        // Outcome::ok(8080)
@@ -711,12 +734,10 @@ Scalars::coerce("Int", "8080", null, "port")      // Outcome::ok(8080) -- numeri
 Scalars::coerce("Int", [1, 2], null, "port")      // a defect: expected Int, found an array
 ```
 
-Both `read` and `coerce` speak the same tag vocabulary as the compiler's own scalar conversion table, so a `shape`/`from re"..."` derivation and hand-written code using `Scalars` directly report defects the same way.
+<!-- en: fb4e7c0cc6 -->
+### Scalars::isStrictDecimal과 Scalars::integral
 
-<!-- en: fb4e7c0cc6 todo -->
-### Scalars::isStrictDecimal and Scalars::integral
-
-The two checks `read` and `coerce` are built on.
+`read`와 `coerce`의 바탕이 되는 두 가지 검사입니다.
 
 ```onion
 Scalars::isStrictDecimal("1.5e3")   // true: sign, digits, fraction, exponent
@@ -726,58 +747,58 @@ Scalars::integral(42.5, 0L, 255L)   // null: not a whole number
 Scalars::integral(300, 0L, 255L)    // null: outside the range
 ```
 
-- `isStrictDecimal(text)`: true for a plain decimal or scientific-notation number. `null` is false.
-- `integral(n, min, max)`: `n` as a `Long` when it is a whole number within `[min, max]`, else `null`. A number never wraps or truncates into a different one.
+- `isStrictDecimal(text)`: 보통의 십진수나 과학적 표기법의 수면 true. `null`은 false입니다.
+- `integral(n, min, max)`: `n`이 `[min, max]` 안의 정수면 `Long`으로 반환하고, 아니면 `null`입니다. 넘치거나 잘려서 다른 수가 되는 일은 없습니다.
 
-<!-- en: 799dd66e80 todo -->
-## Function Interfaces
+<!-- en: 799dd66e80 -->
+## 함수 인터페이스
 
-Built-in function types for lambdas and closures. Write them as arrows: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, and `(Int -> Int)?` for a nullable one. They are the interfaces `onion.Function0` to `Function10` that Java sees. You can call a value with `f(args)` as a shorthand for `f.call(args)`.
+람다와 클로저를 위한 내장 함수 타입입니다. 화살표로 씁니다: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, null을 허용하면 `(Int -> Int)?`. Java에서는 `onion.Function0`부터 `Function10`까지의 인터페이스로 보입니다. 값은 `f.call(args)`를 줄인 `f(args)`로 호출할 수 있습니다.
 
-<!-- en: 4f105d636d todo -->
+<!-- en: 4f105d636d -->
 ### Function0
 
-Function with no parameters:
+매개변수가 없는 함수:
 
 ```onion
 val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
-<!-- en: c262a3065c todo -->
+<!-- en: c262a3065c -->
 ### Function1
 
-Function with one parameter:
+매개변수가 하나인 함수:
 
 ```onion
 val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
-<!-- en: cfe8a39d0b todo -->
+<!-- en: cfe8a39d0b -->
 ### Function2
 
-Function with two parameters:
+매개변수가 둘인 함수:
 
 ```onion
 val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 
-<!-- en: ca6227d2c9 todo -->
-### Function3 through Function10
+<!-- en: ca6227d2c9 -->
+### Function3부터 Function10까지
 
-Functions with 3 to 10 parameters follow the same pattern.
+매개변수가 3~10개인 함수도 같은 방식입니다.
 
-<!-- en: 2ca7db7426 todo -->
-## Wrapper Classes
+<!-- en: 774910e20e -->
+## 래퍼 클래스
 
-Java wrapper classes for primitives (accessed with `J` prefix in some contexts).
+기본 타입에 대응하는 Java의 클래스이며, 이름이 `J`로 시작합니다.
 
-<!-- en: 59ee7071bd todo -->
+<!-- en: 59ee7071bd -->
 ### JInteger
 
-Integer operations:
+Integer 연산:
 
 ```onion
 val i: Int = JInteger::parseInt("42")
@@ -786,45 +807,45 @@ val max: Int = JInteger::MAX_VALUE
 val min: Int = JInteger::MIN_VALUE
 ```
 
-<!-- en: 2b119dbffa todo -->
+<!-- en: 2b119dbffa -->
 ### JLong
 
-Long operations:
+Long 연산:
 
 ```onion
 val l: Long = JLong::parseLong("1234567890")
 val s: String = JLong::toString(1234567890L)
 ```
 
-<!-- en: 0ac454b1e9 todo -->
+<!-- en: 0ac454b1e9 -->
 ### JDouble
 
-Double operations:
+Double 연산:
 
 ```onion
 val d: Double = JDouble::parseDouble("3.14")
 val s: String = JDouble::toString(3.14)
 ```
 
-<!-- en: 99c111638e todo -->
+<!-- en: 99c111638e -->
 ### JBoolean
 
-Boolean operations:
+Boolean 연산:
 
 ```onion
 val b: Boolean = JBoolean::parseBoolean("true")
 val s: String = JBoolean::toString(true)
 ```
 
-<!-- en: 019b45d330 todo -->
-## Common Java Classes
+<!-- en: 019b45d330 -->
+## 자주 쓰는 Java 클래스
 
-Frequently used Java standard library classes.
+자주 쓰이는 Java 표준 라이브러리의 클래스입니다.
 
-<!-- en: cd55abbab6 todo -->
+<!-- en: cd55abbab6 -->
 ### String
 
-String operations (automatically available):
+문자열 연산(가져오기 없이 사용 가능):
 
 ```onion
 val text: String = "Hello, World!"
@@ -839,10 +860,10 @@ val first: Char = text[0]            // the character at an index
 foreach c in text { print(c) }       // walks the characters
 ```
 
-<!-- en: d88112b478 todo -->
+<!-- en: d88112b478 -->
 ### StringBuilder
 
-Efficient string building:
+문자열을 효율적으로 만들기:
 
 ```onion
 import { java.lang.StringBuilder; }
@@ -854,10 +875,10 @@ builder.append("World")
 val result: String = builder.toString()
 ```
 
-<!-- en: 58f7c59c99 todo -->
+<!-- en: 58f7c59c99 -->
 ### ArrayList
 
-Dynamic arrays:
+동적 배열:
 
 ```onion
 import { java.util.ArrayList; }
@@ -871,10 +892,10 @@ list.remove(0)
 val empty: Boolean = list.isEmpty()
 ```
 
-<!-- en: 7a23a7504c todo -->
+<!-- en: 7a23a7504c -->
 ### HashMap
 
-Key-value maps:
+키-값 맵:
 
 ```onion
 import { java.util.HashMap; }
@@ -887,10 +908,10 @@ val has: Boolean = map.containsKey("key1")
 val size: Int = map.size()
 ```
 
-<!-- en: f4f635fdd3 todo -->
+<!-- en: f4f635fdd3 -->
 ### File
 
-File operations:
+파일 작업:
 
 ```onion
 import { java.io.File; }
@@ -904,10 +925,10 @@ val path: String = file.getPath()
 val length: Long = file.length()
 ```
 
-<!-- en: 327916afe8 todo -->
+<!-- en: 327916afe8 -->
 ### BufferedReader
 
-Reading text:
+텍스트 읽기:
 
 ```onion
 import {
@@ -927,10 +948,10 @@ while (line = reader.readLine()) != null {
 reader.close()
 ```
 
-<!-- en: 4ececc4c8f todo -->
+<!-- en: 4ececc4c8f -->
 ### BufferedWriter
 
-Writing text:
+텍스트 쓰기:
 
 ```onion
 import {
@@ -988,7 +1009,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `filter`, `exists`, `forAll`에서 `null`을 반환하는 조건 함수는 `false`로 칩니다.
 - 후행 람다도 쓸 수 있습니다: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: 10fbc0d545 -->
+<!-- en: c67c6d6b5b -->
 ### 묶기, 정렬, 그 밖의 메서드
 
 이름이 같은 `List` 메서드와 같은 일을 합니다. 수신 객체는 그대로입니다.
@@ -1010,6 +1031,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; the same as foldl
@@ -1705,6 +1727,32 @@ Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
 
+<!-- en: d6828b2a70 -->
+### 파일 감시
+
+`Files::watch(path)`는 어떤 파일이 바뀌는지 알려 줍니다. 디렉터리와 그 아래 전체, 또는 파일 하나를 볼 수 있습니다.
+
+```onion
+Files::watch("src") { changes ->       // runs for each group of changes, and does not return
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+동작을 주지 않으면 `FileWatcher`를 주며, 이것은 요청할 때 기다립니다.
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // waits; the changed files, sorted
+  val more = watcher.next(1000L)       // an empty list when nothing changes in a second
+}
+```
+
+- 리스트에는 추가, 변경, 삭제된 파일이 `Files::walk`가 붙이는 것과 같은 이름으로 들어 있습니다.
+- 함께 저장된 파일은 한 리스트로 옵니다.
+- 점으로 시작하는 것은 빠집니다: `.git`, 편집기의 스왑 파일.
+- `watcher.close()`는 다른 스레드의 `next()`를 빈 리스트로 끝냅니다.
+- 네트워크 드라이브와 컨테이너의 마운트된 디렉터리에서도 동작합니다. 파일을 1초에 약 열 번 살펴보며, 파일이 많으면 횟수가 줄어듭니다.
+
 <!-- en: 9ea39eaaa2 -->
 ## Resources 모듈
 
@@ -1829,22 +1877,22 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 todo -->
-## Yaml Module
+<!-- en: 136aa54834 -->
+## Yaml 모듈
 
-Reads and writes YAML 1.2 as configuration files use it (`onion.Yaml`). The values are those of `Json`: a mapping is a `LinkedHashMap`, a sequence an `ArrayList`, and scalars map to the same Java types.
+설정 파일에서 쓰는 YAML 1.2를 읽고 씁니다(`onion.Yaml`). 값은 `Json`과 같습니다. 매핑은 `LinkedHashMap`, 시퀀스는 `ArrayList`이고, 스칼라는 같은 Java 타입이 됩니다.
 
-| It reads | Example |
+| 읽을 수 있는 것 | 예제 |
 |---|---|
-| Nested mappings and sequences | `services:` with `web:` below it, `- name: a` |
-| Collections in brackets, over several lines too | `[a, b]`, `{x: 1}`, and so JSON |
-| Block texts | `run: \|` keeps line breaks, `>` joins lines; `-` and `+` after them work |
-| Anchors, aliases and merges | `&base`, `*base`, `<<: *base` |
-| Several documents in one stream | `Yaml::parseAll` |
+| 중첩된 매핑과 시퀀스 | `services:` 아래의 `web:`, `- name: a` |
+| 괄호로 쓴 컬렉션. 여러 줄에 걸쳐도 됨 | `[a, b]`, `{x: 1}`, 따라서 JSON도 |
+| 블록 텍스트 | `run: \|`는 줄바꿈을 유지하고, `>`는 줄을 이음. 뒤에 `-`와 `+`도 쓸 수 있음 |
+| 앵커, 별칭, 병합 | `&base`, `*base`, `<<: *base` |
+| 한 스트림에 든 여러 문서 | `Yaml::parseAll` |
 
-What it does not read is an error with its line, never lost data: a tag (`!!str 5`, `!Ref x`), an anchor on a key, a mapping or a sequence as a key, a key written twice, and a document that is one scalar.
+읽지 못하는 것은 데이터를 잃는 대신 줄 번호가 있는 오류가 됩니다. 태그(`!!str 5`, `!Ref x`), 키에 붙은 앵커, 키로 쓴 매핑이나 시퀀스, 두 번 쓴 키, 스칼라 하나뿐인 문서입니다.
 
-<!-- en: 3da172a88b todo -->
+<!-- en: 263ecad1bc -->
 ### Yaml::parse
 
 ```onion
@@ -1855,30 +1903,25 @@ val text = Yaml::parse(Files::readText("compose.yaml"))
 val same = file"compose.yaml".yaml()     // the same, shorter
 ```
 
-`Yaml::parse` reads one document; a second one is an error. An empty text gives an empty map. `Yaml::parseAll(text)` reads them all into a `List`, and leaves out a document with nothing in it:
+`Yaml::parse`는 문서 하나를 읽으며, 두 번째 문서가 있으면 오류입니다. 빈 텍스트는 빈 맵이 됩니다. `Yaml::parseAll(text)`는 모든 문서를 `List`로 읽고, 내용이 없는 문서는 뺍니다.
 
 ```onion
 val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // two maps
 ```
 
-Scalar type inference rules (identical to `Json`, plus two YAML-only cases):
-- `""`, `null`, or `~` → `null`
-- `true` / `false` → `Boolean`
-- Bare integer (matches `-?\d+`) → `Long`
-- Floating-point pattern or number containing `.`/`e`/`E` → `Double`
-- Double-quoted `"..."` → `String` (YAML 1.2 escapes such as `\n`, `\xe9` and `\u00e9` are read, no further coercion)
-- Single-quoted `'...'` → `String` (`''` is a literal `'`, no backslash escapes, no further coercion)
-- Anything else → `String`
+| 값 | 타입 |
+|---|---|
+| 빈 값, `null`, `~` | `null` |
+| `true`, `false` | `Boolean` |
+| `42`, `-7` | `Long` |
+| `3.14`, `1e3` | `Double` |
+| `"..."` | `String`. `\n`과 `\u00e9` 같은 이스케이프 사용 가능 |
+| `'...'` | `String`. 쓴 그대로이며, `''`는 `'` 하나 |
+| 그 밖의 모든 응답 | `String` |
 
-A trailing ` #...` comment (a `#` at the start of the value, or preceded by whitespace) is stripped before this inference runs, unless it is inside a `"..."` or `'...'` quoted value: `a: 1 # note` parses `a` as the `Long` `1`, and `b: 'q # no'` keeps the `#` as part of the string `q # no`.
-
-A key may be quoted the same two ways, and is unquoted by the same rules: `'k': 1` and `"k": 1` both give the key `k`, and `'a: b': 1` gives the key `a: b`.
-
-Throws `Yaml.YamlParseException` on malformed input; `derive!(Yaml)`'s `fromYaml` catches this and returns `null` instead.
-
-`Yaml::parseOrNull(text)` behaves like `Yaml::parse(text)` but returns `null` on malformed input instead of throwing `Yaml.YamlParseException` — the same "absent" convenience `Json::parseOrNull` gives JSON, and what `fromYamlList` (below) uses internally.
-
-When you do want to handle a malformed-input failure, `Yaml.YamlParseException` carries `getLine()` — the 1-based line number where parsing gave up — in addition to the usual `message()`:
+- 공백 뒤의 `#`부터는 주석이지만, 따옴표 안에서는 아닙니다. `a: 1 # note`는 숫자 1이고, `b: 'q # no'`는 텍스트 `q # no`입니다.
+- 키도 같은 방법으로 감쌀 수 있습니다. `'a: b': 1`의 키는 `a: b`입니다.
+- YAML이 아닌 텍스트는 `Yaml.YamlParseException`을 던집니다. `getLine()`은 1부터 시작하는 줄 번호입니다. `Yaml::parseOrNull(text)`는 대신 `null`을 줍니다.
 
 ```onion
 try {
@@ -1888,10 +1931,10 @@ try {
 }
 ```
 
-<!-- en: 395609b69d todo -->
+<!-- en: 395609b69d -->
 ### Yaml::stringify
 
-Write a `Map` or a `List`. A nested one goes two columns deeper, and an empty one is `{}` or `[]`:
+`Map`이나 `List`를 씁니다. 중첩된 것은 두 칸 더 들어가고, 빈 것은 `{}`나 `[]`입니다.
 
 ```onion
 val service: Map[String, Object] = ["image": "nginx", "ports": ["80:80"], "env": ["DEBUG": true]]
@@ -1903,17 +1946,17 @@ println(Yaml::stringify(service))
 //   DEBUG: true
 ```
 
-A key or a text that would read back as something else is quoted: one with a `:` or a `#`, one that looks like a number or a boolean, one that starts with an indicator such as `[` or `*`. A top-level scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
+다른 값으로 다시 읽힐 키나 텍스트에는 따옴표를 붙입니다. `:`이나 `#`이 있는 것, 숫자나 불리언처럼 보이는 것, `[`나 `*` 같은 지시자로 시작하는 것입니다. 최상위 스칼라, `null`, NaN, 무한대는 `IllegalArgumentException`을 던집니다.
 
-<!-- en: 26f6938d29 todo -->
-### Round-trip guarantee
+<!-- en: 658cbd029b -->
+### 왕복 보장
 
-For any `Map` or `List` produced by `Yaml::parse`, `Yaml::parse(Yaml::stringify(m))` returns an equal value. Equivalently, for any record annotated with `derive!(Yaml)`, `fromYaml(toYaml(v)) == v` holds for all scalar-component values.
+`Yaml::parse`가 준 모든 `Map`과 `List`에서 `Yaml::parse(Yaml::stringify(m))`은 `m`과 같습니다. `derive!(Yaml)`이 붙은 레코드에서는 `fromYaml(toYaml(v)) == v`입니다.
 
-<!-- en: dcf94ce29f todo -->
-### Usage with `derive!(Yaml)`
+<!-- en: df43e02663 -->
+### `derive!(Yaml)`과 함께 쓰기
 
-`derive!(Yaml)` synthesizes `fromYaml` and `toYaml` on any scalar-component record, plus `fromYamlList(s: String): List[R]` reading a top-level YAML sequence the same way `derive!(Json)`'s `fromJsonList` reads a JSON array — skipping (not failing on) any element that isn't a mapping or doesn't convert, with malformed input or a non-sequence top level yielding an empty list; see [Records — derive!](specification.md#derive-record-serde-derivation) for the full contract.
+`derive!(Yaml)`은 스칼라 구성 요소로 된 레코드에 `toYaml`과 `fromYaml`을 더합니다. `fromYaml`은 맞지 않는 텍스트에 `null`을 줍니다. [레코드 — derive!](specification.md#derive-record-serde-derivation)를 참고하세요.
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -1925,7 +1968,8 @@ val yaml = cfg.toYaml()
 val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — null on parse/convert failure
 ```
 
-`derive!(Json, Yaml)` is also valid; both formats share the internal `toMap` / `fromMap` core, so there is no duplication:
+- `fromYamlList(text)`는 레코드의 리스트를 읽습니다. 맞지 않는 요소는 건너뜁니다.
+- `derive!(Json, Yaml)`은 두 형식을 모두 더합니다.
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)
@@ -1935,17 +1979,17 @@ val viaJson = User::fromJson(u.toJson())   // == u
 val viaYaml = User::fromYaml(u.toYaml())  // == u
 ```
 
-<!-- en: b30db183f3 todo -->
-## Toml Module
+<!-- en: b30db183f3 -->
+## Toml 모듈
 
-Reads and writes TOML 1.0, the format of `onion.toml`, `Cargo.toml` and `pyproject.toml` (`onion.Toml`). What TOML 1.1 adds is read too, such as an inline table over several lines.
+`onion.toml`, `Cargo.toml`, `pyproject.toml`의 형식인 TOML 1.0을 읽고 씁니다(`onion.Toml`). 여러 줄에 걸친 인라인 테이블처럼 TOML 1.1에서 추가된 것도 읽습니다.
 
 | TOML | Onion |
 |---|---|
-| table, inline table | `LinkedHashMap[String, Object]` |
-| list, `[[tables]]` | `ArrayList[Object]` |
-| text, integer, float, boolean | `String`, `Long`, `Double`, `Boolean` |
-| date, time, both, both with an offset | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` |
+| 테이블, 인라인 테이블 | `LinkedHashMap[String, Object]` |
+| 리스트, `[[tables]]` | `ArrayList[Object]` |
+| 텍스트, 정수, 부동소수점, 불리언 | `String`, `Long`, `Double`, `Boolean` |
+| 날짜, 시각, 둘 다, 시차가 있는 둘 다 | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` |
 
 ```onion
 val data = Toml::parse("title = \"x\"\n[server]\nport = 8080\n")
@@ -1954,10 +1998,10 @@ println(server["port"])                     // 8080, a Long
 val project = file"onion.toml".toml()       // reads a file
 ```
 
-- A text that is not TOML throws `Toml.TomlParseException`; `getLine()` is the line. `Toml::parseOrNull(text)` gives `null` instead.
-- To read a file into records, with every mistake reported, use [`shape doc = toml`](../guide/shapes.md).
+- TOML이 아닌 텍스트는 `Toml.TomlParseException`을 던지며, `getLine()`이 줄 번호입니다. `Toml::parseOrNull(text)`는 대신 `null`을 줍니다.
+- 파일을 레코드로 읽고 모든 실수를 보고받으려면 [`shape doc = toml`](../guide/shapes.md)을 쓰세요.
 
-`Toml::stringify(table)` writes a `Map`. Nested maps become `[tables]`, and lists of maps `[[tables]]`:
+`Toml::stringify(table)`은 `Map`을 씁니다. 중첩된 맵은 `[tables]`가 되고, 맵의 리스트는 `[[tables]]`가 됩니다.
 
 ```onion
 val table: Map[String, Object] = ["name": "x", "server": ["port": 8080], "jobs": [["id": 1], ["id": 2]]]
@@ -1974,12 +2018,12 @@ println(Toml::stringify(table))
 // id = 2
 ```
 
-TOML has no null. An entry whose value is `null` is left out, and a `null` in a list throws `IllegalArgumentException`.
+TOML에는 null이 없습니다. 값이 `null`인 항목은 빠지고, 리스트 안의 `null`은 `IllegalArgumentException`을 던집니다.
 
-<!-- en: dc1c197032 todo -->
-## Xml Module
+<!-- en: dc1c197032 -->
+## Xml 모듈
 
-Reads and writes XML (`onion.Xml`), such as a feed, an invoice or a `pom.xml`.
+피드, 청구서, `pom.xml` 같은 XML을 읽고 씁니다(`onion.Xml`).
 
 ```onion
 val feed = Xml::parse("<feed><item id=\"1\"><title>First</title></item></feed>")
@@ -1989,20 +2033,20 @@ foreach item in feed.all("item") {
 val pom = file"pom.xml".xml()                   // reads a file, in the encoding it names
 ```
 
-`Xml::parse` gives the root, an `Xml.Element`:
+`Xml::parse`는 루트인 `Xml.Element`를 줍니다.
 
-| Method | What it gives |
+| 메서드 | 주는 것 |
 |---|---|
-| `e.name()` | The name, with its prefix, as in `svg:rect` |
-| `e.attribute(name)`, `e.attributes()` | One attribute (or `null`), or a `Map` of all |
-| `e.child(name)` | The first element directly inside with this name, or `null` |
-| `e.children()`, `e.children(name)` | The elements directly inside, all or with this name |
-| `e.all(name)` | Every element with this name inside, however deep |
-| `e.text()` | All the text inside |
-| `e.textOf(name)` | The text of `child(name)`, or `null` |
-| `e.nodes()` | Elements and texts directly inside, in order |
+| `e.name()` | `svg:rect`처럼 접두어가 있는 이름 |
+| `e.attribute(name)`, `e.attributes()` | 속성 하나(또는 `null`), 또는 전체의 `Map` |
+| `e.child(name)` | 바로 안에 있는, 이 이름의 첫 요소 또는 `null` |
+| `e.children()`, `e.children(name)` | 바로 안에 있는 요소. 전체 또는 이 이름의 것 |
+| `e.all(name)` | 깊이에 관계없이 안에 있는, 이 이름의 모든 요소 |
+| `e.text()` | 안에 있는 모든 텍스트 |
+| `e.textOf(name)` | `child(name)`의 텍스트 또는 `null` |
+| `e.nodes()` | 바로 안에 있는 요소와 텍스트. 순서대로 |
 
-To write XML, build elements. An attribute or a node may be any value; `&` and `<` are escaped:
+XML을 쓰려면 요소를 만드세요. 속성과 노드는 어떤 값이든 되며, `&`와 `<`는 이스케이프됩니다.
 
 ```onion
 val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast & safe"])])
@@ -2010,11 +2054,11 @@ println(Xml::stringify(order))      // <order id="7"><note>fast &amp; safe</note
 println(Xml::pretty(order))         // the same over several lines
 ```
 
-- XML from a stranger is safe to read. `Xml::parse` never opens a file or an address that the text names, and refuses entities that the text defines.
-- A text that is not XML throws `Xml.XmlParseException`; `getLine()` is the line. `Xml::parseOrNull(text)` gives `null` instead.
-- `Xml::parseBytes(bytes)` reads bytes in the encoding that the document names, such as Shift_JIS.
-- `Xml::escape(text)` escapes a text for XML that a program puts together itself.
-- Comments and processing instructions are left out.
+- 모르는 사람이 준 XML도 안전하게 읽을 수 있습니다. `Xml::parse`는 텍스트가 가리키는 파일이나 주소를 절대 열지 않고, 텍스트가 정의한 엔티티를 거부합니다.
+- XML이 아닌 텍스트는 `Xml.XmlParseException`을 던지며, `getLine()`이 줄 번호입니다. `Xml::parseOrNull(text)`는 대신 `null`을 줍니다.
+- `Xml::parseBytes(bytes)`는 Shift_JIS처럼 문서가 밝힌 인코딩으로 바이트를 읽습니다.
+- `Xml::escape(text)`는 프로그램이 직접 조립하는 XML에 넣을 텍스트를 이스케이프합니다.
+- 주석과 처리 명령은 빠집니다.
 
 <!-- en: 3820af7481 -->
 ## Config 모듈
@@ -2402,7 +2446,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 호출할 수 있는 `Colls::` 클래스는 없습니다. `Colls::map(xs, f)`는 E0003이므로 `xs.map(f)`라고 쓰세요.
 
-<!-- en: 1667c5b038 -->
+<!-- en: ed8d4d4c71 -->
 ### 리스트, 집합, 맵 유틸리티
 
 모두 체인으로 이어 쓸 수 있습니다.
@@ -2412,6 +2456,7 @@ xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
+xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
@@ -2625,6 +2670,34 @@ response.bytes(): byte[]                 // on any Http.Response
 Http::put(url, body): String
 Http::delete(url): String
 ```
+
+<!-- en: 4e94fc105a -->
+### WebSocket 클라이언트
+
+`Http::webSocket(url)`은 양쪽이 원할 때 언제든 보낼 수 있는 연결을 엽니다.
+
+```onion
+import { onion.Http }
+
+try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "Bearer t"])) {
+  socket.send("subscribe")
+  socket.eachText { text -> println(text) }
+}
+```
+
+| 메서드 | 하는 일 |
+|---|---|
+| `send(text)`, `send(bytes)` | 메시지를 보냄 |
+| `receive()` | 다음 메시지를 텍스트로 기다림. 연결이 닫혔으면 null |
+| `receive(millis)` | 그 시간이 지나면 포기하고 null을 줌. `isOpen()`으로 두 경우를 구별함 |
+| `receiveBytes()` | 다음 메시지를 바이트로 줌 |
+| `eachText { text -> }` | 연결이 닫힐 때까지 메시지마다 실행 |
+| `close()`, `isOpen()`, `closeStatus()` | 연결을 끝냄, 열려 있는지, 상대가 닫을 때 준 상태 코드 |
+
+- 헤더는 선택 사항이며, 이름과 값을 번갈아 씁니다.
+- 연결할 수 없으면 `IOException`이고, 서버가 거부했으면 상태 코드가 들어 있습니다(`the server answered 404`).
+- 연결이 끊기면 `receive()`가 `IOException`을 던집니다. 정상적으로 끝나면 null을 줍니다.
+- 메시지는 가져갈 때까지 순서대로 기다립니다. 기다리는 메시지가 1000개가 되면 보내는 쪽도 기다려야 합니다.
 
 <!-- en: c27a663dfd -->
 ### URL 유틸리티

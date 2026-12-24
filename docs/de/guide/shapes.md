@@ -299,7 +299,7 @@ Event::doc().parse(text) match {
 - Ein unbekannter oder fehlender `type` ist ein Defekt bei `type`, der die Fälle aufzählt.
 - Das JSON Schema ist ein `anyOf`, und der TypeScript-Typ ist eine Union.
 
-<!-- en: 495efd19ac -->
+<!-- en: d62ad7f053 -->
 ### Ein JSON Schema für strukturierte Ausgabe
 
 Ein json-Shape kann die Dokumente, die er liest, als JSON Schema beschreiben, also in der Form, die der Modus für strukturierte Ausgabe eines LLM erwartet. Der Record ist dann die einzige Beschreibung der Antwort, statt eines Records samt handgeschriebenem Schema, das synchron gehalten werden muss:
@@ -317,7 +317,7 @@ Summary::doc().jsonSchema()
 
 Jedes Objekt ist geschlossen (`additionalProperties: false`) und verlangt jede nicht nullbare Komponente ohne Vorgabewert; eine nullbare lässt `null` zu. Ganzzahlen werden zu `integer`, `Double`/`Float` zu `number`. Das Schema ist JSON-Text; `Json::parse` macht daraus eine Map, die Sie in einen Anfragerumpf einbetten können.
 
-`hasJsonSchema()` beantwortet, ob ein Shape das kann. Nur ein json-Shape kann es; das `jsonSchema()` jedes anderen wirft eine Exception, statt Dokumente zu beschreiben, die er nicht liest. Ein Record, der sich selbst enthält, hat kein endliches eingebettetes Schema, daher wirft auch sein `jsonSchema()`.
+`hasJsonSchema()` beantwortet, ob ein Shape das kann. Nur ein json-Shape kann es; das `jsonSchema()` jedes anderen wirft eine Exception, statt Dokumente zu beschreiben, die er nicht liest.
 
 `describe(component, text)` versieht eine Komponente mit einer `"description"`, für die Hinweise zu Feldern, die ein handgeschriebenes Schema enthält. Die Qualität strukturierter Ausgabe hängt davon ab, und eine Änderung der Sprache ist dafür nicht nötig:
 

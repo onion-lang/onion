@@ -426,13 +426,10 @@ val e: Double = OnionMath::E    // 2.71828...
 
 ## Origin
 
-Where a value came from, in the text it was read out of — the runtime counterpart to the
-compiler's own source locations. A parser that knows it failed on line 12 can say so,
-instead of returning a bare `null`.
+A place in a text (`onion.Origin`), so that an error can say where it is.
 
-`source` is free-form: a file path, a URL, `"<stdin>"`, `"<literal>"`. Line and column are
-1-based. A column of `0` means the position is known only to the line, which is what a
-line-oriented parser can honestly report.
+- `source` is any text: a file path, a URL, `"<stdin>"`.
+- Lines and columns start at 1. A column of `0` means that only the line is known.
 
 ```onion
 import { onion.Origin; }
@@ -447,13 +444,14 @@ println(lineOnly.hasColumn())  // false
 
 ### Origin::at / Origin::atLine / Origin::spanning
 
-`at(source, line, column)` spans a single character; `atLine(source, line)` records a line
-with no column; `spanning(source, line, column, span)` covers `span` characters.
+- `at(source, line, column)`: one character
+- `atLine(source, line)`: a line, without a column
+- `spanning(source, line, column, span)`: `span` characters
 
 ### origin.onLine / origin.inSource
 
-Parsing a document line by line means each sub-parse reports positions relative to its own
-line. `onLine` lifts one back into the whole document; `inSource` retargets it.
+A text read line by line gives places within one line. `onLine` gives the same place its line in the whole text,
+and `inSource` gives it another source.
 
 ```onion
 Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
@@ -461,8 +459,7 @@ Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 
 ### origin.describe
 
-`file:line:column`, or `file:line` when only the line is known — the form every compiler
-and editor already knows how to parse. `toString` returns the same.
+Gives `file:line:column`, or `file:line` when only the line is known. Editors can jump to it. `toString` gives the same.
 
 ## Pair
 
@@ -483,13 +480,14 @@ When the two values have a meaning of their own, declare a record that names the
 
 ## Outcome and Defect
 
-The result of reading external data: either a value, or **every** reason it could not be
-read. `Defect` is one thing that was wrong; `Outcome[T]` is a value or a list of them.
-`isOk()`/`isBad()` say which case it is.
+What reading external data gives: a value, or **every** reason why it could not be read. An `Outcome[T]` is the
+value or a list of `Defect`s, and `isOk()` and `isBad()` tell which.
 
-A `Defect` answers three questions a caller actually has — where in the text (`origin`,
-which may be absent), where in the value (`path`), and what was expected against what was
-found. `hasOrigin()` says whether a position is known at all, before `origin()` is read.
+A `Defect` says three things:
+
+- where in the text: `origin()`, if `hasOrigin()` is true
+- where in the value: `path()`
+- what was expected, and what was found
 
 ```onion
 import { onion.Outcome; onion.Defect; onion.Origin; }
@@ -505,8 +503,7 @@ println(missing.hasOrigin())    // false -- a missing key has no position to poi
 
 ### Why not Result?
 
-Because of `zip`. `Result` is monadic: `bind` short-circuits, so the first bad field hides
-the rest. A record with three malformed fields should report three defects in one pass.
+A `Result` stops at the first error. When three fields of a record are wrong, `zip` of `Outcome` reports all three:
 
 ```
 Ok(f)   zip Ok(x)   = Ok(f(x))
@@ -521,13 +518,12 @@ val b: Outcome[JInteger] = Outcome::bad(Defect::of("y", "Int", "q"))
 println(a.zip(b) { p, q -> p + q }.defects().size)   // 2, not 1
 ```
 
-`bind` still short-circuits, because it must — the second computation may depend on the
-first's value. Both are available, and `do[Outcome]` uses `bind`.
+`bind` stops at the first error, since the next step may need the value. `do[Outcome]` uses `bind`.
 
 ### Reading many values
 
-`all` is all-or-nothing and accumulates every defect. When a partial result is still worth
-having — a log file where the good lines matter — `values` and `defects` keep both.
+`all` gives every value, or every defect. When the good values are useful on their own, as in a log file, use
+`values` and `defects`:
 
 ```onion
 val os: List[Outcome[JInteger]] =
@@ -540,8 +536,8 @@ println(Outcome::all(os).isOk())     // false
 
 ### Positioning a nested or per-line read
 
-`under` prefixes every defect's path; `onLine` lifts positions reported relative to one
-line back into the whole document.
+`under` puts a prefix before the path of every defect. `onLine` gives a place within one line its line in the whole
+text.
 
 ```onion
 o.under("address")     // "city" becomes "address.city"
@@ -550,9 +546,8 @@ o.onLine(40)           // a defect at line 1 of a fragment becomes line 40 of th
 
 ## Shape
 
-A partial, potentially bidirectional correspondence between external text and a typed
-value. `Shape[T]` reads text into a `T` and — when the correspondence is invertible —
-renders one back.
+How a text and a typed value correspond (`onion.Shape`). A `Shape[T]` reads a text into a `T`, and most shapes also
+write one back. The [guide](../guide/shapes.md) starts from the beginning.
 
 ```onion
 import { onion.Shape; onion.Shapes; onion.Outcome; }
@@ -569,53 +564,32 @@ L1  round-trip      parse(print(v)) == Ok(v)     guaranteed wherever print exist
 L2  normalization   print(parse(t)) == t         false in general
 ```
 
-L2 fails for ordinary reasons — `"007"` is a perfectly good `Int` that prints back as
-`"7"`. A shape satisfying L2 as well is *lossless*, which is rare and is what a lens
-needs. Most shapes are L1-only, and saying which is the difference between a reversible
-language and one that claims to be.
+The second law often fails: `"007"` is a good `Int`, but prints as `"7"`. A shape that keeps both is *lossless*.
 
 ### canPrint
 
-Not every shape can render. A regex with a `\s+` separator has no unique rendering, so
-the shape is read-only and `canPrint()` says so before `print` is called — rather than
-the method silently not existing.
+Tells whether `print` works. A regex with `\s+` between its groups can only read, since there are many ways to write
+the space.
 
 ### printable
 
-`printable(v)` says whether a value is one the shape can print and read back. The round-trip L1
-holds on this domain, not on every value of `T`: a fixed-width shape cannot print a name longer
-than its column. The default admits every value; override it to state a narrower domain. The
-build samples values and checks `parse(print(v)) == Ok(v)` for each one `printable` admits; a
-value that does not come back is **E0114**.
+`printable(v)` tells whether the shape can write `v` so that it reads back the same. By default every value can.
+Override it when some cannot, such as a name longer than its column.
+
+The build tries sample values that `printable` accepts. One that does not read back the same is **E0114**.
 
 ### describe
 
-`describe()` names what a shape reads, for use in diagnostics — `re"\d+-\d+"` for a
-regex shape, for instance. It is what an `UnsupportedOperationException` from `print`
-or `printLossless` quotes to say *which* shape refused, since "this shape is not
-invertible" is useless on its own.
+`describe()` says what the shape reads, such as `re"\d+-\d+"`. Error messages name the shape by it.
 
 ### Component failures accumulate
 
-Reading two `Int` components out of `"abc,def"` reports **two** defects, not the first
-one. That is what `Outcome`'s accumulating `zip` is for.
+Reading two `Int` components out of `"abc,def"` reports **two** defects, not only the first.
 
 ### Lossless shapes and lenses
 
-A shape that also satisfies L2 is *lossless* — `isLossless()` says so, and
-`parseLossless(text[, origin])` reads a `Lossless[T]` instead of a plain `T`: the value
-plus the `Residue` of everything around it (comments, spacing, key order, original
-value spellings). `printLossless(value, residue)` renders back through that residue —
-unchanged parts reproduce byte for byte, and only deliberately changed values re-render.
-`Residue` is opaque; hand it back only to the shape that produced it.
-
-`file(p).readLossless(shape)` gives the shape the text without a leading byte order mark
-(BOM), as `read(shape)` does. `render()` puts the mark back, so the round trip stays byte
-for byte for every lossless shape, yours included.
-
-`Lossless[T]` is the lens itself: `value()`/`residue()` read the pair, `withValue(v)`
-swaps the value while keeping the residue, and `edit { v -> ... }` focuses an update.
-`render()` reassembles the text:
+A lossless shape changes one value in a file and leaves every other byte alone. `isLossless()` tells whether a shape
+is one.
 
 ```onion
 val r   = file"app.conf".readLossless(configShape).get()
@@ -623,10 +597,18 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 // diff app.conf out  ->  one changed line
 ```
 
-`Shapes::regex` and `Shapes::json` build the shapes behind `shape name = re"..."` /
-`shape name = json`, and `Shapes::config` and `Shapes::yaml` build the lossless shapes
-behind `shape name = config` / `shape name = yaml` -- all four for when you want the
-`Shape[T]` value directly instead of the sugar.
+| Call | Gives |
+|---|---|
+| `shape.parseLossless(text)` | A `Lossless[T]`: the value, and the `Residue` around it (comments, spacing, order of the keys) |
+| `r.value()`, `r.residue()` | The two parts |
+| `r.withValue(v)`, `r.edit { v -> ... }` | The same with another value |
+| `r.render()` | The text again. Only what you changed is written anew |
+| `shape.printLossless(value, residue)` | The text of these two. The residue must come from the same shape |
+
+A byte order mark (BOM) at the start of a file is kept too.
+
+`Shapes::config` and `Shapes::yaml` make the lossless shapes behind `shape name = config` and `shape name = yaml`.
+`Shapes::regex` and `Shapes::json` make those behind `shape name = re"..."` and `shape name = json`.
 
 A `config` text has one `key = value` a line:
 
@@ -640,61 +622,49 @@ A `config` text has one `key = value` a line:
 
 ### Structured JSON and JSON Schema
 
-A json shape's components may also be an enum, a `java.time` value, `BigDecimal`, `BigInteger`,
-`UUID`, `URI`, a nested record that
-declares a json shape, `List[T]` and `Map[String, T]` of these, and `T?` of any of these (the key may be
-absent or `null`); a defect inside a structure carries its path (`actions[2].owner`).
-`Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags
-take `List[K]`, `Map[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see
-`Shapes::isMissing(part)`), and `nested` holds a `Function0` returning
-the nested shape for each `Nested` component (`null` for the others). `Shapes::ofClass(type)`
-is that shape for a class: the one it declares, or a built-in one for an enum, a date and the like.
+A component of a json shape may be:
 
-`hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema —
-true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object`
-with one property per component, `required` listing every non-nullable one without a default, and
-`additionalProperties: false`, recursing into arrays and nested objects — the form an
-LLM's structured-output mode takes:
+- a scalar, an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI`
+- a record that declares a json shape
+- a `List[T]` or a `Map[String, T]` of these
+- a `T?` of any of these: the key may be absent or `null`
+
+A defect inside has its path, such as `actions[2].owner`.
+
+`jsonSchema()` gives the JSON Schema of a json shape as a text. It fits the structured output of an LLM: the objects are
+closed, and `required` lists each component that is neither `T?` nor has a default.
 
 ```onion
 val schema = Json::parse(summaryShape.jsonSchema())   // embed in a request body
 ```
 
-Any other shape's `jsonSchema()` throws `UnsupportedOperationException`, as does a
-recursive record's, which has no finite inline schema.
-
-`describe(component, text)` returns a shape whose JSON Schema carries `text` as
-`component`'s `"description"`; parsing, printing and every other component are unchanged,
-and calls chain (`s.describe("owner", "...").describe("task", "...")`). It throws the same
-`UnsupportedOperationException` as `jsonSchema()` when `hasJsonSchema()` is false, and
-`IllegalArgumentException` for a component the shape does not have (RFC #1960, option 3).
+- `hasJsonSchema()` is true for json shapes only. For another shape, `jsonSchema()` throws
+  `UnsupportedOperationException`.
+- `shape.describe("owner", "Who does it")` adds a description of one component to the schema. A name that the shape
+  does not have is an `IllegalArgumentException`.
+- `Shapes::ofClass(type)` gives the shape that a class declares, or the built-in one of an enum, a date and the like.
+- `Shapes::json(names, tags, nested, build, explode)` builds a shape without a record. The compiler uses it.
 
 ### Combinators
 
-- `eachLine(text[, origin])` — one `Outcome[T]` per line, keeping both the lines that
-  read and the defects of the ones that didn't (`Outcome::values`/`Outcome::defects`
-  split them apart). Use this over `lines()` when a partial result is meaningful, as in
-  a log file where most lines parse.
-- `lines()` — a `Shape[List[T]]` reading one value per line, all or nothing.
-- `sepBy(separator)` — a `Shape[List[T]]` split on a literal separator, all or nothing.
-- `list()` — a `Shape[List[T]]` over a JSON array, for a JSON shape only.
-- `xmap(forward, backward)` — transports a shape along an isomorphism; both directions
-  are required so `print` isn't silently destroyed.
-- `orElse(other)` — this shape, or `other` when it doesn't read; reports both shapes'
-  defects when neither does. Prints with this shape.
+| Call | Gives |
+|---|---|
+| `shape.eachLine(text)` | One `Outcome[T]` for each line, good or bad. `Outcome::values` and `Outcome::defects` part them |
+| `shape.lines()` | A `Shape[List[T]]` with one value a line; one bad line fails it |
+| `shape.sepBy(separator)` | A `Shape[List[T]]` of values between separators; one bad value fails it |
+| `shape.list()` | A `Shape[List[T]]` of a JSON array, for json shapes only |
+| `shape.xmap(forward, backward)` | A shape of another type, by a function each way |
+| `shape.orElse(other)` | Reads with `other` when this one fails, and prints with this one |
 
 ## Scalars Module
 
-Strict scalar parsing for boundary derivations, used by `record ... from re"..."`/`shape`
-generated code (and callable directly) wherever the JDK's own parser is too lenient to
-serve as one.
+Reads numbers and booleans strictly (`onion.Scalars`). The parsers that Onion derives for `from re"..."` and `shape` use
+it.
 
 ### Why not `Boolean::parseBoolean`?
 
-Every `java.lang.X.parseX` rejects malformed input by throwing — except
-`Boolean::parseBoolean`, which maps everything that isn't `"true"` to `false`. That is
-the one failure mode a parser must never have: `"maybe"`, `"yes"` and `"1"` would all
-silently become `false` with nothing to indicate the data was wrong.
+`Boolean::parseBoolean` turns everything but `"true"` into `false`, also `"yes"` and `"1"`. `Scalars::toBoolean` throws
+instead:
 
 ```onion
 Scalars::toBoolean("TRUE")     // true
@@ -703,15 +673,10 @@ Scalars::toBoolean("yes")      // throws IllegalArgumentException
 Scalars::isBoolean("yes")      // false -- check before you call toBoolean
 ```
 
-`toBoolean` throws `IllegalArgumentException`, the supertype of the
-`NumberFormatException` the numeric parsers throw, so a derivation catches both the
-same way.
-
 ### Scalars::read
 
-Reads `text` as the scalar kind named by `tag` (one of `String`, `Int`, `Long`,
-`Double`, `Float`, `Boolean`, `Short`, `Byte`), reporting a positioned `Defect` rather
-than throwing.
+Reads a text as the type that a tag names: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short` or `Byte`. A bad
+text gives a `Defect`, not an exception:
 
 ```onion
 import { onion.Scalars; onion.Outcome; }
@@ -723,25 +688,17 @@ val bad: Outcome[Object] = Scalars::read("Int", "http", null, "port")
 println(bad.defects().get(0).describe())                // port: expected Int, found http
 ```
 
-`origin` (an `Origin` or `null`) positions the defect in the source text; `path` names
-where in the value being built this field belongs.
+The third argument is the `Origin` of the text, or `null`. The fourth is the path that the defect names.
 
 ### Scalars::coerce
 
-Coerces an already-parsed document value (from `Json`/`Yaml`/...) to the scalar kind
-named by `tag`. Unlike `read`, the value arrives typed — a JSON number is already a
-`Number`, so this narrows rather than parses; a value of the wrong shape entirely (a
-string where an `Int` was required) is a defect, not a silent `null`.
+The same for a value that is already read, such as one from `Json` or `Yaml`. A value of another kind is a defect:
 
 ```onion
 Scalars::coerce("Int", 8080, null, "port")        // Outcome::ok(8080)
 Scalars::coerce("Int", "8080", null, "port")      // Outcome::ok(8080) -- numeric string still parses
 Scalars::coerce("Int", [1, 2], null, "port")      // a defect: expected Int, found an array
 ```
-
-Both `read` and `coerce` speak the same tag vocabulary as the compiler's own scalar
-conversion table, so a `shape`/`from re"..."` derivation and hand-written code using
-`Scalars` directly report defects the same way.
 
 ### Scalars::isStrictDecimal and Scalars::integral
 
@@ -796,7 +753,7 @@ Functions with 3 to 10 parameters follow the same pattern.
 
 ## Wrapper Classes
 
-Java wrapper classes for primitives (accessed with `J` prefix in some contexts).
+Java's classes for the primitive types, under names that start with `J`.
 
 ### JInteger
 
@@ -1944,34 +1901,21 @@ val same = file"compose.yaml".yaml()     // the same, shorter
 val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // two maps
 ```
 
-Scalar type inference rules (identical to `Json`, plus two YAML-only cases):
-- `""`, `null`, or `~` → `null`
-- `true` / `false` → `Boolean`
-- Bare integer (matches `-?\d+`) → `Long`
-- Floating-point pattern or number containing `.`/`e`/`E` → `Double`
-- Double-quoted `"..."` → `String` (YAML 1.2 escapes such as `\n`, `\xe9` and `\u00e9` are read, no further coercion)
-- Single-quoted `'...'` → `String` (`''` is a literal `'`, no backslash escapes, no further coercion)
-- Anything else → `String`
+| Value | Type |
+|---|---|
+| nothing, `null`, `~` | `null` |
+| `true`, `false` | `Boolean` |
+| `42`, `-7` | `Long` |
+| `3.14`, `1e3` | `Double` |
+| `"..."` | `String`, with escapes such as `\n` and `\u00e9` |
+| `'...'` | `String`, as it is; `''` is one `'` |
+| anything else | `String` |
 
-A trailing ` #...` comment (a `#` at the start of the value, or preceded by whitespace) is
-stripped before this inference runs, unless it is inside a `"..."` or `'...'` quoted value:
-`a: 1 # note` parses `a` as the `Long` `1`, and `b: 'q # no'` keeps the `#` as part of the
-string `q # no`.
-
-A key may be quoted the same two ways, and is unquoted by the same rules: `'k': 1` and
-`"k": 1` both give the key `k`, and `'a: b': 1` gives the key `a: b`.
-
-Throws `Yaml.YamlParseException` on malformed input; `derive!(Yaml)`'s
-`fromYaml` catches this and returns `null` instead.
-
-`Yaml::parseOrNull(text)` behaves like `Yaml::parse(text)` but returns `null` on
-malformed input instead of throwing `Yaml.YamlParseException` — the same
-"absent" convenience `Json::parseOrNull` gives JSON, and what `fromYamlList`
-(below) uses internally.
-
-When you do want to handle a malformed-input failure, `Yaml.YamlParseException` carries
-`getLine()` — the 1-based line number where parsing gave up — in addition to the usual
-`message()`:
+- A `#` after a space starts a comment, but not inside quotes: `a: 1 # note` is the number 1, and `b: 'q # no'` is the
+  text `q # no`.
+- A key may be quoted in the same ways: `'a: b': 1` has the key `a: b`.
+- A text that is not YAML throws `Yaml.YamlParseException`; `getLine()` is the line, from 1. `Yaml::parseOrNull(text)`
+  gives `null` instead.
 
 ```onion
 try {
@@ -2001,19 +1945,13 @@ scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
 
 ### Round-trip guarantee
 
-For any `Map` or `List` produced by `Yaml::parse`, `Yaml::parse(Yaml::stringify(m))` returns an equal value.
-Equivalently, for any record annotated with `derive!(Yaml)`,
-`fromYaml(toYaml(v)) == v` holds for all scalar-component values.
+`Yaml::parse(Yaml::stringify(m))` equals `m` for every `Map` or `List` that `Yaml::parse` gave. For a record with
+`derive!(Yaml)`, `fromYaml(toYaml(v)) == v`.
 
 ### Usage with `derive!(Yaml)`
 
-`derive!(Yaml)` synthesizes `fromYaml` and `toYaml` on any scalar-component
-record, plus `fromYamlList(s: String): List[R]` reading a top-level YAML
-sequence the same way `derive!(Json)`'s `fromJsonList` reads a JSON array —
-skipping (not failing on) any element that isn't a mapping or doesn't convert,
-with malformed input or a non-sequence top level yielding an empty list; see
-[Records — derive!](specification.md#derive-record-serde-derivation) for the
-full contract.
+`derive!(Yaml)` gives a record of scalar components `toYaml` and `fromYaml`, which is `null` for a text that does not fit.
+See [Records — derive!](specification.md#derive-record-serde-derivation).
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -2025,8 +1963,8 @@ val yaml = cfg.toYaml()
 val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — null on parse/convert failure
 ```
 
-`derive!(Json, Yaml)` is also valid; both formats share the internal
-`toMap` / `fromMap` core, so there is no duplication:
+- `fromYamlList(text)` reads a list of records. It skips an element that does not fit.
+- `derive!(Json, Yaml)` gives both formats:
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)

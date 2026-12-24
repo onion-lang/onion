@@ -2017,7 +2017,7 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: c6325ee41d -->
+<!-- en: 3fbf03f866 -->
 ## 警告
 
 与 `E` 代码不同，`W` 代码默认不会让编译失败（`--warn error` 会把它们变成错误），并且可以用 `--Wno` 单独关闭（每个代码的 `--Wno` 名字见[编译器工具](../tools/compiler.md#-wno-codes)）。
@@ -2058,6 +2058,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0031` | 通配符导入（`import { totally.nonexistent.pkg.* }`）的包在 JDK、classpath 和源代码中都没有任何类。请检查拼写，或者把 jar 加入 classpath。 |
 | `W0032` | 不再报告。现在，无论程序从哪个文件启动，读取顶层 `val` 的类都会看到它已经设置好。 |
 | `W0033` | 在类型的位置把函数类型写成了 `Function1[A, B]`（或 `Function0[R]`、`Function2[A, B, R]` 等）。它与 `A -> B`、`() -> R`、`(A, B) -> R` 是同一个类型，请写箭头形式。`onion migrate` 会改写所有位置。带限定名的 `onion.Function1[...]` 和 `import` 中的不会报告。 |
+| `W0034` | `String` 的 `split` 接受正则表达式，而这里给它的是一个特殊字符：`path.split(".")` 得不到任何部分，`split("\|")` 会在任意两个字母之间切开。要在该字符本身处切分，请写 `path.split(re"\.")`，它给出的也是 `List`。 |
 
 <!-- en: 1bb91c02ab -->
 ## 所有诊断代码

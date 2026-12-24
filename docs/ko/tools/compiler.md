@@ -127,7 +127,7 @@ onionc --profile-compile --profile-format json \
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: 03623d7880 -->
+<!-- en: c61d2acb5d -->
 ### `--Wno <codes>`
 
 특정 종류의 경고를 코드나 이름으로 끕니다.
@@ -171,6 +171,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0031` | `unknown-import-package` | 와일드카드 임포트가 클래스가 없는 패키지를 가리킴 |
 | `W0032` | `top-level-val-other-entry` | 더는 보고되지 않음: 최상위 `val`을 읽는 클래스는 이미 설정된 값을 봄 |
 | `W0033` | `function-type-spelling` | 함수 타입이 `Function1[A, B]`로 쓰임. `A -> B`로 쓸 것(`onion migrate`가 고쳐 줌) |
+| `W0034` | `split-by-pattern` | `split(".")`은 `.`을 정규식으로 읽음. `split(re"\.")`이라고 쓸 것 |
 | `W0027` | `contract-trusted` | 검증되지 않은 계약에 의존함(`@Trusted`) |
 
 <!-- en: e6b545160f -->

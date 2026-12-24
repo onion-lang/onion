@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Un constructeur qui remplit son propre `this` ne modifie rien, car personne d'autre ne détient encore l'objet. `new Counter(1)` est donc `pure`.
 
-<!-- en: 6d6c2c7090 -->
+<!-- en: 4c2e7eabdc -->
 ## D'où viennent les informations
 
 Le compilateur est livré avec une table, `onion/effect-table.txt`. Chaque ligne classe une méthode, ou une classe entière avec `*`. La ligne d'une méthode l'emporte sur celle de sa classe :
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 La table couvre :
 
-- **Toute la bibliothèque standard.** Les classes qui ont des effets sont `Files`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` et `ToolCli`. Parmi les méthodes d'extension intégrées, `getOrPut` de `Map` (`onion.prelude.Extension$Map_K_V`) est `mutate`.
+- **Toute la bibliothèque standard.** Les classes qui ont des effets sont `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` et `ToolCli`. Parmi les méthodes d'extension intégrées, `getOrPut` de `Map` (`onion.prelude.Extension$Map_K_V`) est `mutate`.
 - **Les valeurs et collections courantes du JDK**, ainsi que `java.time`, dont les méthodes `now` sont `clock`.
 - **L'accès aux fichiers du JDK** : les flux de fichiers et `File` de `java.io`, et `java.nio.file.Files`. Les enveloppes comme `BufferedReader` restent `unknown`, car elles peuvent envelopper une socket ou `System.in`.
 - **Les appels du JDK connus pour leurs effets** : `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep`, et `PrintStream`, le type de `System::out`.

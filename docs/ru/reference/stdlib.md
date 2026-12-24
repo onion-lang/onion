@@ -453,12 +453,13 @@ val pi: Double = OnionMath::PI  // 3.14159...
 val e: Double = OnionMath::E    // 2.71828...
 ```
 
-<!-- en: 2902c252b1 todo -->
+<!-- en: 8828aa5fd1 -->
 ## Origin
 
-Where a value came from, in the text it was read out of — the runtime counterpart to the compiler's own source locations. A parser that knows it failed on line 12 can say so, instead of returning a bare `null`.
+Место в тексте (`onion.Origin`), чтобы ошибка могла сказать, где она находится.
 
-`source` is free-form: a file path, a URL, `"<stdin>"`, `"<literal>"`. Line and column are 1-based. A column of `0` means the position is known only to the line, which is what a line-oriented parser can honestly report.
+- `source` — любой текст: путь к файлу, URL, `"<stdin>"`.
+- Строки и столбцы считаются с 1. Столбец `0` означает, что известна только строка.
 
 ```onion
 import { onion.Origin; }
@@ -471,24 +472,26 @@ println(lineOnly.describe())   // data.json:4
 println(lineOnly.hasColumn())  // false
 ```
 
-<!-- en: b882656f32 todo -->
+<!-- en: 1594158736 -->
 ### Origin::at / Origin::atLine / Origin::spanning
 
-`at(source, line, column)` spans a single character; `atLine(source, line)` records a line with no column; `spanning(source, line, column, span)` covers `span` characters.
+- `at(source, line, column)`: один символ
+- `atLine(source, line)`: строка без столбца
+- `spanning(source, line, column, span)`: `span` символов
 
-<!-- en: 3380ebb6b3 todo -->
+<!-- en: bbffcf46bf -->
 ### origin.onLine / origin.inSource
 
-Parsing a document line by line means each sub-parse reports positions relative to its own line. `onLine` lifts one back into the whole document; `inSource` retargets it.
+Если читать текст построчно, места получаются внутри одной строки. `onLine` даёт им строку во всём тексте, а `inSource` — другой источник.
 
 ```onion
 Origin::at("log.txt", 1, 3).onLine(40).describe()   // log.txt:40:3
 ```
 
-<!-- en: c4a7bd078d todo -->
+<!-- en: e36b7dfd41 -->
 ### origin.describe
 
-`file:line:column`, or `file:line` when only the line is known — the form every compiler and editor already knows how to parse. `toString` returns the same.
+Даёт `file:line:column` или `file:line`, когда известна только строка. Редакторы умеют переходить туда. `toString` даёт то же самое.
 
 <!-- en: 5cbb1dbc18 -->
 ## Pair
@@ -508,12 +511,16 @@ foreach (name, age) in ["Ann", "Bob"].zip([30, 25]) {
 
 Если у двух значений есть собственный смысл, объявите запись, которая даёт им имена.
 
-<!-- en: 9db94cb914 todo -->
-## Outcome and Defect
+<!-- en: 0c293c152f -->
+## Outcome и Defect
 
-The result of reading external data: either a value, or **every** reason it could not be read. `Defect` is one thing that was wrong; `Outcome[T]` is a value or a list of them. `isOk()`/`isBad()` say which case it is.
+Результат чтения внешних данных: значение или **все** причины, по которым его не удалось прочитать. `Outcome[T]` — это значение или список `Defect` (дефектов), а `isOk()` и `isBad()` говорят, что именно.
 
-A `Defect` answers three questions a caller actually has — where in the text (`origin`, which may be absent), where in the value (`path`), and what was expected against what was found. `hasOrigin()` says whether a position is known at all, before `origin()` is read.
+`Defect` сообщает три вещи:
+
+- где в тексте: `origin()`, если `hasOrigin()` равно true
+- где в значении: `path()`
+- что ожидалось и что было найдено
 
 ```onion
 import { onion.Outcome; onion.Defect; onion.Origin; }
@@ -527,10 +534,10 @@ println(missing.describe())     // name: expected String, found absent
 println(missing.hasOrigin())    // false -- a missing key has no position to point at
 ```
 
-<!-- en: a36b02bfc6 todo -->
-### Why not Result?
+<!-- en: e30da5af93 -->
+### Почему не Result?
 
-Because of `zip`. `Result` is monadic: `bind` short-circuits, so the first bad field hides the rest. A record with three malformed fields should report three defects in one pass.
+`Result` останавливается на первой ошибке. Если в записи неверны три поля, `zip` у `Outcome` сообщит обо всех трёх:
 
 ```
 Ok(f)   zip Ok(x)   = Ok(f(x))
@@ -545,12 +552,12 @@ val b: Outcome[JInteger] = Outcome::bad(Defect::of("y", "Int", "q"))
 println(a.zip(b) { p, q -> p + q }.defects().size)   // 2, not 1
 ```
 
-`bind` still short-circuits, because it must — the second computation may depend on the first's value. Both are available, and `do[Outcome]` uses `bind`.
+`bind` останавливается на первой ошибке, потому что следующему шагу может понадобиться значение. `do[Outcome]` использует `bind`.
 
-<!-- en: 08e88dbb0d todo -->
-### Reading many values
+<!-- en: f3f7dd11e0 -->
+### Чтение многих значений
 
-`all` is all-or-nothing and accumulates every defect. When a partial result is still worth having — a log file where the good lines matter — `values` and `defects` keep both.
+`all` даёт все значения или все дефекты. Если хорошие значения полезны сами по себе, как в файле журнала, используйте `values` и `defects`:
 
 ```onion
 val os: List[Outcome[JInteger]] =
@@ -561,20 +568,20 @@ println(Outcome::defects(os).size)   // 1
 println(Outcome::all(os).isOk())     // false
 ```
 
-<!-- en: aeb6d47b07 todo -->
-### Positioning a nested or per-line read
+<!-- en: d53554cffa -->
+### Место при вложенном или построчном чтении
 
-`under` prefixes every defect's path; `onLine` lifts positions reported relative to one line back into the whole document.
+`under` ставит префикс перед путём каждого дефекта. `onLine` даёт месту внутри строки её номер во всём тексте.
 
 ```onion
 o.under("address")     // "city" becomes "address.city"
 o.onLine(40)           // a defect at line 1 of a fragment becomes line 40 of the file
 ```
 
-<!-- en: 1799bb1174 todo -->
+<!-- en: de35329e5b -->
 ## Shape
 
-A partial, potentially bidirectional correspondence between external text and a typed value. `Shape[T]` reads text into a `T` and — when the correspondence is invertible — renders one back.
+Соответствие между текстом и типизированным значением (`onion.Shape`). `Shape[T]` читает текст как `T`, и большинство shape умеют записать его обратно. [Руководство](../guide/shapes.md) начинает с самого начала.
 
 ```onion
 import { onion.Shape; onion.Shapes; onion.Outcome; }
@@ -584,44 +591,42 @@ if r.isOk() { println(r.get()) }
 println(pointShape.print(pt))
 ```
 
-<!-- en: 13bc7d3630 todo -->
-### Two laws, deliberately kept apart
+<!-- en: 4846e113ac -->
+### Два закона, разделённые намеренно
 
 ```
 L1  round-trip      parse(print(v)) == Ok(v)     guaranteed wherever print exists
 L2  normalization   print(parse(t)) == t         false in general
 ```
 
-L2 fails for ordinary reasons — `"007"` is a perfectly good `Int` that prints back as `"7"`. A shape satisfying L2 as well is *lossless*, which is rare and is what a lens needs. Most shapes are L1-only, and saying which is the difference between a reversible language and one that claims to be.
+Второй закон часто не выполняется: `"007"` — правильный `Int`, но записывается он как `"7"`. Shape, который соблюдает оба, называется *без потерь*.
 
-<!-- en: 9ff4141b6b todo -->
+<!-- en: 2979458d6c -->
 ### canPrint
 
-Not every shape can render. A regex with a `\s+` separator has no unique rendering, so the shape is read-only and `canPrint()` says so before `print` is called — rather than the method silently not existing.
+Говорит, работает ли `print`. Регулярное выражение с `\s+` между группами умеет только читать, потому что записать пробелы можно по-разному.
 
-<!-- en: 11eab25cc6 todo -->
+<!-- en: 4a5b67dfc0 -->
 ### printable
 
-`printable(v)` says whether a value is one the shape can print and read back. The round-trip L1 holds on this domain, not on every value of `T`: a fixed-width shape cannot print a name longer than its column. The default admits every value; override it to state a narrower domain. The build samples values and checks `parse(print(v)) == Ok(v)` for each one `printable` admits; a value that does not come back is **E0114**.
+`printable(v)` говорит, может ли shape записать `v` так, чтобы оно прочиталось таким же. По умолчанию это верно для любого значения. Переопределите его, если для некоторых это не так, например для имени длиннее своего столбца.
 
-<!-- en: 8acdae80fc todo -->
+Сборка пробует образцы значений, которые принимает `printable`. Если значение не читается обратно таким же, это **E0114**.
+
+<!-- en: 9ea621455a -->
 ### describe
 
-`describe()` names what a shape reads, for use in diagnostics — `re"\d+-\d+"` for a regex shape, for instance. It is what an `UnsupportedOperationException` from `print` or `printLossless` quotes to say *which* shape refused, since "this shape is not invertible" is useless on its own.
+`describe()` говорит, что читает shape, например `re"\d+-\d+"`. Так его называют сообщения об ошибках.
 
-<!-- en: fd5971dd59 todo -->
-### Component failures accumulate
+<!-- en: 9fab0260a2 -->
+### Ошибки компонентов накапливаются
 
-Reading two `Int` components out of `"abc,def"` reports **two** defects, not the first one. That is what `Outcome`'s accumulating `zip` is for.
+Чтение двух компонентов `Int` из `"abc,def"` сообщает о **двух** дефектах, а не только о первом.
 
-<!-- en: f11ebf51f7 todo -->
-### Lossless shapes and lenses
+<!-- en: 4ec23a3029 -->
+### Shape без потерь и линзы
 
-A shape that also satisfies L2 is *lossless* — `isLossless()` says so, and `parseLossless(text[, origin])` reads a `Lossless[T]` instead of a plain `T`: the value plus the `Residue` of everything around it (comments, spacing, key order, original value spellings). `printLossless(value, residue)` renders back through that residue — unchanged parts reproduce byte for byte, and only deliberately changed values re-render. `Residue` is opaque; hand it back only to the shape that produced it.
-
-`file(p).readLossless(shape)` gives the shape the text without a leading byte order mark (BOM), as `read(shape)` does. `render()` puts the mark back, so the round trip stays byte for byte for every lossless shape, yours included.
-
-`Lossless[T]` is the lens itself: `value()`/`residue()` read the pair, `withValue(v)` swaps the value while keeping the residue, and `edit { v -> ... }` focuses an update. `render()` reassembles the text:
+Shape без потерь меняет одно значение в файле и оставляет все остальные байты как есть. `isLossless()` говорит, таков ли shape.
 
 ```onion
 val r   = file"app.conf".readLossless(configShape).get()
@@ -629,50 +634,70 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 // diff app.conf out  ->  one changed line
 ```
 
-`Shapes::regex` and `Shapes::json` build the shapes behind `shape name = re"..."` / `shape name = json`, and `Shapes::config` and `Shapes::yaml` build the lossless shapes behind `shape name = config` / `shape name = yaml` -- all four for when you want the `Shape[T]` value directly instead of the sugar.
+| Вызов | Даёт |
+|---|---|
+| `shape.parseLossless(text)` | `Lossless[T]`: значение и `Residue` вокруг него (комментарии, пробелы, порядок ключей) |
+| `r.value()`, `r.residue()` | Две части |
+| `r.withValue(v)`, `r.edit { v -> ... }` | То же с другим значением |
+| `r.render()` | Снова текст. Переписывается только то, что вы изменили |
+| `shape.printLossless(value, residue)` | Текст из этих двух. Residue должен быть от того же shape |
 
-A `config` text has one `key = value` a line:
+Метка порядка байтов (BOM) в начале файла тоже сохраняется.
 
-- The first `=` splits the line. Spacing around it is free, and a blank line is ignored.
-- A line that starts with `#` is a comment. There is no comment after a value: `host = a.com  # main` reads `host` as `"a.com  # main"`.
-- A value is trimmed. Double quotes keep the spaces: `name = "  padded  "`. Inside them only `\"` and `\\` are escapes, so `\n` stays two characters.
-- `print` puts quotes around a text only when it is padded or starts with `"`.
-- A quoted value with no closing `"`, or with a bare `"` inside, is a `Defect`.
+`Shapes::config` и `Shapes::yaml` создают shape без потерь, которые стоят за `shape name = config` и `shape name = yaml`. `Shapes::regex` и `Shapes::json` создают те, что стоят за `shape name = re"..."` и `shape name = json`.
 
-<!-- en: c3d6aab479 todo -->
-### Structured JSON and JSON Schema
+В тексте `config` на каждой строке одно `key = value`:
 
-A json shape's components may also be an enum, a `java.time` value, `BigDecimal`, `BigInteger`, `UUID`, `URI`, a nested record that declares a json shape, `List[T]` and `Map[String, T]` of these, and `T?` of any of these (the key may be absent or `null`); a defect inside a structure carries its path (`actions[2].owner`). `Shapes::json(names, tags, nested, build, explode)` is the overload behind that: the tags take `List[K]`, `Map[K]`, `Nested`, a trailing `?` and, for a component with a default, a trailing `=` (see `Shapes::isMissing(part)`), and `nested` holds a `Function0` returning the nested shape for each `Nested` component (`null` for the others). `Shapes::ofClass(type)` is that shape for a class: the one it declares, or a built-in one for an enum, a date and the like.
+- Строку делит первый `=`. Пробелы вокруг него произвольны, а пустая строка пропускается.
+- Строка, которая начинается с `#`, — комментарий. После значения комментариев не бывает: `host = a.com  # main` читает `host` как `"a.com  # main"`.
+- Пробелы по краям значения убираются. Двойные кавычки их сохраняют: `name = "  padded  "`. Внутри них экранируются только `\"` и `\\`, поэтому `\n` остаётся двумя символами.
+- `print` берёт текст в кавычки, только если у него есть пробелы по краям или он начинается с `"`.
+- Значение в кавычках без закрывающей `"` или с одиночной `"` внутри — это `Defect`.
 
-`hasJsonSchema()` answers whether a shape can describe what it reads as a JSON Schema — true only for a json shape. `jsonSchema()` returns that schema as JSON text: an `object` with one property per component, `required` listing every non-nullable one without a default, and `additionalProperties: false`, recursing into arrays and nested objects — the form an LLM's structured-output mode takes:
+<!-- en: 20c2177991 -->
+### Структурированный JSON и JSON Schema
+
+Компонентом json-shape может быть:
+
+- скаляр, enum, значение из `java.time`, `BigDecimal`, `BigInteger`, `UUID` или `URI`
+- запись, которая объявляет json-shape
+- `List[T]` или `Map[String, T]` из них
+- `T?` от любого из них: ключ может отсутствовать или быть `null`
+
+Дефект внутри несёт свой путь, например `actions[2].owner`.
+
+`jsonSchema()` даёт JSON Schema json-shape в виде текста. Она подходит для структурированного вывода LLM: объекты закрыты, а `required` перечисляет каждый компонент, который не `T?` и не имеет значения по умолчанию.
 
 ```onion
 val schema = Json::parse(summaryShape.jsonSchema())   // embed in a request body
 ```
 
-Any other shape's `jsonSchema()` throws `UnsupportedOperationException`, as does a recursive record's, which has no finite inline schema.
+- `hasJsonSchema()` равно true только для json-shape. У любого другого `jsonSchema()` бросает `UnsupportedOperationException`.
+- `shape.describe("owner", "Who does it")` добавляет в схему описание одного компонента. Имя, которого у shape нет, — это `IllegalArgumentException`.
+- `Shapes::ofClass(type)` даёт shape, который объявляет класс, или встроенный — для enum, даты и подобного.
+- `Shapes::json(names, tags, nested, build, explode)` строит shape без записи. Его использует компилятор.
 
-`describe(component, text)` returns a shape whose JSON Schema carries `text` as `component`'s `"description"`; parsing, printing and every other component are unchanged, and calls chain (`s.describe("owner", "...").describe("task", "...")`). It throws the same `UnsupportedOperationException` as `jsonSchema()` when `hasJsonSchema()` is false, and `IllegalArgumentException` for a component the shape does not have (RFC #1960, option 3).
+<!-- en: 5e3c5fd15e -->
+### Комбинаторы
 
-<!-- en: c960135633 todo -->
-### Combinators
+| Вызов | Даёт |
+|---|---|
+| `shape.eachLine(text)` | По одному `Outcome[T]` на строку, хорошую или плохую. `Outcome::values` и `Outcome::defects` разделяют их |
+| `shape.lines()` | `Shape[List[T]]` с одним значением на строку; одна плохая строка приводит к неудаче |
+| `shape.sepBy(separator)` | `Shape[List[T]]` значений между разделителями; одно плохое значение приводит к неудаче |
+| `shape.list()` | `Shape[List[T]]` массива JSON, только для json-shape |
+| `shape.xmap(forward, backward)` | Shape другого типа через функции в обе стороны |
+| `shape.orElse(other)` | Читает через `other`, если этот не смог, а записывает через этот |
 
-- `eachLine(text[, origin])` — one `Outcome[T]` per line, keeping both the lines that read and the defects of the ones that didn't (`Outcome::values`/`Outcome::defects` split them apart). Use this over `lines()` when a partial result is meaningful, as in a log file where most lines parse.
-- `lines()` — a `Shape[List[T]]` reading one value per line, all or nothing.
-- `sepBy(separator)` — a `Shape[List[T]]` split on a literal separator, all or nothing.
-- `list()` — a `Shape[List[T]]` over a JSON array, for a JSON shape only.
-- `xmap(forward, backward)` — transports a shape along an isomorphism; both directions are required so `print` isn't silently destroyed.
-- `orElse(other)` — this shape, or `other` when it doesn't read; reports both shapes' defects when neither does. Prints with this shape.
+<!-- en: adffaadfc7 -->
+## Модуль Scalars
 
-<!-- en: 97d4cc3915 todo -->
-## Scalars Module
+Строго читает числа и логические значения (`onion.Scalars`). Его используют парсеры, которые Onion выводит для `from re"..."` и `shape`.
 
-Strict scalar parsing for boundary derivations, used by `record ... from re"..."`/`shape` generated code (and callable directly) wherever the JDK's own parser is too lenient to serve as one.
+<!-- en: 84b77bd3ee -->
+### Почему не `Boolean::parseBoolean`?
 
-<!-- en: 61ef91f83b todo -->
-### Why not `Boolean::parseBoolean`?
-
-Every `java.lang.X.parseX` rejects malformed input by throwing — except `Boolean::parseBoolean`, which maps everything that isn't `"true"` to `false`. That is the one failure mode a parser must never have: `"maybe"`, `"yes"` and `"1"` would all silently become `false` with nothing to indicate the data was wrong.
+`Boolean::parseBoolean` превращает в `false` всё, что не `"true"`, в том числе `"yes"` и `"1"`. `Scalars::toBoolean` вместо этого бросает исключение:
 
 ```onion
 Scalars::toBoolean("TRUE")     // true
@@ -681,12 +706,10 @@ Scalars::toBoolean("yes")      // throws IllegalArgumentException
 Scalars::isBoolean("yes")      // false -- check before you call toBoolean
 ```
 
-`toBoolean` throws `IllegalArgumentException`, the supertype of the `NumberFormatException` the numeric parsers throw, so a derivation catches both the same way.
-
-<!-- en: 09dd7f2719 todo -->
+<!-- en: 4fe91e5b29 -->
 ### Scalars::read
 
-Reads `text` as the scalar kind named by `tag` (one of `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), reporting a positioned `Defect` rather than throwing.
+Читает текст как тип, который называет тег: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short` или `Byte`. Плохой текст даёт `Defect`, а не исключение:
 
 ```onion
 import { onion.Scalars; onion.Outcome; }
@@ -698,12 +721,12 @@ val bad: Outcome[Object] = Scalars::read("Int", "http", null, "port")
 println(bad.defects().get(0).describe())                // port: expected Int, found http
 ```
 
-`origin` (an `Origin` or `null`) positions the defect in the source text; `path` names where in the value being built this field belongs.
+Третий аргумент — `Origin` текста или `null`. Четвёртый — путь, который называет дефект.
 
-<!-- en: d617987b85 todo -->
+<!-- en: 276dbd6898 -->
 ### Scalars::coerce
 
-Coerces an already-parsed document value (from `Json`/`Yaml`/...) to the scalar kind named by `tag`. Unlike `read`, the value arrives typed — a JSON number is already a `Number`, so this narrows rather than parses; a value of the wrong shape entirely (a string where an `Int` was required) is a defect, not a silent `null`.
+То же для уже прочитанного значения, например из `Json` или `Yaml`. Значение другого вида — это дефект:
 
 ```onion
 Scalars::coerce("Int", 8080, null, "port")        // Outcome::ok(8080)
@@ -711,12 +734,10 @@ Scalars::coerce("Int", "8080", null, "port")      // Outcome::ok(8080) -- numeri
 Scalars::coerce("Int", [1, 2], null, "port")      // a defect: expected Int, found an array
 ```
 
-Both `read` and `coerce` speak the same tag vocabulary as the compiler's own scalar conversion table, so a `shape`/`from re"..."` derivation and hand-written code using `Scalars` directly report defects the same way.
+<!-- en: fb4e7c0cc6 -->
+### Scalars::isStrictDecimal и Scalars::integral
 
-<!-- en: fb4e7c0cc6 todo -->
-### Scalars::isStrictDecimal and Scalars::integral
-
-The two checks `read` and `coerce` are built on.
+Две проверки, на которых основаны `read` и `coerce`.
 
 ```onion
 Scalars::isStrictDecimal("1.5e3")   // true: sign, digits, fraction, exponent
@@ -726,58 +747,58 @@ Scalars::integral(42.5, 0L, 255L)   // null: not a whole number
 Scalars::integral(300, 0L, 255L)    // null: outside the range
 ```
 
-- `isStrictDecimal(text)`: true for a plain decimal or scientific-notation number. `null` is false.
-- `integral(n, min, max)`: `n` as a `Long` when it is a whole number within `[min, max]`, else `null`. A number never wraps or truncates into a different one.
+- `isStrictDecimal(text)`: true для обычного десятичного числа или числа в научной записи. `null` даёт false.
+- `integral(n, min, max)`: `n` как `Long`, если это целое число в пределах `[min, max]`, иначе `null`. Число никогда не превращается в другое из-за переполнения или отбрасывания.
 
-<!-- en: 799dd66e80 todo -->
-## Function Interfaces
+<!-- en: 799dd66e80 -->
+## Функциональные интерфейсы
 
-Built-in function types for lambdas and closures. Write them as arrows: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int`, and `(Int -> Int)?` for a nullable one. They are the interfaces `onion.Function0` to `Function10` that Java sees. You can call a value with `f(args)` as a shorthand for `f.call(args)`.
+Встроенные типы функций для лямбд и замыканий. Они пишутся со стрелками: `Int -> Int`, `(Int, Int) -> Int`, `() -> Int` и `(Int -> Int)?`, если допустим null. Java видит их как интерфейсы от `onion.Function0` до `Function10`. Значение можно вызвать как `f(args)`, это краткая форма `f.call(args)`.
 
-<!-- en: 4f105d636d todo -->
+<!-- en: 4f105d636d -->
 ### Function0
 
-Function with no parameters:
+Функция без параметров:
 
 ```onion
 val func: () -> Int = () -> { return 42; }
 val result: Int = func()
 ```
 
-<!-- en: c262a3065c todo -->
+<!-- en: c262a3065c -->
 ### Function1
 
-Function with one parameter:
+Функция с одним параметром:
 
 ```onion
 val double: Int -> Int = (x: Int) -> { return x * 2; }
 val result: Int = double(5)
 ```
 
-<!-- en: cfe8a39d0b todo -->
+<!-- en: cfe8a39d0b -->
 ### Function2
 
-Function with two parameters:
+Функция с двумя параметрами:
 
 ```onion
 val add: (Int, Int) -> Int = (x: Int, y: Int) -> { return x + y; }
 val result: Int = add(3, 7)
 ```
 
-<!-- en: ca6227d2c9 todo -->
-### Function3 through Function10
+<!-- en: ca6227d2c9 -->
+### От Function3 до Function10
 
-Functions with 3 to 10 parameters follow the same pattern.
+Функции с 3–10 параметрами устроены так же.
 
-<!-- en: 2ca7db7426 todo -->
-## Wrapper Classes
+<!-- en: 774910e20e -->
+## Классы-обёртки
 
-Java wrapper classes for primitives (accessed with `J` prefix in some contexts).
+Классы Java для примитивных типов под именами, которые начинаются с `J`.
 
-<!-- en: 59ee7071bd todo -->
+<!-- en: 59ee7071bd -->
 ### JInteger
 
-Integer operations:
+Операции с Integer:
 
 ```onion
 val i: Int = JInteger::parseInt("42")
@@ -786,45 +807,45 @@ val max: Int = JInteger::MAX_VALUE
 val min: Int = JInteger::MIN_VALUE
 ```
 
-<!-- en: 2b119dbffa todo -->
+<!-- en: 2b119dbffa -->
 ### JLong
 
-Long operations:
+Операции с Long:
 
 ```onion
 val l: Long = JLong::parseLong("1234567890")
 val s: String = JLong::toString(1234567890L)
 ```
 
-<!-- en: 0ac454b1e9 todo -->
+<!-- en: 0ac454b1e9 -->
 ### JDouble
 
-Double operations:
+Операции с Double:
 
 ```onion
 val d: Double = JDouble::parseDouble("3.14")
 val s: String = JDouble::toString(3.14)
 ```
 
-<!-- en: 99c111638e todo -->
+<!-- en: 99c111638e -->
 ### JBoolean
 
-Boolean operations:
+Операции с Boolean:
 
 ```onion
 val b: Boolean = JBoolean::parseBoolean("true")
 val s: String = JBoolean::toString(true)
 ```
 
-<!-- en: 019b45d330 todo -->
-## Common Java Classes
+<!-- en: 019b45d330 -->
+## Распространённые классы Java
 
-Frequently used Java standard library classes.
+Часто используемые классы стандартной библиотеки Java.
 
-<!-- en: cd55abbab6 todo -->
+<!-- en: cd55abbab6 -->
 ### String
 
-String operations (automatically available):
+Операции со строками (доступны без импорта):
 
 ```onion
 val text: String = "Hello, World!"
@@ -839,10 +860,10 @@ val first: Char = text[0]            // the character at an index
 foreach c in text { print(c) }       // walks the characters
 ```
 
-<!-- en: d88112b478 todo -->
+<!-- en: d88112b478 -->
 ### StringBuilder
 
-Efficient string building:
+Эффективная сборка строк:
 
 ```onion
 import { java.lang.StringBuilder; }
@@ -854,10 +875,10 @@ builder.append("World")
 val result: String = builder.toString()
 ```
 
-<!-- en: 58f7c59c99 todo -->
+<!-- en: 58f7c59c99 -->
 ### ArrayList
 
-Dynamic arrays:
+Динамические массивы:
 
 ```onion
 import { java.util.ArrayList; }
@@ -871,10 +892,10 @@ list.remove(0)
 val empty: Boolean = list.isEmpty()
 ```
 
-<!-- en: 7a23a7504c todo -->
+<!-- en: 7a23a7504c -->
 ### HashMap
 
-Key-value maps:
+Отображения ключей в значения:
 
 ```onion
 import { java.util.HashMap; }
@@ -887,10 +908,10 @@ val has: Boolean = map.containsKey("key1")
 val size: Int = map.size()
 ```
 
-<!-- en: f4f635fdd3 todo -->
+<!-- en: f4f635fdd3 -->
 ### File
 
-File operations:
+Операции с файлами:
 
 ```onion
 import { java.io.File; }
@@ -904,10 +925,10 @@ val path: String = file.getPath()
 val length: Long = file.length()
 ```
 
-<!-- en: 327916afe8 todo -->
+<!-- en: 327916afe8 -->
 ### BufferedReader
 
-Reading text:
+Чтение текста:
 
 ```onion
 import {
@@ -927,10 +948,10 @@ while (line = reader.readLine()) != null {
 reader.close()
 ```
 
-<!-- en: 4ececc4c8f todo -->
+<!-- en: 4ececc4c8f -->
 ### BufferedWriter
 
-Writing text:
+Запись текста:
 
 ```onion
 import {
@@ -988,7 +1009,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Предикат, вернувший `null`, в `filter`, `exists` и `forAll` считается `false`.
 - Подходит и завершающая лямбда: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: 10fbc0d545 -->
+<!-- en: c67c6d6b5b -->
 ### Группировка, упорядочивание и остальное
 
 Они делают то же, что одноимённый метод `List`. Получатель не меняется.
@@ -1010,6 +1031,7 @@ r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
 r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
 r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
 r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.toMap(x -> new Pair(x, x * x))                    // {1=1, 2=4, ...}
 r.join(", ")                                        // "1, 2, 3, 4, 5"
 r.reduce((a, b) -> a * b)                           // 120
 r.fold(100, (a, x) -> a + x)                        // 115; the same as foldl
@@ -1705,6 +1727,32 @@ Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
 ```
 
+<!-- en: d6828b2a70 -->
+### Наблюдение за файлами
+
+`Files::watch(path)` сообщает, какие файлы меняются: в каталоге со всем его содержимым или один файл:
+
+```onion
+Files::watch("src") { changes ->       // runs for each group of changes, and does not return
+  println("changed: " + changes)       // changed: [main.on, util/text.on]
+}
+```
+
+Без действия он даёт `FileWatcher`, который ждёт, когда вы просите:
+
+```onion
+try (val watcher = Files::watch("src")) {
+  val changes = watcher.next()         // waits; the changed files, sorted
+  val more = watcher.next(1000L)       // an empty list when nothing changes in a second
+}
+```
+
+- В списке добавленные, изменённые и удалённые файлы, названные так же, как их называет `Files::walk`.
+- Файлы, сохранённые вместе, приходят одним списком.
+- То, что начинается с точки, пропускается: `.git`, файлы подкачки редактора.
+- `watcher.close()` завершает `next()` в другом потоке, и тот даёт пустой список.
+- Работает на сетевом диске и в подключённом каталоге контейнера. Файлы проверяются примерно десять раз в секунду, а если их много, то реже.
+
 <!-- en: 9ea39eaaa2 -->
 ## Модуль Resources
 
@@ -1829,22 +1877,22 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 todo -->
-## Yaml Module
+<!-- en: 136aa54834 -->
+## Модуль Yaml
 
-Reads and writes YAML 1.2 as configuration files use it (`onion.Yaml`). The values are those of `Json`: a mapping is a `LinkedHashMap`, a sequence an `ArrayList`, and scalars map to the same Java types.
+Читает и записывает YAML 1.2 в том виде, в каком его используют файлы конфигурации (`onion.Yaml`). Значения те же, что у `Json`: отображение — это `LinkedHashMap`, последовательность — `ArrayList`, а скаляры становятся теми же типами Java.
 
-| It reads | Example |
+| Читает | Пример |
 |---|---|
-| Nested mappings and sequences | `services:` with `web:` below it, `- name: a` |
-| Collections in brackets, over several lines too | `[a, b]`, `{x: 1}`, and so JSON |
-| Block texts | `run: \|` keeps line breaks, `>` joins lines; `-` and `+` after them work |
-| Anchors, aliases and merges | `&base`, `*base`, `<<: *base` |
-| Several documents in one stream | `Yaml::parseAll` |
+| Вложенные отображения и последовательности | `services:` и под ним `web:`, `- name: a` |
+| Коллекции в скобках, в том числе на нескольких строках | `[a, b]`, `{x: 1}`, а значит и JSON |
+| Блочные тексты | `run: \|` сохраняет переводы строк, `>` соединяет строки; `-` и `+` после них работают |
+| Якоря, псевдонимы и слияния | `&base`, `*base`, `<<: *base` |
+| Несколько документов в одном потоке | `Yaml::parseAll` |
 
-What it does not read is an error with its line, never lost data: a tag (`!!str 5`, `!Ref x`), an anchor on a key, a mapping or a sequence as a key, a key written twice, and a document that is one scalar.
+То, чего он не читает, — это ошибка с номером строки, а не потерянные данные: тег (`!!str 5`, `!Ref x`), якорь у ключа, отображение или последовательность в роли ключа, дважды записанный ключ и документ из одного скаляра.
 
-<!-- en: 3da172a88b todo -->
+<!-- en: 263ecad1bc -->
 ### Yaml::parse
 
 ```onion
@@ -1855,30 +1903,25 @@ val text = Yaml::parse(Files::readText("compose.yaml"))
 val same = file"compose.yaml".yaml()     // the same, shorter
 ```
 
-`Yaml::parse` reads one document; a second one is an error. An empty text gives an empty map. `Yaml::parseAll(text)` reads them all into a `List`, and leaves out a document with nothing in it:
+`Yaml::parse` читает один документ; второй — это ошибка. Пустой текст даёт пустое отображение. `Yaml::parseAll(text)` читает все в `List` и пропускает документы без содержимого:
 
 ```onion
 val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // two maps
 ```
 
-Scalar type inference rules (identical to `Json`, plus two YAML-only cases):
-- `""`, `null`, or `~` → `null`
-- `true` / `false` → `Boolean`
-- Bare integer (matches `-?\d+`) → `Long`
-- Floating-point pattern or number containing `.`/`e`/`E` → `Double`
-- Double-quoted `"..."` → `String` (YAML 1.2 escapes such as `\n`, `\xe9` and `\u00e9` are read, no further coercion)
-- Single-quoted `'...'` → `String` (`''` is a literal `'`, no backslash escapes, no further coercion)
-- Anything else → `String`
+| Значение | Тип |
+|---|---|
+| ничего, `null`, `~` | `null` |
+| `true`, `false` | `Boolean` |
+| `42`, `-7` | `Long` |
+| `3.14`, `1e3` | `Double` |
+| `"..."` | `String` с экранированием вроде `\n` и `\u00e9` |
+| `'...'` | `String` как есть; `''` — это одна `'` |
+| всё остальное | `String` |
 
-A trailing ` #...` comment (a `#` at the start of the value, or preceded by whitespace) is stripped before this inference runs, unless it is inside a `"..."` or `'...'` quoted value: `a: 1 # note` parses `a` as the `Long` `1`, and `b: 'q # no'` keeps the `#` as part of the string `q # no`.
-
-A key may be quoted the same two ways, and is unquoted by the same rules: `'k': 1` and `"k": 1` both give the key `k`, and `'a: b': 1` gives the key `a: b`.
-
-Throws `Yaml.YamlParseException` on malformed input; `derive!(Yaml)`'s `fromYaml` catches this and returns `null` instead.
-
-`Yaml::parseOrNull(text)` behaves like `Yaml::parse(text)` but returns `null` on malformed input instead of throwing `Yaml.YamlParseException` — the same "absent" convenience `Json::parseOrNull` gives JSON, and what `fromYamlList` (below) uses internally.
-
-When you do want to handle a malformed-input failure, `Yaml.YamlParseException` carries `getLine()` — the 1-based line number where parsing gave up — in addition to the usual `message()`:
+- `#` после пробела начинает комментарий, но не внутри кавычек: `a: 1 # note` — это число 1, а `b: 'q # no'` — текст `q # no`.
+- Ключ можно взять в кавычки теми же способами: у `'a: b': 1` ключ `a: b`.
+- Текст, который не является YAML, бросает `Yaml.YamlParseException`; `getLine()` — номер строки, считая с 1. `Yaml::parseOrNull(text)` вместо этого даёт `null`.
 
 ```onion
 try {
@@ -1888,10 +1931,10 @@ try {
 }
 ```
 
-<!-- en: 395609b69d todo -->
+<!-- en: 395609b69d -->
 ### Yaml::stringify
 
-Write a `Map` or a `List`. A nested one goes two columns deeper, and an empty one is `{}` or `[]`:
+Записывает `Map` или `List`. Вложенное сдвигается на два столбца, а пустое — это `{}` или `[]`:
 
 ```onion
 val service: Map[String, Object] = ["image": "nginx", "ports": ["80:80"], "env": ["DEBUG": true]]
@@ -1903,17 +1946,17 @@ println(Yaml::stringify(service))
 //   DEBUG: true
 ```
 
-A key or a text that would read back as something else is quoted: one with a `:` or a `#`, one that looks like a number or a boolean, one that starts with an indicator such as `[` or `*`. A top-level scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
+Ключ или текст, который прочитался бы как что-то другое, берётся в кавычки: с `:` или `#`, похожий на число или логическое значение либо начинающийся с индикатора вроде `[` или `*`. Скаляр на верхнем уровне, `null`, NaN или бесконечность бросает `IllegalArgumentException`.
 
-<!-- en: 26f6938d29 todo -->
-### Round-trip guarantee
+<!-- en: 658cbd029b -->
+### Гарантия обратимости
 
-For any `Map` or `List` produced by `Yaml::parse`, `Yaml::parse(Yaml::stringify(m))` returns an equal value. Equivalently, for any record annotated with `derive!(Yaml)`, `fromYaml(toYaml(v)) == v` holds for all scalar-component values.
+`Yaml::parse(Yaml::stringify(m))` равно `m` для любого `Map` или `List`, который дал `Yaml::parse`. Для записи с `derive!(Yaml)` верно `fromYaml(toYaml(v)) == v`.
 
-<!-- en: dcf94ce29f todo -->
-### Usage with `derive!(Yaml)`
+<!-- en: df43e02663 -->
+### Использование с `derive!(Yaml)`
 
-`derive!(Yaml)` synthesizes `fromYaml` and `toYaml` on any scalar-component record, plus `fromYamlList(s: String): List[R]` reading a top-level YAML sequence the same way `derive!(Json)`'s `fromJsonList` reads a JSON array — skipping (not failing on) any element that isn't a mapping or doesn't convert, with malformed input or a non-sequence top level yielding an empty list; see [Records — derive!](specification.md#derive-record-serde-derivation) for the full contract.
+`derive!(Yaml)` даёт записи из скалярных компонентов `toYaml` и `fromYaml`, который возвращает `null` для неподходящего текста. См. [Записи — derive!](specification.md#derive-record-serde-derivation).
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -1925,7 +1968,8 @@ val yaml = cfg.toYaml()
 val cfg2 = ServerConfig::fromYaml(yaml)   // ServerConfig? — null on parse/convert failure
 ```
 
-`derive!(Json, Yaml)` is also valid; both formats share the internal `toMap` / `fromMap` core, so there is no duplication:
+- `fromYamlList(text)` читает список записей. Неподходящие элементы он пропускает.
+- `derive!(Json, Yaml)` даёт оба формата:
 
 ```onion
 record User(name: String, age: Int) derive!(Json, Yaml)
@@ -1935,17 +1979,17 @@ val viaJson = User::fromJson(u.toJson())   // == u
 val viaYaml = User::fromYaml(u.toYaml())  // == u
 ```
 
-<!-- en: b30db183f3 todo -->
-## Toml Module
+<!-- en: b30db183f3 -->
+## Модуль Toml
 
-Reads and writes TOML 1.0, the format of `onion.toml`, `Cargo.toml` and `pyproject.toml` (`onion.Toml`). What TOML 1.1 adds is read too, such as an inline table over several lines.
+Читает и записывает TOML 1.0, формат `onion.toml`, `Cargo.toml` и `pyproject.toml` (`onion.Toml`). Читается и то, что добавил TOML 1.1, например встроенная таблица на нескольких строках.
 
 | TOML | Onion |
 |---|---|
-| table, inline table | `LinkedHashMap[String, Object]` |
-| list, `[[tables]]` | `ArrayList[Object]` |
-| text, integer, float, boolean | `String`, `Long`, `Double`, `Boolean` |
-| date, time, both, both with an offset | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` |
+| таблица, встроенная таблица | `LinkedHashMap[String, Object]` |
+| список, `[[tables]]` | `ArrayList[Object]` |
+| текст, целое, число с плавающей точкой, логическое значение | `String`, `Long`, `Double`, `Boolean` |
+| дата, время, то и другое, то и другое со смещением | `LocalDate`, `LocalTime`, `LocalDateTime`, `OffsetDateTime` |
 
 ```onion
 val data = Toml::parse("title = \"x\"\n[server]\nport = 8080\n")
@@ -1954,10 +1998,10 @@ println(server["port"])                     // 8080, a Long
 val project = file"onion.toml".toml()       // reads a file
 ```
 
-- A text that is not TOML throws `Toml.TomlParseException`; `getLine()` is the line. `Toml::parseOrNull(text)` gives `null` instead.
-- To read a file into records, with every mistake reported, use [`shape doc = toml`](../guide/shapes.md).
+- Текст, который не является TOML, бросает `Toml.TomlParseException`; `getLine()` — номер строки. `Toml::parseOrNull(text)` вместо этого даёт `null`.
+- Чтобы прочитать файл в записи и узнать обо всех ошибках, используйте [`shape doc = toml`](../guide/shapes.md).
 
-`Toml::stringify(table)` writes a `Map`. Nested maps become `[tables]`, and lists of maps `[[tables]]`:
+`Toml::stringify(table)` записывает `Map`. Вложенные отображения становятся `[tables]`, а списки отображений — `[[tables]]`:
 
 ```onion
 val table: Map[String, Object] = ["name": "x", "server": ["port": 8080], "jobs": [["id": 1], ["id": 2]]]
@@ -1974,12 +2018,12 @@ println(Toml::stringify(table))
 // id = 2
 ```
 
-TOML has no null. An entry whose value is `null` is left out, and a `null` in a list throws `IllegalArgumentException`.
+В TOML нет null. Элемент со значением `null` пропускается, а `null` в списке бросает `IllegalArgumentException`.
 
-<!-- en: dc1c197032 todo -->
-## Xml Module
+<!-- en: dc1c197032 -->
+## Модуль Xml
 
-Reads and writes XML (`onion.Xml`), such as a feed, an invoice or a `pom.xml`.
+Читает и записывает XML (`onion.Xml`), например ленту, счёт или `pom.xml`.
 
 ```onion
 val feed = Xml::parse("<feed><item id=\"1\"><title>First</title></item></feed>")
@@ -1989,20 +2033,20 @@ foreach item in feed.all("item") {
 val pom = file"pom.xml".xml()                   // reads a file, in the encoding it names
 ```
 
-`Xml::parse` gives the root, an `Xml.Element`:
+`Xml::parse` даёт корень, `Xml.Element`:
 
-| Method | What it gives |
+| Метод | Что даёт |
 |---|---|
-| `e.name()` | The name, with its prefix, as in `svg:rect` |
-| `e.attribute(name)`, `e.attributes()` | One attribute (or `null`), or a `Map` of all |
-| `e.child(name)` | The first element directly inside with this name, or `null` |
-| `e.children()`, `e.children(name)` | The elements directly inside, all or with this name |
-| `e.all(name)` | Every element with this name inside, however deep |
-| `e.text()` | All the text inside |
-| `e.textOf(name)` | The text of `child(name)`, or `null` |
-| `e.nodes()` | Elements and texts directly inside, in order |
+| `e.name()` | Имя с префиксом, как в `svg:rect` |
+| `e.attribute(name)`, `e.attributes()` | Один атрибут (или `null`) либо `Map` всех |
+| `e.child(name)` | Первый элемент с этим именем непосредственно внутри или `null` |
+| `e.children()`, `e.children(name)` | Элементы непосредственно внутри, все или с этим именем |
+| `e.all(name)` | Все элементы с этим именем внутри, на любой глубине |
+| `e.text()` | Весь текст внутри |
+| `e.textOf(name)` | Текст `child(name)` или `null` |
+| `e.nodes()` | Элементы и тексты непосредственно внутри, по порядку |
 
-To write XML, build elements. An attribute or a node may be any value; `&` and `<` are escaped:
+Чтобы записать XML, постройте элементы. Атрибут или узел может быть любым значением; `&` и `<` экранируются:
 
 ```onion
 val order = new Xml.Element("order", ["id": 7], [new Xml.Element("note", ["fast & safe"])])
@@ -2010,11 +2054,11 @@ println(Xml::stringify(order))      // <order id="7"><note>fast &amp; safe</note
 println(Xml::pretty(order))         // the same over several lines
 ```
 
-- XML from a stranger is safe to read. `Xml::parse` never opens a file or an address that the text names, and refuses entities that the text defines.
-- A text that is not XML throws `Xml.XmlParseException`; `getLine()` is the line. `Xml::parseOrNull(text)` gives `null` instead.
-- `Xml::parseBytes(bytes)` reads bytes in the encoding that the document names, such as Shift_JIS.
-- `Xml::escape(text)` escapes a text for XML that a program puts together itself.
-- Comments and processing instructions are left out.
+- XML от незнакомца читать безопасно. `Xml::parse` никогда не открывает файл или адрес, который назван в тексте, и отвергает сущности, которые текст определяет.
+- Текст, который не является XML, бросает `Xml.XmlParseException`; `getLine()` — номер строки. `Xml::parseOrNull(text)` вместо этого даёт `null`.
+- `Xml::parseBytes(bytes)` читает байты в кодировке, которую называет документ, например Shift_JIS.
+- `Xml::escape(text)` экранирует текст для XML, который программа собирает сама.
+- Комментарии и инструкции обработки пропускаются.
 
 <!-- en: 3820af7481 -->
 ## Модуль Config
@@ -2402,7 +2446,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 Класса `Colls::`, который можно вызвать, нет. `Colls::map(xs, f)` — это E0003: пишите `xs.map(f)`.
 
-<!-- en: 1667c5b038 -->
+<!-- en: ed8d4d4c71 -->
 ### Методы для списков, множеств и отображений
 
 Все они соединяются в цепочку:
@@ -2412,6 +2456,7 @@ xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
+xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
@@ -2625,6 +2670,34 @@ response.bytes(): byte[]                 // on any Http.Response
 Http::put(url, body): String
 Http::delete(url): String
 ```
+
+<!-- en: 4e94fc105a -->
+### Клиент WebSocket
+
+`Http::webSocket(url)` открывает соединение, в котором обе стороны отправляют, когда хотят:
+
+```onion
+import { onion.Http }
+
+try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "Bearer t"])) {
+  socket.send("subscribe")
+  socket.eachText { text -> println(text) }
+}
+```
+
+| Метод | Действие |
+|---|---|
+| `send(text)`, `send(bytes)` | отправляет сообщение |
+| `receive()` | ждёт следующее сообщение в виде текста; null, когда соединение закрыто |
+| `receive(millis)` | сдаётся по истечении этого времени и даёт null; различить два случая помогает `isOpen()` |
+| `receiveBytes()` | следующее сообщение в виде байтов |
+| `eachText { text -> }` | выполняется для каждого сообщения, пока соединение не закроется |
+| `close()`, `isOpen()`, `closeStatus()` | завершает его; открыто ли оно; статус, с которым его закрыла другая сторона |
+
+- Заголовки необязательны: имена и значения чередуются.
+- Если соединиться не удалось, это `IOException`, со статусом, когда отказал сервер (`the server answered 404`).
+- Если соединение обрывается, `receive()` бросает `IOException`. Обычное завершение даёт null.
+- Сообщения ждут по порядку, пока вы их не заберёте. Когда ждёт 1000 сообщений, отправителю тоже приходится ждать.
 
 <!-- en: c27a663dfd -->
 ### Функции для URL

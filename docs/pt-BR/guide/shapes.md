@@ -299,7 +299,7 @@ Event::doc().parse(text) match {
 - Um `type` desconhecido ou ausente é um defeito em `type` que lista os casos.
 - O JSON Schema é um `anyOf`, e o tipo TypeScript é uma união.
 
-<!-- en: 495efd19ac -->
+<!-- en: d62ad7f053 -->
 ### Um JSON Schema para saída estruturada
 
 Um shape json pode descrever os documentos que lê como um JSON Schema, a forma aceita pelo modo de saída estruturada de um LLM. Assim, o registro é a única descrição da resposta, em vez de um registro mais um esquema escrito à mão que precisa ser mantido em sincronia:
@@ -317,7 +317,7 @@ Summary::doc().jsonSchema()
 
 Todo objeto é fechado (`additionalProperties: false`) e exige todos os componentes não anuláveis sem valor padrão; um anulável admite `null`. Inteiros viram `integer`, e `Double`/`Float` viram `number`. O esquema é texto JSON; `Json::parse` o transforma em um mapa para incluir no corpo de uma requisição.
 
-`hasJsonSchema()` responde se um shape consegue fazer isso. Só um shape json consegue; o `jsonSchema()` dos demais lança uma exceção em vez de descrever documentos que não lê. Um registro que contém a si mesmo não tem um esquema embutido finito, então o `jsonSchema()` dele também lança.
+`hasJsonSchema()` responde se um shape consegue fazer isso. Só um shape json consegue; o `jsonSchema()` dos demais lança uma exceção em vez de descrever documentos que não lê.
 
 `describe(component, text)` anexa uma `"description"` a um componente, para a orientação por campo que um esquema escrito à mão traz. A qualidade da saída estruturada depende dela, e nenhuma mudança na linguagem é necessária:
 

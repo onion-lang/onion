@@ -127,7 +127,7 @@ onionc --profile-compile --profile-format json \
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: 03623d7880 -->
+<!-- en: c61d2acb5d -->
 ### `--Wno <codes>`
 
 Отключает отдельные виды предупреждений по коду или по имени.
@@ -171,6 +171,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0031` | `unknown-import-package` | Импорт со звёздочкой называет пакет, в котором нет ни одного класса |
 | `W0032` | `top-level-val-other-entry` | Больше не выдаётся: класс, читающий `val` верхнего уровня, находит его инициализированным |
 | `W0033` | `function-type-spelling` | Функциональный тип записан как `Function1[A, B]`; пишите `A -> B` (`onion migrate` перепишет) |
+| `W0034` | `split-by-pattern` | `split(".")` читает `.` как регулярное выражение; пишите `split(re"\.")` |
 | `W0027` | `contract-trusted` | Контракт принят на веру без проверки (`@Trusted`) |
 
 <!-- en: e6b545160f -->

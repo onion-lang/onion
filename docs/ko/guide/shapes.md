@@ -299,7 +299,7 @@ Event::doc().parse(text) match {
 - `type`이 없거나 알 수 없는 값이면 `type` 위치의 결함이며, 가능한 case가 나열됩니다.
 - JSON Schema는 `anyOf`이고 TypeScript 타입은 유니언입니다.
 
-<!-- en: 495efd19ac -->
+<!-- en: d62ad7f053 -->
 ### 구조화된 출력을 위한 JSON Schema
 
 json shape는 자신이 읽는 문서를 JSON Schema로 기술할 수 있습니다. LLM의 구조화된 출력 모드가 받는 형식입니다. 그러면 레코드가 답에 대한 유일한 기술이 되고, 레코드와 맞춰 유지해야 하는 스키마를 따로 쓸 필요가 없습니다.
@@ -317,7 +317,7 @@ Summary::doc().jsonSchema()
 
 모든 객체는 닫혀 있고(`additionalProperties: false`), 기본값이 없는 널 비허용 구성 요소를 모두 요구합니다. 널 허용 구성 요소는 `null`을 받습니다. 정수는 `integer`, `Double`/`Float`는 `number`가 됩니다. 스키마는 JSON 텍스트이며, `Json::parse`로 맵으로 바꿔 요청 본문에 넣을 수 있습니다.
 
-`hasJsonSchema()`는 shape가 이 일을 할 수 있는지 답합니다. json shape만 가능하며, 다른 shape의 `jsonSchema()`는 읽지도 않는 문서를 기술하는 대신 예외를 던집니다. 자기 자신을 포함하는 레코드에는 유한한 인라인 스키마가 없으므로 그 `jsonSchema()`도 예외를 던집니다.
+`hasJsonSchema()`는 shape가 이 일을 할 수 있는지 답합니다. json shape만 가능하며, 다른 shape의 `jsonSchema()`는 읽지도 않는 문서를 기술하는 대신 예외를 던집니다.
 
 `describe(component, text)`는 구성 요소 하나에 `"description"`을 붙입니다. 직접 쓴 스키마에 넣는 필드 안내와 같습니다. 구조화된 출력의 품질은 이것에 달려 있으며, 언어를 바꿀 필요도 없습니다.
 

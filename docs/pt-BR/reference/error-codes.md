@@ -2017,7 +2017,7 @@ Erros de sintaxe não têm código `E`; eles indicam o token encontrado e os que
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: c6325ee41d -->
+<!-- en: 3fbf03f866 -->
 ## Avisos
 
 Ao contrário dos códigos `E`, os `W` não fazem a compilação falhar por padrão (`--warn error` os transforma em erros). Eles podem ser silenciados um a um com `--Wno` (o nome de cada código para `--Wno` está em [Ferramentas do compilador](../tools/compiler.md#-wno-codes)).
@@ -2058,6 +2058,7 @@ Um código marcado como **(reserved)** (reservado) está declarado e pode ser ci
 | `W0031` | uma importação com curinga (`import { totally.nonexistent.pkg.* }`) cita um pacote sem classes no JDK, no classpath ou no código-fonte. Confira a grafia, ou adicione o jar ao classpath. |
 | `W0032` | não é mais emitido. Uma classe que lê um `val` de nível superior agora o encontra com o seu valor, seja qual for o arquivo em que o programa começa. |
 | `W0033` | um tipo de função está escrito como `Function1[A, B]` (ou `Function0[R]`, `Function2[A, B, R]`, ...) na posição de um tipo. É o mesmo tipo que `A -> B`, `() -> R`, `(A, B) -> R`; escreva a forma com seta. `onion migrate` reescreve todos os casos. Não é apontado com o nome completo `onion.Function1[...]` nem em um `import`. |
+| `W0034` | `split` de uma `String` recebe uma expressão regular, e recebeu um único caractere especial: `path.split(".")` não dá nenhuma parte, e `split("\|")` corta entre duas letras quaisquer. Para dividir no próprio caractere, escreva `path.split(re"\.")`, que também dá uma `List`. |
 
 <!-- en: 1bb91c02ab -->
 ## Todos os códigos de diagnóstico

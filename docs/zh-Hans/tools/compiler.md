@@ -127,7 +127,7 @@ onionc --profile-compile --profile-format json \
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: 03623d7880 -->
+<!-- en: c61d2acb5d -->
 ### `--Wno <codes>`
 
 按代码或名称屏蔽特定类别的警告。
@@ -171,6 +171,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0031` | `unknown-import-package` | 通配符导入指定的包中没有任何类 |
 | `W0032` | `top-level-val-other-entry` | 不再报告：读取顶层 `val` 的类会看到它已经设置好 |
 | `W0033` | `function-type-spelling` | 函数类型写成了 `Function1[A, B]`；请写 `A -> B`（`onion migrate` 会改写） |
+| `W0034` | `split-by-pattern` | `split(".")` 把 `.` 当作正则表达式；请写 `split(re"\.")` |
 | `W0027` | `contract-trusted` | 依赖了未经验证的契约（`@Trusted`） |
 
 <!-- en: e6b545160f -->

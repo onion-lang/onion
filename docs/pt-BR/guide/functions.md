@@ -203,7 +203,7 @@ Para funções curtas, prefira um corpo de expressão com `=`:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: 62736527fa -->
+<!-- en: f20a24262e -->
 ## Funções locais
 
 Um `def` dentro de um método, ou de qualquer bloco, declara uma função que só esse bloco enxerga:
@@ -223,11 +223,38 @@ def total(xs: List[Int]): Int {
 
 - Ela lê e altera as variáveis locais ao redor (`sum` no exemplo).
 - Ela pode chamar a si mesma. É visível da declaração até o final do bloco.
+- Funções declaradas logo uma após a outra podem chamar umas às outras em qualquer ordem ([exemplo](#local-functions-that-call-each-other)).
 - Dentro do bloco, ela esconde qualquer função ou método de mesmo nome. Passar argumentos que ela não aceita é erro de compilação; a função externa não é tentada.
 - Ela é um valor de função, então pode ser passada adiante: `val f: (Int) -> Int = fact`.
 - Os parênteses são obrigatórios, mesmo sem parâmetros: `def now(): Long = ...`.
 - Os parâmetros não aceitam valor padrão nem argumentos variáveis. Não há parâmetros de tipo próprios, mas os do método que a contém são visíveis.
 - Uma chamada a si mesma em posição de retorno é [um laço](#tail-recursion), como em um método: a pilha não cresce.
+
+<!-- en: da65e290b9 -->
+### Funções locais que chamam umas às outras
+
+`sum` chama `atom`, declarada depois dela:
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+Isso funciona para funções declaradas logo uma após a outra. Outra instrução entre elas, como um `val`, encerra o grupo: uma função acima não enxerga uma abaixo.
 
 <!-- en: d0b7621d36 -->
 ## Expressões lambda

@@ -9,7 +9,7 @@
   "favicon": "assets/favicon.svg",
   "exclude": ["superpowers/", "evolution/", "refactoring/", "compilation-speed.md"],
   "languages": {"ja": "日本語"},
-  "translations": ["zh-Hans", "es", "pt-BR", "ko", "fr", "de", "ru"],
+  "translations": ["zh-Hans", "zh-Hant", "es", "pt-BR", "ko", "fr", "de", "ru", "it", "tr", "vi", "id"],
   "nav": [
     { "Home": "index.md" },
     { "日本語": [

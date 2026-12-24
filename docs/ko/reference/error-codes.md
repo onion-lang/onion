@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 해결: 패턴을 고치세요.
 
+<!-- en: ccfba498e0 -->
+### `E0131` — 잘못된 시간 길이 리터럴
+
+`duration"..."` 리터럴의 텍스트가 시간의 길이가 아닙니다.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+해결: 숫자에 단위 `w`, `d`, `h`, `m`, `s`, `ms`를 붙여 큰 것부터 작은 것 순으로 쓰세요: `duration"5m"`, `duration"1h30m"`.
+
 <!-- en: eb89a48646 -->
 ### `E0060`: 캡처 그룹과 이름의 개수가 맞지 않음
 
@@ -2060,7 +2071,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | 타입 위치에 함수 타입을 `Function1[A, B]`(또는 `Function0[R]`, `Function2[A, B, R]` 등)로 씀. `A -> B`, `() -> R`, `(A, B) -> R`와 같은 타입이므로 화살표 형태로 쓰세요. `onion migrate`가 모두 고쳐 줍니다. 전체 이름 `onion.Function1[...]`이나 `import` 안에서는 알리지 않습니다. |
 | `W0034` | `String`의 `split`은 정규식을 받는데, 특수 문자 하나가 주어졌습니다. `path.split(".")`은 아무 부분도 주지 않고, `split("\|")`은 모든 글자 사이를 자릅니다. 그 문자 자체에서 나누려면 `path.split(re"\.")`이라고 쓰세요. 이것도 `List`를 줍니다. |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## 모든 진단 코드
 
 앞의 절들은 가장 만나기 쉬운 코드를 예제와 함께 설명합니다. 이 표에는 모든 `E`와 `I` 코드가 있으므로 빌드 로그에 나온 코드를 언제든 찾아볼 수 있습니다. `W` 코드는 [경고](#warnings)를 참고하세요.
@@ -2191,6 +2202,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0128` | 메서드 …(…)(…의 것)는 인터페이스 …의 메서드를 구현하므로 public이어야 함 |
 | `E0129` | 이 `match`는 값으로 쓰이므로 `case _ =>`가 필요함 |
 | `E0130` | 필드 …가 값을 받지 못함 |
+| `E0131` | "…"은 시간의 길이가 아닙니다 |
 
 <!-- en: 73c9499ed9 -->
 ## 참고

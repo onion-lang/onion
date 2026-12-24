@@ -77,7 +77,7 @@ Großgeschriebene Namen bezeichnen die primitiven Typen; die Wrapper-Klassen hei
 - **Nullbare Typen**: `T?`, siehe unten
 - **Null-Typ** (der Typ von `null`) und **Bottom-Typ** (Ausdrücke, die nicht zurückkehren, etwa `return`/`throw`/`break`/`continue`)
 
-<!-- en: a7ceba42cc -->
+<!-- en: 58b277bcc9 -->
 ### Nullbare Typen und Null-Sicherheit
 
 `T` kann kein `null` enthalten, `T?` schon. `T → T?` wird implizit erweitert; für `T? → T` müssen Sie den Wert auspacken:
@@ -87,6 +87,7 @@ Großgeschriebene Namen bezeichnen die primitiven Typen; die Wrapper-Klassen hei
 - `x ?: default`: Elvis; kann der Ersatzwert nicht null sein, ist auch der Ergebnistyp nicht mehr nullbar
 - `x!!`: Zusicherung, dass der Wert nicht null ist (wirft bei null eine `NullPointerException`)
 - Smart Casts: `if x != null { ... }` engt unveränderliche lokale Variablen und nie neu zugewiesene Parameter ein; `is`-Prüfungen engen ebenso ein, und `!(cond)` vertauscht den eingeengten Zweig
+- Dasselbe gilt für einen Weg, der jedes Mal denselben Wert ergibt, etwa `task.due()`: Record-Komponenten und `val`-Felder, ausgehend von einer unveränderlichen lokalen Variable, von `this` oder einem statischen `val`. `a?.b() != null` engt sowohl `a` als auch `a.b()` ein
 - Wird das Literal `null` einem nicht nullbaren Typ zugewiesen, gibt es eine Warnung (W0012)
 - `Object` nimmt jeden nullbaren Wert an (es ist der oberste Typ, wie `Any` in Scala)
 
@@ -588,7 +589,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // comprehension
 
 `x <- e; rest` wird in `e.bind((x) -> rest)` übersetzt; eine Bindung direkt vor dem abschließenden `yield e2` wird zu `e.map((x) -> e2)`. Jeder Typ mit `bind`/`map` (als Instanz- oder Erweiterungsmethoden) eignet sich: `Option`, `Result`, `Future`, `List` (Comprehension) und eigene Typen. Das geht auch auf der obersten Ebene eines Skripts.
 
-<!-- en: a1e6aa39a6 -->
+<!-- en: 6ba7d2ba8f -->
 ### Literale mit Präfix
 
 ```onion
@@ -598,7 +599,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` bedeutet den Aufruf `prefix("raw")`, und zwar für **jeden Bezeichner**. `re`, `file` und `http` sind Funktionen aus `onion.Resources`, das standardmäßig importiert ist. Definieren Sie eine Funktion, und Sie haben ein eigenes Präfix: `sql"SELECT ..."` ruft `sql("SELECT ...")` auf. Für einen Wert, der kein Literal ist, rufen Sie die Funktion auf: `file(path)`.
+`prefix"raw"` bedeutet den Aufruf `prefix("raw")`, und zwar für **jeden Bezeichner**. `re`, `file`, `http` und `duration` sind Funktionen aus `onion.Resources`, das standardmäßig importiert ist. Definieren Sie eine Funktion, und Sie haben ein eigenes Präfix: `sql"SELECT ..."` ruft `sql("SELECT ...")` auf. Für einen Wert, der kein Literal ist, rufen Sie die Funktion auf: `file(path)`.
 
 - Der Inhalt ist roh: Ein Backslash steht für sich selbst. `\"` ist ein Anführungszeichen und behält seinen Backslash.
 - Zwischen Präfix und Anführungszeichen darf kein Leerzeichen stehen.

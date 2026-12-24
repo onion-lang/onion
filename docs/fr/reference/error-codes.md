@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 Correction : corrigez le motif.
 
+<!-- en: ccfba498e0 -->
+### `E0131` — Littéral de durée invalide
+
+Le texte d'un littéral `duration"..."` n'est pas une durée.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+Correction : écrivez des nombres avec les unités `w`, `d`, `h`, `m`, `s` et `ms`, de la plus grande à la plus petite : `duration"5m"`, `duration"1h30m"`.
+
 <!-- en: eb89a48646 -->
 ### `E0060` : les groupes de capture ne correspondent pas aux noms
 
@@ -2060,7 +2071,7 @@ Un code marqué **(reserved)** (réservé) est déclaré et peut être cité dan
 | `W0033` | un type de fonction est écrit `Function1[A, B]` (ou `Function0[R]`, `Function2[A, B, R]`, ...) à la place d'un type. C'est le même type que `A -> B`, `() -> R`, `(A, B) -> R` ; écrivez la forme avec flèche. `onion migrate` réécrit tous les cas. Rien n'est signalé pour le nom complet `onion.Function1[...]` ni dans un `import`. |
 | `W0034` | `split` d'une `String` prend une expression régulière, et reçoit ici un seul caractère spécial : `path.split(".")` ne donne aucune partie, et `split("\|")` coupe entre deux lettres quelconques. Pour couper au caractère lui-même, écrivez `path.split(re"\.")`, qui donne aussi une `List`. |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## Tous les codes de diagnostic
 
 Les sections précédentes expliquent avec des exemples les codes que vous avez le plus de chances de rencontrer. Ce tableau liste tous les codes `E` et `I` : vous pouvez toujours y chercher celui qui apparaît dans un journal de compilation. Pour les codes `W`, voir [Avertissements](#warnings).
@@ -2191,6 +2202,7 @@ Les sections précédentes expliquent avec des exemples les codes que vous avez 
 | `E0128` | la méthode …(…) de … implémente une méthode de l'interface … : elle doit donc être publique |
 | `E0129` | ce `match` est utilisé comme valeur : il lui faut un `case _ =>` |
 | `E0130` | le champ … reste sans valeur |
+| `E0131` | « … » n'est pas une durée |
 
 <!-- en: 73c9499ed9 -->
 ## Voir aussi

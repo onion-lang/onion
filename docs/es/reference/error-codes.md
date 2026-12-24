@@ -1994,6 +1994,17 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 Solución: corrige el patrón.
 
+<!-- en: ccfba498e0 -->
+### `E0131` — Literal de duración no válido
+
+El texto de un literal `duration"..."` no es una duración.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+Solución: escribe números con las unidades `w`, `d`, `h`, `m`, `s` y `ms`, de mayor a menor: `duration"5m"`, `duration"1h30m"`.
+
 <!-- en: eb89a48646 -->
 ### `E0060`: los grupos de captura no coinciden con los nombres
 
@@ -2060,7 +2071,7 @@ Un código marcado como **(reserved)** (reservado) está declarado y se puede no
 | `W0033` | un tipo de función está escrito como `Function1[A, B]` (o `Function0[R]`, `Function2[A, B, R]`, ...) en la posición de un tipo. Es el mismo tipo que `A -> B`, `() -> R`, `(A, B) -> R`; escribe la forma con flecha. `onion migrate` reescribe todos los casos. No se señala con el nombre completo `onion.Function1[...]` ni en un `import`. |
 | `W0034` | `split` de un `String` toma una expresión regular, y se le da un único carácter especial: `path.split(".")` no da ninguna parte, y `split("\|")` corta entre dos letras cualesquiera. Para separar por el propio carácter, escribe `path.split(re"\.")`, que también da una `List`. |
 
-<!-- en: 1bb91c02ab -->
+<!-- en: 126f1e6607 -->
 ## Todos los códigos de diagnóstico
 
 Las secciones anteriores explican con ejemplos los códigos que es más probable que encuentres. Esta tabla enumera todos los códigos `E` e `I`, para que siempre puedas buscar el que aparezca en un registro de compilación. Para los códigos `W`, consulta [Advertencias](#warnings).
@@ -2191,6 +2202,7 @@ Las secciones anteriores explican con ejemplos los códigos que es más probable
 | `E0128` | el método …(…) de … implementa un método de la interfaz …, así que debe ser público |
 | `E0129` | este `match` se usa como valor, así que necesita un `case _ =>` |
 | `E0130` | el campo … se queda sin valor |
+| `E0131` | «…» no es una duración |
 
 <!-- en: 73c9499ed9 -->
 ## Véase también

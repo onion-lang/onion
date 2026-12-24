@@ -263,6 +263,31 @@ foreach s: String in words {
 
 Esto incluye el bucle de lectura habitual `while (line = next()) != null { ... }`, donde `line` está estrechada al comienzo del cuerpo. Una reasignación *posterior* al uso no deshace el estrechamiento, pero un `var` capturado por una clausura sigue siendo anulable dentro de ella, porque la clausura puede ejecutarse después de que la variable haya cambiado.
 
+<!-- en: 8944988a39 -->
+### Comprobar un valor dentro de otro
+
+Una comprobación también vale para un componente de un registro y para un campo `val`, si se llega a ellos por valores que no pueden cambiar:
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` indica que `x` tampoco es null.
+- `is` funciona igual: después de `if e.left() is Num`, `e.left()` es un `Num`.
+- El camino empieza en una variable local que nunca se reasigna, en `this` o en un `val` de nivel superior.
+- Un `var` en el camino, o un método que has escrito tú, lo termina, porque la segunda lectura puede ser distinta. Guarda el valor en un `val` y comprueba ese.
+
 <!-- en: 4078164b5b -->
 ### Dónde estrecha el tipo una comprobación de null
 

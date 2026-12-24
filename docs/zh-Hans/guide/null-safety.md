@@ -263,6 +263,31 @@ foreach s: String in words {
 
 这也适用于循环读取的惯用写法 `while (line = next()) != null { ... }`，其中 `line` 在循环体开头被收窄。在使用*之后*重新赋值不会取消收窄，但被闭包捕获的 `var` 在闭包内仍是可空的，因为闭包可能在变量改变之后才运行。
 
+<!-- en: 8944988a39 -->
+### 检查另一个值里面的值
+
+对于记录的组件和 `val` 字段，只要途经的值都不会改变，检查同样有效：
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` 说明 `x` 也不是 null。
+- `is` 也是如此：在 `if e.left() is Num` 之后，`e.left()` 就是 `Num`。
+- 路径从不会被重新赋值的局部变量、`this` 或顶层的 `val` 开始。
+- 途中如果有 `var` 或你自己写的方法，路径就到此为止，因为第二次读取的结果可能不同。请把值存入 `val`，再检查它。
+
 <!-- en: 4078164b5b -->
 ### null 检查在哪里收窄
 

@@ -1260,6 +1260,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+<!-- en: 8dcb41015d -->
+### Eine Zeitgrenze
+
+`f.timeout(limit)` ist ein Future, das mit einer `TimeoutException` fehlschlägt, wenn `f` nicht rechtzeitig ein Ergebnis hat. Anders als `awaitTimeout` blockiert es nichts, und die Antwort darauf kann in der Kette stehen:
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+Die Aufgabe selbst wird nicht angehalten. Nur auf ihr Ergebnis wird nicht mehr gewartet.
+
 <!-- en: aa8c88ab94 -->
 ### Zustandsabfragen
 
@@ -1753,18 +1766,30 @@ try (val watcher = Files::watch("src")) {
 - `watcher.close()` beendet ein `next()` eines anderen Threads, mit einer leeren Liste.
 - Es funktioniert auf einem Netzlaufwerk und im eingebundenen Verzeichnis eines Containers. Es sieht etwa zehnmal pro Sekunde nach den Dateien, und seltener, wenn es viele sind.
 
-<!-- en: 9ea39eaaa2 -->
+<!-- en: 477fe20f4b -->
 ## Modul Resources
 
-Die Funktionen hinter Onions String-Literalen mit Präfix (`onion.Resources`). Sie stehen in der Liste der standardmäßigen statischen Importe. Deshalb lassen sich alle drei ohne Qualifizierung aufrufen, genau wie das zugehörige Literal:
+Die Funktionen hinter Onions String-Literalen mit Präfix (`onion.Resources`). Sie stehen in der Liste der standardmäßigen statischen Importe. Deshalb lassen sich alle ohne Qualifizierung aufrufen, genau wie das zugehörige Literal:
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"` wird zum unqualifizierten Aufruf `file("x")`; für einen dynamischen Pfad verwenden Sie direkt die Funktion (`file(pathVariable)`). Literal und Funktion sind völlig gleichwertig. Dasselbe gilt für `http"…"` / `http(url)` und `re"…"` / `re(pattern)`.
+
+`duration"1h30m"` ist eine Zeitdauer, geschrieben mit den Einheiten `w`, `d`, `h`, `m`, `s` und `ms`. Ein Literal, das keine ist, ist ein Kompilierfehler (E0131). Ein Text von außen geht durch `Format::parseDuration`, das `null` ergibt, statt eine Ausnahme zu werfen. Diese Aufrufe nehmen eine Zeitdauer an:
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 <!-- en: f6463ae8a4 -->
 ## FileResource

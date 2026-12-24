@@ -1260,6 +1260,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+<!-- en: 8dcb41015d -->
+### 时间限制
+
+`f.timeout(limit)` 是一个 Future，如果 `f` 没有及时得到结果，它就以 `TimeoutException` 失败。与 `awaitTimeout` 不同，它不会阻塞任何东西，因此可以在链中给出应对：
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+任务本身不会停止，只是不再等待它的结果。
+
 <!-- en: aa8c88ab94 -->
 ### 查询状态
 
@@ -1753,18 +1766,30 @@ try (val watcher = Files::watch("src")) {
 - `watcher.close()` 会结束另一个线程中的 `next()`，结果是空列表。
 - 在网络驱动器和容器的挂载目录中也能使用。它每秒大约查看文件十次，文件很多时次数更少。
 
-<!-- en: 9ea39eaaa2 -->
+<!-- en: 477fe20f4b -->
 ## Resources 模块
 
-Onion 带前缀的字符串字面量背后的函数（`onion.Resources`）。它们在默认的静态导入列表中，所以这三个工厂函数不加限定就能调用，与对应的字面量完全一样：
+Onion 带前缀的字符串字面量背后的函数（`onion.Resources`）。它们在默认的静态导入列表中，所以这些工厂函数不加限定就能调用，与对应的字面量完全一样：
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"` 会改写成不加限定的调用 `file("x")`；路径是变量时，直接使用函数形式（`file(pathVariable)`）。字面量和函数完全等价。`http"…"` / `http(url)` 和 `re"…"` / `re(pattern)` 也是如此。
+
+`duration"1h30m"` 是一段时长，用单位 `w`、`d`、`h`、`m`、`s` 和 `ms` 书写。不是时长的字面量是编译错误（E0131）。来自外部的文本请用 `Format::parseDuration` 读取，它给出 `null` 而不是抛出异常。以下调用接受时长：
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 <!-- en: f6463ae8a4 -->
 ## FileResource

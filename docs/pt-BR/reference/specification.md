@@ -77,7 +77,7 @@ Nomes com inicial maiúscula indicam os primitivos; as classes invólucro estão
 - **Tipos anuláveis**: `T?`, descritos abaixo
 - **Tipo nulo** (o tipo de `null`) e **tipo vazio** (expressões que não retornam, como `return`/`throw`/`break`/`continue`)
 
-<!-- en: a7ceba42cc -->
+<!-- en: 58b277bcc9 -->
 ### Tipos anuláveis e segurança contra null
 
 `T` não pode conter `null`; `T?` pode. `T → T?` é ampliado implicitamente; `T? → T` exige extrair o valor:
@@ -87,6 +87,7 @@ Nomes com inicial maiúscula indicam os primitivos; as classes invólucro estão
 - `x ?: default`: Elvis; quando a alternativa não pode ser null, o resultado deixa de ser anulável
 - `x!!`: asserção de não nulo (lança `NullPointerException` quando é null)
 - Conversões inteligentes: `if x != null { ... }` restringe variáveis locais imutáveis e parâmetros que nunca recebem atribuição; verificações com `is` restringem do mesmo modo, e `!(cond)` troca o ramo que é restringido
+- O mesmo vale para um caminho que dá sempre o mesmo valor, como `task.due()`: componentes de registro e campos `val`, a partir de uma variável local imutável, de `this` ou de um `val` estático. `a?.b() != null` restringe tanto `a` quanto `a.b()`
 - Atribuir o literal `null` a um tipo não anulável gera um aviso (W0012)
 - `Object` aceita qualquer valor anulável (é o tipo do topo, como `Any` em Scala)
 
@@ -588,7 +589,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // comprehension
 
 `x <- e; rest` é traduzido para `e.bind((x) -> rest)`; uma ligação seguida diretamente do `yield e2` final vira `e.map((x) -> e2)`. Serve qualquer tipo com `bind`/`map` (métodos de instância ou de extensão): `Option`, `Result`, `Future`, `List` (compreensão) e tipos do usuário. Também funciona no nível superior de um script.
 
-<!-- en: a1e6aa39a6 -->
+<!-- en: 6ba7d2ba8f -->
 ### Literais com prefixo
 
 ```onion
@@ -598,7 +599,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` significa a chamada `prefix("raw")`, com **qualquer identificador**. `re`, `file` e `http` são funções de `onion.Resources`, que é importado por padrão. Defina uma função para ter seu próprio prefixo: `sql"SELECT ..."` chama `sql("SELECT ...")`. Para um valor que não é um literal, chame a função: `file(path)`.
+`prefix"raw"` significa a chamada `prefix("raw")`, com **qualquer identificador**. `re`, `file`, `http` e `duration` são funções de `onion.Resources`, que é importado por padrão. Defina uma função para ter seu próprio prefixo: `sql"SELECT ..."` chama `sql("SELECT ...")`. Para um valor que não é um literal, chame a função: `file(path)`.
 
 - O corpo é texto bruto: uma barra invertida é só uma barra invertida. `\"` é uma aspa, e mantém a barra invertida.
 - Não pode haver espaço entre o prefixo e a aspa.

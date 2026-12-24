@@ -4,7 +4,7 @@ import {
 }
 
 class ExampleBean conforms Serializable {
-  var name: String;
+  var name: String = "";
   var value: Int;
 
 public:

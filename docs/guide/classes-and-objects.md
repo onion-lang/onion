@@ -356,7 +356,7 @@ printer.print(3.14)
 
 ```onion
 class Person {
-  var name: String
+  var name: String = ""
   var age: Int
 
   public:

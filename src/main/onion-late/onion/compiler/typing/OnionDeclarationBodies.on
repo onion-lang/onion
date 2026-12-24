@@ -264,6 +264,7 @@ final class OnionDeclarationBodies {
   }
 
   static def typeClassBody(host: DeclarationBodyAccess, node: AST.ClassDeclaration, definition: TypedAST.ClassDefinition): void {
+    val problemsBefore = host.problemCount()
     host.processTypeContracts(definition, node)
     val instances = new ArrayList[TypedAST.ActionStatement]()
     val statics = new ArrayList[TypedAST.ActionStatement]()
@@ -301,6 +302,8 @@ final class OnionDeclarationBodies {
     reportDelegationCycles(host, node, definition)
     checkImplicitSuperConstructor(host, node, definition)
     host.injectInstanceInitializers(definition, instances)
+    // An assignment that failed to type is missing from its constructor.
+    if host.problemCount() == problemsBefore { FieldAssignment::check(host, members, definition) }
     if !statics.isEmpty() { host.setStaticInitializers(definition, statics) }
   }
 

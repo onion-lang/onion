@@ -1761,6 +1761,10 @@ public:
         }
       case "AMBIGUOUS_CONSTRUCTOR" =>
         return ambiguousConstructor(items)
+      case "FIELD_WITHOUT_VALUE" =>
+        val key = if items[2] as Boolean { "error.semantic.staticFieldWithoutValue" } else { "error.semantic.fieldWithoutValue" }
+        val orNullable = if items[1] is TypedAST.BasicType { null } else { format1(message("error.suggestion.fieldMayBeNull"), typeName(items[1])) }
+        return appendSuggestion(format1(message(key), str(items[0])), orNullable)
       case "MATCH_VALUE_NEEDS_DEFAULT" =>
         // The values left out, when the patterns look into a record's components.
         val leftOut: String? = if items.length > 0 { format1(message("error.suggestion.matchLeavesOut"), str(items[0])) } else { null }

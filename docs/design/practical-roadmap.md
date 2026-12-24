@@ -248,7 +248,7 @@ keeps what the language offers in one file.
 - [ ] An interface with several methods implemented on the spot.
 - [x] `zip` with a typed pair instead of `List[Object]`.
 - [x] `find`, `first` and `last` on a list say in their type that they may give null.
-- [ ] A field that no constructor sets does not give a silent null.
+- [x] A field that no constructor sets does not give a silent null.
 
 ## Not planned
 

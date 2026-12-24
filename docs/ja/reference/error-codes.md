@@ -1786,6 +1786,30 @@ val n: Int = flags match {     // E0129: 扱っていない値: Flags(false, _)
 }
 ```
 
+### `E0130` — フィールドに値が入らない
+
+コンストラクタが、フィールドに値を入れずに終わることがあります。そのまま読むと `null` になります。`val` の数値なら `0` です。
+
+```onion
+class User {
+  val name: String        // コンストラクタが値を入れないと E0130
+  var nickname: String?   // 問題なし: null も String? の値
+  var visits: Int         // 問題なし: 0 で始まる
+public:
+  def this(name: String) {
+    if name != "" { this.name = name }   // name が "" のとき値が入らない
+  }
+}
+```
+
+対象は、すべての `val` と、型が `null` を許さない `var` です。`static` フィールドは、宣言で値を入れます。
+
+対処は次のどれかです。
+
+- 宣言で値を入れます: `var name: String = ""`
+- すべてのコンストラクタの、すべての経路で値を入れます。例外を投げて終わる経路は数えません。
+- `null` も正しい値なら、型を `T?` にします。
+
 ### `E0099` — 型パラメータを持つ通常の enum
 
 `case` ケースを持たない通常の enum が型パラメータを宣言しています。通常の
@@ -2369,6 +2393,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 | `E0129` | この `match` は値として使われています。`case _ =>` が必要です |
+| `E0130` | フィールド … に値が入りません |
 
 ## 関連項目
 

@@ -534,6 +534,9 @@ public:
     def `type`(): Type = NullType::NULL
   }
 
+  /** Where control never comes: what follows the cases of a statement `match` that covers every value. */
+  class NeverReached(origin: Location?) extends NOP(origin)
+
   class Return(origin: Location?, val _term: Term?) extends ActionStatement(origin) {
   public:
     def this(term: Term?): this(null, term) {}

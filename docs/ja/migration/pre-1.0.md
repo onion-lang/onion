@@ -1262,3 +1262,28 @@ foreach (name, age) in names.zip(ages) { println(name + (age + 1)) }
 - **実行時だけのエラー:** `foreach p: Object in ...` の中で `p as List` と書いたコードは、今もコンパイルできます。実行すると `ClassCastException` になります。`.zip(` を検索して見つけてください。
 - **直し方:** 組を分解します。または、`p[0]` を `p.first()`、`p[1]` を `p.second()` に書き換えます。
 - **変わらないこと:** `xs.zip(ys) { x, y -> ... }` と、自分で定義した `Pair` です。自分の `Pair` は `onion.Pair` より優先されます。
+
+## 値を入れ忘れたフィールドはエラーになります
+
+どのコンストラクタも値を入れないフィールドは、型が `String` でも `null` として読めていました。今は E0130 になります。
+
+```onion
+// 以前: new User().name.length() は実行時に失敗
+class User {
+  var name: String        // null
+public:
+  def this { }
+}
+
+// 現在
+class User {
+  var name: String = ""
+public:
+  def this { }
+}
+```
+
+- **対象:** すべての `val` と、型が `null` を許さない `var` です。
+- **表示されるエラー:** フィールド名を示す E0130 です。
+- **直し方:** 宣言で値を入れるか、すべてのコンストラクタのすべての経路で値を入れます。または、型を `T?` にします。
+- **変わらないこと:** `var n: Int` は `0`、`var b: Boolean` は `false` で始まります。ローカル変数は検査しません。

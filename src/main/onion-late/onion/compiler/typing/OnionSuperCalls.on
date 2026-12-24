@@ -90,7 +90,7 @@ public:
       val viaInterface = interfaceDefault(node, contextClass, parameters)
       if viaInterface is TypedAST.Method {
         val m = viaInterface as TypedAST.Method
-        val iface = defaultOwner
+        val iface = defaultOwner!!
         val classSubst = host.hierarchySubstitution(iface, m.affiliation(), true)
         return host.buildCall(node, m, parameters, node.typeArgsList(), classSubst, expected, context, args,
           (finalParams: TypedAST.Term[]) -> interfaceCall(contextClass, m, finalParams, iface, context))
@@ -110,7 +110,7 @@ public:
   }
 
   // The interface the last default method found is reached through.
-  var defaultOwner: TypedAST.ClassType
+  var defaultOwner: TypedAST.ClassType?
 
   /**
    * The one default method `name` among the direct interfaces: the method (its interface in

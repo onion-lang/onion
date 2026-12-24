@@ -1803,6 +1803,30 @@ val n: Int = flags match {     // E0129: not covered: Flags(false, _)
 }
 ```
 
+### `E0130` — A field is left without a value
+
+A constructor can end without giving the field a value. It would then be read as `null`, or as `0` for a `val`.
+
+```onion
+class User {
+  val name: String        // E0130 when a constructor does not set it
+  var nickname: String?   // fine: null is a value of String?
+  var visits: Int         // fine: starts at 0
+public:
+  def this(name: String) {
+    if name != "" { this.name = name }   // not set when name is ""
+  }
+}
+```
+
+The check covers every `val`, and every `var` whose type does not allow `null`. A `static` field needs its value at the declaration.
+
+Fix one of these ways:
+
+- Give the value at the declaration: `var name: String = ""`.
+- Set the field on every path of every constructor. A path that throws does not count.
+- Declare the type as `T?` when `null` is a real value of the field.
+
 ### `E0099` — Homogeneous enum with type parameters
 
 A homogeneous enum (no `case` cases) declares type parameters. A homogeneous
@@ -2397,6 +2421,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0127` | the message a syntax definition gives with `error("...")` |
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 | `E0129` | this `match` is used as a value, so it needs a `case _ =>` |
+| `E0130` | field … is left without a value |
 
 ## See also
 

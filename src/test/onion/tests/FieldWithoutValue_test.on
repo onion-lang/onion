@@ -1,0 +1,57 @@
+import { regression.CompilerSuite }
+
+/** A field that a constructor can leave without a value is E0130, not a silent null. */
+class FieldWithoutValueSuite extends CompilerSuite {
+  /** The codes for a class with `fields` and one constructor whose body is `body`. */
+  def codes(fields: String, body: String): List[String] =
+    errorCodes("enum Color { RED, BLUE }\nclass A { " + fields + "\npublic: def this(n: Int, c: Color) { " + body + " } }\n", "Test.on", 10)
+
+  def rejected(fields: String, body: String): void { Assert::equals(["E0130"], codes(fields, body)) }
+  def accepted(fields: String, body: String): void { Assert::equals([], codes(fields, body)) }
+
+public:
+  def this {
+    test("a val, and a var that would be null, need a value") {
+      rejected("val s: String", "")
+      rejected("var s: String", "")
+      rejected("val n: Int", "")
+      rejected("static val s: String", "")
+      Assert::equals(["E0130"], errorCodes("class A { val s: String }", "Test.on", 10))
+      Assert::equals(["E0130"], errorCodes("class A[T extends Object] { var t: T }", "Test.on", 10))
+    }
+    test("a var with a default of its own needs none") {
+      accepted("var n: Int", "")
+      accepted("var b: Boolean", "")
+      accepted("var s: String?", "")
+      accepted("val s: String = \"a\"", "")
+      Assert::equals([], errorCodes("class A[T] { var t: T }", "Test.on", 10))
+    }
+    test("every path has to set the field") {
+      rejected("val s: String", "if n > 1 { s = \"a\" }")
+      accepted("val s: String", "if n > 1 { s = \"a\" } else { s = \"b\" }")
+      accepted("val s: String", "if n > 1 { throw new Exception(\"no\") }\ns = \"a\"")
+      rejected("val s: String", "if n > 1 { return }\ns = \"a\"")
+      rejected("val s: String", "while n > 1 { s = \"a\" }")
+      accepted("val s: String", "while true { if n > 1 { s = \"a\"; break } }")
+      rejected("val s: String", "try { s = \"\" + n } catch e: Exception { }")
+      accepted("val s: String", "try { s = \"\" + n } catch e: Exception { s = \"b\" }")
+      accepted("val s: String", "try { println(n) } finally { s = \"b\" }")
+    }
+    test("a match sets the field when every case does") {
+      accepted("val s: String", "n match { case 1 => s = \"a\" case _ => s = \"b\" }")
+      rejected("val s: String", "n match { case 1 => s = \"a\" case 2 => s = \"b\" }")
+      accepted("val s: String", "c match { case RED => s = \"a\" case BLUE => s = \"b\" }")
+      accepted("val s: String", "n match { case 1 if n > 0 => s = \"a\" case 2 => s = \"c\" case _ => s = \"b\" }")
+      rejected("val s: String", "n match { case 1 if n > 0 => println(n) case 2 => s = \"c\" case _ => s = \"b\" }")
+    }
+    test("a constructor that calls another one leaves the fields to it") {
+      Assert::equals([], errorCodes("class A { val s: String\npublic: def this(s: String) { this.s = s }\ndef this: this(\"a\") { } }", "Test.on", 10))
+      Assert::equals(["E0130"], errorCodes("class A { val s: String\npublic: def this(s: String) { this.s = s }\ndef this { } }", "Test.on", 10))
+    }
+    test("another error in the class does not bring this one along") {
+      Assert::equals(["E0000"], codes("val s: String", "s = 1"))
+    }
+  }
+}
+
+new FieldWithoutValueSuite().run()

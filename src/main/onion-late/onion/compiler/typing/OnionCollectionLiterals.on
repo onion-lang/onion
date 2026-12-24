@@ -206,7 +206,10 @@ final class OnionCollectionLiterals {
       if expected != null { return expected as TypedAST.Type }
       return host.rootClass() as Object as TypedAST.Type
     }
-    if expected != null && fitsAll(expected as TypedAST.Type, terms) { return expected as TypedAST.Type }
+    // A variable the call has yet to infer is no element type: the elements are to fix it.
+    if expected != null && !host.mentionsOpenVariable(expected as TypedAST.Type) && fitsAll(expected as TypedAST.Type, terms) {
+      return expected as TypedAST.Type
+    }
     val j = joined as TypedAST.Type
     if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return TypedAST.NullableType::of(j) }
     return j

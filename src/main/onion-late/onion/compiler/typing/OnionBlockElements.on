@@ -292,7 +292,7 @@ final class OnionBlockElements {
         context.collectReturnType(TypedAST.BasicType::VOID)
         return new TypedAST.Return(node.location(), termSlot(null))
       }
-      val returned: TypedAST.Term? = host.typed(node.result(), context, null)
+      val returned: TypedAST.Term? = host.typed(node.result(), context, asType(context.expectedOfCollectedReturns()))
       if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
       context.collectReturnType((returned as TypedAST.Term).`type`())
       return new TypedAST.Return(node.location(), returned as TypedAST.Term)

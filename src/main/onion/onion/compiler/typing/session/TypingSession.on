@@ -137,6 +137,7 @@ interface BodyTypingContext {
   def table(): ClassTable
   def definition(): TypedAST.ClassDefinition
   def mapper(): TypeNameResolver
+  def typeParams(): TypeParamScope
   def staticImportedList(): StaticImportList
   def rootClass(): TypedAST.ClassType
   def sourceFile(): String

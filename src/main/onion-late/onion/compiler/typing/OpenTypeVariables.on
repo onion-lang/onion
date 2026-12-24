@@ -1,0 +1,68 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/**
+ * Type variables that a call has yet to fix.
+ *
+ * In `xs.flatMap { x -> if x > 1 { [x] } else { [] } }` the lambda is typed against `List[U]`,
+ * where `U` belongs to `flatMap`. `U` is a question there, not a type: the branches are a
+ * `List[Int]` and a `List[U]`, and the answer is `List[Int]`. A type parameter that is in
+ * scope at the lambda is a type like any other.
+ */
+final class OpenTypeVariables {
+public:
+  static def isOpen(t: TypedAST.Type, scope: TypeParamScope): Boolean {
+    if !isTypeVariable(t) { return false }
+    val variable = asTypeVariable(t)
+    val inScope: TypeParam? = scope.get(variable.name())
+    return inScope == null || !((inScope as TypeParam).variableType().declared() === variable.declared())
+  }
+
+  static def mentions(t: TypedAST.Type, scope: TypeParamScope): Boolean {
+    if isTypeVariable(t) { return isOpen(t, scope) }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() {
+        if mentions(argument, scope) { return true }
+      }
+      return false
+    }
+    if isNullable(t) { return mentions(asType(innerOf(t)), scope) }
+    if isArray(t) { return mentions(asArray(t).component(), scope) }
+    if isWildcard(t) { return mentions(asWildcard(t).upperBound(), scope) }
+    return false
+  }
+
+  /**
+   * The type both sides agree on once each open variable takes what the other side has in its
+   * place: `Result[Int, F]` and `Result[T, String]` give `Result[Int, String]`. Null when they
+   * differ in anything else, or when nothing is open.
+   */
+  static def settle(left: TypedAST.Type, right: TypedAST.Type, scope: TypeParamScope): TypedAST.Type? {
+    if !isApplied(left) || !isApplied(right) || left === right { return null }
+    if !mentions(left, scope) && !mentions(right, scope) { return null }
+    return agreed(left, right, scope)
+  }
+
+  static def agreed(left: TypedAST.Type, right: TypedAST.Type, scope: TypeParamScope): TypedAST.Type? {
+    if left === right { return left }
+    if isOpen(left, scope) { return right }
+    if isOpen(right, scope) { return left }
+    if !isApplied(left) || !isApplied(right) { return null }
+    val l = asApplied(left)
+    val r = asApplied(right)
+    val ls = l.typeArguments()
+    val rs = r.typeArguments()
+    if !TypeRelations::sameClass(l.raw(), r.raw()) || ls.length != rs.length { return null }
+    val arguments = new TypedAST.Type[ls.length]
+    for var i: Int = 0; i < ls.length; i++ {
+      val argument = agreed(ls[i], rs[i], scope)
+      if argument == null { return null }
+      arguments[i] = argument as TypedAST.Type
+    }
+    return asType(AppliedTypeViews::appliedType(l.raw(), arguments))
+  }
+}

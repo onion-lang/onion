@@ -37,6 +37,7 @@ public:
   def table(): ClassTable = typing.table_()
   def definition(): TypedAST.ClassDefinition = ctx.currentDefinition()
   def mapper(): TypeNameResolver = ctx.currentMapper()
+  def typeParams(): TypeParamScope = typing.typeParams_()
   def staticImportedList(): StaticImportList = ctx.staticImports()
   def rootClass(): TypedAST.ClassType = root
   def sourceFile(): String = ctx.unit.sourceFile()

@@ -525,8 +525,36 @@ final class OnionClosures {
     return t
   }
 
+  /**
+   * The body typed against `template`. A type variable the call has yet to fix must not end up in
+   * the result: `xs.flatMap { x -> [x] }` against `List[U]` is a `List[Int]`, not a `List[U]`. Such
+   * a body is typed once more on its own, and that result stands when it leaves nothing open.
+   */
   def inferReturnType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
                       template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
+    val guided = inferReturnTypeAgainst(node, context, argTypes, template, expressionBody)
+    if template == null || !host.mentionsOpenVariable(template as TypedAST.Type) { return guided }
+    if guided != null && !leavesOpen(guided as TypedAST.Type) { return guided }
+    val alone = inferReturnTypeAgainst(node, context, argTypes, null, expressionBody)
+    if alone == null || leavesOpen(alone as TypedAST.Type) { return guided }
+    return alone
+  }
+
+  /** Whether a type has an argument that nothing has fixed: another method's type variable, `?`, or none given at all. */
+  def leavesOpen(t: TypedAST.Type): Boolean {
+    if host.mentionsOpenVariable(t) { return true }
+    if isNullable(t) { return leavesOpen(asType(innerOf(t))) }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() {
+        if isWildcard(argument) || leavesOpen(argument) { return true }
+      }
+      return false
+    }
+    return isClassType(t) && !isTypeVariable(t) && host.typeParameterCount(asClassType(t)) > 0
+  }
+
+  def inferReturnTypeAgainst(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[],
+                             template: TypedAST.Type?, expressionBody: Boolean): TypedAST.Type? {
     if expressionBody { return inferReturnTypeFromExpressionBody(node, context, argTypes, template) }
     return inferReturnTypeFromReturns(node, context, argTypes, template)
   }
@@ -557,7 +585,7 @@ final class OnionClosures {
 
   def returnsType(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], template: TypedAST.Type?): Object {
     if addClosureArguments(host.arguments(node), argTypes, context, node.body()) == null { return nothing() }
-    val collected = host.startReturnCollection(context)
+    val collected = host.startReturnCollection(context, template)
     // The last expression counts as one more `return` (#3025).
     var translated = false
     var tailType: TypedAST.Type? = null

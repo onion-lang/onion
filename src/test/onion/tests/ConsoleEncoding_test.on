@@ -67,8 +67,15 @@ public:
       assertEquals(decide(["native.encoding": "UTF-8", "file.encoding": "UTF-8"]), new ConsoleDecision(false, false))
     }
 
+    test("without a locale, Linux and macOS write UTF-8 in place of ASCII") {
+      assertEquals(decide(["native.encoding": "ANSI_X3.4-1968"], os = "Linux"), new ConsoleDecision(true, true))
+      assertEquals(decide(["native.encoding": "US-ASCII", "stdout.encoding": "US-ASCII", "stderr.encoding": "UTF-8"], os = "Mac OS X"),
+        new ConsoleDecision(true, false))
+      assertEquals(decide(["native.encoding": "ANSI_X3.4-1968"], mode = ConsoleEncodingMode::NATIVE, os = "Linux"), new ConsoleDecision(false, false))
+    }
+
     test("other platforms are left alone unless UTF-8 is asked for") {
-      assertEquals(decide(["native.encoding": "ANSI_X3.4-1968"], os = "Linux"), new ConsoleDecision(false, false))
+      assertEquals(decide(["native.encoding": "ISO-8859-1"], os = "Linux"), new ConsoleDecision(false, false))
       assertEquals(decide([:], os = "Mac OS X"), new ConsoleDecision(false, false))
       assertEquals(decide([:], mode = ConsoleEncodingMode::UTF8, os = "Linux"), new ConsoleDecision(true, true))
     }

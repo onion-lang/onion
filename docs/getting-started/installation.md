@@ -147,7 +147,9 @@ diagnostics in UTF-8 when the output is not a Windows console: a pipe, a file, o
 such as Git Bash (mintty). A real console (cmd.exe, PowerShell, Windows Terminal, the VS Code
 terminal) keeps its own code page, which it already displays correctly. Each of stdout and
 stderr is judged separately, so `onion script.on > out.txt` writes UTF-8 to the file while
-diagnostics on the console stay readable. Other platforms are unchanged. Source files are
+diagnostics on the console stay readable. On other platforms, only a missing locale matters: in a
+container or under cron, Java would turn every `é` into `?`, in output, arguments and file names.
+Onion uses UTF-8 there. Source files are
 read as UTF-8 unless `-encoding` says otherwise.
 
 Standard input follows the same rule: `IO::readLine` and the other `IO` readers decode a pipe

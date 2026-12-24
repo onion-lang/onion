@@ -695,7 +695,7 @@ public:
       if hasErasureTwinExtension(targetType, name, target) { attempt(node, target, first, args, preliminaryParams, untyped, context, expected) }
       return Absent::noTerm()
     }
-    foreach m in candidates.preludeBySpecificity(toArray(found)) {
+    foreach m in candidates.builtinBySpecificity(toArray(found)) {
       val t: TypedAST.Term? = attempt(node, target, m, args, preliminaryParams, untyped, context, expected)
       if t != null { return t as TypedAST.Term }
     }

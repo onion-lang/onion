@@ -4,6 +4,8 @@
 // must be listed in ExtensionContainers::prelude().
 module onion.prelude
 
+import { onion.typeclass.Numeric }
+
 extension onion.Range {
   // Every n-th value of the range, starting with its first: (0..<10).step(3) is [0, 3, 6, 9].
   def step(n: Int): List[Int] {
@@ -219,6 +221,60 @@ extension[T] Iterable[T] {
     }
     return true
   }
+
+  // The rest does what the List method of the same name does; a List's own wins there.
+
+  // The lists `f` makes of each element, one after the other.
+  def flatMap[R](f: T -> List[R]): List[R] = this.toList().flatMap(f)
+
+  // What `f` makes of each element, without the nulls.
+  def mapNotNull[R extends Object](f: T -> R?): List[R] = this.toList().mapNotNull(f)
+
+  // The first element `p` accepts, or null.
+  def find(p: T -> Boolean): T? = this.toList().find(p)
+
+  // How many elements `p` accepts.
+  def count(p: T -> Boolean): Int = this.toList().count(p)
+
+  // The accepted elements and the others, as two lists.
+  def partition(p: T -> Boolean): List[List[T]] = this.toList().partition(p)
+
+  // The elements under each key, in first-seen key order.
+  def groupBy[K](keyOf: T -> K): Map[K, List[T]] = this.toList().groupBy(keyOf)
+
+  // How many elements fall under each key, in first-seen key order.
+  def countBy[K](keyOf: T -> K): Map[K, Int] = this.toList().countBy(keyOf)
+
+  // Each element under its key; the last one wins.
+  def associateBy[K](keyOf: T -> K): Map[K, T] = this.toList().associateBy(keyOf)
+
+  // Each element with the value `valueOf` gives it.
+  def associateWith[V](valueOf: T -> V): Map[T, V] = this.toList().associateWith(valueOf)
+
+  // The elements in the order of their keys.
+  def sortedBy(key: T -> ?): List[T] = this.toList().sortedBy { x -> key.call(x) }
+
+  // The same, greatest key first.
+  def sortedByDescending(key: T -> ?): List[T] = this.toList().sortedByDescending { x -> key.call(x) }
+
+  // The elements in the order of a comparator, such as `(a, b) -> a.size - b.size`.
+  def sortedWith(order: Comparator[T]): List[T] {
+    val out = this.toList()
+    out.sort(order)
+    return out
+  }
+
+  // The element with the greatest key, or null when there is none; the first of equals.
+  def maxBy(key: T -> ?): T? = Extremes::by(this, key, 1)
+
+  // The element with the smallest key, or null when there is none; the first of equals.
+  def minBy(key: T -> ?): T? = Extremes::by(this, key, -1)
+
+  // The sum of `f` over the elements, exact for the type of `f`.
+  def sumBy[R: Numeric](f: T -> R): R = this.toList().sumBy(f)
+
+  // The elements as text, with `separator` between them.
+  def join(separator: String): String = this.toList().join(separator)
 }
 
 // Sorting a List whose elements have a natural order. The bound is why this is a block of

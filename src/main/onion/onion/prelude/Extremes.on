@@ -1,0 +1,35 @@
+module onion.prelude
+
+/** What `maxBy` and `minBy` run, on a List and on any other Iterable. */
+final class Extremes {
+public:
+  /** The first element with the greatest key (`sign` 1) or the smallest (-1). A null key and NaN lose to any other. */
+  static def by[T](items: Iterable[T]?, key: T -> ?, sign: Int): T {
+    var best: T = null
+    var bestKey: Object? = null
+    if items == null { return best }
+    var first = true
+    foreach item: T in items {
+      val found: Object? = key.call(item)
+      val k: Object? = if isNaN(found) { null } else { found }
+      if first || (k != null && (bestKey == null || compareMixed(k, bestKey) * sign > 0)) {
+        best = item
+        bestKey = k
+        first = false
+      }
+    }
+    return best
+  }
+
+private:
+  static def isNaN(key: Object?): Boolean =
+    (key is JDouble && (key as JDouble).isNaN()) || (key is JFloat && (key as JFloat).isNaN())
+
+  // Numbers of different types, or of a type with no order of its own, compare as doubles.
+  static def compareMixed(a: Object, b: Object): Int {
+    if a is Number && b is Number && (a.getClass() != b.getClass() || !(a is Comparable)) {
+      return JDouble::compare((a as Number).doubleValue(), (b as Number).doubleValue())
+    }
+    return Integer::signum((a as Comparable[Object]).compareTo(b))
+  }
+}

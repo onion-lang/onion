@@ -961,6 +961,32 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - A predicate that returns `null` counts as `false` in `filter`, `exists` and `forAll`.
 - A trailing lambda works too: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
+### Grouping, ordering and the rest
+
+These do what the `List` method of the same name does. The receiver stays as it is.
+
+```onion
+val r = 1..5
+r.groupBy(x -> x % 2)                               // {1=[1, 3, 5], 0=[2, 4]}
+r.countBy(x -> x % 2)                               // {1=3, 0=2}
+r.partition(x -> x > 3)                             // [[4, 5], [1, 2, 3]]
+r.sortedBy(x -> -x)                                 // [5, 4, 3, 2, 1]
+r.sortedByDescending(x -> x)                        // [5, 4, 3, 2, 1]
+r.sortedWith((a, b) -> b - a)                       // [5, 4, 3, 2, 1]
+r.maxBy(x -> x % 4)                                 // 3
+r.minBy(x -> x % 4)                                 // 4
+r.sumBy(x -> x * 2)                                 // 30
+r.count(x -> x > 3)                                 // 2
+r.find(x -> x > 3)                                  // 4
+r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
+r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
+r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
+r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.join(", ")                                        // "1, 2, 3, 4, 5"
+```
+
+`maxBy`, `minBy` and `find` return `T?` here: null when there is no such element.
+
 ### `map`, `filter` and `toList` on a List or a Set
 
 A `List` and a `Set` have a `map`, `filter` or `toList` of their own. Which one a call

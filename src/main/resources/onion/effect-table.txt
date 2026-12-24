@@ -459,6 +459,7 @@ onion.prelude.Extension$Map_K_V#getOrPut=mutate
 onion.prelude.Extension$List_T#*=pure
 onion.prelude.Extension$List_C#*=pure
 onion.prelude.Extension$Iterable_T#*=pure
+onion.prelude.Extremes#*=pure
 onion.prelude.Extension$onion_Range#*=pure
 onion.prelude.Extension$int_Array#*=pure
 onion.prelude.Extension$long_Array#*=pure

@@ -5,12 +5,10 @@ import {
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.Typing
-  java.util.HashSet
 }
 
 final class ExtensionHost(val typing: Typing, val calls: CallTyping) {
   val resolver: OnionExtensionCandidates = new OnionExtensionCandidates(this)
-  val prelude: HashSet[String] = new HashSet[String]()
 
   def prepend(receiver: TypedAST.Type, args: TypedAST.Type[]): TypedAST.Type[] {
     val result = new TypedAST.Type[args.length + 1]
@@ -32,10 +30,6 @@ public:
     typing.lookupExtensionMethods(name).toArray(new TypedAST.ExtensionMethodDefinition[0])
   def arrayExtensionReceiver(): String = "<array>"
   def isBuiltinContainer(name: String): Boolean = ExtensionContainers::isBuiltin(name)
-  def isPreludeContainer(name: String): Boolean {
-    if prelude.isEmpty() { foreach entry in ExtensionContainers::prelude() { prelude.add(entry) } }
-    return prelude.contains(name)
-  }
   def isAssignableWithBoxing(left: TypedAST.Type, right: TypedAST.Type): Boolean = calls.isAssignableWithBoxing(left, right)
   def typeArguments(tp: TypedAST.AppliedClassType): TypedAST.Type[] = tp.typeArguments()
   def isStatic(m: TypedAST.Method): Boolean = Modifier::isStatic(m.modifier())

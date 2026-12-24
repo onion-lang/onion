@@ -2052,6 +2052,32 @@ r.forAll((x: Int) -> x > 0)                 // すべての要素が条件を満
 - `filter`、`exists`、`forAll` では、述語が返した `null` は `false` として扱います。
 - 末尾ラムダでも書けます: `r.map { x -> x * 2 }`、`r.foldl(0) { acc, x -> acc + x }`。
 
+### グループ分けや並べ替えなど
+
+`List` の同じ名前のメソッドと同じ働きをします。レシーバは変わりません。
+
+```onion
+val r = 1..5
+r.groupBy(x -> x % 2)                               // {1=[1, 3, 5], 0=[2, 4]}
+r.countBy(x -> x % 2)                               // {1=3, 0=2}
+r.partition(x -> x > 3)                             // [[4, 5], [1, 2, 3]]
+r.sortedBy(x -> -x)                                 // [5, 4, 3, 2, 1]
+r.sortedByDescending(x -> x)                        // [5, 4, 3, 2, 1]
+r.sortedWith((a, b) -> b - a)                       // [5, 4, 3, 2, 1]
+r.maxBy(x -> x % 4)                                 // 3
+r.minBy(x -> x % 4)                                 // 4
+r.sumBy(x -> x * 2)                                 // 30
+r.count(x -> x > 3)                                 // 2
+r.find(x -> x > 3)                                  // 4
+r.flatMap(x -> [x, x])                              // [1, 1, 2, 2, ...]
+r.mapNotNull(x -> if x > 3 { x } else { null })     // [4, 5]
+r.associateBy(x -> "k" + x)                         // {k1=1, k2=2, ...}
+r.associateWith(x -> x * x)                         // {1=1, 2=4, ...}
+r.join(", ")                                        // "1, 2, 3, 4, 5"
+```
+
+ここでの `maxBy`、`minBy`、`find` は `T?` を返します。該当する要素がなければ null です。
+
 ### List と Set での `map`、`filter`、`toList`
 
 `List` と `Set` は自分の `map`、`filter`、`toList` を持っています。

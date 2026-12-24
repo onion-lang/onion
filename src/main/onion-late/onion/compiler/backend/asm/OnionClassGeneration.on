@@ -49,6 +49,7 @@ final class OnionClassBook {
   var hostClass: TypedAST.ClassDefinition
   var closureCounter: Int = 0
   var made: ArrayList[CompiledClass] = new ArrayList[CompiledClass]()
+  val anonymousClasses: ArrayList[TypedAST.ClassDefinition] = new ArrayList[TypedAST.ClassDefinition]()
   var methodAccessors: LinkedHashMap[TypedAST.Method, String] = new LinkedHashMap[TypedAST.Method, String]()
   var fieldAccessors: LinkedHashMap[FieldAccessKey, String] = new LinkedHashMap[FieldAccessKey, String]()
 
@@ -73,6 +74,10 @@ public:
   }
 
   def addClosure(compiled: CompiledClass): void { made.add(compiled) }
+
+  /** Each class of `new L { ... }` once, though a `finally` block repeats its code. */
+  def addAnonymous(made: TypedAST.ClassDefinition): void { if !anonymousClasses.contains(made) { anonymousClasses.add(made) } }
+  def anonymous(): List[TypedAST.ClassDefinition] = anonymousClasses
 
   def closures(): List[CompiledClass] = new ArrayList[CompiledClass](made)
 

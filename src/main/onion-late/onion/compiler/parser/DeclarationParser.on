@@ -830,6 +830,7 @@ protected:
    */
   static def namedType(init: AST.Expression): AST.TypeNode? {
     if init is AST.NewObject { return (init as AST.NewObject).typeRef() }
+    if init is AST.AnonymousObject { return (init as AST.AnonymousObject).typeRef() }
     if init is AST.NewArray {
       val made = init as AST.NewArray
       var desc: AST.TypeDescriptor = made.typeRef().desc()
@@ -854,6 +855,44 @@ protected:
     if e is AST.BooleanLiteral { return AST::K_BOOLEAN() }
     if e is AST.CharacterLiteral { return AST::K_CHAR() }
     return null
+  }
+
+  /** The body of `new L(args) { members }`: fields and methods. Java's `public:` may open it. */
+  def anonymousObject(t: Token, ty: AST.TypeNode, args: JList[AST.Expression]): AST.Expression {
+    enterDefault()
+    expect(K::LBRACE)
+    enterOperand()
+    if kind(1) == K::K_PUBLIC && kind(2) == K::COLON {
+      next()
+      next()
+    }
+    val fields = new ArrayList[AST.FieldDeclaration]()
+    val methods = new ArrayList[AST.AnonymousMethod]()
+    while kind(1) == K::K_VAL || kind(1) == K::K_VAR || kind(1) == K::K_DEF || kind(1) == K::K_OVERRIDE {
+      if kind(1) == K::K_VAL || kind(1) == K::K_VAR { fields.add(fieldDecl(0)) } else { methods.add(anonymousMethod()) }
+    }
+    recordExpected4(K::K_VAL, K::K_VAR, K::K_DEF, K::K_OVERRIDE)
+    expect(K::RBRACE)
+    leaveCondition()
+    leaveDefault()
+    return new AST.AnonymousObject(p(t), ty, args, fields, methods)
+  }
+
+  /** A method of `new L { ... }`. It always has a body, and takes no contract. */
+  def anonymousMethod(): AST.AnonymousMethod {
+    val at = peek(1)
+    val method = methodDecl(optionalModifiers())
+    val body: AST.BlockExpression? = method.block()
+    if body == null || !method.requiresList().isEmpty() || !method.ensuresList().isEmpty() {
+      recordExpected2(K::LBRACE, K::ASSIGN)
+      throw fail()
+    }
+    val params = new ArrayList[AST.Argument]()
+    params.add(new AST.Argument(method.location(), "this", slot(null as AST.TypeNode?), slot(null as AST.Expression?), false))
+    params.addAll(method.argsList())
+    val header = AST::withoutBody(method)
+    return new AST.AnonymousMethod(header,
+      new AST.ClosureExpression(method.location(), functionTypeNode(at, params.size()), "call", params, null, body as AST.BlockExpression))
   }
 
   /** Whether `= value` follows, with a value that names its type. */

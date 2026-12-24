@@ -74,6 +74,7 @@ member_decl           ::= field_decl
                        | method_decl
                        | constructor_decl
 
+object_body           ::= '{' ['public' ':'] (('val' | 'var') id (':' type ['=' term] | '=' term) eos | 'override'? method_decl)* '}'   (* every method has a body *)
 field_decl            ::= modifiers ('val' | 'var') id (':' type ['=' term] | '=' term) eos   (* no type: `new`, a literal or `(e as T)` only *)
 delegated_field_decl  ::= modifiers 'forward' ('val' | 'var') id ':' type ['=' term] eos
 
@@ -136,7 +137,7 @@ primary               ::= id
                        | type '::' id
                        | type '::' id '(' terms? ')'
                        | type '::' id type_arguments '(' terms? ')'
-                       | 'new' type ('[' terms? ']' | ['(' terms? ')'])
+                       | 'new' type ('[' terms? ']' | ['(' terms? ')'] object_body?)   (* no object_body in a condition *)
                        | list_literal
                        | lambda
                        | 'this' | 'self' | 'super'

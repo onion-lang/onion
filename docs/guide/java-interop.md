@@ -298,15 +298,27 @@ val thread: Thread = new Thread(task)
 thread.start()
 ```
 
-Onion has no anonymous classes: Java's `new Runnable() { ... }` is a syntax error.
-For an interface with one abstract method, pass a lambda instead:
+For an interface with one abstract method, a lambda is enough:
 
 ```onion
 val thread: Thread = new Thread(() -> println("Task is running"))
 thread.start()
 ```
 
-Otherwise, declare a named class as above (`extends` for a class, `conforms` for an interface).
+For several methods, or to extend a Java class, implement it on the spot, as Java's anonymous
+classes do ([details](inheritance.md#implementing-on-the-spot)):
+
+```onion
+import { java.util.* }
+
+val recent = new LinkedHashMap[String, Int](16, 0.75f, true) {
+  override def removeEldestEntry(e: Map.Entry[String, Int]): Boolean = size() > 2
+}
+recent["a"] = 1
+recent["b"] = 2
+recent["c"] = 3
+println(recent)   // {b=2, c=3}
+```
 
 ### Comparable Example
 

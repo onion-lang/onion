@@ -1,0 +1,39 @@
+import { regression.CompilerSuite }
+
+/** What the compiler reports about `new L { members }`. */
+class AnonymousObjectErrorsSpec extends CompilerSuite {
+  val counter: String = """interface Counter {
+  def add(n: Int): void
+  def total(): Int
+}
+"""
+
+  def codes(program: String): String = errorCodes(program, "Test.on", 10).toString()
+
+public:
+  def this {
+    test("a class body's rules hold, at the line of the mistake") {
+      assert(codes(counter + "val c = new Counter { def add(n: Int): void { } }\n") == "[E0037]")
+      assert(codes(counter + "val c = new Counter { def add(n: Int): void { }\ndef total(): Int = \"x\" }\n") == "[E0000]")
+      assert(codes(counter + "val c = new Counter { def add(n: Int): void { return 1 }\ndef total(): Int = 1 }\n") == "[E0020]")
+      assert(codes(counter + "val c = new Counter { override def ad(n: Int): void { }\ndef add(n: Int): void { }\ndef total(): Int = 1 }\n") == "[E0068]")
+      assert(codes("val s = new String(\"a\") { }\n") == "[E0018]")
+      assert(codes("record R(a: Int)\nval r = new R(1) { }\n") == "[E0018]")
+      assert(codes("val r = new Runnable { val name: String; def run(): void { } }\n") == "[E0130]")
+    }
+
+    test("a missing method is named with the type, not with a made-up class name") {
+      val text = messages(counter + "val c = new Counter { def add(n: Int): void { } }\n", "Test.on", 10, "\n")
+      assert(text.contains("new Counter") && !text.contains("Anon"), text)
+    }
+
+    test("a tool's effects include what the body does") {
+      val tool = "interface A { def f(): String }\n"
+      val body = "{ val a = new A { def f(): String = Files::readText(p) }\nprintln(a.f()) }\n"
+      assert(codes(tool + "tool show(p: String) requires { console, read(p) } " + body) == "[]")
+      assert(codes(tool + "tool show(p: String) requires { console } " + body) == "[E0077]")
+    }
+  }
+}
+
+new AnonymousObjectErrorsSpec().run()

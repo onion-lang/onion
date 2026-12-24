@@ -36,6 +36,8 @@ final class CallTyping {
   val unqualified: OnionUnqualifiedCalls
 
 public:
+  def pass(): TypingBodyPass = pass
+  def throughAccessor(term: TypedAST.Term): TypedAST.Term = supers.throughAccessor(term)
   def this(state: Typing, ctx: BodyTypingContext, pass: TypingBodyPass, host: BodyHost) {
     this.state = state
     this.ctx = ctx

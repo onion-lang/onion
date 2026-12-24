@@ -347,10 +347,13 @@ public:
     val lhs = node.lhs()
     if lhs is AST.Id {
       val id = lhs as AST.Id
-      if context.lookup(id.name()) == null && isImplicitInstanceField(id.name(), context) {
+      val unnamed = OnionAnonymousObjects::selfIn(context)
+      val ofSelf = unnamed != null && unnamed.findField(id.name()) != null
+      if context.lookup(id.name()) == null && (ofSelf || isImplicitInstanceField(id.name(), context)) {
         // A bare instance field assigns through `this`.
         val loc = node.location()
-        val rewritten = new AST.Assignment(loc, new AST.MemberSelection(loc, new AST.CurrentInstance(loc), id.name()), node.rhs())
+        val receiver = if ofSelf { new AST.CurrentInstance(loc) } else { AST.CurrentInstance::enclosing(loc) }
+        val rewritten = new AST.Assignment(loc, new AST.MemberSelection(loc, receiver, id.name()), node.rhs())
         return processMemberAssign(rewritten, context)
       }
       if context.lookup(id.name()) == null {

@@ -127,6 +127,7 @@ public:
       case n: AST.Negate => return host.unaryNumeric(n, "-", minus, context)
       case n: AST.NewArray => return host.newArray(n, context)
       case n: AST.NewArrayWithValues => return host.newArrayWithValues(n, context)
+      case n: AST.AnonymousObject => return host.anonymousObject(n, context, expected)
       case n: AST.NewObject => return host.newObject(n, context, expected)
       case n: AST.Not => return host.unaryBoolean(n, "!", not, context)
       case n: AST.BitNot => return host.unaryIntegral(n, "~", bitNot, context)

@@ -44,6 +44,8 @@ public:
  */
 final class OnionConstructionTyping {
   val host: ConstructionHost
+  /** The `new L(args)` of the last `new L(args) { ... }`. */
+  var subclassed: AST.NewObject? = null
 
   static def noRefs(): TypedAST.ConstructorRef[] {
     val absent: TypedAST.ConstructorRef[]? = null
@@ -334,7 +336,7 @@ final class OnionConstructionTyping {
     t is TypedAST.ClassType && !(t is TypedAST.AppliedClassType) && (t as TypedAST.ClassType).typeParameters().length > 0
 
   /** `val b: Box[String] = new Box("x")`: the expected type's arguments for a bare generic class. */
-  def diamondType(node: AST.NewObject, expected: TypedAST.Type?): TypedAST.ClassType? {
+  internal def diamondType(node: AST.NewObject, expected: TypedAST.Type?): TypedAST.ClassType? {
     if !(expected is TypedAST.AppliedClassType) { return null }
     val exp = expected as TypedAST.AppliedClassType
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
@@ -852,7 +854,7 @@ public:
   }
 
   def constructorAccessible(node: AST.NewObject, ctor: TypedAST.ConstructorRef): Boolean {
-    if host.isConstructorAccessibleByNew(ctor) { return true }
+    if host.isConstructorAccessibleByNew(ctor) || (node === subclassed && Modifier::isProtected(ctor.modifier())) { return true }
     host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(ctor.affiliation(), "new", ctor.getArgs(), host.definition()))
     return false
   }
@@ -1298,6 +1300,12 @@ public:
     return Items::of(ctor, params, sources)
   }
 
+  /** `new L(args) { ... }`: as `new L(args)`, where `L` may be abstract and its constructor protected. */
+  def typeForSubclass(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    subclassed = node
+    return typeNewObject(node, context, expected)
+  }
+
   def typeNewObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     var typeRefOrNull: TypedAST.ClassType? = diamondType(node, expected)
     if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
@@ -1317,7 +1325,7 @@ public:
       }
     }
     val typeRef = typeRefOrNull as TypedAST.ClassType
-    if Modifier::isAbstract(rawOf(typeRef).modifier()) {
+    if Modifier::isAbstract(rawOf(typeRef).modifier()) && !(node === subclassed) {
       host.report(SemanticError::ABSTRACT_CLASS_INSTANTIATION, node, Items::of(typeRef))
       return Absent::noTerm()
     }

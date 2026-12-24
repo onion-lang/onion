@@ -416,6 +416,14 @@ public:
       val n = expr as AST.NewObject
       return new AST.NewObject(n.location(), n.typeRef(), rewriteExpressions(n.argsList()))
     }
+    if expr is AST.AnonymousObject {
+      val n = expr as AST.AnonymousObject
+      val fields = new java.util.ArrayList[AST.FieldDeclaration]()
+      foreach f in n.fieldsList() { fields.add(AST::withInit(f, rewriteNullable(f.init()))) }
+      val methods = new java.util.ArrayList[AST.AnonymousMethod]()
+      foreach m in n.methodsList() { methods.add(new AST.AnonymousMethod(m.header(), rewriteExpression(m.body()) as AST.ClosureExpression)) }
+      return new AST.AnonymousObject(n.location(), n.typeRef(), rewriteExpressions(n.argsList()), fields, methods)
+    }
     if expr is AST.UnqualifiedFieldReference { return expr }
     if expr is AST.UnqualifiedMethodCall {
       val m = expr as AST.UnqualifiedMethodCall

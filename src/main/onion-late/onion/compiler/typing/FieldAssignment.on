@@ -198,7 +198,7 @@ public:
  */
 final class FieldAssignment {
   /** Whether a field of the type needs a value: the default of any other type is one of its values. */
-  static def needsValue(modifiers: Int, tp: TypedAST.Type): Boolean {
+  internal static def needsValue(modifiers: Int, tp: TypedAST.Type): Boolean {
     if Modifier::isFinal(modifiers) { return true }
     if tp is TypedAST.BasicType || tp is TypedAST.NullableType { return false }
     return !(tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability() == TypedAST.Nullability::Nullable)

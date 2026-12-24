@@ -355,7 +355,7 @@ final class DapEvaluator(val values: DapValues, val thread: ThreadReference, val
       if e is AST.GreaterOrEqual { return JBoolean::valueOf(compared(x, y) >= 0) }
       if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication || e is AST.Division || e is AST.Modulo { return arithmetic(e, x, y) }
     }
-    throw refuse(if e is AST.NewObject { "`new`" } else if e is AST.ClosureExpression { "a lambda" } else { "this kind of expression" })
+    throw refuse(if e is AST.NewObject || e is AST.AnonymousObject { "`new`" } else if e is AST.ClosureExpression { "a lambda" } else { "this kind of expression" })
   }
 
   static def parsed(expression: String): AST.Expression {

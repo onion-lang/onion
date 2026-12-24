@@ -671,6 +671,7 @@ public:
     var _invariantSources: List[AST.Expression] = TypedAST::emptyList()
     var _historySources: List[AST.Expression] = TypedAST::emptyList()
     var _isTopLevelContainer: Boolean = false
+    var _isAnonymous: Boolean = false
     var _extensionReceiverName: Optional[String] = Optional::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
@@ -698,6 +699,9 @@ public:
     def setInvariantSources(x: List[AST.Expression]): void { _invariantSources = x }
     def historySources(): List[AST.Expression] = _historySources
     def setHistorySources(x: List[AST.Expression]): void { _historySources = x }
+    /** The class of `new L { ... }`; it is generated where the object is made. */
+    def isAnonymous(): Boolean = _isAnonymous
+    def setAnonymous(x: Boolean): void { _isAnonymous = x }
     def isTopLevelContainer(): Boolean = _isTopLevelContainer
     def setTopLevelContainer(x: Boolean): void { _isTopLevelContainer = x }
     def extensionReceiverName(): Optional[String] = _extensionReceiverName
@@ -771,6 +775,7 @@ public:
     var _vararg: Boolean = false
     var _frame: LocalFrame? = null
     var _leadingStatements: Int = 0
+    var _beforeSuper: ActionStatement[] = new ActionStatement[0]
     var _throwsTypes: ClassType[] = new ClassType[0]
     var _defaultsHeldBackBy: List[String]? = null
     var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
@@ -790,6 +795,9 @@ public:
     def setVararg(x: Boolean): void { _vararg = x }
     def frame(): LocalFrame = _frame as LocalFrame
     def setFrame(x: LocalFrame): void { _frame = x }
+    /** Stores into the class's own fields that precede `super(...)`, so that a method it calls sees them. */
+    def beforeSuper(): ActionStatement[] = _beforeSuper
+    def setBeforeSuper(x: ActionStatement[]): void { _beforeSuper = x }
     /** How many statements of the body run before the field initializers. */
     def leadingStatements(): Int = _leadingStatements
     def setLeadingStatements(x: Int): void { _leadingStatements = x }

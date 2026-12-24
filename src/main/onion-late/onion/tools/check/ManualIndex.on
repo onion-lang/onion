@@ -1,0 +1,218 @@
+module onion.tools.check
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.Locale
+}
+
+/** A section with where it stands in its page (`DateTime > Comparison`) and the words in it. */
+final class ManualEntry(val section: ManualSection, val path: String, val counts: HashMap[String, Int], val length: Double) {
+public:
+  def text(): String = section.text()
+  def page(): String = section.page()
+  def heading(): String = path + "  (page " + section.page() + ")"
+  def lengthOf(): Double = length
+  def countOf(word: String): Int = counts.get(word) ?: 0
+}
+
+/**
+ * Finds the sections of the documentation that answer a question, by BM25: a rare word counts for more
+ * than a common one, and a long section gains nothing from its length.
+ */
+final class ManualIndex {
+  static val built: HashMap[String, ManualIndex] = new HashMap[String, ManualIndex]()
+  static val TITLE: Int = 4
+  static val PARENT: Int = 2
+  static val BLOCK_LENGTH: Int = 500
+  static val COMMON: List[String] = ["a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for", "from", "how", "i", "in",
+    "into", "is", "it", "its", "of", "on", "onion", "or", "that", "the", "their", "there", "this", "to", "what", "when", "which", "with",
+    "を", "に", "の", "は", "が", "で", "と", "も", "へ", "する", "した"]
+  // Two names for one thing: the words of a question on the left, the documentation's on the right.
+  static val SAME: Map[String, String] = ["environment": "env", "subprocess": "proc", "process": "proc", "folder": "directory", "dir": "directory",
+    "exception": "throw", "async": "future", "asynchronous": "future", "dictionary": "map", "hashmap": "map", "array": "list", "loop": "foreach",
+    "delete": "remove", "argument": "arg", "parameter": "arg", "decimal": "double", "nullable": "null", "sorted": "sort", "sorting": "sort"]
+
+  val entries: List[ManualEntry] = new ArrayList[ManualEntry]()
+  val holding: HashMap[String, Int] = new HashMap[String, Int]()
+  var average: Double = 1.0
+
+  static def stem(word: String): String {
+    var w = word
+    if w.length() > 4 && w.endsWith("ies") { w = w.substring(0, w.length() - 3) + "y" }
+    else if w.length() > 3 && w.endsWith("s") && !w.endsWith("ss") { w = w.substring(0, w.length() - 1) }
+    if w.length() > 5 && w.endsWith("ing") { w = w.substring(0, w.length() - 3) }
+    else if w.length() > 4 && w.endsWith("ed") { w = w.substring(0, w.length() - 2) }
+    val same: String? = SAME.get(w)
+    return if same == null { w } else { same!! }
+  }
+
+  static def add(word: String, times: Int, out: HashMap[String, Int]): void {
+    if word.isEmpty() || COMMON.contains(word) { return }
+    val known: Int = out.get(word) ?: 0
+    out.put(word, known + times)
+  }
+
+  /** The words of `text`; `readLines` is itself, `read` and `line`, and Japanese is cut into pairs of characters. */
+  static def count(text: String, times: Int, out: HashMap[String, Int]): void {
+    foreach piece in text.split("[^\\p{L}\\p{N}ー]+") {
+      if piece.isEmpty() { continue }
+      if piece.codePointAt(0) >= 0x3000 {
+        if piece.length() == 1 { add(piece, times, out) }
+        for var i: Int = 0; i + 2 <= piece.length(); i++ { add(piece.substring(i, i + 2), times, out) }
+        continue
+      }
+      val whole = piece.toLowerCase(Locale::ROOT)
+      add(stem(whole), times, out)
+      val parts = piece.split("(?<=[a-z0-9])(?=[A-Z])")
+      if parts.length > 1 { foreach part in parts { add(stem(part.toLowerCase(Locale::ROOT)), times, out) } }
+    }
+  }
+
+  static def countsOf(text: String): HashMap[String, Int] {
+    val out = new HashMap[String, Int]()
+    count(text, 1, out)
+    return out
+  }
+
+  def include(section: ManualSection, above: List[String]): void {
+    val counts = countsOf(section.text())
+    count(section.title(), TITLE, counts)
+    foreach title in above { count(title, PARENT, counts) }
+    var length = 0
+    foreach n in counts.values() { length += n }
+    foreach word in counts.keySet() {
+      val known: Int = holding.get(word) ?: 0
+      holding.put(word, known + 1)
+    }
+    val path = new ArrayList[String](above)
+    path.add(section.title())
+    entries.add(new ManualEntry(section, String::join(" > ", path), counts, length as Double))
+    average += length as Double
+  }
+
+  /** How much `word` tells the sections apart. */
+  def weight(word: String): Double {
+    val n: Int = holding.get(word) ?: 0
+    return Math::log(1.0 + ((entries.size() - n) as Double + 0.5) / (n as Double + 0.5))
+  }
+
+  def score(entry: ManualEntry, words: List[String]): Double {
+    var total = 0.0
+    var matched = 0
+    foreach word in words {
+      val n = entry.countOf(word) as Double
+      if n == 0.0 { continue }
+      matched += 1
+      total += weight(word) * n * 2.2 / (n + 1.2 * (0.4 + 0.6 * entry.lengthOf() / average))
+    }
+    // A section about all of the question beats one that repeats a part of it.
+    if matched > 0 { total = total * (matched as Double + 1.0) / (words.size() as Double + 1.0) }
+    // What an error means is seldom the answer to how something is done; `explain` has those.
+    return if entry.page() == "reference/error-codes" { total * 0.6 } else { total }
+  }
+
+  def this(language: String) {
+    foreach name in Manual::pages(language) {
+      val above = new ArrayList[ManualSection]()
+      foreach s in Manual::outline(language, name) {
+        while !above.isEmpty() && above[above.size() - 1].level() >= s.level() { above.remove(above.size() - 1) }
+        val titles = new ArrayList[String]()
+        // The title of the page says little that its name does not.
+        foreach each in above { if each.level() > 1 { titles.add(each.title()) } }
+        if !s.text().isEmpty() { include(s, titles) }
+        above.add(s)
+      }
+    }
+    average = average / Math::max(1, entries.size())
+  }
+
+public:
+  static synchronized def of(language: String): ManualIndex {
+    val known: ManualIndex? = built.get(language)
+    if known != null { return known!! }
+    val made = new ManualIndex(language)
+    built.put(language, made)
+    return made
+  }
+
+  static def wordsOf(query: String): List[String] = new ArrayList[String](countsOf(query).keySet())
+
+  /** The sections that fit `query` best, best first. */
+  def search(query: String, limit: Int): List[ManualEntry] {
+    val words = wordsOf(query)
+    val scores = new HashMap[ManualEntry, Double]()
+    val found = new ArrayList[ManualEntry]()
+    foreach entry in entries {
+      val points = score(entry, words)
+      if points > 0.0 {
+        found.add(entry)
+        scores.put(entry, points)
+      }
+    }
+    java.util.Collections::sort(found, (a: ManualEntry, b: ManualEntry) -> JDouble::compare(scores.get(b) ?: 0.0, scores.get(a) ?: 0.0))
+    return new ArrayList[ManualEntry](found.subList(0, Math::min(limit, found.size())))
+  }
+
+  /** The paragraphs, tables and code blocks of a section. A long table or code block is cut into several, a code block with its fences. */
+  static def blocks(text: String): List[String] {
+    val out = new ArrayList[String]()
+    val block = new StringBuilder()
+    var fence = ""
+    foreach line in text.split("\n") {
+      val marks = line.startsWith("```")
+      if !marks && !fence.isEmpty() && block.length() > BLOCK_LENGTH {
+        out.add(block.toString() + "```")
+        block.setLength(0)
+        block.append(fence).append("\n")
+      }
+      if fence.isEmpty() && line.startsWith("|") && block.length() > BLOCK_LENGTH {
+        out.add(block.toString().stripTrailing())
+        block.setLength(0)
+      }
+      if marks { fence = if fence.isEmpty() { line } else { "" } }
+      if line.isBlank() && fence.isEmpty() {
+        if !block.isEmpty() { out.add(block.toString().stripTrailing()) }
+        block.setLength(0)
+      } else { block.append(line).append("\n") }
+    }
+    if !block.isEmpty() { out.add(block.toString().stripTrailing()) }
+    return out
+  }
+
+  /** The section, or the blocks of it that fit `query` best, in their order, when it is longer than `limit`. */
+  def excerpt(entry: ManualEntry, query: String, limit: Int): String {
+    if entry.text().length() <= limit { return entry.text() }
+    val words = wordsOf(query)
+    val parts = blocks(entry.text())
+    val points = new ArrayList[Double]()
+    foreach part in parts {
+      val counts = countsOf(part)
+      var total = 0.0
+      foreach word in words { if counts.containsKey(word) { total += weight(word) } }
+      points.add(total)
+    }
+    val chosen = new HashSet[Int]()
+    var room = limit
+    while true {
+      var best = -1
+      for var i: Int = 0; i < parts.size(); i++ {
+        if !chosen.contains(i) && parts[i].length() <= room && points[i] > 0.0 && (best < 0 || points[i] > points[best]) { best = i }
+      }
+      if best < 0 { break }
+      chosen.add(best)
+      room -= parts[best].length()
+    }
+    if chosen.isEmpty() { return entry.text().substring(0, limit) + "\n..." }
+    val out = new StringBuilder()
+    var last = -1
+    for var i: Int = 0; i < parts.size(); i++ {
+      if !chosen.contains(i) { continue }
+      if i != last + 1 { out.append("...\n\n") }
+      out.append(parts[i]).append("\n\n")
+      last = i
+    }
+    return out.toString().stripTrailing() + (if last < parts.size() - 1 { "\n\n..." } else { "" })
+  }
+}

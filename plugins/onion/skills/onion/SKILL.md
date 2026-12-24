@@ -122,7 +122,7 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
-## Common mistakes
+### Common mistakes
 
 | Wrong | Onion |
 |---|---|

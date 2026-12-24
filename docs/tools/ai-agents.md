@@ -50,7 +50,7 @@ To share the tools with everyone who works on a project, commit a `.mcp.json` at
 | `test` | Runs the project's tests, or the ones with a given name |
 | `debug` | Runs it and shows the variables: at an exception, at a line, or for each line of a function |
 | `members` | The methods of a type with their signatures, such as those of `List[Int]` |
-| `docs` | Searches this documentation, or returns one page |
+| `docs` | Searches this documentation and returns the parts that answer. Also a page, or one section of it |
 | `explain` | What an error code means |
 
 - **Relative paths** start from the directory the server was started in.
@@ -65,8 +65,8 @@ To share the tools with everyone who works on a project, commit a `.mcp.json` at
 Agents read a file such as `AGENTS.md` or `CLAUDE.md` first. A few lines are enough:
 
 ```markdown
-This project is written in Onion. Before writing it, read the page tools/ai-agents
-with the `docs` tool of the onion MCP server.
+This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
 After each edit run `onion check`. Before you finish run `onion test`.
 When a result is wrong, look at the variables with `onion debug` instead of adding println.
 ```
@@ -182,7 +182,7 @@ User::doc().parse("{\"name\": \"ann\", \"tags\": [\"a\"]}") match {
 if Files::exists("data.csv") { println(file"data.csv".csvRows()) }
 ```
 
-## Common mistakes
+### Common mistakes
 
 | Wrong | Onion |
 |---|---|

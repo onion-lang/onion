@@ -135,6 +135,37 @@ public:
       assert(tool("members", ["type": "NoSuchType"]).startsWith("ERROR Unknown type"))
       assert(tool("members", ["type": "Int) { }"]).startsWith("ERROR `type` must be"))
     }
+    // What an agent asks first, and a word of the answer. The answer must fit in little context.
+    test("docs answers common questions briefly") {
+      val questions: Map[String, String] = [
+        "read csv file": "csvRows", "start a subprocess and read its output": "Proc::", "random number in range": "Rand::",
+        "sort list by field descending": "sortedByDescending", "loop with index": "withIndex", "date difference in days": "diffDays",
+        "unit test assert throws": "intercept", "group by and count": "countBy", "http post with headers and timeout": "timeoutSeconds",
+        "try with resources close file": "try (val", "format a double with 2 decimals": "Format::", "hash a password": "checkPassword"]
+      foreach (question, word) in questions {
+        val answer = tool("docs", ["query": question])
+        assert(answer.contains(word), question + ": " + answer)
+        assert(answer.length() < 7000, question + ": " + answer.length() + " characters")
+      }
+      assert(tool("docs", ["query": "データベース 接続", "language": "ja"]).contains("Db::connect"))
+    }
+
+    test("a search result names the sections above it, and `section` takes that name") {
+      val answer = tool("docs", ["query": "DateTime diffDays"])
+      val heading = answer.lines().filter { line -> line.startsWith("## DateTime") }.findFirst().get()
+      val title = heading.substring(3, heading.indexOf("  (page"))
+      val part = tool("docs", ["page": "reference/stdlib", "section": title])
+      assert(part.contains("diffDays") && part.length() < 5000, title + ": " + part)
+    }
+
+    test("docs returns the headings of a long page instead of the page") {
+      val answer = tool("docs", ["page": "reference/stdlib"])
+      assert(answer.contains("Read one part with `section`") && answer.contains("  Hash Module"), answer)
+      assert(answer.length() < 20000, "" + answer.length())
+      assert(tool("docs", ["page": "reference/stdlib", "section": "Hash Module"]).startsWith("## Hash Module"))
+      assert(tool("docs", ["page": "reference/stdlib", "section": "Nothing"]).startsWith("ERROR No section Nothing"))
+    }
+
     test("docs finds a section by its words, and returns a page") {
       assert(tool("docs", ["query": "hash password"]).contains("checkPassword"))
       assert(tool("docs", ["page": "tools/ai-agents", "language": "ja"]).startsWith("# AIエージェントとOnion"))

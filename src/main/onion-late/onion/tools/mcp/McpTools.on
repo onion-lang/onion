@@ -12,6 +12,7 @@ import {
   onion.tools.check.CheckResult
   onion.tools.check.Finding
   onion.tools.check.Manual
+  onion.tools.check.ManualIndex
   onion.tools.check.SourceCheck
   onion.tools.lsp.LspMember
   onion.tools.lsp.LspMemberCompletion
@@ -40,8 +41,10 @@ public:
  */
 final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream, val placed: Boolean = true) {
   static val SHOWN_FINDINGS: Int = 40
-  static val SHOWN_SECTIONS: Int = 5
-  static val SECTION_LENGTH: Int = 4000
+  static val SHOWN_SECTIONS: Int = 3
+  static val OTHER_SECTIONS: Int = 5
+  static val SECTION_LENGTH: Int = 1800
+  static val PAGE_LENGTH: Int = 20000
 
   static def text(description: String): Map[String, Object?] = ["type": "string", "description": description]
 
@@ -89,9 +92,9 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream,
          "static": ["type": "boolean", "description": "List static members (`Type::name`). Default: false. A library module such as Files or Json has only these."],
          "filter": text("Only names that contain this, in any case.")], ["type"], true),
       new McpTool("docs", "Read the Onion documentation",
-        "Searches the documentation of the installed version and returns the best sections. `page` returns a whole page instead, for example " +
-          "tools/ai-agents (the language on one page), guide/overview, reference/stdlib, tools/project-cli.",
-        ["query": text("Words to look for, such as: read csv file."), "page": text("A page to return whole."), "language": language], [], true),
+        "Searches the documentation of the installed version and returns the best sections. `page` returns a page instead, or the headings of " +
+          "a long one, and `section` one part of it. Pages: tools/ai-agents (the language on one page), guide/overview, reference/stdlib, tools/project-cli.",
+        ["query": text("Words to look for, such as: read csv file."), "page": text("A page."), "section": text("A heading of `page`."), "language": language], [], true),
       new McpTool("explain", "Explain an error code",
         "Says what an error or warning code of the Onion compiler means and how to fix it.",
         ["code": text("A code such as E0000 or W0015."), "language": language], ["code"], true)
@@ -291,22 +294,39 @@ final class McpTools(val cwd: Path, val readOnly: Boolean, val log: PrintStream,
 
   static def languageOf(arguments: Map[String, Object?]): String = if arguments["language"] == "ja" { "ja" } else { "en" }
 
+  /** A long page as its headings: a whole one can cost an agent more than the work it is for. */
+  static def contents(language: String, page: String, length: Int): String {
+    val out = new StringBuilder(page + " is " + length / 1000 + " KB long. Read one part with `section`, or search with `query`. Its parts:\n")
+    foreach s in Manual::outline(language, page) { if s.level() <= 3 { out.append("  ".repeat(s.level() - 1)).append(s.title()).append("\n") } }
+    return out.toString().stripTrailing()
+  }
+
+  static def page(language: String, name: String, section: String?): McpAnswer {
+    val text = Manual::page(language, name)
+    if text == null { return new McpAnswer("No page " + name + ". The pages: " + String::join(", ", Manual::pages(language)), true) }
+    val length = text!!.length()
+    if section == null { return new McpAnswer(if length <= PAGE_LENGTH { text!! } else { contents(language, name, length) }, false) }
+    val part = Manual::part(language, name, section!!)
+    if part == null { return new McpAnswer("No section " + section + ". " + contents(language, name, length), true) }
+    return new McpAnswer(if part!!.length() <= PAGE_LENGTH { part!! } else { part!!.substring(0, PAGE_LENGTH) + "\n... (cut; name a section below this one)" }, false)
+  }
+
   static def docs(arguments: Map[String, Object?]): McpAnswer {
     val language = languageOf(arguments)
-    val page = string(arguments, "page")
-    if page != null {
-      val text = Manual::page(language, page!!.replaceAll("\\.md$", ""))
-      if text != null { return new McpAnswer(text!!, false) }
-      return new McpAnswer("No page " + page + ". The pages: " + String::join(", ", Manual::pages(language)), true)
-    }
+    val name = string(arguments, "page")
+    if name != null { return page(language, name!!.replaceAll("\\.md$", ""), string(arguments, "section")) }
     val query = string(arguments, "query")
     if query == null || query!!.isBlank() { throw new IllegalArgumentException("Give `query` or `page`") }
-    val found = Manual::search(language, query!!, SHOWN_SECTIONS)
+    val index = ManualIndex::of(language)
+    val found = index.search(query!!, SHOWN_SECTIONS + OTHER_SECTIONS)
     if found.isEmpty() { return new McpAnswer("Nothing found. The pages: " + String::join(", ", Manual::pages(language)), false) }
     val out = new StringBuilder()
-    foreach s in found {
-      val body = if s.text().length() > SECTION_LENGTH { s.text().substring(0, SECTION_LENGTH) + "\n... (cut; the page has the rest)" } else { s.text() }
-      out.append("## ").append(s.title()).append("  (page ").append(s.page()).append(")\n\n").append(body).append("\n\n")
+    for var i: Int = 0; i < found.size() && i < SHOWN_SECTIONS; i++ {
+      out.append("## ").append(found[i].heading()).append("\n\n").append(index.excerpt(found[i], query!!, SECTION_LENGTH)).append("\n\n")
+    }
+    if found.size() > SHOWN_SECTIONS {
+      out.append("Also (read with `page` and `section`):\n")
+      for var i: Int = SHOWN_SECTIONS; i < found.size(); i++ { out.append("- ").append(found[i].heading()).append("\n") }
     }
     return new McpAnswer(out.toString().strip(), false)
   }
@@ -321,7 +341,7 @@ public:
   // Clients cut this text at about 2 KB.
   static val INSTRUCTIONS: String =
     "Onion is a statically typed JVM language for scripts and programs (.on files). It is not Java, Scala or Kotlin. " +
-    "Load the onion skill, or read the docs page tools/ai-agents, before writing much of it. After each edit, call `check`. " +
+    "Load the onion skill, or read `docs` page tools/ai-agents, section \"The language on one page\", before writing much of it. After each edit, call `check`. " +
     "Look a method up with `members` or `docs` instead of guessing. " +
     "When a program fails or its result is wrong, `debug` shows the variables.\n" +
     "Most often wrong:\n" +

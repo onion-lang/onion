@@ -70,6 +70,51 @@ println([1, 2].getOrNull(-1))
 try { println([[1], [2, 3]].transpose()) } catch e: IllegalArgumentException { println("uneven") }"""), ["[[1, 4], [2, 5], [3, 6]]", "-1", "null", "uneven"])
     }
 
+    test("parallelMap keeps the order, and gives the caller the exception") {
+      assertEquals(lines("""println((1..50).parallelMap(20) { x -> Thread::sleep((x % 3) as Long); x * x }.sum())
+println(["a", null].parallelMap { s -> s })
+println((1..<1).parallelMap { x -> x })
+val started = Concurrent::counter()
+try {
+  (1..1000).parallelMap(2) { x -> started.increment(); if x == 3 { throw new java.io.IOException("three") }; Thread::sleep(1L); x }
+} catch e: java.io.IOException { println(e.message) }
+println(started.get() < 1000L)
+try { [1].parallelMap(0) { x -> x } } catch e: IllegalArgumentException { println("no threads") }"""), ["42925", "[a, null]", "[]", "three", "true", "no threads"])
+    }
+
+    test("as many run at once as asked for") {
+      // Four elements that wait for each other finish only when four threads take one each.
+      assertEquals(lines("""val gate = new java.util.concurrent.CyclicBarrier(4)
+println((1..4).parallelMap(4) { x -> gate.await(20L, java.util.concurrent.TimeUnit::SECONDS); x })"""), ["[1, 2, 3, 4]"])
+    }
+
+    test("percentiles, the most frequent value and correlation") {
+      assertEquals(lines("""println(Stats::percentile([40, 10, 30, 20], 95.0))
+println(Stats::percentile([1, 2], 0.0) + Stats::percentile([1, 2], 100.0))
+println(Stats::percentile([] as List[Int], 50.0))
+println(Stats::mode(["a", "b", "b", "a"]))
+println(Stats::mode([] as List[Int]))
+println("" + Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0]) + " " + Stats::correlation([1, 2], [2, 1]) + " " + Stats::correlation([1, 1], [2, 1]))"""),
+        ["38.5", "3.0", "0.0", "a", "null", "1.0 -1.0 0.0"])
+    }
+
+    test("a seed makes choices repeat") {
+      assertEquals(lines("""import { java.util.Random }
+def draw(): String {
+  val r = new Random(7L)
+  return "" + Rand::shuffle((1..9).toList, r) + Rand::choice((1..9).toList, r) + Rand::sample((1..9).toList, 3, r)
+}
+println(draw() == draw())
+println(Rand::sample([1], 5, new Random(1L)))"""), ["true", "[1]"])
+    }
+
+    test("a page's text, a checksum, a percentage and the first Future of a list") {
+      assertEquals(lines("""println(Codec::htmlEscape("<a href=\"x\">T&J's</a>"))
+println(Hash::crc32("123456789") + " " + Hash::crc32(""))
+println(Format::percent(0.756))
+println(Future::first([Future::async { 1 }]).await())"""), ["&lt;a href=&quot;x&quot;&gt;T&amp;J&#39;s&lt;/a&gt;", "cbf43926 00000000", "76%", "1"])
+    }
+
     test("gcd, a character's code and a number in another base") {
       assertEquals(lines("""println("" + 12.gcd(18) + " " + 12L.gcd(-18L) + " " + 0.gcd(0))
 println('a'.code())

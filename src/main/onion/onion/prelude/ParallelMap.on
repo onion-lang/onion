@@ -1,0 +1,52 @@
+module onion.prelude
+
+import {
+  java.util.ArrayList
+  java.util.List
+  java.util.concurrent.atomic.AtomicInteger
+}
+
+/** One `xs.parallelMap { x -> .. }`: the workers take the next element until none is left or one has failed. */
+final class ParallelMap[T, R](val items: List[T], val function: T -> R) {
+  val next: AtomicInteger = new AtomicInteger(0)
+  val done: Object[] = new Object[items.size()]
+  val failures: java.util.TreeMap[Int, Throwable] = new java.util.TreeMap[Int, Throwable]()
+  volatile var stopped: Boolean = false
+
+  def work(): void {
+    while !stopped {
+      val i = next.getAndIncrement()
+      if i >= items.size() { return }
+      try {
+        done[i] = function.call(items.get(i)) as Object
+      } catch e: Throwable {
+        stopped = true
+        synchronized failures { failures.put(i, e) }
+      }
+    }
+  }
+
+public:
+  /** The results in the order of the elements. Throws the failure of the first element that has one. */
+  def run(threads: Int): List[R] {
+    if threads < 1 { throw new IllegalArgumentException("parallelMap: needs at least one thread, got " + threads) }
+    val workers = new ArrayList[Thread]()
+    for var i: Int = 0; i < Math::min(threads, items.size()); i++ {
+      val worker = new Thread(() -> work(), "onion-parallel")
+      worker.setDaemon(true)
+      workers.add(worker)
+      worker.start()
+    }
+    try {
+      foreach worker in workers { worker.join() }
+    } catch e: InterruptedException {
+      stopped = true
+      foreach worker in workers { worker.interrupt() }
+      throw e
+    }
+    if !failures.isEmpty() { throw failures.firstEntry().getValue() }
+    val out: List[R] = new ArrayList[R](done.length)
+    for var i: Int = 0; i < done.length; i++ { out.add(done[i] as R) }
+    return out
+  }
+}

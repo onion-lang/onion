@@ -471,6 +471,13 @@ extension[T] Iterable[T] {
     return out
   }
 
+  // As `map`, with several elements at a time, one for each processor. The results keep the order of the elements.
+  // When `f` throws, no further element is started, and the exception reaches the caller.
+  def parallelMap[R](f: T -> R): List[R] = this.parallelMap(onion.Concurrent::cpus(), f)
+
+  // The same with at most `threads` elements at a time. Work that waits, such as a download, takes more than the processors.
+  def parallelMap[R](threads: Int, f: T -> R): List[R] = new ParallelMap[T, R](this.toList(), f).run(threads)
+
   // Runs of neighbours that belong together: a new list starts where `together` is false of an element and the next.
   def chunkWhile(together: (T, T) -> Boolean): List[List[T]] {
     val out: List[List[T]] = new ArrayList[List[T]]()

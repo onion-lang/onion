@@ -75,6 +75,61 @@ public:
     return (sorted[mid - 1] + sorted[mid]) / 2.0
   }
 
+  /**
+   * The value `percent` of the way through the sorted numbers, between the two nearest where it falls between them:
+   * `percentile(times, 95.0)` is what 95 % of them do not exceed. 0.0 for an empty list.
+   */
+  static def percentile[T extends Number](nums: List[T]?, percent: Double): Double {
+    if !(percent >= 0.0 && percent <= 100.0) { throw new IllegalArgumentException("Stats::percentile: " + percent + " is not in 0..100") }
+    val sorted: List[Double] = new ArrayList[Double]()
+    if nums != null { foreach n: T in nums { if n != null { sorted.add(n.doubleValue()) } } }
+    if sorted.isEmpty() { return 0.0 }
+    Collections::sort(sorted)
+    val at = percent / 100.0 * (sorted.size() - 1)
+    val below = Math::floor(at) as Int
+    val above = Math::min(below + 1, sorted.size() - 1)
+    return sorted[below] + (sorted[above] - sorted[below]) * (at - below)
+  }
+
+  /** The value that occurs most often, the first of equals; null for an empty list. */
+  static def mode[T](items: Iterable[T]): T? {
+    val seen: java.util.Map[T, Int] = new java.util.LinkedHashMap[T, Int]()
+    foreach x in items { seen.put(x, seen.getOrDefault(x, 0) + 1) }
+    var best: T? = null
+    var most: Int = 0
+    foreach e in seen.entrySet() {
+      if e.getValue() > most {
+        best = e.getKey()
+        most = e.getValue()
+      }
+    }
+    return best
+  }
+
+  /**
+   * How closely two series of the same length move together (Pearson): 1.0 for one straight line up, -1.0 for down,
+   * and 0.0 when either has no spread.
+   */
+  static def correlation[T extends Number, U extends Number](xs: List[T], ys: List[U]): Double {
+    if xs.size() != ys.size() {
+      throw new IllegalArgumentException("Stats::correlation: " + xs.size() + " values and " + ys.size())
+    }
+    val mx = average(xs)
+    val my = average(ys)
+    var both = 0.0
+    var dx = 0.0
+    var dy = 0.0
+    for var i: Int = 0; i < xs.size(); i++ {
+      val a = (xs.get(i) as Number).doubleValue() - mx
+      val b = (ys.get(i) as Number).doubleValue() - my
+      both += a * b
+      dx += a * a
+      dy += b * b
+    }
+    if dx == 0.0 || dy == 0.0 { return 0.0 }
+    return Math::max(-1.0, Math::min(1.0, both / Math::sqrt(dx * dy)))
+  }
+
   /** Population variance, or 0.0 for an empty list. */
   static def variance[T extends Number](nums: List[T]?): Double {
     if nums == null || nums.isEmpty() { return 0.0 }

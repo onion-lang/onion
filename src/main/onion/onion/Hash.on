@@ -40,6 +40,16 @@ public:
   /** SHA-512 digest as a 128-char hex string. */
   static def sha512(text: String?): String = hexDigest("SHA-512", text)
 
+  /** CRC-32 checksum as 8 hex digits, as `zip` and `gzip` store it. It finds accidents, not forgeries. */
+  static def crc32(text: String): String = crc32Bytes(text.getBytes(StandardCharsets::UTF_8))
+
+  /** CRC-32 checksum of raw bytes, as 8 hex digits. */
+  static def crc32Bytes(bytes: Byte[]): String {
+    val sum = new java.util.zip.CRC32()
+    sum.update(bytes)
+    return "%08x".formatted(sum.getValue())
+  }
+
   /** MD5 digest of raw bytes, as a 32-char hex string. */
   static def md5Bytes(bytes: Byte[]): String = hexOf("MD5", bytes)
 

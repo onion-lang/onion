@@ -315,6 +315,9 @@ public:
     return new Future[T]((CompletableFuture::anyOf(delegates(futures)) as Object) as CompletableFuture[T])
   }
 
+  /** As the other `first`, for a list built at run time. */
+  static def first[T](futures: List[Future[T]]): Future[T] = first(futures.toArray(new Future[T][0]))
+
   /**
    * A Future that completes after `delayMs` milliseconds. With zero or less it has already
    * completed, so `delay(deadline - Timing::millis())` is safe after the deadline.

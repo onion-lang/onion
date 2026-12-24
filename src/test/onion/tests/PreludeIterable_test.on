@@ -258,7 +258,7 @@ public:
         "any", "all", "none", "reduce", "fold", "scan", "take", "drop", "takeLast", "dropLast", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
         "chunked", "windowed", "zip", "withIndex", "mapIndexed", "forEachIndexed", "indexOfFirst", "averageBy",
         "isEmpty", "isNotEmpty", "contains", "zipWithNext", "splitAt", "distinctBy", "onEach", "indexOfLast", "findLast",
-        "filterNot", "chunkWhile", "combinations", "permutations", "maxOf", "minOf"])
+        "filterNot", "parallelMap", "chunkWhile", "combinations", "permutations", "maxOf", "minOf"])
       checkMethods(NaturalContainer, ["sorted", "sortedDescending", "min", "max", "minOrNull", "maxOrNull", "isSorted"])
       checkMethods(NumberContainer, ["average"])
       checkMethods(SortContainer, ["sort"])

@@ -51,6 +51,9 @@ public:
   static def format(value: java.time.temporal.TemporalAccessor, pattern: String): String =
     DateTime::patternFormatter(pattern).format(value)
 
+  /** A 0..1 ratio in whole percent: 0.756 -> "76%". */
+  static def percent(ratio: Double): String = percent(ratio, 0)
+
   /** Formats a 0..1 ratio as a percentage: (0.756, 1) -> "75.6%". */
   static def percent(ratio: Double, decimals: Int): String = fixed(ratio * 100.0, decimals) + "%"
 

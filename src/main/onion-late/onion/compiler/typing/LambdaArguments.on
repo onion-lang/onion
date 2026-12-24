@@ -1,0 +1,96 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.Absent
+  onion.compiler.TypedAST
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashSet
+  java.util.List
+  java.util.Set
+  onion.compiler.Types::*
+}
+
+/**
+ * The lambda arguments of a generic call, each typed once what it takes is known.
+ *
+ *   `mapped(3, (x) -> x + 1) { y -> y > 3 }`   the first lambda gives `U`, which the second takes
+ *   `until((r) -> r > 5) { next() }`           the second gives `T`, so it is typed first
+ *
+ * Only the order of typing changes: arguments still run in the order they are written.
+ */
+final class LambdaArguments {
+  /** Whether a type the lambda takes is still one of the method's own parameters. Its result may be. */
+  static def waits(slot: TypedAST.Type?, names: Set[String]): Boolean {
+    if slot == null { return false }
+    val t: TypedAST.Type = if isNullable(slot) { asType(innerOf(slot)) } else { slot as TypedAST.Type }
+    if !isApplied(t) { return false }
+    val arguments = asApplied(t).typeArguments()
+    for var i: Int = 0; i < arguments.length - 1; i++ {
+      if mentions(arguments[i], names) { return true }
+    }
+    // `T -> Boolean` ends in what it returns; `Comparator[T]` in what it takes.
+    return arguments.length > 0 && !asApplied(t).raw().name().startsWith("onion.Function") &&
+      mentions(arguments[arguments.length - 1], names)
+  }
+
+  static def mentions(t: TypedAST.Type, names: Set[String]): Boolean {
+    if isTypeVariable(t) { return names.contains(asTypeVariable(t).name()) }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() {
+        if mentions(argument, names) { return true }
+      }
+      return false
+    }
+    if isNullable(t) { return mentions(asType(innerOf(t)), names) }
+    if isArray(t) { return mentions(asArray(t).component(), names) }
+    return isWildcard(t) && mentions(asWildcard(t).upperBound(), names)
+  }
+
+  static def firstReady(method: TypedAST.Method, open: List[Integer], slots: TypedAST.Type[], names: Set[String]): Int {
+    for var k: Int = 0; k < open.size(); k++ {
+      if !waits(ApplicableMethod::lambdaSlotOf(method, slots, open.get(k).intValue()), names) { return k }
+    }
+    return -1
+  }
+
+public:
+  /**
+   * `given` with every null slot filled: those are the lambdas. Null when one failed. A lambda whose
+   * parameters nothing settles is typed all the same, so its own error shows.
+   *
+   * `first` holds the parameter types under what `given` settles, and `slotsAfter` works them out
+   * again once more arguments are typed. `typed` types argument `index` against its parameter type.
+   */
+  static def complete(method: TypedAST.Method, given: TypedAST.Term[], untyped: Collection[Integer], first: TypedAST.Type[],
+                      slotsAfter: TypedAST.Term[] -> TypedAST.Type[],
+                      typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] {
+    val names = new HashSet[String]()
+    foreach p in method.typeParameters() { names.add(p.name()) }
+    val open = new ArrayList[Integer]()
+    foreach i in untyped { if i.intValue() < given.length { open.add(i) } }
+    val result = new TypedAST.Term[given.length]
+    System::arraycopy(given, 0, result, 0, given.length)
+    var slots = first
+    var stale = false
+    var failed = false
+    while !open.isEmpty() {
+      var at = firstReady(method, open, slots, names)
+      if at < 0 && stale {
+        slots = slotsAfter.call(result)
+        stale = false
+        at = firstReady(method, open, slots, names)
+      }
+      // After an error, what still waits would only report the same gap again.
+      if at < 0 && failed { return Absent::noTerms() }
+      val index = open.remove(if at < 0 { 0 } else { at }).intValue()
+      val term: TypedAST.Term? = typed.call(index, ApplicableMethod::lambdaSlotOf(method, slots, index) as TypedAST.Type)
+      if term == null { failed = true } else {
+        result[index] = term as TypedAST.Term
+        stale = true
+      }
+    }
+    if failed { return Absent::noTerms() }
+    return result
+  }
+}

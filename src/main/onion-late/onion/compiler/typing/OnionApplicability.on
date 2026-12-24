@@ -164,28 +164,22 @@ public:
 
   def collect(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
       expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean): List[ApplicableMethod] {
-    var known = params
-    if partial {
-      val terms = new ArrayList[TypedAST.Term]()
-      foreach term in params { if term != null { terms.add(term) } }
-      known = terms.toArray(new TypedAST.Term[0])
-    }
-    val asTheyAre = fitting(receiver, candidates, node, params, known, expected, partial, mapped, report, false)
+    val asTheyAre = fitting(receiver, candidates, node, params, expected, partial, mapped, report, false)
     if !asTheyAre.isEmpty() { return asTheyAre }
-    return fitting(receiver, candidates, node, params, known, expected, partial, mapped, false, true)
+    return fitting(receiver, candidates, node, params, expected, partial, mapped, false, true)
   }
 
   /** The candidates that take the arguments: as they are, or (`converting`) once a number widens,
    *  a literal adopts its slot, or two arguments settle on the type they share. */
   def fitting(receiver: TypedAST.Type, candidates: Collection[TypedAST.Method], node: AST.Node, params: TypedAST.Term[],
-      known: TypedAST.Term[], expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean,
+      expected: TypedAST.Type, partial: Boolean, mapped: TypedAST.Type[], report: Boolean,
       converting: Boolean): List[ApplicableMethod] {
     val result = new ArrayList[ApplicableMethod]()
     val classSubst = TypeSubstitution::classSubstitution(receiver)
     foreach m in candidates {
       if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
       val bindings = if mapped == null {
-        GenericMethodTypeArguments::inferApplicable(typing, node, m, known, classSubst, expected, converting)
+        GenericMethodTypeArguments::inferApplicable(typing, node, m, params, classSubst, expected, converting)
       } else {
         GenericMethodTypeArguments::explicitFromMappedArgs(typing, node, m, mapped, classSubst, report, null)
       }

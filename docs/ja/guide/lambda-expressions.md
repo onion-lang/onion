@@ -96,6 +96,18 @@ val add: (Int, Int) -> Int = (x, y) -> { return x + y; }
 val upper = (s: String) -> { return s.toUpperCase(); }
 ```
 
+ラムダの引数の型は、ほかの引数からも決まります。どの位置にあってもかまいません。
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` が Int を返すので、`n` は Int です
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` が String を返すので、`s` は String です
+```
+
+引数は、これまでどおり書いた順に実行されます。
+
 ## ラムダの呼び出し
 
 関数値は直接、関数呼び出し構文で呼べます：

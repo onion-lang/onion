@@ -39,6 +39,12 @@ final class OnionCallFallback {
     host.reportMethodNotFound(node, targetType, name, argTypes, display)
   }
 
+  def slotsUnder(formals: TypedAST.Type[], classSubst: Object, methodSubst: Object): TypedAST.Type[] {
+    val slots = new TypedAST.Type[formals.length]
+    for var i: Int = 0; i < formals.length; i++ { slots[i] = host.substitute(formals[i], classSubst, methodSubst) }
+    return slots
+  }
+
 public:
   def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
@@ -135,23 +141,12 @@ public:
     val positionalKnownParams = host.retypeTargetTypedClosures(node, method, argList, pre, classSubst, context, expected)
     val preliminaryMethodSubst = host.inferWithoutDefaults(node, method, positionalKnownParams, classSubst, expected)
     val formals = method.arguments()
-    val preliminaryExpectedArgs = new TypedAST.Type[formals.length]
-    for var i: Int = 0; i < formals.length; i++ {
-      preliminaryExpectedArgs[i] = host.substitute(formals[i], classSubst, preliminaryMethodSubst)
-    }
-
-    val finalParams = new TypedAST.Term[args.size()]
-    var hasError = false
-    for var i: Int = 0; i < args.size(); i++ {
-      if host.containsIndex(untyped, i) {
-        val expectedType = ApplicableMethod::lambdaSlotOf(method, preliminaryExpectedArgs, i) as TypedAST.Type
-        val term: TypedAST.Term? = host.typed(args[i], context, expectedType)
-        if term == null { hasError = true } else { finalParams[i] = term as TypedAST.Term }
-      } else {
-        finalParams[i] = positionalKnownParams[i]
-      }
-    }
-    if hasError { return Absent::noTerm() }
+    val preliminaryExpectedArgs = slotsUnder(formals, classSubst, preliminaryMethodSubst)
+    val completed: TypedAST.Term[]? = LambdaArguments::complete(method, positionalKnownParams, CallReachParts::indices(untyped), preliminaryExpectedArgs,
+      (given: TypedAST.Term[]) -> slotsUnder(formals, classSubst, host.inferWithoutDefaults(node, method, given, classSubst, expected)),
+      (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))
+    if completed == null { return Absent::noTerm() }
+    val finalParams = completed as TypedAST.Term[]
 
     if host.isStatic(method) {
       host.reportIllegalMethodCall(node, method, name)

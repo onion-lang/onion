@@ -365,7 +365,7 @@ public:
 
 Un predicado con un parámetro de un tipo que no se puede muestrear es un error (E0113), no una omisión silenciosa: una comprobación que no se ejecuta no debe parecer una que pasó.
 
-<!-- en: 49a9341125 -->
+<!-- en: 0dfe11497e -->
 ## Escribir tu propio shape
 
 Las derivaciones incluidas (`re""`, `json`, `yaml`, `config`) son a propósito un conjunto cerrado, y sus leyes vienen con ellas. Para un formato que el compilador no conoce (registros de ancho fijo, tramas binarias, un protocolo propio), implementa `onion.Shape[T]` directamente:
@@ -391,7 +391,14 @@ def fixedWidthL1(): Boolean
 
 Los combinadores `eachLine`, `sepBy`, `xmap` y `orElse` vienen gratis, y los fallos usan el mismo vocabulario `Outcome`/`Defect` que todos los shapes incluidos.
 
-El predicado no es opcional. Las leyes de un shape derivado están garantizadas por construcción; uno escrito por ti las *afirma*, así que una clase concreta que implementa `onion.Shape` solo compila cuando su archivo declara al menos un predicado comprobado automáticamente (`ensures result`) que la use (si no, **E0080**). La ida y vuelta `s.parse(s.print(v)).get() == v` es la afirmación habitual. Se expresa con un `def name(): Boolean ensures result` en el nivel superior, que se ejecuta al compilar; si es falsa, es E0113. Un shape que solo analiza lo indica con `canPrint(): false` y afirma las leyes que tenga su dirección de lectura.
+La compilación comprueba la ida y vuelta de un shape escrito por ti sin que lo pidas. Genera valores de muestra y exige que `parse(print(v))` devuelva `v`:
+
+- Un valor que no vuelve igual es un error de compilación (**E0114**), y el mensaje lo muestra.
+- Redefine `printable(v)` si el shape solo puede imprimir algunos valores.
+- Un tipo de valor del que no se pueden generar muestras da la advertencia W0022, y un shape que hace E/S, la W0023.
+- Un shape que solo analiza lo indica con `canPrint(): false`, y no se comprueba.
+
+Un predicado como `fixedWidthL1` añade un valor elegido por ti. Si es falso, es E0113.
 
 <!-- en: 0b6a089b10 -->
 ## Cuándo usar `Shapes` directamente

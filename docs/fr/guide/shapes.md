@@ -365,7 +365,7 @@ public:
 
 Un prédicat dont le type d'un paramètre ne peut pas être échantillonné est une erreur (E0113), et non une omission silencieuse : une vérification qui ne s'exécute pas ne doit pas passer pour une vérification réussie.
 
-<!-- en: 49a9341125 -->
+<!-- en: 0dfe11497e -->
 ## Écrire votre propre shape
 
 Les dérivations fournies (`re""`, `json`, `yaml`, `config`) forment volontairement un ensemble fermé, et leurs lois les accompagnent. Pour un format que le compilateur ne connaît pas (enregistrements à largeur fixe, trames binaires, protocole maison), implémentez directement `onion.Shape[T]` :
@@ -391,7 +391,14 @@ def fixedWidthL1(): Boolean
 
 Les combinateurs `eachLine`, `sepBy`, `xmap` et `orElse` sont offerts, et les échecs parlent le même vocabulaire `Outcome`/`Defect` que tous les shapes fournis.
 
-Le prédicat n'est pas facultatif. Les lois d'un shape dérivé sont garanties par construction ; un shape que vous écrivez les *affirme*. Une classe concrète qui implémente `onion.Shape` ne compile donc que si son fichier énonce au moins un prédicat vérifié automatiquement (`ensures result`) qui l'utilise (sinon, **E0080**). L'aller-retour `s.parse(s.print(v)).get() == v` est l'affirmation habituelle. Elle s'exprime par un `def name(): Boolean ensures result` de premier niveau, qui s'exécute à la compilation ; si elle est fausse, c'est E0113. Un shape qui ne fait qu'analyser le dit par `canPrint(): false` et affirme les lois propres à son sens de lecture.
+La compilation vérifie l'aller-retour d'un shape que vous écrivez, sans que vous le demandiez. Elle génère des valeurs d'échantillon et exige que `parse(print(v))` redonne `v` :
+
+- Une valeur qui ne revient pas à l'identique est une erreur de compilation (**E0114**), et le message la montre.
+- Redéfinissez `printable(v)` si le shape ne peut écrire que certaines valeurs.
+- Un type de valeur impossible à échantillonner donne l'avertissement W0022, et un shape qui fait des entrées-sorties, W0023.
+- Un shape qui ne fait qu'analyser le dit par `canPrint(): false`, et n'est pas vérifié.
+
+Un prédicat comme `fixedWidthL1` ajoute une valeur que vous avez choisie. S'il est faux, c'est E0113.
 
 <!-- en: 0b6a089b10 -->
 ## Quand utiliser directement `Shapes`

@@ -437,14 +437,15 @@ def fixedWidthL1(): Boolean
 コンビネータ —— `eachLine`、`sepBy`、`xmap`、`orElse` —— は無償で付いてきて、失敗は
 同梱 shape と同じ `Outcome`/`Defect` の語彙で語られます。
 
-この述語は任意ではありません。導出された shape の法則は構成から保証されますが、
-ユーザーが書いた shape は法則を*主張*する側です。だから `onion.Shape` を実装する具象
-クラスは、そのファイルが機械検査される述語（`ensures result`）でその shape を使うものを
-少なくとも1つ述べているときだけコンパイルされます（なければ **E0080**）。代表的な主張は
-round-trip `s.parse(s.print(v)).get() == v` で、トップレベルの
-`def name(): Boolean ensures result` がその乗り物です。ビルド時に実行され、偽の主張は
-E0113 になります。
-parse 専用の shape は `canPrint(): false` でそう言い、読む方向の法則を主張します。
+自分で書いた shape の round-trip は、何も書かなくてもビルドが検査します。値のサンプルを生成し、
+`parse(print(v))` が `v` に戻ることを確かめます：
+
+- 戻らない値があればコンパイルエラー（**E0114**）です。その値もメッセージに出ます。
+- 一部の値しか書き出せない shape では、`printable(v)` をオーバーライドします。
+- サンプルを生成できない型は警告 W0022、入出力をする shape は警告 W0023 になります。
+- parse 専用の shape は `canPrint(): false` でそう言います。検査はされません。
+
+`fixedWidthL1` のような述語は、自分で選んだ値の検査を加えます。偽なら E0113 です。
 
 ## `Shapes` を直接使うとき
 

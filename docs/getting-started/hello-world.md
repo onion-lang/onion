@@ -47,10 +47,10 @@ java Hello
 println("Hello, World!")
 ```
 
+- `println()` - Prints a value and a line break. It is short for `IO::println()`
 - `IO` - The built-in I/O module
-- `::` - Static method access operator (similar to Java's `.`)
-- `println()` - Print with newline function
-- `"Hello, World!"` - String literal
+- `::` - Calls a static method, as `.` does in Java
+- `"Hello, World!"` - A string literal
 
 ## More Examples
 

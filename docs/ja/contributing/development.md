@@ -253,6 +253,35 @@ def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames
 - Markdown形式を使用
 - コード例を含める
 - 例を最新の状態に保つ
+- 同じ PR で `docs/ja/` の日本語ページも変更する
+
+### 翻訳
+
+英語と日本語のページだけを編集し、ほかの言語はそのままにします。
+ほかの言語は、節ごとに英語版を追いかけます。
+
+- 訳した節には、元にした英語の文章の印が付いています（`<!-- en: 0123456789 -->`）。
+- 英語の節が変わると、サイトはその場所に新しい英語を表示します。
+- そのため、古い訳が表示されることも、訳が PR を止めることもありません。
+
+サイトのツールを一度コンパイルし、`translate` コマンドを使います。
+
+```bash
+java -cp bootstrap/seed/onion-seed.jar onion.tools.CompilerFrontend -d target/site-tool tools/site/src/*.on
+alias site='java -cp bootstrap/seed/onion-seed.jar:target/site-tool onion.site.Main'
+site translate                                # 訳が残っている節を言語ごとに表示
+site translate es                             # スペイン語のページに新しい英語を入れる
+site translate es guide/shapes.md             # 新しいページを始める
+site build                                    # 検査してサイトを書き出す
+```
+
+1. `translate` は、訳す節に `todo` の印を付けます（`<!-- en: 0123456789 todo -->`）。
+2. 印の下の文章を訳し、`todo` という語だけを消します。印の残りは消しません。
+3. コード、リンク、見出しの階層は変えません。コードのコメントは訳してかまいません。
+   それ以外の違いは `site build` が報告します。
+
+**言語を追加する**には、3つのものが必要です。`docs/site.json` の `translations` に言語コードを加え、
+名前・メニューの語・ページ名を書いた `docs/<コード>/language.json` と、`docs/<コード>/index.md` を置きます。
 
 ## 貢献ガイドライン
 

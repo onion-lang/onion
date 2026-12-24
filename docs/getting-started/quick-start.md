@@ -306,8 +306,8 @@ val each = file"points.txt".eachLine(Pt::text())
 println(Outcome::values(each).size + " read, " + Outcome::defects(each).size + " not")
 ```
 
-That `law` is not a comment — the compiler runs it during the build. See the
-[Shapes guide](../guide/shapes.md).
+The `ensures result` above is not a comment. The compiler runs `roundtrip` with sample values
+during the build, and a false answer is a compile error. See the [Shapes guide](../guide/shapes.md).
 
 ## Next Steps
 

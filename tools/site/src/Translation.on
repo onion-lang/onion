@@ -1,0 +1,199 @@
+module onion.site
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.TreeMap
+  java.util.regex.Pattern
+}
+
+/** A run of lines to render. `stale` marks English text that stands in for a missing translation. */
+record Part(lines: List[Line], stale: Boolean)
+
+/** A line, and whether it stands outside the code blocks. */
+record Seen(line: Line, plain: Boolean)
+
+/** A heading and what stands below it. `key` names the English text it holds or translates. */
+class Passage(val key: String, val todo: Boolean, val lines: List[Line]) {
+public:
+  def text(): String = lines.map { l -> l.text() }.join("\n").strip()
+}
+
+/** A translated language: its own name, the words of the frame, and the titles of the navigation. */
+class Language(val code: String) {
+public:
+  var name: String = code
+  var words: Words = Writer::ENGLISH
+  val titles: HashMap[String, String] = new HashMap[String, String]()
+
+  /** Reads `docs/<code>/language.json`. */
+  static def read(code: String, file: String, text: String?, problems: List[Problem]): Language {
+    val language = new Language(code)
+    if text == null {
+      problems.add(new Problem(file, 0, "this file is missing; it holds the name, the words and the titles of `" + code + "`"))
+      return language
+    }
+    try {
+      val data = Json::asObject(Json::parse(text!!))
+      language.name = (data.get("name") ?: code).toString()
+      val given = Json::asObject(data.get("words"))
+      val all = Json::asObject(Json::parse(Words::toJson(Writer::ENGLISH)))
+      foreach key in all.keySet().toList {
+        if given.containsKey(key) { all.put(key, given.get(key)) } else { problems.add(new Problem(file, 0, "`words` has no `" + key + "`")) }
+      }
+      language.words = Words::fromJson(Json::stringify(all))!!
+      val titles = Json::asObject(data.get("nav"))
+      foreach key in titles.keySet() { language.titles.put(key, titles.get(key).toString()) }
+    } catch e: Json.JsonParseException { problems.add(new Problem(file, 0, "not valid JSON: " + e.getMessage())) }
+    return language
+  }
+}
+
+/**
+ * Translated pages that never show outdated text.
+ *
+ * Above each heading a translation names the English section it was made from:
+ * `<!-- en: 0123456789 -->`, a hash of that section's text. When the English changes, the hash
+ * no longer matches, and the site shows the current English there until somebody translates it.
+ * So a change to an English page needs no change to its translations.
+ */
+final class Translation {
+  static val MARK: Pattern = Pattern::compile("^<!-- en: ([0-9a-f]{10})( todo)? -->$")
+  static val LINK: Pattern = Pattern::compile("\\]\\(([^)\\s]+)[^)]*\\)")
+
+public:
+  static def key(lines: List[Line]): String =
+    Hash::sha256(lines.map { l -> l.text().stripTrailing() }.join("\n").strip()).substring(0, 10)
+
+  static def mark(key: String, todo: Boolean): String = "<!-- en: " + key + (if todo { " todo" } else { "" }) + " -->"
+
+  /** The sections of an English page. A comment above the first heading belongs to it. */
+  static def english(text: String): List[Passage] {
+    val found = new ArrayList[Passage]()
+    var lines = new ArrayList[Line]()
+    var titled = false
+    foreach line in outsideFences(Markdown::lines(text)) {
+      if line.plain() && Markdown::isHeading(line.line().text()) {
+        if titled {
+          found.add(new Passage(key(lines), false, lines))
+          lines = new ArrayList[Line]()
+        }
+        titled = true
+      }
+      lines.add(line.line())
+    }
+    found.add(new Passage(key(lines), false, lines))
+    return found
+  }
+
+  /** The sections of a translated page, each below its mark. */
+  static def translated(file: String, text: String, problems: List[Problem]): List[Passage] {
+    val found = new ArrayList[Passage]()
+    foreach line in Markdown::lines(text) {
+      val mark = MARK.matcher(line.text().trim())
+      if mark.matches() { found.add(new Passage(mark.group(1), mark.group(2) != null, new ArrayList[Line]())) }
+      else if !found.isEmpty() { found[found.size() - 1].lines.add(line) }
+      else if !line.text().isBlank() {
+        problems.add(new Problem(file, line.number(), "a translated page starts with `<!-- en: ... -->`; write it with the `translate` command"))
+        return found
+      }
+    }
+    return found
+  }
+
+  /** The page to render: each English section in its translation, or as it is when there is none. */
+  static def compose(file: String, english: String, source: Document, text: String, problems: List[Problem]): List[Part] {
+    val done = translated(file, text, problems).filter { p -> !p.todo }
+    val parts = new ArrayList[Part]()
+    foreach passage in Translation::english(english) {
+      val own = done.find { p -> p.key == passage.key }
+      val lines = if own == null { passage.lines } else {
+        check(file, passage, own!!, problems)
+        own!!.lines
+      }
+      parts.add(new Part(named(lines, idOf(source, passage)), own == null))
+    }
+    return parts
+  }
+
+  /** A translated page brought up to date: English order, and the English text where it needs work. */
+  static def refresh(file: String, english: String, text: String): String {
+    val done = translated(file, text, new ArrayList[Problem]()).filter { p -> !p.todo }
+    return Translation::english(english).map { passage ->
+      val own = done.find { p -> p.key == passage.key }
+      mark(passage.key, own == null) + "\n" + (if own == null { passage.text() } else { own!!.text() }) + "\n"
+    }.join("\n")
+  }
+
+private:
+  static def outsideFences(lines: List[Line]): List[Seen] {
+    val found = new ArrayList[Seen]()
+    var open: String? = null
+    foreach line in lines {
+      val fence = Markdown::FENCE.matcher(line.text().trim())
+      val fenced = open != null
+      if fence.matches() {
+        if open == null { open = fence.group(1) }
+        else if fence.group(2).isEmpty() && fence.group(1).startsWith(open!!) { open = null }
+      }
+      found.add(new Seen(line, !fenced && open == null))
+    }
+    return found
+  }
+
+  static def idOf(source: Document, passage: Passage): String? {
+    val heading = source.headings.find { h -> passage.lines.any { l -> l.number() == h.line() } }
+    return if heading == null { null } else { heading!!.id() }
+  }
+
+  /** Gives the first heading the id it has in English, so an anchor leads to it in every language. */
+  static def named(lines: List[Line], id: String?): List[Line] {
+    val at = lines.map { l -> Markdown::isHeading(l.text()) }.indexOf(true)
+    if id == null || at < 0 { return lines }
+    val copy = new ArrayList[Line](lines)
+    val line = lines[at]
+    copy.set(at, new Line(line.text().replaceFirst("\\s*(\\{:?\\s*#[^\\s}]+\\s*\\})?\\s*$", "") + " {#" + id + "}", line.number()))
+    return copy
+  }
+
+  static def level(passage: Passage): Int {
+    val title = passage.lines.find { l -> Markdown::isHeading(l.text()) }
+    return if title == null { 0 } else { title!!.text().trim().replaceFirst("[^#].*$", "").length() }
+  }
+
+  /** The code blocks without their comments, which a translation may translate. */
+  static def code(passage: Passage): List[String] {
+    val found = new ArrayList[String]()
+    var info = ""
+    foreach line in outsideFences(passage.lines) {
+      val text = line.line().text()
+      if !line.plain() {
+        if text.trim().startsWith("```") && text.trim().length() > 3 { info = text.trim() }
+        found.add(text.replaceFirst(if info == "```onion" { "\\s*//.*$" } else if info == "```bash" { "(^|\\s+)#\\s.*$" } else { "\\s+$" }, "").strip())
+      }
+    }
+    return found.filter { l -> !l.isEmpty() }
+  }
+
+  static def links(passage: Passage): List[String] {
+    val found = new ArrayList[String]()
+    foreach line in outsideFences(passage.lines) {
+      val link = LINK.matcher(line.line().text())
+      while line.plain() && link.find() { found.add(link.group(1)) }
+    }
+    return found.sort()
+  }
+
+  static def check(file: String, english: Passage, own: Passage, problems: List[Problem]): void {
+    val line = if own.lines.isEmpty() { 0 } else { own.lines[0].number() }
+    val title = "the translation of `" + english.lines.find { l -> Markdown::isHeading(l.text()) }?.text() + "` "
+    if level(english) != level(own) { problems.add(new Problem(file, line, title + "starts with another level of heading")) }
+    if code(english) != code(own) {
+      val other = code(own).find { l -> !code(english).contains(l) } ?: code(english).find { l -> !code(own).contains(l) } ?: ""
+      problems.add(new Problem(file, line, title + "has different code; only comments may differ: " + Html::shorten(other, 60)))
+    }
+    if links(english) != links(own) {
+      problems.add(new Problem(file, line, title + "links to " + links(own) + ", the English to " + links(english)))
+    }
+  }
+}

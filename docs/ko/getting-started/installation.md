@@ -1,0 +1,163 @@
+<!-- en: 046cef0142 -->
+# 설치
+
+이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.
+
+<!-- en: e5609ab74b -->
+## 필요한 것
+
+Onion은 JVM에서 실행되며 다음이 필요합니다:
+
+- **Java Development Kit(JDK) 17 이상**
+
+소스에서 빌드할 때도 그 밖에 필요한 것은 없습니다.
+
+<!-- en: 6973cad77b -->
+## 설치 방법
+
+<!-- en: 78980b4e37 -->
+### 방법 1: 미리 빌드된 바이너리 내려받기(권장)
+
+1. [GitHub 릴리스 페이지](https://github.com/onion-lang/onion/releases)에서 최신 릴리스를 내려받습니다
+2. 압축을 풉니다:
+   ```bash
+   unzip onion-dist-*.zip -d onion-dist
+   cd onion-dist
+   chmod +x bin/*    # Linux and macOS
+   ```
+3. `bin` 디렉터리를 PATH에 추가합니다:
+   ```bash
+   export PATH=$PATH:/path/to/onion-dist/bin
+   ```
+
+<!-- en: f890ea157c -->
+### 방법 2: 소스에서 빌드하기
+
+1. 저장소를 복제합니다:
+   ```bash
+   git clone https://github.com/onion-lang/onion.git
+   cd onion
+   ```
+
+2. 배포판을 빌드합니다. 처음 실행할 때 버전이 고정된 의존성을 내려받습니다.
+   ```bash
+   ./build.on dist
+   ```
+
+   Windows에서는 대신 `java -jar bootstrap/seed/onion-seed.jar build.on dist`를 실행합니다.
+
+   만들어지는 압축 파일은 `target/standalone/onion-dist.zip`입니다. `target/standalone/dist/bin`을 바로 PATH에 추가해도 됩니다.
+
+3. 컴파일러와 의존성을 JAR 하나로 묶으려면 다음을 실행합니다
+   ```bash
+   ./build.on assembly
+   java -jar target/standalone/onion-assembly.jar --help
+   ```
+
+4. `~/.local/bin`에 셸 명령을 두고 싶다면 로컬 설치 스크립트를 실행합니다:
+   ```bash
+   ./install.sh --from-source
+   ```
+
+<!-- en: cce4f303a1 -->
+## 설치 확인
+
+Onion이 제대로 설치되었는지 확인합니다:
+
+```bash
+# If using the distribution
+onionc --help
+onion repl
+onion-repl
+
+# If using the JAR directly
+java -jar onion.jar --help
+```
+
+<!-- en: 158625f527 -->
+## 시작 시간과 JVM 옵션
+
+Onion은 실행할 때마다 JVM을 시작하며, 그 시간의 대부분은 컴파일러를 불러오는 데 쓰입니다. [AppCDS](https://openjdk.org/jeps/350) 아카이브로 이 클래스들을 공유하면 시간이 대략 절반으로 줄어듭니다. JDK 25에서 재 보면 `onion run/Hello.on`이 0.73초에서 0.38초가 됩니다.
+
+`curl | sh` 설치 스크립트는 아카이브를 대신 만들어 줍니다. 배포판 zip으로 설치했다면 압축을 푼 뒤 한 번 만드세요:
+
+```bash
+ONION_GENERATE_CDS=1 onion run/Hello.on
+```
+
+그러면 `onion.jar` 옆에 `lib/onion.jsa`(약 15 MB)가 생깁니다. 일부러 실행 스크립트를 거쳐 만듭니다. 아카이브는 만들 때의 classpath와 일치할 때만 쓸 수 있기 때문입니다. Onion을 업그레이드하거나 JDK를 바꾼 뒤에는 다시 만드세요. 그 전까지 JVM은 오래된 아카이브를 조용히 무시하고 정상적으로 실행되며, 빨라지는 효과만 없습니다.
+
+그 밖의 JVM 옵션은 `ONION_JAVA_OPTS`에 넣습니다:
+
+```bash
+ONION_JAVA_OPTS="-Xmx4g" onion big-job.on
+ONION_JAVA_OPTS="-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005" onion script.on
+```
+
+`ONION_DEBUG_STARTUP=1`을 설정하면 실행 스크립트가 클래스 공유에 관한 JVM 메시지를 숨기지 않습니다. 아카이브가 무시되는 이유를 이것으로 알아낼 수 있습니다.
+
+<!-- en: d8a3ec02db -->
+### 콘솔 인코딩(Windows)
+
+Windows에서 `onion`, `onionc`, `onion repl`과 프로젝트 명령은 출력 대상이 Windows 콘솔이 아닐 때, 곧 파이프, 파일, Git Bash(mintty) 같은 터미널일 때 출력과 진단 메시지를 UTF-8로 씁니다. 실제 콘솔(cmd.exe, PowerShell, Windows Terminal, VS Code 터미널)은 자기 코드 페이지를 유지하며, 이미 올바르게 표시됩니다. stdout과 stderr는 따로 판단하므로 `onion script.on > out.txt`는 파일에 UTF-8로 쓰고, 콘솔에 나오는 진단 메시지는 그대로 읽을 수 있습니다. 다른 플랫폼에서는 달라지는 것이 없습니다. 소스 파일은 `-encoding`으로 달리 지정하지 않는 한 UTF-8로 읽습니다.
+
+표준 입력도 같은 규칙을 따릅니다. `IO::readLine`을 비롯한 `IO`의 읽기 메서드는 JDK 17과 JDK 18+ 모두에서 파이프나 파일을 UTF-8로 해독하고(`echo 日本語 | onion script.on`), Windows 콘솔은 그 콘솔의 코드 페이지로 해독합니다. 다른 플랫폼은 JDK 18+가 원래 하던 대로 stdin을 UTF-8로 읽습니다. `onion.Files`와 `file"…"`은 플랫폼의 문자 집합과 상관없이 항상 텍스트를 UTF-8로 읽고 씁니다. 다른 인코딩이 필요하면 `Files::readText`/`writeText`에 `java.nio.charset.Charset`을 넘기세요.
+
+`ONION_CONSOLE_ENCODING`으로 이 선택을 바꿀 수 있습니다:
+
+```bash
+ONION_CONSOLE_ENCODING=utf-8 onion script.on   # always UTF-8, consoles included (any OS)
+ONION_CONSOLE_ENCODING=native onion script.on  # leave it to the JVM, as before
+```
+
+설정하지 않거나 `auto`로 두면 위에서 설명한 대로 동작합니다. 다른 인코딩으로 고정하려면 `native`와 함께 `ONION_JAVA_OPTS`에 JVM 자체의 옵션을 쓰세요. JDK 19+에서는 `-Dstdout.encoding=...`과 `-Dstderr.encoding=...`, JDK 17과 18에서는 `-Dsun.stdout.encoding=...`과 `-Dsun.stderr.encoding=...`입니다. 표준 입력은 `-Donion.stdin.encoding=...`으로 고정하며, 실행 스크립트는 이 값을 그대로 둡니다. `native`에서는 예전처럼 JVM의 기본 문자 집합으로 stdin을 해독합니다.
+
+<!-- en: ba97e5b705 -->
+### 컴파일 데몬
+
+`onionc`는 실행할 때마다 JVM을 시작하고 컴파일러를 불러와 JIT 컴파일한 다음에야 여러분의 파일을 처리합니다. `ONION_DAEMON=1`을 설정하면 `onionc`는 상주하는 컴파일러 프로세스에 명령줄을 넘기고, 그 출력과 종료 코드를 전달합니다. 이 프로세스는 처음 쓸 때 시작되며 사용자, JDK, Onion 설치마다 하나씩 있습니다. 데몬은 예열된 컴파일러를 실행 사이에 유지하므로, 파일 하나를 컴파일하는 시간이 보통 몇 분의 일로 줄어듭니다:
+
+```bash
+export ONION_DAEMON=1
+onionc Hello.on            # starts the daemon the first time, then reuses it
+```
+
+데몬은 30분 동안 일이 없으면 스스로 멈춥니다. `java -cp onion.jar onion.tools.daemon.DaemonClient stop`(또는 `status`)으로 직접 제어할 수도 있습니다. 데몬은 본인만 읽을 수 있는 디렉터리(`$XDG_RUNTIME_DIR` 또는 임시 디렉터리, `ONION_DAEMON_SOCKET`으로 변경)의 유닉스 도메인 소켓에서 대기하며, 이를 위해 Java 16 이상이 필요합니다. 데몬에 연결하거나 데몬을 시작할 수 없으면 `onionc`는 예전처럼 자기 프로세스에서 컴파일합니다. `ONION_DAEMON_JAVA_OPTS`는 데몬 자체에 JVM 옵션을 추가합니다. `onion script.on`도 데몬을 씁니다. 데몬이 컴파일해서 클래스를 돌려주고, 프로그램은 늘 그렇듯 여러분의 프로세스에서 실행됩니다.
+
+<!-- en: 663008ccfa -->
+## IDE 설정
+
+<!-- en: 2698772572 -->
+### Visual Studio Code
+
+Onion 확장은 `.on` 파일에 색을 입히고, [언어 서버](../tools/language-server.md)를 통해 오류, 자동 완성, 참조를 보여 줍니다. Marketplace에는 없습니다. 한 번 직접 빌드하세요. [Node.js](https://nodejs.org/) 20 이상이 필요합니다:
+
+```bash
+git clone https://github.com/onion-lang/onion.git
+cd onion/vscode-onion
+npm ci
+npm run package                                     # writes onion-lang-<version>.vsix
+code --install-extension onion-lang-*.vsix
+```
+
+- **언어 서버**는 ZIP 배포판이나 소스 빌드 결과에 있는 `bin/onion-lsp`입니다. `curl | sh` 설치 스크립트에는 들어 있지 않습니다. 언어 서버가 없으면 색만 입혀집니다.
+- **확장이 언어 서버를 찾게 하려면** `ONION_HOME`을 `bin`이 있는 디렉터리로 설정하거나, VS Code의 `onion.serverPath`를 `onion-lsp`의 경로로 설정하세요.
+
+<!-- en: 2d5c74c8b5 -->
+### 다른 편집기
+
+Language Server Protocol을 지원하는 편집기라면 무엇이든 `onion-lsp`를 시작할 수 있습니다. 표준 입력과 출력으로 통신합니다. [언어 서버](../tools/language-server.md)를 참고하세요.
+
+<!-- en: f37e3c5e46 -->
+### IntelliJ IDEA
+
+Onion 컴파일러 자체를 개발할 때 씁니다:
+
+저장소의 루트를 열고 JDK를 설정합니다. 터미널에서 `./build.on test`를 실행하면 의존성을 내려받고, 빌드하고, Onion 테스트를 실행합니다.
+
+<!-- en: 455dc78d44 -->
+## 다음 단계
+
+- [Hello World 튜토리얼](hello-world.md) - 첫 Onion 프로그램 작성하기
+- [빠른 시작](quick-start.md) - 핵심 기능 배우기
+- [Java](../guide/from-java.md), [Kotlin](../guide/from-kotlin.md), [Python](../guide/from-python.md)에서 오셨다면

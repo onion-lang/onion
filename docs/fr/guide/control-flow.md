@@ -239,6 +239,26 @@ def level(load: Double): String = load match {
 - Un `null` n'est dans aucun intervalle.
 - Les intervalles ne couvrent aucun type en entier : un `match` utilisé comme valeur a donc toujours besoin de `case _ =>`.
 
+<!-- en: 9b7f23766e -->
+### Des valeurs qui peuvent être null
+
+`case null =>` prend le null d'un `T?`. Les autres cas doivent couvrir le reste, comme pour un `T` :
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+Sans `case null =>` ni `case _ =>`, un `match` sur un `T?` est E0070.
+
 <!-- en: 2ed8f76c66 -->
 ### Plusieurs valeurs par cas
 

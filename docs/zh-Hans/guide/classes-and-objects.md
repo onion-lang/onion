@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## 主构造函数
 
 声明类的简洁方式：类名后面的参数构成主构造函数。`val`/`var` 参数会成为公有字段（不可变/可变），并自动赋值；普通参数只存在于构造函数中：父类的实参和字段初始化器可以读取它们，方法则不能。默认值和命名参数的用法与其他地方相同。
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+在 `val`/`var` 前写 `private`、`protected` 或 `internal`，字段就不对外公开：
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 带有主构造函数的类仍然可以用 `def this` 声明更多构造函数，每一个都通过 `: this(...)` **委托给主构造函数**。见下面的[构造函数](#constructors)。
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## 构造函数
 
 Onion 采用与 Scala 和 Kotlin 相同的主/次构造函数模型。
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-在有主构造函数的类中，不进行委托的 `def this` 是错误（`E0087`）。在有这条规则之前，`class P(val x: Int) { def this { } }` 能够编译，而 `new P().x` 是 `0`。
+在有主构造函数的类中，其他任何带参数的 `def this` 都是错误（`E0087`）。
+
+<!-- en: 8b3a6bfaf1 -->
+### 构造时运行的代码
+
+与主构造函数并列的无参 `def this { ... }`，每次 `new` 时都会运行：
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- 它在保存参数并运行字段初始化之后运行。
+- 它可以读取主构造函数的所有参数。给 `val`/`var` 参数的名字赋值，就是设置该字段。
+- 一个类最多有一个。`throws` 写在它的主体之前，与方法相同。
+- 进行委托的 `def this : this(0) { }` 仍是普通的构造函数。
 
 <!-- en: 71a1f4e000 -->
 ### 父类的实参

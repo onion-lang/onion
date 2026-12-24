@@ -300,6 +300,19 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+<!-- en: 07680e65a0 -->
+### Une lambda qui s'appelle elle-même
+
+Un `val` de type fonction peut utiliser son propre nom dans la lambda :
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+Le type est obligatoire. Si une fonction nommée `fact` est déjà accessible, c'est elle qui est appelée.
+
 <!-- en: 176abfa0c9 -->
 ## Fermetures
 
@@ -387,7 +400,7 @@ def factorial(n: Int): Int {
 println(factorial(5))  // 120
 ```
 
-<!-- en: 2a8895e597 -->
+<!-- en: b5735f3c4d -->
 ### Récursion terminale
 
 **Optimisation des appels terminaux :** Onion transforme automatiquement en boucles les fonctions à récursion terminale. Une récursion profonde ne fait donc pas déborder la pile.
@@ -423,7 +436,7 @@ println(factorial(1000))  // Works without stack overflow!
 **Limites :**
 - L'autorécursion directe est optimisée automatiquement ; la récursion mutuelle (plusieurs méthodes qui s'appellent entre elles en position terminale) n'est *pas* détectée automatiquement
 - L'appel récursif doit être en position de retour (aucune opération après l'appel)
-- Une [fonction locale](#local-functions) est optimisée aussi ; une lambda qui s'appelle par l'intermédiaire d'une variable ne l'est pas
+- Une [fonction locale](#local-functions) est optimisée aussi, de même qu'une [lambda qui s'appelle elle-même](#lambda-that-calls-itself)
 
 <!-- en: 4bd7b91da8 -->
 ### Récursion mutuelle

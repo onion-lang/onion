@@ -1009,7 +1009,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `filter`, `exists`, `forAll`에서 `null`을 반환하는 조건 함수는 `false`로 칩니다.
 - 후행 람다도 쓸 수 있습니다: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: c67c6d6b5b -->
+<!-- en: d2d8b7837e -->
 ### 묶기, 정렬, 그 밖의 메서드
 
 이름이 같은 `List` 메서드와 같은 일을 합니다. 수신 객체는 그대로입니다.
@@ -1017,6 +1017,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 ```onion
 val r = 1..5
 r.groupBy(x -> x % 2)                               // {1=[1, 3, 5], 0=[2, 4]}
+r.groupBy(x -> x % 2, x -> x * 10)                  // {1=[10, 30, 50], 0=[20, 40]}; what each element adds
 r.countBy(x -> x % 2)                               // {1=3, 0=2}
 r.partition(x -> x > 3)                             // [[4, 5], [1, 2, 3]]
 r.sortedBy(x -> -x)                                 // [5, 4, 3, 2, 1]
@@ -1046,16 +1047,23 @@ r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
 r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.windowed(3, 2)                                    // [[1, 2, 3], [3, 4, 5]]; each window starts 2 later
+r.zipWithNext((a, b) -> b - a)                      // [1, 1, 1, 1]; without a function, pairs of neighbours
+r.splitAt(2)                                        // Pair([1, 2], [3, 4, 5])
 r.zip(["a", "b"]).size                              // 2 pairs: Pair(1, a), Pair(2, b)
 r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
 r.withIndex()                                       // {0=1, 1=2, ...}
 r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
+r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
+r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
 r.reversed()                                        // the same; works on Java 17 too
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
+r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1586,7 +1594,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: 255fdfc545 -->
+<!-- en: 04d79d2d42 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
@@ -1608,6 +1616,7 @@ Strings::contains(s, sub)
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
+Strings::times("=", 40)     // the same as "=" * 40
 ```
 
 대소문자와 검사 함수입니다.
@@ -1645,6 +1654,10 @@ Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 
 ```onion
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::substringBefore("a.tar.gz", ".")      // "a", also "a.tar.gz".substringBefore("."); the whole text when there is no separator
+Strings::substringAfter("a.tar.gz", ".")       // "tar.gz"
+Strings::substringBeforeLast("a.tar.gz", ".")  // "a.tar"
+Strings::substringAfterLast("a.tar.gz", ".")   // "gz"
 Strings::take("2026-12-24", 4)           // "2026", also "2026-12-24".take(4); n is clamped
 Strings::drop("2026-12-24", 5)           // "12-24"
 Strings::takeLast("2026-12-24", 2)       // "24"
@@ -2445,7 +2458,7 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 
 `Cli::tryParse(args, specString)`은 `Outcome[String[]]`을 반환합니다. 아무것도 출력하지 않고 종료하지도 않습니다.
 
-<!-- en: 1c2b7da04e -->
+<!-- en: b804f4e13b -->
 ## 컬렉션 메서드
 
 리스트, 집합, 맵, 배열에는 임포트 없이 쓸 수 있는 다음 메서드가 있습니다.
@@ -2454,6 +2467,8 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
 ```
+
+배열도 `List`를 돌려주며, `Int[]`나 `Byte[]`도 그렇습니다. `bytes.map { b -> b & 0xff }`는 `List[Int]`입니다.
 
 <!-- en: c6b033e6dc -->
 ### 컬렉션 만들기
@@ -2471,7 +2486,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 호출할 수 있는 `Colls::` 클래스는 없습니다. `Colls::map(xs, f)`는 E0003이므로 `xs.map(f)`라고 쓰세요.
 
-<!-- en: ed8d4d4c71 -->
+<!-- en: f848d447e0 -->
 ### 리스트, 집합, 맵 유틸리티
 
 모두 체인으로 이어 쓸 수 있습니다.
@@ -2522,6 +2537,7 @@ xs.any { x -> x > 1 }             // true if some element matches
 xs.all { x -> x > 0 }             // true if every element matches
 xs.none { x -> x > 5 }            // true if no element matches
 xs.find { x -> x > 1 }            // first matching element, or null
+xs.reduce { a, b -> a + b }       // combined from the left; null for an empty list
 xs.forEach { x -> println(x) }    // runs an action per element, returns nothing
 xs.count { x -> x > 1 }           // how many elements match
 xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - fold that keeps every step
@@ -3811,7 +3827,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | `m.getOrDefault("x", 0)` | `java.util.Map` 자체의 메서드 |
 | `m.values()` | `java.util.Map` 자체의 메서드. 사본이 아니라 맵을 그대로 비추는 뷰입니다 |
 
-<!-- en: 32a5d5582d -->
+<!-- en: 0dba842083 -->
 ### 변환
 
 결과 맵은 수신 객체의 순회 순서를 유지합니다.
@@ -3823,6 +3839,7 @@ m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable
 m.invert()                                     // keys and values swapped; mutable
+m.sortedByKey()                                // in the order of the keys; mutable
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map

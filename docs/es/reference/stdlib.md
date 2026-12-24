@@ -1009,7 +1009,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Un predicado que devuelve `null` cuenta como `false` en `filter`, `exists` y `forAll`.
 - También sirve una lambda final: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: c67c6d6b5b -->
+<!-- en: d2d8b7837e -->
 ### Agrupar, ordenar y lo demás
 
 Hacen lo mismo que el método de `List` del mismo nombre. El receptor no cambia.
@@ -1017,6 +1017,7 @@ Hacen lo mismo que el método de `List` del mismo nombre. El receptor no cambia.
 ```onion
 val r = 1..5
 r.groupBy(x -> x % 2)                               // {1=[1, 3, 5], 0=[2, 4]}
+r.groupBy(x -> x % 2, x -> x * 10)                  // {1=[10, 30, 50], 0=[20, 40]}; what each element adds
 r.countBy(x -> x % 2)                               // {1=3, 0=2}
 r.partition(x -> x > 3)                             // [[4, 5], [1, 2, 3]]
 r.sortedBy(x -> -x)                                 // [5, 4, 3, 2, 1]
@@ -1046,16 +1047,23 @@ r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
 r.windowed(4)                                       // [[1, 2, 3, 4], [2, 3, 4, 5]]
+r.windowed(3, 2)                                    // [[1, 2, 3], [3, 4, 5]]; each window starts 2 later
+r.zipWithNext((a, b) -> b - a)                      // [1, 1, 1, 1]; without a function, pairs of neighbours
+r.splitAt(2)                                        // Pair([1, 2], [3, 4, 5])
 r.zip(["a", "b"]).size                              // 2 pairs: Pair(1, a), Pair(2, b)
 r.zip(["a", "b"], (n, s) -> s + n)                  // [a1, b2]
 r.withIndex()                                       // {0=1, 1=2, ...}
 r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
+r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
+r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
 r.reversed()                                        // the same; works on Java 17 too
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
+r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1586,7 +1594,7 @@ El entorno decide qué se muestra, así que el programa no cambia:
 - Un salto de línea en un mensaje o un campo se escribe `\n`, así que un texto externo no puede falsificar una línea.
 - En JSON, las claves propias de la línea son `time`, `level`, `message` y `error`. Un campo con uno de esos nombres se escribe `field.<name>`.
 
-<!-- en: 255fdfc545 -->
+<!-- en: 04d79d2d42 -->
 ## Módulo Strings
 
 Utilidades para cadenas (`onion.Strings`, importado automáticamente):
@@ -1608,6 +1616,7 @@ Strings::contains(s, sub)
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
+Strings::times("=", 40)     // the same as "=" * 40
 ```
 
 Mayúsculas, minúsculas y comprobaciones:
@@ -1645,6 +1654,10 @@ Dar forma y descomponer:
 
 ```onion
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::substringBefore("a.tar.gz", ".")      // "a", also "a.tar.gz".substringBefore("."); the whole text when there is no separator
+Strings::substringAfter("a.tar.gz", ".")       // "tar.gz"
+Strings::substringBeforeLast("a.tar.gz", ".")  // "a.tar"
+Strings::substringAfterLast("a.tar.gz", ".")   // "gz"
 Strings::take("2026-12-24", 4)           // "2026", also "2026-12-24".take(4); n is clamped
 Strings::drop("2026-12-24", 5)           // "12-24"
 Strings::takeLast("2026-12-24", 2)       // "24"
@@ -2445,7 +2458,7 @@ Una entrada de indicador coincide con su propio nombre y con su forma kebab-case
 
 `Cli::tryParse(args, specString)` devuelve un `Outcome[String[]]`. No escribe nada ni termina el programa.
 
-<!-- en: 1c2b7da04e -->
+<!-- en: b804f4e13b -->
 ## Métodos de las colecciones
 
 Una lista, un conjunto, un mapa y un array tienen estos métodos sin importar nada:
@@ -2454,6 +2467,8 @@ Una lista, un conjunto, un mapa y un array tienen estos métodos sin importar na
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
 ```
+
+Un array devuelve una `List`, también un `Int[]` o un `Byte[]`: `bytes.map { b -> b & 0xff }` es una `List[Int]`.
 
 <!-- en: c6b033e6dc -->
 ### Crear una colección
@@ -2471,7 +2486,7 @@ people.sortedBy { p -> p.age() }        // a new List, youngest first
 
 No hay una clase `Colls::` que llamar. `Colls::map(xs, f)` es E0003: escribe `xs.map(f)`.
 
-<!-- en: ed8d4d4c71 -->
+<!-- en: f848d447e0 -->
 ### Utilidades para listas, conjuntos y mapas
 
 Todas se pueden encadenar:
@@ -2522,6 +2537,7 @@ xs.any { x -> x > 1 }             // true if some element matches
 xs.all { x -> x > 0 }             // true if every element matches
 xs.none { x -> x > 5 }            // true if no element matches
 xs.find { x -> x > 1 }            // first matching element, or null
+xs.reduce { a, b -> a + b }       // combined from the left; null for an empty list
 xs.forEach { x -> println(x) }    // runs an action per element, returns nothing
 xs.count { x -> x > 1 }           // how many elements match
 xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - fold that keeps every step
@@ -3811,7 +3827,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | `m.getOrDefault("x", 0)` | método propio de `java.util.Map` |
 | `m.values()` | método propio de `java.util.Map`: una vista viva del mapa, no una copia |
 
-<!-- en: 32a5d5582d -->
+<!-- en: 0dba842083 -->
 ### Transformación
 
 El mapa resultante conserva el orden de iteración del receptor.
@@ -3823,6 +3839,7 @@ m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable
 m.invert()                                     // keys and values swapped; mutable
+m.sortedByKey()                                // in the order of the keys; mutable
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map

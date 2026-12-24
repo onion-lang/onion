@@ -152,7 +152,7 @@ def generic[T](x: T): T { ... }                     // method type params
 
 Beim Aufruf dürfen Argumente benannt werden (`f(b = 2, a = 1)`); ausgelassene Parameter erhalten ihren Standardwert. Methoden, Konstruktoren und Records unterstützen alle benannte Argumente und Standardwerte. Argumente werden in der Reihenfolge ausgewertet, in der sie dastehen.
 
-<!-- en: d02d759706 -->
+<!-- en: 1b62c73e46 -->
 ### Klassen
 
 ```onion
@@ -161,14 +161,14 @@ class Name [TypeParams] [(primary params)] [extends Super[(args)]] [conforms I1,
 }
 ```
 
-**Primäre Konstruktoren:** `val`/`var`-Parameter deklarieren öffentliche Felder (final oder veränderlich), die automatisch zugewiesen werden. Einfache Parameter gibt es nur im Konstruktor: `extends Super(args)` und die Initialisierer der Instanzfelder lesen sie, Methoden nicht (E0002). Der Klassenrumpf ist optional.
+**Primäre Konstruktoren:** `val`/`var`-Parameter deklarieren öffentliche Felder (final oder veränderlich), die automatisch zugewiesen werden, oder Felder mit dem davor geschriebenen Zugriff (`private val key: String`). Einfache Parameter gibt es nur im Konstruktor: `extends Super(args)` und die Initialisierer der Instanzfelder lesen sie, Methoden nicht (E0002). Der Klassenrumpf ist optional.
 
 ```onion
 class Point(val x: Int, val y: Int)
 class Dog(name: String, val breed: String) extends Animal(name)
 ```
 
-**Sekundäre Konstruktoren** werden mit `def this` deklariert und delegieren mit `: this(...)` an einen anderen Konstruktor der Klasse. Hat eine Klasse einen primären Konstruktor (eine Parameterliste, Argumente bei `extends` oder beides), muss jeder sekundäre an ihn delegieren (E0087); nur der primäre ruft den Konstruktor der Oberklasse auf und speichert die Felder der `val`/`var`-Parameter. Eine Klasse ohne primären Konstruktor darf `def this`-Konstruktoren deklarieren, die implizit den argumentlosen Konstruktor der Oberklasse aufrufen.
+**Sekundäre Konstruktoren** werden mit `def this` deklariert und delegieren mit `: this(...)` an einen anderen Konstruktor der Klasse. Hat eine Klasse einen primären Konstruktor (eine Parameterliste, Argumente bei `extends` oder beides), muss jeder sekundäre an ihn delegieren (E0087), außer einem einzigen `def this { ... }` ohne Parameter, das bei jeder Erzeugung nach den Initialisierern der Felder läuft; nur der primäre ruft den Konstruktor der Oberklasse auf und speichert die Felder der `val`/`var`-Parameter. Eine Klasse ohne primären Konstruktor darf `def this`-Konstruktoren deklarieren, die implizit den argumentlosen Konstruktor der Oberklasse aufrufen.
 
 ```onion
 def this(params) : this(args) { body }   // delegate to a sibling constructor

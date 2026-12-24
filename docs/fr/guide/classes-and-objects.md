@@ -36,7 +36,7 @@ val person: Person = new Person("Alice", 30)
 println(person.greet())  // "Hello, I'm Alice"
 ```
 
-<!-- en: 20ea062854 -->
+<!-- en: 4d281c26a9 -->
 ## Constructeurs primaires
 
 La façon concise de déclarer une classe : les paramètres placés après son nom forment le constructeur primaire. Les paramètres `val`/`var` deviennent des champs publics (immuables ou modifiables) affectés automatiquement ; les paramètres simples n'existent que dans le constructeur : les arguments de la superclasse et les initialiseurs de champs peuvent les lire, pas les méthodes. Les valeurs par défaut et les arguments nommés fonctionnent comme partout ailleurs.
@@ -54,6 +54,18 @@ class Dog(name: String, val breed: String) extends Animal(name)   // body-less i
 
 val p = new Point(3, 4)        // p.x, p.y readable; p.x = 9 is an error (val)
 val c = new Conf(port = 9090)  // host defaults to "localhost"
+```
+
+Mettez `private`, `protected` ou `internal` devant `val`/`var` pour que le champ ne soit pas visible de l'extérieur :
+
+```onion
+class Session(val user: String, private val key: String, private var hits: Int = 0) {
+public:
+  def touch(): Int { hits++; return hits }
+}
+
+val s = new Session("ann", "k1")
+println(s.user)      // s.key is an error (E0014)
 ```
 
 Une classe dotée d'un constructeur primaire peut déclarer d'autres constructeurs avec `def this`, et chacun **délègue au primaire** avec `: this(...)`. Voir [Constructeurs](#constructors) plus bas.
@@ -146,7 +158,7 @@ val pi: Double = MathUtils::PI
 val area: Double = MathUtils::circleArea(5.0)
 ```
 
-<!-- en: f8a05f8beb -->
+<!-- en: b6db85d169 -->
 ## Constructeurs
 
 Onion suit le modèle de constructeurs primaire et secondaires de Scala et de Kotlin.
@@ -167,7 +179,31 @@ val b = new Point(3)                     // y == 0
 val c = new Point()                      // x == 0, y == 0
 ```
 
-Dans une classe dotée d'un constructeur primaire, un `def this` qui ne délègue pas est une erreur (`E0087`). Avant cette règle, `class P(val x: Int) { def this { } }` compilait, et `new P().x` valait `0`.
+Tout autre `def this` avec paramètres dans une classe dotée d'un constructeur primaire est une erreur (`E0087`).
+
+<!-- en: 8b3a6bfaf1 -->
+### Du code exécuté à la construction
+
+Un `def this { ... }` sans paramètre, à côté d'un constructeur primaire, s'exécute à chaque `new` :
+
+```onion
+class Grid(val rows: Int, val cols: Int, fill: (Int, Int) -> Int) {
+  val cells: Int[][] = new Int[rows][cols]
+public:
+  def this {
+    if rows < 1 { throw new IllegalArgumentException("rows: #{rows}") }
+    foreach r in 0..<rows { foreach c in 0..<cols { cells[r][c] = fill(r, c) } }
+  }
+  def at(r: Int, c: Int): Int = cells[r][c]
+}
+
+println(new Grid(2, 3, (r, c) -> r * 10 + c).at(1, 2))   // 12
+```
+
+- Il s'exécute une fois les paramètres rangés et les initialiseurs des champs exécutés.
+- Il lit tous les paramètres du constructeur primaire. Affecter une valeur au nom d'un paramètre `val`/`var` modifie le champ.
+- Une classe en a au plus un. `throws` se place avant son corps, comme pour une méthode.
+- `def this : this(0) { }`, qui délègue, reste un constructeur ordinaire.
 
 <!-- en: 71a1f4e000 -->
 ### Arguments de la superclasse

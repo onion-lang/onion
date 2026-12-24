@@ -300,6 +300,19 @@ val sayHello: () -> String = () -> { println("Hello!"); return "done"; }
 sayHello()
 ```
 
+<!-- en: 07680e65a0 -->
+### 调用自己的 lambda
+
+具有函数类型的 `val` 可以在 lambda 里使用自己的名字：
+
+```onion
+val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }
+
+println(fact(5))  // 120
+```
+
+必须写出类型。如果已经有一个可见的函数叫 `fact`，调用的就是那个函数。
+
 <!-- en: 176abfa0c9 -->
 ## 闭包
 
@@ -387,7 +400,7 @@ def factorial(n: Int): Int {
 println(factorial(5))  // 120
 ```
 
-<!-- en: 2a8895e597 -->
+<!-- en: b5735f3c4d -->
 ### 尾递归
 
 **尾调用优化：**Onion 会自动把尾递归函数转换为循环，从而避免深层递归造成栈溢出。
@@ -423,7 +436,7 @@ println(factorial(1000))  // Works without stack overflow!
 **限制：**
 - 直接的自递归会自动优化；互递归（两个或更多方法在尾部位置互相调用）*不会*自动识别
 - 递归调用必须处于返回位置（调用之后没有其他操作）
-- [局部函数](#local-functions)也会优化；通过变量调用自己的 lambda 则不会
+- [局部函数](#local-functions)也会优化，[调用自己的 lambda](#lambda-that-calls-itself) 同样如此
 
 <!-- en: 4bd7b91da8 -->
 ### 互递归

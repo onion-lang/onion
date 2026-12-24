@@ -1713,7 +1713,7 @@ Correção: dê um valor inicial na declaração (`val x: String = ...`), ou use
 <!-- en: a1d1642401 -->
 ## Erros de construtores
 
-<!-- en: 569f47e8f7 -->
+<!-- en: 99d650a73b -->
 ### `E0087`: o construtor secundário deve delegar ao primário
 
 A classe tem um construtor primário: uma lista de parâmetros, ou argumentos em `extends`. Um `def this` da classe não delega a ele. Só o primário chama a superclasse e guarda os parâmetros `val`/`var`.
@@ -1726,6 +1726,8 @@ public:
 ```
 
 Correção: adicione a delegação: `def this(x: Int) : this(x, 0) { }`.
+
+É permitido um `def this { ... }` sem parâmetros. Ele é executado depois que os campos são definidos; um segundo é E0087.
 
 <!-- en: f19b908d54 -->
 ### `E0088`: ciclo de delegação entre construtores

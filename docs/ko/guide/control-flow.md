@@ -239,6 +239,26 @@ def level(load: Double): String = load match {
 - `null`은 어떤 범위에도 속하지 않습니다.
 - 범위는 어떤 타입도 완전히 덮지 못하므로, 값으로 쓰는 `match`에는 여전히 `case _ =>`가 필요합니다.
 
+<!-- en: 9b7f23766e -->
+### null일 수 있는 값
+
+`case null =>`은 `T?`의 null을 받습니다. 나머지 case는 `T`일 때처럼 남은 경우를 모두 다뤄야 합니다.
+
+```onion
+def label(n: Int?): String = n match {
+  case null => "none"
+  case 0 => "zero"
+  case k => "#{k + 1}"      // k is an Int here, not an Int?
+}
+
+def show(p: Pair[Int, String]?): String = p match {
+  case null => "none"
+  case Pair(id, name) => "#{id}: #{name.trim()}"
+}
+```
+
+`case null =>`도 `case _ =>`도 없으면 `T?`에 대한 `match`는 E0070입니다.
+
 <!-- en: 2ed8f76c66 -->
 ### case 하나에 여러 값
 

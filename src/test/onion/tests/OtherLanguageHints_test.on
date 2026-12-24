@@ -1,0 +1,59 @@
+import { regression.HintSuite }
+
+/**
+ * What people write first when they come from Python, Kotlin or Java: each failed with an
+ * error that said nothing about the fix, or named the wrong one.
+ */
+class OtherLanguageHintsSpec extends HintSuite {
+  def text(source: String): String = messages(source, "test.on", 10, "\n")
+
+  def hinted(source: String, key: String): Boolean =
+    text(source).contains(english().getString(key)) || text(source).contains(japanese().getString(key))
+
+  def membership(source: String): Boolean = hinted(source, "error.parsing.hint.membership_operator")
+
+  def words(source: String): Boolean = hinted(source, "error.parsing.hint.word_logical_operator")
+
+public:
+  def this {
+    test("a class called like a function asks for `new`") {
+      assert(text("record P(x: Int, y: Int)\nval p = P(1, 2)\n").contains("new P(...)"))
+      assert(text("val a = ArrayList()\n").contains("new ArrayList(...)"))
+    }
+
+    test("what `new` cannot make gets no such hint") {
+      assert(!text("enum Color { RED }\nval c = Color()\n").contains("new Color"))
+      assert(!text("interface I { def a(): Int }\nval c = I()\n").contains("new I"))
+      assert(!text("abstract class B { }\nval c = B()\n").contains("new B"))
+    }
+
+    test("`x in xs` points at contains") {
+      assert(membership("val xs = [1]\nif 3 in xs { }\n"))
+      assert(membership("val xs = [1]\nif true { } else if 3 in xs { }\n"))
+      assert(membership("val xs = [1]\nval b = 3 in xs\n"))
+      assert(membership("val xs = [1]\nif 3 not in xs { }\n"))
+    }
+
+    test("a loop header keeps the foreach hint") {
+      assert(!membership("for x in [1] { }\n"))
+      assert(text("for x in [1] { }\n").contains("foreach x in xs"))
+    }
+
+    test("`and` and `or` point at the operators") {
+      assert(words("val a = true\nif a and a { }\n"))
+      assert(words("val a = true\nval b = a or a\n"))
+      assert(!words("def and(x: Int): Int = x\n"))
+    }
+
+    test("`assert` in a script points at Assert") {
+      assert(text("assert(1 < 2, \"m\")\n").contains("Assert::isTrue"))
+    }
+
+    test("Java's conversions to a base point at toRadix") {
+      assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
+      assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))
+    }
+  }
+}
+
+new OtherLanguageHintsSpec().run()

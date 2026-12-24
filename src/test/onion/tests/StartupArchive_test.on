@@ -43,6 +43,13 @@ public:
       assert(Files::getLastModifiedTime(archive) != made)
       assert(Files::readString(key) != "another JDK")
     }
+
+    test("the commands of a project succeed in the run that the archive learns from") {
+      val output = java(["-Duser.language=en", "-cp", System::getProperty("java.class.path"), "onion.tools.StartupArchive", "train",
+        scratch().toString()])
+      assert(output.contains("1 tests, 1 passed"), output)
+      assert(output.contains("0 error(s)"), output)
+    }
   }
 }
 

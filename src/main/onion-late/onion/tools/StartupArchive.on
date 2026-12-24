@@ -54,7 +54,7 @@ println(Files::exists(".") + " " + counts.size)
 
   static def run(command: List[String]): Int {
     val builder = new ProcessBuilder(command)
-    builder.environment().remove("ONION_DAEMON")
+    foreach name in ["ONION_DAEMON", "ONION_SCRIPT_CACHE"] { builder.environment().remove(name) }
     return builder.redirectOutput(Redirect::DISCARD).redirectError(Redirect::DISCARD).start().waitFor()
   }
 
@@ -100,7 +100,9 @@ println(Files::exists(".") + " " + counts.size)
     onion.Files::writeText(good, SAMPLE)
     onion.Files::writeText(bad, "val n: Int = \"text\"\nprintln(m)\n")
     ConsoleEncoding::install()
-    OnionCli::run([good].toArray(new String[0]), Paths::get(work), System::out, System::err)
+    System::setProperty("onion.cache.dir", work)
+    // The first run compiles; the second takes the classes that the first one kept (`ScriptCache`).
+    foreach i in 1..2 { OnionCli::run([good].toArray(new String[0]), Paths::get(work), System::out, System::err) }
     CompilerFrontend::runCommandLine(["-d", work, good].toArray(new String[0]))
     CompilerFrontend::runCommandLine(["-d", work, bad].toArray(new String[0]))
   }

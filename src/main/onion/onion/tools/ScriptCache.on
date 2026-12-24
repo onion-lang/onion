@@ -1,0 +1,191 @@
+module onion.tools
+
+import {
+  java.io.BufferedInputStream
+  java.io.BufferedOutputStream
+  java.io.DataInputStream
+  java.io.DataOutputStream
+  java.io.File
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.StandardCopyOption
+  java.util.Arrays
+  java.util.LinkedHashMap
+  java.util.Locale
+  java.util.TreeSet
+  java.util.zip.CRC32
+  onion.compiler.environment.CompileInputs
+  onion.tools.daemon.ClassBundle
+  onion.tools.daemon.DaemonProtocol
+}
+
+/** A script's compiled classes, and the warnings that its compile printed. */
+record CachedScript(bundle: ClassBundle, warnings: String)
+
+/**
+ * The compiled classes of `onion script.on`, kept in Onion's cache directory, so that running an
+ * unchanged script again starts without compiling it.
+ *
+ * An entry holds for the same script text, options, directory, Onion, JVM and jars. It also lists
+ * what the compile looked up in classpath directories and beside the script (`CompileInputs`),
+ * with what was there: a class file added, changed or removed since then makes the entry stale.
+ */
+final class ScriptCache {
+  static val FORMAT: String = "onion-script-v1"
+  static val KEPT: Int = 500
+
+  val script: File
+  val source: Byte[]
+  val identity: String
+  val entry: Path
+
+  static def stamp(file: File): String = "#{file.length()}@#{file.lastModified()}"
+
+  /** What is at `folder` below the classpath directory `root`, as far as a compile can tell. */
+  static def folderState(root: String, folder: String): String {
+    val directory = new File(root, folder)
+    val names: String[]? = directory.list()
+    if names == null { return "none" }
+    val text = new StringBuilder("folder")
+    foreach name in new TreeSet[String](Arrays::asList(names)) {
+      if name.endsWith(".class") { text.append("|").append(name).append(":").append(stamp(new File(directory, name))) }
+    }
+    return text.toString()
+  }
+
+  static def fileState(path: String): String {
+    val file = new File(path)
+    return if file.isFile() { stamp(file) } else { "none" }
+  }
+
+  /** The entries of `classpath` that are directories, and those of the JVM's own class path. */
+  static def folderRoots(classpath: String[]): List[String] {
+    val roots: List[String] = []
+    foreach path in Arrays::asList(classpath) + System::getProperty("java.class.path").split(File::pathSeparator).toList {
+      if !path.isEmpty() && new File(path).isDirectory() && !roots.contains(path) { roots << path }
+    }
+    return roots
+  }
+
+  static def currentState(kind: String, name: String): String {
+    if kind == "file" { return fileState(name) }
+    val split = name.indexOf('\n')
+    return folderState(name.substring(0, split), name.substring(split + 1))
+  }
+
+  /** Every lookup of the compile that just ended, and what it finds now. */
+  static def lookups(classpath: String[]): Map[String, String] {
+    val found: Map[String, String] = new LinkedHashMap[String, String]()
+    foreach path in Arrays::asList(classpath) {
+      if !new File(path).isDirectory() { found["file " + path] = fileState(path) }
+    }
+    foreach path in CompileInputs::recordedFiles() { found["file " + path] = fileState(path) }
+    foreach root in folderRoots(classpath) {
+      foreach folder in CompileInputs::recordedFolders() {
+        found["folder " + root + "\n" + folder] = folderState(root, folder)
+      }
+    }
+    return found
+  }
+
+  /** Temporary scripts would fill the directory otherwise. */
+  static def prune(directory: File): void {
+    val files: File[]? = directory.listFiles()
+    if files == null || files!!.length <= KEPT { return }
+    val byAge = files!!.toList.sortedBy { f -> f.lastModified() }
+    foreach old in byAge.take(byAge.size - KEPT * 4 / 5) { old.delete() }
+  }
+
+  def this(script: File, source: Byte[], identity: String, entry: Path) {
+    this.script = script
+    this.source = source
+    this.identity = identity
+    this.entry = entry
+  }
+
+public:
+  /**
+   * The cache entry for a command line whose script is at `index`, or null when the cache is turned
+   * off (`ONION_SCRIPT_CACHE=off`) or cannot say whether a result is still valid.
+   */
+  static def forCommand(args: String[], index: Int): ScriptCache? {
+    if index >= args.length || "off".equalsIgnoreCase(System::getenv("ONION_SCRIPT_CACHE")) { return null }
+    try {
+      val root = ScriptClasspathCache::directory()
+      val script = new File(args[index])
+      val place = ScriptCache::class.getProtectionDomain().getCodeSource().getLocation()
+      val onion = new File(place.toURI())
+      if root == null || !script.isFile() || !onion.isFile() { return null }
+      val source = Files::readAllBytes(script.toPath())
+      val key = new StringBuilder(FORMAT)
+      foreach part in [new File("").getAbsolutePath(), onion.getPath() + " " + stamp(onion),
+                       System::getProperty("java.home"), System::getProperty("java.vm.version"), "" + Locale::getDefault()] {
+        key.append("\n").append(part)
+      }
+      foreach path in System::getProperty("java.class.path").split(File::pathSeparator) {
+        key.append("\n").append(path)
+        val file = new File(path)
+        if file.isFile() { key.append(" ").append(stamp(file)) }
+      }
+      for var i = 0; i <= index; i++ { key.append("\n").append(args[i]) }
+      // One entry per command line: an edited script replaces its old classes.
+      // The entry repeats the key and the source, so the name need not be a strong hash. SHA-256
+      // would be: loading the JDK's providers for it takes longer than the rest of a cached start.
+      val name = new CRC32()
+      name.update(key.toString().getBytes("UTF-8"))
+      val file = JLong::toHexString(name.getValue()) + "-" + JInteger::toHexString(key.toString().hashCode()) + ".classes"
+      return new ScriptCache(script, source, key.toString(), root!!.resolve("scripts").resolve(file))
+    } catch error: Exception {
+      return null
+    }
+  }
+
+  /** The classes of an earlier run, or null when there are none that still hold. */
+  def read(): CachedScript? {
+    if !Files::isRegularFile(entry) { return null }
+    try (val in = new DataInputStream(new BufferedInputStream(Files::newInputStream(entry)))) {
+      if DaemonProtocol::readString(in) != identity { return null }
+      if !Arrays::equals(in.readNBytes(in.readInt()), source) { return null }
+      for var left = in.readInt(); left > 0; left-- {
+        val lookup = DaemonProtocol::readString(in)
+        val split = lookup.indexOf(' ')
+        if DaemonProtocol::readString(in) != currentState(lookup.substring(0, split), lookup.substring(split + 1)) { return null }
+      }
+      val warnings = DaemonProtocol::readString(in)
+      return new CachedScript(DaemonProtocol::readBundle(in), warnings)
+    } catch error: Exception {
+      return null
+    }
+  }
+
+  /** Keeps what the compile that just ended produced. A failure to write only costs speed. */
+  def write(bundle: ClassBundle, warnings: String): void {
+    try {
+      // An editor may have saved the script between `forCommand` and the compile.
+      if !Arrays::equals(Files::readAllBytes(script.toPath()), source) { return }
+      val directory = entry.getParent()
+      Files::createDirectories(directory)
+      val made = Files::createTempFile(directory, "script", ".tmp")
+      try {
+        try (val out = new DataOutputStream(new BufferedOutputStream(Files::newOutputStream(made)))) {
+          DaemonProtocol::writeString(out, identity)
+          out.writeInt(source.length)
+          out.write(source)
+          val found = lookups(bundle.classPath())
+          out.writeInt(found.size)
+          foreach (lookup, state) in found {
+            DaemonProtocol::writeString(out, lookup)
+            DaemonProtocol::writeString(out, state)
+          }
+          DaemonProtocol::writeString(out, warnings)
+          DaemonProtocol::writeBundle(out, bundle)
+        }
+        Files::move(made, entry, StandardCopyOption::REPLACE_EXISTING)
+      } finally {
+        Files::deleteIfExists(made)
+      }
+      prune(directory.toFile())
+    } catch error: Exception {
+    }
+  }
+}

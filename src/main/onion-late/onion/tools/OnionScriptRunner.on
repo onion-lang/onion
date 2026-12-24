@@ -9,6 +9,8 @@ module onion.tools
 
 import {
   onion.compiler.CompilerConfig
+  onion.compiler.diagnostics.DiagnosticRenderer
+  onion.compiler.environment.CompileInputs
   onion.compiler.exceptions.ScriptException
   onion.compiler.toolbox.MessageBundle
   onion.tools.daemon.CompilerWork
@@ -16,7 +18,9 @@ import {
   onion.tools.option.CommandLineParser
   onion.tools.option.ParseFailure
   onion.tools.option.ParseSuccess
+  java.io.ByteArrayOutputStream
   java.io.File
+  java.io.PrintStream
   java.nio.file.FileSystems
   java.nio.file.Path
   java.nio.file.Paths
@@ -118,7 +122,7 @@ public:
           return execute(CompilerWork::prepared(outcome.bundle()!!, scriptArgs))
         }
       }
-      return run(runnerArgs, verbose)
+      return if verbose { run(runnerArgs, true) } else { runCached(runnerArgs) }
     } catch e: ScriptException {
       val cause = e.getCause()
       if wantTrace { throw cause }
@@ -126,6 +130,33 @@ public:
       System::err.print(RuntimeErrorReporter::render(cause, script))
       return 1
     }
+  }
+
+  /** The options that change what is compiled, and print nothing: a cached result can stand for these. */
+  static def cacheable(options: String[]): Boolean {
+    val allowed = [OnionCompilerOptions::CLASSPATH, OnionCompilerOptions::SCRIPT_SUPER_CLASS, OnionCompilerOptions::ENCODING,
+      OnionCompilerOptions::MAX_ERROR, OnionCompilerOptions::WARN_LEVEL, OnionCompilerOptions::SUPPRESS_WARNINGS,
+      OnionCompilerOptions::CONTRACT_SEED, OnionCompilerOptions::CONTRACT_SAMPLES, OnionCompilerOptions::CONTRACTS]
+    for var i = 0; i < options.length; i += 2 { if !allowed.contains(options[i]) { return false } }
+    return true
+  }
+
+  /** `run`, with the classes of the last run when nothing that they depend on has changed. */
+  static def runCached(commandLine: String[]): Int {
+    val si = scriptIndex(commandLine)
+    val cache = if cacheable(Arrays::copyOfRange(commandLine, 0, Math::min(si, commandLine.length))) { ScriptCache::forCommand(commandLine, si) } else { null }
+    if cache == null { return run(commandLine, false) }
+    val cached = cache.read()
+    if cached != null {
+      System::err.print(cached.warnings())
+      return execute(CompilerWork::prepared(cached.bundle(), Arrays::copyOfRange(commandLine, si + 1, commandLine.length)))
+    }
+    CompileInputs::start()
+    val preparation = prepare(commandLine, false)
+    val prepared = preparation.prepared()
+    if prepared == null { return preparation.exitCode() }
+    cache.write(CompilerWork::bundle(prepared!!), preparation.warnings())
+    return execute(prepared!!)
   }
 
   static def run(commandLine: String[], verbose: Boolean): Int {
@@ -183,7 +214,10 @@ public:
     if !OnionCompilerOptions::report(config, result, success.options().containsKey(OnionCompilerOptions::SHOW_EFFECTS)) {
       return new ScriptPreparation(-1, null)
     }
-    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs))
+    val warnings = new ByteArrayOutputStream()
+    DiagnosticRenderer::printDiagnostics(result.diagnostics(), new PrintStream(warnings, true, "UTF-8"))
+    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs),
+      warnings.toString("UTF-8"))
   }
 
   /** The run half of `run`: executes compiled classes in this process. */
@@ -317,7 +351,7 @@ private:
 }
 
 /** What `ScriptRunner.prepare` answers: `prepared` is null when there is nothing to run, and `exitCode` says why. */
-record ScriptPreparation(exitCode: Int, prepared: ScriptRunner.Prepared?)
+record ScriptPreparation(exitCode: Int, prepared: ScriptRunner.Prepared?, warnings: String = "")
 
 /**
  * `onion script.on`: the entry point the launchers, the compile daemon and the specs call.

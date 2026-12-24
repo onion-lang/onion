@@ -22,6 +22,7 @@ import {
   onion.compiler.Parsing
   onion.compiler.StringInputSource
   onion.compiler.environment.ClassFileTable
+  onion.compiler.environment.CompileInputs
   onion.compiler.exceptions.CompilationException
   onion.compiler.toolbox.Paths
   org.objectweb.asm.Attribute
@@ -104,6 +105,7 @@ final class SyntaxLibraries {
     val simple = moduleName.substring(moduleName.lastIndexOf(".") + 1)
     foreach path in [moduleName.replace('.', '/') + ".on", simple + ".on"] {
       val file = if directory == null { new File(path) } else { new File(directory, path) }
+      CompileInputs::file(file)
       if file.isFile() && !given.contains(canonical(file.getPath())) && declares(file, moduleName) {
         val inputs = new ArrayList[InputSource]()
         inputs.add(new FileInputSource(file.getPath(), charset()))

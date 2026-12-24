@@ -728,7 +728,7 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // 内包表記
 
 ```onion
 val p    = re"\d+-\d+"                        // コンパイル済み Pattern（RAW: \\ エスケープなし）
-val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/write/append
+val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/yaml/write/append
 val rows = file"data.csv".csvRows()           // Map（ヘッダ -> 値）の List、RFC 4180
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
@@ -748,7 +748,7 @@ val body = http"https://api.example.com".get() // HttpResource: get/getJson/post
 #### shape でリソースを読む
 
 `file"…"` と `http"…"` はそれぞれ固定のメニューを持ちます —— `file"…"` は
-`text`、`lines`、`json`、`csv`、`csvRows`、`http"…"` は `get`、`getJson`、
+`text`、`lines`、`json`、`yaml`、`csv`、`csvRows`、`http"…"` は `get`、`getJson`、
 `post`、`postJson`、`put`、`delete` —— どのゲッタを呼ぶかでパース方法が決まるため、
 読み方の集合が閉じています。`read(shape)` はこれを開きます。
 

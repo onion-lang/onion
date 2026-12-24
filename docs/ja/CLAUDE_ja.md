@@ -210,7 +210,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、stddev)
 - `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長)
-- `Yaml`, `Csv` - YAMLおよびRFC 4180 CSVのパース/シリアライズ
+- `Yaml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）およびRFC 4180 CSVのパース/シリアライズ
 - `Config` - パース済みJSONに対するドット記法での設定アクセス
 - `Codec` - Base64/hex/URLエンコード・デコード
 - `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)

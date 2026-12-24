@@ -56,18 +56,8 @@ public:
       assertSuccess("1 2", result)
     }
 
-    test("tells a whole-line flow mapping to use block lines or Json, not to quote a value") {
-      val result = run(
-        """    try {
-      Yaml::parse("{a: 1, b: 2}\n")
-      return "parsed"
-    } catch e: Exception {
-      return e.getMessage()
-    }""")
-      val msg = successText(result)
-        assert(!msg.contains("quote the value"), msg)
-        assert(msg.contains("key: value"), msg)
-        assert(msg.contains("Json"), msg)
+    test("reads a whole-line flow mapping") {
+      assertSuccess("{a=1, b=2}", run("""    return "" + Yaml::parse("{a: 1, b: 2}\n")"""))
     }
   }
 }

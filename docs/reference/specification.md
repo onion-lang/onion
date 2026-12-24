@@ -762,7 +762,7 @@ script top level too.
 
 ```onion
 val p    = re"\d+-\d+"                        // compiled Pattern (RAW: no \\ escaping)
-val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/write/append
+val text = file"notes.txt".text()             // FileResource: text/lines/csv/csvRows/json/yaml/write/append
 val rows = file"data.csv".csvRows()           // List of Map (header -> value), RFC 4180
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
@@ -784,7 +784,7 @@ undefined prefix is a normal "method not found" error, not a lexer error.
 #### Reading a resource through a shape
 
 `file"…"` and `http"…"` each expose a fixed menu — `text`, `lines`, `json`,
-`csv`, `csvRows` for `file"…"`; `get`, `getJson`, `post`, `postJson`, `put`,
+`yaml`, `csv`, `csvRows` for `file"…"`; `get`, `getJson`, `post`, `postJson`, `put`,
 `delete` for `http"…"` — so the parse step is chosen by which getter you call
 and the set of things a resource can be read as is closed. `read(shape)` opens
 it:

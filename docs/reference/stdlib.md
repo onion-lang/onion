@@ -1779,6 +1779,7 @@ f.lines()                              // List[String]
 f.eachLine { line -> println(line) }   // each line, without loading the whole file
 f.json()                               // parsed JSON value (see Json::parse)
 f.csv()                                // List of List of String (see Csv::parse)
+f.yaml()                               // Yaml::parse of the text
 f.csvRows()                            // List of Map, header -> value (see Csv::parseWithHeader)
 
 f.write("new content")                 // replaces the file's contents
@@ -1896,46 +1897,36 @@ val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wa
 
 ## Yaml Module
 
-YAML serialization and parsing for flat block-mapping documents, and a top-level
-block sequence of them (`onion.Yaml`). Shares the same intermediate representation
-as `Json` — scalars map to the same Java types — so `derive!(Yaml)` builds on
-exactly the same `toMap` / `fromMap` core as `derive!(Json)`.
+Reads and writes YAML 1.2 as configuration files use it (`onion.Yaml`). The values are those of
+`Json`: a mapping is a `LinkedHashMap`, a sequence an `ArrayList`, and scalars map to the same Java
+types.
 
-Scope: a flat block mapping, or a top-level block sequence of flat mappings (no
-nested maps/sequences within an element, no anchors, no tags, no flow collections). A
-construct outside that scope raises an error rather than silently losing data:
-`Yaml::stringify` throws `IllegalArgumentException` on a nested Map/List value, a
-List element that is not a Map, an empty Map element, and NaN or an infinity, and `Yaml::parse` throws `Yaml.YamlParseException` on:
+| It reads | Example |
+|---|---|
+| Nested mappings and sequences | `services:` with `web:` below it, `- name: a` |
+| Collections in brackets, over several lines too | `[a, b]`, `{x: 1}`, and so JSON |
+| Block texts | `run: \|` keeps line breaks, `>` joins lines; `-` and `+` after them work |
+| Anchors, aliases and merges | `&base`, `*base`, `<<: *base` |
+| Several documents in one stream | `Yaml::parseAll` |
 
-- a nested mapping: a line indented deeper than its siblings, at the top level or
-  inside a sequence element
-- a nested sequence: a `- ` item under a key, or at a different column from the
-  first item
-- a flow collection (`[...]`/`{...}`), as a value or as a whole line
-- an anchor/alias (`&name`/`*name`) value
-- a tag (`!!str 5`, `!name 5`) value
-- a block scalar (`|`/`>`)
-
-A uniformly indented document is fine. `Yaml::stringify` quotes any string that
-starts with one of these indicators, or with `- ` or `? `, so a flat Map, or a
-List of non-empty flat Maps, always parses back.
+What it does not read is an error with its line, never lost data: a tag (`!!str 5`, `!Ref x`), an
+anchor on a key, a mapping or a sequence as a key, a key written twice, and a document that is one scalar.
 
 ### Yaml::parse
 
-Parse a YAML flat block-mapping string into a `LinkedHashMap`:
-
 ```onion
-val data = Yaml::parse("name: Alice\nage: 30\n")
-// data is a LinkedHashMap; scalars follow the same type inference as Json::parse
+val data = Yaml::parse("name: Alice\nage: 30\ntags: [admin, dev]\n") as Map[String, Object]
+println(data["age"])                     // 30, a Long
+println(data["tags"])                    // [admin, dev], an ArrayList
+val text = Yaml::parse(Files::readText("compose.yaml"))
+val same = file"compose.yaml".yaml()     // the same, shorter
 ```
 
-A top-level block sequence (`- key: value` items) parses into an `ArrayList` of
-`LinkedHashMap`s instead — which format a text is detected from its first
-non-blank line, a `-` item marker or a `key:` pair:
+`Yaml::parse` reads one document; a second one is an error. An empty text gives an empty map.
+`Yaml::parseAll(text)` reads them all into a `List`, and leaves out a document with nothing in it:
 
 ```onion
-val rows = Yaml::parse("- name: Alice\n  age: 30\n- name: Bob\n  age: 25\n")
-// rows is an ArrayList of two LinkedHashMaps
+val manifests = Yaml::parseAll("kind: Service\n---\nkind: Deployment\n")   // two maps
 ```
 
 Scalar type inference rules (identical to `Json`, plus two YAML-only cases):
@@ -1977,35 +1968,25 @@ try {
 
 ### Yaml::stringify
 
-Serialize a `Map` (or scalar) to a YAML flat block-mapping string:
+Write a `Map` or a `List`. A nested one goes two columns deeper, and an empty one is `{}` or `[]`:
 
 ```onion
-val m = ["name": "Alice", "age": 30L]
-val yaml = Yaml::stringify(m)
-// "name: Alice\nage: 30\n"
+val service: Map[String, Object] = ["image": "nginx", "ports": ["80:80"], "env": ["DEBUG": true]]
+println(Yaml::stringify(service))
+// image: nginx
+// ports:
+//   - "80:80"
+// env:
+//   DEBUG: true
 ```
 
-A top-level `List` of `Map`s serializes to a block sequence instead, mirroring
-`Yaml::parse`'s own format detection:
-
-```onion
-val rows: List[Object] = Json::array()
-rows.add(m)
-Yaml::stringify(rows)
-// "- name: Alice\n  age: 30\n"
-```
-
-String values that would be misread on parse-back (those containing `:`,
-`#`, newlines, or that look like numbers or booleans) are automatically
-double-quoted. Numbers and booleans are rendered verbatim. Map **keys** are
-quoted under the same rule — a key containing `:` or leading/trailing
-whitespace is double-quoted so it doesn't collide with the `key: value`
-separator on parse-back.
+A key or a text that would read back as something else is quoted: one with a `:` or a `#`, one that
+looks like a number or a boolean, one that starts with an indicator such as `[` or `*`. A top-level
+scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
 
 ### Round-trip guarantee
 
-For any `Map` produced by `Yaml::parse`, `Yaml::parse(Yaml::stringify(m))`
-returns an equal map (and likewise for a top-level sequence `List`).
+For any `Map` or `List` produced by `Yaml::parse`, `Yaml::parse(Yaml::stringify(m))` returns an equal value.
 Equivalently, for any record annotated with `derive!(Yaml)`,
 `fromYaml(toYaml(v)) == v` holds for all scalar-component values.
 

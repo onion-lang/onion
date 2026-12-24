@@ -1,0 +1,158 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/** A receiver read at a wider type, with the arguments (null where a lambda is still untyped) read at theirs. */
+record WiderCall(target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[]?)
+
+/**
+ * `circle.getOrElse(new Square(2))` for a `circle: Option[Circle]`.
+ *
+ * Type arguments are invariant, so an `Option[Circle]` is no `Option[Shape]`. An `Option`, a
+ * `Result`, an `Outcome` and a `Future` only hand their value out, so for one call each may be
+ * read as if it held the type that its value and the argument share.
+ */
+final class WiderReceivers(val host: MethodCallReach) {
+  // Set when an argument left a type to `Object`, as `Result::ok(square)` does with its error:
+  // the argument is then typed again against the type it is to have.
+  var undecided: Boolean = false
+
+  static def handsOutOnly(owner: TypedAST.ClassType): Boolean {
+    val name = nameOf(owner)
+    val outer = if name.indexOf("$") < 0 { name } else { name.substring(0, name.indexOf("$")) }
+    return outer == "onion.Option" || outer == "onion.Result" || outer == "onion.Outcome" || outer == "onion.Future"
+  }
+
+  static def indexOf(owner: TypedAST.ClassType, method: TypedAST.Method, t: TypedAST.Type): Int {
+    if !isTypeVariable(t) { return -1 }
+    val name = asTypeVariable(t).name()
+    foreach own in method.typeParameters() { if own.name() == name { return -1 } }
+    val params = owner.typeParameters()
+    for var i: Int = 0; i < params.length; i++ { if params[i].name() == name { return i } }
+    return -1
+  }
+
+  static def handsOut(owner: TypedAST.ClassType, method: TypedAST.Method, t: TypedAST.Type): Boolean {
+    if indexOf(owner, method, t) >= 0 { return true }
+    if isApplied(t) { foreach a in asApplied(t).typeArguments() { if handsOut(owner, method, a) { return true } } }
+    return false
+  }
+
+  static def isFunction(t: TypedAST.ClassType): Boolean = nameOf(t).startsWith("onion.Function")
+
+  /** Widens `held` so that `formal` takes `actual`; false when nothing they share does. */
+  def widen(owner: TypedAST.ClassType, method: TypedAST.Method, formal: TypedAST.Type, actual: TypedAST.Type, held: TypedAST.Type[]): Boolean {
+    val at = indexOf(owner, method, formal)
+    if at >= 0 {
+      // `Result::ok(square)` says nothing of the error type.
+      if isTypeVariable(actual) && host.leavesOpen(actual) { return true }
+      val joined = TypeCheckingHelpers::widerOf(host.table(), held[at], actual, host.rootClass())
+      if joined == null { return false }
+      held[at] = joined as TypedAST.Type
+      return true
+    }
+    if !isApplied(formal) || !isClassType(actual) { return true }
+    val slot = asApplied(formal)
+    val view = AppliedTypeViews::viewByClassOrName(asClassType(actual), slot.raw())
+    if view == null { return false }
+    val wanted = slot.typeArguments()
+    val given = asApplied(view).typeArguments()
+    if wanted.length != given.length || !(isFunction(slot.raw()) || handsOutOnly(slot.raw())) { return false }
+    // What a function takes is the host's business; only its result is handed out.
+    for var i: Int = if isFunction(slot.raw()) { wanted.length - 1 } else { 0 }; i < wanted.length; i++ {
+      if indexOf(owner, method, wanted[i]) >= 0 && given[i] === asType(host.rootClass()) { undecided = true }
+      else if !widen(owner, method, wanted[i], given[i], held) { return false }
+    }
+    return true
+  }
+
+  static def differs(a: TypedAST.Type[], b: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < a.length; i++ { if !(a[i] === b[i]) { return true } }
+    return false
+  }
+
+  static def read(term: TypedAST.Term, tp: TypedAST.Type): TypedAST.Term =
+    if term.`type`() === tp { term } else { new TypedAST.AsInstanceOf(term.location(), term, tp) }
+
+  /** The type of each argument of `method`; null when a lambda does not type on its own. */
+  def actuals(method: TypedAST.Method, owner: TypedAST.ClassType, held: TypedAST.Type[], params: TypedAST.Term[]?,
+              args: AST.Expression[], context: LocalContext): TypedAST.Type[]? {
+    if params != null { return host.types(params as TypedAST.Term[]) }
+    val out = new TypedAST.Type[args.length]
+    val formals = method.arguments()
+    for var i: Int = 0; i < args.length; i++ {
+      if !isApplied(formals[i]) || !isFunction(asApplied(formals[i]).raw()) { return null }
+      // A predicate's result says nothing of the value held.
+      val slots = asApplied(formals[i]).typeArguments()
+      if !handsOut(owner, method, slots[slots.length - 1]) { return null }
+      val tp = host.lambdaType(args[i], context, slotOf(asApplied(formals[i]), owner, held))
+      if tp == null { return null }
+      out[i] = tp as TypedAST.Type
+    }
+    return out
+  }
+
+  /** The function type a lambda is typed against first: what it takes is known, its result is open. */
+  def slotOf(formal: TypedAST.AppliedClassType, owner: TypedAST.ClassType, held: TypedAST.Type[]): TypedAST.Type {
+    val known = new java.util.HashMap[String, TypedAST.Type]()
+    val names = owner.typeParameters()
+    for var i: Int = 0; i < names.length; i++ { known.put(names[i].name(), held[i]) }
+    val from = formal.typeArguments()
+    val slot = new TypedAST.Type[from.length]
+    for var i: Int = 0; i < from.length - 1; i++ {
+      slot[i] = TypeSubstitution::substituteType(from[i], TypeSubstitution::noSubst(), known, false)
+    }
+    slot[from.length - 1] = OpenTypeVariables::fresh(host.rootClass(), 0)
+    return asType(AppliedTypeViews::appliedType(formal.raw(), slot))
+  }
+
+public:
+  /** How to read the call of `name` that no method takes as it is; null when reading it wider does not help. */
+  def readWider(target: TypedAST.Term, targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]?,
+                args: AST.Expression[], context: LocalContext): WiderCall? {
+    if !isClassType(asType(targetType)) || !handsOutOnly(asClassType(asType(targetType))) { return null }
+    foreach method in host.candidates(targetType, name, false) {
+      val owner = method.affiliation()
+      if method.argumentCount() != args.length || args.length == 0 || method.isVararg() || !handsOutOnly(owner) { continue }
+      // `map { }` and its like give a type of their own.
+      if params == null && method.typeParameters().length != 0 { continue }
+      val view = AppliedTypeViews::viewByClassOrName(asClassType(asType(targetType)), owner)
+      if view == null { continue }
+      val had = asApplied(view).typeArguments()
+      val held = had.clone() as TypedAST.Type[]
+      val types = actuals(method, owner, had, params, args, context)
+      if types == null { continue }
+      undecided = false
+      var fits = true
+      for var i: Int = 0; fits && i < args.length; i++ {
+        fits = widen(owner, method, method.arguments()[i], (types as TypedAST.Type[])[i], held)
+      }
+      if !fits || !differs(had, held) { continue }
+      val wide = asType(AppliedTypeViews::appliedType(owner, held))
+      if params == null { return new WiderCall(read(target, wide), asObjectType(wide), null) }
+      val known = new java.util.HashMap[String, TypedAST.Type]()
+      for var i: Int = 0; i < held.length; i++ { known.put(owner.typeParameters()[i].name(), held[i]) }
+      val given = params as TypedAST.Term[]
+      val out = new TypedAST.Term[given.length]
+      for var i: Int = 0; i < given.length; i++ {
+        val formal = method.arguments()[i]
+        out[i] = given[i]
+        if isApplied(formal) {
+          val slot = TypeSubstitution::substituteType(formal, TypeSubstitution::noSubst(), known, false)
+          if undecided {
+            val again = host.typedQuietly(args[i], context, slot)
+            if again == null || !((again as TypedAST.Term).`type`() === slot) { return null }
+            out[i] = again as TypedAST.Term
+          } else { out[i] = read(given[i], slot) }
+        }
+      }
+      return new WiderCall(read(target, wide), asObjectType(wide), out)
+    }
+    return null
+  }
+}

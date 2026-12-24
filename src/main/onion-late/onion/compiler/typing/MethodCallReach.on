@@ -50,6 +50,14 @@ public:
     calls.typed(node, context, expected as TypedAST.Type)
   def typedTerms(args: java.util.List[AST.Expression], context: LocalContext): TypedAST.Term[] =
     calls.typedTerms(expressionArray(args), context)
+  def typedQuietly(node: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Term? =
+    typing.withSuppressedReporting(() -> calls.typed(node, context, slot))
+  /** The function type of a lambda typed against `slot`, without reporting; null when it does not type. */
+  def lambdaType(lambda: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Type? {
+    val term = typedQuietly(lambda, context, slot)
+    return if term == null { null } else { (term as TypedAST.Term).`type`() }
+  }
+  def leavesOpen(t: TypedAST.Type): Boolean = calls.leavesOpen(t)
   def types(terms: TypedAST.Term[]): TypedAST.Type[] = calls.types(terms)
   def table(): ClassTable = typing.table_()
   /** The class whose body is typed; for a `C::m(..)` call, the one the typing session names. */

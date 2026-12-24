@@ -15,6 +15,10 @@ import {
  */
 final class OpenTypeVariables {
 public:
+  /** A variable that stands for what is not known yet; no scope has it. */
+  static def fresh(rootClass: TypedAST.ClassType, index: Int): TypedAST.Type =
+    asType(new TypedAST.TypeVariableType("open$" + index, rootClass, TypedAST.Nullability::valueOf("Platform")))
+
   static def isOpen(t: TypedAST.Type, scope: TypeParamScope): Boolean {
     if !isTypeVariable(t) { return false }
     val variable = asTypeVariable(t)

@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/** `circle ?: square` and `option.getOrElse(square)`: a value and its fallback settle on the type they share. */
+class FallbackSharesTypeSpec extends ShellSuite {
+  static val SHAPES: String = """sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(s: Int) conforms Shape
+def name(s: Shape): String = s match { case c: Circle => "c" + c.r(); case q: Square => "s" + q.s() }
+val noCircle: Circle? = null
+val aCircle: Circle? = new Circle(1)
+val none: Option[Circle] = Option::none()
+val some: Option[Circle] = Option::some(new Circle(1))
+val err: Result[Circle, String] = Result::err("bad")
+val ok: Result[Circle, String] = Result::ok(new Circle(1))
+"""
+
+  def output(body: String): String = captureScript(SHAPES + body, "None", []).output().trim()
+
+  def code(body: String): String = errorCodes(SHAPES + body, "Test.on", 10).toString()
+
+public:
+  def this {
+    test("?: is the type both sides share") {
+      val out = output("""val square: Shape = new Square(4)
+val m: Map[String, Circle] = [:]
+println([name(noCircle ?: new Square(2)), name(aCircle ?: new Square(2)), name(noCircle ?: square), name(m["a"] ?: new Square(3))])""")
+      assert(out == "[s2, c1, s4, s3]", out)
+    }
+
+    test("a fallback that may be null leaves the result nullable") {
+      val nullable = "val square: Square? = null\n"
+      assert(output(nullable + "println(name(noCircle ?: square ?: new Circle(7)))") == "c7")
+      assert(code(nullable + "val s: Shape = noCircle ?: square").contains("E0070"))
+    }
+
+    test("Option: getOrElse, orElse and orElseGet") {
+      val out = output("""println([name(none.getOrElse(new Square(2))), name(some.getOrElse(new Square(2)))])
+println([name(none.orElse(Option::some(new Square(2))).get()), name(some.orElse(Option::some(new Square(2))).get())])
+println([name(none.orElseGet { new Square(2) }), name(some.orElseGet(() -> new Square(2)))])""")
+      assert(out.lines().toList() == ["[s2, c1]", "[s2, c1]", "[s2, c1]"], out)
+    }
+
+    test("Result: getOrElse, orElse, recover and recoverWith") {
+      val out = output("""println([name(err.getOrElse(new Square(2))), name(ok.getOrElse(new Square(2)))])
+println(name(err.orElse(Result::ok(new Square(2))).get()))
+println(name(err.recover { e -> new Square(e.length()) }.get()))
+println(name(err.recoverWith { e -> Result::ok(new Square(e.length())) }.get()))""")
+      assert(out.lines().toList() == ["[s2, c1]", "s2", "s3", "s3"], out)
+    }
+
+    test("Future: getOrElse and recover") {
+      val out = output("""val failed: Future[Circle] = Future::failed(new Exception("x"))
+println([name(failed.getOrElse(new Square(2))), name(failed.recover { e -> new Square(3) }.await())])""")
+      assert(out == "[s2, s3]", out)
+    }
+
+    test("the result is no longer the narrow type") {
+      assert(code("val c: Circle = none.getOrElse(new Square(2))").contains("E0000"))
+      assert(code("val c: Circle = noCircle ?: new Square(2)").contains("E0000"))
+    }
+
+    test("types that share only Object stay errors") {
+      assert(code("println(none.getOrElse(\"a\"))").contains("E0005"))
+      assert(code("println(none.getOrElse(new Object))").contains("E0005"))
+      assert(code("println(noCircle ?: \"a\")").contains("E0001"))
+      assert(code("println(noCircle ?: new Object)").contains("E0001"))
+    }
+
+    test("an extension of one's own still wins") {
+      val out = output("extension Option[Circle] { def getOrElse(s: Square): String = \"mine\" }\nprintln(none.getOrElse(new Square(2)))")
+      assert(out == "mine", out)
+    }
+
+    test("a fallback of the same type is unchanged") {
+      assert(output("val c: Circle = none.getOrElse(new Circle(5))\nval d: Circle = none.orElseGet { new Circle(6) }\nprintln(c.r() + d.r())") == "11")
+      assert(code("none.orElseGet { nope() }") == "[E0005]")
+    }
+  }
+}
+
+new FallbackSharesTypeSpec().run()

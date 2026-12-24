@@ -65,9 +65,7 @@ public:
       else { return null }
     val raw = typing.load(name)
     val open = new TypedAST.Type[raw.typeParameters().length]
-    for var i: Int = 0; i < open.length; i++ {
-      open[i] = asType(new TypedAST.TypeVariableType("open$" + i, typing.rootClass(), TypedAST.Nullability::valueOf("Platform")))
-    }
+    for var i: Int = 0; i < open.length; i++ { open[i] = OpenTypeVariables::fresh(typing.rootClass(), i) }
     return asType(AppliedTypeViews::appliedType(raw, open))
   }
   def withVariable(tp: TypedAST.Type, name: String, value: TypedAST.Type): TypedAST.Type {

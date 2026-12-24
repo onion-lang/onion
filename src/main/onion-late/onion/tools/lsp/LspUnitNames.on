@@ -1,6 +1,7 @@
 module onion.tools.lsp
 
 import {
+  onion.compiler.parser.LocalFunctionDefaults
   java.util.ArrayList
   java.util.HashMap
   java.util.List
@@ -513,7 +514,9 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     e is AST.LocalVariableDeclaration && AST::hasModifier((e as AST.LocalVariableDeclaration).modifiers(), AST::M_LOCAL_DEF())
 
   /** Functions declared in a row see each other, whichever comes first. */
-  def block(elements: List[AST.BlockElement], scope: LspNames): void {
+  def block(all: List[AST.BlockElement], scope: LspNames): void {
+    val elements = new java.util.ArrayList[AST.BlockElement]()
+    foreach e in all { if !LocalFunctionDefaults::isHidden(e) { elements.add(e) } }
     var inRow = false
     for var i: Int = 0; i < elements.size; i++ {
       if !isLocalDef(elements[i]) { inRow = false }

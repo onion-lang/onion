@@ -349,22 +349,9 @@ public:
       prepare(sql, params, Statement::NO_GENERATED_KEYS)
 
     def prepare(sql: String, params: Object?[]?, keys: Int): PreparedStatement throws SQLException {
-      if params != null {
-        for var i = 0; i < params.length; i++ {
-          // A JDBC driver binds a whole collection to one `?`: `IN (?)` with
-          // [1, 2, 3] then matches nothing, and no one finds out (#3565).
-          if params[i] is Collection {
-            throw new IllegalArgumentException(
-              "Db: parameter " + (i + 1) + " is a List, but one ? takes one value." +
-                " Pass the values as separate arguments, and write one ? per" +
-                " element for IN (?, ?, ?): " + sql)
-          }
-        }
-      }
-      val statement = connection.prepareStatement(sql, keys)
-      if params != null {
-        for var i = 0; i < params.length; i++ { statement.setObject(i + 1, params[i]) }
-      }
+      val values = new ArrayList[Object?]()
+      val statement = connection.prepareStatement(if params == null { sql } else { SqlParameters::expand(sql, params!!, values) }, keys)
+      for var i = 0; i < values.size(); i++ { statement.setObject(i + 1, values[i]) }
       return statement
     }
 
@@ -534,12 +521,95 @@ public:
     override def containsKey(key: Object): Boolean = super.containsKey(labelOf(key) as Object)
   }
 
+  /** What a caller passed for each `?`, as the values a JDBC driver can bind. */
+  internal final class SqlParameters {
+    static val IN_LIST: java.util.regex.Pattern =
+      java.util.regex.Pattern::compile("(?i)\\b(not\\s+)?in\\s*\\([^()]*$")
+
+  public:
+    /**
+     * Fills `values`, and gives the SQL to prepare: a List inside `in (...)` becomes one `?` for
+     * each element. Anywhere else a List is refused, because a driver would bind it as one value
+     * that matches nothing (#3565).
+     */
+    static def expand(sql: String, params: Object?[], values: List[Object?]): String {
+      var marks: List[JInteger]? = null
+      var copied = 0
+      val out = new StringBuilder()
+      for var i = 0; i < params.length; i++ {
+        val param: Object? = params[i]
+        if !(param is Collection) {
+          values.add(bound(param))
+          continue
+        }
+        if marks == null { marks = placeholders(sql) }
+        val at: Int = if i < marks!!.size() { marks!!.get(i).intValue() } else { sql.length() }
+        val list = IN_LIST.matcher(sql.substring(0, at))
+        if at == sql.length() || !list.find() {
+          throw new IllegalArgumentException("Db: parameter " + (i + 1) +
+            " is a List, but one ? takes one value, except inside in (?): " + sql)
+        }
+        val elements = param as Collection
+        if elements.isEmpty() && list.group(1) != null {
+          throw new IllegalArgumentException("Db: parameter " + (i + 1) +
+            " is an empty List, and SQL has no empty list for not in (?); leave the condition out: " + sql)
+        }
+        out.append(sql, copied, at)
+        copied = at + 1
+        // Nothing equals NULL, so `in (null)` matches no row, as an empty list should.
+        if elements.isEmpty() { out.append("null") }
+        var first = true
+        foreach element: Object? in elements {
+          if element is Collection {
+            throw new IllegalArgumentException("Db: parameter " + (i + 1) + " is a List of Lists: " + sql)
+          }
+          out.append(if first { "?" } else { ", ?" })
+          first = false
+          values.add(bound(element))
+        }
+      }
+      return out.append(sql, copied, sql.length()).toString()
+    }
+
+  private:
+    /** An enum constant goes in by its name, as `queryAs` reads it back. */
+    static def bound(value: Object?): Object? = if value is java.lang.Enum { (value as java.lang.Enum).name() } else { value }
+
+    /** Where each `?` stands that takes a parameter: not in a string, a quoted name or a comment. */
+    static def placeholders(sql: String): List[JInteger] {
+      val found = new ArrayList[JInteger]()
+      var i = 0
+      while i < sql.length() {
+        val c = sql.charAt(i)
+        if c == '\'' || c == '"' || c == '`' {
+          i = after(sql, String::valueOf(c), i + 1)
+        } else if sql.startsWith("--", i) {
+          i = after(sql, "\n", i)
+        } else if sql.startsWith("/*", i) {
+          i = after(sql, "*/", i + 2)
+        } else if sql.startsWith("??", i) {
+          i += 2 // PostgreSQL's driver reads ?? as the operator ?
+        } else {
+          if c == '?' { found.add(new JInteger(i)) }
+          i++
+        }
+      }
+      return found
+    }
+
+    static def after(sql: String, end: String, from: Int): Int {
+      val at = sql.indexOf(end, from)
+      return if at < 0 { sql.length() } else { at + end.length() }
+    }
+  }
+
   /** Builds records of one class from the rows of one query. */
   internal final class RowReader {
     val into: Class[Object]
     val names: String[]
     val nullable: java.util.Set[String]
-    val columns: String[]
+    val columns: String?[]
+    val defaults: java.lang.reflect.Method?[]
     val constructor: java.lang.reflect.Constructor[Object]
     val sql: String
 
@@ -554,6 +624,7 @@ public:
       names = marker.`value`()
       nullable = new java.util.HashSet[String](java.util.Arrays::asList(marker.nullable()))
       columns = new String[names.length]
+      defaults = new java.lang.reflect.Method[names.length]
       for var i = 0; i < names.length; i++ {
         var found: String? = null
         foreach label in sample.keySet() {
@@ -566,10 +637,13 @@ public:
           }
         }
         if found == null {
-          throw new IllegalStateException("Db: no column for " + into.getSimpleName() + "." + names[i] +
-            "; the query returned " + sample.keySet() + ": " + sql)
+          defaults[i] = defaultOf(into, i)
+          if defaults[i] == null {
+            throw new IllegalStateException("Db: no column for " + into.getSimpleName() + "." + names[i] +
+              "; the query returned " + sample.keySet() + ": " + sql)
+          }
         }
-        columns[i] = found!!
+        columns[i] = found
       }
       var made: java.lang.reflect.Constructor[Object]? = null
       foreach c in into.getDeclaredConstructors() {
@@ -583,6 +657,10 @@ public:
       val types = constructor.getParameterTypes()
       val args = new Object[names.length]
       for var i = 0; i < names.length; i++ {
+        if defaults[i] != null {
+          args[i] = defaultValue(defaults[i]!!, args)
+          continue
+        }
         val value: Object? = row.get(columns[i])
         if value == null {
           if !nullable.contains(names[i]) {
@@ -604,6 +682,26 @@ public:
       } catch e: java.lang.reflect.InvocationTargetException {
         throw e.getCause()
       }
+    }
+
+    /** A default value, computed anew for each row from the components before it. */
+    static def defaultValue(method: java.lang.reflect.Method, args: Object[]): Object {
+      try {
+        return method.invoke(null, java.util.Arrays::copyOf(args, method.getParameterCount()))
+      } catch e: java.lang.reflect.InvocationTargetException {
+        throw e.getCause()
+      }
+    }
+
+    /** The method that computes component `i`'s default value from the components before it, or null. */
+    static def defaultOf(into: Class[Object], i: Int): java.lang.reflect.Method? {
+      foreach m in into.getDeclaredMethods() {
+        if m.getName().startsWith("new$default$" + (i + 1) + "$") {
+          m.setAccessible(true)
+          return m
+        }
+      }
+      return null
     }
 
     /** A type as Onion spells it: `Int` for both `int` and `Integer`. */

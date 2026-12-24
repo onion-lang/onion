@@ -101,12 +101,17 @@ public:
   }
 
   static def hasModifier(bits: Int, mask: Int): Boolean = (bits & mask) != 0
+  /** Whether a local function can take these: no varargs, and default values only at the end. */
   static def plainParameters(args: List[Argument]): Boolean {
+    var optional = false
     foreach a: Argument in args {
-      if a.typeRef() == null || a.defaultValue() != null || a.isVararg() { return false }
+      if a.typeRef() == null || a.isVararg() || (optional && a.defaultValue() == null) { return false }
+      if a.defaultValue() != null { optional = true }
     }
     return true
   }
+  /** The name of the hidden local function that takes `given` arguments and fills in the rest of `name`'s. */
+  static def withDefaults(name: String, given: Int): String = name + "$" + given
   static def isVoid(node: TypeNode): Boolean =
     node.desc() is PrimitiveType && (node.desc() as PrimitiveType).kind() == K_VOID()
 

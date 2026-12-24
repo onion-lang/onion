@@ -58,7 +58,8 @@ public:
     val warnings = warningReporter()
     warnings.setSourceFile(file())
     foreach variable in context.unusedLocalVariables() {
-      warnings.unusedVariable(variable.location(), variable.name())
+      // `f$1` fills in the default values of the local function `f` (LocalFunctionDefaults).
+      if variable.name().indexOf("$") <= 0 { warnings.unusedVariable(variable.location(), variable.name()) }
     }
     // The compiler synthesizes dictionary parameters for type class constraints.
     foreach param in context.unusedParameters() {

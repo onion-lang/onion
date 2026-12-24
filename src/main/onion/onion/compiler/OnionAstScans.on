@@ -279,7 +279,9 @@ public:
     } else if node is AST.UnqualifiedMethodCall {
       // `f(x)` may call a local function value named `f`: the closure captures it as
       // surely as a bare `f` would.
-      note((node as AST.UnqualifiedMethodCall).name())
+      val call = node as AST.UnqualifiedMethodCall
+      note(call.name())
+      note(AST::withDefaults(call.name(), call.argsList().size()))
     } else if node is AST.Assignment {
       val assignment = node as AST.Assignment
       val target = assignment.lhs()

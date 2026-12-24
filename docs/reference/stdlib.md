@@ -3609,6 +3609,10 @@ none (SQLite, H2): `Db::connect("jdbc:sqlite:local.db")` is `Db::connect(url, nu
 Values are always **bound**, never pasted into the SQL, so `WHERE name = ?` is safe with
 any name and there is no way to build the string by accident.
 
+- A List fills `in (?)`: `db.query("... WHERE id IN (?)", ids)` becomes `IN (?, ?, ?)`. An empty
+  List matches no row. An empty List for `not in (?)`, and a List anywhere else, is an error.
+- An enum constant is written by its name, as `queryAs` reads it back.
+
 A transaction commits when the body returns and rolls back when it throws, then rethrows.
 It returns what the body returns: `val id = db.transaction { t -> t.insert("...") }`.
 There is no `begin`/`commit` pair to forget: a body that throws between a manual pair
@@ -3633,7 +3637,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 
 - A component reads the column of the same name, ignoring case and `_`: `createdAt` reads
   `created_at`. Other columns are ignored.
-- These are errors that name the column and the component: no such column, a NULL for a component
+- A component without a column takes its default value: `tags: List[String] = []`.
+- These are errors that name the column and the component: no such column and no default value, a NULL for a component
   that is not `T?`, and a value that does not fit the type (3000000000 for an `Int`).
 - A component may be a number, `String`, `Boolean` (0 and 1 count, for SQLite), an enum read by
   name, `LocalDate`, `LocalDateTime`, `Instant`, or the driver's own type.

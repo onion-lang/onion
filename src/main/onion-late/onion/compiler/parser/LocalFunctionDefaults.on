@@ -1,0 +1,47 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+}
+
+/**
+ * Default values of a block `def`. The function itself is a closure that takes every argument,
+ * so the parser adds a hidden function for each argument that may be left out:
+ *
+ *   def log(text: String, level: Int = 1): void { ... }
+ *   def log$1(text: String): void { val level: Int = 1; log(text, level) }
+ *
+ * A call with one argument is a call to `log$1`. The default value reads the names around the
+ * declaration, and the parameters before it.
+ */
+final class LocalFunctionDefaults {
+public:
+  static def isHidden(element: AST.BlockElement): Boolean =
+    element is AST.LocalVariableDeclaration && (element as AST.LocalVariableDeclaration).name().indexOf("$") > 0
+
+  /** The hidden functions to declare right after `element`: none unless it is such a function. */
+  static def hiddenFor(element: AST.BlockElement): ArrayList[AST.BlockElement] {
+    val hidden = new ArrayList[AST.BlockElement]()
+    if !(element is AST.LocalVariableDeclaration) { return hidden }
+    val function = element as AST.LocalVariableDeclaration
+    if !AST::hasModifier(function.modifiers(), AST::M_LOCAL_DEF()) { return hidden }
+    if !(function.init() is AST.ClosureExpression) || !(function.typeRef().desc() is AST.FunctionType) { return hidden }
+    val parameters = (function.init() as AST.ClosureExpression).argsList()
+    val returns = new AST.TypeNode(function.location(), (function.typeRef().desc() as AST.FunctionType).result(), false)
+    var next = function.name()
+    for var given: Int = parameters.size() - 1; given >= 0 && (parameters.get(given).defaultValue() as Object?) != null; given-- {
+      val left = parameters.get(given)
+      val at = left.location()
+      val values = new ArrayList[AST.Expression]()
+      for var i: Int = 0; i <= given; i++ { values.add(new AST.Id(at, parameters.get(i).name())) }
+      val call = new AST.UnqualifiedMethodCall(at, next, values, new ArrayList[AST.TypeNode]())
+      val body = new ArrayList[AST.BlockElement]()
+      body.add(new AST.LocalVariableDeclaration(at, AST::M_FINAL(), left.name(), left.typeRef(), left.defaultValue()))
+      body.add(if AST::isVoid(returns) { call as AST.BlockElement } else { new AST.ReturnExpression(at, call) as AST.BlockElement })
+      next = AST::withDefaults(function.name(), given)
+      hidden.add(AST::localFunction(at, next, parameters.subList(0, given), returns, new AST.BlockExpression(at, body, null)))
+    }
+    return hidden
+  }
+}

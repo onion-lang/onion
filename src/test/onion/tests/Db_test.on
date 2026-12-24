@@ -46,7 +46,7 @@ public:
     db.update("INSERT INTO a VALUES (?)", 1)
     var out = ""
     try {
-      db.query("SELECT * FROM a WHERE id IN (?)", [1, 2, 3])
+      db.query("SELECT * FROM a WHERE id = ?", [1, 2, 3])
       out = "no error"
     } catch e: IllegalArgumentException {
       out = if e.getMessage().contains("parameter 1") && e.getMessage().contains("List") { "refused" } else { e.getMessage() }
@@ -419,6 +419,78 @@ public:
 }
 """, "Db_misfit.on")
       assertSuccess("okokokok", result)
+    }
+
+    test("a List inside in (?) stands for its elements") {
+      val result = runScript("""
+class Test {
+public:
+  static def ids(db: Db.Conn, where: String, params: List[Object?]): String =
+    db.query("SELECT id FROM a WHERE " + where + " ORDER BY id", params.toArray()).map { r -> r["id"].toString() }.join(",")
+  static def refused(f: () -> String, why: String): String {
+    try { return f() } catch e: IllegalArgumentException { return if e.getMessage().contains(why) { "refused" } else { e.getMessage() } }
+  }
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:inlist;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE a (id INT, name VARCHAR(20))")
+    foreach i in 1..5 { db.update("INSERT INTO a VALUES (?, ?)", i, "n" + i) }
+    val seen = [
+      ids(db, "id IN (?)", [[1, 3, 9]]),
+      ids(db, "name <> ? AND id in ( ? ) AND id < ?", ["n1", [1, 2, 3, 4], 4]),
+      ids(db, "id NOT IN (?) AND name IN (?)", [[1, 2], ["n2", "n3", "n4"]]),
+      ids(db, "id IN (?, ?)", [5, [1, 2]]),
+      ids(db, "id IN (?)", [[]]) + "none",
+      ids(db, "name <> 'in (?' /* ? */ AND id IN (?) -- ?", [[2]]),
+      refused(() -> ids(db, "id NOT IN (?)", [[]]), "empty List"),
+      refused(() -> ids(db, "id = ?", [[1]]), "in (?)"),
+      refused(() -> ids(db, "id IN (?)", [[[1]]]), "List of Lists")]
+    db.close()
+    return seen.join(" ")
+  }
+}
+""", "DbInList.on")
+      assertSuccess("1,3 2,3 3,4 1,2,5 none 2 refused refused refused", result)
+    }
+
+    test("an enum constant is written by name, and queryAs reads it back") {
+      val result = runScript("""
+enum Status { OPEN, CLOSED }
+record Ticket(id: Int, status: Status)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:enumparam;DB_CLOSE_DELAY=-1")
+    db.update("CREATE TABLE t (id INT, status VARCHAR(20))")
+    db.update("INSERT INTO t VALUES (?, ?)", 1, Status::OPEN)
+    db.update("INSERT INTO t VALUES (?, ?)", 2, Status::CLOSED)
+    val open = db.queryAs(Ticket::class, "SELECT * FROM t WHERE status = ?", Status::OPEN)
+    val all = db.queryAs(Ticket::class, "SELECT * FROM t WHERE status IN (?)", [Status::OPEN, Status::CLOSED])
+    db.close()
+    return "" + open + all.size
+  }
+}
+""", "DbEnumParam.on")
+      assertSuccess("[Ticket(id=1, status=OPEN)]2", result)
+    }
+
+    test("a component with no column takes its default value") {
+      val result = runScript("""
+record Product(id: Int, name: String, label: String = "#" + id + " " + name, tags: List[String] = [], note: String? = null)
+record Held[T](id: T, count: Int = 7)
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:defaults;DB_CLOSE_DELAY=-1")
+    val a = db.queryAs(Product::class, "SELECT 1 AS id, 'pen' AS name UNION SELECT 2, 'ink' ORDER BY id")
+    val b = db.queryOneAs(Product::class, "SELECT 1 AS id, 'pen' AS name, 'mine' AS label")
+    val c = db.queryOneAs(Held::class, "SELECT 'k' AS id")
+    val fresh = a[0].tags() !== a[1].tags()
+    db.close()
+    return "" + a[1] + b?.label() + c + fresh
+  }
+}
+""", "DbDefaults.on")
+      assertSuccess("Product(id=2, name=ink, label=#2 ink, tags=[], note=null)mineHeld(id=k, count=7)true", result)
     }
 
     test("a pool serves many threads and keeps a transaction on one connection") {

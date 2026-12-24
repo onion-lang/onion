@@ -154,6 +154,7 @@ onion.Db#pool=net
 onion.Db$Work#*=pure
 onion.Db$Row#*=pure
 onion.Db$RowReader#*=pure
+onion.Db$SqlParameters#*=pure
 onion.Db$Session#*=net
 onion.Db$Pool#*=net
 onion.Db$Pool#isClosed=pure

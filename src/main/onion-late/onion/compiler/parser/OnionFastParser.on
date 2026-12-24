@@ -165,9 +165,6 @@ protected:
         }
       }
     }
-    // An empty file is a syntax error (a file has at least one top-level element), reported
-    // rather than thrown: found="" renders as the unexpected-EOF message downstream.
-    if tops.isEmpty() && collectedErrors.isEmpty() { snapshotError() }
     return partialUnit(tops)
   }
 
@@ -439,7 +436,6 @@ public:
       semicolonAfterBlock()
       takeHoistedTypes(tops)
     }
-    if tops.isEmpty() { throw fail() } // at least one top-level element
     return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), tops, needsBodyRewrite, unitAssigned)
   }
 }

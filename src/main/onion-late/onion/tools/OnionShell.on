@@ -89,8 +89,9 @@ public:
   def compiles(script: String, fileName: String): Boolean =
     !compileWith(classLoader, config, script, fileName).hasErrors()
 
-  /** Runs the first entry point of `classes`. */
+  /** Runs the first entry point of `classes`. A file with no statements has no class, and does nothing. */
   def runClasses(classes: List[CompiledClass], args: String[]): ShellOutcome {
+    if classes.isEmpty() { return new ShellOutcome(true, null, 0) }
     val names = new ArrayList[String]()
     foreach c in classes { names.add(c.className()) }
     val thread = Thread::currentThread()

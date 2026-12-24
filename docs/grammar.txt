@@ -6,7 +6,7 @@ block_comment        ::= '/*' ... '*/'
 line_comment         ::= '//' ... EOL
 shell_comment        ::= '#!' ... EOL
 
-compile_unit         ::= module_decl? import_decl? syntax_import* (top_level [';'])+ EOF   (* the ';' only right after a '}' *)
+compile_unit         ::= module_decl? import_decl? syntax_import* (top_level [';'])* EOF   (* the ';' only right after a '}' *)
 top_level            ::= block_element
                        | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
                        | syntax_decl

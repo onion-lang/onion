@@ -1,0 +1,69 @@
+import { regression.ShellSuite }
+
+/** A check on `t.due()` holds for the next `t.due()`, when nothing in between can change it. */
+class PathNarrowingSpec extends ShellSuite {
+  static val TYPES: String = """record Address(city: String?, zip: Int?)
+record Task(due: String?, n: Int?, address: Address?, next: Task?)
+class Holder(val name: String?, val task: Task?) {
+public:
+  var open: String? = "x"
+  def own(): String? = open
+  def length(): Int = if task?.due() != null { task.due().length() } else { 0 }
+}
+val t = new Task("abc", 5, new Address("Oslo", 12), null)
+val none = new Task(null, null, null, null)
+val h = new Holder("Ann", t)
+"""
+
+  def output(body: String): String = captureScript(TYPES + body, "None", []).output().trim()
+  def codes(body: String): List[String] = errorCodes(TYPES + body, "Test.on", 10)
+
+public:
+  def this {
+    test("a record component, with and without parentheses") {
+      assertEquals(output("if t.due() != null { println(t.due().length()) }"), "3")
+      assertEquals(output("if t.due != null { println(t.due.length()) }"), "3")
+      assertEquals(output("if null != t.n() { println(t.n() + 1) }"), "6")
+    }
+
+    test("a val field of another object, and a path that starts at this") {
+      assertEquals(output("if h.name != null { println(h.name.length()) }"), "3")
+      assertEquals(output("println(h.length() + new Holder(null, null).length())"), "3")
+    }
+
+    test("a longer path, checked step by step or with ?.") {
+      assertEquals(output("if t.address() != null && t.address().city() != null { println(t.address().city().toUpperCase()) }"), "OSLO")
+      assertEquals(output("if t.address()?.city() != null { println(t.address().city().toUpperCase()) }"), "OSLO")
+      assertEquals(output("if h.task?.address()?.city() != null { println(h.task.address().city().length()) }"), "4")
+      assertEquals(output("if t.address()?.zip() == null || t.address().zip() < 3 { println(0) } else { println(t.address().zip() * 2) }"), "24")
+    }
+
+    test("a guard that leaves, in a function and in a loop; a lambda sees it too") {
+      assertEquals(output("def f(x: Task): String {\n  if x.due() == null { return \"-\" }\n  val g = () -> x.due().length()\n  return x.due().trim() + g()\n}\nprintln(f(t) + f(none))"), "abc3-")
+      assertEquals(output("foreach x in [none, t] {\n  if x.due() == null { continue }\n  println(x.due().length())\n}"), "3")
+      assertEquals(output("println([t, none].filter { x -> x.n() != null && x.n() > 1 }.size)"), "1")
+    }
+
+    test("is") {
+      assertEquals(output("sealed interface E { record N(v: Int) conforms E; record Neg(e: E) conforms E }\nval e = new E.Neg(new E.N(7))\nif e.e() is E.N { println(e.e().v()) }"), "7")
+    }
+
+    test("a var on the way, or a method of one's own, is not narrowed") {
+      assertEquals(codes("if h.open != null { println(h.open.length()) }"), ["E0070"])
+      assertEquals(codes("if h.own() != null { println(h.own().length()) }"), ["E0070"])
+      assertEquals(codes("var v = t\nif v.due() != null { v = none; println(v.due().length()) }"), ["E0070"])
+    }
+
+    test("another local of the same name has facts of its own") {
+      assertEquals(codes("def f(u: Task): Object {\n  if u.due() != null { return [none].map { u -> u.due().length() } }\n  return 0\n}"), ["E0070"])
+    }
+
+    test("nothing is known in the other branch, or after the if") {
+      assertEquals(codes("if t.next()?.due() == null { println(t.next().due()) }"), ["E0070"])
+      assertEquals(codes("if t.due() != null { println(1) }\nprintln(t.due().length())"), ["E0070"])
+      assertEquals(codes("if t.due() != null || t.n() != null { println(t.due().length()) }"), ["E0070"])
+    }
+  }
+}
+
+new PathNarrowingSpec().run()

@@ -86,6 +86,9 @@ public:
     return new Repeating(pauseMillis, body)
   }
 
+  /** `every` with the pause as a length of time: `every(duration"1m") { store.purge() }`. */
+  static def every(pause: java.time.Duration, body: () -> void): Repeating = every(pause.toMillis(), body)
+
   // ========== Repeating ==========
 
   /** Work that repeats until it is closed. Made by `Concurrent::every`. */

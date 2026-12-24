@@ -94,6 +94,9 @@ requires unwrapping:
 - Smart casts: `if x != null { ... }` narrows immutable locals and
   never-assigned parameters; `is`-checks narrow similarly, and `!(cond)`
   swaps which branch narrows
+- The same holds for a path that gives one value each time, such as
+  `task.due()`: record components and `val` fields, from an immutable local,
+  `this` or a static `val`. `a?.b() != null` narrows both `a` and `a.b()`
 - Assigning the `null` literal to a non-nullable type warns (W0012)
 - `Object` accepts any nullable value (it is the top type, like Scala's `Any`)
 
@@ -742,7 +745,7 @@ val rows = file"data.csv".csvRows()           // List of Map (header -> value), 
 val body = http"https://api.example.com".get() // HttpResource: get/getJson/post/postJson/put/delete
 ```
 
-`prefix"raw"` means the call `prefix("raw")`, for **any identifier**. `re`, `file` and `http` are
+`prefix"raw"` means the call `prefix("raw")`, for **any identifier**. `re`, `file`, `http` and `duration` are
 functions of `onion.Resources`, which is imported by default. Define a function to make your own
 prefix: `sql"SELECT ..."` calls `sql("SELECT ...")`. For a value that is not a literal, call the
 function: `file(path)`.

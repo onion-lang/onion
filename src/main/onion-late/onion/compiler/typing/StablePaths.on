@@ -1,0 +1,77 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.LocalContext
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+}
+
+/**
+ * The reads that give the same value each time, so that a check on one holds for the next.
+ *
+ *   task.due()        a component of a record, in a local that is never reassigned
+ *   this.head.next    `val` fields, one after the other
+ *
+ * A path begins at such a local, at `this` or at a static `val`. A `var` on the way, or a method
+ * of one's own, ends it: either may give something else the second time.
+ */
+final class StablePaths {
+public:
+  /** Whether `e` is written like a path at all. Asked first, since the term has to be typed to be sure. */
+  static def mayBe(e: Object): Boolean {
+    if e is AST.MemberSelection { return mayBegin((e as AST.MemberSelection).target()) }
+    if e is AST.MethodCall {
+      val call = e as AST.MethodCall
+      return call.argsList().isEmpty() && mayBegin(call.target())
+    }
+    return false
+  }
+
+  static def mayBegin(e: Object): Boolean = e is AST.Id || e is AST.CurrentInstance || mayBe(e)
+
+  /** What the facts about `term` go by; null when it is no stable path. */
+  static def factOf(term: TypedAST.Term, context: LocalContext): String? {
+    val path = pathOf(term, context)
+    // No local and no field has a name like this.
+    return if path == null { null } else { LocalContext::pathFact(path as String) }
+  }
+
+  static def pathOf(term: TypedAST.Term, context: LocalContext): String? {
+    if term is TypedAST.AsInstanceOf { return pathOf((term as TypedAST.AsInstanceOf).target(), context) }
+    if term is TypedAST.This || term is TypedAST.OuterThis { return "this" }
+    if term is TypedAST.RefLocal {
+      val local = term as TypedAST.RefLocal
+      val owner = context.frameAt(local.frame())
+      if owner.entries()[local.index()].isMutable() { return null }
+      return "#" + (context.depth() - local.frame()) + ":" + local.index()
+    }
+    if term is TypedAST.RefStaticField {
+      val field = (term as TypedAST.RefStaticField).field()
+      return if Modifier::isFinal(field.modifier()) { (field.affiliation() as TypedAST.Type).name() + "::" + field.name() } else { null }
+    }
+    if term is TypedAST.RefField {
+      val read = term as TypedAST.RefField
+      return if Modifier::isFinal(read.field().modifier()) { step(read.target(), read.field().name(), context) } else { null }
+    }
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      return if isComponent(call.method()) { step(call.target(), call.method().name(), context) } else { null }
+    }
+    return null
+  }
+
+  static def step(target: TypedAST.Term, name: String, context: LocalContext): String? {
+    val before = pathOf(target, context)
+    return if before == null { null } else { (before as String) + "." + name }
+  }
+
+  /** Whether `method` reads a component of a record. A record cannot write that method itself (E0010). */
+  static def isComponent(method: TypedAST.Method): Boolean {
+    if method.arguments().length > 0 || Modifier::isStatic(method.modifier()) { return false }
+    val names = CallParts::componentNames(method.affiliation())
+    if names == null { return false }
+    foreach name in names as String[] { if name == method.name() { return true } }
+    return false
+  }
+}

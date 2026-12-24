@@ -271,6 +271,32 @@ where `line` is narrowed at the top of the loop body. A reassignment *after* the
 use does not undo the narrowing, but a `var` captured by a closure stays nullable
 inside the closure, since the closure may run after the variable has changed.
 
+### Checking a value inside another value
+
+A check also holds for a component of a record, and for a `val` field, reached through values
+that cannot change:
+
+```onion
+record Address(city: String?)
+record User(name: String, address: Address?)
+
+def label(u: User): String {
+  if u.address()?.city() != null {
+    return u.address().city().toUpperCase()   // neither is null here
+  }
+  return "unknown"
+}
+
+println(label(new User("Ann", new Address("Oslo"))))   // OSLO
+println(label(new User("Bob", null)))                  // unknown
+```
+
+- `x?.a() != null` tells that `x` is not null either.
+- `is` works the same way: after `if e.left() is Num`, `e.left()` is a `Num`.
+- The path starts at a local that is never reassigned, at `this`, or at a top-level `val`.
+- A `var` on the way, or a method you wrote, ends it, since the second read may differ. Store the
+  value in a `val` and check that.
+
 ### Where a null check narrows
 
 A null check narrows wherever the checked value is guaranteed non-null by

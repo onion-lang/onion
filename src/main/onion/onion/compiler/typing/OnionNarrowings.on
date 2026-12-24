@@ -13,7 +13,12 @@ interface NarrowingQuestions {
   def typeOf(node: AST.TypeNode): TypedAST.Type
   def fieldNarrowed(name: String): TypedAST.Type
   def fieldFlowNarrowed(name: String): TypedAST.Type
+  /** The path `e` reads, such as `task.due()`, with its type; null when a second read may differ. */
+  def stablePath(e: AST.Expression, context: LocalContext): StablePath?
 }
+
+/** A read that gives the same value each time, and what the facts about it go by. */
+record StablePath(fact: String, tp: TypedAST.Type)
 
 /** The last two maps apply to mutable names only until they are reassigned. */
 final class TypeNarrowingAnalysis {
@@ -31,6 +36,8 @@ public:
  *   a && b               what both tell, where it holds
  *   a || b               what both tell, where it does not hold
  *   !a                   what `a` tells, the other way round
+ *   t.due() != null      the same for a path that gives one value each time (StablePaths)
+ *   a?.b() != null       neither `a` nor `a.b()` is null where it holds
  *
  * A `val` is narrowed for the whole branch. A `var` is reported apart: the caller narrows
  * it only while nothing assigns it (#288, #289).
@@ -105,6 +112,62 @@ final class OnionNarrowings {
     return new TypeNarrowingAnalysis.NarrowingInfo(one(name, target as TypedAST.Type), none(), none(), none())
   }
 
+  /** `e`, read with `.` where it says `?.`: what it gives when nothing on the way is null. */
+  static def unsafe(e: AST.Expression): AST.Expression {
+    if e is AST.SafeMethodCall {
+      val call = e as AST.SafeMethodCall
+      return new AST.MethodCall(call.location(), unsafe(call.target()), call.name(), call.argsList(), call.typeArgsList())
+    }
+    if e is AST.SafeMemberSelection {
+      val read = e as AST.SafeMemberSelection
+      return new AST.MemberSelection(read.location(), unsafe(read.target()), read.name())
+    }
+    return e
+  }
+
+  static def receiver(e: AST.Expression): AST.Expression? {
+    if e is AST.SafeMethodCall { return (e as AST.SafeMethodCall).target() }
+    if e is AST.SafeMemberSelection { return (e as AST.SafeMemberSelection).target() }
+    return null
+  }
+
+  static def mayBeChecked(e: Object): Boolean =
+    checkedName(e) != null || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
+
+  static def both(positive: Boolean, first: TypeNarrowingAnalysis.NarrowingInfo, second: TypeNarrowingAnalysis.NarrowingInfo): TypeNarrowingAnalysis.NarrowingInfo =
+    if positive {
+      new TypeNarrowingAnalysis.NarrowingInfo(merged(first.positive(), second.positive()), none(), merged(first.mutablePositive(), second.mutablePositive()), none())
+    } else {
+      new TypeNarrowingAnalysis.NarrowingInfo(none(), merged(first.negative(), second.negative()), none(), merged(first.mutableNegative(), second.mutableNegative()))
+    }
+
+  /** What `read` tells once `known` holds: `b.c()` can only be typed where `b` is not null. */
+  def knowing(known: Map[String, TypedAST.Type], context: LocalContext,
+              read: java.util.function.Supplier[TypeNarrowingAnalysis.NarrowingInfo]): TypeNarrowingAnalysis.NarrowingInfo {
+    if known.isEmpty() { return read.get() }
+    val saved = context.saveNarrowings()
+    try {
+      foreach (name, tp) in known { context.addNarrowing(name, tp) }
+      return read.get()
+    } finally { context.restoreNarrowings(saved) }
+  }
+
+  /** `e != null`, or `e == null` when not `positive`. `a?.b()` is not null only when `a` is not. */
+  def checked(e: AST.Expression, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
+    if checkedName(e) != null { return nullCheck(e, context, positive, ask) }
+    val on = receiver(e)
+    if on == null {
+      val path = ask.stablePath(e, context)
+      if path == null { return nothing() }
+      val narrowed = nonNull(path.tp())
+      return if narrowed == null { nothing() } else { holding(positive, path.fact(), narrowed as TypedAST.Type) }
+    }
+    val first = if mayBeChecked(on) { checked(on as AST.Expression, context, positive, ask) } else { nothing() }
+    val known = if positive { first.positive() } else { first.negative() }
+    val rest = knowing(known, context, () -> checked(unsafe(e), context, positive, ask))
+    return both(positive, first, rest)
+  }
+
   def nullCheck(operand: Object, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     val name = checkedName(operand) as String
     val fieldOnly = namesField(operand)
@@ -136,24 +199,28 @@ public:
       if target is AST.Id { return typeTest((target as AST.Id).name(), test.typeRef(), context, ask) }
       // `this` is an ordinary immutable local inside an `extension T { ... }` method.
       if target is AST.CurrentInstance { return typeTest("this", test.typeRef(), context, ask) }
-      return nothing()
+      if receiver(test.target()) != null { return checked(test.target(), context, true, ask) }
+      val path = ask.stablePath(test.target(), context)
+      if path == null { return nothing() }
+      val tested: Object = ask.typeOf(test.typeRef())
+      return if tested == null { nothing() } else { holding(true, path.fact(), tested as TypedAST.Type) }
     }
     if condition is AST.NotEqual {
       val comparison = condition as AST.NotEqual
-      if checkedName(comparison.lhs()) != null && isNullLiteral(comparison.rhs()) { return nullCheck(comparison.lhs(), context, true, ask) }
-      if isNullLiteral(comparison.lhs()) && checkedName(comparison.rhs()) != null { return nullCheck(comparison.rhs(), context, true, ask) }
+      if isNullLiteral(comparison.rhs()) && mayBeChecked(comparison.lhs()) { return checked(comparison.lhs(), context, true, ask) }
+      if isNullLiteral(comparison.lhs()) && mayBeChecked(comparison.rhs()) { return checked(comparison.rhs(), context, true, ask) }
       return nothing()
     }
     if condition is AST.Equal {
       val comparison = condition as AST.Equal
-      if checkedName(comparison.lhs()) != null && isNullLiteral(comparison.rhs()) { return nullCheck(comparison.lhs(), context, false, ask) }
-      if isNullLiteral(comparison.lhs()) && checkedName(comparison.rhs()) != null { return nullCheck(comparison.rhs(), context, false, ask) }
+      if isNullLiteral(comparison.rhs()) && mayBeChecked(comparison.lhs()) { return checked(comparison.lhs(), context, false, ask) }
+      if isNullLiteral(comparison.lhs()) && mayBeChecked(comparison.rhs()) { return checked(comparison.rhs(), context, false, ask) }
       return nothing()
     }
     if condition is AST.LogicalAnd {
       val both = condition as AST.LogicalAnd
       val left = extract(both.lhs(), context, ask)
-      val right = extract(both.rhs(), context, ask)
+      val right = knowing(left.positive(), context, () -> extract(both.rhs(), context, ask))
       return new TypeNarrowingAnalysis.NarrowingInfo(
         merged(left.positive(), right.positive()), none(),
         merged(left.mutablePositive(), right.mutablePositive()), none())
@@ -162,7 +229,7 @@ public:
       // False only when both are: what each tells where it does not hold applies (#302).
       val either = condition as AST.LogicalOr
       val left = extract(either.lhs(), context, ask)
-      val right = extract(either.rhs(), context, ask)
+      val right = knowing(left.negative(), context, () -> extract(either.rhs(), context, ask))
       return new TypeNarrowingAnalysis.NarrowingInfo(
         none(), merged(left.negative(), right.negative()),
         none(), merged(left.mutableNegative(), right.mutableNegative()))

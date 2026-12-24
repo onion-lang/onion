@@ -2062,6 +2062,16 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 
 Fix: correct the pattern.
 
+### `E0131` — Invalid duration literal
+
+The text of a `duration"..."` literal is not a length of time.
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+Fix: write numbers with the units `w`, `d`, `h`, `m`, `s` and `ms`, from large to small: `duration"5m"`, `duration"1h30m"`.
+
 ### `E0060` — Regex capture group / binding count mismatch
 
 A `case re"..." (b1, b2, ...)` pattern (or a `record ... from re"..."`
@@ -2263,6 +2273,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 | `E0129` | this `match` is used as a value, so it needs a `case _ =>` |
 | `E0130` | field … is left without a value |
+| `E0131` | "…" is not a length of time |
 
 ## See also
 

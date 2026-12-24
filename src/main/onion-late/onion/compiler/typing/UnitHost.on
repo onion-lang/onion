@@ -154,4 +154,7 @@ public:
     body.defaultValue(tp)
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     body.translate(node, context)
+  /** Before element `i`: binds the block `def`s written in a row from it. Null when there are none. */
+  def announceLocalDefs(elements: java.util.List[AST.BlockElement], i: Int, context: LocalContext): TypedAST.ActionStatement? =
+    body.announceLocalDefs(elements, i, context)
 }

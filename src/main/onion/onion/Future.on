@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.time.Duration
   java.util.ArrayList
   java.util.Collections
   java.util.IdentityHashMap
@@ -146,6 +147,15 @@ public:
     return new Future[T](cf)
   }
 
+  /**
+   * This Future, for at most `limitMs` milliseconds; after that it fails with a TimeoutException,
+   * which `recover` can answer. The task itself runs on: nothing can stop it from outside.
+   */
+  def timeout(limitMs: Long): Future[T] = new Future[T](delegate.copy().orTimeout(limitMs, TimeUnit::MILLISECONDS))
+
+  /** As `timeout(limitMs)`, with a length of time: `f.timeout(duration"2s")`. */
+  def timeout(limit: Duration): Future[T] = timeout(limit.toMillis())
+
   // ----- callbacks -----
 
   /** Calls `callback` with the value, when there is one. */
@@ -200,6 +210,9 @@ public:
       throw new RuntimeException("Future.awaitTimeout() timed out after " + timeoutMs + "ms", e)
     }
   }
+
+  /** As `await`, for at most `limit`; then it throws RuntimeException. */
+  def awaitTimeout(limit: Duration): T = awaitTimeout(limit.toMillis())
 
   /**
    * The root cause's message, or its type name when it has none. Safe on a cyclic cause chain
@@ -313,6 +326,9 @@ public:
     return new Future[Void](CompletableFuture::supplyAsync(() -> nothing as Void,
       CompletableFuture::delayedExecutor(delayMs, TimeUnit::MILLISECONDS)))
   }
+
+  /** A Future that completes after `length`. */
+  static def delay(length: Duration): Future[Void] = delay(length.toMillis())
 
   override def toString(): String {
     if !delegate.isDone() { return "Future(<pending>)" }

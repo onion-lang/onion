@@ -335,6 +335,9 @@ public:
       return new Request(verb, address, headerPairs, content, millis)
     }
 
+    /** Sets a per-request timeout as a length of time, such as `duration"5s"`; see `timeoutSeconds`. */
+    def timeout(length: Duration): Request = timeoutMillis(length.toMillis())
+
     /**
      * Sends the request. Any HTTP response, whatever its status, is
      * `Ok(response)`: a 4xx or 5xx is a Response like any other (check

@@ -165,11 +165,37 @@ def total(xs: List[Int]): Int {
 
 - まわりのローカル変数を読み書きできます（上の `sum`）。
 - 自分自身を呼び出せます。宣言した位置からブロックの終わりまで見えます。
+- 続けて宣言した関数どうしは、順番に関係なく互いを呼び出せます（[例](#local-functions-that-call-each-other)）。
 - ブロックの中では、同じ名前の関数やメソッドを隠します。受け取れない引数はコンパイルエラーです。外側の関数は試されません。
 - 関数値なので、そのまま渡せます。例: `val f: (Int) -> Int = fact`
 - 引数がなくても括弧が必要です。例: `def now(): Long = ...`
 - 引数にデフォルト値と可変長引数は書けません。型パラメータは持てませんが、外側のメソッドの型パラメータは使えます。
 - 末尾位置の自己呼び出しは、メソッドと同じくループになります。スタックは消費しません。
+
+### 互いに呼び合うローカル関数 {: #local-functions-that-call-each-other }
+
+`sum` は、後で宣言される `atom` を呼び出しています。
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+使えるのは、続けて宣言した関数どうしです。間に `val` などの文があると、そこでグループが終わります。その文より上の関数から、下の関数は見えません。
 
 ## 末尾再帰の最適化
 

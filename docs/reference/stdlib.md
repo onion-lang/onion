@@ -1253,6 +1253,19 @@ f.awaitTimeout(5000L)  // Block with timeout in ms
 f.getOrElse(0)         // Get result or default on failure
 ```
 
+### A Time Limit
+
+`f.timeout(limit)` is a Future that fails with a `TimeoutException` when `f` has no result in time.
+Unlike `awaitTimeout`, it blocks nothing, so the answer can be given in the chain:
+
+```onion
+val price: Future[Int] = Future::async { askShop() }
+  .timeout(duration"2s")          // or timeout(2000L), in milliseconds
+  .recover { e -> 0 }
+```
+
+The task itself is not stopped. Only its result is no longer waited for.
+
 ### Status Queries
 
 ```onion
@@ -1736,18 +1749,32 @@ try (val watcher = Files::watch("src")) {
 ## Resources Module
 
 The entry points behind Onion's scheme-prefixed string literals (`onion.Resources`), on
-the default static import list — so all three factory functions resolve unqualified,
+the default static import list — so all these factory functions resolve unqualified,
 exactly like the literal sugar they back:
 
 ```onion
 Resources::file(path)                  // same as file"path" / file(path), a FileResource
 Resources::http(url)                   // same as http"url" / http(url), an HttpResource
 Resources::re(pattern)                 // same as re"pattern" / re(pattern), a compiled Pattern
+Resources::duration(text)              // same as duration"text" / duration(text), a java.time.Duration
 ```
 
 `file"x"` desugars to the unqualified call `file("x")`; a dynamic path uses the function
 form directly (`file(pathVariable)`) — the literal and the function are exactly
 equivalent. Same for `http"…"` / `http(url)` and `re"…"` / `re(pattern)`.
+
+`duration"1h30m"` is a length of time, written with the units `w`, `d`, `h`, `m`, `s` and `ms`.
+A literal that is not one is a compile error (E0131). A text from outside goes through
+`Format::parseDuration`, which gives `null` instead of throwing. These take a length of time:
+
+```onion
+Timing::sleep(duration"1.5s")
+val cleanup = Concurrent::every(duration"1m") { store.purge() }
+Future::delay(duration"200ms")
+f.timeout(duration"2s")
+f.awaitTimeout(duration"2s")
+Http::request("GET", url).timeout(duration"5s")
+```
 
 ## FileResource
 

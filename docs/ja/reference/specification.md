@@ -89,6 +89,9 @@ yield
 - スマートキャスト: `if x != null { ... }` は不変ローカルと一度も代入されない
   パラメータを狭める。`is` チェックも同様に狭め、`!(cond)` はどちらの分岐が
   狭まるかを入れ替える
+- いつも同じ値を返す経路（`task.due()` など）も同じように絞り込まれます。不変ローカル、
+  `this`、static な `val` から、レコードの要素と `val` フィールドだけをたどるものです。
+  `a?.b() != null` は `a` と `a.b()` の両方を絞り込みます
 - `null` リテラルを non-null 型に代入すると警告（W0012）
 - `Object` はあらゆる nullable 値を受け入れる（Scala の `Any` のようなトップ型）
 
@@ -714,7 +717,7 @@ val body = http"https://api.example.com".get() // HttpResource: get/getJson/post
 ```
 
 `prefix"raw"` は、`prefix("raw")` という呼び出しの意味です。**どの識別子でも**接頭辞になります。
-`re`、`file`、`http` は、デフォルトで import される `onion.Resources` の関数です。関数を定義すれば、
+`re`、`file`、`http`、`duration` は、デフォルトで import される `onion.Resources` の関数です。関数を定義すれば、
 自分の接頭辞を作れます。`sql"SELECT ..."` は `sql("SELECT ...")` を呼びます。リテラルでない値には、
 関数を呼びます: `file(path)`。
 

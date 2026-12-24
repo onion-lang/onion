@@ -48,12 +48,13 @@ final class OnionUnqualifiedCalls {
   /**
    * A `re"..."` literal desugars to `re("...")`, `onion.Resources.re`. Its pattern is a
    * constant: an invalid one is E0059 here, not a PatternSyntaxException at run time.
+   * Likewise `duration"..."`, with E0131.
    */
-  def checkRegexLiteral(node: AST.UnqualifiedMethodCall, term: TypedAST.Term): void {
+  def checkSchemeLiteral(node: AST.UnqualifiedMethodCall, term: TypedAST.Term): void {
     if !(term is TypedAST.CallStatic) { return }
     val cs = term as TypedAST.CallStatic
     val method = cs.method()
-    if method.name() != "re" { return }
+    if method.name() != "re" && method.name() != "duration" { return }
     val owner: Object? = method.affiliation()
     if owner == null { return }
     if (owner as TypedAST.Type).name() != "onion.Resources" { return }
@@ -61,6 +62,11 @@ final class OnionUnqualifiedCalls {
     if params.length != 1 { return }
     val first: Object = params[0]
     if !(first is TypedAST.StringValue) { return }
+    if method.name() == "duration" {
+      val text = (first as TypedAST.StringValue).value()
+      if onion.Format::parseDuration(text) == null { host.report(SemanticError::DURATION_LITERAL_INVALID, node, Items::of(text)) }
+      return
+    }
     try {
       Pattern::compile((first as TypedAST.StringValue).value())
     } catch e: PatternSyntaxException {
@@ -355,7 +361,7 @@ final class OnionUnqualifiedCalls {
         val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
         if term == null { return Absent::noTerm() }
         val found = term as TypedAST.Term
-        checkRegexLiteral(node, found)
+        checkSchemeLiteral(node, found)
         if eagerMutedErrors {
           val callee: TypedAST.Method? = staticImportCallee(found)
           if callee != null {
@@ -436,7 +442,7 @@ final class OnionUnqualifiedCalls {
     if imported != null {
       val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
       if term == null { return Absent::noTerm() }
-      checkRegexLiteral(node, term as TypedAST.Term)
+      checkSchemeLiteral(node, term as TypedAST.Term)
       return term as TypedAST.Term
     }
     val callable: Object[]? = host.resolveCallableValue(node, params, context, expected)

@@ -2046,6 +2046,16 @@ val p = re"(unclosed"   // E0059: 不正な正規表現リテラル
 
 対処: パターンを修正してください。
 
+### `E0131` — 不正な時間リテラル
+
+`duration"..."` リテラルの文字列が、時間の長さとして読めません。
+
+```onion
+val limit = duration"5 minutes"   // E0131
+```
+
+直し方: 数に単位 `w`、`d`、`h`、`m`、`s`、`ms` を付け、大きい順に書きます。例: `duration"5m"`、`duration"1h30m"`
+
 ### `E0060` — 正規表現のキャプチャグループ数とバインディング数の不一致
 
 `case re"..." (b1, b2, ...)` パターン（または `record ... from re"..."` 句）が、
@@ -2246,6 +2256,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0128` | method …(…) in … implements a method of interface …, so it must be public |
 | `E0129` | この `match` は値として使われています。`case _ =>` が必要です |
 | `E0130` | フィールド … に値が入りません |
+| `E0131` | "…" は時間の長さとして読めません |
 
 ## 関連項目
 

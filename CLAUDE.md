@@ -243,7 +243,7 @@ Source Files (.on)
 - `Scalars` - Strict scalar parsing for boundary derivations
 - `Range` - The runtime type behind `a..b`/`a..<b` range literals, `Iterable[Int]`
 - `FileResource`, `HttpResource` - The objects behind the `file"…"`/`http"…"` literals: bundle a path/URL with its read/write or request operations
-- `Resources` - The default-imported factory functions (`file`, `http`, `re`) backing the `file"…"`/`http"…"`/`re"…"` literals; the literal and the bare function call are exactly equivalent
+- `Resources` - The default-imported factory functions (`file`, `http`, `re`, `duration`) backing the `file"…"`/`http"…"`/`re"…"`/`duration"1h30m"` literals; the literal and the bare function call are exactly equivalent
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)
 - `ConfigShape` - The `Shape[T]` backing `shape name = config`: a lossless shape over commented `key = value` documents
 - `ToolCli` - The runtime dispatch behind a top-level `tool` declaration's synthesized `main` (`--help`, `--contract`, `--plan`, flag/positional parsing)

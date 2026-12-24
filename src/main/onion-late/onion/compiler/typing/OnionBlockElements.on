@@ -93,6 +93,8 @@ final class OnionBlockElements {
       for var i: Int = 0; i < elements.size(); i++ {
         val element: AST.BlockElement = elements.get(i)
         if foundTerminating { host.warnUnreachable(element.location()) }
+        val early = host.announceLocalDefs(elements, i, context)
+        if early != null { lowered.add(early as TypedAST.ActionStatement) }
         val stmt = host.guarded(element, context, () -> host.translate(element, context))
         lowered.add(stmt)
         if !foundTerminating && isTerminating(stmt) { foundTerminating = true }
@@ -177,7 +179,7 @@ final class OnionBlockElements {
 
   def lowerLocal(node: AST.LocalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
     val existing: Object? = context.lookupOnlyCurrentScope(node.name())
-    if existing != null {
+    if existing != null && !context.isAnnounced(node) {
       host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, node, Items::of(node.name()))
       return new TypedAST.NOP(node.location())
     }
@@ -217,7 +219,24 @@ final class OnionBlockElements {
     return host.setLocal(node.location(), index, inferredType, inferred)
   }
 
+  /** The closure of a block `def`, stored in its slot; `declare` clears the slot first, unless that is done. */
+  def lowerLocalDef(node: AST.LocalVariableDeclaration, index: Int, tp: TypedAST.Type, declare: TypedAST.ActionStatement?,
+                    context: LocalContext): TypedAST.ActionStatement {
+    val v: TypedAST.Term? = host.typed(node.init(), context, tp)
+    if v == null { return new TypedAST.NOP(node.location()) }
+    val value: TypedAST.Term? = host.processAssignable(node.init(), tp, v as TypedAST.Term)
+    if value == null { return new TypedAST.NOP(node.location()) }
+    host.markLocalDef(value as TypedAST.Term, index)
+    val store = host.setLocal(node.location(), index, tp, value as TypedAST.Term)
+    return if declare == null { store } else { new TypedAST.StatementBlock(node.location(), pair(declare as TypedAST.ActionStatement, store)) }
+  }
+
   def lowerDeclaredLocal(node: AST.LocalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
+    val early = context.takeAnnounced(node)
+    if early != null {
+      host.checkAndReportShadowing(node.name(), node.location(), context)
+      return lowerLocalDef(node, early.slot(), early.tp(), null, context)
+    }
     val declared: TypedAST.Type? = host.mapFromDeclared(node.typeRef())
     val init: Object? = node.init()
     if declared == null {
@@ -244,13 +263,7 @@ final class OnionBlockElements {
       val index = context.add(node.name(), lhsType, false)
       context.markLocalDef(node.name())
       context.recordDeclaration(node.name(), node.location(), false)
-      val declare = host.setLocal(node.location(), index, lhsType, host.defaultValue(lhsType))
-      val v: TypedAST.Term? = host.typed(node.init(), context, lhsType)
-      if v == null { return new TypedAST.NOP(node.location()) }
-      val value: TypedAST.Term? = host.processAssignable(node.init(), lhsType, v as TypedAST.Term)
-      if value == null { return new TypedAST.NOP(node.location()) }
-      host.markLocalDef(value as TypedAST.Term, index)
-      return new TypedAST.StatementBlock(node.location(), pair(declare, host.setLocal(node.location(), index, lhsType, value as TypedAST.Term)))
+      return lowerLocalDef(node, index, lhsType, host.setLocal(node.location(), index, lhsType, host.defaultValue(lhsType)), context)
     }
     // A local `val` with no initializer could never be assigned (#280).
     if init == null && Modifier::isFinal(node.modifiers()) && !context.allowUninitializedLocal() {

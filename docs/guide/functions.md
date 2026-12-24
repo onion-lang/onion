@@ -219,6 +219,8 @@ def total(xs: List[Int]): Int {
 
 - It reads and assigns the locals around it (`sum` above).
 - It may call itself. It is visible from its declaration to the end of the block.
+- Functions declared one right after the other may call each other in any order
+  ([example](#local-functions-that-call-each-other)).
 - Inside the block it hides any function or method of the same name. Arguments it
   cannot take are a compile error; the outer function is not tried.
 - It is a function value, so it can be passed on: `val f: (Int) -> Int = fact`.
@@ -227,6 +229,32 @@ def total(xs: List[Int]): Int {
   the enclosing method's are in scope.
 - A self-call in return position is [a loop](#tail-recursion), as in a
   method: it does not grow the stack.
+
+### Local functions that call each other
+
+`sum` calls `atom`, which is declared after it:
+
+```onion
+def value(s: String): Int {
+  var at = 0
+  def sum(): Int {
+    var n = atom()
+    while at < s.length() && s[at] == '+' { at++; n += atom() }
+    return n
+  }
+  def atom(): Int {
+    if s[at] == '(' { at++; val n = sum(); at++; return n }
+    at++
+    return s[at - 1] - '0'
+  }
+  return sum()
+}
+
+println(value("1+(2+3)+4"))   // 10
+```
+
+This works for functions declared one right after the other. Another statement in between, such as
+a `val`, ends the group: a function above it does not see one below it.
 
 ## Lambda Expressions
 

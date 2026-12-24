@@ -1431,3 +1431,28 @@ public:
 - **Applies to** list and map literals side by side whose types differ, with no expected type.
 - **What you see:** E0005 or E0000 where such a value, kept in a variable, goes to a `List[Object]`. A literal written there directly still fits.
 - **Fix:** write the type: `val xs: List[Object] = [[1], ["a"]]`.
+
+## A check on `t.due()` holds for the next read
+
+After `if t.due() != null`, `t.due()` is a `String` in that branch, no longer a `String?`.
+Locals and `val` fields already worked this way.
+
+- **Applies to** record components and `val` fields read through values that cannot change.
+- **What you see:** E0000 or E0005 where `val l = [t.due()]`, now a `List[String]`, goes to a `List[String?]`. A second `t.count() == null` on an `Int?` inside the branch is E0001.
+- **Fix:** write the type, `val l: List[String?] = [t.due()]`, and drop the second check.
+
+## A local function calls the local one declared right after it
+
+Local functions in a row see each other. A call to a later one used to reach an outer function of the same name.
+
+```onion
+def b(): String = "outer"
+def run(): String {
+  def a(): String = b()
+  def b(): String = "local"
+  return a()              // before: "outer"; now: "local"
+}
+```
+
+- **What you see:** nothing at compile time, unless the types differ. Only a local function with the name of an outer one is affected.
+- **Fix:** to call the outer function, give the local one another name.

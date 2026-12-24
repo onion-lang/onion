@@ -156,6 +156,33 @@ final class TypeCheckingHelpers {
   }
 
 public:
+  /**
+   * What two classes both are, when the program says so: `Shape` for `Circle` and `Square`. Null
+   * when they share no type but `Object`, share one only through Java (`Comparable`), or share a
+   * generic one whose arguments differ.
+   */
+  static def sharedOwnType(table: ClassTable, left: TypedAST.Type, right: TypedAST.Type, rootClass: TypedAST.ClassType): TypedAST.Type? {
+    val l = if isNullable(left) { asType(innerOf(left)) } else { left }
+    val r = if isNullable(right) { asType(innerOf(right)) } else { right }
+    if !isClassType(l) || !isClassType(r) || isTypeVariable(l) || isTypeVariable(r) { return null }
+    val join = nearestCommonAncestor(asClassType(l), asClassType(r), rootClass)
+    if !isClassType(join) || asClassType(join) === rootClass { return null }
+    val name = nameOf(join)
+    if name.startsWith("java.") || name.startsWith("javax.") { return null }
+    if isApplied(join) {
+      val raw = asApplied(join).raw()
+      foreach side in [l, r] {
+        if !(side === join) {
+          val view: Object? = AppliedTypeViews::cachedViewOf(table, asClassType(side), raw)
+          if !(view === join) { return null }
+        }
+      }
+    } else if asClassType(join).typeParameters().length != 0 {
+      return null
+    }
+    return if isNullable(left) || isNullable(right) { TypedAST.NullableType::of(join) } else { join }
+  }
+
   /** `Collection[? extends String]` read as `Collection[String]`: what an argument is retyped against (#3171). */
   static def wildcardsAtBounds(formal: TypedAST.Type): TypedAST.Type {
     if !isApplied(formal) { return formal }

@@ -219,7 +219,8 @@ keeps what the language offers in one file.
 ## Eighth round: what a data sync ran into
 
 - [x] A lambda's list literal types the result: `xs.flatMap { x -> [x] }` is a `List[Int]`.
-- [ ] `[new Added(a), new Removed(b)]` and `added + removed` as a list of what both are.
+- [x] `added + removed`, two lists of cases, as a list of what both are.
+- [ ] `[new Added(a), new Removed(b)]` as a list of what both are.
 - [ ] `mapNotNull`, and `+` and `-` on sets and maps.
 
 ## Not planned

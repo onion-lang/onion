@@ -89,6 +89,9 @@ public:
     if settled != null { return settled as TypedAST.Type }
     return TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
   }
+  /** `Shape` for `Circle` and `Square`; null when only `Object` or a Java type holds both. */
+  def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::sharedOwnType(bodyContext.table(), left, right, bodyContext.rootClass())
   /** Whether `t` mentions a type variable of a method being called, still to be inferred. */
   def mentionsOpenVariable(t: TypedAST.Type): Boolean =
     OpenTypeVariables::mentions(t, bodyContext.typeParams())

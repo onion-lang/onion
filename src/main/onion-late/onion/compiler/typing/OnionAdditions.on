@@ -84,12 +84,17 @@ final class OnionAdditions {
   /**
    * `shapes + circles`: type arguments are invariant, so a `List[Circle]` is no
    * `List[Shape]`. The sum is a new list, so reading the right one at the left's type is safe.
+   * `circles + squares` is a list of what both are, a `List[Shape]`.
    */
   def listsOfSubtype(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     val wide = elementOfList(left)
     val narrow = elementOfList(right)
-    if wide == null || narrow == null || !holds(wide, narrow) { return null }
-    return host.tryOperatorMethod(node, "+", left, new TypedAST.AsInstanceOf(right, left.`type`()))
+    if wide == null || narrow == null { return null }
+    if holds(wide, narrow) { return host.tryOperatorMethod(node, "+", left, new TypedAST.AsInstanceOf(right, left.`type`())) }
+    val shared = host.sharedOwnType(wide, narrow)
+    if shared == null { return null }
+    val both = host.listOf(shared as TypedAST.Type)
+    return host.tryOperatorMethod(node, "+", new TypedAST.AsInstanceOf(left, both), new TypedAST.AsInstanceOf(right, both))
   }
 
   /** A primitive boxed for concatenation; null (E0021 reported) for `void`. */

@@ -73,7 +73,7 @@ val h: () -> Int = { -> 7 }
 twice({ "c" })     // E0005: the argument is the String "c"
 ```
 
-<!-- en: 2cd1394db3 -->
+<!-- en: 3046f6048b -->
 ## Typableitung
 
 Ist der Ziel-Funktionstyp bekannt, können die Parametertypen entfallen:
@@ -89,6 +89,18 @@ val upper = (s: String) -> { return s.toUpperCase(); }
 ```
 
 Gibt es keinen Ziel-Funktionstyp, müssen die Parametertypen angegeben sein.
+
+Eine Lambda übernimmt ihre Parametertypen auch von den anderen Argumenten, egal an welcher Stelle sie stehen:
+
+```onion
+def check[T](test: T -> Boolean, make: () -> T): Boolean = test.call(make.call())
+def chain[T, U](x: T, f: T -> U, g: U -> Boolean): Boolean = g.call(f.call(x))
+
+check((n) -> n > 2) { 3 }                  // `make` gives an Int, so `n` is an Int
+chain(3, (x) -> "n" + x) { s -> s.length() == 2 }   // `f` gives a String, so `s` is a String
+```
+
+Die Argumente werden weiterhin in der geschriebenen Reihenfolge ausgeführt.
 
 <!-- en: 6e2551e387 -->
 ## Lambdas aufrufen

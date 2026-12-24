@@ -203,7 +203,7 @@ Untuk fungsi yang ringkas, utamakan isi berupa ekspresi dengan `=`:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: f20a24262e -->
+<!-- en: 140bbbf7d8 -->
 ## Fungsi Lokal
 
 `def` di dalam metode, atau di dalam blok apa pun, mendeklarasikan fungsi yang hanya terlihat oleh blok itu:
@@ -227,7 +227,8 @@ def total(xs: List[Int]): Int {
 - Di dalam blok, ia menyembunyikan fungsi atau metode lain dengan nama yang sama. Argumen yang tidak dapat diterimanya adalah kesalahan kompilasi; fungsi luarnya tidak dicoba.
 - Ia adalah nilai fungsi, jadi dapat diteruskan: `val f: (Int) -> Int = fact`.
 - Tanda kurung wajib ada, juga tanpa parameter: `def now(): Long = ...`.
-- Parameternya tidak dapat memiliki nilai bawaan maupun varargs. Tidak ada parameter tipe, tetapi milik metode yang melingkupinya tetap berlaku.
+- Parameter-parameter terakhirnya boleh memiliki nilai bawaan: `def log(text: String, level: Int = 1): void { ... }`. Nilai bawaan dihitung pada setiap panggilan yang menghilangkannya.
+- Argumennya diberikan sesuai urutan, bukan dengan nama. Ia tidak menerima varargs maupun parameter tipe, tetapi parameter tipe milik metode yang melingkupinya dapat dipakai.
 - Panggilan ke diri sendiri pada posisi return adalah [sebuah perulangan](#tail-recursion), seperti dalam metode: tumpukan tidak bertambah.
 
 <!-- en: da65e290b9 -->

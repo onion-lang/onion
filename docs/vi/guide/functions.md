@@ -203,7 +203,7 @@ Với hàm ngắn gọn, hãy ưu tiên thân dạng biểu thức dùng `=`:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: f20a24262e -->
+<!-- en: 140bbbf7d8 -->
 ## Hàm cục bộ
 
 `def` bên trong phương thức, hoặc bên trong bất kỳ khối nào, khai báo một hàm chỉ khối đó nhìn thấy:
@@ -227,7 +227,8 @@ def total(xs: List[Int]): Int {
 - Bên trong khối, nó che mọi hàm hoặc phương thức cùng tên. Đối số mà nó không nhận được là lỗi biên dịch; hàm bên ngoài không được thử.
 - Nó là một giá trị hàm, nên có thể truyền đi: `val f: (Int) -> Int = fact`.
 - Dấu ngoặc là bắt buộc, kể cả khi không có tham số: `def now(): Long = ...`.
-- Tham số không có giá trị mặc định và không có varargs. Không có tham số kiểu, nhưng các tham số kiểu của phương thức bao ngoài vẫn dùng được.
+- Các tham số cuối của nó có thể có giá trị mặc định: `def log(text: String, level: Int = 1): void { ... }`. Giá trị mặc định được tính ở mỗi lời gọi bỏ qua nó.
+- Đối số được đưa theo thứ tự, không theo tên. Nó không nhận varargs hay tham số kiểu, nhưng dùng được tham số kiểu của phương thức bao quanh.
 - Tự gọi ở vị trí trả về là [một vòng lặp](#tail-recursion), như trong phương thức: nó không làm ngăn xếp lớn thêm.
 
 <!-- en: da65e290b9 -->

@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Vergisst einen Schlüssel oder alle |
 | `cache.size` | Wie viele Einträge er enthält |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 SQL über JDBC. Der Treiber ist nicht enthalten: Es ist der, den das Projekt angibt:
@@ -3578,11 +3578,14 @@ db.close()
 
 Werte werden immer **gebunden**, nie in das SQL eingefügt; `WHERE name = ?` ist also mit jedem Namen sicher, und der String lässt sich nicht versehentlich zusammenbauen.
 
+- Eine List füllt `in (?)`: Aus `db.query("... WHERE id IN (?)", ids)` wird `IN (?, ?, ?)`. Eine leere List passt auf keine Zeile. Eine leere List für `not in (?)` und eine List an jeder anderen Stelle sind ein Fehler.
+- Eine Enum-Konstante wird mit ihrem Namen geschrieben, so wie `queryAs` sie wieder einliest.
+
 Eine Transaktion wird bestätigt, wenn der Block zurückkehrt, und zurückgerollt, wenn er eine Ausnahme wirft, die dann weitergeworfen wird. Sie gibt zurück, was der Block zurückgibt: `val id = db.transaction { t -> t.insert("...") }`. Es gibt kein Paar aus `begin` und `commit`, das man vergessen könnte: Wirft der Code dazwischen, behält die Verbindung eine offene Transaktion, und die nächste, völlig unabhängige Anweisung gerät hinein.
 
 Eine Zeile ist eine `Map` von der Spaltenbezeichnung zum Wert, in der Reihenfolge der Abfrage. Es ist die Bezeichnung; `SELECT x AS y` ergibt also `y`. Zwei Spalten mit derselben Bezeichnung sind ein Fehler, statt dass eine still verloren geht; geben Sie einer mit `AS` einen Alias. Eine Spalte wird ohne Rücksicht auf Groß-/Kleinschreibung gefunden: H2 meldet `ID` für `select id`, und `row["id"]` liest sie trotzdem.
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### Zeilen als Records
 
 `queryAs` liest jede Zeile in einen Record, und `queryOneAs` liest die erste oder gibt null zurück:
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - Eine Komponente liest die Spalte gleichen Namens, ohne Rücksicht auf Groß-/Kleinschreibung und `_`: `createdAt` liest `created_at`. Andere Spalten werden ignoriert.
-- Diese Fehler nennen die Spalte und die Komponente: Es gibt keine solche Spalte, ein NULL für eine Komponente, die nicht `T?` ist, und ein Wert, der nicht zum Typ passt (3000000000 für ein `Int`).
+- Eine Komponente ohne Spalte erhält ihren Standardwert: `tags: List[String] = []`.
+- Diese Fehler nennen die Spalte und die Komponente: Es gibt weder eine solche Spalte noch einen Standardwert, ein NULL für eine Komponente, die nicht `T?` ist, und ein Wert, der nicht zum Typ passt (3000000000 für ein `Int`).
 - Eine Komponente darf eine Zahl sein, `String`, `Boolean` (0 und 1 zählen, wegen SQLite), ein über den Namen gelesenes Enum, `LocalDate`, `LocalDateTime`, `Instant` oder der eigene Typ des Treibers.
 
 <!-- en: 406eb23575 -->

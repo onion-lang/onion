@@ -203,7 +203,7 @@ Para las funciones cortas, es preferible un cuerpo de expresión con `=`:
 def square(x: Int): Int = x * x
 ```
 
-<!-- en: f20a24262e -->
+<!-- en: 140bbbf7d8 -->
 ## Funciones locales
 
 Un `def` dentro de un método, o de cualquier bloque, declara una función que solo ve ese bloque:
@@ -227,7 +227,8 @@ def total(xs: List[Int]): Int {
 - Dentro del bloque oculta cualquier función o método del mismo nombre. Pasarle argumentos que no acepta es un error de compilación; no se prueba con la función externa.
 - Es un valor de función, así que se puede pasar a otra parte: `val f: (Int) -> Int = fact`.
 - Los paréntesis son obligatorios, también sin parámetros: `def now(): Long = ...`.
-- Los parámetros no admiten valores predeterminados ni argumentos variables. No tiene parámetros de tipo propios, pero sí ve los del método que la contiene.
+- Sus últimos parámetros pueden tener valores predeterminados: `def log(text: String, level: Int = 1): void { ... }`. El valor predeterminado se calcula en cada llamada que lo omite.
+- Sus argumentos se dan en orden, no por nombre. No admite varargs ni parámetros de tipo, pero los del método que la contiene están disponibles.
 - Una llamada a sí misma en posición de retorno es [un bucle](#tail-recursion), como en un método: la pila no crece.
 
 <!-- en: da65e290b9 -->

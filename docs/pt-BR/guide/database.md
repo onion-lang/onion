@@ -31,7 +31,7 @@ db.close()
 | SQLite | `org.xerial:sqlite-jdbc` | `jdbc:sqlite:file.db` |
 | H2, para testes | `com.h2database:h2` | `jdbc:h2:mem:name` |
 
-<!-- en: 9feb68466c -->
+<!-- en: a42fbfa521 -->
 ## Ler e gravar
 
 ```onion
@@ -70,8 +70,9 @@ bob: age unknown
 
 - **Uma coluna preenche o componente de mesmo nome.** `created_at` preenche `createdAt`.
 - **Uma coluna que pode ser NULL** precisa de um componente com `?`. Um NULL em qualquer outro lugar é um erro que cita a coluna.
+- **Um componente sem coluna** precisa de um valor padrão: `tags: List[String] = []`.
 
-<!-- en: bb2f66301e -->
+<!-- en: 0b5edb2ef6 -->
 ## Nunca monte SQL com valores
 
 Escreva `?` e passe o valor. O driver o envia separado do SQL, então nenhum valor consegue mudar o comando:
@@ -86,6 +87,26 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // right
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL
+db.close()
+```
+```text
+1
+```
+
+Uma List preenche `in (?)`, seja qual for o tamanho. Uma constante de enum é gravada pelo nome:
+
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 ```text

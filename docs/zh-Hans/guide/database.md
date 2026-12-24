@@ -31,7 +31,7 @@ db.close()
 | SQLite | `org.xerial:sqlite-jdbc` | `jdbc:sqlite:file.db` |
 | H2，用于测试 | `com.h2database:h2` | `jdbc:h2:mem:name` |
 
-<!-- en: 9feb68466c -->
+<!-- en: a42fbfa521 -->
 ## 读取与写入
 
 ```onion
@@ -70,8 +70,9 @@ bob: age unknown
 
 - **列会填入同名的组件。**`created_at` 填入 `createdAt`。
 - **可能为 NULL 的列**需要带 `?` 的组件。其他地方出现 NULL 就是错误，错误信息会指出列名。
+- **没有对应列的组件**需要默认值：`tags: List[String] = []`。
 
-<!-- en: bb2f66301e -->
+<!-- en: 0b5edb2ef6 -->
 ## 绝不要用值拼接 SQL
 
 写 `?` 并传入值。驱动会把值与 SQL 分开发送，所以任何值都无法改变语句：
@@ -86,6 +87,26 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // right
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL
+db.close()
+```
+```text
+1
+```
+
+List 可以填充 `in (?)`，长度不限。枚举常量按其名称写入：
+
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 ```text

@@ -31,7 +31,7 @@ db.close()
 | SQLite | `org.xerial:sqlite-jdbc` | `jdbc:sqlite:file.db` |
 | H2(테스트용) | `com.h2database:h2` | `jdbc:h2:mem:name` |
 
-<!-- en: 9feb68466c -->
+<!-- en: a42fbfa521 -->
 ## 읽고 쓰기
 
 ```onion
@@ -70,8 +70,9 @@ bob: age unknown
 
 - **열은 같은 이름의 구성 요소에 들어갑니다.** `created_at`은 `createdAt`에 들어갑니다.
 - **NULL일 수 있는 열**에는 `?`가 붙은 구성 요소가 필요합니다. 그 밖의 곳에 NULL이 오면 오류가 나고, 오류가 열 이름을 알려 줍니다.
+- **열이 없는 구성 요소**에는 기본값이 필요합니다: `tags: List[String] = []`.
 
-<!-- en: bb2f66301e -->
+<!-- en: 0b5edb2ef6 -->
 ## 값으로 SQL을 만들지 마세요
 
 `?`를 쓰고 값을 넘기세요. 드라이버가 값을 SQL과 따로 보내므로 어떤 값도 문장을 바꿀 수 없습니다.
@@ -86,6 +87,26 @@ val name = "x'); drop table users; --"
 db.update("insert into users values (?)", name)       // right
 println(db.queryValue("select count(*) from users"))
 // db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL
+db.close()
+```
+```text
+1
+```
+
+List는 길이와 상관없이 `in (?)`를 채웁니다. enum 상수는 이름으로 기록됩니다.
+
+```onion
+import { onion.Db }
+
+enum Status { OPEN, PAID, SHIPPED }
+
+val db = Db::connect("jdbc:h2:mem:")
+db.update("create table orders(id int, status varchar(10))")
+db.update("insert into orders values (?, ?)", 1, Status::OPEN)
+db.update("insert into orders values (?, ?)", 2, Status::SHIPPED)
+
+val wanted = [Status::OPEN, Status::PAID]
+println(db.queryValue("select count(*) from orders where status in (?)", wanted))
 db.close()
 ```
 ```text

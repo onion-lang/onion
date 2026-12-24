@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Olvida una clave, o todas |
 | `cache.size` | Cuántas entradas contiene |
 
-<!-- en: 76ba666012 -->
+<!-- en: 3f6595362e -->
 ## Db
 
 SQL sobre JDBC. El controlador no viene incluido: es el que declare el proyecto:
@@ -3578,11 +3578,14 @@ db.close()
 
 Los valores siempre van **enlazados**, nunca pegados en el SQL, así que `WHERE name = ?` es seguro con cualquier nombre y no hay forma de componer la cadena por descuido.
 
+- Una List rellena `in (?)`: `db.query("... WHERE id IN (?)", ids)` se convierte en `IN (?, ?, ?)`. Una List vacía no coincide con ninguna fila. Una List vacía para `not in (?)`, y una List en cualquier otro lugar, es un error.
+- Una constante de enum se escribe con su nombre, tal como `queryAs` la vuelve a leer.
+
 Una transacción se confirma cuando el bloque retorna, y se deshace cuando lanza una excepción, que se vuelve a lanzar. Devuelve lo que devuelve el bloque: `val id = db.transaction { t -> t.insert("...") }`. No hay un par `begin`/`commit` que olvidar: si el código entre los dos lanza una excepción, la conexión se queda con una transacción abierta y la siguiente sentencia, sin relación alguna, se une a ella.
 
 Una fila es un `Map` de etiqueta de columna a valor, en el orden de la consulta. Es la etiqueta, así que `SELECT x AS y` da `y`. Dos columnas con la misma etiqueta son un error, en vez de perder una en silencio; pon un alias a una con `AS`. Una columna se encuentra sin distinguir mayúsculas: H2 da `ID` para `select id`, y `row["id"]` la lee igual.
 
-<!-- en: 103a72ecc8 -->
+<!-- en: dfe5e761c4 -->
 ### Filas como registros
 
 `queryAs` lee cada fila en un registro, y `queryOneAs` lee la primera o devuelve null:
@@ -3595,7 +3598,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 ```
 
 - Un componente lee la columna del mismo nombre, sin distinguir mayúsculas ni `_`: `createdAt` lee `created_at`. Las demás columnas se ignoran.
-- Estos son errores que nombran la columna y el componente: no existe esa columna, un NULL para un componente que no es `T?`, y un valor que no cabe en el tipo (3000000000 para un `Int`).
+- Un componente sin columna toma su valor predeterminado: `tags: List[String] = []`.
+- Estos son errores que nombran la columna y el componente: no existe esa columna ni hay valor predeterminado, un NULL para un componente que no es `T?`, y un valor que no cabe en el tipo (3000000000 para un `Int`).
 - Un componente puede ser un número, `String`, `Boolean` (0 y 1 también valen, por SQLite), un enum leído por su nombre, `LocalDate`, `LocalDateTime`, `Instant` o el tipo propio del controlador.
 
 <!-- en: 406eb23575 -->

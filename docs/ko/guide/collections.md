@@ -3,7 +3,7 @@
 
 Onion은 Java의 컬렉션 클래스를 그대로 쓰고, 그 위에 리터럴, 파이프라인, 범위 반복을 더합니다.
 
-<!-- en: f3c7195778 -->
+<!-- en: ac2359664c -->
 ## 리스트 리터럴
 
 ```onion
@@ -18,6 +18,8 @@ xs + [4, 5]                  // a new list; xs itself stays as it is
 `+`에는 하위 타입의 리스트도 쓸 수 있습니다. `List[Shape]`와 `List[Circle]`을 더하면 `List[Shape]`가 됩니다. `List[Circle]`과 `List[Square]`를 더하면 둘의 공통 타입으로 된 리스트, 역시 `List[Shape]`가 됩니다.
 
 직접 선언한 여러 타입을 섞은 리터럴은 공통 타입을 담습니다. `[new Circle(1), new Square(2)]`는 `List[Shape]`입니다. `["a", 1]`처럼 공통점이 `Object`나 Java 타입뿐이면 `List[Object]`입니다.
+
+나란히 쓴 리터럴은 하나의 요소 타입을 공유합니다. `[["a", 1], ["b", null]]`은 `List[List[Object?]]`이므로 `xs[1].size`를 쓸 수 있습니다. 변수에 든 리스트는 자신의 타입을 유지합니다.
 
 타입을 선언하면 안의 숫자도 확대됩니다. `val xs: List[Double] = [1, 2.5]`에는 `1.0`과 `2.5`가 들어 있고, `xs.add(3)`은 `3.0`을 추가합니다. 선언이 없으면 `[1, 2.5]`는 `List[Object]`입니다.
 

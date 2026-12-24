@@ -28,7 +28,7 @@ public:
    */
   static def regex[T](pattern: String, names: List[String], tags: List[String],
                       build: List[Object] -> T, printer: (T -> String)?): Shape[T] =
-    new RegexShape[T](pattern, names, tags, build, printer)
+    new RegexShape[T](pattern, names, tags, null, build, printer)
 
   /**
    * A read-only shape, for a pattern with no unique rendering: the five-argument `regex`
@@ -37,7 +37,16 @@ public:
    */
   static def regex[T](pattern: String, names: List[String], tags: List[String],
                       build: List[Object] -> T): Shape[T] =
-    new RegexShape[T](pattern, names, tags, build, null)
+    new RegexShape[T](pattern, names, tags, null, build, null)
+
+  /** The same with components that are not scalars, such as a date or an enum: `nested` is as for `json`. */
+  static def regex[T](pattern: String, names: List[String], tags: List[String], nested: List[Object],
+                      build: List[Object] -> T, printer: (T -> String)?): Shape[T] =
+    new RegexShape[T](pattern, names, tags, nested, build, printer)
+
+  static def regex[T](pattern: String, names: List[String], tags: List[String], nested: List[Object],
+                      build: List[Object] -> T): Shape[T] =
+    new RegexShape[T](pattern, names, tags, nested, build, null)
 
   /**
    * A shape over a JSON document: one key per component, looked up by name.
@@ -93,7 +102,12 @@ public:
    */
   static def config[T](names: List[String], tags: List[String],
                        build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
-    new ConfigShape[T](names, tags, build, explode)
+    new ConfigShape[T](names, tags, null, build, explode)
+
+  /** The same with entries that are not scalars, such as a duration or an enum: `nested` is as for `json`. */
+  static def config[T](names: List[String], tags: List[String], nested: List[Object],
+                       build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
+    new ConfigShape[T](names, tags, nested, build, explode)
 
   /** A shape over a flat YAML document. */
   static def yaml[T](names: List[String], tags: List[String], nested: List[Object]?,
@@ -114,6 +128,18 @@ public:
                      build: List[Object] -> T, explode: (T -> List[Object])?): Shape[T] =
     new MappedShape[T](MappedShape::YAML, names, tags, build, explode)
 
+  /**
+   * The JSON or YAML document `text`, with every digit of its numbers, or null when it is malformed.
+   * `derive!` calls this for a record whose components may be a `BigDecimal`.
+   */
+  static def readDocument(format: String, text: String): Object? {
+    try {
+      return if format == "Yaml" { Yaml::parseExactly(text) } else { Json::parseExactly(text) }
+    } catch e: Exception {
+      return null
+    }
+  }
+
   /** Whether a value handed to `build` stands for a key that the document does not have. */
   static def isMissing(part: Object?): Boolean = part === MISSING
 
@@ -124,6 +150,29 @@ public:
    */
   static def ofClass(target: Class[?]): Object = ValueShape::ofClass(target)
 
+  /**
+   * `raw` as a value of an enum, a `java.time` class or another class `ofClass` has a built-in
+   * shape for; null when it does not fit. What `derive!` generates calls this.
+   */
+  static def readValue(target: Class[?], raw: Object?): Object? {
+    if raw == null { return null }
+    val read = new ValueShape(target).readValue(raw, Origin::atLine("<value>", 1), "")
+    return if read.isOk() { read.get() } else { null }
+  }
+
+  /** The same for a piece of text, where not fitting is an exception. What `from re"..."` generates calls this. */
+  static def readText(target: Class[?], text: String): Object {
+    val value = readValue(target, text)
+    if value == null { throw new IllegalArgumentException("not a " + target.getSimpleName() + ": " + text) }
+    return value
+  }
+
+  /** What a document holds for a value `readValue` can read: an enum constant by its name, a date as it is. */
+  static def writeValue(value: Object?): Object? = if value == null { null } else { ValueShape::documentForm(value) }
+
+  /** The text `readText` reads back. */
+  static def writeText(value: Object?): String = String::valueOf(writeValue(value))
+
   internal static val MISSING: Object = new Object()
 
 private:
@@ -133,14 +182,16 @@ private:
     val pattern: String
     val names: List[String]
     val tags: List[String]
+    val nested: List[Object]?
     val build: List[Object] -> T
     val printer: (T -> String)?
 
-    internal def this(pattern: String, names: List[String], tags: List[String],
+    internal def this(pattern: String, names: List[String], tags: List[String], nested: List[Object]?,
                       build: List[Object] -> T, printer: (T -> String)?) {
       this.pattern = pattern
       this.names = List::copyOf(names)
       this.tags = List::copyOf(tags)
+      this.nested = nested
       this.build = build
       this.printer = printer
     }
@@ -189,11 +240,11 @@ private:
     def readGroup(tag: String, text: String, groups: List[String], index: Int,
                   origin: Origin, name: String): Outcome[Object] {
       if !tag.endsWith("?") {
-        return Scalars::read(tag, if index < groups.size() { groups[index] } else { "" }, origin, name)
+        return ValueShape::readText(tag, nested, index, if index < groups.size() { groups[index] } else { "" }, origin, name)
       }
       val raw = Regex::captureGroup(text, pattern, index + 1)
       if raw == null { return MappedShape::absent() }
-      return Scalars::read(tag.substring(0, tag.length() - 1), raw, origin, name)
+      return ValueShape::readText(tag.substring(0, tag.length() - 1), nested, index, raw, origin, name)
     }
 
     static def abbreviate(text: String?): String {

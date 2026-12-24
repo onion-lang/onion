@@ -21,13 +21,13 @@ Both turn a record into JSON and back. They differ in reach and in what a failur
 
 | | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Components | scalars and `T?` of a scalar | scalars, dates, enums, `T?`, `List`, `Map`, nested records |
+| Components | scalars, dates, enums, `T?` | scalars, dates, enums, `T?`, `List`, `Map`, nested records |
 | Failure | `null` | `Outcome` with every defect and its path |
 | Formats | JSON and YAML | JSON; also `= yaml`, `= toml` |
 | Call | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, laws |
 
-- **`derive!(Json, Yaml)`:** a flat record of scalars, you want the one-line call, or you need YAML.
+- **`derive!(Json, Yaml)`:** a flat record, you want the one-line call, or you need YAML.
 - **`shape doc = json`:** the record has lists or nested records, you must say *why* an input failed, or you need a JSON Schema.
 
 ## The problem it solves
@@ -274,11 +274,24 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 
 ### What each format reads
 
-Only `json`, `yaml` and `toml` reach this far. A regex or `config` shape keeps to the scalars, and
-because every shape of a record reads the same components, a record that mixes them does
+Only `json`, `yaml` and `toml` read lists, maps and nested records. A regex or `config` shape reads one value per
+component: a scalar, a date, an enum, a `BigDecimal`, a `UUID`:
+
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Because every shape of a record reads the same components, a record that mixes them does
 too — E0061 names the clause that cannot read the component.
 
-A regex or `config` shape does accept `T?` of a scalar, the same as the others: an
+A regex or `config` shape does accept `T?`, the same as the others: an
 absent key, or a capture group that did not participate in the match, reads as `null`
 instead of the non-null sentinel a missing non-nullable component gets (`""` for a
 `String`). `derive!(Json, Yaml)` accepts `T?` too: a missing/JSON-null key reads as

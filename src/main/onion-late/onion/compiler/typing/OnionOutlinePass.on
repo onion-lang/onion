@@ -519,12 +519,11 @@ final class OnionOutlinePass {
     var anyJson = false
     foreach sc in shapes { if isStructuredClause(run, sc) { anyJson = true } }
     if ScalarConversions::isDerivable(argType) && (jsonReadable || !anyJson) { return null }
-    // A nullable scalar is readable by a regex shape (an unmatched optional group is null),
+    // A nullable value is readable by a regex shape (an unmatched optional group is null),
     // and by a config shape (a missing key reads as null) (#1967, #1969).
-    val scalarReadable = ScalarConversions::isDerivableOrNullable(argType)
+    val valueReadable = JsonShapeComponents::isValue(argType)
     foreach sc in shapes {
-      val readable = (jsonReadable && isStructuredClause(run, sc)) || (scalarReadable && isRegexClause(sc)) ||
-        (scalarReadable && isConfigClause(sc))
+      val readable = (jsonReadable && isStructuredClause(run, sc)) || (valueReadable && (isRegexClause(sc) || isConfigClause(sc)))
       if !readable { return sc }
     }
     return null
@@ -668,21 +667,21 @@ final class OnionOutlinePass {
       var unsupportedFrom = 0
       if hasFrom {
         for var i: Int = 0; i < count; i++ {
-          if !ScalarConversions::isDerivableOrNullable(argTypes[i]) {
+          if !JsonShapeComponents::isValue(argTypes[i]) {
             unsupportedFrom = unsupportedFrom + 1
-            host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i], Items::of(args[i].name(), host.displayName(argTypes[i]), host.scalarNames(), "from re\"...\""))
+            host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i], Items::of(args[i].name(), host.displayName(argTypes[i]), JsonShapeComponents::valueDescription(), "from re\"...\""))
           }
         }
       }
       var unsupportedData = 0
       if hasData {
         for var i: Int = 0; i < count; i++ {
-          if !ScalarConversions::isDerivableOrNullable(argTypes[i]) {
+          if !JsonShapeComponents::isValue(argTypes[i]) {
             unsupportedData = unsupportedData + 1
             val items = new Object[3]
             items[0] = args[i].name()
             items[1] = host.displayName(argTypes[i])
-            items[2] = host.scalarNames()
+            items[2] = JsonShapeComponents::valueDescription()
             host.report(SemanticError::RECORD_DERIVE_COMPONENT_UNSUPPORTED, args[i], items)
           }
         }
@@ -703,7 +702,7 @@ final class OnionOutlinePass {
         for var k: Int = 0; k < unreadableArgs.size; k++ {
           val i: Int = unreadableArgs[k]
           val sc = unreadableClauses[k]
-          val supported = if isStructuredClause(run, sc) { host.jsonSupportedDescription() } else { host.scalarNames() }
+          val supported = if isStructuredClause(run, sc) { host.jsonSupportedDescription() } else { JsonShapeComponents::valueDescription() }
           host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i],
             Items::of(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
         }

@@ -130,7 +130,7 @@ u.toYaml()                 // name: ko\nage: 3
 val b = User::fromYaml(s)  // User?
 ```
 
-全フォーマットが `toMap` / `fromMap` のコアを共有するので、新フォーマットは stdlib に `parse` / `stringify` を足すだけで済みます。成分は scalar 型とその `T?` のみ（非対応は E0062、未知のマーカーは E0063）。`from re"..."` と1つのレコードに共存できます。
+全フォーマットが `toMap` / `fromMap` のコアを共有するので、新フォーマットは stdlib に `parse` / `stringify` を足すだけで済みます。成分はスカラー、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI` と、これらの `T?` です（リストや入れ子のレコードは E0062、未知のマーカーは E0063）。`from re"..."` と1つのレコードに共存できます。
 
 ## ビルド時に実行される検査
 

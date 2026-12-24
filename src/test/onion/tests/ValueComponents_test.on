@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+/** Dates, enums and amounts as components of `from re"..."`, regex and config shapes, and `derive!`. */
+class ValueComponentsSuite extends ShellSuite {
+  static val HEAD: String = "import { java.time.*; java.math.BigDecimal }\nenum Level { INFO, WARN }\n"
+public:
+  def this {
+    test("a line of text reads into a date, an enum and an amount") {
+      assertSuccess("true WARN 12.50 null", runScript(HEAD + """
+        record Line(at: Instant, level: Level, cost: BigDecimal, note: String?) from re"(\S+) (\w+) (\S+)(?: (.*))?"
+        def main(args: String[]): String {
+          val l = Line::parse("2026-12-24T10:00:00Z WARN 12.50")!!
+          return (l.at() == Instant::parse("2026-12-24T10:00:00Z")) + " " + l.level() + " " + l.cost() + " " + l.note()
+        }""", "None"))
+    }
+    test("text that names no such value gives null, and parseAll drops the line") {
+      assertSuccess("null null 1", runScript(HEAD + """
+        record Line(day: LocalDate, level: Level) from re"(\S+) (\w+)"
+        def main(args: String[]): String =
+          "" + Line::parse("2026-02-30 INFO") + " " + Line::parse("2026-02-01 LOUD") + " " +
+            Line::parseAll("2026-02-01 INFO\n2026-02-30 INFO").size
+      """, "None"))
+    }
+    test("derive! writes and reads them back, null included") {
+      assertSuccess("true true {\"day\":\"2026-01-02\",\"level\":\"WARN\",\"due\":null,\"price\":1.20}", runScript(HEAD + """
+        record Row(day: LocalDate, level: Level, due: LocalDate?, price: BigDecimal) derive!(Json, Yaml)
+        def main(args: String[]): String {
+          val r = new Row(LocalDate::of(2026, 1, 2), Level::WARN, null, new BigDecimal("1.20"))
+          return (Row::fromJson(r.toJson()) == r) + " " + (Row::fromYaml(r.toYaml()) == r) + " " + r.toJson()
+        }""", "None"))
+    }
+    test("derive! keeps every digit of an amount, in a list too") {
+      assertSuccess("true true true", runScript(HEAD + """
+        record Row(price: BigDecimal, rate: Double, n: Int) derive!(Json, Yaml)
+        def main(args: String[]): String {
+          val r = new Row(new BigDecimal("12345678901234567890.120"), 0.1, 3)
+          return (Row::fromJson(r.toJson()) == r) + " " + (Row::fromYaml(r.toYaml()) == r) + " " +
+            (Row::fromJsonList("[" + r.toJson() + "]") == [r])
+        }""", "None"))
+    }
+    test("derive! gives null for a value that does not fit") {
+      assertSuccess("null", runScript(HEAD + """
+        record Row(day: LocalDate) derive!(Json)
+        def main(args: String[]): String = "" + Row::fromJson("{\"day\":\"soon\"}")
+      """, "None"))
+    }
+    test("a config shape reads them, reports each bad one, and edits one in place") {
+      assertSuccess("2|start = 2026-01-02  # first\nlevel = WARN\n", runScript(HEAD + """
+        record Conf(start: LocalDate, level: Level) { shape doc = config }
+        def main(args: String[]): String {
+          val bad = Conf::doc().parse("start = x\nlevel = Q\n").defects().size
+          val c = Conf::doc().parseLossless("start = 2026-01-02  # first\nlevel = INFO\n").get()
+          return bad + "|" + c.edit { v -> v.copy(level = Level::WARN) }.render()
+        }""", "None"))
+    }
+    test("a regex shape prints what it read") {
+      assertSuccess("2026-01-02/INFO", runScript(HEAD + """
+        record Day(d: LocalDate, l: Level) { shape text = re"(\S+)/(\w+)" }
+        def main(args: String[]): String = Day::text().print(Day::text().parse("2026-01-02/INFO").get())
+      """, "None"))
+    }
+  }
+}
+new ValueComponentsSuite().run()

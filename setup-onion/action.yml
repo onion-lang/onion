@@ -19,7 +19,7 @@ inputs:
 outputs:
   version:
     description: The version that was installed, without a leading v.
-    value: ${{ steps.install.outputs.version }}
+    value: ${{ steps.install.outputs.version || steps.install-windows.outputs.version }}
 
 runs:
   using: composite
@@ -31,12 +31,22 @@ runs:
         distribution: temurin
         java-version: ${{ inputs.java-version }}
 
+    # The installers that people run by hand (install.sh, install.ps1) do the work.
     - name: Install Onion
       id: install
+      if: runner.os != 'Windows'
       shell: bash
       env:
         ONION_VERSION: ${{ inputs.version }}
       run: bash "$GITHUB_ACTION_PATH/install.sh"
+
+    - name: Install Onion on Windows
+      id: install-windows
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        ONION_VERSION: ${{ inputs.version }}
+      run: '& "$env:GITHUB_ACTION_PATH\install.ps1"'
 
     - name: Cache libraries
       if: inputs.cache == 'true'

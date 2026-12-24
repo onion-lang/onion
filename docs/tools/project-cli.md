@@ -65,6 +65,7 @@ new MainSuite().run()
 ## Commands
 
 ```text
+onion help [<command>]
 onion new [--web] <name>
 onion init [--web] [<name>]
 onion build [--verbose]
@@ -98,6 +99,33 @@ onion doc [-d <dir>] [<source.on>...]
 onion fmt [--check] [<path>...]
 onion migrate [--check] [-classpath <path>] <path>...
 ```
+
+### `onion help`
+
+`onion help` lists every command with one line on each. `onion help <command>`, or
+`onion <command> --help`, shows how it is written and what its options mean:
+
+```text
+$ onion help package
+Write one jar that runs with java -jar.
+
+Usage:
+  onion package [-o <file.jar>]
+
+Options:
+  -o <file.jar>        Where to write it
+```
+
+A mistyped command gets a suggestion, and exits with `2`:
+
+```text
+$ onion buidl
+error: `buidl` is neither an onion command nor a file.
+Did you mean `onion build`?
+`onion help` lists the commands.
+```
+
+What follows `--` belongs to the program: `onion run -- --help` shows the program's own help.
 
 ### `onion init`
 

@@ -785,7 +785,7 @@ These are frequently confused with other languages. **Always check these:**
 - Generics are erasure-based (no reified type info; type arguments are invariant — no variance or wildcards); nullability of type parameters is tracked at compile time (bare `[T]` is nullable, `[T extends B]` is non-null, Java type variables are platform)
 - Diagnostics are still improving; some errors may be reported later in the pipeline than ideal
 - Tail call optimization covers direct and mutual self-recursion (not general continuation-passing style)
-- Inference is local (left-to-right, no deferred/global unification), so a type argument is pinned by what is written to its left; annotate the target when a later expression should determine it
+- Inference is local to one call (no global unification): the arguments of a call settle its type arguments together, and a lambda waits for the others; annotate the target when a later statement should determine it
 
 ## Entry Points for Execution
 

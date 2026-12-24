@@ -1,5 +1,5 @@
-<!-- en: a5bd6ec32b -->
-# 项目命令行（onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean）
+<!-- en: 4e04d60125 -->
+# 项目命令行
 
 `onion` 命令可以创建、构建、运行、测试和分享项目。项目就是一个目录：里面有 `onion.toml`，源代码放在 `src/`，测试放在 `tests/`。除此之外不需要任何设置。
 

@@ -92,7 +92,7 @@ onion db:schema:load [--database <URL>]
 onion db:schema:dump [--database <URL>]
 onion db:seed [--database <URL>]
 onion db:setup [--database <URL>]
-onion package [-o <ファイル.jar>]
+onion package [--native] [-o <ファイル>]
 onion publish [--dry-run | --release]
 onion clean
 onion doc [-d <ディレクトリ>] [<source.on>...]
@@ -107,13 +107,14 @@ onion migrate [--check] [-classpath <パス>] <パス>...
 
 ```text
 $ onion help package
-Write one jar that runs with java -jar.
+Write one jar that runs with java -jar, or one native program.
 
 Usage:
-  onion package [-o <file.jar>]
+  onion package [--native] [-o <file>]
 
 Options:
-  -o <file.jar>        Where to write it
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o <file>            Where to write it
 ```
 
 コマンドを打ち間違えると、近い名前を示し、`2` で終了します。
@@ -420,6 +421,33 @@ Hello, hello!
 | `META-INF/services/*` | プロバイダの一覧をつなげます |
 | そのほかのファイル | クラスパスの順で最初のものを使います |
 | jar の署名、マニフェスト、`module-info.class` | 入れません |
+
+#### ネイティブの実行ファイル
+
+`onion package --native` は、実行ファイルを1つ書き出します。Java は要らず、数ミリ秒で起動します。
+
+```text
+$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+```
+
+JDK 21 以降向けの [GraalVM](https://www.graalvm.org/downloads/) に入っている `native-image` が必要です。
+Onion は `GRAALVM_HOME`、`JAVA_HOME`、`PATH` の順に探します。
+
+| | `onion package` | `onion package --native` |
+|---|---|---|
+| 動く場所 | Java 17 のあるすべてのシステム | ビルドしたのと同じ OS とプロセッサ |
+| 起動 | 約 0.1 秒以上 | 数ミリ秒 |
+| 長い計算 | 速い（JVM が実行しながら最適化します） | 遅くなることが多い |
+| 向くもの | サーバー、データ処理 | コマンドラインツール、小さいコンテナ |
+
+**クラスを名前で探すライブラリは、実行時に失敗することがあります。** `native-image` に必要な一覧を
+同梱するライブラリも多くあります。ない場合は
+[GraalVM の説明](https://www.graalvm.org/latest/reference-manual/native-image/metadata/)を見てください。
+Onion の標準ライブラリ、レコード、JSON には何も要りません。
 
 ### `onion publish`
 

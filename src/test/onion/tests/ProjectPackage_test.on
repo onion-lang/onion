@@ -62,6 +62,16 @@ class ProjectPackageSpec extends RepositorySuite {
     return new String(jar.getInputStream(entry).readAllBytes(), "UTF-8")
   }
 
+  /** A `native-image` of the test's own: a shell script that sees the arguments. */
+  def tool(script: String): Path {
+    val file = write(scratch(), "graalvm/bin/native-image", "#!/bin/sh\n" + script)
+    file.toFile().setExecutable(true)
+    return file
+  }
+
+  def native(p: ProjectPaths, tool: Path?, output: Path? = null): Invocation =
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().packageNative(p.root(), output, tool, out, err))
+
 public:
   def this {
     test("the jar is written under target and runs with java alone") {
@@ -159,6 +169,44 @@ println(Fraction::of(2, 4))
       assertEquals(packaged(p).exitCode(), 0)
       try (val file = new JarFile(p.target().resolve(name + "-1.0.0.jar").toFile())) {
         assertEquals(file.getManifest().getMainAttributes().getValue("Implementation-Title"), name)
+      }
+    }
+
+    test("--native without native-image says what to install, and builds nothing") {
+      val p = program("println(1)\n")
+      val result = native(p, null)
+      assertEquals(result.exitCode(), 1)
+      assert(result.stderr().contains("GRAALVM_HOME"), result.stderr())
+      assert(Files::notExists(p.target()))
+    }
+
+    test("native-image is told which classes and files the program finds by name") {
+      val p = createProject()
+      write(p.root(), "src/main.on", "record Note(text: String)\nprintln(1)\n")
+      val built = loadBuild(p)
+      val library = jar("library.jar", ["a/Record.class": "Lonion/compiler/OnionRecordMarker;", "a/Plain.class": "x", "a/words.txt": "x"])
+      val files = NativeProgram::metadata(built.paths().classes(), [library])
+      val classes = files["META-INF/native-image/onion/reflect-config.json"]!!
+      foreach name in ["mainMain", "Note", "a.Record", "java.util.concurrent.Executors"] { assert(classes.contains("\"" + name + "\""), name) }
+      assert(!classes.contains("a.Plain"))
+      val resources = files["META-INF/native-image/onion/resource-config.json"]!!
+      assert(resources.contains("a/words.txt") && resources.contains("package.properties"), resources)
+    }
+
+    if !System::getProperty("os.name").startsWith("Windows") {
+      test("--native writes what native-image made, and shows what it said when it failed") {
+        val p = program("println(1)\n")
+        val works = tool("for last; do :; done\necho \"$@\" > \"$last\"\n")
+        val file = p.target().resolve("demo")
+        assertEquals(native(p, works).stdout(), "Packaged " + file + "\n")
+        assert(Files::readString(file).startsWith("--no-fallback "), Files::readString(file))
+        assertEquals(NativeProgram::find(["GRAALVM_HOME": scratch().resolve("graalvm").toString()]), works)
+        assertEquals(NativeProgram::find(["PATH": "/nowhere"]), null)
+
+        val failed = native(p, tool("echo no memory\nexit 3\n"), Path::of("other"))
+        assertEquals(failed.exitCode(), 1)
+        assert(failed.stderr().contains("exit code 3") && failed.stderr().contains("no memory"), failed.stderr())
+        assert(Files::notExists(p.root().resolve("other")))
       }
     }
   }

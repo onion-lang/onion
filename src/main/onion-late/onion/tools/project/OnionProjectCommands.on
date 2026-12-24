@@ -147,6 +147,26 @@ public:
   }
 
   // `output` is relative to the directory the command was typed in, not to the project root.
+  /** `onion package --native`: a program that starts without a JVM, made by GraalVM's `native-image`. */
+  def packageNative(cwd: Path, output: Path?, out: PrintStream, err: PrintStream): Int =
+    packageNative(cwd, output, NativeProgram::find(System::getenv()), out, err)
+
+  def packageNative(cwd: Path, output: Path?, tool: Path?, out: PrintStream, err: PrintStream): Int {
+    try {
+      if tool == null { throw ProjectGlue::failure(NativeProgram::MISSING) }
+      val built = buildProject(cwd, err)
+      val entry = soleEntryPoint(built, err)
+      if entry == null { return 1 }
+      val file = if output != null { cwd.resolve(output!!).toAbsolutePath().normalize() }
+        else { built.paths().target().resolve(built.manifest().name() + (if NativeProgram::WINDOWS { ".exe" } else { "" })) }
+      new NativeProgram(tool!!).write(built, entry!!.className(), file, err)
+      out.println("Packaged " + file)
+      return 0
+    } catch failure: ProjectFailure {
+      return reportError(err, failure)
+    }
+  }
+
   def packageJar(cwd: Path, output: Path?, out: PrintStream, err: PrintStream): Int {
     try {
       val built = buildProject(cwd, err)

@@ -14,7 +14,7 @@ record RunArguments(verbose: Boolean, programArgs: String[])
 record TestArguments(verbose: Boolean, report: Path?, names: List[String], coverage: Boolean)
 
 /** `onion package`'s arguments: `-o <file.jar>` (null when absent). */
-record PackageArguments(output: Path?)
+record PackageArguments(output: Path?, native: Boolean)
 
 /** `onion add`'s arguments: a Maven coordinate (`tests`: only the tests use it), the directory of another project, or a git URL with a tag or a commit. */
 record AddArguments(coordinate: String?, path: Path?, git: String?, tag: String?, rev: String?, tests: Boolean)
@@ -97,9 +97,11 @@ public:
   }
 
   static def packaging(args: String[]): PackageArguments? {
-    if args.length == 0 { return new PackageArguments(null) }
-    if args.length == 2 && args[0] == "-o" && !args[1].isEmpty() {
-      return new PackageArguments(Paths::get(args[1], new String[0]))
+    val native = args.length > 0 && args[0] == "--native"
+    val rest = args.toList.drop(if native { 1 } else { 0 })
+    if rest.isEmpty() { return new PackageArguments(null, native) }
+    if rest.size == 2 && rest[0] == "-o" && !rest[1].isEmpty() {
+      return new PackageArguments(Paths::get(rest[1], new String[0]), native)
     }
     return null
   }

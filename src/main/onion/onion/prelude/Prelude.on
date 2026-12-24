@@ -323,6 +323,15 @@ extension[T] Iterable[T] {
   // The elements after the first `n`.
   def drop(n: Int): List[T] = this.toList().drop(n)
 
+  // The last `n` elements; all of them when there are no more.
+  def takeLast(n: Int): List[T] = this.toList().takeLast(n)
+
+  // The elements without the last `n`.
+  def dropLast(n: Int): List[T] = this.toList().dropLast(n)
+
+  // `fold` that keeps every step, the start included: `(1..3).scan(0) { acc, x -> acc + x }` is `[0, 1, 3, 6]`.
+  def scan[R](initial: R, op: (R, T) -> R): List[R] = this.toList().scan(initial, op)
+
   // The elements before the first one `p` refuses; it asks for no more than those.
   def takeWhile(p: T -> Boolean): List[T] {
     val out: List[T] = new ArrayList[T]()
@@ -433,6 +442,24 @@ extension[C extends Comparable[C]] Iterable[C] {
 extension[N extends Number] Iterable[N] {
   // The mean of the elements; 0.0 for none.
   def average(): Double = Stats::average(this.toList())
+}
+
+// Pairs as a map: `names.zip(ages).toMap()`. A later pair replaces an earlier one with the same key.
+extension[K, V] Iterable[onion.Pair[K, V]] {
+  def toMap(): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach p in this { out.put(p.first(), p.second()) }
+    return out
+  }
+}
+
+// The entries of a map as a map again: `m.toList.sortedBy { (_, v) -> v }.toMap()`.
+extension[K, V] Iterable[Map.Entry[K, V]] {
+  def toMap(): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this { out.put(e.getKey(), e.getValue()) }
+    return out
+  }
 }
 
 // Sorting a List whose elements have a natural order. The bound is why this is a block of

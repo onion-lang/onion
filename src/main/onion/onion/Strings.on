@@ -114,6 +114,31 @@ public:
     return str.substring(range.start(), range.endExclusive())
   }
 
+  /** The first `n` characters: `"abc".take(2)` is "ab"; the whole text when it has no more than that. */
+  static def take(str: String, n: Int): String = str.substring(0, within(str, n))
+
+  /** The text without its first `n` characters: `"abc".drop(1)` is "bc". */
+  static def drop(str: String, n: Int): String = str.substring(within(str, n))
+
+  /** The last `n` characters: `"abc".takeLast(2)` is "bc". */
+  static def takeLast(str: String, n: Int): String = str.substring(str.length() - within(str, n))
+
+  /** The text without its last `n` characters: `"abc".dropLast(1)` is "ab". */
+  static def dropLast(str: String, n: Int): String = str.substring(0, str.length() - within(str, n))
+
+  /** The characters before the first one `p` refuses: `"12px".takeWhile { c -> c.isDigit() }` is "12". */
+  static def takeWhile(str: String, p: Char -> Boolean): String = str.substring(0, firstRefused(str, p))
+
+  /** The text from the first character `p` refuses: `"12px".dropWhile { c -> c.isDigit() }` is "px". */
+  static def dropWhile(str: String, p: Char -> Boolean): String = str.substring(firstRefused(str, p))
+
+  /** The characters as a list, one `Char` each, as `s[i]` and `foreach` give them. `chars` keeps an emoji whole. */
+  static def toList(str: String): List[Char] {
+    val result: List[Char] = new ArrayList[Char]()
+    for var i: Int = 0; i < str.length(); i++ { result.add(str.charAt(i)) }
+    return result
+  }
+
   static def indexOf(str: String?, substring: String): Int {
     if str == null { return -1 }
     return str.indexOf(substring)
@@ -381,6 +406,14 @@ public:
 
 private:
   def this { }
+
+  static def within(str: String, n: Int): Int = Math::max(0, Math::min(n, str.length()))
+
+  static def firstRefused(str: String, p: Char -> Boolean): Int {
+    var i = 0
+    while i < str.length() && p.call(str.charAt(i)) { i += 1 }
+    return i
+  }
 
   static def quoted(str: String?): String {
     if str == null { return "null" }

@@ -160,6 +160,27 @@ public:
     return new ArrayList[T](list.subList(n, list.size()))
   }
 
+  /** The last `n` elements of a list; all of them when it has no more than that. */
+  static def takeLast[T](list: List[T], n: Int): List[T] = drop(list, list.size() - Math::max(n, 0))
+
+  /** A list without its last `n` elements; all of them when `n` is not positive. */
+  static def dropLast[T](list: List[T], n: Int): List[T] = take(list, list.size() - Math::max(n, 0))
+
+  /**
+   * `fold` that keeps every step: `[1, 2, 3].scan(0) { acc, x -> acc + x }` is `[0, 1, 3, 6]`,
+   * the start and then the result after each element.
+   */
+  static def scan[T, R](list: List[T], initial: R, op: (R, T) -> R): List[R] {
+    val result: List[R] = new ArrayList[R]()
+    var acc: R = initial
+    result.add(acc)
+    foreach element: T in list {
+      acc = op.call(acc, element)
+      result.add(acc)
+    }
+    return result
+  }
+
   /** A new list with the elements in reverse order. */
   static def reverse[T](list: List[T]): List[T] {
     val result: List[T] = new ArrayList[T](list)

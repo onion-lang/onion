@@ -255,7 +255,7 @@ public:
       checkMethods(IterableContainer, ["toList", "map", "filter", "foldl", "exists", "forAll",
         "flatMap", "mapNotNull", "find", "count", "partition", "groupBy", "countBy", "associateBy", "associateWith",
         "sortedBy", "sortedByDescending", "sortedWith", "maxBy", "minBy", "sumBy", "join", "mkString", "first", "last",
-        "any", "all", "none", "reduce", "fold", "take", "drop", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
+        "any", "all", "none", "reduce", "fold", "scan", "take", "drop", "takeLast", "dropLast", "takeWhile", "dropWhile", "reverse", "distinct", "toSet",
         "chunked", "windowed", "zip", "withIndex", "mapIndexed", "forEachIndexed", "indexOfFirst", "averageBy",
         "isEmpty", "isNotEmpty", "contains"])
       checkMethods(NaturalContainer, ["sorted", "sortedDescending", "min", "max", "minOrNull", "maxOrNull"])

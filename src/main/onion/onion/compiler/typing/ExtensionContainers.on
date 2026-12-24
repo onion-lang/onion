@@ -11,7 +11,7 @@ class ExtensionContainers {
 public:
   static def prelude(): String[] {
     val names = new ArrayList[String]()
-    foreach suffix in "Set_T Map_K_V List_T List_C Iterable_T Iterable_C Iterable_N onion_Range java_math_BigDecimal java_math_BigInteger char int long double int_Array long_Array double_Array float_Array boolean_Array char_Array byte_Array short_Array".split(" ") {
+    foreach suffix in "Set_T Map_K_V List_T List_C Iterable_T Iterable_C Iterable_N Iterable_onion_Pair_K_V Iterable_Map_Entry_K_V onion_Range java_math_BigDecimal java_math_BigInteger char int long double int_Array long_Array double_Array float_Array boolean_Array char_Array byte_Array short_Array".split(" ") {
       names.add(prefixed(suffix))
     }
     return names.toArray(new String[0])

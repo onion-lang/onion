@@ -1614,6 +1614,13 @@ Strings::isBlank("   ")  // true
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::take("2026-12-24", 4)           // "2026"。"2026-12-24".take(4) とも書ける。n は範囲内に丸められる
+Strings::drop("2026-12-24", 5)           // "12-24"
+Strings::takeLast("2026-12-24", 2)       // "24"
+Strings::dropLast("2026-12-24", 3)       // "2026-12"
+Strings::takeWhile("12px", (c) -> c.isDigit()) // "12"。"12px".takeWhile { c -> c.isDigit() } とも書ける
+Strings::dropWhile("12px", (c) -> c.isDigit()) // "px"
+Strings::toList("abc")                   // ['a', 'b', 'c']。List[Char]
 Strings::removeSuffix("running", "ing")  // "runn"
 Strings::truncate("hello world", 8, "...")   // "hello..."
 Strings::center("hi", 6, '*')            // "**hi**"
@@ -2137,6 +2144,9 @@ r.first()                                           // 1
 r.last()                                            // 5
 r.take(2)                                           // [1, 2]
 r.drop(2)                                           // [3, 4, 5]
+r.takeLast(2)                                       // [4, 5]
+r.dropLast(2)                                       // [1, 2, 3]
+r.scan(0, (a, x) -> a + x)                          // [0, 1, 3, 6, 10, 15]
 r.takeWhile(x -> x < 3)                             // [1, 2]
 r.dropWhile(x -> x < 3)                             // [3, 4, 5]
 r.chunked(2)                                        // [[1, 2], [3, 4], [5]]
@@ -2495,9 +2505,11 @@ xs.first()                        // 先頭の要素、空ならnull
 xs.last()                         // 末尾の要素、空ならnull
 xs.tail()                         // 先頭要素を除いた残り（空リストでは例外）
 xs.take(2) / xs.drop(1)           // 先頭 n 個 / 先頭 n 個を除いた残り。n は範囲内に丸められる
+xs.takeLast(2) / xs.dropLast(1)   // 末尾 n 個 / 末尾 n 個を除いた残り。n は範囲内に丸められる
 xs.takeWhile { x -> x < 3 }       // 述語を満たす先頭の連続部分
 xs.dropWhile { x -> x < 3 }       // その先頭の連続部分を取り除いた残り
 xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - 短い方に合わせて切り詰め
+xs.zip(ys).toMap()                // x0 -> y0, ... の Map。Pair か Map.Entry のリストから作る。同じキーは後が残る
 xs.groupBy { x -> x % 2 }         // キーごとの要素の List を値に持つ Map
 xs.mkString(", ")                 // "1, 2, 3" - 要素を文字列として連結（join は別名）
 xs.isNotEmpty()                   // true - isEmpty の否定
@@ -2508,6 +2520,7 @@ xs.none { x -> x > 5 }            // どの要素も条件を満たさなけれ�
 xs.find { x -> x > 1 }            // 最初に条件を満たす要素、なければ null
 xs.forEach { x -> println(x) }    // 各要素に対して処理を実行、戻り値なし
 xs.count { x -> x > 1 }           // 条件を満たす要素の数
+xs.scan(0) { acc, x -> acc + x }  // [0, x0, x0 + x1, ...] - 途中の結果も残す fold
 xs.reverse()                      // 要素を逆順にした新しい List
 xs.contains(2)                    // いずれかの要素が2と等しければ true
 xs.isEmpty()                      // 要素が1つもなければ true

@@ -1365,7 +1365,7 @@ val picked: String = Rand::choice(colors)
 
 ### Rand::shuffle
 
-Shuffle an array, returning a shuffled list:
+Give a shuffled copy of a list:
 
 ```onion
 val cards: List[String] = ["A", "B", "C", "D"]

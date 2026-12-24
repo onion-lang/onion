@@ -1,0 +1,33 @@
+import { regression.ShellSuite }
+
+/** A nested type is written with a dot wherever a type may stand, whatever follows it. */
+class DottedTypePositionsSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("a return type before throws") {
+      assertEquals(out("""
+def viaBody(): Http.Response? throws Exception = null
+def none(): Http.Request throws java.io.IOException { return null as Http.Request }
+class C {
+public:
+  def response(): Http.Response throws Exception = null as Http.Response
+}
+println("" + viaBody() + none() + new C().response())
+"""), "nullnullnull\n")
+    }
+
+    test("a type test inside a longer condition") {
+      assertEquals(out("""
+val e: Object = ["a": 1].entrySet().iterator().next()
+def text(b: Boolean): String = "is " + b
+println(e is Map.Entry == true)
+println(e is Map.Entry |> text)
+println(e is Map.Entry != false)
+"""), "true\nis true\ntrue\n")
+    }
+  }
+}
+
+new DottedTypePositionsSpec().run()

@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** `new Lru(2, (k: String) -> k.length())`: a lambda that declares its parameters gives a class its type arguments. */
+class ConstructorLambdaInferenceSpec extends ShellSuite {
+  static val LRU: String = "class Lru[K, V](val cap: Int, val load: K -> V) {\npublic:\n  def get(k: K): V = this.load.call(k)\n}\n"
+
+  def output(body: String): String = captureScript(LRU + body, "None", []).output().trim()
+  def codes(body: String): List[String] = errorCodes(LRU + body, "Test.on", 10)
+
+public:
+  def this {
+    test("the lambda's parameter and result types are the type arguments") {
+      assert(output("val l = new Lru(2, (k: String) -> k.length())\nval n: Int = l.get(\"abc\") + 1\nprintln(n)") == "4")
+      assert(codes("val l = new Lru(2, (k: String) -> k.length())\nval s: String = l.get(\"abc\")\nprintln(s)") == ["E0000"])
+      assert(codes("val l = new Lru(2, (k: String) -> k.length())\nprintln(l.get(1))").size() == 1)
+    }
+
+    test("with a return, and by name") {
+      assert(output("val l = new Lru(2, (k: String) -> { val x = k.length(); return x * 2 })\nprintln(l.get(\"abc\") + 1)") == "7")
+      assert(output("val l = new Lru(cap = 2, load = (k: String) -> [k])\nval r: List[String] = l.get(\"abc\")\nprintln(r)") == "[abc]")
+    }
+
+    test("a declared type still decides") {
+      assert(output("val l: Lru[String, Object] = new Lru(2, (k: String) -> k.length())\nprintln(l.get(\"abc\"))") == "3")
+    }
+
+    test("a lambda that says too little is E0066") {
+      assert(codes("println(new Lru(2, k -> 3))").contains("E0066"))
+      assert(codes("println(new Lru(2, (k: String) -> { throw new Exception(\"no\") }))") == ["E0066"])
+    }
+
+    test("an error inside an argument is the one reported") {
+      assert(codes("println(new Lru(2, (k: String) -> k.nope()))") == ["E0005"])
+      assert(codes("println(new Lru(cap = 2, load = (k: String) -> k.nope()))") == ["E0005"])
+      assert(codes("class Box[T](val v: T) {}\nprintln(new Box(nope))") == ["E0002"])
+    }
+  }
+}
+
+new ConstructorLambdaInferenceSpec().run()

@@ -380,12 +380,45 @@ final class OnionConstructionTyping {
     return new TypedAST.AppliedClassType(raw, args)
   }
 
+  static def valueOf(arg: AST.Expression): AST.Expression =
+    if arg is AST.NamedArgument { (arg as AST.NamedArgument).value() } else { arg }
+
+  /** `(k: String) -> { throw .. }` says nothing of the type of its result. */
+  static def onlyThrows(inferred: TypedAST.Type[]): Boolean {
+    foreach t in inferred { if t.isBottomType() { return true } }
+    return false
+  }
+
+  /** A lambda with a parameter whose type is left out: only the constructor's parameter gives it one. */
+  static def awaitsParameterTypes(arg: AST.Expression): Boolean {
+    val closure: AST.ClosureExpression? = closureOf(valueOf(arg))
+    if closure == null { return false }
+    foreach p in (closure as AST.ClosureExpression).argsList() {
+      val written: AST.TypeNode? = p.typeRef()
+      if written == null { return true }
+    }
+    return false
+  }
+
+  /** Whether an argument of `new Box(..)` has an error of its own, now reported: it, and no missing type argument, is what to fix. */
+  def reportsArgumentError(node: AST.NewObject, context: LocalContext): Boolean {
+    if !isBareGeneric(host.mapFromQuietly(node.typeRef())) { return false }
+    val args = expressions(node.argsList())
+    foreach arg in args { if awaitsParameterTypes(arg) { return false } }
+    foreach arg in args {
+      val term: TypedAST.Term? = host.typed(valueOf(arg), context, Absent::noType())
+      if term == null { return true }
+    }
+    return false
+  }
+
   /** `new Box("hi")` with nothing expected: the class's type arguments inferred from the arguments (#305). */
   def diamondTypeFromArguments(node: AST.NewObject, context: LocalContext): TypedAST.ClassType? {
     val nodeArgs = expressions(node.argsList())
+    var hasClosure = false
     foreach c in nodeArgs {
-      if c is AST.ClosureExpression { return null }
-      if c is AST.NamedArgument && (c as AST.NamedArgument).value() is AST.ClosureExpression { return null }
+      if awaitsParameterTypes(c) { return null }
+      if closureOf(valueOf(c)) != null { hasClosure = true }
     }
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
     if !isBareGeneric(mapped) { return null }
@@ -496,7 +529,7 @@ final class OnionConstructionTyping {
           for var i: Int = 0; i < count; i++ { formals[i] = fs[i] }
         }
         val inferred: TypedAST.Type[]? = host.inferClassTypeArguments(node, raw, candidate, formals, args)
-        if inferred != null {
+        if inferred != null && !(hasClosure && onlyThrows(inferred as TypedAST.Type[])) {
           val solution = java.util.Arrays::asList(inferred as TypedAST.Type[])
           if !solutions.contains(solution) { solutions.add(solution) }
         }
@@ -1269,6 +1302,7 @@ public:
     var typeRefOrNull: TypedAST.ClassType? = diamondType(node, expected)
     if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
     if typeRefOrNull == null {
+      if reportsArgumentError(node, context) { return Absent::noTerm() }
       val declared: TypedAST.Type? = host.mapFromDeclaredInUnit(node.typeRef())
       if declared == null { return Absent::noTerm() }
       if declared is TypedAST.ClassType {

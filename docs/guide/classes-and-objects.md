@@ -505,6 +505,13 @@ val n: Double = pick(1, 2.5)                            // T is Double
   makes it a `List[Shape]`.
 - A list in a variable keeps its type, so the other argument has to fit it.
 
+A lambda counts too, when it declares its parameter types:
+
+```onion
+class Loader[K, V](val load: K -> V) {}
+val lengths = new Loader((k: String) -> k.length())     // Loader[String, Int]
+```
+
 Argument inference requires every type parameter to be pinned by an argument.
 When nothing determines them, the bare generic is still rejected — supply an
 expected type or explicit type arguments:

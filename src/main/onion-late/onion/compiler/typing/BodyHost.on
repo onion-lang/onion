@@ -76,6 +76,9 @@ public:
     OnionBoxingRules::asReference(bodyContext.table(), term)
   def boxForSlot(term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term =
     OnionBoxingRules::boxForSlot(bodyContext.table(), term, slot)
+  /** The type that holds a value of either type as it stands; null when only `Object` does. */
+  def widerOf(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::widerOf(table(), left, right, rootClass())
   def elvisTerm(resultType: TypedAST.Type, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =
     new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::ELVIS, resultType, left, right)
   def tryUnboxToNumeric(term: TypedAST.Term): TypedAST.Term =

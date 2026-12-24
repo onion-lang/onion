@@ -80,6 +80,10 @@ public:
       if copied != null { return (copied as CallFound).term() }
     }
     if params0 == null {
+      val wider = new WiderReceivers(host).readWider(target, targetType, name, null, host.args(args), context)
+      if wider != null {
+        return host.bidirectional(node, wider.target(), wider.targetType(), context, expected, host.untypedClosureIndicesOf(args))
+      }
       return host.bidirectional(node, target, targetType, context, expected, host.untypedClosureIndicesOf(args))
     }
     val p0 = params0 as TypedAST.Term[]
@@ -130,6 +134,8 @@ public:
         // they are; re-typing the bodies per candidate made nested calls exponential (#2463).
         val userExt: CallFound? = host.userExtensionWithTypedArguments(node, target, targetType, params, context, expected)
         if userExt != null { return (userExt as CallFound).term() }
+        val wider: TypedAST.Term? = readWider(node, target, targetType, params, context, expected)
+        if wider != null { return wider as TypedAST.Term }
         return host.bidirectional(node, target, targetType, context, expected, closures)
       }
       // An unmatched call: an extension first, then a bean getter (`e.message()` as getMessage()).
@@ -149,6 +155,8 @@ public:
           }
         }
       }
+      val wider: TypedAST.Term? = readWider(node, target, targetType, params, context, expected)
+      if wider != null { return wider as TypedAST.Term }
       host.methodNotFound(node, targetType, name, host.types(params), false, Absent::noString())
       return Absent::noTerm()
     }
@@ -168,6 +176,14 @@ public:
     }
     return host.buildCall(node, m, targetTyped, node.typeArgsList(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> newCall(target, m, finalParams))
+  }
+
+  /** `circle.getOrElse(new Square(2))`: the call on the receiver read at the type both share; null when that does not help. */
+  def readWider(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],
+                context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    val wider = new WiderReceivers(host).readWider(target, targetType, node.name(), params, host.args(node.argsList()), context)
+    if wider == null || host.findMethods(wider.targetType(), node.name(), wider.params() as TypedAST.Term[], false).length == 0 { return null }
+    return checked(node, wider.target(), wider.targetType(), wider.params(), context, expected)
   }
 
   def soleMatch(targetType: TypedAST.ObjectType, name: String, ps: TypedAST.Term[], c: TypedAST.Method, first: TypedAST.Method): Boolean {

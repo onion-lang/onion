@@ -112,6 +112,26 @@ val s2: String? = "hello"
 val len2: Int = s2?.length() ?: -1  // 5
 ```
 
+### A Fallback of Another Type
+
+The value and its fallback settle on the type they share:
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+val circles: Map[String, Circle] = [:]
+val shape: Shape = circles["a"] ?: new Square(2)
+
+val found: Option[Circle] = Option::none()
+val other: Shape = found.getOrElse(new Square(2))
+```
+
+- `orElse`, `orElseGet`, `recover` and `recoverWith` do the same, on an `Option`, a `Result`, an
+  `Outcome` or a `Future`.
+- Two types that share only `Object` are an error: E0001 for `?:`, E0005 for a method.
+
 ### Elvis with a Control Expression on the Right
 
 The right-hand side of `?:` can be any expression, including control-flow

@@ -81,6 +81,25 @@ val s2: String? = "hello"
 val len2: Int = s2?.length() ?: -1  // 5
 ```
 
+### 型の違うフォールバック
+
+値とフォールバックの型が違うときは、共通の型に決まります。
+
+```onion
+sealed interface Shape {}
+record Circle(r: Int) conforms Shape
+record Square(side: Int) conforms Shape
+
+val circles: Map[String, Circle] = [:]
+val shape: Shape = circles["a"] ?: new Square(2)
+
+val found: Option[Circle] = Option::none()
+val other: Shape = found.getOrElse(new Square(2))
+```
+
+- `orElse`、`orElseGet`、`recover`、`recoverWith` も同じです。`Option`、`Result`、`Outcome`、`Future` で使えます。
+- 共通の型が `Object` しかないときはエラーです。`?:` では E0001、メソッドでは E0005 になります。
+
 ### 右辺に制御式を書けるElvis
 
 `?:` の右辺には `throw` や `return` などの制御式も書けます。値が欠けているときに早期に失敗・脱出する簡潔な書き方になります。

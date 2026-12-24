@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Démarrage rapide - Onion Programming Language</title>
+<meta name="description" content="Ce guide présente l'essentiel d'Onion pour que vous soyez vite productif.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Démarrage rapide - Onion Programming Language">
+<meta property="og:description" content="Ce guide présente l'essentiel d'Onion pour que vous soyez vite productif.">
+<link rel="canonical" href="https://onion-lang.org/fr/getting-started/quick-start/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/quick-start/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/quick-start/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/quick-start/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/quick-start/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/quick-start/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/quick-start/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/quick-start/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/quick-start/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/quick-start/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/quick-start/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/quick-start/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/quick-start/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/quick-start/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/quick-start/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/quick-start/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/quick-start/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/quick-start/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../installation/" class="open">Premiers pas</a></li>
+<li><a href="../../guide/overview/">Guide du langage</a></li>
+<li><a href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a href="../../examples/overview/">Exemples</a></li>
+<li><a href="../../../tools/compiler/">Outils</a></li>
+<li><a href="../../../batteries/llm/">Batteries</a></li>
+<li><a href="../../../reference/specification/">Référence</a></li>
+<li><a href="../../../contributing/development/">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li class="open"><a class="tab" href="../installation/">Premiers pas</a><ul>
+<li><a href="../installation/">Installation</a></li>
+<li><a href="../hello-world/">Bonjour, monde</a></li>
+<li><a href="./" aria-current="page">Démarrage rapide</a></li>
+<li><a href="../../guide/from-java/">Pour les programmeurs Java</a></li>
+<li><a href="../../guide/from-kotlin/">Pour les programmeurs Kotlin</a></li>
+<li><a href="../../guide/from-python/">Pour les programmeurs Python</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Guide du langage</a></li>
+<li><a class="tab" href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemples</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="quick-start">Démarrage rapide<a class="anchor" href="#quick-start" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#variables-and-types">Variables et types</a></li>
+<li><a href="#control-flow">Structures de contrôle</a></li>
+<li class="sub"><a href="#if-else">If-Else</a></li>
+<li class="sub"><a href="#while-loop">Boucle while</a></li>
+<li class="sub"><a href="#for-loop">Boucle for</a></li>
+<li class="sub"><a href="#foreach-loop">Boucle foreach</a></li>
+<li class="sub"><a href="#match-pattern-matching">Match (filtrage par motif)</a></li>
+<li><a href="#functions">Fonctions</a></li>
+<li class="sub"><a href="#basic-function">Fonction simple</a></li>
+<li class="sub"><a href="#lambda-expressions">Expressions lambda</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">Fonction à plusieurs paramètres</a></li>
+<li><a href="#lists-and-maps">Listes et tables associatives</a></li>
+<li><a href="#classes-and-objects">Classes et objets</a></li>
+<li class="sub"><a href="#basic-class">Classe simple</a></li>
+<li class="sub"><a href="#inheritance">Héritage</a></li>
+<li><a href="#java-interoperability">Interopérabilité avec Java</a></li>
+<li class="sub"><a href="#common-java-classes">Classes Java courantes</a></li>
+<li><a href="#exception-handling">Gestion des exceptions</a></li>
+<li><a href="#type-casting">Conversion de types</a></li>
+<li><a href="#module-system">Système de modules</a></li>
+<li><a href="#shapes-reading-messy-data">Shapes : lire des données désordonnées</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></details>
+<p>Ce guide présente l'essentiel d'Onion pour que vous soyez vite productif.</p>
+<h2 id="variables-and-types">Variables et types<a class="anchor" href="#variables-and-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion est à typage statique. Une déclaration locale <code>val</code> / <code>var</code> peut porter une annotation de type, ou l'omettre quand il y a une valeur initiale :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Type annotation</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> price: <span class="t">Double</span> = <span class="n">19.99</span>
+
+<span class="c">// Type inference (local only)</span>
+<span class="k">val</span> count = <span class="n">42</span>         <span class="c">// Inferred as Int</span>
+<span class="k">var</span> greeting = <span class="s">"Hello"</span> <span class="c">// Inferred as String</span>
+</code></pre></div>
+<h2 id="control-flow">Structures de contrôle<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="if-else">If-Else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+
+<span class="k">if</span> x &gt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"x is greater than 5"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"x is 5 or less"</span>)
+}
+</code></pre></div>
+<h3 id="while-loop">Boucle while<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> i &lt; <span class="n">5</span> {
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="for-loop">Boucle for<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + i)
+}
+</code></pre></div>
+<h3 id="foreach-loop">Boucle foreach<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> names: java.util.<span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"Alice"</span>, <span class="s">"Bob"</span>, <span class="s">"Charlie"</span>]
+<span class="k">foreach</span> name: <span class="t">String</span> <span class="k">in</span> names {
+  <span class="f">println</span>(<span class="s">"Hello, "</span> + name)
+}
+</code></pre></div>
+<h3 id="match-pattern-matching">Match (filtrage par motif)<a class="anchor" href="#match-pattern-matching" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h2 id="functions">Fonctions<a class="anchor" href="#functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-function">Fonction simple<a class="anchor" href="#basic-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name + <span class="s">"!"</span>
+
+<span class="k">val</span> message: <span class="t">String</span> = <span class="f">greet</span>(<span class="s">"World"</span>)
+<span class="f">println</span>(message)
+</code></pre></div>
+<h3 id="lambda-expressions">Expressions lambda<a class="anchor" href="#lambda-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Lambda syntax: (params) -&gt; { body }</span>
+<span class="k">val</span> add: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>)  <span class="c">// 8</span>
+<span class="f">println</span>(result)
+</code></pre></div>
+<h3 id="function-with-multiple-parameters">Fonction à plusieurs paramètres<a class="anchor" href="#function-with-multiple-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">multiply</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a * b
+
+<span class="f">println</span>(<span class="f">multiply</span>(<span class="n">6</span>, <span class="n">7</span>))  <span class="c">// 42</span>
+</code></pre></div>
+<h2 id="lists-and-maps">Listes et tables associatives<a class="anchor" href="#lists-and-maps" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> colors = [<span class="s">"red"</span>, <span class="s">"green"</span>, <span class="s">"blue"</span>]
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+
+<span class="f">println</span>(colors[<span class="n">0</span>])        <span class="c">// "red"</span>
+<span class="f">println</span>(colors.size)      <span class="c">// 3</span>
+<span class="f">println</span>(ages[<span class="s">"alice"</span>])    <span class="c">// 30</span>
+
+<span class="k">foreach</span> color: <span class="t">String</span> <span class="k">in</span> colors {
+  <span class="f">println</span>(color)
+}
+</code></pre></div>
+<p>Les opérations en chaîne sont intégrées ; un indice est donc rarement nécessaire :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> odds = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>].filter { n -&gt; n % <span class="n">2</span> == <span class="n">1</span> }   <span class="c">// [1, 3, 5]</span>
+<span class="k">val</span> tens = odds.map { n -&gt; n * <span class="n">10</span> }                     <span class="c">// [10, 30, 50]</span>
+</code></pre></div>
+<p>La bibliothèque standard reçoit et renvoie des listes. Les tableaux servent à dialoguer avec Java (<code>main(args: String[])</code>, <code>byte[]</code>) et utilisent <code>.length</code> là où une liste utilise <code>.size</code>.</p>
+<h2 id="classes-and-objects">Classes et objets<a class="anchor" href="#classes-and-objects" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-class">Classe simple<a class="anchor" href="#basic-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> greet: <span class="t">String</span> = <span class="s">"Hello, I'm "</span> + <span class="k">this</span>.name
+}
+
+<span class="k">val</span> person: <span class="t">Person</span> = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>, <span class="n">30</span>)
+<span class="f">println</span>(person.greet)
+</code></pre></div>
+<p>À retenir :</p>
+<ul>
+<li>On accède aux champs par <code>this.field</code></li>
+<li>Les membres sont privés par défaut</li>
+<li><code>public:</code> marque les membres publics</li>
+<li><code>def this</code> déclare un constructeur</li>
+</ul>
+<h3 id="inheritance">Héritage<a class="anchor" href="#inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Logger</span> {
+  <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="k">class</span> <span class="t">BasicLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> { <span class="k">this</span>.n = <span class="n">0</span> }
+    <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.n = <span class="k">this</span>.n + <span class="n">1</span>
+      <span class="f">println</span>(message)
+    }
+    <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span> = n
+}
+
+<span class="c">// `forward` auto-implements the Logger interface by delegating to `delegate`.</span>
+<span class="k">class</span> <span class="t">PrefixLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">forward</span> <span class="k">val</span> delegate: <span class="t">Logger</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(delegate: <span class="t">Logger</span>) {
+      <span class="k">this</span>.delegate = delegate
+    }
+}
+</code></pre></div>
+<p>Syntaxe :</p>
+<ul>
+<li><code>class Child extends Parent</code> - étend une classe</li>
+<li><code>class Impl conforms Interface</code> - implémente une interface</li>
+<li><code>class Multi extends Parent conforms Interface</code> - les deux</li>
+<li><code>forward val m: Interface</code> - implémente <code>Interface</code> automatiquement en déléguant à <code>m</code></li>
+</ul>
+<h2 id="java-interoperability">Interopérabilité avec Java<a class="anchor" href="#java-interoperability" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion utilise les bibliothèques Java sans intermédiaire :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">File</span>;
+  javax.swing.<span class="t">JFrame</span>;
+  javax.swing.<span class="t">JButton</span>;
+}
+
+<span class="k">val</span> frame: <span class="t">JFrame</span> = <span class="k">new</span> <span class="t">JFrame</span>(<span class="s">"My Window"</span>)
+frame.<span class="f">setSize</span>(<span class="n">400</span>, <span class="n">300</span>)
+frame.<span class="f">setVisible</span>(<span class="k">true</span>)
+
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+<span class="k">if</span> file.exists {
+  <span class="f">println</span>(<span class="s">"File exists!"</span>)
+}
+</code></pre></div>
+<h3 id="common-java-classes">Classes Java courantes<a class="anchor" href="#common-java-classes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Math operations</span>
+<span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> sqrt: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">sqrt</span>(<span class="n">16.0</span>)
+
+<span class="c">// String operations</span>
+<span class="k">val</span> upper: <span class="t">String</span> = <span class="s">"hello"</span>.<span class="f">toUpperCase</span>()
+<span class="k">val</span> length: <span class="t">Int</span> = <span class="s">"hello"</span>.length
+
+<span class="c">// Parsing</span>
+<span class="k">val</span> num: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"42"</span>)
+</code></pre></div>
+<h2 id="exception-handling">Gestion des exceptions<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> value: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(<span class="s">"not a number"</span>)
+  <span class="f">println</span>(value)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number format: "</span> + e.getMessage)
+}
+</code></pre></div>
+<h2 id="type-casting">Conversion de types<a class="anchor" href="#type-casting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Le mot-clé <code>as</code> convertit un type. Pour enchaîner avec un appel de méthode, mettez des parenthèses :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> randomInt: <span class="t">Int</span> = (random * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"Hello"</span>
+<span class="k">val</span> str: <span class="t">String</span> = obj <span class="k">as</span> <span class="t">String</span>
+
+<span class="c">// When chaining method calls, parentheses are required</span>
+<span class="k">val</span> btn: <span class="t">Object</span> = <span class="f">getButton</span>()
+<span class="k">val</span> text: <span class="t">String</span> = (btn <span class="k">as</span> <span class="t">JButton</span>).<span class="f">getText</span>()
+</code></pre></div>
+<h2 id="module-system">Système de modules<a class="anchor" href="#module-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Import Java classes</span>
+<span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="c">// Use fully qualified names without import</span>
+<span class="k">val</span> list: java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>]()
+</code></pre></div>
+<h2 id="shapes-reading-messy-data">Shapes : lire des données désordonnées<a class="anchor" href="#shapes-reading-messy-data" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>C'est ici qu'Onion se distingue des langages ci-dessus. Une clause <code>shape</code> décrit la correspondance entre un texte et un enregistrement, et les deux sens découlent de cette seule description :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+  <span class="k">shape</span> doc  = json
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>La lecture renvoie un <code>Outcome</code> : une valeur, ou <strong>toutes</strong> les raisons de son absence :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> o = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="s">"3,x"</span>)
+<span class="k">if</span> o.<span class="f">isOk</span>() { <span class="f">println</span>(o.<span class="f">get</span>().<span class="f">x</span>()) }
+<span class="k">else</span>        { <span class="f">println</span>(o.<span class="f">describe</span>()) }
+<span class="c">// &lt;input&gt;:1: : expected match of /(-?\d+),(-?\d+)/, found 3,x</span>
+</code></pre></div>
+<p>Un échec sait d'où il vient et ce qu'il attendait. <code>null</code> ne peut vous dire ni l'un ni l'autre.</p>
+<p>Et la lecture de nombreuses lignes conserve celles qui ont échoué, au lieu de les écarter :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> each = <span class="f">file</span><span class="s">"points.txt"</span>.<span class="f">eachLine</span>(<span class="t">Pt</span>::<span class="f">text</span>())
+<span class="f">println</span>(<span class="t">Outcome</span>::<span class="f">values</span>(each).size + <span class="s">" read, "</span> + <span class="t">Outcome</span>::<span class="f">defects</span>(each).size + <span class="s">" not"</span>)
+</code></pre></div>
+<p>Le <code>ensures result</code> ci-dessus n'est pas un commentaire. Le compilateur exécute <code>roundtrip</code> sur des valeurs d'échantillon pendant la compilation, et une réponse fausse est une erreur de compilation. Voir le <a href="../../guide/shapes/">guide des Shapes</a>.</p>
+<h2 id="next-steps">Étapes suivantes<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../guide/shapes/">Shapes</a> - Ce qui change : frontières, <code>Outcome</code>, réversibilité</li>
+<li><a href="../../guide/overview/">Guide du langage</a> - Les fonctions du langage en profondeur</li>
+<li><a href="../../examples/overview/">Exemples</a> - Des programmes plus complets</li>
+<li><a href="../../../tools/compiler/">Référence des outils</a> - Les options du compilateur</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/getting-started/quick-start.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../hello-world/"><span>Précédent</span>Bonjour, monde</a>
+<a class="next" rel="next" href="../../guide/from-java/"><span>Suivant</span>Pour les programmeurs Java</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#variables-and-types">Variables et types</a></li>
+<li><a href="#control-flow">Structures de contrôle</a></li>
+<li class="sub"><a href="#if-else">If-Else</a></li>
+<li class="sub"><a href="#while-loop">Boucle while</a></li>
+<li class="sub"><a href="#for-loop">Boucle for</a></li>
+<li class="sub"><a href="#foreach-loop">Boucle foreach</a></li>
+<li class="sub"><a href="#match-pattern-matching">Match (filtrage par motif)</a></li>
+<li><a href="#functions">Fonctions</a></li>
+<li class="sub"><a href="#basic-function">Fonction simple</a></li>
+<li class="sub"><a href="#lambda-expressions">Expressions lambda</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">Fonction à plusieurs paramètres</a></li>
+<li><a href="#lists-and-maps">Listes et tables associatives</a></li>
+<li><a href="#classes-and-objects">Classes et objets</a></li>
+<li class="sub"><a href="#basic-class">Classe simple</a></li>
+<li class="sub"><a href="#inheritance">Héritage</a></li>
+<li><a href="#java-interoperability">Interopérabilité avec Java</a></li>
+<li class="sub"><a href="#common-java-classes">Classes Java courantes</a></li>
+<li><a href="#exception-handling">Gestion des exceptions</a></li>
+<li><a href="#type-casting">Conversion de types</a></li>
+<li><a href="#module-system">Système de modules</a></li>
+<li><a href="#shapes-reading-messy-data">Shapes : lire des données désordonnées</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

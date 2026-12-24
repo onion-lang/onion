@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skripte - Onion Programming Language</title>
+<meta name="description" content="Onion ist dafür gemacht, Shell-Skripte abzulösen, die für bash zu groß geworden sind. Diese Seite führt einmal ganz durch die Werkzeuge für Skripte.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Skripte - Onion Programming Language">
+<meta property="og:description" content="Onion ist dafür gemacht, Shell-Skripte abzulösen, die für bash zu groß geworden sind. Diese Seite führt einmal ganz durch die Werkzeuge für Skripte.">
+<link rel="canonical" href="https://onion-lang.org/de/guide/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/scripting/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/scripting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/scripting/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../overview/" class="open">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li class="open"><a class="tab" href="../overview/">Sprachführer</a><ul>
+<li><a href="../overview/">Überblick</a></li>
+<li><a href="../basic-syntax/">Grundlegende Syntax</a></li>
+<li><a href="../variables-and-types/">Variablen und Typen</a></li>
+<li><a href="../control-flow/">Kontrollfluss</a></li>
+<li><a href="../functions/">Funktionen</a></li>
+<li><a href="../classes-and-objects/">Klassen und Objekte</a></li>
+<li><a href="../inheritance/">Vererbung</a></li>
+<li><a href="../null-safety/">Null-Sicherheit</a></li>
+<li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
+<li><a href="../collections/">Collections</a></li>
+<li><a href="../type-classes/">Typklassen</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools und Berechtigungen</a></li>
+<li><a href="../macros/">Makros</a></li>
+<li><a href="../web-apps/">Webanwendungen</a></li>
+<li><a href="../../tools/ai-agents/">KI-Agenten</a></li>
+<li><a href="./" aria-current="page">Skripte</a></li>
+<li><a href="../java-interop/">Zusammenspiel mit Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting">Skripte<a class="anchor" href="#scripting" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#running-scripts">Skripte ausführen</a></li>
+<li><a href="#command-line-arguments">Kommandozeilenargumente</a></li>
+<li><a href="#running-external-commands">Externe Befehle ausführen</a></li>
+<li><a href="#files-and-globs">Dateien und Globs</a></li>
+<li><a href="#json-and-http">JSON und HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Literale mit Präfix</a></li>
+<li><a href="#pattern-attached-records">Records mit Muster</a></li>
+<li><a href="#deriving-serialization-with-derive">Serialisierung ableiten mit derive!</a></li>
+<li><a href="#checks-the-build-runs">Prüfungen, die der Build ausführt</a></li>
+<li><a href="#pipeline-operator">Pipeline-Operator</a></li>
+<li><a href="#auto-cli">Automatische CLI</a></li>
+<li><a href="#putting-it-together">Alles zusammen</a></li>
+</ul></details>
+<p>Onion ist dafür gemacht, Shell-Skripte abzulösen, die für bash zu groß geworden sind. Diese Seite führt einmal ganz durch die Werkzeuge für Skripte.</p>
+<h2 id="running-scripts">Skripte ausführen<a class="anchor" href="#running-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion script.on arg1 arg2     <span class="c"># compile in memory and run</span>
+onion --watch script.on       <span class="c"># rerun on every save</span>
+onion repl                    <span class="c"># interactive REPL</span>
+</code></pre></div>
+<p>Skripte können einen Shebang verwenden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="f">println</span>(<span class="s">"hello"</span>)
+</code></pre></div>
+<p>Anweisungen auf oberster Ebene laufen der Reihe nach; <code>args</code> enthält die Kommandozeile. Bei Kompilierfehlern ist der Exit-Code ungleich null.</p>
+<h2 id="command-line-arguments">Kommandozeilenargumente<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> opts = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">if</span> opts.<span class="f">flag</span>(<span class="s">"verbose"</span>) { ... }          <span class="c">// --verbose (-v is flag("v"))</span>
+<span class="k">val</span> out = opts.<span class="f">option</span>(<span class="s">"output"</span>, <span class="s">"a.txt"</span>) <span class="c">// --output=x or --output x</span>
+<span class="k">val</span> n = opts.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)       <span class="c">// numeric with default</span>
+<span class="k">val</span> files = opts.<span class="f">positional</span>()            <span class="c">// everything else</span>
+</code></pre></div>
+<p>Fragen Sie <code>flag(..)</code> und <code>option(..)</code> <strong>vor</strong> <code>positional()</code> ab. <code>--verbose a.txt</code> könnte ein Schalter mit einer Datei dahinter sein oder eine Option mit Wert; der Parser entscheidet, wenn Sie fragen. Ist <code>flag("verbose")</code> die einzige Abfrage, kehrt <code>a.txt</code> zu <code>positional()</code> zurück. Lesen Sie <code>positional()</code> zuerst, ist <code>a.txt</code> noch nicht dabei.</p>
+<h2 id="running-external-commands">Externe Befehle ausführen<a class="anchor" href="#running-external-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> branch = <span class="t">Proc</span>::<span class="f">run</span>(<span class="s">"git"</span>, <span class="s">"branch"</span>, <span class="s">"--show-current"</span>)  <span class="c">// capture stdout, throw on failure</span>
+
+<span class="k">val</span> r = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"ls missing"</span>)            <span class="c">// never throws</span>
+<span class="k">if</span> r.<span class="f">failed</span>() { <span class="f">println</span>(r.<span class="f">stderr</span>()) }
+
+<span class="k">val</span> code = <span class="t">Proc</span>::<span class="f">exec</span>(<span class="s">"make"</span>, <span class="s">"build"</span>)                     <span class="c">// inherit console, exit status</span>
+</code></pre></div>
+<p>Die Varianten <code>Proc::runIn(dir, ...)</code> nehmen ein Arbeitsverzeichnis entgegen.</p>
+<h2 id="files-and-globs">Dateien und Globs<a class="anchor" href="#files-and-globs" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> text = <span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"config.txt"</span>)
+<span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"out.txt"</span>, text.<span class="f">toUpperCase</span>())
+
+<span class="k">foreach</span> f: <span class="t">String</span> <span class="k">in</span> <span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"."</span>, <span class="s">"*.on"</span>) {
+  <span class="f">println</span>(f)
+}
+<span class="t">Files</span>::<span class="f">glob</span>(<span class="s">"src"</span>, <span class="s">"**/*.java"</span>)    <span class="c">// recursive</span>
+</code></pre></div>
+<h2 id="json-and-http">JSON und HTTP<a class="anchor" href="#json-and-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> body = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.github.com/repos/onion-lang/onion"</span>)
+<span class="k">val</span> v = <span class="t">Json</span>::<span class="f">value</span>(body)
+<span class="f">println</span>(v[<span class="s">"name"</span>].<span class="f">asString</span>() + <span class="s">" stars="</span> + v[<span class="s">"stargazers_count"</span>].<span class="f">asInt</span>())
+</code></pre></div>
+<p><code>Json::value</code> liefert einen Wert, in dem Sie navigieren können: Greifen Sie per Index in Objekte und Arrays und wandeln Sie dann mit <code>asString</code> / <code>asInt</code> / <code>asDouble</code> / <code>asBoolean</code> um; <code>isNull()</code> meldet fehlende Pfade, statt eine Exception zu werfen.</p>
+<h2 id="scheme-prefixed-literals">Literale mit Präfix<a class="anchor" href="#scheme-prefixed-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>re"..."</code> / <code>file"..."</code> / <code>http"..."</code> sind ROHE Zeichenkettenliterale (Backslashes bleiben erhalten, <code>\\d</code> ist nicht nötig), die zu den Aufrufen <code>re(...)</code>, <code>file(...)</code>, <code>http(...)</code> werden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> p    = <span class="f">re</span><span class="s">"\d+-\d+"</span>                        <span class="c">// compiled Pattern</span>
+<span class="k">val</span> rows = <span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()           <span class="c">// read + RFC 4180 parse, header-mapped</span>
+<span class="k">val</span> text = <span class="f">file</span><span class="s">"notes.txt"</span>.<span class="f">text</span>()             <span class="c">// also: lines() / json() / write() / append()</span>
+<span class="k">val</span> body = <span class="f">http</span><span class="s">"https://api.example.com"</span>.<span class="f">get</span>() <span class="c">// also: getJson() / post() / postJson()</span>
+</code></pre></div>
+<p>Literal und Funktion sind gleichwertig, für dynamische Werte verwenden Sie also einfach <code>file(path)</code>.</p>
+<p>Das Präfix ist nicht auf <code>re</code>/<code>file</code>/<code>http</code> beschränkt: <strong>Jeder Bezeichner</strong>, auf den unmittelbar eine rohe Zeichenkette folgt, ist ein solches Literal und wird zu <code>prefix("...")</code>. Eigene Literale erhalten Sie also, indem Sie eine Funktion dieses Namens definieren, ohne weiteren Mechanismus:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">sql</span>(query: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"[SQL] "</span> + query.<span class="f">trim</span>()
+<span class="k">def</span> <span class="f">money</span>(raw: <span class="t">String</span>): <span class="t">Double</span> = <span class="t">Double</span>::<span class="f">parseDouble</span>(raw.<span class="f">substring</span>(<span class="n">1</span>))
+
+<span class="f">sql</span><span class="s">"SELECT * FROM users WHERE id = 5"</span>   <span class="c">// -&gt; sql("SELECT ...")</span>
+<span class="f">money</span><span class="s">"$19.99"</span>                            <span class="c">// -&gt; money("$19.99") -&gt; 19.99</span>
+</code></pre></div>
+<p>Der Bezeichner muss direkt am Anführungszeichen stehen (<code>prefix"..."</code>); mit Leerzeichen (<code>prefix "..."</code>) ist er ein gewöhnlicher Bezeichner, auf den eine Zeichenkette folgt. Ein reserviertes Schlüsselwort direkt vor einer Zeichenkette ist nicht betroffen: <code>return"x"</code> bleibt <code>return "x"</code> und wird kein Aufruf. Ein nicht definiertes Präfix ergibt den normalen Fehler „Methode nicht gefunden“ und keinen lexikalischen Fehler.</p>
+<h2 id="pattern-attached-records">Records mit Muster<a class="anchor" href="#pattern-attached-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Versehen Sie einen Record mit einem regulären Ausdruck, und daraus wird ein typisierter Parser abgeleitet: Die Fanggruppen werden in die Typen der Komponenten umgewandelt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(time: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> hits = <span class="t">Access</span>::<span class="f">parseAll</span>(<span class="f">file</span><span class="s">"access.log"</span>.<span class="f">text</span>())   <span class="c">// List[Access], bad lines skipped</span>
+<span class="k">val</span> one  = <span class="t">Access</span>::<span class="f">parse</span>(line)                          <span class="c">// Access? (null on no match)</span>
+</code></pre></div>
+<p>Wenn Sie wissen möchten, warum eine Zeile scheiterte, statt <code>null</code> zu erhalten, verwenden Sie eine <code>shape</code>-Klausel. Die Seite über Shapes enthält eine Tabelle, <a href="../shapes/#from-re-or-shape">was wann passt</a>.</p>
+<h2 id="deriving-serialization-with-derive">Serialisierung ableiten mit <code>derive!</code><a class="anchor" href="#deriving-serialization-with-derive" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>derive!(Json)</code> / <code>derive!(Yaml)</code> erzeugen beide Richtungen eines Formats aus der Form des Records, ohne handgeschriebenen Serialisierer. <code>derive!</code> ist ein Makro (das <code>!</code> markiert die Expansion an der Verwendungsstelle) und keine Typklasse. Schreiben Sie mit <code>u.toJson()</code> und lesen Sie mit <code>User::fromJson(s)</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>, <span class="t">Yaml</span>)
+
+u.<span class="f">toJson</span>()                   <span class="c">// {"name":"ko","age":3}</span>
+<span class="k">val</span> a = <span class="t">User</span>::<span class="f">fromJson</span>(s)    <span class="c">// User?  (null on bad input)</span>
+u.<span class="f">toYaml</span>()                   <span class="c">// name: ko\nage: 3</span>
+<span class="k">val</span> b = <span class="t">User</span>::<span class="f">fromYaml</span>(s)    <span class="c">// User?</span>
+</code></pre></div>
+<p>Alle Formate teilen sich einen Kern aus <code>toMap</code> / <code>fromMap</code>. Für ein weiteres Format genügt daher ein Typ der Standardbibliothek mit <code>parse</code> / <code>stringify</code> über der gemeinsamen <code>Map</code>; das Makro bleibt unverändert. <code>derive!(...)</code> und eine Klausel <code>from re"..."</code> dürfen an einem Record nebeneinanderstehen. Unterstützte Komponententypen sind die Skalare String / Int / Long / Double / Float / Boolean / Short / Byte und jeweils <code>T?</code>; alles andere ist ein Kompilierfehler (E0062). Eine unbekannte Markierung ist E0063.</p>
+<h2 id="checks-the-build-runs">Prüfungen, die der Build ausführt<a class="anchor" href="#checks-the-build-runs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein <code>static def</code>, das <code>Boolean</code> liefert und <code>ensures result</code> angibt, führt der Compiler bei jedem Bauen des Skripts aus. Die Spezifikation steht neben dem Code und nicht in einer getrennten Testsuite:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) <span class="k">from</span> <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">format</span>(p)) == p
+  <span class="k">static</span> <span class="k">def</span> <span class="f">parsesThreeFour</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">parse</span>(<span class="s">"3,4"</span>) == <span class="k">new</span> <span class="t">Pt</span>(<span class="n">3</span>, <span class="n">4</span>)
+}
+</code></pre></div>
+<ul>
+<li><strong>Ohne Parameter:</strong> Die Methode muss <code>true</code> liefern.</li>
+<li><strong>Mit Parametern:</strong> Der Compiler erzeugt Stichproben, und die Methode muss für alle <code>true</code> liefern. <code>roundtrip</code> prüft, dass <code>parse</code> wieder liest, was <code>format</code> geschrieben hat.</li>
+<li><strong>Eine fehlgeschlagene Prüfung</strong> ist ein Kompilierfehler (E0113). Die Meldung zeigt die Werte, an denen sie scheiterte.</li>
+<li><strong>Ein Parametertyp ohne mögliche Stichproben</strong> ist ebenfalls E0113 und wird nicht stillschweigend übersprungen.</li>
+</ul>
+<h2 id="pipeline-operator">Pipeline-Operator<a class="anchor" href="#pipeline-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>e |&gt; f</code> ruft <code>f(e)</code> auf; <code>e |&gt; f(a)</code> setzt <code>e</code> als erstes Argument ein. Ein Zeilenumbruch vor <code>|&gt;</code> führt die Pipeline fort:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">file</span><span class="s">"access.log"</span>.<span class="f">lines</span>()
+  .map { l -&gt; <span class="f">classify</span>(l) }
+  .groupBy { c -&gt; c }
+  .mapValues { xs -&gt; xs.size }
+  |&gt; println
+</code></pre></div>
+<h2 id="auto-cli">Automatische CLI<a class="anchor" href="#auto-cli" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Aus einem <code>main</code> auf oberster Ebene mit typisierten Parametern wird die ganze Kommandozeilenschnittstelle abgeleitet: Pflichtparameter sind Positionsargumente, Parameter mit Vorgabewert werden zu Optionen <code>--name</code> (bei <code>Boolean</code> zu Schaltern), und bei einem Fehler wird eine Hilfezeile erzeugt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, count: <span class="t">Int</span> = <span class="n">3</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">var</span> msg = <span class="s">"hello "</span> + name + <span class="s">" x"</span> + count
+  <span class="k">if</span> loud { msg = msg.<span class="f">toUpperCase</span>() }
+  <span class="f">println</span>(msg)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion greet.on world --count 5 --loud
+HELLO WORLD X5
+$ onion greet.on world --count=5 --loud     <span class="c"># --name=value form works too</span>
+HELLO WORLD X5
+$ onion greet.on --help                      <span class="c"># prints usage and exits 0</span>
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+$ onion greet.on
+error: missing argument: name
+usage: greet.on &lt;name&gt; [--count VALUE] [--loud] [--help]
+</code></pre></div>
+<p>Optionen dürfen als <code>--name value</code> und als <code>--name=value</code> geschrieben werden; <code>--help</code> (oder <code>-h</code>) zeigt die erzeugte Hilfe und beendet das Programm. Ein Parameter in camelCase ist zugleich eine Option in kebab-case: <code>def main(makeSample: Boolean = false)</code> nimmt <code>--make-sample</code> (so steht es in der Hilfe) und <code>--makeSample</code> an.</p>
+<p>Ein <code>Int</code>, das <code>main</code> zurückgibt, ist der Exit-Code. So kann eine Shell oder ein CI-Job einen Fehlschlag erkennen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> !<span class="t">Files</span>::<span class="f">exists</span>(path) {
+    <span class="t">System</span>::err.<span class="f">println</span>(<span class="s">"no such file: "</span> + path)
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<h2 id="putting-it-together">Alles zusammen<a class="anchor" href="#putting-it-together" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">#!/usr/bin/env onion</span>
+<span class="k">record</span> <span class="t">Hit</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">def</span> <span class="f">main</span>(log: <span class="t">String</span>, minStatus: <span class="t">Int</span> = <span class="n">500</span>): <span class="t">void</span> {
+  <span class="t">Hit</span>::<span class="f">parseAll</span>(<span class="f">file</span>(log).<span class="f">text</span>())
+    .filter { h -&gt; h.<span class="f">status</span>() &gt;= minStatus }
+    .groupBy { h -&gt; h.<span class="f">path</span>() }
+    .mapValues { xs -&gt; xs.size }
+    |&gt; println
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/scripting.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../../tools/ai-agents/"><span>Zurück</span>KI-Agenten</a>
+<a class="next" rel="next" href="../java-interop/"><span>Weiter</span>Zusammenspiel mit Java</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#running-scripts">Skripte ausführen</a></li>
+<li><a href="#command-line-arguments">Kommandozeilenargumente</a></li>
+<li><a href="#running-external-commands">Externe Befehle ausführen</a></li>
+<li><a href="#files-and-globs">Dateien und Globs</a></li>
+<li><a href="#json-and-http">JSON und HTTP</a></li>
+<li><a href="#scheme-prefixed-literals">Literale mit Präfix</a></li>
+<li><a href="#pattern-attached-records">Records mit Muster</a></li>
+<li><a href="#deriving-serialization-with-derive">Serialisierung ableiten mit derive!</a></li>
+<li><a href="#checks-the-build-runs">Prüfungen, die der Build ausführt</a></li>
+<li><a href="#pipeline-operator">Pipeline-Operator</a></li>
+<li><a href="#auto-cli">Automatische CLI</a></li>
+<li><a href="#putting-it-together">Alles zusammen</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

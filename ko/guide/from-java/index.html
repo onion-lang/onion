@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java 프로그래머를 위한 안내 - Onion Programming Language</title>
+<meta name="description" content="Onion은 Java와 같은 클래스 파일로 컴파일되고 Java 라이브러리를 직접 호출합니다. 이 페이지는 다르게 쓰는 것과 뜻밖일 수 있는 것을 정리합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Java 프로그래머를 위한 안내 - Onion Programming Language">
+<meta property="og:description" content="Onion은 Java와 같은 클래스 파일로 컴파일되고 Java 라이브러리를 직접 호출합니다. 이 페이지는 다르게 쓰는 것과 뜻밖일 수 있는 것을 정리합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/from-java/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-java/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-java/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-java/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-java/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-java/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-java/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-java/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-java/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-java/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-java/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-java/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-java/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-java/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-java/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-java/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-java/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-java/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/" class="open">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">시작하기</a><ul>
+<li><a href="../../getting-started/installation/">설치</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">빠른 시작</a></li>
+<li><a href="./" aria-current="page">Java 프로그래머를 위한 안내</a></li>
+<li><a href="../from-kotlin/">Kotlin 프로그래머를 위한 안내</a></li>
+<li><a href="../from-python/">Python 프로그래머를 위한 안내</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-java-programmers">Java 프로그래머를 위한 Onion<a class="anchor" href="#onion-for-java-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#classes">클래스</a></li>
+<li><a href="#what-will-surprise-you">뜻밖일 수 있는 것</a></li>
+<li><a href="#using-java-libraries">Java 라이브러리 쓰기</a></li>
+<li><a href="#your-tools">도구</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion은 Java와 같은 클래스 파일로 컴파일되고 Java 라이브러리를 직접 호출합니다. 이 페이지는 다르게 쓰는 것과 뜻밖일 수 있는 것을 정리합니다.</p>
+<h2 id="the-same-program">같은 프로그램<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Order</span>(customer: <span class="t">String</span>, amount: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">totals</span>(orders: <span class="t">List</span>[<span class="t">Order</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> o <span class="k">in</span> orders {
+    result[o.<span class="f">customer</span>()] = result.<span class="f">getOrDefault</span>(o.<span class="f">customer</span>(), <span class="n">0</span>) + o.<span class="f">amount</span>()
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> orders = [<span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">30</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"bob"</span>, <span class="n">5</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">12</span>)]
+<span class="k">foreach</span> (name, total) <span class="k">in</span> <span class="f">totals</span>(orders) { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>total<span class="i">}</span><span class="s">"</span>) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann: 42
+bob: 5
+</code></pre></div>
+<p><code>public static void main</code>도, 세미콜론도, 감싸는 클래스도 없습니다. <code>totals.on</code>으로 저장하고 <code>onion totals.on</code>으로 실행하세요.</p>
+<h2 id="spelling">표기<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Java / Onion" tabindex="0"><table>
+<thead><tr><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>final int n = 1;</code> / <code>int n = 1;</code></td><td><code>val n = 1</code> / <code>var n = 1</code></td></tr>
+<tr><td><code>int</code>, <code>long</code>, <code>boolean</code></td><td><code>Int</code>, <code>Long</code>, <code>Boolean</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code></td><td><code>List[String]</code></td></tr>
+<tr><td><code>String[] a = new String[3]</code></td><td><code>val a: String[] = new String[3]</code></td></tr>
+<tr><td><code>int add(int a, int b) { return a + b; }</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td><code>if (x &gt; 0) { ... }</code></td><td><code>if x &gt; 0 { ... }</code></td></tr>
+<tr><td><code>for (var x : xs) { ... }</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>switch (v) { case 1 -&gt; ...; default -&gt; ... }</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>cond ? a : b</code></td><td><code>if cond { a } else { b }</code></td></tr>
+<tr><td><code>(Dog) animal</code></td><td><code>animal as Dog</code></td></tr>
+<tr><td><code>animal instanceof Dog</code></td><td><code>animal is Dog</code></td></tr>
+<tr><td><code>Math.max(1, 2)</code>, <code>System.out</code></td><td><code>Math::max(1, 2)</code>, <code>System::out</code></td></tr>
+<tr><td><code>String.class</code></td><td><code>String::class</code></td></tr>
+<tr><td>함수로 쓰는 <code>String::trim</code></td><td><code>String::trim</code></td></tr>
+<tr><td><code>"a" + x + "b"</code></td><td>같음, 또는 <code>"a#{x}b"</code></td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+<tr><td><code>catch (IOException e)</code></td><td><code>catch e: IOException</code></td></tr>
+<tr><td><code>try (var in = open()) { ... }</code></td><td><code>try (val in = open()) { ... }</code></td></tr>
+<tr><td><code>class A extends B implements C</code></td><td><code>class A extends B conforms C</code></td></tr>
+</tbody></table></div>
+<h2 id="classes">클래스<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span>
+}
+
+<span class="k">class</span> <span class="t">Polite</span>(title: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">val</span> prefix: <span class="t">String</span> = <span class="s">"Dear "</span> + title
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> {
+    count += <span class="n">1</span>
+    <span class="k">return</span> <span class="s">"</span><span class="i">#{</span>prefix<span class="i">}</span><span class="s"> </span><span class="i">#{</span>name<span class="i">}</span><span class="s"> (</span><span class="i">#{</span>count<span class="i">}</span><span class="s">)"</span>
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">formal</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Dr."</span>)
+}
+
+<span class="k">val</span> g = <span class="t">Polite</span>::<span class="f">formal</span>()
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Ito"</span>))
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Sato"</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">Dear Dr. Ito (1)
+Dear Dr. Sato (2)
+</code></pre></div>
+<ul>
+<li><strong>접근 범위는 멤버마다 붙이는 단어가 아니라 구역입니다.</strong> <code>public:</code> 뒤는 모두 공개입니다. 첫 구역 앞의 멤버는 비공개입니다.</li>
+<li><strong>클래스 이름 뒤의 매개변수</strong>가 생성자입니다. 생성자를 더 만들려면 <code>def this(...) { ... }</code>를 씁니다.</li>
+<li><strong>getter를 쓸 필요가 없습니다.</strong> <code>class Point(val x: Int)</code>는 <code>x</code>를 공개 필드로 만듭니다. 단순한 데이터에는 <code>record</code>를 쓰세요.</li>
+</ul>
+<h2 id="what-will-surprise-you">뜻밖일 수 있는 것<a class="anchor" href="#what-will-surprise-you" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Java에서는 / Onion에서는" tabindex="0"><table>
+<thead><tr><th>Java에서는</th><th>Onion에서는</th></tr>
+</thead>
+<tbody>
+<tr><td><code>==</code>는 참조를 비교합니다</td><td><code>==</code>는 값을 비교하며 <code>null</code>이어도 안전합니다. <code>===</code>는 참조를 비교합니다</td></tr>
+<tr><td>모든 참조가 <code>null</code>일 수 있습니다</td><td><code>String?</code>만 그럴 수 있습니다. 컴파일러가 먼저 확인하게 합니다</td></tr>
+<tr><td>검사 예외는 선언해야 합니다</td><td>어떤 예외도 선언하거나 잡을 필요가 없습니다</td></tr>
+<tr><td><code>[1, 2]</code>는 식이 아닙니다</td><td>변경할 수 있는 <code>List[Int]</code>입니다. <code>["a": 1]</code>은 <code>Map</code>입니다</td></tr>
+<tr><td><code>list.get(0)</code>, <code>map.get("a")</code></td><td><code>list[0]</code>, <code>map["a"]</code></td></tr>
+<tr><td><code>list.stream().map(f).toList()</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>if</code>와 <code>switch</code>는 할 일을 고릅니다</td><td><code>if</code>, <code>match</code>, <code>try</code>는 값이기도 합니다</td></tr>
+<tr><td>람다에는 <code>BiFunction</code> 같은 인터페이스가 필요합니다</td><td><code>(Int, Int) -&gt; Int</code>도 타입입니다</td></tr>
+<tr><td><code>? extends T</code></td><td>와일드카드가 없습니다. <code>List[Dog]</code>는 <code>List[Animal]</code>이 아닙니다</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="k">val</span> name = <span class="f">lookup</span>(<span class="n">2</span>)
+<span class="f">println</span>(name ?: <span class="s">"nobody"</span>)            <span class="c">// a default</span>
+<span class="f">println</span>(name?.<span class="f">length</span>() ?: <span class="n">0</span>)         <span class="c">// a call only when it is there</span>
+
+<span class="k">val</span> found = <span class="f">lookup</span>(<span class="n">1</span>)
+<span class="k">if</span> found != <span class="k">null</span> { <span class="f">println</span>(found.<span class="f">toUpperCase</span>()) }   <span class="c">// found is a String in here</span>
+
+<span class="k">val</span> words = [<span class="s">"pear"</span>, <span class="s">"fig"</span>, <span class="s">"apple"</span>]
+<span class="f">println</span>(words.filter { w -&gt; w.length &gt; <span class="n">3</span> }.<span class="f">map</span>(<span class="t">String</span>::toUpperCase).<span class="f">sorted</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+0
+ANN
+[APPLE, PEAR]
+</code></pre></div>
+<p><code>name</code>을 null일 수 없는 값처럼 쓰면 컴파일 오류입니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+<span class="k">val</span> name: <span class="t">String</span> = <span class="f">lookup</span>(<span class="n">2</span>)
+</code></pre></div>
+<h2 id="using-java-libraries">Java 라이브러리 쓰기<a class="anchor" href="#using-java-libraries" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>라이브러리를 적고, 클래스를 임포트하고, 호출하면 됩니다. 래퍼를 만들 필요가 없습니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">Executors</span>
+}
+
+<span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">31</span>).<span class="f">plusMonths</span>(<span class="n">1L</span>))
+
+<span class="k">val</span> pool = <span class="t">Executors</span>::<span class="f">newFixedThreadPool</span>(<span class="n">2</span>)
+<span class="k">val</span> answer = pool.<span class="f">submit</span>(() -&gt; <span class="n">6</span> * <span class="n">7</span>)     <span class="c">// a lambda is a Callable where Java wants one</span>
+<span class="f">println</span>(answer.<span class="f">get</span>())
+pool.<span class="f">shutdown</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">2026-02-28
+42
+</code></pre></div>
+<p>Java 메서드가 돌려주는 값이 null일 수 있는지 Onion은 알지 못합니다. Java에서처럼 바로 쓸 수 있습니다. null일 수 있다는 것을 안다면 타입에 <code>?</code>를 붙이세요.</p>
+<h2 id="your-tools">도구<a class="anchor" href="#your-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="쓰던 것 / 여기서는" tabindex="0"><table>
+<thead><tr><th>쓰던 것</th><th>여기서는</th></tr>
+</thead>
+<tbody>
+<tr><td><code>javac</code>, <code>java</code></td><td><code>onionc</code>, <code>onion</code></td></tr>
+<tr><td>Maven 또는 Gradle</td><td><code>onion.toml</code>과 <code>onion build</code>, <code>onion test</code>, <code>onion package</code></td></tr>
+<tr><td><code>mvn dependency:tree</code>, 잠금 플러그인</td><td>빌드가 기록하는 <code>onion.lock</code></td></tr>
+<tr><td>JUnit</td><td><code>onion.test.FunSuite</code>. <a href="../testing/">테스트</a> 참고</td></tr>
+<tr><td>IDE</td><td><a href="../../../tools/language-server/">언어 서버</a></td></tr>
+<tr><td>디버거</td><td>JVM 디버거라면 무엇이든. <a href="../debugging/">디버깅</a> 참고</td></tr>
+</tbody></table></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">널 안전성</a>과 <a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../shapes/">Shape</a> - JSON, 로그, 설정을 레코드로 읽기</li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/from-java.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../getting-started/quick-start/"><span>이전</span>빠른 시작</a>
+<a class="next" rel="next" href="../from-kotlin/"><span>다음</span>Kotlin 프로그래머를 위한 안내</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#classes">클래스</a></li>
+<li><a href="#what-will-surprise-you">뜻밖일 수 있는 것</a></li>
+<li><a href="#using-java-libraries">Java 라이브러리 쓰기</a></li>
+<li><a href="#your-tools">도구</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

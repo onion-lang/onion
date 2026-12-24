@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programmes de base - Onion Programming Language</title>
+<meta name="description" content="Des programmes simples qui illustrent les fonctionnalités fondamentales d'Onion.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Programmes de base - Onion Programming Language">
+<meta property="og:description" content="Des programmes simples qui illustrent les fonctionnalités fondamentales d'Onion.">
+<link rel="canonical" href="https://onion-lang.org/fr/examples/basic/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/basic/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/basic/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/basic/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/basic/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/basic/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/basic/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/basic/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/basic/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/basic/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/basic/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/basic/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/basic/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/basic/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/basic/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/basic/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/basic/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/basic/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a href="../../guide/overview/">Guide du langage</a></li>
+<li><a href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a href="../overview/" class="open">Exemples</a></li>
+<li><a href="../../../tools/compiler/">Outils</a></li>
+<li><a href="../../../batteries/llm/">Batteries</a></li>
+<li><a href="../../../reference/specification/">Référence</a></li>
+<li><a href="../../../contributing/development/">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a class="tab" href="../../guide/overview/">Guide du langage</a></li>
+<li><a class="tab" href="../../guide/testing/">Travailler avec Onion</a></li>
+<li class="open"><a class="tab" href="../overview/">Exemples</a><ul>
+<li><a href="../overview/">Vue d'ensemble</a></li>
+<li><a href="./" aria-current="page">Programmes de base</a></li>
+<li><a href="../oop/">Exemples orientés objet</a></li>
+<li><a href="../tools/">Outils</a></li>
+<li><a href="../functional/">Programmation fonctionnelle</a></li>
+<li><a href="../scripting/">Scripts et ligne de commande</a></li>
+<li><a href="../json-http/">JSON et HTTP</a></li>
+<li><a href="../async/">Asynchronisme et concurrence</a></li>
+<li><a href="../error-handling/">Gestion des erreurs</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="basic-examples">Programmes de base<a class="anchor" href="#basic-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#hello-world">Hello World</a></li>
+<li><a href="#arrays">Tableaux</a></li>
+<li><a href="#string-concatenation">Concaténation de chaînes</a></li>
+<li><a href="#user-input">Saisie utilisateur</a></li>
+<li><a href="#dynamic-lists">Listes dynamiques</a></li>
+<li><a href="#foreach-loop">Boucle foreach</a></li>
+<li><a href="#pattern-matching">Filtrage par motif</a></li>
+<li><a href="#complete-example-array-processing">Exemple complet : traitement de tableaux</a></li>
+<li><a href="#complete-example-simple-calculator">Exemple complet : calculatrice simple</a></li>
+<li><a href="#csv-processing">Traitement de CSV</a></li>
+<li><a href="#regex-log-parsing">Analyse de journaux avec des expressions régulières</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></details>
+<p>Des programmes simples qui illustrent les fonctionnalités fondamentales d'Onion.</p>
+<h2 id="hello-world">Hello World<a class="anchor" href="#hello-world" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Le programme Onion le plus simple :</p>
+<p><strong>Fichier : <code>Hello.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+</code></pre></div>
+<p><strong>Exécution :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion Hello.on
+</code></pre></div>
+<p><strong>Sortie :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Hello
+</code></pre></div>
+<h2 id="arrays">Tableaux<a class="anchor" href="#arrays" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Travailler avec des tableaux :</p>
+<p><strong>Fichier : <code>Array.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> array: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+array[<span class="n">0</span>] = <span class="s">"A"</span>
+array[<span class="n">1</span>] = <span class="s">"B"</span>
+array[<span class="n">2</span>] = <span class="s">"C"</span>
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; array.length; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(array[i])
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Déclaration et initialisation de tableaux</li>
+<li>Accès par indice</li>
+<li>Boucle for avec la propriété <code>.length</code></li>
+</ul>
+<h2 id="string-concatenation">Concaténation de chaînes<a class="anchor" href="#string-concatenation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Opérations sur les chaînes et parcours de listes :</p>
+<p><strong>Fichier : <code>StringCat.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>, <span class="s">"d"</span>, <span class="s">"e"</span>, <span class="s">"f"</span>, <span class="s">"g"</span>];
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; list.size; i = i + <span class="n">1</span> {
+  <span class="t">System</span>::out.<span class="f">println</span>(<span class="s">"list["</span> + i + <span class="s">"] = "</span> + list[i]);
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Littéraux de liste</li>
+<li>Concaténation de chaînes avec <code>+</code></li>
+<li>Propriété <code>.size</code></li>
+<li>Sortie système</li>
+</ul>
+<h2 id="user-input">Saisie utilisateur<a class="anchor" href="#user-input" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Lire une saisie de l'utilisateur :</p>
+<p><strong>Fichier : <code>ReadLine.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span> = <span class="t">IO</span>::<span class="f">readln</span>(<span class="s">"What's your name? "</span>)
+<span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+</code></pre></div>
+<p><strong>Exécution :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ReadLine.on
+</code></pre></div>
+<p><strong>Interaction :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">What's your name? Alice
+Hello, Alice!
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li><code>IO::readln()</code> pour la saisie</li>
+<li>Concaténation de chaînes</li>
+<li>Programmes interactifs</li>
+</ul>
+<h2 id="dynamic-lists">Listes dynamiques<a class="anchor" href="#dynamic-lists" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Agrandir une liste avec l'opérateur d'ajout <code>&lt;&lt;</code> :</p>
+<p><strong>Fichier : <code>List.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = [];
+
+list &lt;&lt; <span class="s">"a"</span>;
+list &lt;&lt; <span class="s">"b"</span>;
+list &lt;&lt; <span class="s">"c"</span>;
+list &lt;&lt; <span class="s">"d"</span>;
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; list.size; i = i + <span class="n">1</span> {
+  <span class="t">System</span>::out.<span class="f">println</span>(list[i]);
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Créer une liste vide</li>
+<li>Opérateur d'ajout <code>&lt;&lt;</code></li>
+<li>Accès par indice aux collections</li>
+</ul>
+<h2 id="foreach-loop">Boucle foreach<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Boucle for améliorée pour les collections :</p>
+<p><strong>Fichier : <code>Foreach.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]
+list &lt;&lt; <span class="s">"HELLO"</span>;
+list &lt;&lt; <span class="s">"WORLD"</span>;
+list &lt;&lt; <span class="s">"ONION"</span>;
+
+<span class="k">foreach</span> object: <span class="t">String</span> <span class="k">in</span> list {
+  <span class="f">println</span>(object.<span class="f">toLowerCase</span>())
+}
+</code></pre></div>
+<p><strong>Sortie :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello
+world
+onion
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Syntaxe de la boucle <code>foreach</code></li>
+<li>Annotations de type dans les boucles</li>
+<li>Appels de méthodes sur la variable de boucle</li>
+</ul>
+<h2 id="pattern-matching">Filtrage par motif<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Utiliser l'instruction <code>match</code> :</p>
+<p><strong>Fichier : <code>Match.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> value: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+value <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low: "</span> + value)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium: "</span> + value)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High: "</span> + value)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Out of range: "</span> + value)
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Instruction <code>match</code></li>
+<li>Plusieurs valeurs par cas</li>
+<li><code>case _</code> pour tout le reste</li>
+<li>Conversion avec <code>as</code></li>
+<li>Fonction <code>Math::random()</code></li>
+</ul>
+<h2 id="complete-example-array-processing">Exemple complet : traitement de tableaux<a class="anchor" href="#complete-example-array-processing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Combiner plusieurs notions :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="c">// Create numbers list</span>
+<span class="k">val</span> numbers: java.util.<span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
+
+<span class="c">// Filter even numbers</span>
+<span class="k">val</span> evens: <span class="t">ArrayList</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">Integer</span>]
+<span class="k">foreach</span> num: <span class="t">Int</span> <span class="k">in</span> numbers {
+  <span class="k">if</span> num % <span class="n">2</span> == <span class="n">0</span> {
+    evens &lt;&lt; num
+  }
+}
+
+<span class="c">// Print results</span>
+<span class="f">println</span>(<span class="s">"Even numbers:"</span>)
+<span class="k">foreach</span> even: <span class="t">Object</span> <span class="k">in</span> evens {
+  <span class="f">println</span>((even <span class="k">as</span> <span class="t">Int</span>))
+}
+</code></pre></div>
+<p><strong>Sortie :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Even numbers:
+10
+20
+30
+40
+50
+</code></pre></div>
+<h2 id="complete-example-simple-calculator">Exemple complet : calculatrice simple<a class="anchor" href="#complete-example-simple-calculator" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> y: <span class="t">Int</span> = <span class="n">3</span>
+
+<span class="f">println</span>(<span class="s">"Addition: "</span> + (x + y))
+<span class="f">println</span>(<span class="s">"Subtraction: "</span> + (x - y))
+<span class="f">println</span>(<span class="s">"Multiplication: "</span> + (x * y))
+<span class="f">println</span>(<span class="s">"Division: "</span> + (x / y))
+<span class="f">println</span>(<span class="s">"Modulo: "</span> + (x % y))
+</code></pre></div>
+<p><strong>Sortie :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Addition: 13
+Subtraction: 7
+Multiplication: 30
+Division: 3
+Modulo: 1
+</code></pre></div>
+<h2 id="csv-processing">Traitement de CSV<a class="anchor" href="#csv-processing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Analyser des données CSV et calculer un agrégat simple :</p>
+<p><strong>Fichier : <code>CsvProcessor.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">Integer</span> <span class="k">as</span> <span class="t">JInt</span>;
+}
+
+<span class="k">class</span> <span class="t">CsvProcessor</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">String</span> {
+    <span class="k">val</span> input = <span class="s">"name,score</span><span class="e">\n</span><span class="s">Alice,85</span><span class="e">\n</span><span class="s">Bob,92</span><span class="e">\n</span><span class="s">Charlie,78</span><span class="e">\n</span><span class="s">Diana,95</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> rows = <span class="t">Csv</span>::<span class="f">parseWithHeader</span>(input)
+
+    <span class="k">var</span> total: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; rows.<span class="f">size</span>(); i = i + <span class="n">1</span> {
+      <span class="k">val</span> row = rows.<span class="f">get</span>(i)
+      <span class="k">val</span> scoreText = row.<span class="f">get</span>(<span class="s">"score"</span>)
+      <span class="k">if</span> (scoreText != <span class="k">null</span>) {
+        total = total + <span class="t">JInt</span>::<span class="f">parseInt</span>(scoreText)
+        count = count + <span class="n">1</span>
+      }
+    }
+
+    <span class="k">var</span> average: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">if</span> (count &gt; <span class="n">0</span>) {
+      average = total / count
+    }
+    <span class="k">return</span> <span class="s">"Processed "</span> + count.<span class="f">toString</span>() + <span class="s">" rows, average score = "</span> + average.<span class="f">toString</span>()
+  }
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li>Analyse de CSV avec <code>Csv::parseWithHeader</code></li>
+<li>Parcourir une <code>List[Map[String, String]]</code></li>
+<li>Convertir des chaînes en entiers avec <code>JInt::parseInt</code></li>
+<li>Accès aux champs sans risque de null</li>
+</ul>
+<h2 id="regex-log-parsing">Analyse de journaux avec des expressions régulières<a class="anchor" href="#regex-log-parsing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Extraire des valeurs numériques d'un texte avec des expressions régulières :</p>
+<p><strong>Fichier : <code>RegexLogParser.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">Integer</span> <span class="k">as</span> <span class="t">JInt</span>;
+}
+
+<span class="k">class</span> <span class="t">RegexLogParser</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">String</span> {
+    <span class="k">val</span> logs = [
+      <span class="s">"[INFO] request took 45ms"</span>,
+      <span class="s">"[WARN] request took 120ms"</span>,
+      <span class="s">"[INFO] request took 30ms"</span>
+    ]
+
+    <span class="k">val</span> pattern = <span class="s">"</span><span class="e">\\</span><span class="s">d+ms"</span>
+    <span class="k">var</span> total: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+
+    <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; logs.<span class="f">size</span>(); i = i + <span class="n">1</span> {
+      <span class="k">val</span> line = logs.<span class="f">get</span>(i)
+      <span class="k">val</span> match = <span class="t">Regex</span>::<span class="f">findFirst</span>(line, pattern)
+      <span class="k">if</span> (match.<span class="f">length</span>() &gt; <span class="n">0</span>) {
+        <span class="k">val</span> msText = match.<span class="f">substring</span>(<span class="n">0</span>, match.<span class="f">length</span>() - <span class="n">2</span>)
+        total = total + <span class="t">JInt</span>::<span class="f">parseInt</span>(msText)
+        count = count + <span class="n">1</span>
+      }
+    }
+
+    <span class="k">var</span> average: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">if</span> (count &gt; <span class="n">0</span>) {
+      average = total / count
+    }
+    <span class="k">return</span> <span class="s">"Average response time: "</span> + average.<span class="f">toString</span>() + <span class="s">"ms"</span>
+  }
+}
+</code></pre></div>
+<p><strong>Sujets :</strong></p>
+<ul>
+<li><code>Regex::findFirst</code> pour la recherche de motifs</li>
+<li>Découpage de chaînes avec <code>substring</code></li>
+<li>Agréger les valeurs d'une liste</li>
+</ul>
+<h2 id="next-steps">Étapes suivantes<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../oop/">Exemples orientés objet</a> - Programmes orientés objet</li>
+<li><a href="../functional/">Programmation fonctionnelle</a> - Lambdas et fonctions d'ordre supérieur</li>
+<li><a href="../../guide/overview/">Guide du langage</a> - Les fonctionnalités en profondeur</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/examples/basic.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../overview/"><span>Précédent</span>Vue d'ensemble</a>
+<a class="next" rel="next" href="../oop/"><span>Suivant</span>Exemples orientés objet</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#hello-world">Hello World</a></li>
+<li><a href="#arrays">Tableaux</a></li>
+<li><a href="#string-concatenation">Concaténation de chaînes</a></li>
+<li><a href="#user-input">Saisie utilisateur</a></li>
+<li><a href="#dynamic-lists">Listes dynamiques</a></li>
+<li><a href="#foreach-loop">Boucle foreach</a></li>
+<li><a href="#pattern-matching">Filtrage par motif</a></li>
+<li><a href="#complete-example-array-processing">Exemple complet : traitement de tableaux</a></li>
+<li><a href="#complete-example-simple-calculator">Exemple complet : calculatrice simple</a></li>
+<li><a href="#csv-processing">Traitement de CSV</a></li>
+<li><a href="#regex-log-parsing">Analyse de journaux avec des expressions régulières</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

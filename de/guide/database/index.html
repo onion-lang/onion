@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenbanken - Onion Programming Language</title>
+<meta name="description" content="Db führt SQL auf jeder Datenbank aus, für die es einen JDBC-Treiber gibt, und liest Zeilen in Records ein. Das SQL schreiben Sie; ein Mapping müssen Sie nicht…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Datenbanken - Onion Programming Language">
+<meta property="og:description" content="Db führt SQL auf jeder Datenbank aus, für die es einen JDBC-Treiber gibt, und liest Zeilen in Records ein. Das SQL schreiben Sie; ein Mapping müssen Sie nicht…">
+<link rel="canonical" href="https://onion-lang.org/de/guide/database/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/database/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../overview/">Sprachführer</a></li>
+<li><a href="../testing/" class="open">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a class="tab" href="../overview/">Sprachführer</a></li>
+<li class="open"><a class="tab" href="../testing/">Arbeiten mit Onion</a><ul>
+<li><a href="../testing/">Testen</a></li>
+<li><a href="../debugging/">Debuggen</a></li>
+<li><a href="./" aria-current="page">Datenbanken</a></li>
+<li><a href="../production/">Im Produktivbetrieb</a></li>
+<li><a href="../style/">Stilrichtlinien</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="databases">Datenbanken<a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#connect">Verbinden</a></li>
+<li><a href="#read-and-write">Lesen und schreiben</a></li>
+<li><a href="#never-build-sql-from-values">Bauen Sie SQL nie aus Werten zusammen</a></li>
+<li><a href="#transactions">Transaktionen</a></li>
+<li><a href="#change-the-schema">Das Schema ändern</a></li>
+<li class="sub"><a href="#start-a-new-database">Eine neue Datenbank anlegen</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Änderungen ohne Gegenteil</a></li>
+<li><a href="#in-a-server">In einem Server</a></li>
+<li><a href="#test-it">Testen</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p><code>Db</code> führt SQL auf jeder Datenbank aus, für die es einen JDBC-Treiber gibt, und liest Zeilen in Records ein. Das SQL schreiben Sie; ein Mapping müssen Sie nicht lernen.</p>
+<h2 id="connect">Verbinden<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Fügen Sie dem Projekt den Treiber Ihrer Datenbank hinzu:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion add org.postgresql:postgresql
+</code></pre></div>
+<p>Ein Skript nennt ihn in seinen ersten Zeilen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.postgresql:postgresql:42.7.15"</span>
+
+<span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:postgresql://localhost/app"</span>, <span class="s">"app"</span>, <span class="s">"secret"</span>)
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="table" role="region" aria-label="Datenbank / Treiber / Adresse" tabindex="0"><table>
+<thead><tr><th>Datenbank</th><th>Treiber</th><th>Adresse</th></tr>
+</thead>
+<tbody>
+<tr><td>PostgreSQL</td><td><code>org.postgresql:postgresql</code></td><td><code>jdbc:postgresql://host/database</code></td></tr>
+<tr><td>MySQL</td><td><code>com.mysql:mysql-connector-j</code></td><td><code>jdbc:mysql://host/database</code></td></tr>
+<tr><td>SQLite</td><td><code>org.xerial:sqlite-jdbc</code></td><td><code>jdbc:sqlite:file.db</code></td></tr>
+<tr><td>H2, für Tests</td><td><code>com.h2database:h2</code></td><td><code>jdbc:h2:mem:name</code></td></tr>
+</tbody></table></div>
+<h2 id="read-and-write">Lesen und schreiben<a class="anchor" href="#read-and-write" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>, age: <span class="t">Int</span>?)
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null, age int)"</span>)
+
+<span class="k">val</span> id = db.<span class="f">insert</span>(<span class="s">"insert into users(name, age) values (?, ?)"</span>, <span class="s">"ann"</span>, <span class="n">31</span>)
+db.<span class="f">update</span>(<span class="s">"insert into users(name) values (?)"</span>, <span class="s">"bob"</span>)
+
+<span class="k">val</span> ann: <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users where id = ?"</span>, id)
+<span class="f">println</span>(ann?.<span class="f">name</span>() ?: <span class="s">"nobody"</span>)
+
+<span class="k">foreach</span> u <span class="k">in</span> db.<span class="f">queryAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users order by id"</span>) {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>u.<span class="f">name</span>()<span class="i">}</span><span class="s">: </span><span class="i">#{</span>u.<span class="f">age</span>()?.<span class="f">toString</span>() ?: <span class="s">"age unknown"</span><span class="i">}</span><span class="s">"</span>)
+}
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann
+ann: 31
+bob: age unknown
+</code></pre></div>
+<div class="table" role="region" aria-label="Aufruf / Liefert" tabindex="0"><table>
+<thead><tr><th>Aufruf</th><th>Liefert</th></tr>
+</thead>
+<tbody>
+<tr><td><code>queryAs(User::class, sql, ...)</code></td><td>a <code>List[User]</code></td></tr>
+<tr><td><code>queryOneAs(User::class, sql, ...)</code></td><td>die erste Zeile oder null</td></tr>
+<tr><td><code>query(sql, ...)</code>, <code>queryOne(sql, ...)</code></td><td>Zeilen als <code>Map</code>, für SQL, das Sie vorher nicht kennen</td></tr>
+<tr><td><code>queryValue(sql, ...)</code></td><td>die erste Spalte der ersten Zeile</td></tr>
+<tr><td><code>update(sql, ...)</code></td><td>wie viele Zeilen sich geändert haben</td></tr>
+<tr><td><code>insert(sql, ...)</code></td><td>den erzeugten Schlüssel</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Eine Spalte füllt die Komponente gleichen Namens.</strong> <code>created_at</code> füllt <code>createdAt</code>.</li>
+<li><strong>Eine Spalte, die NULL sein darf,</strong> braucht eine Komponente mit <code>?</code>. Ein NULL an anderer Stelle ist ein Fehler, der die Spalte nennt.</li>
+</ul>
+<h2 id="never-build-sql-from-values">Bauen Sie SQL nie aus Werten zusammen<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Schreiben Sie <code>?</code> und übergeben Sie den Wert. Der Treiber schickt ihn getrennt vom SQL, daher kann kein Wert die Anweisung verändern:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(name varchar)"</span>)
+
+<span class="k">val</span> name = <span class="s">"x'); drop table users; --"</span>
+db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+<span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>Ein Tabellen- oder Spaltenname kann kein <code>?</code> sein. Wenn ein Benutzer ihn wählt, schlagen Sie ihn in einer eigenen Liste nach.</p>
+<h2 id="transactions">Transaktionen<a class="anchor" href="#transactions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Alles im Block geschieht, oder nichts davon:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table account(id int primary key, balance int check (balance &gt;= 0))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into account values (1, 50), (2, 0)"</span>)
+
+<span class="k">def</span> <span class="f">move</span>(db: <span class="t">Db</span>.<span class="t">Session</span>, amount: <span class="t">Int</span>): <span class="t">void</span> {
+  db.transaction { t -&gt;
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance + ? where id = 2"</span>, amount)
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance - ? where id = 1"</span>, amount)
+  }
+}
+
+<span class="f">move</span>(db, <span class="n">30</span>)
+<span class="k">try</span> { <span class="f">move</span>(db, <span class="n">30</span>) } <span class="k">catch</span> e: <span class="t">RuntimeException</span> { <span class="f">println</span>(<span class="s">"refused"</span>) }
+<span class="f">println</span>(db.<span class="f">query</span>(<span class="s">"select balance from account order by id"</span>).map { row -&gt; row[<span class="s">"balance"</span>] })
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">refused
+[20, 30]
+</code></pre></div>
+<ul>
+<li>Am Ende des Blocks wird bestätigt (Commit), bei einer Exception zurückgerollt.</li>
+<li>Der Aufruf liefert, was der Block liefert: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>Verwenden Sie für jede Anweisung im Block die übergebene Verbindung, hier <code>t</code>.</li>
+<li>Halten Sie ihn kurz. Rufen Sie keinen anderen Dienst auf, solange eine Transaktion offen ist.</li>
+</ul>
+<h2 id="change-the-schema">Das Schema ändern<a class="anchor" href="#change-the-schema" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine Migration ist eine einzelne Änderung der Tabellen, geschrieben in Onion. Ein Projekt bewahrt sie in <code>db/migrate</code> auf, und jede Datenbank führt jede davon einmal aus. Wenn Sie Rails kennen, kennen Sie das schon.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt;
+      t.<span class="f">string</span>(<span class="s">"name"</span>, nullable = <span class="k">false</span>)
+      t.<span class="f">string</span>(<span class="s">"email"</span>, unique = <span class="k">true</span>)
+      t.<span class="f">timestamps</span>()
+    }
+  }
+}
+</code></pre></div>
+<p>Geben Sie die Datenbank an und führen Sie aus, was sie noch nicht bekommen hat:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ <span class="k">export</span> DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable(<span class="s">"users"</span>)
+   -&gt; 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+</code></pre></div>
+<div class="table" role="region" aria-label="Befehl / Wirkung" tabindex="0"><table>
+<thead><tr><th>Befehl</th><th>Wirkung</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion generate migration AddAgeToUsers age:integer</code></td><td>schreibt eine neue Migration</td></tr>
+<tr><td><code>onion db:migrate</code></td><td>führt die aus, die diese Datenbank noch nicht bekommen hat</td></tr>
+<tr><td><code>onion db:rollback</code></td><td>nimmt die letzte zurück; <code>--steps 3</code> nimmt drei zurück</td></tr>
+<tr><td><code>onion db:migrate:redo</code></td><td>nimmt die letzte zurück und führt sie erneut aus</td></tr>
+<tr><td><code>onion db:migrate:status</code></td><td>listet sie auf, mit <code>up</code> oder <code>down</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Sie schreiben nur den Hinweg.</strong> Ein Rollback führt zu jedem Aufruf in <code>change</code> das Gegenteil aus, den letzten zuerst.</li>
+<li><strong>Eine Migration, die andere schon ausgeführt haben, bleibt, wie sie ist.</strong> Schreiben Sie für eine neue Änderung eine neue.</li>
+<li><strong>Im Produktivbetrieb</strong> rufen Sie beim Programmstart <code>db.migrate()</code> auf oder führen beim Deployment <code>onion db:migrate</code> aus. Ein Jar aus <code>onion package</code> enthält die Migrationen. Auf PostgreSQL, MySQL, MariaDB und SQLite dürfen mehrere Server gleichzeitig starten.</li>
+</ul>
+<h3 id="start-a-new-database">Eine neue Datenbank anlegen<a class="anchor" href="#start-a-new-database" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion db:migrate</code> schreibt auch <code>db/schema.on</code>: alle Tabellen in ihrem jetzigen Zustand. Nehmen Sie die Datei ins Repository auf. Eine neue Datenbank beginnt mit dieser einen Datei, ohne jede alte Migration auszuführen.</p>
+<p>Die Zeilen, die sie braucht, kommen in <code>db/seeds.on</code>, das <code>onion generate seeds</code> anlegt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DbSeeds</span> <span class="k">extends</span> <span class="t">Seeds</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">run</span>(): <span class="t">void</span> {
+    <span class="f">insertOnce</span>(<span class="s">"roles"</span>, [<span class="s">"name"</span>: <span class="s">"admin"</span>])
+    <span class="f">insertOnce</span>(<span class="s">"users"</span>, [<span class="s">"email"</span>: <span class="s">"admin@example.com"</span>], [<span class="s">"name"</span>: <span class="s">"Admin"</span>])
+  }
+}
+</code></pre></div>
+<p><code>insertOnce</code> sucht eine Zeile anhand der ersten Spalten und fügt nur dann eine hinzu, wenn es keine gibt. Die Startdaten dürfen also erneut laufen.</p>
+<div class="table" role="region" aria-label="Befehl / Wirkung" tabindex="0"><table>
+<thead><tr><th>Befehl</th><th>Wirkung</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion db:setup</code></td><td>legt die Tabellen an und lädt dann die Startdaten</td></tr>
+<tr><td><code>onion db:schema:load</code></td><td>legt nur die Tabellen an</td></tr>
+<tr><td><code>onion db:seed</code></td><td>lädt nur die Startdaten</td></tr>
+</tbody></table></div>
+<p>Ein Test tut dasselbe mit <code>db.loadSchema()</code> und <code>db.seed()</code>.</p>
+<h3 id="changes-without-an-opposite">Änderungen ohne Gegenteil<a class="anchor" href="#changes-without-an-opposite" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Manche Änderungen haben kein Gegenteil, etwa Ihr eigenes SQL. Geben Sie mit <code>reversible</code> beide Richtungen an:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt; t.<span class="f">string</span>(<span class="s">"name"</span>) }
+    reversible { dir -&gt;
+      dir.up { <span class="f">execute</span>(<span class="s">"insert into users(name) values ('admin')"</span>) }
+      dir.down { <span class="f">execute</span>(<span class="s">"delete from users"</span>) }
+    }
+  }
+}
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">val</span> migrations = <span class="k">new</span> <span class="t">Migrations</span>(db, [<span class="s">"20261223093000_create_users"</span>: <span class="k">new</span> <span class="t">CreateUsers</span>()])
+<span class="f">println</span>(migrations.<span class="f">migrate</span>())
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select name from users"</span>))
+<span class="f">println</span>(migrations.<span class="f">rollback</span>())
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+</code></pre></div>
+<p>Das Beispiel zeigt auch, wie ein Skript, das kein <code>db/migrate</code> hat, seine Migrationen selbst enthält. <a href="../../../reference/stdlib/#schema-migrations">Die Referenz</a> führt alle Aufrufe auf.</p>
+<h2 id="in-a-server">In einem Server<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine Verbindung gehört zu einem Thread. Ein Server verwendet einen Pool, der für jeden Aufruf eine verleiht:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">find</span>(id: <span class="t">Long</span>): <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select id, name from users where id = ?"</span>, id)
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> url = <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:postgresql://localhost/app"</span>)
+  <span class="k">val</span> pool = <span class="t">Db</span>::<span class="f">pool</span>(url, <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">"app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>), <span class="n">20</span>)
+  <span class="k">val</span> users = <span class="k">new</span> <span class="t">UserStore</span>(pool)
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="n">8080</span>)
+  server.<span class="f">api</span>(<span class="s">"/api"</span>).<span class="f">get</span>(<span class="s">"/users/:id"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; users.<span class="f">find</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) }
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<ul>
+<li><strong>Die Größe,</strong> hier 20, ist die Höchstzahl gleichzeitiger Verbindungen. Alle Kopien Ihres Programms zusammen müssen unter dem bleiben, was die Datenbank erlaubt.</li>
+<li><strong>Wenn alle belegt sind,</strong> und das 30 Sekunden lang, schlägt ein Aufruf fehl. Das deutet auf eine langsame Abfrage hin oder auf eine Transaktion, die auf etwas anderes wartet.</li>
+<li><strong>Das Passwort</strong> kommt aus der Umgebung, nicht aus dem Quelltext.</li>
+</ul>
+<h2 id="test-it">Testen<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nehmen Sie eine <code>Db.Session</code> entgegen, wie <code>UserStore</code> es tut. Sowohl eine Verbindung als auch ein Pool ist eine, daher kann ein Test eine Datenbank im Speicher übergeben:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(name: <span class="t">String</span>): <span class="t">Long</span> = db.<span class="f">insert</span>(<span class="s">"insert into users(name) values (?)"</span>, name)
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Long</span> = db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>) <span class="k">as</span> <span class="t">JLong</span>
+}
+
+<span class="k">class</span> <span class="t">UserStoreSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> db: <span class="t">Db</span>.<span class="t">Conn</span> = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> {
+    db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+    db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null)"</span>)
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { db.<span class="f">close</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"counts what was added"</span>) {
+      <span class="k">val</span> store = <span class="k">new</span> <span class="t">UserStore</span>(db)
+      store.<span class="f">add</span>(<span class="s">"ann"</span>)
+      <span class="f">assertEquals</span>(store.<span class="f">count</span>(), <span class="n">1L</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">UserStoreSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ul>
+<li><code>jdbc:h2:mem:</code> ohne Namen ist für jede Verbindung eine neue, leere Datenbank.</li>
+<li>H2 akzeptiert mit <code>jdbc:h2:mem:;MODE=PostgreSQL</code> das meiste SQL von PostgreSQL, aber nicht alles. Lassen Sie Ihre Tests in der CI auch gegen die echte Datenbank laufen, mit deren Adresse in einer Umgebungsvariablen.</li>
+</ul>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../../reference/stdlib/#db">Standardbibliothek: Db</a> - Alle Methoden und die Typen, die eine Komponente haben darf</li>
+<li><a href="../web-apps/">Webanwendungen</a> - Sitzungen, die einen Neustart überstehen, und typisierte APIs</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/database.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../debugging/"><span>Zurück</span>Debuggen</a>
+<a class="next" rel="next" href="../production/"><span>Weiter</span>Im Produktivbetrieb</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#connect">Verbinden</a></li>
+<li><a href="#read-and-write">Lesen und schreiben</a></li>
+<li><a href="#never-build-sql-from-values">Bauen Sie SQL nie aus Werten zusammen</a></li>
+<li><a href="#transactions">Transaktionen</a></li>
+<li><a href="#change-the-schema">Das Schema ändern</a></li>
+<li class="sub"><a href="#start-a-new-database">Eine neue Datenbank anlegen</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">Änderungen ohne Gegenteil</a></li>
+<li><a href="#in-a-server">In einem Server</a></li>
+<li><a href="#test-it">Testen</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

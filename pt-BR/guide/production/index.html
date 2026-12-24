@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Em produção - Onion Programming Language</title>
+<meta name="description" content="Um serviço escrito em Onion é um único jar que só precisa de Java. Esta página o leva daí até um contêiner com configurações, logs, métricas e uma parada limpa.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Em produção - Onion Programming Language">
+<meta property="og:description" content="Um serviço escrito em Onion é um único jar que só precisa de Java. Esta página o leva daí até um contêiner com configurações, logs, métricas e uma parada limpa.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/production/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/production/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/production/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/production/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/">Guia da linguagem</a></li>
+<li><a href="../testing/" class="open">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a class="tab" href="../overview/">Guia da linguagem</a></li>
+<li class="open"><a class="tab" href="../testing/">Trabalhando com Onion</a><ul>
+<li><a href="../testing/">Testes</a></li>
+<li><a href="../debugging/">Depuração</a></li>
+<li><a href="../database/">Bancos de dados</a></li>
+<li><a href="./" aria-current="page">Em produção</a></li>
+<li><a href="../style/">Guia de estilo</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="running-in-production">Em produção<a class="anchor" href="#running-in-production" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#the-service">O serviço</a></li>
+<li><a href="#package-it">Empacotar</a></li>
+<li><a href="#settings">Configurações</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">Logs</a></li>
+<li><a href="#metrics">Métricas</a></li>
+<li><a href="#health-checks">Verificações de saúde</a></li>
+<li><a href="#stopping-and-deploying">Parar e implantar</a></li>
+<li><a href="#work-in-the-background">Trabalho em segundo plano</a></li>
+<li><a href="#without-a-container">Sem contêiner</a></li>
+<li><a href="#before-the-first-user">Antes do primeiro usuário</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Um serviço escrito em Onion é um único jar que só precisa de Java. Esta página o leva daí até um contêiner com configurações, logs, métricas e uma parada limpa.</p>
+<h2 id="the-service">O serviço<a class="anchor" href="#the-service" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tudo o que segue usa este <code>src/main.on</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(port: <span class="t">Int</span> = <span class="n">8080</span>, metricsPort: <span class="t">Int</span> = <span class="n">9100</span>): <span class="t">void</span> {
+  <span class="k">val</span> db = <span class="t">Db</span>::<span class="f">pool</span>(<span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:h2:mem:app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">""</span>),
+    <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>))
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(port)
+  server.<span class="f">accessLog</span>()
+  server.onStop { db.<span class="f">close</span>() }
+  server.<span class="f">get</span>(<span class="s">"/health"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>) }
+  server.<span class="f">get</span>(<span class="s">"/ready"</span>) { req -&gt;
+    db.<span class="f">queryValue</span>(<span class="s">"select 1"</span>)
+    <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  }
+
+  <span class="t">Server</span>::<span class="f">start</span>(metricsPort).<span class="f">get</span>(<span class="s">"/metrics"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(server.<span class="f">metrics</span>()) }
+  <span class="t">Log</span>::<span class="f">info</span>(<span class="s">"listening"</span>, [<span class="s">"port"</span>: server.<span class="f">port</span>()])
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<p><code>Server::start(port)</code> escuta em todos os endereços, e é disso que um contêiner precisa. <code>Server::start("localhost", port)</code> só pode ser acessado da mesma máquina.</p>
+<h2 id="package-it">Empacotar<a class="anchor" href="#package-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion package
+Packaged /home/me/svc/target/svc-0.1.0.jar
+$ java -jar target/svc-0.1.0.jar --port 8080
+</code></pre></div>
+<p>O jar contém suas classes, as bibliotecas e o runtime do Onion. Arquivos fora de <code>src/</code>, como a página em <code>web/</code>, não vão dentro dele. Distribua-os ao lado do jar.</p>
+<h2 id="settings">Configurações<a class="anchor" href="#settings" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Tipo / Onde" tabindex="0"><table>
+<thead><tr><th>Tipo</th><th>Onde</th></tr>
+</thead>
+<tbody>
+<tr><td>O que quem opera escolhe ao iniciar, como uma porta</td><td>Um parâmetro de <code>main</code>. Ele tem um tipo, um valor padrão e uma linha em <code>--help</code></td></tr>
+<tr><td>O que muda entre ambientes, como um endereço</td><td>Uma variável de ambiente: <code>Config::getEnv("DB_URL", "...")</code></td></tr>
+<tr><td>Um segredo</td><td>Uma variável de ambiente sem valor padrão utilizável. Nunca o código-fonte, um jar ou uma opção de linha de comando</td></tr>
+<tr><td>Muitas configurações que andam juntas</td><td>Um arquivo lido como registro. Veja <a href="../shapes/">Shapes</a></td></tr>
+</tbody></table></div>
+<p>Leia todas no início de <code>main</code>, em um registro. Assim, se faltar uma configuração, o programa para na hora, e não na primeira requisição que precisar dela:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Settings</span>(svcDbUrl: <span class="t">String</span>, svcApiKey: <span class="t">String</span>, svcWorkers: <span class="t">Int</span> = <span class="n">4</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">try</span> {
+  <span class="k">val</span> settings = <span class="t">Config</span>::<span class="f">env</span>(<span class="t">Settings</span>::<span class="f">doc</span>())     <span class="c">// SVC_DB_URL, SVC_API_KEY, SVC_WORKERS</span>
+  <span class="f">println</span>(settings.<span class="f">svcWorkers</span>())
+} <span class="k">catch</span> e: <span class="t">IllegalStateException</span> { <span class="f">println</span>(e.<span class="f">getMessage</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
+</code></pre></div>
+<ul>
+<li><code>svcDbUrl</code> lê <code>SVC_DB_URL</code>. Um campo com valor padrão, ou um <code>T?</code>, pode ser omitido.</li>
+<li>Uma variável vazia conta como não definida.</li>
+<li>Em um teste, passe um mapa: <code>Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])</code>.</li>
+</ul>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>Dockerfile</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+RUN curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+ENV PATH=<span class="s">"/root/.local/bin:$PATH"</span>
+WORKDIR /app
+COPY onion.toml onion.lock* ./
+COPY src src
+COPY tests tests
+RUN onion test &amp;&amp; onion package -o app.jar
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system app
+USER app
+WORKDIR /app
+COPY --from=build /app/app.jar .
+ENV ONION_LOG_FORMAT=json
+EXPOSE 8080
+ENTRYPOINT [<span class="s">"java"</span>, <span class="s">"-XX:MaxRAMPercentage=75"</span>, <span class="s">"-jar"</span>, <span class="s">"app.jar"</span>]
+</code></pre></div>
+<p><strong><code>.dockerignore</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">target
+.git
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">docker build -t svc .
+docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 8080
+</code></pre></div>
+<ul>
+<li><strong>A segunda imagem não tem compilador</strong>, só um ambiente de execução Java e o seu jar.</li>
+<li><strong><code>MaxRAMPercentage</code></strong> dá ao heap três quartos da memória do contêiner. O Java usa um quarto se não for instruído de outra forma.</li>
+<li><strong>Mantenha os colchetes de <code>ENTRYPOINT</code>.</strong> Sem eles, um shell fica no meio, e o programa pode nunca saber que deve parar.</li>
+<li>Para uma aplicação web, acrescente <code>COPY web web</code> à segunda imagem.</li>
+</ul>
+<h2 id="logs">Logs<a class="anchor" href="#logs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Log</code> escreve na saída de erro padrão, onde Docker, systemd e Kubernetes o coletam:</p>
+<div class="table" role="region" aria-label="Variável / Defina como" tabindex="0"><table>
+<thead><tr><th>Variável</th><th>Defina como</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ONION_LOG_FORMAT</code></td><td><code>json</code>: um objeto por linha, para um coletor de logs</td></tr>
+<tr><td><code>ONION_LOG</code></td><td><code>info</code> como regra, <code>debug</code> enquanto você procura algo, <code>warn</code> para ver só os problemas</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-text">{"time":"2026-12-22T23:45:23.119+00:00","level":"info","message":"request","id":"e93a92977821b81a","method":"GET","path":"/health","status":200,"ms":31,"bytes":2,"client":"127.0.0.1"}
+</code></pre></div>
+<ul>
+<li><code>server.accessLog()</code> escreve essa linha para cada requisição. Uma exceção tem uma linha com o mesmo <code>id</code>.</li>
+<li>Ponha o <code>id</code> também nas suas próprias linhas: <code>Log::info("paid", ["id": req.id(), "order": order])</code>.</li>
+<li>Registre campos, não frases, para poder pesquisá-los. Nunca registre uma senha nem um token.</li>
+</ul>
+<h2 id="metrics">Métricas<a class="anchor" href="#metrics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.metrics()</code> é o texto que o Prometheus lê: requisições por rota e status, quanto demoraram, conexões abertas e memória. O serviço acima dá a ele uma porta própria, para que você possa escondê-la de fora.</p>
+<p>Três alertas para começar:</p>
+<div class="table" role="region" aria-label="Observe / Porque" tabindex="0"><table>
+<thead><tr><th>Observe</th><th>Porque</th></tr>
+</thead>
+<tbody>
+<tr><td>A proporção de <code>http_requests_total</code> com <code>status</code> 500 ou maior</td><td>algo está quebrado</td></tr>
+<tr><td>O percentil 95 de <code>http_request_duration_seconds</code></td><td>algo está lento</td></tr>
+<tr><td><code>http_requests_waiting</code> acima de 0 por minutos</td><td>todos os manipuladores estão ocupados</td></tr>
+</tbody></table></div>
+<h2 id="health-checks">Verificações de saúde<a class="anchor" href="#health-checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Rota / Pergunta / Quando falha" tabindex="0"><table>
+<thead><tr><th>Rota</th><th>Pergunta</th><th>Quando falha</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/health</code></td><td>O processo está vivo? Ela não deve consultar o banco de dados</td><td>reiniciá-lo</td></tr>
+<tr><td><code>/ready</code></td><td>Ele consegue trabalhar agora?</td><td>não enviar requisições a ele</td></tr>
+</tbody></table></div>
+<p>Se <code>/health</code> consultasse o banco de dados, um único problema nele reiniciaria todas as cópias do seu serviço.</p>
+<p>No Kubernetes:</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">containers:
+  - name: svc
+    image: svc
+    ports:
+      - containerPort: 8080
+    envFrom:
+      - secretRef:
+          name: svc
+    resources:
+      limits:
+        memory: 512Mi
+    livenessProbe:
+      httpGet: { path: /health, port: 8080 }
+      periodSeconds: 10
+    readinessProbe:
+      httpGet: { path: /ready, port: 8080 }
+      periodSeconds: 5
+</code></pre></div>
+<h2 id="stopping-and-deploying">Parar e implantar<a class="anchor" href="#stopping-and-deploying" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Com SIGTERM ou Ctrl-C, um servidor em <code>await()</code> não aceita conexões novas, termina as requisições que tem e encerra. Uma implantação não derruba ninguém.</p>
+<ul>
+<li>Ele espera 5 segundos. <code>server.graceSeconds(20)</code> permite mais. Fique abaixo do limite do sistema, que é de 10 segundos no Docker e 30 no Kubernetes.</li>
+<li><code>server.onStop { db.close() }</code> fecha o que as requisições usavam, depois da última. Não use um shutdown hook próprio para isso: ele é executado enquanto requisições ainda estão sendo respondidas.</li>
+<li>O código de saída 143 é o fim normal após SIGTERM.</li>
+</ul>
+<h2 id="work-in-the-background">Trabalho em segundo plano<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> repete um trabalho dentro do serviço, como apagar o que está vencido:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
+<span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
+
+<span class="t">Timing</span>::<span class="f">sleep</span>(<span class="n">500L</span>)     <span class="c">// the service does its work</span>
+cleanup.<span class="f">close</span>()
+<span class="f">println</span>(runs.<span class="f">get</span>() &gt; <span class="n">1L</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">true
+</code></pre></div>
+<ul>
+<li>Ele é executado na hora, e de novo quando passa a pausa desde o fim da última execução. As execuções nunca se sobrepõem.</li>
+<li>Uma execução que lança uma exceção é registrada como erro, e o trabalho continua.</li>
+<li><code>close()</code> espera a execução em andamento. Em um servidor, pare o trabalho antes do banco de dados: <code>server.onStop { cleanup.close() }</code> e depois <code>server.onStop { db.close() }</code>.</li>
+<li>Com várias cópias do serviço, cada uma o executa. Deixe o banco de dados decidir quem faz o trabalho, com <code>select ... for update</code> em uma transação.</li>
+</ul>
+<h2 id="without-a-container">Sem contêiner<a class="anchor" href="#without-a-container" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Uma unidade do systemd faz o mesmo em uma máquina comum:</p>
+<div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
+User=svc
+WorkingDirectory=/opt/svc
+Environment=ONION_LOG_FORMAT=json
+EnvironmentFile=/etc/svc.env
+ExecStart=/usr/bin/java -Xmx512m -jar app.jar --port 8080
+SuccessExitStatus=143
+Restart=on-failure
+
+<span class="k">[Install]</span>
+WantedBy=multi-user.target
+</code></pre></div>
+<h2 id="before-the-first-user">Antes do primeiro usuário<a class="anchor" href="#before-the-first-user" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS:</strong> um certificado no próprio servidor, com <code>Server::startHttps</code>, ou um proxy na frente e <code>server.behindProxy(true)</code>. Veja <a href="../../../reference/stdlib/#https">HTTPS</a>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Limites:</strong> <code>server.limitRequests(600, 60L)</code> para cada cliente, e <code>RateLimit</code> para logins.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Limites de tempo</strong> em cada chamada a outro serviço: <code>Http::request("GET", url).timeoutSeconds(5)</code>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Um pool</strong> para o banco de dados, com o tamanho descrito em <a href="../database/">Bancos de dados</a>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> está no repositório, e a <a href="../../../tools/github-actions/">CI</a> compila o que você implanta.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>Um teste da parada:</strong> envie SIGTERM durante uma requisição lenta e veja a requisição terminar.</li>
+</ul>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../web-apps/">Aplicações web</a> e <a href="../../../reference/stdlib/#server">Server</a> na biblioteca padrão</li>
+<li><a href="../debugging/">Depuração</a> - Um programa que trava, ou que só falha em produção</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/production.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../database/"><span>Anterior</span>Bancos de dados</a>
+<a class="next" rel="next" href="../style/"><span>Próxima</span>Guia de estilo</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#the-service">O serviço</a></li>
+<li><a href="#package-it">Empacotar</a></li>
+<li><a href="#settings">Configurações</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">Logs</a></li>
+<li><a href="#metrics">Métricas</a></li>
+<li><a href="#health-checks">Verificações de saúde</a></li>
+<li><a href="#stopping-and-deploying">Parar e implantar</a></li>
+<li><a href="#work-in-the-background">Trabalho em segundo plano</a></li>
+<li><a href="#without-a-container">Sem contêiner</a></li>
+<li><a href="#before-the-first-user">Antes do primeiro usuário</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

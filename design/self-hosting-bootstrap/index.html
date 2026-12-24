@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the bootstrap - Onion Programming Language</title>
+<meta name="description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the bootstrap - Onion Programming Language">
+<meta property="og:description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-bootstrap/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-the-bootstrap">Self-hosting — the bootstrap<a class="anchor" href="#self-hosting-the-bootstrap" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#current-build">Current build</a></li>
+<li class="sub"><a href="#updating-the-seed">Updating the seed</a></li>
+<li><a href="#historical-design-notes">Historical design notes</a></li>
+<li><a href="#problem">Problem</a></li>
+<li><a href="#options">Options</a></li>
+<li class="sub"><a href="#a-layers">A. Layers</a></li>
+<li class="sub"><a href="#b-stage-0">B. Stage 0</a></li>
+<li class="sub"><a href="#c-both-in-that-order">C. Both, in that order</a></li>
+<li><a href="#decision">Decision</a></li>
+<li><a href="#plan">Plan</a></li>
+<li><a href="#tried-is-the-current-release-good-enough-for-stage-0">Tried: is the current release good enough for stage 0?</a></li>
+<li><a href="#as-built">As built</a></li>
+<li><a href="#late-sources">Late sources</a></li>
+<li><a href="#removing-the-stand-ins">Removing the stand-ins</a></li>
+<li><a href="#pin-history">Pin history</a></li>
+</ul></details>
+<h2 id="current-build">Current build<a class="anchor" href="#current-build" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The seed, <code>bootstrap/seed/onion-seed.jar</code>, is a compiler built from this repository and checked
+in. <a href="https://github.com/onion-lang/onion/blob/main/bootstrap/seed/README.md">Its README</a> has the
+checksum and says what else it runs. The build script, <code>build.on</code>, runs on it too, so a build
+needs only a JDK.</p>
+<p><code>./build.on build</code> does this:</p>
+<ol>
+<li>The seed compiles <code>src/main/onion</code> into temporary early classes.</li>
+<li>The seed compiles <code>src/main/onion-late</code> with
+<code>-Donion.bootstrap.classpathFirst=true</code>. The checkout's classes take
+precedence over classes of the same name in the seed.</li>
+<li>The compiler assembled from those outputs recompiles the early sources.
+The resulting classes and the late classes go into <code>onion.jar</code>.
+Neither the seed nor the temporary early classes ship.</li>
+</ol>
+<p><code>./build.on test-bootstrap</code> then recompiles both trees using the complete compiler.
+It compares the generated bytes with those in the build and
+repeats the late compilation in classpath-first mode. <code>./build.on test</code> includes this check.</p>
+<h3 id="updating-the-seed">Updating the seed<a class="anchor" href="#updating-the-seed" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Implement the feature using syntax that the current seed accepts.</li>
+<li>Run <code>./build.on update-seed</code>. It replaces the seed only if the bootstrap check passes.</li>
+<li>Record the new checksum in <code>bootstrap/seed/README.md</code>.</li>
+<li>Use the feature in the sources, and run <a href="../self-hosting-endgame/">the verification checklist</a>.</li>
+</ol>
+<p>The seed contains ASM. It gets the other libraries from <code>project/dependencies.lock</code>, as the build does.</p>
+<h2 id="historical-design-notes">Historical design notes<a class="anchor" href="#historical-design-notes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The following notes trace the transition from a Scala compiler to a pinned
+release and then to the checked-in seed. Scala, sbt, the wrappers and the fallback
+implementations discussed below have since been removed.</p>
+<h2 id="problem">Problem<a class="anchor" href="#problem" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The build compiles in one order: Scala and Java first, then the Onion sources, with the
+compiler it has just built. So code flows one way only.</p>
+<div class="table" role="region" aria-label="Caller / Callee written in Onion / Before stage 0" tabindex="0"><table>
+<thead><tr><th>Caller</th><th>Callee written in Onion</th><th>Before stage 0</th></tr>
+</thead>
+<tbody>
+<tr><td>Onion</td><td>yes</td><td>works</td></tr>
+<tr><td>Java standard library</td><td>yes</td><td>does not compile (<code>Http</code> calls <code>Codec</code>)</td></tr>
+<tr><td>Scala compiler</td><td>yes</td><td>by name only, never <code>classOf</code></td></tr>
+</tbody></table></div>
+<p>Two things were blocked by it:</p>
+<ul>
+<li><strong>Most of the standard library.</strong> <code>Codec</code>, <code>Scalars</code>, <code>Strings</code> and <code>Colls</code> are each
+called by a Java class, so they cannot move.</li>
+<li><strong>Every compiler part.</strong> A lexer written in Onion would be called by the Scala parser.</li>
+</ul>
+<h2 id="options">Options<a class="anchor" href="#options" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="a-layers">A. Layers<a class="anchor" href="#a-layers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Split the root project into layers that build in order:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">core (Java the compiler needs)  →  compiler (Scala)  →  stdlib-onion (.on)  →  stdlib-java (Java that calls Onion)
+</code></pre></div>
+<ul>
+<li>Unblocks a Java class calling an Onion class, when the Java class is in the last layer.</li>
+<li>Needs no earlier compiler: every layer is built from this checkout.</li>
+<li>Does not help the compiler: Scala still cannot call Onion.</li>
+<li>Cost: each Java class must be sorted into <code>core</code> or <code>stdlib-java</code>, and the two must not
+form a cycle through Onion.</li>
+</ul>
+<h3 id="b-stage-0">B. Stage 0<a class="anchor" href="#b-stage-0" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Compile the Onion sources <strong>first</strong>, with a released compiler:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">stage 0: released onion.jar  →  compiles src/main/onion  →  class files
+build:   Scala + Java, with those class files on the classpath
+stage 1: the compiler just built  →  compiles src/main/onion again  →  shipped in onion.jar
+</code></pre></div>
+<ul>
+<li>Unblocks both directions at once: Java and Scala see the Onion classes as ordinary
+class files.</li>
+<li>The stage 0 compiler is pinned by version in the repository and fetched from Maven
+Central, like any dependency.</li>
+<li>New rule: an Onion source in the build may only use syntax and library calls the pinned
+release has. A new language feature reaches the compiler's own sources one release later.</li>
+<li>Check: stage 1 output must equal the output of a stage 2 (the stage 1 compiler compiling
+the same sources). CI fails when they differ.</li>
+<li>Cost: a build that needs the network once (then the cache), and a pin to bump after each
+release.</li>
+</ul>
+<h3 id="c-both-in-that-order">C. Both, in that order<a class="anchor" href="#c-both-in-that-order" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A now for the standard library, B when the first compiler part is written.</p>
+<h2 id="decision">Decision<a class="anchor" href="#decision" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>B, directly.</strong> A is cheaper this week but is thrown away: step 4 needs B, and B makes A
+unnecessary. The rule B adds is the ordinary rule of a self-hosted compiler.</p>
+<p>Deliberately left out:</p>
+<ul>
+<li>No hand-maintained stub classes for Onion-written code.</li>
+<li>No reflection inside the standard library to dodge the build order.</li>
+</ul>
+<h2 id="plan">Plan<a class="anchor" href="#plan" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li>Add the stage 0 step to the build, pinned to the current release. Nothing else changes;
+the stage 1 step stays as it is.</li>
+<li>Add the stage 1 = stage 2 check to CI.</li>
+<li>Move <code>Codec</code> (already written) as the first class a Java class calls. Replace the
+by-name lookups in the compiler with direct references.</li>
+<li>Document the pin bump in <code>docs/RELEASING.md</code>.</li>
+</ol>
+<h2 id="tried-is-the-current-release-good-enough-for-stage-0">Tried: is the current release good enough for stage 0?<a class="anchor" href="#tried-is-the-current-release-good-enough-for-stage-0" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Yes, with one line changed. <code>org.onion-lang:onion:0.170.0</code>, taken from Maven Central,
+compiled every file under <code>src/main/onion</code> on 2026-12-19:</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Sources that compile unchanged</td><td>all but <code>Assert.on</code></td></tr>
+<tr><td><code>Assert.on</code></td><td>E0013: it uses <code>new AssertionError(message)</code>, fixed after 0.170.0 (#3621). With <code>message as Object</code> it compiles.</td></tr>
+<tr><td>Class files identical to stage 1</td><td>21 of 22</td></tr>
+<tr><td>The one that differs</td><td><code>Stats.class</code>: the helper is synthetic only in stage 1 (#3621)</td></tr>
+</tbody></table></div>
+<p>So the rule in option B is real and already bites: a source may not use a fix until a
+release carries it. And the stage 1 = stage 2 check is the right one; stage 0 = stage 1
+would fail today for a harmless reason.</p>
+<h2 id="as-built">As built<a class="anchor" href="#as-built" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Piece / Where" tabindex="0"><table>
+<thead><tr><th>Piece</th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td>Stage 0</td><td>the seed, <code>bootstrap/seed/onion-seed.jar</code>: an <code>onion.jar</code> checked in (since 2026-12-21; before, the release pinned by <code>stage0Version</code>)</td></tr>
+<tr><td>Stage 0 output</td><td><code>target/.../stage0-classes</code>: on the compile classpath only, never in a jar or a test. One exception runs it: the stage 1 step, for a compiler part written in Onion (the scanner)</td></tr>
+<tr><td>Stage 1 output</td><td>unchanged: compiled by the new compiler, shipped in <code>onion.jar</code></td></tr>
+<tr><td>Fixpoint check</td><td><code>BootstrapFixpointSpec</code>: stage 2 must equal stage 1 byte for byte; it runs with the tests</td></tr>
+<tr><td>First class to use it</td><td><code>Codec</code>: <code>Http</code> (Java) and the compiler (Scala) call it directly</td></tr>
+<tr><td>First compiler part</td><td><code>OnionScanner</code>: the Scala lexer calls it for every token</td></tr>
+<tr><td>Late sources</td><td><code>src/main/onion-late</code>: compiled by the seed against this build's Scala classes, with <code>classpathFirst</code> (below)</td></tr>
+</tbody></table></div>
+<p>Rules that follow:</p>
+<ul>
+<li><strong>An Onion source in the build may only use what the pinned release compiles.</strong> When
+stage 0 fails, the build says so and names the release.</li>
+<li><strong>The same holds for the Java library it calls.</strong> Stage 0 sees the released <code>onion.jar</code>,
+so a Java method added in this checkout is not there yet.</li>
+<li><strong>Java and Scala must not depend on how stage 0 compiled a class</strong>, only on its
+signatures: the class that runs is the stage 1 one.</li>
+<li><strong>A new public method on an Onion-written class is visible to Java and Scala at once</strong>:
+stage 0 compiles today's sources, not the release's.</li>
+<li>Stage 0 reruns only when a <code>.on</code> file or the pin changes.</li>
+</ul>
+<h2 id="late-sources">Late sources<a class="anchor" href="#late-sources" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A compiler part that uses this checkout's Scala or Java classes cannot be a stage 0
+source. The released compiler runs on its own classes, and they win over <code>-classpath</code>:
+the parser needs <code>AST.nestedType</code>, which 0.170.0 does not have.</p>
+<p>Such a part goes in <code>src/main/onion-late</code>:</p>
+<div class="table" role="region" aria-label="/ src/main/onion / src/main/onion-late" tabindex="0"><table>
+<thead><tr><th></th><th><code>src/main/onion</code></th><th><code>src/main/onion-late</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Compiled by</td><td>stage 0, then stage 1</td><td>stage 1 only, last</td></tr>
+<tr><td>May use</td><td>what the pinned release compiles</td><td>the whole current language and this build's classes</td></tr>
+<tr><td>Scala and Java reach it</td><td>directly, like any class</td><td>by name, through an interface they define</td></tr>
+<tr><td>Checked by</td><td>stage 1 = stage 2</td><td>the complete compiler reproduces the class files</td></tr>
+</tbody></table></div>
+<p>Rules that follow:</p>
+<ul>
+<li><strong>The compiler must work without it.</strong> The stage 1 step runs a compiler that does not
+have the late classes yet. For the parser the JavaCC parser stands in: same programs,
+same AST. For the rewriting phase the Scala <code>Rewriting</code> stands in; a spec checks that
+both give the same tree, and the stand-in goes when the pin allows the next rule.</li>
+<li><strong>A part with no stand-in waits for the next pin.</strong> <code>-Donion.bootstrap.classpathFirst=true</code>
+makes a class on <code>-classpath</code> win over the compiler's own (<code>onion.*</code>, <code>scala.*</code>). A
+release that has it can compile a late source against this checkout's classes, and it
+is a whole compiler: nothing has to stand in. 0.170.0 does not have it.</li>
+<li><strong>Scala names an interface, never the class.</strong> <code>FastParser</code> is the interface;
+<code>OnionParser.create</code> loads <code>OnionFastParser</code> by name. Likewise <code>UnitRewriter</code> and
+<code>RewritingPhase</code> for <code>OnionRewriting</code>, <code>ClassOptimizer</code> for the two optimizations.</li>
+<li><strong>A shipped compiler always has it.</strong> The fixpoint spec fails if the class is missing.</li>
+<li><strong>A stand-in is held to the Onion part.</strong> <code>StandIns.run { ... }</code> makes the calling
+thread use every Scala stand-in. <code>-Donion.standins=check</code> compiles each program a
+second time that way and fails with an internal error when the class files or the
+error codes differ. Run the test suite with it after porting a part.</li>
+</ul>
+<h2 id="removing-the-stand-ins">Removing the stand-ins<a class="anchor" href="#removing-the-stand-ins" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Goal (owner, 2026-12-21): every compiler part in Onion, then no Scala stand-in left.</p>
+<p><strong>Why the stand-ins exist today.</strong> The late sources are compiled by stage 1, the
+compiler this build has just made. That compiler runs before the late classes exist, so
+each part needs something to stand in for it.</p>
+<p><strong>What removes the need.</strong> A stage 0 release that has <code>-Donion.bootstrap.classpathFirst</code>
+(merged in #3650, after 0.170.0). Then the build can compile the late sources with
+stage 0 against this checkout's Scala classes. Stage 0 is a whole compiler, so nothing
+has to stand in while they are built.</p>
+<p>Order:</p>
+<ol>
+<li><strong>A seed instead of a release (done, 2026-12-21).</strong> The owner asked not to wait for the
+weekly release. So stage 0 is now a compiler checked into the repository,
+<code>bootstrap/seed/onion-seed.jar</code>, as OCaml keeps <code>boot/ocamlc</code>. It is this build's own
+<code>onion.jar</code> from a commit that has <code>classpathFirst</code> and lets a source class shadow the
+compiler's own (no E0008). <code>./build.on update-seed</code> refreshes it; do so when a source in the
+build needs a feature the seed lacks. Each refresh adds a binary to the history, so
+refresh rarely.</li>
+<li><strong>Build the late sources with stage 0 (done).</strong> Scala and Java compile first, then the
+seed compiles <code>src/main/onion-late</code> against those classes, <code>classpathFirst</code> on. Stage 1
+then always has the Onion parts. The fixpoint spec checks that stage 1 compiles the late
+sources to the same class files.</li>
+<li><strong>Delete the stand-ins, one package per PR.</strong> For each part: the Scala body kept as
+<code>standIn...</code>, its <code>-Donion.X=scala</code> switch, its parity spec's comparison, and the <code>null</code>
+branch of its <code>inOnion</code>. A part that is missing is then an internal error, not a fallback.
+<code>StandIns</code> and <code>-Donion.standins=check</code> go with the last one.
+Done for the typing leaves and expression typing (25 switches, listed in
+<a href="../self-hosting-typing/">self-hosting-typing.md</a>).</li>
+<li><strong>Keep porting the Scala that is not a stand-in</strong> (the typing passes and the call
+typing, <code>Typing</code>, <code>TypedAST</code>, <code>ClassTable</code>, the tools). Each port lands with a stand-in,
+as now, until step 2 is in; after it, a port can replace the Scala class outright.</li>
+<li><strong>The last step.</strong> When <code>src/main/scala</code> holds only what stage 0 must see to compile the
+rest, those classes move to <code>src/main/onion</code> too, and the build is stage 0 compiling
+Onion only. The Scala build settings go with them.</li>
+</ol>
+<h2 id="pin-history">Pin history<a class="anchor" href="#pin-history" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The first external pin was 0.170.0. The build later switched to a checked-in
+seed so that bootstrapping no longer depends on a published Onion release.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-bootstrap.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting/"><span>Previous</span>Self-hosting (plan)</a>
+<a class="next" rel="next" href="../self-hosting-endgame/"><span>Next</span>Self-hosting: the last Scala</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#current-build">Current build</a></li>
+<li class="sub"><a href="#updating-the-seed">Updating the seed</a></li>
+<li><a href="#historical-design-notes">Historical design notes</a></li>
+<li><a href="#problem">Problem</a></li>
+<li><a href="#options">Options</a></li>
+<li class="sub"><a href="#a-layers">A. Layers</a></li>
+<li class="sub"><a href="#b-stage-0">B. Stage 0</a></li>
+<li class="sub"><a href="#c-both-in-that-order">C. Both, in that order</a></li>
+<li><a href="#decision">Decision</a></li>
+<li><a href="#plan">Plan</a></li>
+<li><a href="#tried-is-the-current-release-good-enough-for-stage-0">Tried: is the current release good enough for stage 0?</a></li>
+<li><a href="#as-built">As built</a></li>
+<li><a href="#late-sources">Late sources</a></li>
+<li><a href="#removing-the-stand-ins">Removing the stand-ins</a></li>
+<li><a href="#pin-history">Pin history</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grundlegende Syntax - Onion Programming Language</title>
+<meta name="description" content="Diese Anleitung behandelt die grundlegenden Syntaxelemente der Programmiersprache Onion.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Grundlegende Syntax - Onion Programming Language">
+<meta property="og:description" content="Diese Anleitung behandelt die grundlegenden Syntaxelemente der Programmiersprache Onion.">
+<link rel="canonical" href="https://onion-lang.org/de/guide/basic-syntax/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/basic-syntax/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/basic-syntax/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/basic-syntax/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/basic-syntax/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/basic-syntax/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/basic-syntax/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/basic-syntax/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/basic-syntax/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/basic-syntax/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/basic-syntax/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/basic-syntax/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/basic-syntax/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/basic-syntax/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/basic-syntax/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/basic-syntax/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/basic-syntax/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/basic-syntax/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../overview/" class="open">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li class="open"><a class="tab" href="../overview/">Sprachführer</a><ul>
+<li><a href="../overview/">Überblick</a></li>
+<li><a href="./" aria-current="page">Grundlegende Syntax</a></li>
+<li><a href="../variables-and-types/">Variablen und Typen</a></li>
+<li><a href="../control-flow/">Kontrollfluss</a></li>
+<li><a href="../functions/">Funktionen</a></li>
+<li><a href="../classes-and-objects/">Klassen und Objekte</a></li>
+<li><a href="../inheritance/">Vererbung</a></li>
+<li><a href="../null-safety/">Null-Sicherheit</a></li>
+<li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
+<li><a href="../collections/">Collections</a></li>
+<li><a href="../type-classes/">Typklassen</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools und Berechtigungen</a></li>
+<li><a href="../macros/">Makros</a></li>
+<li><a href="../web-apps/">Webanwendungen</a></li>
+<li><a href="../../tools/ai-agents/">KI-Agenten</a></li>
+<li><a href="../scripting/">Skripte</a></li>
+<li><a href="../java-interop/">Zusammenspiel mit Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="basic-syntax">Grundlegende Syntax<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#comments">Kommentare</a></li>
+<li><a href="#variables">Variablen</a></li>
+<li class="sub"><a href="#variable-declaration">Variablen deklarieren</a></li>
+<li class="sub"><a href="#naming-conventions">Namenskonventionen</a></li>
+<li><a href="#primitive-types">Primitive Typen</a></li>
+<li><a href="#literals">Literale</a></li>
+<li class="sub"><a href="#string-literals">String-Literale</a></li>
+<li class="sub"><a href="#numeric-literals">Zahlenliterale</a></li>
+<li class="sub"><a href="#character-literals">Zeichenliterale</a></li>
+<li class="sub"><a href="#boolean-literals">Boolesche Literale</a></li>
+<li class="sub"><a href="#null-literal">Null-Literal</a></li>
+<li><a href="#operators">Operatoren</a></li>
+<li class="sub"><a href="#arithmetic-operators">Arithmetische Operatoren</a></li>
+<li class="sub"><a href="#comparison-operators">Vergleichsoperatoren</a></li>
+<li class="sub"><a href="#logical-operators">Logische Operatoren</a></li>
+<li class="sub"><a href="#assignment-operators">Zuweisungsoperatoren</a></li>
+<li class="sub"><a href="#incrementdecrement">Inkrement und Dekrement</a></li>
+<li class="sub"><a href="#type-casting-operator">Operator zur Typumwandlung</a></li>
+<li class="sub"><a href="#list-append-operator">Operator zum Anhängen an Listen</a></li>
+<li><a href="#lists-and-maps">Listen und Maps</a></li>
+<li class="sub"><a href="#arrays">Arrays</a></li>
+<li><a href="#expressions">Ausdrücke</a></li>
+<li class="sub"><a href="#arithmetic-expressions">Arithmetische Ausdrücke</a></li>
+<li class="sub"><a href="#string-concatenation">Strings verketten</a></li>
+<li class="sub"><a href="#method-calls">Methodenaufrufe</a></li>
+<li class="sub"><a href="#object-creation">Objekte erzeugen</a></li>
+<li><a href="#block-elements">Elemente eines Blocks</a></li>
+<li class="sub"><a href="#expressions-in-blocks">Ausdrücke in Blöcken</a></li>
+<li class="sub"><a href="#block-expressions">Blockausdrücke</a></li>
+<li><a href="#scope-and-visibility">Gültigkeitsbereich und Sichtbarkeit</a></li>
+<li class="sub"><a href="#local-variables">Lokale Variablen</a></li>
+<li class="sub"><a href="#fields">Felder</a></li>
+<li class="sub"><a href="#access-modifiers">Zugriffsmodifikatoren</a></li>
+<li><a href="#interfaces">Interfaces</a></li>
+<li><a href="#module-system">Modulsystem</a></li>
+<li class="sub"><a href="#import-statements">Import-Anweisungen</a></li>
+<li class="sub"><a href="#fully-qualified-names">Voll qualifizierte Namen</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p>Diese Anleitung behandelt die grundlegenden Syntaxelemente der Programmiersprache Onion.</p>
+<h2 id="comments">Kommentare<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Kommentare schreibt man wie in C und Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Single-line comment</span>
+
+<span class="c">/*
+ * Multi-line comment
+ * Spans multiple lines
+ */</span>
+</code></pre></div>
+<h2 id="variables">Variablen<a class="anchor" href="#variables" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="variable-declaration">Variablen deklarieren<a class="anchor" href="#variable-declaration" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Variablen werden mit <code>val</code> (unveränderlich) oder <code>var</code> (veränderlich) deklariert. Bei lokalen Deklarationen mit Anfangswert kann der Typ entfallen; sonst muss er angegeben werden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> price: <span class="t">Double</span> = <span class="n">19.99</span>
+<span class="k">val</span> isActive: <span class="t">Boolean</span> = <span class="k">true</span>
+</code></pre></div>
+<p>Zuweisungen ändern vorhandene Variablen; sie deklarieren keine neuen.</p>
+<h3 id="naming-conventions">Namenskonventionen<a class="anchor" href="#naming-conventions" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>Variablennamen stehen in camelCase: <code>firstName</code>, <code>totalCount</code></li>
+<li>Klassennamen stehen in PascalCase: <code>Person</code>, <code>Calculator</code></li>
+<li>Auf Felder greift man mit <code>this.field</code> zu</li>
+</ul>
+<h2 id="primitive-types">Primitive Typen<a class="anchor" href="#primitive-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion unterstützt die üblichen primitiven Typen der JVM:</p>
+<div class="table" role="region" aria-label="Typ / Beschreibung / Beispiel" tabindex="0"><table>
+<thead><tr><th>Typ</th><th>Beschreibung</th><th>Beispiel</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>32-Bit-Ganzzahl</td><td><code>42</code></td></tr>
+<tr><td><code>Long</code></td><td>64-Bit-Ganzzahl</td><td><code>42L</code></td></tr>
+<tr><td><code>Double</code></td><td>64-Bit-Gleitkommazahl</td><td><code>3.14</code></td></tr>
+<tr><td><code>Float</code></td><td>32-Bit-Gleitkommazahl</td><td><code>3.14f</code></td></tr>
+<tr><td><code>Boolean</code></td><td>wahr oder falsch</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>Char</code></td><td>Ein einzelnes Zeichen</td><td><code>'A'</code></td></tr>
+<tr><td><code>Byte</code></td><td>8-Bit-Ganzzahl</td><td><code>127</code></td></tr>
+<tr><td><code>Short</code></td><td>16-Bit-Ganzzahl</td><td><code>1000</code></td></tr>
+</tbody></table></div>
+<h2 id="literals">Literale<a class="anchor" href="#literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="string-literals">String-Literale<a class="anchor" href="#string-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> greeting: <span class="t">String</span> = <span class="s">"Hello, World!"</span>
+<span class="k">val</span> multiline: <span class="t">String</span> = <span class="s">"Line 1</span><span class="e">\n</span><span class="s">Line 2</span><span class="e">\n</span><span class="s">Line 3"</span>
+<span class="k">val</span> withQuotes: <span class="t">String</span> = <span class="s">"She said </span><span class="e">\"</span><span class="s">Hello</span><span class="e">\"</span><span class="s">"</span>
+</code></pre></div>
+<h3 id="numeric-literals">Zahlenliterale<a class="anchor" href="#numeric-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> decimal: <span class="t">Int</span> = <span class="n">42</span>
+<span class="k">val</span> hex: <span class="t">Int</span> = <span class="n">0xFF</span>
+<span class="k">val</span> binary: <span class="t">Int</span> = <span class="n">0b1010</span>
+<span class="k">val</span> octal: <span class="t">Int</span> = <span class="n">077</span>
+<span class="k">val</span> longValue: <span class="t">Long</span> = <span class="n">100L</span>
+<span class="k">val</span> byteValue: <span class="t">Byte</span> = <span class="n">5B</span>
+<span class="k">val</span> shortValue: <span class="t">Short</span> = <span class="n">5S</span>
+<span class="k">val</span> doubleValue: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> floatValue: <span class="t">Float</span> = <span class="n">3.14f</span>
+<span class="k">val</span> scientific: <span class="t">Double</span> = <span class="n">1.23e10</span>
+</code></pre></div>
+<p>Unterstriche gruppieren die Ziffern in jedem Zahlenliteral:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> million = <span class="n">1_000_000</span>
+<span class="k">val</span> mask = <span class="n">0xFF_FF</span>
+<span class="k">val</span> flags = <span class="n">0b1010_1010</span>
+<span class="k">val</span> precise = <span class="n">1_234.5</span>
+</code></pre></div>
+<h3 id="character-literals">Zeichenliterale<a class="anchor" href="#character-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> letter: <span class="t">Char</span> = <span class="s">'A'</span>
+<span class="k">val</span> newline: <span class="t">Char</span> = <span class="s">'\n'</span>
+<span class="k">val</span> tab: <span class="t">Char</span> = <span class="s">'\t'</span>
+</code></pre></div>
+<h3 id="boolean-literals">Boolesche Literale<a class="anchor" href="#boolean-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> isTrue: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> isFalse: <span class="t">Boolean</span> = <span class="k">false</span>
+</code></pre></div>
+<h3 id="null-literal">Null-Literal<a class="anchor" href="#null-literal" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nullable: <span class="t">String</span>? = <span class="k">null</span>   <span class="c">// null needs a nullable type (W0012 otherwise)</span>
+</code></pre></div>
+<h2 id="operators">Operatoren<a class="anchor" href="#operators" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-operators">Arithmetische Operatoren<a class="anchor" href="#arithmetic-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">3</span>
+
+<span class="k">val</span> sum: <span class="t">Int</span> = a + b        <span class="c">// 13</span>
+<span class="k">val</span> diff: <span class="t">Int</span> = a - b       <span class="c">// 7</span>
+<span class="k">val</span> product: <span class="t">Int</span> = a * b    <span class="c">// 30</span>
+<span class="k">val</span> quotient: <span class="t">Int</span> = a / b   <span class="c">// 3</span>
+<span class="k">val</span> remainder: <span class="t">Int</span> = a % b  <span class="c">// 1</span>
+</code></pre></div>
+<h3 id="comparison-operators">Vergleichsoperatoren<a class="anchor" href="#comparison-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">5</span>
+<span class="k">val</span> y: <span class="t">Int</span> = <span class="n">10</span>
+
+x == y  <span class="c">// false (equal)</span>
+x != y  <span class="c">// true  (not equal)</span>
+x &lt; y   <span class="c">// true  (less than)</span>
+x &gt; y   <span class="c">// false (greater than)</span>
+x &lt;= y  <span class="c">// true  (less than or equal)</span>
+x &gt;= y  <span class="c">// false (greater than or equal)</span>
+</code></pre></div>
+<h3 id="logical-operators">Logische Operatoren<a class="anchor" href="#logical-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> b: <span class="t">Boolean</span> = <span class="k">false</span>
+
+a &amp;&amp; b  <span class="c">// false (logical AND)</span>
+a || b  <span class="c">// true  (logical OR)</span>
+!a      <span class="c">// false (logical NOT)</span>
+</code></pre></div>
+<h3 id="assignment-operators">Zuweisungsoperatoren<a class="anchor" href="#assignment-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+
+x = <span class="n">20</span>       <span class="c">// Simple assignment</span>
+x += <span class="n">5</span>       <span class="c">// Add and assign</span>
+x -= <span class="n">3</span>       <span class="c">// Subtract and assign</span>
+x *= <span class="n">2</span>       <span class="c">// Multiply and assign</span>
+</code></pre></div>
+<h3 id="incrementdecrement">Inkrement und Dekrement<a class="anchor" href="#incrementdecrement" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+count++      <span class="c">// 1</span>
+count--      <span class="c">// 0</span>
+</code></pre></div>
+<h3 id="type-casting-operator">Operator zur Typumwandlung<a class="anchor" href="#type-casting-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Das Schlüsselwort <code>as</code> wandelt Typen um. Soll direkt ein Methodenaufruf folgen, sind Klammern nötig:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = x <span class="k">as</span> <span class="t">Int</span>  <span class="c">// Cast to Int (3)</span>
+
+<span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> randomInt: <span class="t">Int</span> = (random * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="c">// When chaining method calls, parentheses are required</span>
+<span class="k">val</span> btn: <span class="t">Object</span> = <span class="f">getButton</span>()
+<span class="k">val</span> text: <span class="t">String</span> = (btn <span class="k">as</span> <span class="t">JButton</span>).<span class="f">getText</span>()
+</code></pre></div>
+<h3 id="list-append-operator">Operator zum Anhängen an Listen<a class="anchor" href="#list-append-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Der Operator <code>&lt;&lt;</code> hängt Elemente an eine Liste an:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+</code></pre></div>
+<h2 id="lists-and-maps">Listen und Maps<a class="anchor" href="#lists-and-maps" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine Liste schreibt man in eckigen Klammern. Das ist es, was Sie meistens verwenden: Die Standardbibliothek nimmt und liefert Listen, niemals Arrays.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> colors = [<span class="s">"red"</span>, <span class="s">"green"</span>, <span class="s">"blue"</span>]
+<span class="k">val</span> scores = [<span class="n">95.5</span>, <span class="n">87.3</span>, <span class="n">91.0</span>]
+<span class="k">val</span> empty: <span class="t">List</span>[<span class="t">String</span>] = []          <span class="c">// annotate when there is nothing to infer from</span>
+</code></pre></div>
+<p>Elemente liest und schreibt man mit <code>[]</code>, die Größe liefert <code>.size</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> first = colors[<span class="n">0</span>]      <span class="c">// "red"</span>
+<span class="k">val</span> n = colors.size        <span class="c">// 3</span>
+</code></pre></div>
+<p>Ein Map-Literal ordnet Schlüsseln Werte zu:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> lookup = ages[<span class="s">"alice"</span>]            <span class="c">// 30</span>
+<span class="k">val</span> nothing: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]   <span class="c">// the empty map</span>
+</code></pre></div>
+<p>Listen bringen verkettbare Operationen mit, daher brauchen Sie selten einen Index:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> odds = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>].filter { n -&gt; n % <span class="n">2</span> == <span class="n">1</span> }   <span class="c">// [1, 3, 5]</span>
+<span class="k">val</span> tens = odds.map { n -&gt; n * <span class="n">10</span> }                     <span class="c">// [10, 30, 50]</span>
+</code></pre></div>
+<p>Alles Weitere steht unter <a href="../collections/">Collections</a>.</p>
+<h3 id="arrays">Arrays<a class="anchor" href="#arrays" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Arrays gibt es, aber Sie brauchen sie nur an einer Stelle: im Umgang mit Java. Übliche Fälle sind <code>main(args: String[])</code>, <code>byte[]</code> für binäre Ein- und Ausgabe sowie variable Argumente.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> buffer: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+buffer[<span class="n">0</span>] = <span class="s">"a"</span>
+<span class="k">val</span> length: <span class="t">Int</span> = buffer.length   <span class="c">// .length, not .size — arrays are the Java type</span>
+</code></pre></div>
+<p><code>args.toList</code> macht aus einem Array eine Liste, wenn Sie die verkettbaren Operationen wieder nutzen möchten.</p>
+<h2 id="expressions">Ausdrücke<a class="anchor" href="#expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-expressions">Arithmetische Ausdrücke<a class="anchor" href="#arithmetic-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Int</span> = (<span class="n">10</span> + <span class="n">5</span>) * <span class="n">2</span> - <span class="n">3</span>  <span class="c">// 27</span>
+<span class="k">val</span> average: <span class="t">Double</span> = (<span class="n">10</span> + <span class="n">20</span> + <span class="n">30</span>) / <span class="n">3.0</span>
+</code></pre></div>
+<h3 id="string-concatenation">Strings verketten<a class="anchor" href="#string-concatenation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> firstName: <span class="t">String</span> = <span class="s">"Alice"</span>
+<span class="k">val</span> lastName: <span class="t">String</span> = <span class="s">"Smith"</span>
+<span class="k">val</span> fullName: <span class="t">String</span> = firstName + <span class="s">" "</span> + lastName
+
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> message: <span class="t">String</span> = <span class="s">"I am "</span> + age + <span class="s">" years old"</span>
+</code></pre></div>
+<h3 id="method-calls">Methodenaufrufe<a class="anchor" href="#method-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Static method call</span>
+<span class="f">println</span>(<span class="s">"Hello"</span>)
+
+<span class="c">// Instance method call</span>
+<span class="k">val</span> text: <span class="t">String</span> = <span class="s">"hello"</span>
+<span class="k">val</span> upper: <span class="t">String</span> = text.<span class="f">toUpperCase</span>()
+<span class="k">val</span> len: <span class="t">Int</span> = text.length
+</code></pre></div>
+<h3 id="object-creation">Objekte erzeugen<a class="anchor" href="#object-creation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> array: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">10</span>]
+<span class="k">val</span> grid: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">2</span>][<span class="n">3</span>]    <span class="c">// 2 rows of 3</span>
+<span class="k">val</span> rows: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">3</span>][]     <span class="c">// 3 rows, each null until assigned</span>
+rows[<span class="n">0</span>] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">5</span>]
+</code></pre></div>
+<h2 id="block-elements">Elemente eines Blocks<a class="anchor" href="#block-elements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="expressions-in-blocks">Ausdrücke in Blöcken<a class="anchor" href="#expressions-in-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Jeder Ausdruck kann direkt in einem Block stehen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+x = x + <span class="n">1</span>
+</code></pre></div>
+<h3 id="block-expressions">Blockausdrücke<a class="anchor" href="#block-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Blöcke stehen in geschweiften Klammern:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">{
+  <span class="k">val</span> temp: <span class="t">Int</span> = <span class="n">5</span>
+  <span class="f">println</span>(temp)
+  <span class="c">// temp is only visible in this block</span>
+}
+</code></pre></div>
+<h2 id="scope-and-visibility">Gültigkeitsbereich und Sichtbarkeit<a class="anchor" href="#scope-and-visibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="local-variables">Lokale Variablen<a class="anchor" href="#local-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>In einer Methode oder einem Block deklarierte Variablen gelten nur dort:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> method: <span class="t">void</span> {
+  <span class="k">val</span> local: <span class="t">Int</span> = <span class="n">10</span>
+  <span class="c">// local is only visible here</span>
+}
+</code></pre></div>
+<h3 id="fields">Felder<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Felder werden mit <code>val</code> / <code>var</code> deklariert und mit <code>this.field</code> angesprochen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Example</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+  <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"default"</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="access-modifiers">Zugriffsmodifikatoren<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Mitglieder sind standardmäßig privat. Öffentliche Mitglieder kennzeichnet <code>public:</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> ssn: <span class="t">String</span> = <span class="s">"000-00-0000"</span>  <span class="c">// Private by default</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<h2 id="interfaces">Interfaces<a class="anchor" href="#interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein Interface deklariert Methodensignaturen ohne Rumpf. Ein ganzes Interface passt in eine einzige Zeile, und nach einer Methode ohne Rumpf darf die schließende <code>}</code> in derselben Zeile stehen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Shape</span> { <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Object</span> <span class="k">conforms</span> <span class="t">Shape</span> {
+  <span class="k">val</span> r: <span class="t">Double</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) { <span class="k">this</span>.r = r }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="n">3.14</span> * <span class="k">this</span>.r * <span class="k">this</span>.r
+}
+
+<span class="k">val</span> s: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+<span class="f">println</span>(s.<span class="f">area</span>())   <span class="c">// 12.56</span>
+</code></pre></div>
+<h2 id="module-system">Modulsystem<a class="anchor" href="#module-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="import-statements">Import-Anweisungen<a class="anchor" href="#import-statements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Importieren Sie Java-Klassen, um sie in Ihrem Onion-Code zu verwenden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h3 id="fully-qualified-names">Voll qualifizierte Namen<a class="anchor" href="#fully-qualified-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sie können auch ohne Import voll qualifizierte Namen verwenden:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>]()
+</code></pre></div>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../variables-and-types/">Variablen und Typen</a> - Das Typsystem im Detail</li>
+<li><a href="../control-flow/">Kontrollfluss</a> - Bedingungen und Schleifen</li>
+<li><a href="../functions/">Funktionen</a> - Funktionsdefinitionen und Lambdas</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/basic-syntax.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../overview/"><span>Zurück</span>Überblick</a>
+<a class="next" rel="next" href="../variables-and-types/"><span>Weiter</span>Variablen und Typen</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#comments">Kommentare</a></li>
+<li><a href="#variables">Variablen</a></li>
+<li class="sub"><a href="#variable-declaration">Variablen deklarieren</a></li>
+<li class="sub"><a href="#naming-conventions">Namenskonventionen</a></li>
+<li><a href="#primitive-types">Primitive Typen</a></li>
+<li><a href="#literals">Literale</a></li>
+<li class="sub"><a href="#string-literals">String-Literale</a></li>
+<li class="sub"><a href="#numeric-literals">Zahlenliterale</a></li>
+<li class="sub"><a href="#character-literals">Zeichenliterale</a></li>
+<li class="sub"><a href="#boolean-literals">Boolesche Literale</a></li>
+<li class="sub"><a href="#null-literal">Null-Literal</a></li>
+<li><a href="#operators">Operatoren</a></li>
+<li class="sub"><a href="#arithmetic-operators">Arithmetische Operatoren</a></li>
+<li class="sub"><a href="#comparison-operators">Vergleichsoperatoren</a></li>
+<li class="sub"><a href="#logical-operators">Logische Operatoren</a></li>
+<li class="sub"><a href="#assignment-operators">Zuweisungsoperatoren</a></li>
+<li class="sub"><a href="#incrementdecrement">Inkrement und Dekrement</a></li>
+<li class="sub"><a href="#type-casting-operator">Operator zur Typumwandlung</a></li>
+<li class="sub"><a href="#list-append-operator">Operator zum Anhängen an Listen</a></li>
+<li><a href="#lists-and-maps">Listen und Maps</a></li>
+<li class="sub"><a href="#arrays">Arrays</a></li>
+<li><a href="#expressions">Ausdrücke</a></li>
+<li class="sub"><a href="#arithmetic-expressions">Arithmetische Ausdrücke</a></li>
+<li class="sub"><a href="#string-concatenation">Strings verketten</a></li>
+<li class="sub"><a href="#method-calls">Methodenaufrufe</a></li>
+<li class="sub"><a href="#object-creation">Objekte erzeugen</a></li>
+<li><a href="#block-elements">Elemente eines Blocks</a></li>
+<li class="sub"><a href="#expressions-in-blocks">Ausdrücke in Blöcken</a></li>
+<li class="sub"><a href="#block-expressions">Blockausdrücke</a></li>
+<li><a href="#scope-and-visibility">Gültigkeitsbereich und Sichtbarkeit</a></li>
+<li class="sub"><a href="#local-variables">Lokale Variablen</a></li>
+<li class="sub"><a href="#fields">Felder</a></li>
+<li class="sub"><a href="#access-modifiers">Zugriffsmodifikatoren</a></li>
+<li><a href="#interfaces">Interfaces</a></li>
+<li><a href="#module-system">Modulsystem</a></li>
+<li class="sub"><a href="#import-statements">Import-Anweisungen</a></li>
+<li class="sub"><a href="#fully-qualified-names">Voll qualifizierte Namen</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

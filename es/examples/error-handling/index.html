@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manejo de errores - Onion Programming Language</title>
+<meta name="description" content="Onion ofrece los tipos Option y Result para tratar errores de forma explícita y componible, sin depender solo de las excepciones.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Manejo de errores - Onion Programming Language">
+<meta property="og:description" content="Onion ofrece los tipos Option y Result para tratar errores de forma explícita y componible, sin depender solo de las excepciones.">
+<link rel="canonical" href="https://onion-lang.org/es/examples/error-handling/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/error-handling/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/error-handling/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/error-handling/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/error-handling/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/error-handling/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/error-handling/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/error-handling/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/error-handling/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/error-handling/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="No se encontró nada" data-results="resultados" data-failed="No se pudo cargar el índice de búsqueda" data-prefix="es/">
+<a class="skip" href="#site-main">Ir al contenido</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Español"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Español</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/error-handling/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/error-handling/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/error-handling/">简体中文</a></li>
+<li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/error-handling/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/error-handling/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/error-handling/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/error-handling/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/error-handling/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Secciones"><ul>
+<li><a href="../../">Inicio</a></li>
+<li><a href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a href="../overview/" class="open">Ejemplos</a></li>
+<li><a href="../../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../../batteries/llm/">Baterías</a></li>
+<li><a href="../../../reference/specification/">Referencia</a></li>
+<li><a href="../../../contributing/development/">Contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menú"><ul>
+<li><a class="tab" href="../../">Inicio</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabajar con Onion</a></li>
+<li class="open"><a class="tab" href="../overview/">Ejemplos</a><ul>
+<li><a href="../overview/">Panorama general</a></li>
+<li><a href="../basic/">Programas básicos</a></li>
+<li><a href="../oop/">Ejemplos orientados a objetos</a></li>
+<li><a href="../tools/">Herramientas</a></li>
+<li><a href="../functional/">Programación funcional</a></li>
+<li><a href="../scripting/">Scripting y línea de comandos</a></li>
+<li><a href="../json-http/">JSON y HTTP</a></li>
+<li><a href="../async/">Asincronía y concurrencia</a></li>
+<li><a href="./" aria-current="page">Manejo de errores</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="error-handling-examples">Ejemplos de manejo de errores<a class="anchor" href="#error-handling-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>En esta página</summary><ul>
+<li><a href="#option">Option</a></li>
+<li><a href="#result">Result</a></li>
+<li><a href="#do-notation-for-result">Notación do para Result</a></li>
+<li><a href="#complete-example-result-validation">Ejemplo completo: validación con Result</a></li>
+<li><a href="#combining-option-and-result">Combinar Option y Result</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></details>
+<p>Onion ofrece los tipos <code>Option</code> y <code>Result</code> para tratar errores de forma explícita y componible, sin depender solo de las excepciones.</p>
+<h2 id="option">Option<a class="anchor" href="#option" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Option[T]</code> representa un valor que puede faltar.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, name: <span class="t">String</span>)
+
+<span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] {
+  <span class="k">if</span> id &gt; <span class="n">0</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="f">some</span>(<span class="k">new</span> <span class="t">User</span>(id, <span class="s">"Alice"</span>))
+  }
+  <span class="k">return</span> <span class="t">Option</span>::<span class="f">none</span>()
+}
+
+<span class="k">val</span> user = <span class="f">findUser</span>(<span class="n">1</span>)
+<span class="k">if</span> user.<span class="f">isEmpty</span>() {
+  <span class="f">println</span>(<span class="s">"not found"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"found "</span> + user.<span class="f">get</span>().<span class="f">name</span>())
+}
+
+<span class="c">// Provide a fallback with getOrElse.</span>
+<span class="k">val</span> name = user.<span class="f">map</span>((u: <span class="t">User</span>) -&gt; { <span class="k">return</span> u.<span class="f">name</span>() }).<span class="f">getOrElse</span>(<span class="s">"guest"</span>)
+</code></pre></div>
+<h2 id="result">Result<a class="anchor" href="#result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Result[T, E]</code> representa un valor de éxito o un valor de error.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseAge</span>(raw: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">try</span> {
+    <span class="k">val</span> age = <span class="t">JInteger</span>::<span class="f">parseInt</span>(raw)
+    <span class="k">if</span> age &gt;= <span class="n">0</span> &amp;&amp; age &lt;= <span class="n">150</span> {
+      <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(age)
+    }
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"age out of range"</span>)
+  } <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"invalid age"</span>)
+  }
+}
+
+<span class="k">val</span> age = <span class="f">parseAge</span>(<span class="s">"30"</span>)
+<span class="k">if</span> age.<span class="f">isOk</span>() {
+  <span class="f">println</span>(<span class="s">"age="</span> + age.<span class="f">getOrElse</span>(<span class="n">0</span>))
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"error="</span> + age.<span class="f">getError</span>())
+}
+</code></pre></div>
+<h2 id="do-notation-for-result">Notación do para Result<a class="anchor" href="#do-notation-for-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Encadena operaciones que pueden fallar con <code>do[Result]</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">validate</span>(input: <span class="t">UserInput</span>): <span class="t">Result</span>[<span class="t">UserInput</span>, <span class="t">String</span>] {
+  <span class="k">return</span> <span class="k">do</span>[<span class="t">Result</span>] {
+    name &lt;- <span class="f">optionToResult</span>(<span class="f">nonEmpty</span>(input.<span class="f">name</span>()), <span class="s">"name is required"</span>)
+    age &lt;- <span class="f">parseAge</span>(input.<span class="f">age</span>())
+    email &lt;- <span class="f">validateEmail</span>(input.<span class="f">email</span>())
+    <span class="k">yield</span> <span class="k">new</span> <span class="t">UserInput</span>(name, <span class="s">""</span> + age, email)
+  }
+}
+</code></pre></div>
+<h2 id="complete-example-result-validation">Ejemplo completo: validación con Result<a class="anchor" href="#complete-example-result-validation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>ResultValidation.on</code></strong> valida la entrada del usuario con <code>Option</code> y <code>Result</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">UserInput</span>(name: <span class="t">String</span>, age: <span class="t">String</span>, email: <span class="t">String</span>)
+
+<span class="k">def</span> <span class="f">nonEmpty</span>(value: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">String</span>] {
+  <span class="k">if</span> value != <span class="k">null</span> &amp;&amp; value.<span class="f">trim</span>().<span class="f">length</span>() &gt; <span class="n">0</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="f">some</span>(value.<span class="f">trim</span>())
+  }
+  <span class="k">return</span> <span class="t">Option</span>::<span class="f">none</span>()
+}
+
+<span class="k">def</span> <span class="f">optionToResult</span>(opt: <span class="t">Option</span>[<span class="t">String</span>], error: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">String</span>, <span class="t">String</span>] {
+  <span class="k">if</span> opt.<span class="f">isEmpty</span>() {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(error)
+  }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(opt.<span class="f">get</span>())
+}
+
+<span class="k">def</span> <span class="f">parseAge</span>(raw: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">try</span> {
+    <span class="k">val</span> age = <span class="t">JInteger</span>::<span class="f">parseInt</span>(raw)
+    <span class="k">if</span> age &gt;= <span class="n">0</span> &amp;&amp; age &lt;= <span class="n">150</span> {
+      <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(age)
+    }
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"age out of range: "</span> + raw)
+  } <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"invalid age: "</span> + raw)
+  }
+}
+
+<span class="k">def</span> <span class="f">validateEmail</span>(raw: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">String</span>, <span class="t">String</span>] {
+  <span class="k">val</span> trimmed = raw.<span class="f">trim</span>()
+  <span class="k">if</span> trimmed.<span class="f">indexOf</span>(<span class="s">"@"</span>) &gt; <span class="n">0</span> &amp;&amp; trimmed.<span class="f">indexOf</span>(<span class="s">"."</span>) &gt; trimmed.<span class="f">indexOf</span>(<span class="s">"@"</span>) {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(trimmed)
+  }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"invalid email: "</span> + raw)
+}
+
+<span class="k">def</span> <span class="f">validateDo</span>(input: <span class="t">UserInput</span>): <span class="t">Result</span>[<span class="t">UserInput</span>, <span class="t">String</span>] {
+  <span class="k">return</span> <span class="k">do</span>[<span class="t">Result</span>] {
+    name &lt;- <span class="f">optionToResult</span>(<span class="f">nonEmpty</span>(input.<span class="f">name</span>()), <span class="s">"name is required"</span>)
+    age &lt;- <span class="f">parseAge</span>(input.<span class="f">age</span>())
+    email &lt;- <span class="f">validateEmail</span>(input.<span class="f">email</span>())
+    <span class="k">yield</span> <span class="k">new</span> <span class="t">UserInput</span>(name, <span class="s">""</span> + age, email)
+  }
+}
+
+<span class="k">def</span> <span class="f">formatResult</span>(r: <span class="t">Result</span>[<span class="t">UserInput</span>, <span class="t">String</span>]): <span class="t">String</span> {
+  <span class="k">if</span> r.<span class="f">isOk</span>() {
+    <span class="k">val</span> u = r.<span class="f">get</span>()
+    <span class="k">return</span> <span class="s">"OK("</span> + u.<span class="f">name</span>() + <span class="s">", "</span> + u.<span class="f">age</span>() + <span class="s">", "</span> + u.<span class="f">email</span>() + <span class="s">")"</span>
+  }
+  <span class="k">return</span> <span class="s">"ERR("</span> + r.<span class="f">getError</span>() + <span class="s">")"</span>
+}
+
+<span class="k">val</span> good = <span class="k">new</span> <span class="t">UserInput</span>(<span class="s">"Alice"</span>, <span class="s">"30"</span>, <span class="s">"alice@example.com"</span>)
+<span class="k">val</span> noName = <span class="k">new</span> <span class="t">UserInput</span>(<span class="s">""</span>, <span class="s">"30"</span>, <span class="s">"alice@example.com"</span>)
+<span class="k">val</span> badAge = <span class="k">new</span> <span class="t">UserInput</span>(<span class="s">"Alice"</span>, <span class="s">"abc"</span>, <span class="s">"alice@example.com"</span>)
+<span class="k">val</span> badEmail = <span class="k">new</span> <span class="t">UserInput</span>(<span class="s">"Alice"</span>, <span class="s">"30"</span>, <span class="s">"not-an-email"</span>)
+<span class="f">println</span>(<span class="f">formatResult</span>(<span class="f">validateDo</span>(good)))
+<span class="f">println</span>(<span class="f">formatResult</span>(<span class="f">validateDo</span>(noName)))
+<span class="f">println</span>(<span class="f">formatResult</span>(<span class="f">validateDo</span>(badAge)))
+<span class="f">println</span>(<span class="f">formatResult</span>(<span class="f">validateDo</span>(badEmail)))
+</code></pre></div>
+<p>Salida:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">OK(Alice, 30, alice@example.com)
+ERR(name is required)
+ERR(invalid age: abc)
+ERR(invalid email: not-an-email)
+</code></pre></div>
+<h2 id="combining-option-and-result">Combinar Option y Result<a class="anchor" href="#combining-option-and-result" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Convierte un <code>Option</code> en un <code>Result</code> para dar un mensaje de error propio.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">optionToResult</span>(opt: <span class="t">Option</span>[<span class="t">String</span>], error: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">String</span>, <span class="t">String</span>] {
+  <span class="k">if</span> opt.<span class="f">isEmpty</span>() {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(error)
+  }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(opt.<span class="f">get</span>())
+}
+</code></pre></div>
+<h2 id="next-steps">Próximos pasos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../async/">Asincronía y concurrencia</a> - Manejo de errores con futures</li>
+<li><a href="../scripting/">Scripting y línea de comandos</a> - Validar la entrada de la línea de comandos</li>
+<li><a href="../../../reference/stdlib/">Biblioteca estándar</a> - API completa de Option/Result</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/es/examples/error-handling.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Siguiente">
+<a class="previous" rel="prev" href="../async/"><span>Anterior</span>Asincronía y concurrencia</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="En esta página"><p>En esta página</p><ul>
+<li><a href="#option">Option</a></li>
+<li><a href="#result">Result</a></li>
+<li><a href="#do-notation-for-result">Notación do para Result</a></li>
+<li><a href="#complete-example-result-validation">Ejemplo completo: validación con Result</a></li>
+<li><a href="#combining-option-and-result">Combinar Option y Result</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar en la documentación" aria-label="Buscar en la documentación" aria-controls="site-results"><button type="submit" class="icon" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

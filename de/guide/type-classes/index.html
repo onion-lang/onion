@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Typklassen - Onion Programming Language</title>
+<meta name="description" content="Typklassen geben Onion Ad-hoc-Polymorphie: Sie schränken einen generischen Typ durch die Operationen ein, die er unterstützen muss, und der Compiler liefert bei…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Typklassen - Onion Programming Language">
+<meta property="og:description" content="Typklassen geben Onion Ad-hoc-Polymorphie: Sie schränken einen generischen Typ durch die Operationen ein, die er unterstützen muss, und der Compiler liefert bei…">
+<link rel="canonical" href="https://onion-lang.org/de/guide/type-classes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/type-classes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/type-classes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/type-classes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/type-classes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/type-classes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/type-classes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/type-classes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/type-classes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/type-classes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/type-classes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/type-classes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/type-classes/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/type-classes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/type-classes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/type-classes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/type-classes/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/type-classes/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../overview/" class="open">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li class="open"><a class="tab" href="../overview/">Sprachführer</a><ul>
+<li><a href="../overview/">Überblick</a></li>
+<li><a href="../basic-syntax/">Grundlegende Syntax</a></li>
+<li><a href="../variables-and-types/">Variablen und Typen</a></li>
+<li><a href="../control-flow/">Kontrollfluss</a></li>
+<li><a href="../functions/">Funktionen</a></li>
+<li><a href="../classes-and-objects/">Klassen und Objekte</a></li>
+<li><a href="../inheritance/">Vererbung</a></li>
+<li><a href="../null-safety/">Null-Sicherheit</a></li>
+<li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
+<li><a href="../collections/">Collections</a></li>
+<li><a href="./" aria-current="page">Typklassen</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools und Berechtigungen</a></li>
+<li><a href="../macros/">Makros</a></li>
+<li><a href="../web-apps/">Webanwendungen</a></li>
+<li><a href="../../tools/ai-agents/">KI-Agenten</a></li>
+<li><a href="../scripting/">Skripte</a></li>
+<li><a href="../java-interop/">Zusammenspiel mit Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="type-classes">Typklassen<a class="anchor" href="#type-classes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#declaring-a-trait">Einen Trait deklarieren</a></li>
+<li><a href="#providing-instances">Instanzen bereitstellen</a></li>
+<li><a href="#constrained-generics">Eingeschränkte generische Funktionen</a></li>
+<li><a href="#ground-dictionary-access">Direkter Zugriff auf die Instanz eines konkreten Typs</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Eingeschränkte Funktionen, die andere aufrufen</a></li>
+<li><a href="#the-built-in-numeric">Das eingebaute Numeric</a></li>
+<li><a href="#your-own-traits">Eigene Traits</a></li>
+<li><a href="#current-limitations">Derzeitige Einschränkungen</a></li>
+</ul></details>
+<p>Typklassen geben Onion <em>Ad-hoc-Polymorphie</em>: Sie schränken einen generischen Typ durch die Operationen ein, die er unterstützen muss, und der Compiler liefert bei jedem Aufruf die passende Implementierung. Deklariert werden sie im Stil von Rust-Traits, mit <code>trait</code>, <code>instance</code> und einer Kontextschranke <code>[T: Trait]</code>.</p>
+<h2 id="declaring-a-trait">Einen Trait deklarieren<a class="anchor" href="#declaring-a-trait" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein <code>trait</code> beschreibt Operationen über einem Typparameter:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+</code></pre></div>
+<p>Ein Trait darf Default-Methoden haben, genau wie ein Interface:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="s">"Hi "</span> + <span class="f">name</span>()
+}
+</code></pre></div>
+<h2 id="providing-instances">Instanzen bereitstellen<a class="anchor" href="#providing-instances" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine <code>instance</code> implementiert einen Trait für einen konkreten Typ:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Long</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Long</span> = <span class="n">0L</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Long</span>, b: <span class="t">Long</span>): <span class="t">Long</span> = a + b
+}
+</code></pre></div>
+<p>Es gibt höchstens <strong>eine Instanz je <code>(trait, type)</code></strong> (Kohärenz). Primitive und verpackte Form sind derselbe Typ, also sind <code>Numeric[Int]</code> und <code>Numeric[Integer]</code> eine einzige Instanz, und beide zu deklarieren ist ein Fehler. Die Regel gilt im ganzen Programm: Eine zweite <code>instance Numeric[Int]</code> in einem anderen <code>module</code> oder einer anderen Datei ist derselbe Fehler (E0097).</p>
+<p>Eine Instanz wird gefunden, wenn sie im Modul des Codes deklariert ist, der sie braucht, im Modul des Traits, im Modul des Typs oder in einer Datei ohne <code>module</code>-Zeile.</p>
+<h2 id="constrained-generics">Eingeschränkte generische Funktionen<a class="anchor" href="#constrained-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mit <code>[T: Numeric]</code> verlangen Sie, dass <code>T</code> eine <code>Numeric</code>-Instanz hat. Im Rumpf rufen Sie die Methoden des Traits über <code>Numeric[T]::method(...)</code> auf:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Double</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Double</span> = <span class="n">0.0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]))     <span class="c">// =&gt; 10</span>
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1.5</span>, <span class="n">2.5</span>, <span class="n">3.0</span>]))  <span class="c">// =&gt; 7.0</span>
+}
+</code></pre></div>
+<p>Der Compiler ermittelt bei jedem Aufruf die Instanz für das abgeleitete <code>T</code> und übergibt sie für Sie; Sie müssen sie nie erwähnen. Eine eingeschränkte Funktion für einen Typ ohne Instanz aufzurufen ist ein Kompilierfehler und kein Fehlschlag zur Laufzeit.</p>
+<p>Eine Kontextschranke lässt sich mit einer oberen Schranke <code>extends</code> kombinieren, und mehrere sind möglich: <code>[T extends Comparable[T]: Numeric]</code> oder <code>[T: Numeric, U: Numeric]</code>.</p>
+<h2 id="ground-dictionary-access">Direkter Zugriff auf die Instanz eines konkreten Typs<a class="anchor" href="#ground-dictionary-access" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Trait[ConcreteType]::method(...)</code> funktioniert direkt, außerhalb jeder generischen Funktion:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="t">Numeric</span>[<span class="t">Integer</span>]::<span class="f">plus</span>(<span class="n">3</span>, <span class="n">4</span>))  <span class="c">// =&gt; 7</span>
+}
+</code></pre></div>
+<h2 id="constrained-functions-calling-constrained-functions">Eingeschränkte Funktionen, die andere aufrufen<a class="anchor" href="#constrained-functions-calling-constrained-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine eingeschränkte Funktion kann eine andere mit demselben abstrakten Typparameter aufrufen; die Instanz wird automatisch weitergereicht:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+<span class="k">def</span> sumTwice[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(<span class="f">sum</span>(xs), <span class="f">sum</span>(xs))
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sumTwice</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))  <span class="c">// =&gt; 12</span>
+}
+</code></pre></div>
+<h2 id="the-built-in-numeric">Das eingebaute <code>Numeric</code><a class="anchor" href="#the-built-in-numeric" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion bringt einen Trait mit, <code>onion.typeclass.Numeric[T]</code>, mit <code>zero</code>, <code>one</code>, <code>plus</code> und <code>times</code>. Importieren Sie ihn, brauchen die folgenden Instanzen keine <code>instance</code>-Deklaration:</p>
+<div class="table" role="region" aria-label="Typ / Instanz / Hinweis" tabindex="0"><table>
+<thead><tr><th>Typ</th><th>Instanz</th><th>Hinweis</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code>, <code>Long</code></td><td>exakt</td><td>ein Überlauf wirft <code>ArithmeticException</code></td></tr>
+<tr><td><code>Double</code>, <code>Float</code></td><td>Gleitkomma</td><td><code>Float</code> addiert mit float-Genauigkeit</td></tr>
+<tr><td><code>BigInteger</code>, <code>BigDecimal</code></td><td>beliebige Genauigkeit</td><td><code>BigDecimal</code> rundet nie</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.typeclass.<span class="t">Numeric</span> }
+
+<span class="k">def</span> total[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">3</span>, <span class="n">4</span>]))        <span class="c">// =&gt; 7, an Int</span>
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">1.5</span>, <span class="n">2.0</span>]))    <span class="c">// =&gt; 3.5</span>
+}
+</code></pre></div>
+<ul>
+<li>Für einen anderen Typ schreiben Sie eine eigene <code>instance Numeric[Short] { ... }</code> mit allen vier Methoden.</li>
+<li>Eine zweite Instanz für einen Typ aus der Tabelle, etwa <code>instance Numeric[Int]</code>, ist E0097.</li>
+<li>Java-Code erhält eine Instanz über <code>Numeric.forInt()</code>, <code>forLong()</code>, <code>forDouble()</code>, <code>forFloat()</code>, <code>forBigInteger()</code> oder <code>forBigDecimal()</code>.</li>
+<li><code>Stats::sum</code> verwendet es noch nicht (RFC #2760).</li>
+</ul>
+<h2 id="your-own-traits">Eigene Traits<a class="anchor" href="#your-own-traits" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Typklassen sind nicht auf Zahlen beschränkt. Definieren Sie jeden Trait, den Sie brauchen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Eq</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">Boolean</span>
+}
+<span class="k">instance</span> <span class="t">Eq</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Boolean</span> = a == b
+}
+
+<span class="k">def</span> allSame[<span class="t">T</span>: <span class="t">Eq</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">Boolean</span> {
+  <span class="k">if</span> xs.<span class="f">size</span>() &lt; <span class="n">2</span> { <span class="k">return</span> <span class="k">true</span> }
+  <span class="k">val</span> head: <span class="t">T</span> = xs.<span class="f">get</span>(<span class="n">0</span>)
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs {
+    <span class="k">if</span> !<span class="t">Eq</span>[<span class="t">T</span>]::<span class="f">eq</span>(head, x) { <span class="k">return</span> <span class="k">false</span> }
+  }
+  <span class="k">return</span> <span class="k">true</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">7</span>, <span class="n">7</span>]))  <span class="c">// =&gt; true</span>
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">8</span>, <span class="n">7</span>]))  <span class="c">// =&gt; false</span>
+}
+</code></pre></div>
+<h2 id="current-limitations">Derzeitige Einschränkungen<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Die erste Version konzentriert sich auf die häufigen Fälle:</p>
+<ul>
+<li>Traits mit einem einzigen Parameter (<code>trait C[T]</code>).</li>
+<li>Kontextschranken an Funktionen und Methoden (<code>def f[T: C]</code>); eine Schranke an einer generischen <em>Klasse</em> (<code>class Box[T: C]</code>) wird geparst, aber noch nicht durchgesetzt.</li>
+<li>Methoden eines Traits werden ausdrücklich über <code>Trait[T]::method(...)</code> aufgerufen; die UFCS-Form <code>value.method(...)</code> gibt es noch nicht.</li>
+<li>Instanzen gelten für konkrete Typen (<code>instance Numeric[Integer]</code>), nicht für parametrisierte (<code>instance Numeric[List[T]]</code>).</li>
+<li><code>Numeric</code> ist der einzige eingebaute Trait; ein eingebautes <code>Eq</code>/<code>Ord</code> gibt es noch nicht.</li>
+<li>Der direkte Zugriff auf einen Trait aus einem anderen Paket, etwa <code>Numeric[Int]::zero()</code> beim eingebauten, ist vorerst E0003 (#2962). Rufen Sie ihn stattdessen aus einer eingeschränkten Funktion auf.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/type-classes.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../collections/"><span>Zurück</span>Collections</a>
+<a class="next" rel="next" href="../shapes/"><span>Weiter</span>Shapes</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#declaring-a-trait">Einen Trait deklarieren</a></li>
+<li><a href="#providing-instances">Instanzen bereitstellen</a></li>
+<li><a href="#constrained-generics">Eingeschränkte generische Funktionen</a></li>
+<li><a href="#ground-dictionary-access">Direkter Zugriff auf die Instanz eines konkreten Typs</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Eingeschränkte Funktionen, die andere aufrufen</a></li>
+<li><a href="#the-built-in-numeric">Das eingebaute Numeric</a></li>
+<li><a href="#your-own-traits">Eigene Traits</a></li>
+<li><a href="#current-limitations">Derzeitige Einschränkungen</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

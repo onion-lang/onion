@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Webアプリ - Onion Programming Language</title>
+<meta name="description" content="Onion は標準ライブラリだけで、シングルページアプリ（SPA）とその裏の JSON API を配信できます。画面を描くのはブラウザです。サーバは record を扱います。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Webアプリ - Onion Programming Language">
+<meta property="og:description" content="Onion は標準ライブラリだけで、シングルページアプリ（SPA）とその裏の JSON API を配信できます。画面を描くのはブラウザです。サーバは record を扱います。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/" class="open">言語ガイド</a></li>
+<li><a href="../testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li class="open"><a class="tab" href="../overview/">言語ガイド</a><ul>
+<li><a href="../overview/">言語概要</a></li>
+<li><a href="../basic-syntax/">基本構文</a></li>
+<li><a href="../variables-and-types/">変数と型</a></li>
+<li><a href="../null-safety/">Null安全</a></li>
+<li><a href="../control-flow/">制御フロー</a></li>
+<li><a href="../functions/">関数</a></li>
+<li><a href="../lambda-expressions/">ラムダ式</a></li>
+<li><a href="../classes-and-objects/">クラスとオブジェクト</a></li>
+<li><a href="../inheritance/">継承</a></li>
+<li><a href="../collections/">コレクション</a></li>
+<li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../java-interop/">Javaとの相互運用</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool と capability</a></li>
+<li><a href="../macros/">マクロ</a></li>
+<li><a href="./" aria-current="page">Webアプリ</a></li>
+<li><a href="../../tools/ai-agents/">AIエージェント</a></li>
+<li><a href="../scripting/">スクリプティング</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web">Webアプリ<a class="anchor" href="#web" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_1">始め方</a></li>
+<li><a href="#_2">完全なアプリ</a></li>
+<li><a href="#_3">ルート</a></li>
+<li><a href="#_4">クエリパラメータ</a></li>
+<li><a href="#_5">エラー</a></li>
+<li><a href="#_6">ログイン</a></li>
+<li class="sub"><a href="#_7">試行回数を制限する</a></li>
+<li class="sub"><a href="#_8">再起動後もセッションを残す</a></li>
+<li><a href="#typescriptreactvuevite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#_9">画面の配信</a></li>
+<li><a href="#_10">変更を画面へ送る</a></li>
+<li class="sub"><a href="#_11">部屋と、そこにいる人</a></li>
+<li class="sub"><a href="#_12">画面からのメッセージ</a></li>
+<li><a href="#_13">フィルタ</a></li>
+<li><a href="#_14">別オリジンからのリクエスト</a></li>
+</ul></details>
+<p>Onion は標準ライブラリだけで、シングルページアプリ（SPA）とその裏の JSON API を配信できます。画面を描くのはブラウザです。サーバは record を扱います。</p>
+<p>HTML テンプレート言語はありません。<strong>record が契約です。</strong> 入力を検証し、出力の形を決め、画面側をチェックする TypeScript の型にもなります。</p>
+<h2 id="_1">始め方<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p>API の <code>src/app.on</code>、画面の <code>web/</code>、テストができます。<code>onion init --web</code> は、今のディレクトリに同じものを作ります。</p>
+<h2 id="_2">完全なアプリ<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p><code>/api/client.js</code> はサーバが自分で作ります。Node.js もビルドも要りません。即時更新と画面内ルーティングを含む大きめの例は
+<a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a> にあります。</p>
+<h2 id="_3">ルート<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>ルートはメソッドとパスから始め、何を読み、何を返すかを続けて書きます。</p>
+<div class="table" role="region" aria-label="書き方 / 意味" tabindex="0"><table>
+<thead><tr><th>書き方</th><th>意味</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>本文はこの record です。ハンドラの第 2 引数になります</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>この record を 200 で返します。<code>null</code> は 404 です</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>本文なしの 204 を返します</td></tr>
+</tbody></table></div>
+<ul>
+<li>shape は JSON の shape です。record に <code>shape doc = json</code> と書きます。<code>Todo::doc().list()</code> はその配列です。</li>
+<li><code>case</code> つきの enum も shape を持てます。クライアントでは <code>type</code> で見分ける union になります（<a href="../shapes/#one-of-several">shape</a>）。</li>
+<li><code>req.longParam("id")</code> はパスから id を読みます。数値でなければ 404 です。</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code> はレスポンスに Cookie を付けます。</li>
+<li><code>server.get(...)</code> のようにサーバへ直接追加したルートも、API と並べて使えます。</li>
+</ul>
+<h2 id="_4">クエリパラメータ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>本文と同じように、record で読みます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>フィールドに使えるのは、スカラーとそのリストです。リストは <code>?tags=a&amp;tags=b</code> のように、同じ名前を繰り返したものです。</li>
+<li><code>T?</code> と、既定値のある項目は省略できます。省略したリストは空になります。</li>
+<li>合わないものがあれば 422 です。誤ったパラメータはすべて名前つきで返ります。</li>
+<li>ほかのルートでは、<code>req.params(Search::doc())</code> が同じ record を読みます。</li>
+</ul>
+<h2 id="_5">エラー<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="ステータス / 場面" tabindex="0"><table>
+<thead><tr><th>ステータス</th><th>場面</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>本文が JSON でない、またはオブジェクトでない</td></tr>
+<tr><td>403</td><td>別オリジンのページが変更を求めた</td></tr>
+<tr><td>404</td><td>ルートがない、またはハンドラが <code>null</code> を返した</td></tr>
+<tr><td>415</td><td>本文が <code>application/json</code> として送られていない</td></tr>
+<tr><td>422</td><td>フィールドが誤っている。誤りはすべて名前つきで返る</td></tr>
+<tr><td>任意</td><td>ハンドラが <code>Server::failure(status, message)</code> を投げた</td></tr>
+</tbody></table></div>
+<p>レスポンスは problem JSON（RFC 9457）です。クライアントはそれを、<code>status</code>・<code>message</code>・<code>errors</code> を持つ
+<code>ApiError</code> に変えます。</p>
+<p>独自の規則は record に書きます。そこで投げた <code>IllegalArgumentException</code> は、そのメッセージを持つ
+422 になります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="_6">ログイン<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// セッションが持つのはユーザー名</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code> はセッションの中身を返します。ログインしていなければ 401 です。<code>find(req)</code> は代わりに
+<code>null</code> を返します。</li>
+<li><code>Hash::password(text)</code> は、新しいパスワードについて保存するテキストを作ります。わざと時間をかけます。</li>
+<li>知らない名前のときは <code>checkPassword</code> に <code>null</code> を渡します。誤ったパスワードと同じ時間がかかるので、どの名前が存在するかは分かりません。</li>
+<li>Cookie が持つのは乱数のトークンだけで、画面のスクリプトからは読めません。HTTPS の後ろでは <code>Secure</code> が付きます。</li>
+<li>セッションは最後に使ってから 2 週間有効です。<code>lifetimeSeconds(n)</code> で変えられます。</li>
+</ul>
+<h3 id="_7">試行回数を制限する<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code> は試行を 1 回数えます。上限を超えると、待ち時間を示す 429 を返します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 15 分に 10 回まで</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>キーにアドレスを含めるので、他人が当てずっぽうを繰り返しても、本人は締め出されません。</li>
+<li>プロキシの後ろでは <code>server.behindProxy(true)</code> を呼びます。呼ばないと、全員がプロキシのアドレスになります。</li>
+<li>回数はサーバごとにメモリで数えます。</li>
+</ul>
+<h3 id="_8">再起動後もセッションを残す<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>セッションはメモリにあるので、再起動すると全員がログアウトします。データベースに置けば残ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li>テーブル <code>onion_session</code> は、なければ作ります。期限切れのセッションは削除します。</li>
+<li>ほかの <code>Db</code> の使い方と同じく、データベースのドライバを依存関係に加えてください。</li>
+<li><code>Sessions::database(db, User::doc())</code> は、テキストの代わりに record を保存します。</li>
+</ul>
+<h2 id="typescriptreactvuevite">TypeScript、React、Vue、Vite<a class="anchor" href="#typescriptreactvuevite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code> は、型つきのクライアントモジュールを返します。アプリのソースに書き出してください。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// Draft と照合される</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// コンパイルできない</span>
+</code></pre></div>
+<p>Onion の record でフィールド名を変えてファイルを書き直すと、画面側で直すべき場所を TypeScript
+コンパイラがすべて挙げます。</p>
+<ul>
+<li><strong>開発中</strong>は Vite に画面を配信させ、API の呼び出しを転送します。<code>vite.config.ts</code> に
+<code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code> と書きます。</li>
+<li><code>npm create vite@latest web -- --template react-ts</code> の後、Vite に必要な変更はこのプロキシの 1 行だけです。
+Cookie もサーバから送る変更も通ります。</li>
+<li><strong>本番</strong>ではビルド結果を配信します。<code>server.spa("web/dist")</code> です。</li>
+<li><code>Long</code> は画面では <code>number</code> です。正確に表せるのは 2^53 までです。</li>
+</ul>
+<h2 id="_9">画面の配信<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code> は、アプリのファイルと、画面が自分でルーティングするアドレスへの <code>index.html</code> を配信します。<code>/todos/7</code> を再読み込みしても動きます。</p>
+<ul>
+<li><code>index.html</code> を返すのはページの読み込みだけです。存在しないスクリプトや未知の API パスは 404 のままです。</li>
+<li><code>index.html</code> には <code>Cache-Control: no-cache</code> が付きます。新しいリリースはすぐに反映されます。</li>
+<li>スクリプトやスタイルは圧縮して送ります。ブラウザーがすでに持っていれば、中身のない 304 を返します。</li>
+</ul>
+<h2 id="_10">変更を画面へ送る<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// 聞いているすべてのページへ</span>
+</code></pre></div>
+<p>誰が聞けるかは検査で決めます。<code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code></p>
+<p>クエリも型つきで受け取れます。<code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code></p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>WebSocket を使うので、アプリをいくつのタブで開いても動きます。切断されると、クライアントがつなぎ直します。</li>
+<li>プロキシが WebSocket を通さない環境では、代わりに Server-Sent Events を使います。その場合、暗号化なしの
+HTTP では、ブラウザは 1 つのサーバーに全タブ合計で 6 本までしか接続しません。プロキシで WebSocket を通すか、
+HTTP/2 を使ってください。</li>
+<li>切断中に送った値は再送しません。<code>onOpen</code> で現在の状態を読み込んでください。</li>
+<li>受信が追いつかないページは切断します。ほかのページを待たせることはありません。</li>
+<li>接続が切れると <code>onLost</code> が呼ばれます。利用者に知らせるために使います。</li>
+</ul>
+<h3 id="_11">部屋と、そこにいる人<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>1 つのフィードで多くの部屋を扱えます。パスに部屋の名前を入れ、値を誰に送るかを指定します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// このページだけへ</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li><code>onOpen</code> は切断から戻るたびに動きます。ここで状態を送れば、ページは別のリクエストを出さずに済みます。</li>
+<li>変更を取りこぼさないためには、<code>onOpen</code> の中と、変更して送る場所とで、同じロックを取ってください。</li>
+<li><code>page.request()</code> は、ページが接続に使ったリクエストです。Cookie やクエリを読めます。</li>
+<li>ページが閉じられたことには、すぐに気づきます。ネットワークが切れた場合は 30 秒以内に気づきます。</li>
+</ul>
+<p>多人数で同時に編集する表計算
+<a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a> は、この機能で作っています。</p>
+<h3 id="_12">画面からのメッセージ<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>画面から送るときは <code>api.post</code> を使います。内容が検査され、返事も届きます。ゲームや既存のクライアントのように独自のプロトコルが要るときは、WebSocket をそのまま使えます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p>詳しくは<a href="../../reference/stdlib/#server">標準ライブラリ</a>の <code>Server</code> にあります。</p>
+<h2 id="_13">フィルタ<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>フィルタはすべてのリクエストの前後で動きます。ログやアクセス制限に使います。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>最初に追加したフィルタがいちばん外側です。</p>
+<h2 id="_14">別オリジンからのリクエスト<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF:</strong> 別サイトのページからの <code>POST</code>・<code>PUT</code>・<code>PATCH</code>・<code>DELETE</code> を API は拒否します。リクエストの出どころはブラウザが知らせるので、トークンは要りません。</li>
+<li><strong>CORS:</strong> <code>api.allowOrigin("https://app.example.com")</code> は、別の場所から配信するアプリを許可します。画面側では <code>createClient({ baseUrl: "https://api.example.com" })</code> を使います。</li>
+<li>この規則が及ぶのは API の接頭辞以下のパスだけです。ほかのルートには及びません。</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/web-apps.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../macros/"><span>前へ</span>マクロ</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>次へ</span>AIエージェント</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_1">始め方</a></li>
+<li><a href="#_2">完全なアプリ</a></li>
+<li><a href="#_3">ルート</a></li>
+<li><a href="#_4">クエリパラメータ</a></li>
+<li><a href="#_5">エラー</a></li>
+<li><a href="#_6">ログイン</a></li>
+<li class="sub"><a href="#_7">試行回数を制限する</a></li>
+<li class="sub"><a href="#_8">再起動後もセッションを残す</a></li>
+<li><a href="#typescriptreactvuevite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#_9">画面の配信</a></li>
+<li><a href="#_10">変更を画面へ送る</a></li>
+<li class="sub"><a href="#_11">部屋と、そこにいる人</a></li>
+<li class="sub"><a href="#_12">画面からのメッセージ</a></li>
+<li><a href="#_13">フィルタ</a></li>
+<li><a href="#_14">別オリジンからのリクエスト</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

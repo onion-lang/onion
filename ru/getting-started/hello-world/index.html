@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello World - Onion Programming Language</title>
+<meta name="description" content="Напишем и запустим вашу первую программу на Onion!">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Hello World - Onion Programming Language">
+<meta property="og:description" content="Напишем и запустим вашу первую программу на Onion!">
+<link rel="canonical" href="https://onion-lang.org/ru/getting-started/hello-world/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/hello-world/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/hello-world/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/hello-world/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/hello-world/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/hello-world/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/hello-world/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/hello-world/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/hello-world/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/hello-world/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/hello-world/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/hello-world/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/hello-world/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/hello-world/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/hello-world/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/getting-started/hello-world/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/hello-world/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/hello-world/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../installation/" class="open">Начало работы</a></li>
+<li><a href="../../guide/overview/">Руководство по языку</a></li>
+<li><a href="../../guide/testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li class="open"><a class="tab" href="../installation/">Начало работы</a><ul>
+<li><a href="../installation/">Установка</a></li>
+<li><a href="./" aria-current="page">Hello World</a></li>
+<li><a href="../quick-start/">Быстрый старт</a></li>
+<li><a href="../../guide/from-java/">Для программистов на Java</a></li>
+<li><a href="../../guide/from-kotlin/">Для программистов на Kotlin</a></li>
+<li><a href="../../guide/from-python/">Для программистов на Python</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">Руководство по языку</a></li>
+<li><a class="tab" href="../../guide/testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="hello-world">Hello World<a class="anchor" href="#hello-world" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#the-classic-hello-world">Классический Hello World</a></li>
+<li><a href="#running-your-program">Запуск программы</a></li>
+<li class="sub"><a href="#method-1-direct-execution-with-onion">Способ 1: прямой запуск командой onion</a></li>
+<li class="sub"><a href="#method-2-compilation-with-onionc">Способ 2: компиляция командой onionc</a></li>
+<li><a href="#understanding-the-code">Разбор кода</a></li>
+<li><a href="#more-examples">Ещё примеры</a></li>
+<li class="sub"><a href="#using-variables">Переменные</a></li>
+<li class="sub"><a href="#getting-user-input">Ввод данных пользователем</a></li>
+<li class="sub"><a href="#with-a-main-class">С главным классом</a></li>
+<li><a href="#command-line-arguments">Аргументы командной строки</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p>Напишем и запустим вашу первую программу на Onion!</p>
+<h2 id="the-classic-hello-world">Классический Hello World<a class="anchor" href="#the-classic-hello-world" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Создайте файл <code>Hello.on</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<p>Вот и всё! Эта единственная строка — полноценная программа на Onion.</p>
+<h2 id="running-your-program">Запуск программы<a class="anchor" href="#running-your-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Запустить программу на Onion можно двумя способами:</p>
+<h3 id="method-1-direct-execution-with-onion">Способ 1: прямой запуск командой <code>onion</code><a class="anchor" href="#method-1-direct-execution-with-onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Команда <code>onion</code> компилирует программу в памяти и сразу выполняет её:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion Hello.on
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Hello, World!
+</code></pre></div>
+<h3 id="method-2-compilation-with-onionc">Способ 2: компиляция командой <code>onionc</code><a class="anchor" href="#method-2-compilation-with-onionc" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Скомпилируйте программу в файлы <code>.class</code> и запустите её с помощью Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># Compile</span>
+onionc Hello.on
+
+<span class="c"># Run with Java</span>
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p>Инструкции из <code>Hello.on</code> становятся классом <code>HelloMain</code>. <code>onion.jar</code> лежит в каталоге, куда установлен Onion. В Windows пишите <code>;</code> вместо <code>:</code>.</p>
+<h2 id="understanding-the-code">Разбор кода<a class="anchor" href="#understanding-the-code" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+</code></pre></div>
+<ul>
+<li><code>println()</code> - Выводит значение и перевод строки. Это краткая запись <code>IO::println()</code></li>
+<li><code>IO</code> - Встроенный модуль ввода и вывода</li>
+<li><code>::</code> - Вызывает статический метод, как <code>.</code> в Java</li>
+<li><code>"Hello, World!"</code> - Строковый литерал</li>
+</ul>
+<h2 id="more-examples">Ещё примеры<a class="anchor" href="#more-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-variables">Переменные<a class="anchor" href="#using-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> message: <span class="t">String</span> = <span class="s">"Hello, Onion!"</span>
+<span class="f">println</span>(message)
+</code></pre></div>
+<h3 id="getting-user-input">Ввод данных пользователем<a class="anchor" href="#getting-user-input" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span> = <span class="t">IO</span>::<span class="f">readln</span>(<span class="s">"What's your name? "</span>)
+<span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+</code></pre></div>
+<p>Запустите:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion greeting.on
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">What's your name? Alice
+Hello, Alice!
+</code></pre></div>
+<h3 id="with-a-main-class">С главным классом<a class="anchor" href="#with-a-main-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Программу можно написать и с явным определением класса:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">HelloWorld</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Hello, World!"</span>)
+    }
+}
+</code></pre></div>
+<p>Это привычная для Java форма метода main.</p>
+<h2 id="command-line-arguments">Аргументы командной строки<a class="anchor" href="#command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Аргументы командной строки приходят в метод <code>main</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">ArgsDemo</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Number of arguments: "</span> + args.length)
+      <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; args.length; i = i + <span class="n">1</span> {
+        <span class="f">println</span>(<span class="s">"Arg "</span> + i + <span class="s">": "</span> + args[i])
+      }
+    }
+}
+</code></pre></div>
+<p>Запуск с аргументами:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ArgsDemo.on hello world 123
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Number of arguments: 3
+Arg 0: hello
+Arg 1: world
+Arg 2: 123
+</code></pre></div>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Первая программа на Onion написана. Продолжайте здесь:</p>
+<ul>
+<li><a href="../quick-start/">Быстрый старт</a> - Самое важное о языке</li>
+<li><a href="../../guide/basic-syntax/">Базовый синтаксис</a> - Переменные, типы и операторы</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/getting-started/hello-world.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../installation/"><span>Назад</span>Установка</a>
+<a class="next" rel="next" href="../quick-start/"><span>Далее</span>Быстрый старт</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#the-classic-hello-world">Классический Hello World</a></li>
+<li><a href="#running-your-program">Запуск программы</a></li>
+<li class="sub"><a href="#method-1-direct-execution-with-onion">Способ 1: прямой запуск командой onion</a></li>
+<li class="sub"><a href="#method-2-compilation-with-onionc">Способ 2: компиляция командой onionc</a></li>
+<li><a href="#understanding-the-code">Разбор кода</a></li>
+<li><a href="#more-examples">Ещё примеры</a></li>
+<li class="sub"><a href="#using-variables">Переменные</a></li>
+<li class="sub"><a href="#getting-user-input">Ввод данных пользователем</a></li>
+<li class="sub"><a href="#with-a-main-class">С главным классом</a></li>
+<li><a href="#command-line-arguments">Аргументы командной строки</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

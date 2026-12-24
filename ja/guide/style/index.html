@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コーディング規約 - Onion Programming Language</title>
+<meta name="description" content="ほかの人がすぐに読める Onion の書き方です。空白は onion fmt が整えます。それ以外の決まりを、ここにまとめます。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="コーディング規約 - Onion Programming Language">
+<meta property="og:description" content="ほかの人がすぐに読める Onion の書き方です。空白は onion fmt が整えます。それ以外の決まりを、ここにまとめます。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/style/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/">言語ガイド</a></li>
+<li><a href="../testing/" class="open">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../overview/">言語ガイド</a></li>
+<li class="open"><a class="tab" href="../testing/">実務で使う</a><ul>
+<li><a href="../testing/">テスト</a></li>
+<li><a href="../debugging/">デバッグ</a></li>
+<li><a href="../database/">データベース</a></li>
+<li><a href="../production/">本番運用</a></li>
+<li><a href="./" aria-current="page">コーディング規約</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="_1">コーディング規約<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_2">名前</a></li>
+<li><a href="#_3">見た目</a></li>
+<li><a href="#_4">簡単な形を選ぶ</a></li>
+<li><a href="#_5">無い値とエラー</a></li>
+<li><a href="#_6">プロジェクト</a></li>
+<li><a href="#_7">コメント</a></li>
+<li><a href="#_8">道具に検査させる</a></li>
+<li><a href="#_9">次のステップ</a></li>
+</ul></details>
+<p>ほかの人がすぐに読める Onion の書き方です。空白は <code>onion fmt</code> が整えます。それ以外の決まりを、ここにまとめます。</p>
+<h2 id="_2">名前<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="対象 / 書き方 / 例" tabindex="0"><table>
+<thead><tr><th>対象</th><th>書き方</th><th>例</th></tr>
+</thead>
+<tbody>
+<tr><td>クラス、レコード、インタフェース、enum、trait</td><td><code>UpperCamelCase</code> の名詞</td><td><code>OrderStore</code></td></tr>
+<tr><td>関数、メソッド、変数、引数</td><td><code>lowerCamelCase</code></td><td><code>findOrder</code>、<code>lineCount</code></td></tr>
+<tr><td>定数（<code>static val</code>）、enum の定数</td><td><code>UPPER_CASE</code></td><td><code>MAX_RETRIES</code></td></tr>
+<tr><td>型引数</td><td>大文字一つ</td><td><code>T</code>、<code>K</code>、<code>V</code></td></tr>
+<tr><td>モジュール</td><td>小文字を点でつなぐ</td><td><code>shop.orders</code></td></tr>
+<tr><td>ファイル</td><td>小文字。中身を表す名前にし、クラスごとには分けない</td><td><code>orders.on</code></td></tr>
+<tr><td>テストのファイル</td><td>同じ名前に <code>_test</code> を付ける</td><td><code>orders_test.on</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>はい・いいえを返す関数は、<code>isEmpty</code>、<code>hasNext</code> のように、問いとして読める名前にします。</li>
+<li>パターンの中では、小文字で始まる名前は新しい変数になり、大文字で始まる名前は値の比較になります。上の決まりを守らないと、<code>case limit =&gt;</code> は見かけと違う動きをします。</li>
+</ul>
+<h2 id="_3">見た目<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>字下げは空白 2 個、1 行は 120 文字までです。</li>
+<li>セミコロンは書きません。</li>
+<li><code>public:</code> と <code>private:</code> は、クラスと同じ深さに置きます。最初の区画より前のメンバは非公開です。</li>
+<li><code>=</code> の後ろには短い式を一つだけ書きます。それより長いものには波括弧を使います。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop.orders
+
+<span class="k">record</span> <span class="t">Line</span>(product: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = price * count
+}
+
+<span class="c">/** The orders of one day. */</span>
+<span class="k">class</span> <span class="t">Orders</span> {
+  <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">Line</span>] = []
+
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(line: <span class="t">Line</span>): <span class="t">void</span> { lines &lt;&lt; line }
+
+  <span class="c">/** The sum over all lines, before tax. */</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = lines.map { l -&gt; l.<span class="f">total</span>() }.<span class="f">fold</span>(<span class="n">0</span>) { sum, n -&gt; sum + n }
+
+  <span class="k">def</span> <span class="f">largest</span>(): <span class="t">Line</span>? {
+    <span class="k">var</span> best: <span class="t">Line</span>? = <span class="k">null</span>
+    <span class="k">foreach</span> line <span class="k">in</span> lines {
+      <span class="k">if</span> best == <span class="k">null</span> || line.<span class="f">total</span>() &gt; best.<span class="f">total</span>() { best = line }
+    }
+    <span class="k">return</span> best
+  }
+}
+</code></pre></div>
+<h2 id="_4">簡単な形を選ぶ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="場面 / 書き方" tabindex="0"><table>
+<thead><tr><th>場面</th><th>書き方</th></tr>
+</thead>
+<tbody>
+<tr><td>変わらない値</td><td><code>val</code>。代入し直すときだけ <code>var</code> を使います</td></tr>
+<tr><td>右側を見れば型が分かる</td><td>型を書かずに <code>val name = "ann"</code></td></tr>
+<tr><td>公開する関数</td><td>引数と戻り値の型を必ず書きます</td></tr>
+<tr><td>データ</td><td>フィールドを持つクラスではなく <code>record</code></td></tr>
+<tr><td>何種類かのうちの一つ</td><td><code>sealed interface</code> か、<code>case</code> を持つ <code>enum</code> と、<code>match</code></td></tr>
+<tr><td>リストから別のリストを作る</td><td><code>map</code>、<code>filter</code>、<code>fold</code></td></tr>
+<tr><td>要素ごとに何かをする</td><td><code>foreach</code></td></tr>
+<tr><td>状態の要らない補助関数</td><td><code>static</code> メソッドだけのクラスではなく、トップレベルの関数</td></tr>
+<tr><td>値を埋め込んだ文字列</td><td><code>+</code> ではなく <code>"#{name}: #{count}"</code></td></tr>
+</tbody></table></div>
+<h2 id="_5">無い値とエラー<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="場面 / 書き方" tabindex="0"><table>
+<thead><tr><th>場面</th><th>書き方</th></tr>
+</thead>
+<tbody>
+<tr><td>値が無いことがあり、理由は呼び出し側に分かる</td><td><code>T?</code> を返す</td></tr>
+<tr><td>何が悪かったかを呼び出し側に伝える</td><td><code>Result[T, E]</code> を返す</td></tr>
+<tr><td>外から来たものを読む</td><td>shape。すべての理由を持つ <code>Outcome</code> を返します</td></tr>
+<tr><td>プログラム自体の誤り、続けられない状態</td><td><code>throw</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><code>!!</code> は、値がある理由を言えるところでだけ使います。たいていは <code>?:</code>、<code>?.</code>、<code>if x != null</code> が向いています。</li>
+<li>対処できる例外だけを捕まえます。<code>catch e: Exception</code> を書くのは、ログに残す、プログラムの一番外側だけです。</li>
+<li><code>catch</code> を空にしないでください。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parsePort</span>(text: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">val</span> port = text.<span class="f">toIntOrNull</span>()
+  <span class="k">if</span> port == <span class="k">null</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a number: "</span> + text) }
+  <span class="k">if</span> port &lt; <span class="n">1</span> || port &gt; <span class="n">65535</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"out of range: "</span> + port) }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(port)
+}
+
+<span class="k">foreach</span> text <span class="k">in</span> [<span class="s">"8080"</span>, <span class="s">"http"</span>, <span class="s">"99999"</span>] {
+  <span class="f">parsePort</span>(text) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(port) =&gt; <span class="f">println</span>(<span class="s">"port "</span> + port)
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(why) =&gt; <span class="f">println</span>(why)
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">port 8080
+not a number: http
+out of range: 99999
+</code></pre></div>
+<h2 id="_6">プロジェクト<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>ファイルが増えてきたら、<strong>どのファイルも <code>module</code> で始めます。</strong> 同じ名前のクラスがあっても、ぶつかりません。</li>
+<li><strong>内容で分けます。</strong> <code>shop.orders</code> や <code>shop.billing</code> とし、<code>models</code> や <code>utils</code> のような種類では分けません。</li>
+<li>データベースや時計など、<strong>クラスが必要とするものはコンストラクタに渡します。</strong> テストで
+<a href="../testing/">差し替えられます</a>。</li>
+<li><strong><code>src/main.on</code> は短く保ちます。</strong> 設定を読み、部品を組み立てて動かすだけにします。</li>
+<li><strong><code>internal</code></strong> は、メンバやクラスをほかのモジュールから隠します。</li>
+</ul>
+<h2 id="_7">コメント<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>何をしているかではなく、なぜそうするかを書きます。何をしているかは、コードが語ります。</li>
+<li>公開するクラスや関数の前の <code>/** ... */</code> は、そのまま文書になります。<code>onion doc</code> とエディタが表示します。最初の一文だけで意味が通るようにしてください。</li>
+</ul>
+<h2 id="_8">道具に検査させる<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># src/ と tests/ の空白を整える</span>
+onion fmt --check                 <span class="c"># CI で使う。整っていなければ失敗する</span>
+onion check --deny-warnings       <span class="c"># 警告をすべてエラーにする</span>
+</code></pre></div>
+<p>警告は、隠さずに直します。警告のほうが間違っているときは、<code>--Wno</code> にコードを書いて、その種類だけを止めます。</p>
+<h2 id="_9">次のステップ<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../testing/">テスト</a></li>
+<li><a href="../null-safety/">Null安全</a></li>
+<li><a href="../classes-and-objects/">クラスとオブジェクト</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/style.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../production/"><span>前へ</span>本番運用</a>
+<a class="next" rel="next" href="../../examples/"><span>次へ</span>概要</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_2">名前</a></li>
+<li><a href="#_3">見た目</a></li>
+<li><a href="#_4">簡単な形を選ぶ</a></li>
+<li><a href="#_5">無い値とエラー</a></li>
+<li><a href="#_6">プロジェクト</a></li>
+<li><a href="#_7">コメント</a></li>
+<li><a href="#_8">道具に検査させる</a></li>
+<li><a href="#_9">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

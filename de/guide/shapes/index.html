@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shapes - Onion Programming Language</title>
+<meta name="description" content="Ein Shape beschreibt, wie ein Text und ein typisierter Wert einander entsprechen. Sie deklarieren ihn einmal; Parsen, Ausgeben und die Meldung von Fehlern…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Shapes - Onion Programming Language">
+<meta property="og:description" content="Ein Shape beschreibt, wie ein Text und ein typisierter Wert einander entsprechen. Sie deklarieren ihn einmal; Parsen, Ausgeben und die Meldung von Fehlern…">
+<link rel="canonical" href="https://onion-lang.org/de/guide/shapes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/shapes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/shapes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/shapes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/shapes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/shapes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/shapes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/shapes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/shapes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/shapes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/shapes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/shapes/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/shapes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/shapes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/shapes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/shapes/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/shapes/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../overview/" class="open">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li class="open"><a class="tab" href="../overview/">Sprachführer</a><ul>
+<li><a href="../overview/">Überblick</a></li>
+<li><a href="../basic-syntax/">Grundlegende Syntax</a></li>
+<li><a href="../variables-and-types/">Variablen und Typen</a></li>
+<li><a href="../control-flow/">Kontrollfluss</a></li>
+<li><a href="../functions/">Funktionen</a></li>
+<li><a href="../classes-and-objects/">Klassen und Objekte</a></li>
+<li><a href="../inheritance/">Vererbung</a></li>
+<li><a href="../null-safety/">Null-Sicherheit</a></li>
+<li><a href="../lambda-expressions/">Lambda-Ausdrücke</a></li>
+<li><a href="../collections/">Collections</a></li>
+<li><a href="../type-classes/">Typklassen</a></li>
+<li><a href="./" aria-current="page">Shapes</a></li>
+<li><a href="../tools/">Tools und Berechtigungen</a></li>
+<li><a href="../macros/">Makros</a></li>
+<li><a href="../web-apps/">Webanwendungen</a></li>
+<li><a href="../../tools/ai-agents/">KI-Agenten</a></li>
+<li><a href="../scripting/">Skripte</a></li>
+<li><a href="../java-interop/">Zusammenspiel mit Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="shapes">Shapes<a class="anchor" href="#shapes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#from-re-or-shape">from re"…" oder shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) oder shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Das Problem dahinter</a></li>
+<li><a href="#declaring-a-shape">Einen Shape deklarieren</a></li>
+<li><a href="#reading">Lesen</a></li>
+<li><a href="#reading-many-lines">Viele Zeilen lesen</a></li>
+<li><a href="#writing">Schreiben</a></li>
+<li><a href="#documents">Dokumente</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">Listen, verschachtelte Records und fehlende Schlüssel</a></li>
+<li class="sub"><a href="#default-values">Vorgabewerte</a></li>
+<li class="sub"><a href="#what-each-format-reads">Was jedes Format liest</a></li>
+<li class="sub"><a href="#one-of-several">Eines von mehreren</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">Ein JSON Schema für strukturierte Ausgabe</a></li>
+<li><a href="#files-and-urls">Dateien und URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Verlustfreie Shapes: L1 und L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Eine Datei durch die Linse bearbeiten</a></li>
+<li><a href="#checking-a-shape-at-build-time">Einen Shape beim Bauen prüfen</a></li>
+<li><a href="#writing-your-own-shape">Einen eigenen Shape schreiben</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Wann Sie Shapes direkt verwenden</a></li>
+<li><a href="#see-also">Siehe auch</a></li>
+</ul></details>
+<p>Ein <strong>Shape</strong> beschreibt, wie ein Text und ein typisierter Wert einander entsprechen. Sie deklarieren ihn einmal; Parsen, Ausgeben und die Meldung von Fehlern ergeben sich alle aus dieser einen Beschreibung.</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code> oder <code>shape</code>?<a class="anchor" href="#from-re-or-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Beide leiten aus einem regulären Ausdruck einen Parser für einen Record ab. Sie unterscheiden sich darin, was Sie bei einem Fehlschlag erhalten.</p>
+<div class="table" role="region" aria-label="Sie brauchen / Schreiben Sie" tabindex="0"><table>
+<thead><tr><th>Sie brauchen</th><th>Schreiben Sie</th></tr>
+</thead>
+<tbody>
+<tr><td>einen Wert oder <code>null</code>; fehlerhafte Zeilen überspringen</td><td><code>record R(...) from re"…"</code> → <code>R::parse</code>, <code>R::parseAll</code></td></tr>
+<tr><td>den Grund, warum eine Zeile scheiterte, oder das Zurückschreiben mit <code>print</code></td><td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td></tr>
+<tr><td>mehrere Formate für einen Record</td><td>mehrere <code>shape</code>-Klauseln (<code>from</code> darf danebenstehen)</td></tr>
+</tbody></table></div>
+<p>Kurz gesagt: <code>from</code>, wenn Sie nur die Treffer interessieren; <code>shape</code>, wenn auch der Rest zählt.</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code> oder <code>shape doc = json</code>?<a class="anchor" href="#derive-or-json-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Beide wandeln einen Record in JSON um und zurück. Sie unterscheiden sich im Umfang und darin, was Sie bei einem Fehlschlag erhalten.</p>
+<div class="table" role="region" aria-label="/ derive!(Json, Yaml) / shape doc = json" tabindex="0"><table>
+<thead><tr><th></th><th><code>derive!(Json, Yaml)</code></th><th><code>shape doc = json</code></th></tr>
+</thead>
+<tbody>
+<tr><td>Komponenten</td><td>Skalare und <code>T?</code> eines Skalars</td><td>Skalare, <code>T?</code>, <code>List</code>, verschachtelte Records</td></tr>
+<tr><td>Fehlschlag</td><td><code>null</code></td><td><code>Outcome</code> mit jedem Defekt und seinem Pfad</td></tr>
+<tr><td>Formate</td><td>JSON und YAML</td><td>nur JSON</td></tr>
+<tr><td>Aufruf</td><td><code>u.toJson()</code>, <code>User::fromJson(s)</code></td><td><code>Doc::doc().print(d)</code>, <code>Doc::doc().parse(s)</code></td></tr>
+<tr><td>Extras</td><td><code>toMap</code> / <code>fromMap</code></td><td><code>jsonSchema()</code>, Gesetze</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> Der Record ist flach und besteht aus Skalaren, Sie wollen den einzeiligen Aufruf oder brauchen YAML.</li>
+<li><strong><code>shape doc = json</code>:</strong> Der Record enthält Listen oder verschachtelte Records, Sie müssen angeben, <em>warum</em> eine Eingabe scheiterte, oder Sie brauchen ein JSON Schema.</li>
+</ul>
+<h2 id="the-problem-it-solves">Das Problem dahinter<a class="anchor" href="#the-problem-it-solves" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Eine Logzeile in einen Record zu lesen war schon immer möglich:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> rows = <span class="t">Access</span>::<span class="f">parseAll</span>(logText)
+</code></pre></div>
+<p>Wenden Sie das auf tausend Zeilen an, von denen fünf beschädigt sind, erhalten Sie 995 Ergebnisse. Die übrigen fünf sind weg: nicht gezählt, nicht gemeldet und nicht zu unterscheiden von einer Datei, die nie mehr als 995 Zeilen hatte. <code>Access::parse</code> liefert für eine davon <code>null</code>, genau wie für eine Zeile, die gar kein Eintrag eines Zugriffslogs ist.</p>
+<h2 id="declaring-a-shape">Einen Shape deklarieren<a class="anchor" href="#declaring-a-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+</code></pre></div>
+<p><code>shape name = ...</code> gibt dieser Grenze einen Namen, sodass ein Record beliebig viele davon tragen kann:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+  <span class="k">shape</span> tabbed = <span class="f">re</span><span class="s">"(\S+)\t(\w+)\t(\S+)\t(\d+)"</span>
+  <span class="k">shape</span> doc    = json
+}
+</code></pre></div>
+<p><code>shape</code> ist ein kontextabhängiges Schlüsselwort und bleibt als gewöhnlicher Bezeichner verwendbar.</p>
+<h2 id="reading">Lesen<a class="anchor" href="#reading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parse</code> liefert ein <code>Outcome</code>: einen Wert oder <strong>jeden</strong> Grund, warum es keinen gibt.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> o = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(line)
+<span class="k">if</span> o.<span class="f">isOk</span>() { <span class="f">println</span>(o.<span class="f">get</span>().<span class="f">path</span>()) }
+<span class="k">else</span>        { <span class="f">println</span>(o.<span class="f">describe</span>()) }
+</code></pre></div>
+<p>Ein Defekt weiß, woher er stammt und was erwartet wurde:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET"</span>)
+<span class="c">// ip: ... no. The whole line did not match:</span>
+<span class="c">//   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"</span>
+
+<span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET /x 99999999999"</span>)
+<span class="c">//   status: expected Int, found 99999999999      &lt;- a broken field, not a non-match</span>
+</code></pre></div>
+<p>Genau diesen Unterschied kann <code>from re"..."</code> nicht ausdrücken: Es liefert in beiden Fällen <code>null</code>.</p>
+<h2 id="reading-many-lines">Viele Zeilen lesen<a class="anchor" href="#reading-many-lines" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(logText)
+
+<span class="k">val</span> rows    = <span class="t">Outcome</span>::<span class="f">values</span>(each)     <span class="c">// the 995 that read</span>
+<span class="k">val</span> defects = <span class="t">Outcome</span>::<span class="f">defects</span>(each)    <span class="c">// the 5 that did not, with line numbers</span>
+
+<span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> defects {
+  <span class="f">println</span>(<span class="s">"line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+}
+</code></pre></div>
+<p>Verwenden Sie stattdessen <code>lines()</code>, wenn ein Teilergebnis sinnlos ist: Es gilt alles oder nichts, und die Defekte aller fehlerhaften Zeilen werden gemeinsam gemeldet.</p>
+<h2 id="writing">Schreiben<a class="anchor" href="#writing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein Shape gibt Werte auch aus, und beide Richtungen passen zusammen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="t">Access</span>::<span class="f">common</span>()
+s.<span class="f">parse</span>(s.<span class="f">print</span>(row)).<span class="f">get</span>() == row     <span class="c">// true</span>
+</code></pre></div>
+<p>Nicht jedes Muster kann ausgeben. <code>\s+</code> als Trenner hat keine eindeutige Schreibweise (wie viele Leerzeichen?), daher ist ein solcher Shape nur lesbar und sagt das auch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> loose = <span class="f">re</span><span class="s">"(-?\d+)\s+(-?\d+)"</span>
+}
+
+<span class="t">Pt</span>::<span class="f">loose</span>().<span class="f">canPrint</span>()     <span class="c">// false</span>
+</code></pre></div>
+<p>Das ist eine Frage, die Sie stellen können, und keine Methode, die stillschweigend fehlt.</p>
+<p>Manche Shapes können ausgeben und lehnen einen bestimmten Wert trotzdem ab, wenn seine Ausgabe den Hin- und Rückweg brechen würde. <code>lines()</code> und <code>sepBy(separator)</code> verbinden die Texte der Elemente mit einem Trennzeichen (Zeilenumbruch oder Trenntext), damit sich beim Zurücklesen eine echte Grenze vom Inhalt eines Elements unterscheiden lässt. Enthält der Text eines Elements dieses Trennzeichen bereits, entstünde beim Verbinden stillschweigend ein falsches zusätzliches Element. Statt falsch auszugeben, werfen beide <code>IllegalArgumentException</code> und nennen den Index des Elements:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> intList: <span class="t">Shape</span>[<span class="t">List</span>[<span class="t">Int</span>]] = intShape.<span class="f">sepBy</span>(<span class="s">","</span>)
+intList.<span class="f">print</span>(evilInts)   <span class="c">// throws: element at index 1 contains the separator, ...</span>
+</code></pre></div>
+<p><code>shape name = config</code> hat denselben Schutz eine Ebene höher: Eine Zeile <code>key = value</code> reicht bis zum Zeilenende, daher lässt sich auch ein Wert, dessen Text einen Zeilenumbruch enthält, nicht darstellen. <code>print</code> und <code>printLossless</code> werfen eine Exception, die das Feld nennt, statt einen falschen Eintrag einzuschleusen.</p>
+<h2 id="documents">Dokumente<a class="anchor" href="#documents" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nennen Sie statt eines Musters ein Format, wird ein strukturiertes Dokument gelesen, mit den Namen der Komponenten als Schlüsseln:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="t">Person</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">: 30}"</span>)
+<span class="c">//   name: expected String, found absent</span>
+</code></pre></div>
+<p>Unterstützt werden die Formate <code>json</code>, <code>yaml</code>, <code>toml</code> und <code>config</code>. Ein unbekannter Name ist ein Kompilierfehler (E0076).</p>
+<h3 id="lists-nested-records-and-absent-keys">Listen, verschachtelte Records und fehlende Schlüssel<a class="anchor" href="#lists-nested-records-and-absent-keys" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ein <code>json</code>-, <code>yaml</code>- oder <code>toml</code>-Shape liest Struktur und nicht nur Skalare. Neben den skalaren Typen dürfen seine Komponenten sein:</p>
+<ul>
+<li><code>List[S]</code> für einen Skalar <code>S</code>: ein JSON-Array dieses Skalars</li>
+<li><code>R</code>, ein Record mit eigenem json-, yaml- oder toml-Shape: ein verschachteltes Objekt</li>
+<li><code>List[R]</code> eines solchen Records: ein Array von Objekten</li>
+<li>ein Enum mit <code>case</code>, das einen json-Shape deklariert: <a href="#one-of-several">eines von mehreren Objekten</a></li>
+<li><code>T?</code> von all diesen: Der Schlüssel darf fehlen oder <code>null</code> sein, und die Komponente ist dann <code>null</code></li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, decisions: <span class="t">List</span>[<span class="t">String</span>], actions: <span class="t">List</span>[<span class="t">Action</span>], lead: <span class="t">Action</span>?) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">nested</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> v = <span class="k">new</span> <span class="t">Summary</span>(<span class="s">"sync"</span>, [<span class="s">"ship"</span>], [<span class="k">new</span> <span class="t">Action</span>(<span class="s">"sato"</span>, <span class="s">"review"</span>)], <span class="k">null</span>)
+    <span class="k">return</span> <span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">print</span>(v)).<span class="f">get</span>() == v
+  }
+}
+</code></pre></div>
+<p>Ein verschachtelter Record wird über seinen <strong>ersten</strong> json-Shape in Deklarationsreihenfolge gelesen, oder über seinen ersten yaml- oder toml-Shape, wenn er keinen json-Shape hat. Der Record darf überall deklariert sein und sich sogar selbst enthalten (<code>record Node(name: String, kids: List[Node])</code>).</p>
+<p>Fehlschläge sammeln sich weiterhin, und jeder nennt den ganzen Pfad zu seiner Stelle. Ein fehlerhaftes Element verdeckt nie seine Nachbarn:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">title</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">t</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">decisions</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, 3], </span><span class="e">\"</span><span class="s">actions</span><span class="e">\"</span><span class="s">: [{</span><span class="e">\"</span><span class="s">owner</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">o</span><span class="e">\"</span><span class="s">}, 5]}"</span>)
+<span class="c">//   decisions[1]: expected String, found 3</span>
+<span class="c">//   actions[0].task: expected String, found absent</span>
+<span class="c">//   actions[1]: expected object, found 5</span>
+</code></pre></div>
+<p>Ein <code>yaml</code>-Shape liest einen Workflow oder eine Compose-Datei genauso, ein <code>toml</code>-Shape eine <code>Cargo.toml</code>, und ein Defekt nennt die Zeile:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Step</span>(name: <span class="t">String</span>?, uses: <span class="t">String</span>?, run: <span class="t">String</span>?) { <span class="k">shape</span> doc = yaml }
+<span class="k">record</span> <span class="t">Job</span>(steps: <span class="t">List</span>[<span class="t">Step</span>]) { <span class="k">shape</span> doc = yaml }
+
+<span class="k">val</span> job = <span class="t">Job</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"job.yaml"</span>))
+job.<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:4: steps[1].run: expected String, found 5</span>
+</code></pre></div>
+<h3 id="default-values">Vorgabewerte<a class="anchor" href="#default-values" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Der Vorgabewert einer Komponente gilt, wenn ihr Schlüssel in einem <code>json</code>-, <code>yaml</code>-, <code>toml</code>- oder <code>config</code>-Dokument fehlt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Service</span>(host: <span class="t">String</span>, port: <span class="t">Int</span> = <span class="n">8080</span>, note: <span class="t">String</span>? = <span class="s">"none"</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">}"</span>).<span class="f">get</span>())
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">note</span><span class="e">\"</span><span class="s">: null}"</span>).<span class="f">get</span>())
+<span class="c">// Service(host=a, port=8080, note=none)</span>
+<span class="c">// Service(host=a, port=8080, note=null)</span>
+</code></pre></div>
+<ul>
+<li>Ein vorhandener Schlüssel wird wie immer gelesen. Ein falscher Wert ist ein Defekt und wird nicht durch den Vorgabewert ersetzt.</li>
+<li>Ein ausdrückliches <code>null</code> bleibt bei einem <code>T?</code> erhalten. Bei jeder anderen Komponente ist es ein Defekt.</li>
+<li>Ein Vorgabewert darf eine frühere Komponente lesen: <code>record Span(from: Int, to: Int = from + 1)</code>.</li>
+<li><code>print</code> schreibt jede Komponente. <code>parseLossless</code> und <code>printLossless</code> eines <code>config</code>-Shapes fügen für einen verwendeten Vorgabewert keine Zeile hinzu. Ein <code>config</code>-Shape kann für eine Komponente mit Vorgabewert kein <code>null</code> schreiben und wirft <code>IllegalArgumentException</code>.</li>
+<li>Ein Regex-Shape und <code>derive!</code> verwenden keine Vorgabewerte.</li>
+</ul>
+<h3 id="what-each-format-reads">Was jedes Format liest<a class="anchor" href="#what-each-format-reads" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Nur <code>json</code>, <code>yaml</code> und <code>toml</code> reichen so weit. Ein Regex- oder <code>config</code>-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.</p>
+<p><code>T?</code> eines Skalars nimmt ein Regex- oder <code>config</code>-Shape ebenso an wie die anderen: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als <code>null</code> gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (<code>""</code> bei einem <code>String</code>). Auch <code>derive!(Json, Yaml)</code> nimmt <code>T?</code> an: Ein fehlender Schlüssel oder ein JSON-null wird als <code>null</code> gelesen, und eine <code>null</code>-Komponente wird als echtes JSON-/YAML-<code>null</code> geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.</p>
+<h3 id="one-of-several">Eines von mehreren<a class="anchor" href="#one-of-several" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ein Enum mit <code>case</code> liest ein Objekt, das von einer von mehreren Arten ist. Der Schlüssel <code>type</code> sagt, von welcher:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = json
+  <span class="k">case</span> <span class="t">Renamed</span>(title: <span class="t">String</span>)
+  <span class="k">case</span> <span class="t">Left</span>(number: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Closed</span>
+}
+
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">parse</span>(text) <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(<span class="t">Renamed</span>(title)) =&gt; <span class="f">println</span>(<span class="s">"now "</span> + title)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(event) =&gt; <span class="f">println</span>(<span class="s">"something else: "</span> + event)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Bad</span>(defects) =&gt; <span class="k">foreach</span> d <span class="k">in</span> defects { <span class="f">println</span>(d) }
+}
+</code></pre></div>
+<div class="table" role="region" aria-label="Wert / Text" tabindex="0"><table>
+<thead><tr><th>Wert</th><th>Text</th></tr>
+</thead>
+<tbody>
+<tr><td><code>new Renamed("Plan")</code></td><td><code>{"type":"Renamed","title":"Plan"}</code></td></tr>
+<tr><td><code>new Closed()</code></td><td><code>{"type":"Closed"}</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Die Klausel steht vor dem ersten <code>case</code>.</li>
+<li>Ein unbekannter oder fehlender <code>type</code> ist ein Defekt bei <code>type</code>, der die Fälle aufzählt.</li>
+<li>Das JSON Schema ist ein <code>anyOf</code>, und der TypeScript-Typ ist eine Union.</li>
+</ul>
+<h3 id="a-json-schema-for-structured-output">Ein JSON Schema für strukturierte Ausgabe<a class="anchor" href="#a-json-schema-for-structured-output" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ein json-Shape kann die Dokumente, die er liest, als JSON Schema beschreiben, also in der Form, die der Modus für strukturierte Ausgabe eines LLM erwartet. Der Record ist dann die einzige Beschreibung der Antwort, statt eines Records samt handgeschriebenem Schema, das synchron gehalten werden muss:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">jsonSchema</span>()
+<span class="c">// {"type":"object",</span>
+<span class="c">//  "properties":{"title":{"type":"string"},</span>
+<span class="c">//                "decisions":{"type":"array","items":{"type":"string"}},</span>
+<span class="c">//                "actions":{"type":"array","items":{"type":"object", ... }},</span>
+<span class="c">//                "lead":{"anyOf":[{"type":"object", ... },{"type":"null"}]}},</span>
+<span class="c">//  "required":["title","decisions","actions"],</span>
+<span class="c">//  "additionalProperties":false}</span>
+</code></pre></div>
+<p>Jedes Objekt ist geschlossen (<code>additionalProperties: false</code>) und verlangt jede nicht nullbare Komponente ohne Vorgabewert; eine nullbare lässt <code>null</code> zu. Ganzzahlen werden zu <code>integer</code>, <code>Double</code>/<code>Float</code> zu <code>number</code>. Das Schema ist JSON-Text; <code>Json::parse</code> macht daraus eine Map, die Sie in einen Anfragerumpf einbetten können.</p>
+<p><code>hasJsonSchema()</code> beantwortet, ob ein Shape das kann. Nur ein json-Shape kann es; das <code>jsonSchema()</code> jedes anderen wirft eine Exception, statt Dokumente zu beschreiben, die er nicht liest. Ein Record, der sich selbst enthält, hat kein endliches eingebettetes Schema, daher wirft auch sein <code>jsonSchema()</code>.</p>
+<p><code>describe(component, text)</code> versieht eine Komponente mit einer <code>"description"</code>, für die Hinweise zu Feldern, die ein handgeschriebenes Schema enthält. Die Qualität strukturierter Ausgabe hängt davon ab, und eine Änderung der Sprache ist dafür nicht nötig:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> schema = <span class="t">Summary</span>::<span class="f">doc</span>()
+  .<span class="f">describe</span>(<span class="s">"title"</span>, <span class="s">"a one-line summary of the decision"</span>)
+  .<span class="f">describe</span>(<span class="s">"risk"</span>, <span class="s">"1 (low) to 5 (high)"</span>)
+  .<span class="f">jsonSchema</span>()
+</code></pre></div>
+<p>Es liefert einen neuen Shape; Parsen und Ausgeben bleiben unverändert, und Aufrufe lassen sich verketten. Es wirft <code>UnsupportedOperationException</code>, wo <code>jsonSchema()</code> scheitern würde, und <code>IllegalArgumentException</code> bei einem Komponentennamen, den der Shape nicht hat.</p>
+<h2 id="files-and-urls">Dateien und URLs<a class="anchor" href="#files-and-urls" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> one  = <span class="f">file</span><span class="s">"person.json"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> many = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+</code></pre></div>
+<p>Jeder Defekt trägt den Pfad oder die URL, sodass ein Fehlschlag sagt, <em>welche</em> Ressource betroffen ist. Auch eine unlesbare Datei ist ein Defekt und keine Exception: Etwas zu lesen, das vielleicht nicht da ist, ist an einer Grenze der Normalfall.</p>
+<p>Die Methode heißt <code>read</code> und nicht <code>as</code>, denn <code>as</code> ist das Schlüsselwort für Typumwandlungen.</p>
+<h2 id="lossless-shapes-l1-and-l2">Verlustfreie Shapes: L1 und L2<a class="anchor" href="#lossless-shapes-l1-and-l2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Jeder Shape, der ausgeben kann, garantiert <strong>L1</strong>, das Gesetz des Hin- und Rückwegs: <code>parse(print(v)) == Ok(v)</code>. Das umgekehrte Gesetz <strong>L2</strong>, <code>print(parse(t)) == t</code>, gilt im Allgemeinen nicht, und zwar aus gewöhnlichen Gründen: <code>"007"</code> ist ein völlig gültiges <code>Int</code>, das als <code>"7"</code> ausgegeben wird, und zwei Dokumente, die sich nur im Leerraum unterscheiden, werden gleich geparst. Ein Shape, der auch L2 erfüllt, ist <strong>verlustfrei</strong>, und darauf baut das Bearbeiten und Zurückschreiben auf.</p>
+<p><code>shape name = config</code> ist der erste verlustfreie Shape: ein kommentiertes <code>key = value</code>-Dokument. <code>parseLossless</code> liefert den Wert zusammen mit einem <code>Residue</code>, also allem, was der Shape nicht verbraucht hat: Kommentare, Leerzeilen, Reihenfolge der Schlüssel, Abstände, unbekannte Schlüssel und die ursprüngliche Schreibweise jedes Werts. <code>printLossless</code> setzt beides wieder zusammen:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">l2</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> t = <span class="s">"# prod</span><span class="e">\n</span><span class="s">host = h</span><span class="e">\n</span><span class="s">port = 007</span><span class="e">\n</span><span class="s">debug = true</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> r = <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">parseLossless</span>(t).<span class="f">get</span>()
+    <span class="k">return</span> <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">printLossless</span>(r.<span class="f">value</span>(), r.<span class="f">residue</span>()) == t
+  }
+}
+</code></pre></div>
+<p>Entscheidend ist das Prädikat <code>ensures result</code>: L2 ist kein Kommentar, sondern wird beim Bauen maschinell geprüft, und ein Shape, der es nicht mehr erfüllt, ließe sich nicht mehr kompilieren. Bearbeitet wird über dasselbe Paar: Ändern Sie eine Komponente, wird nur die Stelle ihres Werts neu ausgegeben; eine <em>unveränderte</em> Komponente behält ihre ursprüngliche Schreibweise. <code>007</code> bleibt also <code>007</code>, solange das Programm den Port nicht wirklich ändert.</p>
+<p>Verlustfreiheit ist eine Behauptung und kein Normalzustand: <code>isLossless()</code> antwortet ehrlich, ein verlustbehafteter Shape lehnt <code>parseLossless</code> ab, statt sie mit leerem Rest vorzutäuschen, und einen Rest nimmt nur der Shape an, der ihn erzeugt hat.</p>
+<p>Ein <code>String</code>-Wert in einer Konfigurationsdatei folgt einer einzigen Regel: Text in doppelten Anführungszeichen gilt wörtlich, bei allem anderen wird Leerraum am Rand entfernt. <code>print</code> setzt Anführungszeichen nur, wenn es nötig ist (Leerraum am Rand, <code>"</code> am Anfang oder <code> #</code> im Text), daher geht auf einem L1-Hin- und Rückweg nie ein Leerzeichen verloren:</p>
+<div class="table" role="region" aria-label="In der Datei / Gelesen als" tabindex="0"><table>
+<thead><tr><th>In der Datei</th><th>Gelesen als</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name = "Alice"</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name =   Alice  </code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "  Alice  "</code></td><td><code> Alice </code></td></tr>
+<tr><td><code>name = Alice   # admin</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "A #1"  # admin</code></td><td><code>A #1</code></td></tr>
+<tr><td><code>name = a#b</code></td><td><code>a#b</code></td></tr>
+</tbody></table></div>
+<p>Leerraum gefolgt von <code>#</code> beginnt in jeder Komponente einen Kommentar am Zeilenende. Setzen Sie einen Wert, der <code> #</code> braucht, in Anführungszeichen. Eine Bearbeitung über <code>printLossless</code> behält den Kommentar der Zeile.</p>
+<p>Innerhalb der Anführungszeichen ist <code>\"</code> ein Anführungszeichen und <code>\\</code> ein Backslash; jeder andere Backslash bleibt, wie er ist. Ein Wert ohne schließendes <code>"</code> oder mit einem bloßen <code>"</code> im Inneren ist ein <code>Defect</code> in seiner Zeile.</p>
+<h3 id="editing-a-file-through-the-lens">Eine Datei durch die Linse bearbeiten<a class="anchor" href="#editing-a-file-through-the-lens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Lossless</code> ist eine Linse: <code>edit</code> richtet die Änderung auf den Wert, <code>render</code> setzt den Text mithilfe des Rests wieder zusammen. Da <code>file"..."</code> bytegetreu liest, sind für „einen Schlüssel in der Konfiguration ändern, ohne sie zu zerstören“ nur drei Zeilen nötig, eine Aufgabe, an der jeder improvisierte Konfigurationseditor scheitert. In einem <code>tool</code> ist das Zurückschreiben ein deklarierter, geprüfter Effekt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lens = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>()).<span class="f">get</span>()
+<span class="k">val</span> out  = lens.edit { v -&gt; v.<span class="f">copy</span>(port = <span class="n">9090</span>) }.<span class="f">render</span>()
+<span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+</code></pre></div>
+<p>Danach zeigt <code>diff</code> genau eine geänderte Zeile. Die Demo (<code>run/ConfigEditDemo.on</code>) führt das als Tool aus, sodass <code>--plan</code> das Lesen und Schreiben anzeigt, bevor irgendetwas geschieht.</p>
+<h2 id="checking-a-shape-at-build-time">Einen Shape beim Bauen prüfen<a class="anchor" href="#checking-a-shape-at-build-time" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ein <code>static def</code>, das <code>Boolean</code> liefert und <code>ensures result</code> angibt, läuft beim Kompilieren. So lässt sich der Hin- und Rückweg maschinell prüfen. Mit Parametern wird stichprobenartig geprüft:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>Ein Prädikat, für dessen Parametertyp sich keine Stichproben erzeugen lassen, ist ein Fehler (E0113) und wird nicht stillschweigend übersprungen: Eine Prüfung, die nicht läuft, darf nicht wie eine bestandene aussehen.</p>
+<h2 id="writing-your-own-shape">Einen eigenen Shape schreiben<a class="anchor" href="#writing-your-own-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Die mitgelieferten Ableitungen (<code>re""</code>, <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code>) sind absichtlich eine geschlossene Menge, und ihre Gesetze gehören dazu. Für ein Format, das der Compiler nicht kennt (Datensätze fester Breite, binäre Frames, ein eigenes Übertragungsprotokoll), implementieren Sie <code>onion.Shape[T]</code> direkt:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">FixedWidth</span> <span class="k">conforms</span> <span class="t">Shape</span>[<span class="t">Person</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">parse</span>(text: <span class="t">String</span>, origin: <span class="t">Origin</span>): <span class="t">Outcome</span>[<span class="t">Person</span>] { ... }
+  <span class="k">def</span> <span class="f">canPrint</span>(): <span class="t">Boolean</span> = <span class="k">true</span>
+  <span class="k">def</span> <span class="f">print</span>(v: <span class="t">Person</span>): <span class="t">String</span> { ... }
+  <span class="k">def</span> <span class="f">describe</span>(): <span class="t">String</span> = <span class="s">"fixed-width Person"</span>
+}
+
+<span class="k">def</span> <span class="f">fixedWidthL1</span>(): <span class="t">Boolean</span>
+  <span class="k">ensures</span> result
+{
+  <span class="k">val</span> s = <span class="k">new</span> <span class="t">FixedWidth</span>()
+  <span class="k">val</span> v = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"KOTA"</span>, <span class="n">42</span>)
+  <span class="k">return</span> s.<span class="f">parse</span>(s.<span class="f">print</span>(v)).<span class="f">get</span>() == v
+}
+</code></pre></div>
+<p>Die Kombinatoren <code>eachLine</code>, <code>sepBy</code>, <code>xmap</code> und <code>orElse</code> gibt es gratis dazu, und Fehlschläge verwenden dasselbe Vokabular <code>Outcome</code>/<code>Defect</code> wie alle mitgelieferten Shapes.</p>
+<p>Den Hin- und Rückweg eines selbst geschriebenen Shapes prüft der Build von sich aus. Er erzeugt Stichproben und verlangt, dass <code>parse(print(v))</code> wieder <code>v</code> ergibt:</p>
+<ul>
+<li>Ein Wert, der nicht unverändert zurückkommt, ist ein Kompilierfehler (<strong>E0114</strong>), und die Meldung zeigt ihn.</li>
+<li>Überschreiben Sie <code>printable(v)</code>, wenn der Shape nur manche Werte ausgeben kann.</li>
+<li>Ein Werttyp ohne mögliche Stichproben ergibt die Warnung W0022, ein Shape mit Ein- oder Ausgabe die Warnung W0023.</li>
+<li>Ein Shape, der nur parst, sagt das mit <code>canPrint(): false</code> und wird nicht geprüft.</li>
+</ul>
+<p>Ein Prädikat wie <code>fixedWidthL1</code> ergänzt einen Wert, den Sie selbst gewählt haben. Ist es falsch, ist das E0113.</p>
+<h2 id="when-to-reach-for-shapes-directly">Wann Sie <code>Shapes</code> direkt verwenden<a class="anchor" href="#when-to-reach-for-shapes-directly" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.Shapes</code> bietet als gewöhnliche API dieselben vier Konstruktionen, die <code>shape name = ...</code> ableitet, für einen Shape über einem Typ, den Sie nicht deklariert haben:</p>
+<ul>
+<li><code>Shapes::regex</code>: die Form <code>re"..."</code></li>
+<li><code>Shapes::json</code>: die Form <code>json</code>; ihre Überladung mit fünf Argumenten nimmt die erweiterten Komponentenangaben (<code>List[Int]</code>, <code>Nested</code>, ein <code>?</code> am Ende) und je Komponente eine Funktion, die den verschachtelten Shape liefert</li>
+<li><code>Shapes::yaml</code>: die Form <code>yaml</code></li>
+<li><code>Shapes::toml</code>: die Form <code>toml</code></li>
+<li><code>Shapes::config</code>: die Form <code>config</code>, verlustfrei (<code>parseLossless</code>/<code>printLossless</code>) wie <code>shape name = config</code></li>
+</ul>
+<h2 id="see-also">Siehe auch<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">Skripte</a>: Literale mit Schema, <code>|&gt;</code>, automatische CLI</li>
+<li><a href="../../../reference/specification/#records">Sprachspezifikation</a></li>
+<li><code>run/BrokenLogDemo.on</code>: alles zusammen in einem Programm</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/shapes.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../type-classes/"><span>Zurück</span>Typklassen</a>
+<a class="next" rel="next" href="../tools/"><span>Weiter</span>Tools und Berechtigungen</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#from-re-or-shape">from re"…" oder shape?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml) oder shape doc = json?</a></li>
+<li><a href="#the-problem-it-solves">Das Problem dahinter</a></li>
+<li><a href="#declaring-a-shape">Einen Shape deklarieren</a></li>
+<li><a href="#reading">Lesen</a></li>
+<li><a href="#reading-many-lines">Viele Zeilen lesen</a></li>
+<li><a href="#writing">Schreiben</a></li>
+<li><a href="#documents">Dokumente</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">Listen, verschachtelte Records und fehlende Schlüssel</a></li>
+<li class="sub"><a href="#default-values">Vorgabewerte</a></li>
+<li class="sub"><a href="#what-each-format-reads">Was jedes Format liest</a></li>
+<li class="sub"><a href="#one-of-several">Eines von mehreren</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">Ein JSON Schema für strukturierte Ausgabe</a></li>
+<li><a href="#files-and-urls">Dateien und URLs</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">Verlustfreie Shapes: L1 und L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">Eine Datei durch die Linse bearbeiten</a></li>
+<li><a href="#checking-a-shape-at-build-time">Einen Shape beim Bauen prüfen</a></li>
+<li><a href="#writing-your-own-shape">Einen eigenen Shape schreiben</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Wann Sie Shapes direkt verwenden</a></li>
+<li><a href="#see-also">Siehe auch</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agentes de IA - Onion Programming Language</title>
+<meta name="description" content="Um agente de IA como o Claude Code ou o Codex adivinha como é o Onion a partir de Java, Scala e Kotlin, e erra. O onion mcp permite que ele pergunte: verifica…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Agentes de IA - Onion Programming Language">
+<meta property="og:description" content="Um agente de IA como o Claude Code ou o Codex adivinha como é o Onion a partir de Java, Scala e Kotlin, e erra. O onion mcp permite que ele pergunte: verifica…">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/tools/ai-agents/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/ai-agents/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/ai-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/ai-agents/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/ai-agents/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/ai-agents/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/ai-agents/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/ai-agents/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/ai-agents/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/ai-agents/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/ai-agents/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/ai-agents/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/ai-agents/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/ai-agents/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/ai-agents/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/ai-agents/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/ai-agents/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../../guide/overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../../guide/overview/">Guia da linguagem</a><ul>
+<li><a href="../../guide/overview/">Visão geral</a></li>
+<li><a href="../../guide/basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../../guide/variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../../guide/control-flow/">Controle de fluxo</a></li>
+<li><a href="../../guide/functions/">Funções</a></li>
+<li><a href="../../guide/classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../../guide/inheritance/">Herança</a></li>
+<li><a href="../../guide/null-safety/">Segurança contra null</a></li>
+<li><a href="../../guide/lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../../guide/collections/">Coleções</a></li>
+<li><a href="../../guide/type-classes/">Classes de tipos</a></li>
+<li><a href="../../guide/shapes/">Shapes</a></li>
+<li><a href="../../guide/tools/">Tools e capacidades</a></li>
+<li><a href="../../guide/macros/">Macros</a></li>
+<li><a href="../../guide/web-apps/">Aplicações web</a></li>
+<li><a href="./" aria-current="page">Agentes de IA</a></li>
+<li><a href="../../guide/scripting/">Scripts</a></li>
+<li><a href="../../guide/java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-with-an-ai-agent">Onion com um agente de IA<a class="anchor" href="#onion-with-an-ai-agent" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#set-it-up">Configuração</a></li>
+<li><a href="#what-the-agent-gets">O que o agente recebe</a></li>
+<li><a href="#instructions-for-a-project">Instruções para um projeto</a></li>
+<li><a href="#looking-inside-a-program">Olhar dentro de um programa</a></li>
+<li><a href="#the-language-on-one-page">A linguagem em uma página</a></li>
+<li class="sub"><a href="#common-mistakes">Erros comuns</a></li>
+<li><a href="#checking-from-another-agent">Verificar a partir de outro agente</a></li>
+<li><a href="#without-mcp">Sem MCP</a></li>
+</ul></details>
+<p>Um agente de IA como o Claude Code ou o Codex adivinha como é o Onion a partir de Java, Scala e Kotlin, e erra. O <code>onion mcp</code> permite que ele pergunte: verifica código, consulta métodos e lê a documentação da versão que você tem instalada.</p>
+<h2 id="set-it-up">Configuração<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Instale o Onion, em versão posterior à 0.170.0, e depois o plugin do seu agente:</p>
+<div class="table" role="region" aria-label="Agente / O que fazer" tabindex="0"><table>
+<thead><tr><th>Agente</th><th>O que fazer</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code> e depois <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code> e depois <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code> e depois <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>Outros</td><td>Inicie <code>onion</code> com o argumento <code>mcp</code>, pela entrada e pela saída padrão</td></tr>
+</tbody></table></div>
+<p>O plugin traz:</p>
+<div class="table" role="region" aria-label="Parte / O que faz / Onde" tabindex="0"><table>
+<thead><tr><th>Parte</th><th>O que faz</th><th>Onde</th></tr>
+</thead>
+<tbody>
+<tr><td>Skill</td><td>Ensina a linguagem em uma página, só quando o agente escreve Onion</td><td>Os três</td></tr>
+<tr><td>Servidor MCP</td><td>As ferramentas abaixo</td><td>Os três</td></tr>
+<tr><td>Verificação após cada edição</td><td>Executa <code>onion check</code> no projeto e entrega os erros ao agente, que os corrige sem perguntar</td><td>Claude Code, Codex</td></tr>
+<tr><td>Servidor de linguagem</td><td>Ir para a definição, encontrar referências</td><td>Claude Code</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>O Codex pergunta uma vez</strong> se você confia na verificação. Veja-a com <code>/hooks</code>.</li>
+<li><strong>A verificação não diz nada</strong> quando não há erros, e não inicia nada para arquivos que não sejam <code>.on</code>.</li>
+<li><strong>Sem o plugin,</strong> <code>claude mcp add onion -- onion mcp</code> ou <code>codex mcp add onion -- onion mcp</code> acrescenta apenas as ferramentas.</li>
+</ul>
+<p>Para compartilhar as ferramentas com todos os que trabalham em um projeto, inclua um <code>.mcp.json</code> na raiz dele:</p>
+<div class="code"><pre tabindex="0"><code class="language-json">{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
+  }
+}
+</code></pre></div>
+<p><code>onion</code> precisa estar no <code>PATH</code>. Caso contrário, escreva o caminho completo.</p>
+<h2 id="what-the-agent-gets">O que o agente recebe<a class="anchor" href="#what-the-agent-gets" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Ferramenta / O que faz" tabindex="0"><table>
+<thead><tr><th>Ferramenta</th><th>O que faz</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code></td><td>Os erros e avisos de um trecho, de arquivos ou do projeto inteiro. Não executa nada</td></tr>
+<tr><td><code>run</code></td><td>Executa um trecho, um script ou o projeto; devolve o código de saída e a saída</td></tr>
+<tr><td><code>test</code></td><td>Executa os testes do projeto, ou os que têm um nome dado</td></tr>
+<tr><td><code>debug</code></td><td>Executa e mostra as variáveis: em uma exceção, em uma linha ou em cada linha de uma função</td></tr>
+<tr><td><code>members</code></td><td>Os métodos de um tipo com suas assinaturas, como os de <code>List[Int]</code></td></tr>
+<tr><td><code>docs</code></td><td>Pesquisa esta documentação e devolve as partes que respondem. Também uma página, ou uma seção dela</td></tr>
+<tr><td><code>explain</code></td><td>O que significa um código de erro</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Caminhos relativos</strong> partem do diretório em que o servidor foi iniciado.</li>
+<li><strong><code>run</code>, <code>test</code> e <code>debug</code> executam código com as suas permissões.</strong> Os agentes normalmente perguntam antes de chamá-los. <code>onion mcp --read-only</code> os deixa de fora.</li>
+<li><strong>Eles param sozinhos:</strong> depois de 60 segundos, ou no limite que o agente indicar, de até 10 minutos. A saída é cortada em 30.000 bytes por fluxo.</li>
+<li><strong><code>check</code> pode baixar</strong> as bibliotecas citadas por um projeto ou por uma linha <code>//&gt; using dep</code>.</li>
+</ul>
+<h2 id="instructions-for-a-project">Instruções para um projeto<a class="anchor" href="#instructions-for-a-project" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Os agentes leem primeiro um arquivo como <code>AGENTS.md</code> ou <code>CLAUDE.md</code>. Poucas linhas bastam:</p>
+<div class="code"><pre tabindex="0"><code class="language-markdown">This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
+After each edit run `onion check`. Before you finish run `onion test`.
+When a result is wrong, look at the variables with `onion debug` instead of adding println.
+</code></pre></div>
+<h2 id="looking-inside-a-program">Olhar dentro de um programa<a class="anchor" href="#looking-inside-a-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um agente não consegue usar um depurador clicando. <code>debug</code> responde em uma única chamada: executa o programa, anota as variáveis onde foi pedido e segue em frente.</p>
+<div class="table" role="region" aria-label="A pergunta / Os argumentos" tabindex="0"><table>
+<thead><tr><th>A pergunta</th><th>Os argumentos</th></tr>
+</thead>
+<tbody>
+<tr><td>Por que ele lança uma exceção?</td><td><code>{"path": "cart.on"}</code></td></tr>
+<tr><td>Quais são os valores aqui?</td><td><code>{"path": "cart.on", "at": ["7 if sum &gt; 100"]}</code></td></tr>
+<tr><td>Qual linha deixa o resultado errado?</td><td><code>{"path": "cart.on", "trace": ["total"]}</code></td></tr>
+<tr><td>Por que este teste falha?</td><td><code>{"tests": ["empty cart"], "at": ["cart.on:7"]}</code></td></tr>
+<tr><td>Onde ele trava?</td><td><code>{"path": "cart.on", "timeoutSeconds": 5}</code></td></tr>
+</tbody></table></div>
+<p>A linha de comando oferece o mesmo: <a href="../../guide/debugging/#see-the-variables-without-stepping"><code>onion debug</code></a>.</p>
+<h2 id="the-language-on-one-page">A linguagem em uma página<a class="anchor" href="#the-language-on-one-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Este programa funciona como está. Ele mostra as partes que mais diferem de Java, Scala e Kotlin.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">ConcurrentHashMap</span> <span class="k">as</span> <span class="t">Table</span>
+}
+
+<span class="c">// Values. Types are inferred; `var` can change.</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Onion"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> big = <span class="n">42L</span>
+<span class="k">val</span> maybe: <span class="t">String</span>? = <span class="t">System</span>::<span class="f">getenv</span>(<span class="s">"HOME"</span>)       <span class="c">// `?`: may be null</span>
+<span class="k">val</span> home = maybe ?: <span class="s">"/tmp"</span>                        <span class="c">// a default instead of null</span>
+<span class="k">val</span> length = maybe?.<span class="f">length</span>()                      <span class="c">// null when maybe is null</span>
+<span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s"> has </span><span class="i">#{</span>count + <span class="n">1</span><span class="i">}</span><span class="s"> user in </span><span class="i">#{</span>home<span class="i">}</span><span class="s">, </span><span class="i">#{</span>length<span class="i">}</span><span class="s">"</span>)
+
+<span class="c">// Control flow: no parentheses around the condition. `if` and `match` are also expressions.</span>
+<span class="k">val</span> size = <span class="k">if</span> big &gt; <span class="n">10L</span> { <span class="s">"large"</span> } <span class="k">else</span> <span class="k">if</span> big &gt; <span class="n">5L</span> { <span class="s">"medium"</span> } <span class="k">else</span> { <span class="s">"small"</span> }
+<span class="k">foreach</span> i <span class="k">in</span> <span class="n">1</span>..<span class="n">3</span> { count += i }
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i++ { <span class="k">if</span> i == <span class="n">1</span> { <span class="k">continue</span> } }
+<span class="k">while</span> count &gt; <span class="n">0</span> { count -= <span class="n">1</span> }
+
+<span class="c">// Collections. A List and a Map read and write with [].</span>
+<span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
+<span class="k">val</span> ages = [<span class="s">"ann"</span>: <span class="n">31</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> none: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+<span class="f">println</span>(xs[<span class="n">0</span>] + xs.size)
+<span class="f">println</span>(xs.map { x -&gt; x * <span class="n">2</span> }.filter { x -&gt; x &gt; <span class="n">2</span> }.<span class="f">sorted</span>())
+<span class="k">foreach</span> (person, age) <span class="k">in</span> ages { <span class="f">println</span>(person + <span class="s">" "</span> + age) }
+<span class="k">val</span> table = <span class="k">new</span> <span class="t">Table</span>[<span class="t">String</span>, <span class="t">Int</span>]()
+
+<span class="c">// Functions. The last expression is returned only from an expression body and a lambda.</span>
+<span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Int</span> = a + b
+<span class="k">def</span> <span class="f">sign</span>(n: <span class="t">Int</span>): <span class="t">String</span> {
+  <span class="k">if</span> n &lt; <span class="n">0</span> { <span class="k">return</span> <span class="s">"-"</span> }
+  <span class="k">return</span> <span class="s">"+"</span>
+}
+<span class="k">val</span> twice: <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x * <span class="n">2</span>
+<span class="f">println</span>(<span class="f">add</span>(b = <span class="n">5</span>, a = <span class="f">twice</span>(<span class="n">2</span>)) + <span class="f">sign</span>(-<span class="n">1</span>))
+
+<span class="c">// Types. A member section starts with `public:` or `private:`; before it, members are private.</span>
+<span class="k">interface</span> <span class="t">Greeter</span> { <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> }
+<span class="k">class</span> <span class="t">Polite</span>(<span class="k">val</span> prefix: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">var</span> used: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> {
+    used += <span class="n">1</span>
+    <span class="k">return</span> prefix + <span class="s">", "</span> + who
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">standard</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Hello"</span>)
+}
+<span class="f">println</span>(<span class="t">Polite</span>::<span class="f">standard</span>().<span class="f">greet</span>(<span class="s">"Ann"</span>))
+
+<span class="c">// Records have accessor methods. An enum with `case`s is a closed set of records.</span>
+<span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>).<span class="f">copy</span>(y = <span class="n">9</span>).<span class="f">y</span>())
+<span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+}
+<span class="k">def</span> <span class="f">area</span>(s: <span class="t">Shape</span>): <span class="t">Double</span> = s <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="n">3.14</span> * r * r
+  <span class="k">case</span> q: <span class="t">Square</span> =&gt; q.<span class="f">side</span>() * q.<span class="f">side</span>()
+}
+<span class="k">def</span> <span class="f">word</span>(n: <span class="t">Int</span>): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> =&gt; <span class="s">"few"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"many"</span>
+}
+<span class="k">def</span> <span class="f">kind</span>(v: <span class="t">Object</span>?): <span class="t">String</span> = v <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> <span class="k">if</span> s.<span class="f">isEmpty</span>() =&gt; <span class="s">"empty"</span>
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; s
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+<span class="f">println</span>(<span class="f">area</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)) + <span class="f">kind</span>(<span class="s">"text"</span>) + <span class="f">word</span>(<span class="n">2</span>))
+
+<span class="c">// Errors.</span>
+<span class="k">try</span> {
+  <span class="f">println</span>(<span class="t">Integer</span>::<span class="f">parseInt</span>(<span class="s">"x"</span>))
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"not a number: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">finally</span> { <span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">2</span>)) }
+
+<span class="c">// JSON, read into a typed value.</span>
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+<span class="t">User</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">ann</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">tags</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">]}"</span>) <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Outcome</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">name</span>())
+  <span class="k">case</span> bad: <span class="t">Outcome</span>.<span class="t">Bad</span> =&gt; <span class="f">println</span>(bad.<span class="f">defects</span>())
+}
+
+<span class="c">// Files. The other modules are listed in reference/stdlib.</span>
+<span class="k">if</span> <span class="t">Files</span>::<span class="f">exists</span>(<span class="s">"data.csv"</span>) { <span class="f">println</span>(<span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()) }
+</code></pre></div>
+<h3 id="common-mistakes">Erros comuns<a class="anchor" href="#common-mistakes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="Errado / Onion" tabindex="0"><table>
+<thead><tr><th>Errado</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>if (x &gt; 0) { }</code>, <code>switch</code>, <code>x ? a : b</code></td><td><code>if x &gt; 0 { }</code>, <code>x match { case ... =&gt; ... }</code>, <code>if x { a } else { b }</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code>, <code>int</code>, <code>String | null</code></td><td><code>List[String]</code>, <code>Int</code>, <code>String?</code></td></tr>
+<tr><td><code>Files.readText(p)</code>, <code>System.out</code></td><td><code>Files::readText(p)</code>, <code>System::out</code></td></tr>
+<tr><td><code>(String) x</code>, <code>x as String.length()</code></td><td><code>(x as String).length()</code></td></tr>
+<tr><td><code>x =&gt; x * 2</code> em uma lambda</td><td><code>x -&gt; x * 2</code>; <code>=&gt;</code> pertence a <code>case</code></td></tr>
+<tr><td><code>list.stream().map(f).collect(...)</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>"$name"</code>, <code>"${name}"</code></td><td><code>"#{name}"</code></td></tr>
+<tr><td><code>class A : B</code>, <code>implements I</code></td><td><code>class A extends B conforms I</code></td></tr>
+<tr><td><code>A(int x) { }</code> como construtor</td><td><code>def this(x: Int) { }</code></td></tr>
+<tr><td><code>point.x</code> em um registro</td><td><code>point.x()</code></td></tr>
+<tr><td><code>x ?? y</code></td><td><code>x ?: y</code></td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+</tbody></table></div>
+<h2 id="checking-from-another-agent">Verificar a partir de outro agente<a class="anchor" href="#checking-from-another-agent" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion check --hook</code> lê o que o agente acabou de fazer, como JSON na entrada padrão, e verifica os arquivos <code>.on</code> citados. Se houver erros, ele os imprime na saída de erro e termina com <code>2</code>.</p>
+<div class="table" role="region" aria-label="Agente / O evento que ele lê" tabindex="0"><table>
+<thead><tr><th>Agente</th><th>O evento que ele lê</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>{"tool_input": {"file_path": "/work/cart.on"}}</code></td></tr>
+<tr><td>Codex</td><td><code>{"cwd": "/work", "tool_input": {"command": "*** Update File: cart.on ..."}}</code></td></tr>
+</tbody></table></div>
+<h2 id="without-mcp">Sem MCP<a class="anchor" href="#without-mcp" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A linha de comando dá as mesmas respostas: <a href="../../../tools/project-cli/#onion-check"><code>onion check</code></a> com <code>--format json</code>, <a href="../../../tools/project-cli/#onion-explain"><code>onion explain</code></a> e <a href="../../guide/debugging/#see-the-variables-without-stepping"><code>onion debug</code></a>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/tools/ai-agents.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../../guide/web-apps/"><span>Anterior</span>Aplicações web</a>
+<a class="next" rel="next" href="../../guide/scripting/"><span>Próxima</span>Scripts</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#set-it-up">Configuração</a></li>
+<li><a href="#what-the-agent-gets">O que o agente recebe</a></li>
+<li><a href="#instructions-for-a-project">Instruções para um projeto</a></li>
+<li><a href="#looking-inside-a-program">Olhar dentro de um programa</a></li>
+<li><a href="#the-language-on-one-page">A linguagem em uma página</a></li>
+<li class="sub"><a href="#common-mistakes">Erros comuns</a></li>
+<li><a href="#checking-from-another-agent">Verificar a partir de outro agente</a></li>
+<li><a href="#without-mcp">Sem MCP</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

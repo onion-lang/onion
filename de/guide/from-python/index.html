@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Für Python-Entwickler - Onion Programming Language</title>
+<meta name="description" content="Ein Skript ist weiterhin eine Datei und ein Befehl. Der Unterschied: Onion prüft die Typen, bevor die erste Zeile läuft, und es startet auf der JVM.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Für Python-Entwickler - Onion Programming Language">
+<meta property="og:description" content="Ein Skript ist weiterhin eine Datei und ein Befehl. Der Unterschied: Onion prüft die Typen, bevor die erste Zeile läuft, und es startet auf der JVM.">
+<link rel="canonical" href="https://onion-lang.org/de/guide/from-python/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-python/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-python/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-python/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-python/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-python/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-python/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-python/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-python/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-python/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-python/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-python/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-python/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-python/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-python/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-python/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-python/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-python/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/" class="open">Erste Schritte</a></li>
+<li><a href="../overview/">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">Erste Schritte</a><ul>
+<li><a href="../../getting-started/installation/">Installation</a></li>
+<li><a href="../../getting-started/hello-world/">Hallo Welt</a></li>
+<li><a href="../../getting-started/quick-start/">Schnellstart</a></li>
+<li><a href="../from-java/">Für Java-Entwickler</a></li>
+<li><a href="../from-kotlin/">Für Kotlin-Entwickler</a></li>
+<li><a href="./" aria-current="page">Für Python-Entwickler</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">Sprachführer</a></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-python-programmers">Onion für Python-Entwickler<a class="anchor" href="#onion-for-python-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#the-same-program">Dasselbe Programm</a></li>
+<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#everyday-tasks">Alltägliche Aufgaben</a></li>
+<li><a href="#what-will-surprise-you">Was Sie überraschen wird</a></li>
+<li><a href="#your-tools">Ihre Werkzeuge</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p>Ein Skript ist weiterhin eine Datei und ein Befehl. Der Unterschied: Onion prüft die Typen, bevor die erste Zeile läuft, und es startet auf der JVM.</p>
+<h2 id="the-same-program">Dasselbe Programm<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">count</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> w <span class="k">in</span> words {
+    result[w] = result.<span class="f">getOrDefault</span>(w, <span class="n">0</span>) + <span class="n">1</span>
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> text = <span class="s">"the cat and the dog and the bird"</span>
+<span class="k">val</span> counts = <span class="f">count</span>(text.<span class="f">split</span>(<span class="s">" "</span>).toList)
+<span class="k">foreach</span> (word, n) <span class="k">in</span> counts {
+  <span class="k">if</span> n &gt; <span class="n">1</span> { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>word<span class="i">}</span><span class="s">: </span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span>) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the: 3
+and: 2
+</code></pre></div>
+<p>Speichern Sie es als <code>count.on</code> und starten Sie es mit <code>onion count.on</code>.</p>
+<h2 id="spelling">Schreibweise<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x = 1</code></td><td><code>val x = 1</code>, oder <code>var x = 1</code>, wenn es sich ändert</td></tr>
+<tr><td><code>def add(a, b): return a + b</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td>Einrückung</td><td><code>{ ... }</code>; die Einrückung ist Ihnen überlassen</td></tr>
+<tr><td><code>if a: ... elif b: ... else: ...</code></td><td><code>if a { ... } else if b { ... } else { ... }</code></td></tr>
+<tr><td><code>for x in xs:</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>for i, x in enumerate(xs):</code></td><td><code>foreach (i, x) in xs.withIndex() { ... }</code></td></tr>
+<tr><td><code>for i in range(10):</code></td><td><code>foreach i in 0..&lt;10 { ... }</code></td></tr>
+<tr><td><code>for k, v in d.items():</code></td><td><code>foreach (k, v) in d { ... }</code></td></tr>
+<tr><td><code>None</code>, <code>x is None</code></td><td><code>null</code>, <code>x == null</code></td></tr>
+<tr><td><code>x or default</code> für einen fehlenden Wert</td><td><code>x ?: default</code></td></tr>
+<tr><td><code>a if c else b</code></td><td><code>if c { a } else { b }</code></td></tr>
+<tr><td><code>and</code>, <code>or</code>, <code>not</code></td><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td></tr>
+<tr><td><code>f"{name}: {n}"</code></td><td><code>"#{name}: #{n}"</code></td></tr>
+<tr><td><code>[1, 2]</code>, <code>{"a": 1}</code>, <code>{}</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>, <code>[:]</code></td></tr>
+<tr><td><code>[x * 2 for x in xs if x &gt; 1]</code></td><td><code>xs.filter { x -&gt; x &gt; 1 }.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>lambda x: x * 2</code></td><td><code>x -&gt; x * 2</code></td></tr>
+<tr><td><code>s[1:4]</code>, <code>len(s)</code></td><td><code>s[1..&lt;4]</code>, <code>s.length</code></td></tr>
+<tr><td><code>len(xs)</code>, <code>xs.append(1)</code></td><td><code>xs.size</code>, <code>xs &lt;&lt; 1</code></td></tr>
+<tr><td><code>@dataclass class P: x: int</code></td><td><code>record P(x: Int)</code></td></tr>
+<tr><td><code>self.x</code></td><td><code>this.x</code>, oder nur <code>x</code></td></tr>
+<tr><td><code>match v: case 1: ...</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>raise ValueError("no")</code></td><td><code>throw new IllegalArgumentException("no")</code></td></tr>
+<tr><td><code>try: ... except IOError as e:</code></td><td><code>try { ... } catch e: IOException { ... }</code></td></tr>
+<tr><td><code>with open(p) as f:</code></td><td><code>try (val f = ...) { ... }</code></td></tr>
+<tr><td><code># comment</code></td><td><code>// comment</code></td></tr>
+</tbody></table></div>
+<h2 id="everyday-tasks">Alltägliche Aufgaben<a class="anchor" href="#everyday-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Path(p).read_text()</code></td><td><code>file(p).text()</code></td></tr>
+<tr><td><code>for line in open(p):</code></td><td><code>Files::eachLine(p) { line -&gt; ... }</code></td></tr>
+<tr><td><code>csv.DictReader(open(p))</code></td><td><code>file(p).csvRows()</code></td></tr>
+<tr><td><code>json.loads(s)</code></td><td><code>Json::parse(s)</code>, oder ein Record mit <code>shape doc = json</code></td></tr>
+<tr><td><code>requests.get(url).text</code></td><td><code>Http::get(url)</code></td></tr>
+<tr><td><code>subprocess.run([...])</code></td><td><code>Proc::run("git", "status")</code></td></tr>
+<tr><td><code>re.fullmatch(r"(\d+)-(\d+)", s)</code></td><td><code>s match { case re"(\d+)-(\d+)" (a, b) =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>os.environ.get("PORT", "80")</code></td><td><code>Config::getEnv("PORT", "80")</code></td></tr>
+<tr><td><code>logging.info(...)</code></td><td><code>Log::info(...)</code></td></tr>
+<tr><td><code>argparse</code></td><td>die Parameter von <code>main</code>, siehe unten</td></tr>
+<tr><td><code>if __name__ == "__main__":</code></td><td>nicht nötig</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>, limit: <span class="t">Int</span> = <span class="n">10</span>, quiet: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">val</span> lines = <span class="f">file</span>(path).<span class="f">lines</span>()
+  <span class="k">if</span> !quiet { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>lines.size<span class="i">}</span><span class="s"> lines"</span>) }
+  <span class="k">foreach</span> line <span class="k">in</span> lines.<span class="f">take</span>(limit) { <span class="f">println</span>(line) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion head.on notes.txt --limit 1
+2 lines
+first line
+</code></pre></div>
+<p>Die Optionen, die Umwandlung in <code>Int</code> und <code>--help</code> ergeben sich aus den Parametern.</p>
+<h2 id="what-will-surprise-you">Was Sie überraschen wird<a class="anchor" href="#what-will-surprise-you" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>Ganze Zahlen haben eine Größe.</strong> Ein <code>Int</code> hat 32 Bit, ein <code>Long</code> 64. Bei einem Überlauf springen sie ans andere Ende. <code>BigInteger</code> wächst wie in Python. <code>7 / 2</code> ist <code>3</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigInteger</span> }
+
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2</span>)
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2.0</span>)
+<span class="f">println</span>(<span class="n">2147483647</span> + <span class="n">1</span>)
+<span class="f">println</span>(<span class="t">BigInteger</span>::<span class="f">valueOf</span>(<span class="n">2L</span>).<span class="f">pow</span>(<span class="n">100</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">3
+3.5
+-2147483648
+1267650600228229401496703205376
+</code></pre></div>
+<p><strong>Ein Typfehler stoppt das Programm, bevor es startet</strong>, auch in einer Zeile, die selten ausgeführt würde:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">half</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n / <span class="n">2</span>
+<span class="f">half</span>(<span class="s">"ten"</span>)
+</code></pre></div>
+<p><strong><code>null</code> muss erlaubt sein.</strong> Ein Wert, der fehlen kann, hat einen Typ mit <code>?</code>. Sie entscheiden, was dann geschieht, sonst kompiliert das Programm nicht:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">find</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="f">println</span>(<span class="f">find</span>(<span class="n">2</span>) ?: <span class="s">"nobody"</span>)
+<span class="k">val</span> name = <span class="f">find</span>(<span class="n">1</span>)
+<span class="k">if</span> name != <span class="k">null</span> { <span class="f">println</span>(name.<span class="f">toUpperCase</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+ANN
+</code></pre></div>
+<p><strong>Eine Bedingung ist ein <code>Boolean</code>.</strong> Schreiben Sie <code>if xs.isEmpty()</code>, nicht <code>if xs</code>.</p>
+<p><strong>Threads laufen parallel.</strong> Es gibt keine globale Sperre, gemeinsame Daten verlangen also Sorgfalt. Siehe das Modul <code>Concurrent</code> in der <a href="../../../reference/stdlib/">Standardbibliothek</a>.</p>
+<h2 id="your-tools">Ihre Werkzeuge<a class="anchor" href="#your-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Sie verwenden / Hier" tabindex="0"><table>
+<thead><tr><th>Sie verwenden</th><th>Hier</th></tr>
+</thead>
+<tbody>
+<tr><td><code>python</code> ohne Datei</td><td><code>onion repl</code></td></tr>
+<tr><td><code>pip install x</code>, <code>requirements.txt</code></td><td><code>onion add group:name</code>, <code>onion.toml</code> und <code>onion.lock</code></td></tr>
+<tr><td>Ein Kommentar für <code>uv run</code> oder <code>pipx</code></td><td><code>//&gt; using dep "group:name:version"</code> am Anfang eines Skripts</td></tr>
+<tr><td><code>venv</code></td><td>Nicht nötig. Jedes Projekt nennt seine eigenen Bibliotheken</td></tr>
+<tr><td>PyPI</td><td><a href="https://central.sonatype.com">Maven Central</a>, und <code>onion search</code> für Onion-Bibliotheken</td></tr>
+<tr><td><code>pytest</code></td><td><code>onion test</code>. Siehe <a href="../testing/">Testen</a></td></tr>
+<tr><td><code>black</code></td><td><code>onion fmt</code>, das nur Leerraum ändert</td></tr>
+<tr><td><code>pdb</code></td><td>Ein JVM-Debugger. Siehe <a href="../debugging/">Debuggen</a></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../getting-started/quick-start/">Schnellstart</a></li>
+<li><a href="../scripting/">Skripte</a></li>
+<li><a href="../shapes/">Shapes</a> - JSON und Logs in Records lesen, mit jedem Fehler</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/from-python.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../from-kotlin/"><span>Zurück</span>Für Kotlin-Entwickler</a>
+<a class="next" rel="next" href="../overview/"><span>Weiter</span>Überblick</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#the-same-program">Dasselbe Programm</a></li>
+<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#everyday-tasks">Alltägliche Aufgaben</a></li>
+<li><a href="#what-will-surprise-you">Was Sie überraschen wird</a></li>
+<li><a href="#your-tools">Ihre Werkzeuge</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

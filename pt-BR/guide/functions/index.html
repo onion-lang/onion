@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Funções - Onion Programming Language</title>
+<meta name="description" content="As funções do Onion permitem encapsular código reutilizável. Onion tem funções com nome (métodos) e funções anônimas (lambdas).">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Funções - Onion Programming Language">
+<meta property="og:description" content="As funções do Onion permitem encapsular código reutilizável. Onion tem funções com nome (métodos) e funções anônimas (lambdas).">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/functions/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/functions/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/functions/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/functions/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/functions/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/functions/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/functions/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/functions/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/functions/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/functions/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/functions/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/functions/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/functions/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/functions/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/functions/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/functions/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/functions/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/functions/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="./" aria-current="page">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="functions">Funções<a class="anchor" href="#functions" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#function-definitions">Definição de funções</a></li>
+<li class="sub"><a href="#basic-function">Função básica</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">Função com vários parâmetros</a></li>
+<li class="sub"><a href="#function-with-no-parameters">Função sem parâmetros</a></li>
+<li class="sub"><a href="#function-with-no-return-value">Função sem valor de retorno</a></li>
+<li class="sub"><a href="#default-parameter-values-and-named-arguments">Valores padrão e argumentos nomeados</a></li>
+<li class="sub"><a href="#varargs">Argumentos variáveis</a></li>
+<li class="sub"><a href="#extension-methods">Métodos de extensão</a></li>
+<li><a href="#return-statements">Instruções return</a></li>
+<li class="sub"><a href="#explicit-return">Retorno explícito</a></li>
+<li class="sub"><a href="#expression-body">Corpo de expressão</a></li>
+<li><a href="#local-functions">Funções locais</a></li>
+<li><a href="#lambda-expressions">Expressões lambda</a></li>
+<li class="sub"><a href="#lambda-syntax">Sintaxe de lambda</a></li>
+<li class="sub"><a href="#lambda-with-multiple-parameters">Lambda com vários parâmetros</a></li>
+<li class="sub"><a href="#lambda-with-no-parameters">Lambda sem parâmetros</a></li>
+<li><a href="#closures">Closures</a></li>
+<li class="sub"><a href="#capturing-loop-variables">Capturando variáveis de laço</a></li>
+<li><a href="#function-types">Tipos de função</a></li>
+<li><a href="#higher-order-functions">Funções de ordem superior</a></li>
+<li><a href="#recursive-functions">Funções recursivas</a></li>
+<li class="sub"><a href="#tail-recursion">Recursão de cauda</a></li>
+<li class="sub"><a href="#mutual-recursion">Recursão mútua</a></li>
+<li><a href="#method-overloading">Sobrecarga de métodos</a></li>
+<li><a href="#static-methods">Métodos estáticos</a></li>
+<li><a href="#function-examples">Exemplos de funções</a></li>
+<li class="sub"><a href="#filter-function">Função de filtragem</a></li>
+<li class="sub"><a href="#map-function">Função de transformação</a></li>
+<li><a href="#best-practices">Boas práticas</a></li>
+<li class="sub"><a href="#single-responsibility">Responsabilidade única</a></li>
+<li class="sub"><a href="#descriptive-names">Nomes descritivos</a></li>
+<li class="sub"><a href="#keep-functions-short">Funções curtas</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>As funções do Onion permitem encapsular código reutilizável. Onion tem funções com nome (métodos) e funções anônimas (lambdas).</p>
+<h2 id="function-definitions">Definição de funções<a class="anchor" href="#function-definitions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-function">Função básica<a class="anchor" href="#basic-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Defina funções com a palavra-chave <code>def</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> = <span class="s">"Hello, "</span> + name + <span class="s">"!"</span>
+
+<span class="k">val</span> message: <span class="t">String</span> = <span class="f">greet</span>(<span class="s">"Alice"</span>)
+<span class="f">println</span>(message)  <span class="c">// "Hello, Alice!"</span>
+</code></pre></div>
+<h3 id="function-with-multiple-parameters">Função com vários parâmetros<a class="anchor" href="#function-with-multiple-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
+
+<span class="k">val</span> sum: <span class="t">Int</span> = <span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>)
+<span class="f">println</span>(sum)  <span class="c">// 8</span>
+</code></pre></div>
+<p>Uma lista longa de parâmetros pode ocupar várias linhas: depois de <code>(</code>, depois de uma <code>,</code> e antes de <code>)</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">volume</span>(
+  width: <span class="t">Int</span>,
+  height: <span class="t">Int</span>,
+  depth: <span class="t">Int</span>
+): <span class="t">Int</span> = width * height * depth
+
+<span class="f">println</span>(<span class="f">volume</span>(<span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>))  <span class="c">// 24</span>
+</code></pre></div>
+<h3 id="function-with-no-parameters">Função sem parâmetros<a class="anchor" href="#function-with-no-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> getCurrentTime: <span class="t">String</span> = <span class="s">"</span><span class="i">#{</span><span class="t">System</span>::<span class="f">currentTimeMillis</span>()<span class="i">}</span><span class="s">"</span>
+
+<span class="f">println</span>(<span class="f">getCurrentTime</span>())
+</code></pre></div>
+<h3 id="function-with-no-return-value">Função sem valor de retorno<a class="anchor" href="#function-with-no-return-value" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uma função que não devolve valor tem o tipo de retorno <code>void</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">printMessage</span>(msg: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Message: "</span> + msg)
+}
+
+<span class="f">printMessage</span>(<span class="s">"Hello"</span>)
+</code></pre></div>
+<h3 id="default-parameter-values-and-named-arguments">Valores padrão e argumentos nomeados<a class="anchor" href="#default-parameter-values-and-named-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Parâmetros podem declarar valores padrão; na chamada, é possível omiti-los ou passar os argumentos pelo nome (em qualquer ordem). As duas coisas valem para métodos e construtores:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>, greeting: <span class="t">String</span> = <span class="s">"Hello"</span>): <span class="t">String</span> {
+  <span class="k">return</span> greeting + <span class="s">", "</span> + name
+}
+
+<span class="f">greet</span>(<span class="s">"kota"</span>)                  <span class="c">// Hello, kota</span>
+<span class="f">greet</span>(<span class="s">"kota"</span>, <span class="s">"Yo"</span>)            <span class="c">// Yo, kota</span>
+<span class="f">greet</span>(greeting = <span class="s">"Hi"</span>, name = <span class="s">"kota"</span>)
+</code></pre></div>
+<p>Um valor padrão é avaliado no método chamado, cada vez que o argumento é omitido. Ele pode usar:</p>
+<ul>
+<li>os parâmetros declarados antes dele: <code>def range(from: Int, to: Int = from + 10)</code></li>
+<li>os campos e métodos do receptor, inclusive os privados: <code>def f(n: Int, m: Int = this.limit)</code></li>
+</ul>
+<p>Um valor padrão que cita o próprio parâmetro ou um posterior é <code>E0002</code>.</p>
+<p>O valor padrão pertence ao método para o qual a chamada é resolvida na compilação, não à classe do objeto durante a execução:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span> = <span class="n">5</span>): <span class="t">Int</span> = n
+}
+<span class="k">class</span> <span class="t">B</span> <span class="k">extends</span> <span class="t">A</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">override</span> <span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span> = <span class="n">9</span>): <span class="t">Int</span> = n * <span class="n">100</span>
+}
+
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">B</span>()
+<span class="k">val</span> a: <span class="t">A</span> = b
+a.<span class="f">f</span>()   <span class="c">// 500: A's default (5), then B's f</span>
+b.<span class="f">f</span>()   <span class="c">// 900: B's default (9)</span>
+</code></pre></div>
+<p>Um método de subclasse com o mesmo nome nunca substitui um valor padrão herdado.</p>
+<h3 id="varargs">Argumentos variáveis<a class="anchor" href="#varargs" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um parâmetro final <code>Type...</code> reúne os argumentos restantes em um array; passar um array diretamente também funciona:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">join</span>(parts: <span class="t">String</span>...): <span class="t">String</span> {
+  <span class="k">var</span> r = <span class="s">""</span>
+  <span class="k">foreach</span> p: <span class="t">String</span> <span class="k">in</span> parts { r = r + p }
+  <span class="k">return</span> r
+}
+
+<span class="f">join</span>(<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>)   <span class="c">// "abc"</span>
+<span class="f">join</span>(existingArray)   <span class="c">// array passes through</span>
+</code></pre></div>
+<p>Uma lambda na posição de um argumento variável é convertida para o tipo do elemento, como em qualquer outro lugar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">runAll</span>(tasks: <span class="t">Runnable</span>...): <span class="t">void</span> {
+  <span class="k">foreach</span> t: <span class="t">Runnable</span> <span class="k">in</span> tasks { t.<span class="f">run</span>() }
+}
+
+<span class="f">runAll</span>(() -&gt; <span class="f">println</span>(<span class="s">"first"</span>), () -&gt; <span class="f">println</span>(<span class="s">"second"</span>))
+</code></pre></div>
+<h3 id="extension-methods">Métodos de extensão<a class="anchor" href="#extension-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Blocos <code>extension</code> acrescentam métodos a tipos existentes, inclusive classes Java, e são resolvidos estaticamente no local da chamada:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">String</span> {
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span> }
+}
+
+<span class="f">println</span>(<span class="s">"hello"</span>.<span class="f">shout</span>())   <span class="c">// HELLO!</span>
+</code></pre></div>
+<p>Um bloco declara seus próprios parâmetros de tipo depois da palavra-chave. Eles são visíveis no tipo do receptor e em todos os métodos, e a chamada os infere a partir do receptor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span>[<span class="t">K</span>, <span class="t">V</span>] <span class="t">Map</span>[<span class="t">K</span>, <span class="t">V</span>] {
+  <span class="k">def</span> <span class="f">firstKey</span>(): <span class="t">K</span>? {
+    <span class="k">foreach</span> e <span class="k">in</span> <span class="k">this</span>.<span class="f">entrySet</span>() { <span class="k">return</span> e.<span class="f">getKey</span>() }
+    <span class="k">return</span> <span class="k">null</span>
+  }
+}
+
+<span class="k">val</span> ages: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [<span class="s">"ann"</span>: <span class="n">31</span>]
+<span class="k">val</span> name: <span class="t">String</span>? = ages.<span class="f">firstKey</span>()   <span class="c">// K is String</span>
+</code></pre></div>
+<ul>
+<li>Um limite é escrito como em uma classe: <code>extension[T extends Comparable[T]] List[T]</code>.</li>
+<li>Um método pode acrescentar os seus: <code>def pairWith[U](u: U): Map[T, U]</code>.</li>
+<li><code>extension[T] List[T]</code> ao lado de <code>extension List[Int]</code> torna ambígua uma chamada em uma <code>List[Int]</code> (E0006), assim como ao lado de <code>extension List</code>.</li>
+<li>As extensões de uma biblioteca chegam com o módulo dela: <code>import { geo.text.* }</code>. Os testes de um projeto enxergam as do seu <code>src/</code> sem importar, a menos que <code>src/</code> declare um módulo.</li>
+</ul>
+<p>Estes métodos de extensão vêm com o Onion e não precisam de importação. Eles são escritos em Onion (<code>src/main/onion/onion/prelude/Prelude.on</code>):</p>
+<div class="table" role="region" aria-label="Chamada / Resultado" tabindex="0"><table>
+<thead><tr><th>Chamada</th><th>Resultado</th></tr>
+</thead>
+<tbody>
+<tr><td><code>(0..&lt;10).step(3)</code></td><td><code>[0, 3, 6, 9]</code>: um a cada n valores de um intervalo</td></tr>
+<tr><td><code>m.toList</code> em um <code>Map[K, V]</code></td><td><code>List[Map.Entry[K, V]]</code>, na ordem do mapa</td></tr>
+<tr><td><code>arr.toList</code> em um <code>Int[]</code>, <code>Double[]</code> etc.</td><td><code>List[Int]</code>, <code>List[Double]</code>, ...</td></tr>
+<tr><td><code>m.mapValues { ... }</code>, <code>m.filter { k, v -&gt; ... }</code> etc. em um <code>Map[K, V]</code></td><td>veja <a href="../../../reference/stdlib/#map-methods">Métodos de Map</a></td></tr>
+<tr><td><code>xs.groupBy { ... }</code>, <code>xs.countBy { ... }</code> em uma <code>List[T]</code></td><td>um <code>Map</code> de cada chave para seus elementos, ou para a quantidade deles</td></tr>
+<tr><td><code>a.union(b)</code>, <code>a.filter { ... }</code> etc. em um <code>Set[T]</code></td><td>veja <a href="../../../reference/stdlib/#set-methods">Métodos de Set</a></td></tr>
+<tr><td><code>(1..5).map { ... }</code>, <code>it.foldl(0) { acc, x -&gt; ... }</code> etc. em um <code>Iterable[T]</code></td><td>veja <a href="../../../reference/stdlib/#iterable-methods">Métodos de Iterable</a></td></tr>
+</tbody></table></div>
+<p>Uma <code>extension</code> sua com o mesmo nome tem prioridade sobre eles.</p>
+<h2 id="return-statements">Instruções return<a class="anchor" href="#return-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="explicit-return">Retorno explícito<a class="anchor" href="#explicit-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use <code>return</code> para sair de uma função antes do fim:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">max</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> a &gt; b {
+    <span class="k">return</span> a
+  }
+  <span class="k">return</span> b
+}
+</code></pre></div>
+<h3 id="expression-body">Corpo de expressão<a class="anchor" href="#expression-body" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Para funções curtas, prefira um corpo de expressão com <code>=</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">square</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x
+</code></pre></div>
+<h2 id="local-functions">Funções locais<a class="anchor" href="#local-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um <code>def</code> dentro de um método, ou de qualquer bloco, declara uma função que só esse bloco enxerga:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">total</span>(xs: <span class="t">List</span>[<span class="t">Int</span>]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">add</span>(x: <span class="t">Int</span>): <span class="t">void</span> { sum += x }
+  <span class="k">def</span> <span class="f">fact</span>(k: <span class="t">Int</span>): <span class="t">Int</span> {
+    <span class="k">if</span> k &lt;= <span class="n">1</span> { <span class="k">return</span> <span class="n">1</span> }
+    <span class="k">return</span> k * <span class="f">fact</span>(k - <span class="n">1</span>)
+  }
+  <span class="k">foreach</span> x <span class="k">in</span> xs { <span class="f">add</span>(<span class="f">fact</span>(x)) }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<ul>
+<li>Ela lê e altera as variáveis locais ao redor (<code>sum</code> no exemplo).</li>
+<li>Ela pode chamar a si mesma. É visível da declaração até o final do bloco.</li>
+<li>Dentro do bloco, ela esconde qualquer função ou método de mesmo nome. Passar argumentos que ela não aceita é erro de compilação; a função externa não é tentada.</li>
+<li>Ela é um valor de função, então pode ser passada adiante: <code>val f: (Int) -&gt; Int = fact</code>.</li>
+<li>Os parênteses são obrigatórios, mesmo sem parâmetros: <code>def now(): Long = ...</code>.</li>
+<li>Os parâmetros não aceitam valor padrão nem argumentos variáveis. Não há parâmetros de tipo próprios, mas os do método que a contém são visíveis.</li>
+<li>Uma chamada a si mesma em posição de retorno é <a href="#tail-recursion">um laço</a>, como em um método: a pilha não cresce.</li>
+</ul>
+<h2 id="lambda-expressions">Expressões lambda<a class="anchor" href="#lambda-expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="lambda-syntax">Sintaxe de lambda<a class="anchor" href="#lambda-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Funções anônimas usam a sintaxe <code>(params) -&gt; { body }</code>. Um valor de função é chamado como qualquer função, com <code>f(args)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">double</span>(<span class="n">5</span>)  <span class="c">// 10</span>
+</code></pre></div>
+<p>Se o tipo de função esperado é conhecido, os tipos dos parâmetros podem ser omitidos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+</code></pre></div>
+<p>Quando nenhum tipo de função explícito é dado, o tipo de retorno é inferido:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> upper = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
+</code></pre></div>
+<h3 id="lambda-with-multiple-parameters">Lambda com vários parâmetros<a class="anchor" href="#lambda-with-multiple-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> add: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="k">val</span> sum: <span class="t">Int</span> = <span class="f">add</span>(<span class="n">3</span>, <span class="n">7</span>)  <span class="c">// 10</span>
+</code></pre></div>
+<h3 id="lambda-with-no-parameters">Lambda sem parâmetros<a class="anchor" href="#lambda-with-no-parameters" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> sayHello: () -&gt; <span class="t">String</span> = () -&gt; { <span class="f">println</span>(<span class="s">"Hello!"</span>); <span class="k">return</span> <span class="s">"done"</span>; }
+
+<span class="f">sayHello</span>()
+</code></pre></div>
+<h2 id="closures">Closures<a class="anchor" href="#closures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Lambdas podem capturar variáveis do escopo ao redor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 2</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 3</span>
+</code></pre></div>
+<h3 id="capturing-loop-variables">Capturando variáveis de laço<a class="anchor" href="#capturing-loop-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">val</span> filter: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (line: <span class="t">String</span>) -&gt; {
+  i = i + <span class="n">1</span>
+  <span class="k">return</span> line + <span class="s">" (line "</span> + i + <span class="s">")"</span>;
+}
+
+<span class="f">println</span>(<span class="f">filter</span>(<span class="s">"First"</span>))   <span class="c">// "First (line 1)"</span>
+<span class="f">println</span>(<span class="f">filter</span>(<span class="s">"Second"</span>))  <span class="c">// "Second (line 2)"</span>
+</code></pre></div>
+<h2 id="function-types">Tipos de função<a class="anchor" href="#function-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Você pode usar as interfaces <code>Function0</code> a <code>Function10</code> ou a sintaxe de seta <code>(A, B) -&gt; R</code> (com um único parâmetro, os parênteses são opcionais: <code>A -&gt; R</code>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Function with 1 parameter</span>
+<span class="k">val</span> func1: <span class="t">Int</span> -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+
+<span class="c">// Function with 2 parameters</span>
+<span class="k">val</span> func2: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="c">// Function with no parameters</span>
+<span class="k">val</span> func0: () -&gt; <span class="t">Int</span> = () -&gt; { <span class="k">return</span> <span class="n">42</span>; }
+</code></pre></div>
+<p>O número indica a quantidade de parâmetros:</p>
+<ul>
+<li><code>Function0</code> - Nenhum parâmetro</li>
+<li><code>Function1</code> - Um parâmetro</li>
+<li><code>Function2</code> - Dois parâmetros</li>
+<li>... até <code>Function10</code> - Dez parâmetros</li>
+</ul>
+<h2 id="higher-order-functions">Funções de ordem superior<a class="anchor" href="#higher-order-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Funções que recebem ou devolvem outras funções:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">applyTwice</span>(f: (<span class="t">Int</span>) -&gt; <span class="t">Int</span>, value: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">val</span> temp: <span class="t">Int</span> = <span class="f">f</span>(value)
+  <span class="k">return</span> <span class="f">f</span>(temp)
+}
+
+<span class="k">val</span> increment: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + <span class="n">1</span>; }
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">applyTwice</span>(increment, <span class="n">5</span>)  <span class="c">// 7</span>
+</code></pre></div>
+<h2 id="recursive-functions">Funções recursivas<a class="anchor" href="#recursive-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Funções podem chamar a si mesmas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">factorial</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> n &lt;= <span class="n">1</span> {
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="k">return</span> n * <span class="f">factorial</span>(n - <span class="n">1</span>)
+}
+
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">5</span>))  <span class="c">// 120</span>
+</code></pre></div>
+<h3 id="tail-recursion">Recursão de cauda<a class="anchor" href="#tail-recursion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><strong>Otimização de chamadas de cauda:</strong> Onion converte automaticamente em laços as funções com recursão de cauda. Assim, uma recursão profunda não estoura a pilha.</p>
+<p>Ao compilar com <code>--verbose</code>, o compilador registra quais métodos foram otimizados por recursão de cauda.</p>
+<p>Funções com recursão de cauda suportam recursões muito profundas sem estourar a pilha:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Tail-recursive factorial with accumulator</span>
+<span class="k">def</span> <span class="f">factorialTail</span>(n: <span class="t">Int</span>, acc: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> (n &lt;= <span class="n">1</span>) {
+    <span class="k">return</span> acc
+  }
+  <span class="k">return</span> <span class="f">factorialTail</span>(n - <span class="n">1</span>, n * acc)  <span class="c">// Tail call - optimized to loop</span>
+}
+
+<span class="k">def</span> <span class="f">factorial</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">return</span> <span class="f">factorialTail</span>(n, <span class="n">1</span>)
+}
+
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">5</span>))     <span class="c">// 120</span>
+<span class="f">println</span>(<span class="f">factorial</span>(<span class="n">1000</span>))  <span class="c">// Works without stack overflow!</span>
+</code></pre></div>
+<p><strong>O que é recursão de cauda?</strong> Uma chamada recursiva está em “posição de cauda” quando é a última operação antes do retorno. O compilador detecta esse padrão e converte a recursão em um laço eficiente.</p>
+<p><strong>Vantagens:</strong></p>
+<ul>
+<li>Evita o <code>StackOverflowError</code> em recursões profundas</li>
+<li>Uso constante da pilha</li>
+<li>Desempenho equivalente ao de um laço</li>
+</ul>
+<p><strong>Limitações:</strong></p>
+<ul>
+<li>A autorrecursão direta é otimizada automaticamente; a recursão mútua (dois ou mais métodos que se chamam em posição de cauda) <em>não</em> é detectada automaticamente</li>
+<li>A chamada recursiva precisa estar em posição de retorno (sem operações depois da chamada)</li>
+<li>Uma <a href="#local-functions">função local</a> também é otimizada; uma lambda que chama a si mesma por meio de uma variável, não</li>
+</ul>
+<h3 id="mutual-recursion">Recursão mútua<a class="anchor" href="#mutual-recursion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A detecção automática não reconhece dois métodos que se chamam em posição de cauda: cada chamada vai para um método <em>diferente</em>, então nunca parece “um método chamando a si mesmo”. Marque todos os métodos do grupo com <code>@TailRecursive</code> para ativá-la; o compilador os funde em um único método com uma máquina de estados, em vez de um laço:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parity</span> {
+<span class="k">private</span>:
+  <span class="a">@TailRecursive</span>
+  <span class="k">def</span> <span class="f">isEven</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> {
+    <span class="k">if</span> n == <span class="n">0</span> { <span class="k">return</span> <span class="k">true</span> }
+    <span class="k">return</span> <span class="f">isOdd</span>(n - <span class="n">1</span>)
+  }
+
+  <span class="a">@TailRecursive</span>
+  <span class="k">def</span> <span class="f">isOdd</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> {
+    <span class="k">if</span> n == <span class="n">0</span> { <span class="k">return</span> <span class="k">false</span> }
+    <span class="k">return</span> <span class="f">isEven</span>(n - <span class="n">1</span>)
+  }
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">check</span>(n: <span class="t">Int</span>): <span class="t">Boolean</span> = <span class="f">isEven</span>(n)
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Parity</span>().<span class="f">check</span>(<span class="n">100000</span>))  <span class="c">// true, no stack overflow</span>
+</code></pre></div>
+<p>O grupo só é otimizado se todos os membros forem <code>private</code>, tiverem o mesmo tipo de retorno e os mesmos tipos de parâmetros, e se cada chamada de cauda dentro do grupo for para outro membro. Um grupo anotado que não atende a esses requisitos não é um erro: a anotação apenas não tem efeito, e o compilador emite o aviso <code>W0016</code> para apontar isso na compilação, em vez de deixar terminar em um <code>StackOverflowError</code>. Veja os requisitos completos em <a href="../../../compiler/tail-call-optimization/#mutual-recursion-with-tailrecursive">Otimização de chamadas de cauda</a>.</p>
+<h2 id="method-overloading">Sobrecarga de métodos<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Uma classe pode ter vários métodos com o mesmo nome e tipos de parâmetros diferentes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Calculator</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> = a + b
+
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+
+    <span class="k">def</span> <span class="f">add</span>(a: <span class="t">String</span>, b: <span class="t">String</span>): <span class="t">String</span> = a + b
+}
+
+<span class="k">val</span> calc: <span class="t">Calculator</span> = <span class="k">new</span> <span class="t">Calculator</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">5</span>, <span class="n">3</span>))           <span class="c">// 8</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="n">2.5</span>, <span class="n">3.7</span>))       <span class="c">// 6.2</span>
+<span class="f">println</span>(calc.<span class="f">add</span>(<span class="s">"Hello"</span>, <span class="s">"!"</span>))   <span class="c">// "Hello!"</span>
+</code></pre></div>
+<h2 id="static-methods">Métodos estáticos<a class="anchor" href="#static-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Métodos podem ser estáticos (da classe) em vez de pertencer à instância:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">cube</span>(x: <span class="t">Int</span>): <span class="t">Int</span> = x * x * x
+}
+
+<span class="c">// Call static methods with ::</span>
+<span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">square</span>(<span class="n">5</span>))  <span class="c">// 25</span>
+<span class="f">println</span>(<span class="t">MathUtils</span>::<span class="f">cube</span>(<span class="n">3</span>))    <span class="c">// 27</span>
+</code></pre></div>
+<h2 id="function-examples">Exemplos de funções<a class="anchor" href="#function-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="filter-function">Função de filtragem<a class="anchor" href="#filter-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">List</span>;
+}
+
+<span class="k">def</span> <span class="f">filterLines</span>(lines: <span class="t">List</span>[<span class="t">String</span>], predicate: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span>): <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+
+  <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
+    <span class="k">if</span> <span class="f">predicate</span>(line) {
+      result &lt;&lt; line
+    }
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> startsWithError: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"ERROR"</span>); }
+
+<span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"INFO: OK"</span>, <span class="s">"ERROR: Failed"</span>, <span class="s">"ERROR: Timeout"</span>]
+<span class="k">val</span> errors: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">filterLines</span>(lines, startsWithError)
+</code></pre></div>
+<h3 id="map-function">Função de transformação<a class="anchor" href="#map-function" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">List</span>;
+}
+
+<span class="k">def</span> <span class="f">mapLines</span>(lines: <span class="t">List</span>[<span class="t">String</span>], transform: (<span class="t">String</span>) -&gt; <span class="t">String</span>): <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+
+  <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
+    result &lt;&lt; <span class="f">transform</span>(line)
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> toUpper: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
+
+<span class="k">val</span> lines: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"hello"</span>, <span class="s">"world"</span>]
+<span class="k">val</span> upper: <span class="t">List</span>[<span class="t">String</span>] = <span class="f">mapLines</span>(lines, toUpper)
+</code></pre></div>
+<h2 id="best-practices">Boas práticas<a class="anchor" href="#best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="single-responsibility">Responsabilidade única<a class="anchor" href="#single-responsibility" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Cada função deve fazer bem uma única coisa:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Good: Each function has a single purpose</span>
+<span class="k">def</span> <span class="f">readFile</span>(path: <span class="t">String</span>): <span class="t">String</span> { ... }
+<span class="k">def</span> <span class="f">parseData</span>(content: <span class="t">String</span>): <span class="t">Data</span> { ... }
+<span class="k">def</span> <span class="f">validateData</span>(data: <span class="t">Data</span>): <span class="t">Boolean</span> { ... }
+
+<span class="c">// Bad: Function does too much</span>
+<span class="k">def</span> <span class="f">processFile</span>(path: <span class="t">String</span>): <span class="t">Boolean</span> {
+  <span class="c">// Reads, parses, validates, and saves</span>
+  ...
+}
+</code></pre></div>
+<h3 id="descriptive-names">Nomes descritivos<a class="anchor" href="#descriptive-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use nomes de função claros e descritivos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Good</span>
+<span class="k">def</span> <span class="f">calculateTotalPrice</span>(items: <span class="t">Item</span>[]): <span class="t">Double</span> { ... }
+<span class="k">def</span> <span class="f">isValidEmail</span>(email: <span class="t">String</span>): <span class="t">Boolean</span> { ... }
+
+<span class="c">// Bad</span>
+<span class="k">def</span> <span class="f">calc</span>(arr: <span class="t">Item</span>[]): <span class="t">Double</span> { ... }
+<span class="k">def</span> <span class="f">check</span>(s: <span class="t">String</span>): <span class="t">Boolean</span> { ... }
+</code></pre></div>
+<h3 id="keep-functions-short">Funções curtas<a class="anchor" href="#keep-functions-short" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Procure escrever funções que caibam em uma tela:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processOrder</span>(order: <span class="t">Order</span>): <span class="t">Boolean</span> {
+  <span class="k">if</span> !<span class="f">validateOrder</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">if</span> !<span class="f">chargePayment</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">if</span> !<span class="f">shipOrder</span>(order) {
+    <span class="k">return</span> <span class="k">false</span>
+  }
+
+  <span class="k">true</span>
+}
+</code></pre></div>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../classes-and-objects/">Classes e objetos</a> - Métodos em classes</li>
+<li><a href="../lambda-expressions/">Expressões lambda</a> - Lambdas em detalhes</li>
+<li><a href="../../examples/functional/">Exemplos</a> - Exemplos de programação funcional</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/functions.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../control-flow/"><span>Anterior</span>Controle de fluxo</a>
+<a class="next" rel="next" href="../classes-and-objects/"><span>Próxima</span>Classes e objetos</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#function-definitions">Definição de funções</a></li>
+<li class="sub"><a href="#basic-function">Função básica</a></li>
+<li class="sub"><a href="#function-with-multiple-parameters">Função com vários parâmetros</a></li>
+<li class="sub"><a href="#function-with-no-parameters">Função sem parâmetros</a></li>
+<li class="sub"><a href="#function-with-no-return-value">Função sem valor de retorno</a></li>
+<li class="sub"><a href="#default-parameter-values-and-named-arguments">Valores padrão e argumentos nomeados</a></li>
+<li class="sub"><a href="#varargs">Argumentos variáveis</a></li>
+<li class="sub"><a href="#extension-methods">Métodos de extensão</a></li>
+<li><a href="#return-statements">Instruções return</a></li>
+<li class="sub"><a href="#explicit-return">Retorno explícito</a></li>
+<li class="sub"><a href="#expression-body">Corpo de expressão</a></li>
+<li><a href="#local-functions">Funções locais</a></li>
+<li><a href="#lambda-expressions">Expressões lambda</a></li>
+<li class="sub"><a href="#lambda-syntax">Sintaxe de lambda</a></li>
+<li class="sub"><a href="#lambda-with-multiple-parameters">Lambda com vários parâmetros</a></li>
+<li class="sub"><a href="#lambda-with-no-parameters">Lambda sem parâmetros</a></li>
+<li><a href="#closures">Closures</a></li>
+<li class="sub"><a href="#capturing-loop-variables">Capturando variáveis de laço</a></li>
+<li><a href="#function-types">Tipos de função</a></li>
+<li><a href="#higher-order-functions">Funções de ordem superior</a></li>
+<li><a href="#recursive-functions">Funções recursivas</a></li>
+<li class="sub"><a href="#tail-recursion">Recursão de cauda</a></li>
+<li class="sub"><a href="#mutual-recursion">Recursão mútua</a></li>
+<li><a href="#method-overloading">Sobrecarga de métodos</a></li>
+<li><a href="#static-methods">Métodos estáticos</a></li>
+<li><a href="#function-examples">Exemplos de funções</a></li>
+<li class="sub"><a href="#filter-function">Função de filtragem</a></li>
+<li class="sub"><a href="#map-function">Função de transformação</a></li>
+<li><a href="#best-practices">Boas práticas</a></li>
+<li class="sub"><a href="#single-responsibility">Responsabilidade única</a></li>
+<li class="sub"><a href="#descriptive-names">Nomes descritivos</a></li>
+<li class="sub"><a href="#keep-functions-short">Funções curtas</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: typing new, arrays and indexing - Onion Programming Language</title>
+<meta name="description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: typing new, arrays and indexing - Onion Programming Language">
+<meta property="og:description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-construction/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="./" aria-current="page">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-typing-new-arrays-and-indexing">Self-hosting: typing <code>new</code>, arrays and indexing<a class="anchor" href="#self-hosting-typing-new-arrays-and-indexing" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#indexing-and-array-creation">Indexing and array creation</a></li>
+<li><a href="#helpers-for-new-c">Helpers for new C(...)</a></li>
+<li><a href="#new-c">new C(...)</a></li>
+</ul></details>
+<blockquote>
+<p><strong>Historical.</strong> The Scala classes, stand-ins and <code>-Donion.standins</code> switches named below are
+gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+<a href="../self-hosting-endgame/">status and verification</a>.</p>
+</blockquote>
+<p>How the compiler types <code>xs[i]</code>, <code>new T[n]</code> and <code>new C(...)</code>, written in Onion. The Scala
+stand-in is deleted: <code>ConstructionTyping</code> only delegates (see
+<a href="../self-hosting-bootstrap/">self-hosting-bootstrap.md</a>, "Late sources").</p>
+<div class="table" role="region" aria-label="Part / Onion source (src/main/onion-late/onion/compiler/typing/) / Stand-in / Forced by" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Onion source (<code>src/main/onion-late/onion/compiler/typing/</code>)</th><th>Stand-in</th><th>Forced by</th></tr>
+</thead>
+<tbody>
+<tr><td>Indexing and array creation</td><td><code>OnionConstructionTyping.on</code></td><td>deleted (<code>ConstructionTyping</code> delegates)</td><td>deleted</td></tr>
+</tbody></table></div>
+<h2 id="indexing-and-array-creation">Indexing and array creation<a class="anchor" href="#indexing-and-array-creation" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Expression / Typed as / Errors" tabindex="0"><table>
+<thead><tr><th>Expression</th><th>Typed as</th><th>Errors</th></tr>
+</thead>
+<tbody>
+<tr><td><code>xs[i]</code> on an array</td><td>the element; the index unboxed to an integer</td><td>E0000 for a non-integer index</td></tr>
+<tr><td><code>xs[i]</code> on an object</td><td><code>xs.get(i)</code> at the receiver's type arguments</td><td>E0005 when there is no <code>get</code>; E0070 for a nullable receiver; E0057 for a bare <code>[T]</code></td></tr>
+<tr><td><code>m[1]</code> on a <code>Map[Long, V]</code></td><td>the <code>Int</code> index widened to <code>Long</code>, so the lookup finds the key (#2825)</td><td></td></tr>
+<tr><td><code>xs?[i]</code></td><td>the same, null when <code>xs</code> is null; the element type becomes nullable</td><td></td></tr>
+<tr><td><code>new T[n][m]</code>, <code>new T[n][]</code></td><td>an array with one dimension per size, plus the empty ones</td><td>E0070 for a nullable size, E0000 for a non-integer one</td></tr>
+<tr><td><code>new T[] { a, b }</code></td><td>a one-dimensional array; each value typed against <code>T</code></td><td>E0000 for a value not assignable to <code>T</code></td></tr>
+</tbody></table></div>
+<h2 id="helpers-for-new-c">Helpers for <code>new C(...)</code><a class="anchor" href="#helpers-for-new-c" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The helpers the constructor resolution uses are Onion code too, in the same file:</p>
+<ul>
+<li>the varargs fallback: <code>new ProcessBuilder("echo", "x")</code> spreads into <code>String...</code> (#2839); of
+several, the most specific wins (#2868), else E0022;</li>
+<li>boxing against the substituted signatures: <code>new Pair[String, Integer]("x", 42)</code>;</li>
+<li>retyping a list or map literal, or a generic call, against a constructor's slots, so
+<code>new Simple[Int](1, [])</code> finds <code>List[Int]</code> (#232); with overloads, only a unique fit (#2841);</li>
+<li>E0013 for a constructor <code>new</code> may not name (#2827);</li>
+<li>E0000 for <code>null</code> into a slot whose type argument is a primitive (#2991);</li>
+<li>W0012 for <code>null</code> into a non-null parameter of an Onion constructor (#2464).</li>
+</ul>
+<h2 id="new-c"><code>new C(...)</code><a class="anchor" href="#new-c" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The rest of <code>new C(...)</code> is Onion code as well, so the whole of <code>ConstructionTyping</code> now has an
+Onion version. In order, it:</p>
+<ol>
+<li>finds the class: the expected type's arguments for a bare generic class
+(<code>val b: Box[String] = new Box("x")</code>), else ones inferred from the arguments (#305), else
+the type as written (E0066 for a bare generic nothing pins);</li>
+<li>rejects a primitive (<code>new Double(1.5)</code>, E0092) and an abstract class (E0038);</li>
+<li>resolves a call with named arguments by name, defaults filled (E0043, E0044, E0045);</li>
+<li>types lambda arguments against the one constructor the other arguments leave (#2919, #2950);</li>
+<li>types the rest, retrying list/map literals and generic calls against the constructor (#1399);</li>
+<li>picks the most specific accessible constructor, then the default-parameter and varargs
+fallbacks; none is E0021, two are E0022.</li>
+</ol>
+<p>The Onion code reaches the typing through <code>ConstructionHost</code>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-construction.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-control/"><span>Previous</span>Self-hosting: typing blocks and control flow</a>
+<a class="next" rel="next" href="../self-hosting-method-bodies/"><span>Next</span>Self-hosting: typing method bodies</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#indexing-and-array-creation">Indexing and array creation</a></li>
+<li><a href="#helpers-for-new-c">Helpers for new C(...)</a></li>
+<li><a href="#new-c">new C(...)</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

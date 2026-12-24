@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testes - Onion Programming Language</title>
+<meta name="description" content="onion test executa todos os arquivos tests/**/*_test.on de um projeto. A biblioteca de testes faz parte do Onion, então não há nada a acrescentar.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Testes - Onion Programming Language">
+<meta property="og:description" content="onion test executa todos os arquivos tests/**/*_test.on de um projeto. A biblioteca de testes faz parte do Onion, então não há nada a acrescentar.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/testing/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/testing/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/testing/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/testing/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/testing/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/testing/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/testing/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/testing/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/testing/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/testing/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/testing/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/testing/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/testing/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/testing/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/testing/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/testing/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/testing/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/testing/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/">Guia da linguagem</a></li>
+<li><a href="./" class="open">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a class="tab" href="../overview/">Guia da linguagem</a></li>
+<li class="open"><a class="tab" href="./">Trabalhando com Onion</a><ul>
+<li><a href="./" aria-current="page">Testes</a></li>
+<li><a href="../debugging/">Depuração</a></li>
+<li><a href="../database/">Bancos de dados</a></li>
+<li><a href="../production/">Em produção</a></li>
+<li><a href="../style/">Guia de estilo</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="testing">Testes<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#a-first-test">Um primeiro teste</a></li>
+<li><a href="#checks">Verificações</a></li>
+<li><a href="#one-test-for-each-case">Um teste para cada caso</a></li>
+<li><a href="#set-up-and-clean-up">Preparar e limpar</a></li>
+<li><a href="#replace-what-a-test-cannot-use">Substituir o que um teste não pode usar</a></li>
+<li><a href="#a-web-server">Um servidor web</a></li>
+<li><a href="#rules-that-hold-for-every-value">Regras que valem para todos os valores</a></li>
+<li><a href="#work-in-the-background">Trabalho em segundo plano</a></li>
+<li><a href="#see-what-the-tests-miss">Ver o que os testes não cobrem</a></li>
+<li><a href="#on-every-push">A cada push</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p><code>onion test</code> executa todos os arquivos <code>tests/**/*_test.on</code> de um projeto. A biblioteca de testes faz parte do Onion, então não há nada a acrescentar.</p>
+<h2 id="a-first-test">Um primeiro teste<a class="anchor" href="#a-first-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>src/cart.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">total</span>(items: <span class="t">List</span>[<span class="t">Item</span>]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">foreach</span> i <span class="k">in</span> items {
+    <span class="k">if</span> i.<span class="f">count</span>() &lt; <span class="n">0</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative count: "</span> + i.<span class="f">name</span>()) }
+    sum += i.<span class="f">price</span>() * i.<span class="f">count</span>()
+  }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<p><strong><code>tests/cart_test.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">CartSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds price times count"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"pen"</span>, <span class="n">120</span>, <span class="n">2</span>), <span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, <span class="n">1</span>)]), <span class="n">1140</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"refuses a negative count"</span>) {
+      <span class="k">val</span> e = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) { <span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, -<span class="n">1</span>)]) }
+      <span class="f">assertEquals</span>(e.<span class="f">getMessage</span>(), <span class="s">"negative count: ink"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">CartSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion test
+test tests/cart_test.on / CartSuite / adds price times count ... ok
+test tests/cart_test.on / CartSuite / refuses a negative count ... ok
+
+2 tests, 2 passed, 0 failed
+</code></pre></div>
+<ul>
+<li>Um teste enxerga as classes e funções de <code>src/</code> pelo nome.</li>
+<li>Uma falha cita a linha, mostra-a e não interrompe os outros testes.</li>
+<li><code>onion test cart</code> executa só os testes cujo nome contém <code>cart</code>.</li>
+<li>A última linha, <code>new CartSuite().run()</code>, é necessária. Sem ela, o arquivo é relatado como erro.</li>
+</ul>
+<h2 id="checks">Verificações<a class="anchor" href="#checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Chamada / Passa quando" tabindex="0"><table>
+<thead><tr><th>Chamada</th><th>Passa quando</th></tr>
+</thead>
+<tbody>
+<tr><td><code>assertEquals(actual, expected)</code></td><td>os valores são iguais; listas, registros e arrays, pelo conteúdo</td></tr>
+<tr><td><code>assertNotEquals(actual, other)</code></td><td>não são iguais</td></tr>
+<tr><td><code>assert(condition)</code>, <code>assert(condition, "message")</code></td><td>a condição é verdadeira</td></tr>
+<tr><td><code>intercept(SomeException::class) { ... }</code></td><td>o bloco a lança; devolve a exceção</td></tr>
+<tr><td><code>fail("message")</code></td><td>nunca</td></tr>
+</tbody></table></div>
+<p><code>assertEquals</code> recebe primeiro o valor obtido. <code>Assert::equals(expected, actual)</code>, para scripts, recebe na ordem inversa.</p>
+<h2 id="one-test-for-each-case">Um teste para cada caso<a class="anchor" href="#one-test-for-each-case" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>test</code> é uma chamada comum, então um laço cria vários:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">def</span> <span class="f">quantity</span>(text: <span class="t">String</span>): <span class="t">Int</span>? = text.<span class="f">trim</span>() <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)"</span> (n) =&gt; <span class="t">JInteger</span>::<span class="f">parseInt</span>(n)
+  <span class="k">case</span> _ =&gt; <span class="k">null</span>
+}
+
+<span class="k">class</span> <span class="t">QuantitySuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">foreach</span> (text, expected) <span class="k">in</span> [<span class="s">"7"</span>: <span class="n">7</span>, <span class="s">" 7 "</span>: <span class="n">7</span>, <span class="s">"x"</span>: <span class="k">null</span>] {
+      <span class="f">test</span>(<span class="s">"reads '</span><span class="i">#{</span>text<span class="i">}</span><span class="s">'"</span>) { <span class="f">assertEquals</span>(<span class="f">quantity</span>(text), expected) }
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">QuantitySuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>Cada nome precisa ser diferente.</p>
+<h2 id="set-up-and-clean-up">Preparar e limpar<a class="anchor" href="#set-up-and-clean-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Sobrescreva estes métodos. A limpeza é executada mesmo quando um teste falha:</p>
+<div class="table" role="region" aria-label="Método / É executado" tabindex="0"><table>
+<thead><tr><th>Método</th><th>É executado</th></tr>
+</thead>
+<tbody>
+<tr><td><code>beforeAll()</code>, <code>afterAll()</code></td><td>uma vez para a suíte</td></tr>
+<tr><td><code>beforeEach()</code>, <code>afterEach()</code></td><td>antes e depois de cada teste</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Files</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">ReportSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> dir: <span class="t">String</span> = <span class="s">""</span>
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> { dir = <span class="t">Files</span>::<span class="f">createTempDir</span>(<span class="s">"report"</span>) }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { <span class="t">Files</span>::<span class="f">deleteDir</span>(dir) }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"writes one line for each order"</span>) {
+      <span class="t">Files</span>::<span class="f">writeText</span>(dir + <span class="s">"/r.txt"</span>, <span class="s">"pen</span><span class="e">\n</span><span class="s">ink</span><span class="e">\n</span><span class="s">"</span>)
+      <span class="f">assertEquals</span>(<span class="f">file</span>(dir + <span class="s">"/r.txt"</span>).<span class="f">lines</span>(), [<span class="s">"pen"</span>, <span class="s">"ink"</span>])
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">ReportSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<h2 id="replace-what-a-test-cannot-use">Substituir o que um teste não pode usar<a class="anchor" href="#replace-what-a-test-cannot-use" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Receba o relógio, a rede ou um serviço pago como uma interface. O teste passa a dele:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">interface</span> <span class="t">Rates</span> {
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span>
+}
+
+<span class="k">def</span> <span class="f">price</span>(yen: <span class="t">Int</span>, currency: <span class="t">String</span>, rates: <span class="t">Rates</span>): <span class="t">Double</span> = yen / rates.<span class="f">of</span>(currency)
+
+<span class="k">class</span> <span class="t">FixedRates</span>(rate: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Rates</span> {
+  <span class="k">val</span> rate: <span class="t">Double</span> = rate
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span> = rate
+}
+
+<span class="k">class</span> <span class="t">PriceSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"converts at the given rate"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">price</span>(<span class="n">300</span>, <span class="s">"USD"</span>, <span class="k">new</span> <span class="t">FixedRates</span>(<span class="n">150.0</span>)), <span class="n">2.0</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">PriceSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>Uma interface com um só método também aceita uma lambda: <code>price(300, "USD", c -&gt; 150.0)</code>.</p>
+<h2 id="a-web-server">Um servidor web<a class="anchor" href="#a-web-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Inicie-o na porta 0. O sistema então escolhe uma porta livre, e os testes nunca entram em conflito:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Http</span>
+  onion.<span class="t">Server</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">HelloSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">val</span> server: <span class="t">Server</span>.<span class="t">Instance</span> = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">0</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeAll</span>(): <span class="t">void</span> {
+    server.<span class="f">get</span>(<span class="s">"/hello/:name"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"hello "</span> + req.<span class="f">param</span>(<span class="s">"name"</span>)) }
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterAll</span>(): <span class="t">void</span> { server.<span class="f">stop</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"greets by name"</span>) {
+      <span class="k">val</span> answer = <span class="t">Http</span>::<span class="f">request</span>(<span class="s">"GET"</span>, <span class="s">"http://localhost:</span><span class="i">#{</span>server.<span class="f">port</span>()<span class="i">}</span><span class="s">/hello/ann"</span>).<span class="f">sendOrThrow</span>()
+      <span class="f">assertEquals</span>(answer.<span class="f">status</span>(), <span class="n">200</span>)
+      <span class="f">assertEquals</span>(answer.<span class="f">body</span>(), <span class="s">"hello ann"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">HelloSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>Coloque suas rotas em uma função que recebe o servidor, como <code>def mount(server: Server.Instance)</code>. Assim, o programa e os testes as compartilham. <code>onion new --web</code> cria um projeto organizado desse jeito.</p>
+<h2 id="rules-that-hold-for-every-value">Regras que valem para todos os valores<a class="anchor" href="#rules-that-hold-for-every-value" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um <code>static def</code> que devolve <code>Boolean</code> e declara <code>ensures result</code> é verificado quando o programa é compilado, com valores que o compilador inventa:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span> <span class="k">ensures</span> result =
+    <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>Se um único valor quebrar a regra, a compilação falha e o mostra. <a href="../shapes/">Shapes</a> tem mais exemplos.</p>
+<h2 id="work-in-the-background">Trabalho em segundo plano<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Espere com um limite, para que um erro faça o teste falhar em vez de deixá-lo travado:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> answer = <span class="t">Future</span>::async { <span class="n">21</span> * <span class="n">2</span> }
+<span class="f">println</span>(answer.<span class="f">awaitTimeout</span>(<span class="n">1000L</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">42
+</code></pre></div>
+<h2 id="see-what-the-tests-miss">Ver o que os testes não cobrem<a class="anchor" href="#see-what-the-tests-miss" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --coverage
+</code></pre></div>
+<p>Isso imprime a proporção de linhas de <code>src/</code> que foram executadas e grava <code>target/coverage/index.html</code>. A página marca cada linha que nenhum teste alcançou. Use-a para achar lacunas, não para perseguir um número. A <a href="../../../tools/project-cli/#onion-test-coverage">CLI de projetos</a> diz o que é contado.</p>
+<h2 id="on-every-push">A cada push<a class="anchor" href="#on-every-push" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion test --report-xml target/junit.xml</code> grava um relatório que os serviços de CI leem. <a href="../../../tools/github-actions/">Integração contínua</a> tem um fluxo de trabalho pronto para copiar.</p>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../debugging/">Depuração</a> - Quando um teste falha e você não vê por quê</li>
+<li><a href="../../../tools/project-cli/#testing">CLI de projetos</a> - Todas as regras de <code>onion test</code></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/testing.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../java-interop/"><span>Anterior</span>Interoperabilidade com Java</a>
+<a class="next" rel="next" href="../debugging/"><span>Próxima</span>Depuração</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#a-first-test">Um primeiro teste</a></li>
+<li><a href="#checks">Verificações</a></li>
+<li><a href="#one-test-for-each-case">Um teste para cada caso</a></li>
+<li><a href="#set-up-and-clean-up">Preparar e limpar</a></li>
+<li><a href="#replace-what-a-test-cannot-use">Substituir o que um teste não pode usar</a></li>
+<li><a href="#a-web-server">Um servidor web</a></li>
+<li><a href="#rules-that-hold-for-every-value">Regras que valem para todos os valores</a></li>
+<li><a href="#work-in-the-background">Trabalho em segundo plano</a></li>
+<li><a href="#see-what-the-tests-miss">Ver o que os testes não cobrem</a></li>
+<li><a href="#on-every-push">A cada push</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

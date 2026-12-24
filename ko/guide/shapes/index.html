@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shape - Onion Programming Language</title>
+<meta name="description" content="shape는 텍스트와 타입이 있는 값이 어떻게 대응하는지 기술합니다. 한 번만 선언하면 해석, 출력, 실패 보고가 모두 그 하나의 기술에서 나옵니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Shape - Onion Programming Language">
+<meta property="og:description" content="shape는 텍스트와 타입이 있는 값이 어떻게 대응하는지 기술합니다. 한 번만 선언하면 해석, 출력, 실패 보고가 모두 그 하나의 기술에서 나옵니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/shapes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/shapes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/shapes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/shapes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/shapes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/shapes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/shapes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/shapes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/shapes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/shapes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/shapes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/shapes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/shapes/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/shapes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/shapes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/shapes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/shapes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/shapes/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="./" aria-current="page">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="shapes">Shape<a class="anchor" href="#shapes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#from-re-or-shape">from re"…"인가 shape인가?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml)인가 shape doc = json인가?</a></li>
+<li><a href="#the-problem-it-solves">해결하려는 문제</a></li>
+<li><a href="#declaring-a-shape">shape 선언하기</a></li>
+<li><a href="#reading">읽기</a></li>
+<li><a href="#reading-many-lines">여러 줄 읽기</a></li>
+<li><a href="#writing">쓰기</a></li>
+<li><a href="#documents">문서</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">리스트, 중첩된 레코드, 없는 키</a></li>
+<li class="sub"><a href="#default-values">기본값</a></li>
+<li class="sub"><a href="#what-each-format-reads">각 형식이 읽을 수 있는 것</a></li>
+<li class="sub"><a href="#one-of-several">여러 객체 중 하나</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">구조화된 출력을 위한 JSON Schema</a></li>
+<li><a href="#files-and-urls">파일과 URL</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">무손실 shape: L1과 L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">렌즈로 파일 편집하기</a></li>
+<li><a href="#checking-a-shape-at-build-time">빌드할 때 shape 검사하기</a></li>
+<li><a href="#writing-your-own-shape">직접 shape 작성하기</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Shapes를 직접 쓸 때</a></li>
+<li><a href="#see-also">함께 보기</a></li>
+</ul></details>
+<p><strong>shape</strong>는 텍스트와 타입이 있는 값이 어떻게 대응하는지 기술합니다. 한 번만 선언하면 해석, 출력, 실패 보고가 모두 그 하나의 기술에서 나옵니다.</p>
+<h2 id="from-re-or-shape"><code>from re"…"</code>인가 <code>shape</code>인가?<a class="anchor" href="#from-re-or-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>둘 다 정규식에서 레코드의 파서를 만들어 냅니다. 차이는 실패했을 때 무엇을 주는가입니다.</p>
+<div class="table" role="region" aria-label="필요한 것 / 쓰는 법" tabindex="0"><table>
+<thead><tr><th>필요한 것</th><th>쓰는 법</th></tr>
+</thead>
+<tbody>
+<tr><td>값 또는 <code>null</code>. 잘못된 줄은 건너뜀</td><td><code>record R(...) from re"…"</code> → <code>R::parse</code>, <code>R::parseAll</code></td></tr>
+<tr><td>줄이 실패한 이유, 또는 <code>print</code>로 되돌려 쓰기</td><td><code>record R(...) { shape name = re"…" }</code> → <code>R::name()</code></td></tr>
+<tr><td>레코드 하나에 여러 형식</td><td><code>shape</code> 절 여러 개(<code>from</code>과 나란히 둘 수 있음)</td></tr>
+</tbody></table></div>
+<p>요약하면, 일치한 결과만 필요하면 <code>from</code>, 나머지도 중요하면 <code>shape</code>입니다.</p>
+<h2 id="derive-or-json-shape"><code>derive!(Json, Yaml)</code>인가 <code>shape doc = json</code>인가?<a class="anchor" href="#derive-or-json-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>둘 다 레코드를 JSON으로 바꾸고 되돌립니다. 차이는 다룰 수 있는 범위와 실패했을 때 주는 것입니다.</p>
+<div class="table" role="region" aria-label="/ derive!(Json, Yaml) / shape doc = json" tabindex="0"><table>
+<thead><tr><th></th><th><code>derive!(Json, Yaml)</code></th><th><code>shape doc = json</code></th></tr>
+</thead>
+<tbody>
+<tr><td>구성 요소</td><td>스칼라와 스칼라의 <code>T?</code></td><td>스칼라, <code>T?</code>, <code>List</code>, 중첩된 레코드</td></tr>
+<tr><td>실패</td><td><code>null</code></td><td>모든 결함과 그 경로를 담은 <code>Outcome</code></td></tr>
+<tr><td>형식</td><td>JSON과 YAML</td><td>JSON만</td></tr>
+<tr><td>호출</td><td><code>u.toJson()</code>, <code>User::fromJson(s)</code></td><td><code>Doc::doc().print(d)</code>, <code>Doc::doc().parse(s)</code></td></tr>
+<tr><td>추가 기능</td><td><code>toMap</code> / <code>fromMap</code></td><td><code>jsonSchema()</code>, 법칙</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong><code>derive!(Json, Yaml)</code>:</strong> 스칼라만 있는 평평한 레코드이고, 한 줄짜리 호출을 원하거나 YAML이 필요할 때.</li>
+<li><strong><code>shape doc = json</code>:</strong> 레코드에 리스트나 중첩된 레코드가 있거나, 입력이 <em>왜</em> 실패했는지 알려야 하거나, JSON Schema가 필요할 때.</li>
+</ul>
+<h2 id="the-problem-it-solves">해결하려는 문제<a class="anchor" href="#the-problem-it-solves" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>로그 한 줄을 레코드로 읽는 일은 전부터 가능했습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>)
+  <span class="k">from</span> <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+
+<span class="k">val</span> rows = <span class="t">Access</span>::<span class="f">parseAll</span>(logText)
+</code></pre></div>
+<p>천 줄 중 다섯 줄이 깨진 로그에 실행하면 995행이 나옵니다. 나머지 다섯은 사라집니다. 세지도 알리지도 않으며, 처음부터 995줄뿐이던 파일과 구별할 수도 없습니다. 그중 한 줄에 <code>Access::parse</code>를 쓰면 <code>null</code>이 나오는데, 애초에 접근 로그가 아닌 줄에도 똑같이 <code>null</code>이 나옵니다.</p>
+<h2 id="declaring-a-shape">shape 선언하기<a class="anchor" href="#declaring-a-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+</code></pre></div>
+<p><code>shape name = ...</code>은 경계에 이름을 붙이므로 레코드 하나에 필요한 만큼 둘 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+  <span class="k">shape</span> tabbed = <span class="f">re</span><span class="s">"(\S+)\t(\w+)\t(\S+)\t(\d+)"</span>
+  <span class="k">shape</span> doc    = json
+}
+</code></pre></div>
+<p><code>shape</code>는 소프트 키워드이므로 평범한 식별자로도 계속 쓸 수 있습니다.</p>
+<h2 id="reading">읽기<a class="anchor" href="#reading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parse</code>는 <code>Outcome</code>을 반환합니다. 값이거나, 값이 없는 <strong>모든</strong> 이유입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> o = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(line)
+<span class="k">if</span> o.<span class="f">isOk</span>() { <span class="f">println</span>(o.<span class="f">get</span>().<span class="f">path</span>()) }
+<span class="k">else</span>        { <span class="f">println</span>(o.<span class="f">describe</span>()) }
+</code></pre></div>
+<p>결함은 자신이 어디서 왔고 무엇이 기대되었는지 압니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET"</span>)
+<span class="c">// ip: ... no. The whole line did not match:</span>
+<span class="c">//   expected "match of /(\S+) (\w+) (\S+) (\d+)/", found "10.0.0.1 GET"</span>
+
+<span class="t">Access</span>::<span class="f">common</span>().<span class="f">parse</span>(<span class="s">"10.0.0.1 GET /x 99999999999"</span>)
+<span class="c">//   status: expected Int, found 99999999999      &lt;- a broken field, not a non-match</span>
+</code></pre></div>
+<p><code>from re"..."</code>로는 이 구별을 표현할 수 없습니다. 두 경우 모두 <code>null</code>을 반환합니다.</p>
+<h2 id="reading-many-lines">여러 줄 읽기<a class="anchor" href="#reading-many-lines" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(logText)
+
+<span class="k">val</span> rows    = <span class="t">Outcome</span>::<span class="f">values</span>(each)     <span class="c">// the 995 that read</span>
+<span class="k">val</span> defects = <span class="t">Outcome</span>::<span class="f">defects</span>(each)    <span class="c">// the 5 that did not, with line numbers</span>
+
+<span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> defects {
+  <span class="f">println</span>(<span class="s">"line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+}
+</code></pre></div>
+<p>일부만 있는 결과가 의미 없다면 대신 <code>lines()</code>를 쓰세요. 전부 성공하거나 전부 실패하며, 잘못된 모든 줄의 결함을 함께 알려 줍니다.</p>
+<h2 id="writing">쓰기<a class="anchor" href="#writing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>shape는 해석뿐 아니라 출력도 하며, 둘은 서로 일치합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="t">Access</span>::<span class="f">common</span>()
+s.<span class="f">parse</span>(s.<span class="f">print</span>(row)).<span class="f">get</span>() == row     <span class="c">// true</span>
+</code></pre></div>
+<p>모든 패턴이 출력할 수 있는 것은 아닙니다. 구분자 <code>\s+</code>는 쓰는 방법이 하나로 정해지지 않으므로(공백 몇 개?) 이런 shape는 읽기 전용이며, 그렇다고 알려 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> loose = <span class="f">re</span><span class="s">"(-?\d+)\s+(-?\d+)"</span>
+}
+
+<span class="t">Pt</span>::<span class="f">loose</span>().<span class="f">canPrint</span>()     <span class="c">// false</span>
+</code></pre></div>
+<p>메서드가 말없이 없는 것이 아니라, 물어볼 수 있는 질문입니다.</p>
+<p>출력할 수 있는 shape라도 왕복 일치가 깨지는 값은 거부합니다. <code>lines()</code>와 <code>sepBy(separator)</code>는 다시 읽을 때 진짜 경계와 요소의 내용을 구별할 수 있도록 각 요소의 출력을 구분자(줄바꿈 또는 구분 문자열)로 잇습니다. 요소의 출력에 이미 그 구분자가 들어 있으면 이었을 때 가짜 요소가 말없이 하나 더 생깁니다. 그래서 둘 다 잘못 출력하지 않고, 문제가 된 요소의 인덱스를 밝히며 <code>IllegalArgumentException</code>을 던집니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> intList: <span class="t">Shape</span>[<span class="t">List</span>[<span class="t">Int</span>]] = intShape.<span class="f">sepBy</span>(<span class="s">","</span>)
+intList.<span class="f">print</span>(evilInts)   <span class="c">// throws: element at index 1 contains the separator, ...</span>
+</code></pre></div>
+<p><code>shape name = config</code>도 한 단계 위에서 같은 보호를 합니다. <code>key = value</code> 줄은 줄 끝까지 이어지므로 텍스트에 줄바꿈이 든 값도 표현할 수 없습니다. <code>print</code>와 <code>printLossless</code>는 가짜 항목을 끼워 넣는 대신 문제가 된 필드를 밝히며 예외를 던집니다.</p>
+<h2 id="documents">문서<a class="anchor" href="#documents" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>패턴 대신 형식 이름을 쓰면 구성 요소의 이름을 키로 하여 구조화된 문서를 읽습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Person</span>(name: <span class="t">String</span>, age: <span class="t">Int</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="t">Person</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">: 30}"</span>)
+<span class="c">//   name: expected String, found absent</span>
+</code></pre></div>
+<p>지원하는 형식은 <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code>입니다. 알 수 없는 이름은 컴파일 오류입니다(E0076).</p>
+<h3 id="lists-nested-records-and-absent-keys">리스트, 중첩된 레코드, 없는 키<a class="anchor" href="#lists-nested-records-and-absent-keys" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>json</code>, <code>yaml</code>, <code>toml</code> shape는 스칼라뿐 아니라 구조도 읽습니다. 스칼라 타입 외에 구성 요소로 쓸 수 있는 것은 다음과 같습니다.</p>
+<ul>
+<li>스칼라 <code>S</code>의 <code>List[S]</code>: 그 스칼라의 JSON 배열</li>
+<li>자신의 json, yaml 또는 toml shape를 선언한 레코드 <code>R</code>: 중첩된 객체</li>
+<li>그런 레코드의 <code>List[R]</code>: 객체의 배열</li>
+<li><code>case</code>가 있고 json shape를 선언한 열거형: <a href="#one-of-several">여러 객체 중 하나</a></li>
+<li>이들의 <code>T?</code>: 키가 없거나 <code>null</code>일 수 있으며, 그러면 구성 요소는 <code>null</code>입니다</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Action</span>(owner: <span class="t">String</span>, task: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="k">record</span> <span class="t">Summary</span>(title: <span class="t">String</span>, decisions: <span class="t">List</span>[<span class="t">String</span>], actions: <span class="t">List</span>[<span class="t">Action</span>], lead: <span class="t">Action</span>?) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">nested</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> v = <span class="k">new</span> <span class="t">Summary</span>(<span class="s">"sync"</span>, [<span class="s">"ship"</span>], [<span class="k">new</span> <span class="t">Action</span>(<span class="s">"sato"</span>, <span class="s">"review"</span>)], <span class="k">null</span>)
+    <span class="k">return</span> <span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">print</span>(v)).<span class="f">get</span>() == v
+  }
+}
+</code></pre></div>
+<p>중첩된 레코드는 선언 순서로 <strong>첫 번째</strong> json shape를 통해 읽고, json shape가 없으면 첫 번째 yaml 또는 toml shape를 씁니다. 레코드는 어디에 선언해도 되고, 자기 자신을 포함할 수도 있습니다(<code>record Node(name: String, kids: List[Node])</code>).</p>
+<p>실패는 여기서도 누적되며, 각각 발생한 위치의 전체 경로를 알려 줍니다. 잘못된 요소가 옆의 요소를 가리는 일은 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">title</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">t</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">decisions</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, 3], </span><span class="e">\"</span><span class="s">actions</span><span class="e">\"</span><span class="s">: [{</span><span class="e">\"</span><span class="s">owner</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">o</span><span class="e">\"</span><span class="s">}, 5]}"</span>)
+<span class="c">//   decisions[1]: expected String, found 3</span>
+<span class="c">//   actions[0].task: expected String, found absent</span>
+<span class="c">//   actions[1]: expected object, found 5</span>
+</code></pre></div>
+<p><code>yaml</code> shape는 워크플로나 compose 파일을, <code>toml</code> shape는 <code>Cargo.toml</code>을 같은 방법으로 읽고, 결함은 줄 번호를 알려 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Step</span>(name: <span class="t">String</span>?, uses: <span class="t">String</span>?, run: <span class="t">String</span>?) { <span class="k">shape</span> doc = yaml }
+<span class="k">record</span> <span class="t">Job</span>(steps: <span class="t">List</span>[<span class="t">Step</span>]) { <span class="k">shape</span> doc = yaml }
+
+<span class="k">val</span> job = <span class="t">Job</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="t">Files</span>::<span class="f">readText</span>(<span class="s">"job.yaml"</span>))
+job.<span class="f">defects</span>().forEach { d -&gt; <span class="f">println</span>(d) }
+<span class="c">// &lt;input&gt;:4: steps[1].run: expected String, found 5</span>
+</code></pre></div>
+<h3 id="default-values">기본값<a class="anchor" href="#default-values" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code> 문서에서 키가 없으면 구성 요소의 기본값이 쓰입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Service</span>(host: <span class="t">String</span>, port: <span class="t">Int</span> = <span class="n">8080</span>, note: <span class="t">String</span>? = <span class="s">"none"</span>) {
+  <span class="k">shape</span> doc = json
+}
+
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">}"</span>).<span class="f">get</span>())
+<span class="f">println</span>(<span class="t">Service</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">host</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">note</span><span class="e">\"</span><span class="s">: null}"</span>).<span class="f">get</span>())
+<span class="c">// Service(host=a, port=8080, note=none)</span>
+<span class="c">// Service(host=a, port=8080, note=null)</span>
+</code></pre></div>
+<ul>
+<li>키가 있으면 평소대로 읽습니다. 잘못된 값은 결함이며 기본값으로 대체되지 않습니다.</li>
+<li>명시한 <code>null</code>은 <code>T?</code>에서는 그대로 유지됩니다. 다른 구성 요소에서는 결함입니다.</li>
+<li>기본값은 앞의 구성 요소를 읽을 수 있습니다: <code>record Span(from: Int, to: Int = from + 1)</code>.</li>
+<li><code>print</code>는 모든 구성 요소를 씁니다. <code>config</code> shape의 <code>parseLossless</code>와 <code>printLossless</code>는 쓰인 기본값에 대해 줄을 추가하지 않습니다. 기본값이 있는 구성 요소에는 <code>config</code> shape가 <code>null</code>을 쓸 수 없으며 <code>IllegalArgumentException</code>을 던집니다.</li>
+<li>정규식 shape와 <code>derive!</code>는 기본값을 쓰지 않습니다.</li>
+</ul>
+<h3 id="what-each-format-reads">각 형식이 읽을 수 있는 것<a class="anchor" href="#what-each-format-reads" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>여기까지 할 수 있는 것은 <code>json</code>, <code>yaml</code>, <code>toml</code>뿐입니다. 정규식과 <code>config</code> shape는 스칼라만 다룹니다. 레코드의 모든 shape는 같은 구성 요소를 읽으므로 이들을 섞은 레코드도 마찬가지입니다. E0061이 그 구성 요소를 읽을 수 없는 절을 알려 줍니다.</p>
+<p>정규식과 <code>config</code> shape도 다른 형식처럼 스칼라의 <code>T?</code>는 받습니다. 키가 없거나 캡처 그룹이 일치에 참여하지 않았으면 <code>null</code>로 읽습니다. 널 비허용 구성 요소가 없을 때 얻는 null이 아닌 대체 값(<code>String</code>이면 <code>""</code>)이 아닙니다. <code>derive!(Json, Yaml)</code>도 <code>T?</code>를 받습니다. 없는 키나 JSON null은 <code>null</code>로 읽고, <code>null</code>인 구성 요소는 키를 생략하지 않고 실제 JSON/YAML <code>null</code>로 씁니다. 어느 쪽이든 키가 있는데 타입이 틀리면 레코드 전체가 실패합니다.</p>
+<h3 id="one-of-several">여러 객체 중 하나<a class="anchor" href="#one-of-several" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case</code>가 있는 열거형은 여러 종류 중 하나인 객체를 읽습니다. 어느 것인지는 키 <code>type</code>이 알려 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Event</span> {
+  <span class="k">shape</span> doc = json
+  <span class="k">case</span> <span class="t">Renamed</span>(title: <span class="t">String</span>)
+  <span class="k">case</span> <span class="t">Left</span>(number: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Closed</span>
+}
+
+<span class="t">Event</span>::<span class="f">doc</span>().<span class="f">parse</span>(text) <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(<span class="t">Renamed</span>(title)) =&gt; <span class="f">println</span>(<span class="s">"now "</span> + title)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Ok</span>(event) =&gt; <span class="f">println</span>(<span class="s">"something else: "</span> + event)
+  <span class="k">case</span> <span class="t">Outcome</span>.<span class="t">Bad</span>(defects) =&gt; <span class="k">foreach</span> d <span class="k">in</span> defects { <span class="f">println</span>(d) }
+}
+</code></pre></div>
+<div class="table" role="region" aria-label="값 / 텍스트" tabindex="0"><table>
+<thead><tr><th>값</th><th>텍스트</th></tr>
+</thead>
+<tbody>
+<tr><td><code>new Renamed("Plan")</code></td><td><code>{"type":"Renamed","title":"Plan"}</code></td></tr>
+<tr><td><code>new Closed()</code></td><td><code>{"type":"Closed"}</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>절은 첫 번째 <code>case</code> 앞에 둡니다.</li>
+<li><code>type</code>이 없거나 알 수 없는 값이면 <code>type</code> 위치의 결함이며, 가능한 case가 나열됩니다.</li>
+<li>JSON Schema는 <code>anyOf</code>이고 TypeScript 타입은 유니언입니다.</li>
+</ul>
+<h3 id="a-json-schema-for-structured-output">구조화된 출력을 위한 JSON Schema<a class="anchor" href="#a-json-schema-for-structured-output" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>json shape는 자신이 읽는 문서를 JSON Schema로 기술할 수 있습니다. LLM의 구조화된 출력 모드가 받는 형식입니다. 그러면 레코드가 답에 대한 유일한 기술이 되고, 레코드와 맞춰 유지해야 하는 스키마를 따로 쓸 필요가 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Summary</span>::<span class="f">doc</span>().<span class="f">jsonSchema</span>()
+<span class="c">// {"type":"object",</span>
+<span class="c">//  "properties":{"title":{"type":"string"},</span>
+<span class="c">//                "decisions":{"type":"array","items":{"type":"string"}},</span>
+<span class="c">//                "actions":{"type":"array","items":{"type":"object", ... }},</span>
+<span class="c">//                "lead":{"anyOf":[{"type":"object", ... },{"type":"null"}]}},</span>
+<span class="c">//  "required":["title","decisions","actions"],</span>
+<span class="c">//  "additionalProperties":false}</span>
+</code></pre></div>
+<p>모든 객체는 닫혀 있고(<code>additionalProperties: false</code>), 기본값이 없는 널 비허용 구성 요소를 모두 요구합니다. 널 허용 구성 요소는 <code>null</code>을 받습니다. 정수는 <code>integer</code>, <code>Double</code>/<code>Float</code>는 <code>number</code>가 됩니다. 스키마는 JSON 텍스트이며, <code>Json::parse</code>로 맵으로 바꿔 요청 본문에 넣을 수 있습니다.</p>
+<p><code>hasJsonSchema()</code>는 shape가 이 일을 할 수 있는지 답합니다. json shape만 가능하며, 다른 shape의 <code>jsonSchema()</code>는 읽지도 않는 문서를 기술하는 대신 예외를 던집니다. 자기 자신을 포함하는 레코드에는 유한한 인라인 스키마가 없으므로 그 <code>jsonSchema()</code>도 예외를 던집니다.</p>
+<p><code>describe(component, text)</code>는 구성 요소 하나에 <code>"description"</code>을 붙입니다. 직접 쓴 스키마에 넣는 필드 안내와 같습니다. 구조화된 출력의 품질은 이것에 달려 있으며, 언어를 바꿀 필요도 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> schema = <span class="t">Summary</span>::<span class="f">doc</span>()
+  .<span class="f">describe</span>(<span class="s">"title"</span>, <span class="s">"a one-line summary of the decision"</span>)
+  .<span class="f">describe</span>(<span class="s">"risk"</span>, <span class="s">"1 (low) to 5 (high)"</span>)
+  .<span class="f">jsonSchema</span>()
+</code></pre></div>
+<p>새 shape를 반환하며, 해석과 출력은 그대로이고 호출을 이어 쓸 수 있습니다. <code>jsonSchema()</code>가 예외를 던지는 곳에서는 <code>UnsupportedOperationException</code>을, shape에 없는 구성 요소 이름에는 <code>IllegalArgumentException</code>을 던집니다.</p>
+<h2 id="files-and-urls">파일과 URL<a class="anchor" href="#files-and-urls" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> one  = <span class="f">file</span><span class="s">"person.json"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+<span class="k">val</span> many = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> api  = <span class="f">http</span><span class="s">"https://example.com/p"</span>.<span class="f">read</span>(<span class="t">Person</span>::<span class="f">doc</span>())
+</code></pre></div>
+<p>모든 결함에 경로나 URL이 있으므로 <em>어느</em> 자원에서 실패했는지 알 수 있습니다. 읽을 수 없는 파일도 예외가 아니라 결함입니다. 없을 수도 있는 것을 읽는 일은 경계에서 흔한 경우이기 때문입니다.</p>
+<p>메서드 이름은 <code>as</code>가 아니라 <code>read</code>입니다. <code>as</code>는 캐스트 키워드입니다.</p>
+<h2 id="lossless-shapes-l1-and-l2">무손실 shape: L1과 L2<a class="anchor" href="#lossless-shapes-l1-and-l2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>출력할 수 있는 모든 shape는 왕복 법칙인 <strong>L1</strong>, 즉 <code>parse(print(v)) == Ok(v)</code>를 보장합니다. 반대 방향의 법칙 <strong>L2</strong>, 즉 <code>print(parse(t)) == t</code>는 일반적으로 성립하지 않습니다. 이유는 평범합니다. <code>"007"</code>은 온전한 <code>Int</code>이지만 <code>"7"</code>로 출력되고, 공백만 다른 두 문서는 똑같이 해석됩니다. L2까지 충족하는 shape를 <strong>무손실</strong>이라고 하며, 편집해서 되돌려 쓰는 일은 이 무손실성 위에 세워집니다.</p>
+<p><code>shape name = config</code>는 첫 번째 무손실 shape로, 주석이 있는 <code>key = value</code> 문서입니다. <code>parseLossless</code>는 값과 함께 <code>Residue</code>를 반환합니다. shape가 쓰지 않은 모든 것, 즉 주석, 빈 줄, 키 순서, 간격, 알 수 없는 키, 각 값의 원래 표기입니다. <code>printLossless</code>가 둘을 다시 조립합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">l2</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+  {
+    <span class="k">val</span> t = <span class="s">"# prod</span><span class="e">\n</span><span class="s">host = h</span><span class="e">\n</span><span class="s">port = 007</span><span class="e">\n</span><span class="s">debug = true</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> r = <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">parseLossless</span>(t).<span class="f">get</span>()
+    <span class="k">return</span> <span class="t">Server</span>::<span class="f">cfg</span>().<span class="f">printLossless</span>(r.<span class="f">value</span>(), r.<span class="f">residue</span>()) == t
+  }
+}
+</code></pre></div>
+<p>핵심은 술어 <code>ensures result</code>입니다. L2는 주석이 아니라 빌드할 때 기계가 검사하며, 이를 충족하지 못하게 된 shape는 컴파일되지 않습니다. 편집도 같은 한 쌍을 거칩니다. 구성 요소 하나를 바꾸면 그 값의 자리만 다시 출력되고, <em>바꾸지 않은</em> 구성 요소는 원래 표기를 유지합니다. 그래서 프로그램이 실제로 포트를 바꾸지 않는 한 <code>007</code>은 <code>007</code>로 남습니다.</p>
+<p>무손실성은 기본 성질이 아니라 주장입니다. <code>isLossless()</code>는 정직하게 답하고, 손실이 있는 shape는 빈 residue로 꾸미지 않고 <code>parseLossless</code>를 거부하며, residue는 그것을 만든 shape만 받아들입니다.</p>
+<p>설정 파일의 <code>String</code> 값은 한 가지 규칙을 따릅니다. 큰따옴표 안의 텍스트는 그대로 읽고, 나머지는 앞뒤 공백을 제거합니다. <code>print</code>는 필요할 때만 값을 따옴표로 감싸므로(앞뒤에 공백이 있거나, <code>"</code>로 시작하거나, <code> #</code>을 포함할 때) L1 왕복에서 공백이 사라지지 않습니다.</p>
+<div class="table" role="region" aria-label="파일에서 / 읽은 값" tabindex="0"><table>
+<thead><tr><th>파일에서</th><th>읽은 값</th></tr>
+</thead>
+<tbody>
+<tr><td><code>name = "Alice"</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name =   Alice  </code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "  Alice  "</code></td><td><code> Alice </code></td></tr>
+<tr><td><code>name = Alice   # admin</code></td><td><code>Alice</code></td></tr>
+<tr><td><code>name = "A #1"  # admin</code></td><td><code>A #1</code></td></tr>
+<tr><td><code>name = a#b</code></td><td><code>a#b</code></td></tr>
+</tbody></table></div>
+<p>공백 뒤의 <code>#</code>은 어떤 구성 요소에서든 줄 끝 주석을 시작합니다. <code> #</code>이 필요한 값은 따옴표로 감싸세요. <code>printLossless</code>를 통한 편집은 그 줄의 주석을 유지합니다.</p>
+<p>따옴표 안에서 <code>\"</code>는 따옴표, <code>\\</code>는 역슬래시입니다. 다른 역슬래시는 그대로 남습니다. 닫는 <code>"</code>가 없거나 안에 이스케이프하지 않은 <code>"</code>가 있으면 그 줄의 <code>Defect</code>입니다.</p>
+<h3 id="editing-a-file-through-the-lens">렌즈로 파일 편집하기<a class="anchor" href="#editing-a-file-through-the-lens" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Lossless</code>는 렌즈입니다. <code>edit</code>는 값에만 초점을 맞춰 바꾸고, <code>render</code>는 residue를 통해 텍스트를 다시 조립합니다. <code>file"..."</code>이 바이트 그대로 읽어 주므로, 즉석에서 만든 설정 편집기가 늘 틀리는 "설정을 망가뜨리지 않고 키 하나 바꾸기"가 세 줄로 끝납니다. <code>tool</code> 안에 두면 되돌려 쓰기도 선언되고 검사되는 효과가 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lens = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>()).<span class="f">get</span>()
+<span class="k">val</span> out  = lens.edit { v -&gt; v.<span class="f">copy</span>(port = <span class="n">9090</span>) }.<span class="f">render</span>()
+<span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+</code></pre></div>
+<p>이후 <code>diff</code>에는 바뀐 줄이 정확히 하나 나옵니다. 데모(<code>run/ConfigEditDemo.on</code>)는 이를 tool로 실행하므로, <code>--plan</code>이 실제로 실행하기 전에 읽기와 쓰기를 보여 줍니다.</p>
+<h2 id="checking-a-shape-at-build-time">빌드할 때 shape 검사하기<a class="anchor" href="#checking-a-shape-at-build-time" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Boolean</code>을 반환하고 <code>ensures result</code>를 명시한 <code>static def</code>는 컴파일할 때 실행되므로 왕복 성질을 기계로 검사할 수 있습니다. 매개변수가 있으면 표본을 뽑아 검사합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>표본을 뽑을 수 없는 매개변수 타입의 술어는 말없이 건너뛰지 않고 오류(E0113)가 됩니다. 실행되지 않은 검사가 통과한 것처럼 보여서는 안 되기 때문입니다.</p>
+<h2 id="writing-your-own-shape">직접 shape 작성하기<a class="anchor" href="#writing-your-own-shape" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>제공되는 파생 방식(<code>re""</code>, <code>json</code>, <code>yaml</code>, <code>toml</code>, <code>config</code>)은 일부러 닫힌 집합으로 두었으며 법칙이 함께 따라옵니다. 고정 폭 레코드, 바이너리 프레임, 전용 통신 프로토콜처럼 컴파일러가 모르는 형식에는 <code>onion.Shape[T]</code>를 직접 구현하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">FixedWidth</span> <span class="k">conforms</span> <span class="t">Shape</span>[<span class="t">Person</span>] {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">parse</span>(text: <span class="t">String</span>, origin: <span class="t">Origin</span>): <span class="t">Outcome</span>[<span class="t">Person</span>] { ... }
+  <span class="k">def</span> <span class="f">canPrint</span>(): <span class="t">Boolean</span> = <span class="k">true</span>
+  <span class="k">def</span> <span class="f">print</span>(v: <span class="t">Person</span>): <span class="t">String</span> { ... }
+  <span class="k">def</span> <span class="f">describe</span>(): <span class="t">String</span> = <span class="s">"fixed-width Person"</span>
+}
+
+<span class="k">def</span> <span class="f">fixedWidthL1</span>(): <span class="t">Boolean</span>
+  <span class="k">ensures</span> result
+{
+  <span class="k">val</span> s = <span class="k">new</span> <span class="t">FixedWidth</span>()
+  <span class="k">val</span> v = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"KOTA"</span>, <span class="n">42</span>)
+  <span class="k">return</span> s.<span class="f">parse</span>(s.<span class="f">print</span>(v)).<span class="f">get</span>() == v
+}
+</code></pre></div>
+<p>조합자 <code>eachLine</code>, <code>sepBy</code>, <code>xmap</code>, <code>orElse</code>는 그대로 쓸 수 있고, 실패는 제공되는 모든 shape와 똑같이 <code>Outcome</code>/<code>Defect</code>로 표현됩니다.</p>
+<p>직접 작성한 shape의 왕복은 따로 요청하지 않아도 빌드가 검사합니다. 값을 표본으로 생성해 <code>parse(print(v))</code>가 <code>v</code>로 돌아오는지 확인합니다.</p>
+<ul>
+<li>돌아오지 않는 값이 있으면 컴파일 오류(<strong>E0114</strong>)이며, 메시지에 그 값이 표시됩니다.</li>
+<li>일부 값만 출력할 수 있는 shape라면 <code>printable(v)</code>를 재정의하세요.</li>
+<li>표본을 만들 수 없는 값 타입은 경고 W0022, 입출력을 하는 shape는 경고 W0023입니다.</li>
+<li>파싱 전용 shape는 <code>canPrint(): false</code>로 그 사실을 알리며, 검사하지 않습니다.</li>
+</ul>
+<p><code>fixedWidthL1</code> 같은 술어는 직접 고른 값의 검사를 더합니다. 거짓이면 E0113입니다.</p>
+<h2 id="when-to-reach-for-shapes-directly"><code>Shapes</code>를 직접 쓸 때<a class="anchor" href="#when-to-reach-for-shapes-directly" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion.Shapes</code>는 <code>shape name = ...</code>이 만들어 내는 네 가지 방식을 평범한 API로 제공합니다. 직접 선언하지 않은 타입의 shape를 만들 때 씁니다.</p>
+<ul>
+<li><code>Shapes::regex</code>: <code>re"..."</code> 형태</li>
+<li><code>Shapes::json</code>: <code>json</code> 형태. 인자 다섯 개짜리 오버로드는 확장된 구성 요소 태그(<code>List[Int]</code>, <code>Nested</code>, 끝의 <code>?</code>)와, 구성 요소마다 중첩된 shape를 돌려주는 함수를 하나씩 받습니다</li>
+<li><code>Shapes::yaml</code>: <code>yaml</code> 형태</li>
+<li><code>Shapes::toml</code>: <code>toml</code> 형태</li>
+<li><code>Shapes::config</code>: <code>config</code> 형태. <code>shape name = config</code>처럼 무손실입니다(<code>parseLossless</code>/<code>printLossless</code>)</li>
+</ul>
+<h2 id="see-also">함께 보기<a class="anchor" href="#see-also" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">스크립팅</a>: 스킴 리터럴, <code>|&gt;</code>, 자동 CLI</li>
+<li><a href="../../../reference/specification/#records">언어 명세</a></li>
+<li><code>run/BrokenLogDemo.on</code>: 전체를 한 프로그램에 담은 예제</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/shapes.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../type-classes/"><span>이전</span>타입 클래스</a>
+<a class="next" rel="next" href="../tools/"><span>다음</span>tool과 권한</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#from-re-or-shape">from re"…"인가 shape인가?</a></li>
+<li><a href="#derive-or-json-shape">derive!(Json, Yaml)인가 shape doc = json인가?</a></li>
+<li><a href="#the-problem-it-solves">해결하려는 문제</a></li>
+<li><a href="#declaring-a-shape">shape 선언하기</a></li>
+<li><a href="#reading">읽기</a></li>
+<li><a href="#reading-many-lines">여러 줄 읽기</a></li>
+<li><a href="#writing">쓰기</a></li>
+<li><a href="#documents">문서</a></li>
+<li class="sub"><a href="#lists-nested-records-and-absent-keys">리스트, 중첩된 레코드, 없는 키</a></li>
+<li class="sub"><a href="#default-values">기본값</a></li>
+<li class="sub"><a href="#what-each-format-reads">각 형식이 읽을 수 있는 것</a></li>
+<li class="sub"><a href="#one-of-several">여러 객체 중 하나</a></li>
+<li class="sub"><a href="#a-json-schema-for-structured-output">구조화된 출력을 위한 JSON Schema</a></li>
+<li><a href="#files-and-urls">파일과 URL</a></li>
+<li><a href="#lossless-shapes-l1-and-l2">무손실 shape: L1과 L2</a></li>
+<li class="sub"><a href="#editing-a-file-through-the-lens">렌즈로 파일 편집하기</a></li>
+<li><a href="#checking-a-shape-at-build-time">빌드할 때 shape 검사하기</a></li>
+<li><a href="#writing-your-own-shape">직접 shape 작성하기</a></li>
+<li><a href="#when-to-reach-for-shapes-directly">Shapes를 직접 쓸 때</a></li>
+<li><a href="#see-also">함께 보기</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

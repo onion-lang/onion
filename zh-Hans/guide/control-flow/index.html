@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>控制流 - Onion Programming Language</title>
+<meta name="description" content="Onion 提供了多种控制流结构，用于条件判断、循环和模式匹配。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="控制流 - Onion Programming Language">
+<meta property="og:description" content="Onion 提供了多种控制流结构，用于条件判断、循环和模式匹配。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="../overview/">语言指南</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="../basic-syntax/">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="./" aria-current="page">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="../inheritance/">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="../macros/">宏</a></li>
+<li><a href="../web-apps/">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="control-flow">控制流<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#conditional-statements">条件语句</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">控制流也是表达式</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">在条件中赋值</a></li>
+<li><a href="#loops">循环</a></li>
+<li class="sub"><a href="#while-loop">while 循环</a></li>
+<li class="sub"><a href="#for-loop">for 循环</a></li>
+<li class="sub"><a href="#do-while-loop">do-while 循环</a></li>
+<li class="sub"><a href="#foreach-loop">foreach 循环</a></li>
+<li><a href="#pattern-matching">模式匹配</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">区间</a></li>
+<li class="sub"><a href="#multiple-values-per-case">一个分支匹配多个值</a></li>
+<li class="sub"><a href="#match-with-expressions">match 与表达式</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">类型模式、解构与守卫</a></li>
+<li class="sub"><a href="#matching-nested-java-types">匹配嵌套的 Java 类型</a></li>
+<li class="sub"><a href="#regex-patterns">正则表达式模式</a></li>
+<li><a href="#do-notation-monadic-composition">do 记法（单子组合）</a></li>
+<li class="sub"><a href="#basic-syntax">基本语法</a></li>
+<li class="sub"><a href="#with-option">用于 Option</a></li>
+<li class="sub"><a href="#with-result">用于 Result</a></li>
+<li class="sub"><a href="#with-future">用于 Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">用于 List（列表推导）</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">中间值与副作用</a></li>
+<li class="sub"><a href="#error-short-circuiting">出错时短路</a></li>
+<li><a href="#break-and-continue">break 与 continue</a></li>
+<li class="sub"><a href="#break-statement">break 语句</a></li>
+<li class="sub"><a href="#continue-statement">continue 语句</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">带标签的 break 与 continue</a></li>
+<li><a href="#exception-handling">异常处理</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">多个 catch 块</a></li>
+<li class="sub"><a href="#multi-catch">一次捕获多种异常</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">获取异常信息</a></li>
+<li><a href="#control-flow-best-practices">控制流的最佳实践</a></li>
+<li class="sub"><a href="#early-return">尽早返回</a></li>
+<li class="sub"><a href="#guard-clauses">守卫子句</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">避免过深的嵌套</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>Onion 提供了多种控制流结构，用于条件判断、循环和模式匹配。</p>
+<h2 id="conditional-statements">条件语句<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="control-flow-as-expressions">控制流也是表达式<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>控制流的各种形式都是表达式。代码块的值是最后一个表达式的值，<code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> 的类型是底类型（它们从不产生值）。循环的值是 <code>void</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+
+<span class="k">val</span> word: <span class="t">String</span> = {
+  <span class="k">val</span> base = <span class="s">"a"</span>
+  base + <span class="s">"!"</span>
+}
+</code></pre></div>
+<h3 id="if-else">if-else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>基本的条件执行：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
+
+<span class="k">if</span> age &gt;= <span class="n">18</span> {
+  <span class="f">println</span>(<span class="s">"Adult"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Minor"</span>)
+}
+</code></pre></div>
+<h3 id="if-else-if-else">if-else if-else<a class="anchor" href="#if-else-if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>多个条件：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+<span class="k">if</span> score &gt;= <span class="n">90</span> {
+  <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">80</span> {
+  <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">70</span> {
+  <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">60</span> {
+  <span class="f">println</span>(<span class="s">"Grade: D"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h3 id="assignment-in-conditions">在条件中赋值<a class="anchor" href="#assignment-in-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>可以在一个表达式里同时赋值和判断：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">InputStreamReader</span>;
+}
+
+<span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+  <span class="k">new</span> <span class="t">InputStreamReader</span>(<span class="t">System</span>::in)
+)
+
+<span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"Read: "</span> + line)
+}
+</code></pre></div>
+<h2 id="loops">循环<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="while-loop">while 循环<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>条件为真时反复执行：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> count &lt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + count)
+  count = count + <span class="n">1</span>
+}
+</code></pre></div>
+<p>输出：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Count: 0
+Count: 1
+Count: 2
+Count: 3
+Count: 4
+</code></pre></div>
+<h3 id="for-loop">for 循环<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>传统的 C 风格 for 循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(i)
+}
+</code></pre></div>
+<p>语法：<code>for init; condition; update { body }</code></p>
+<h3 id="do-while-loop">do-while 循环<a class="anchor" href="#do-while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>至少执行一次循环体，之后再检查条件。<code>continue</code> 跳到条件检查，<code>break</code> 退出循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i = <span class="n">0</span>
+<span class="k">do</span> {
+  i = i + <span class="n">1</span>
+} <span class="k">while</span> i &lt; <span class="n">3</span>
+</code></pre></div>
+<h3 id="foreach-loop">foreach 循环<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>遍历列表、数组、字符串中的字符，或任何带有 <code>iterator()</code> 的对象：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
+  <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
+}
+</code></pre></div>
+<p>用于集合：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+
+<span class="k">foreach</span> item: <span class="t">Object</span> <span class="k">in</span> list {
+  <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
+}
+</code></pre></div>
+<p>区间在遍历时不会创建数组（<code>a..b</code> 包含终点，<code>a..&lt;b</code> 不包含终点），映射则可以拆成键值对：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
+
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">foreach</span> (name, age) <span class="k">in</span> ages {
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+</code></pre></div>
+<p>其他元素如果是记录、映射条目、列表或数组，也可以拆开：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
+<span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+</code></pre></div>
+<h2 id="pattern-matching">模式匹配<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="match">match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>类似 switch 的模式匹配，每个分支可以有多个值：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> day: <span class="t">Int</span> = <span class="n">3</span>
+
+day <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Monday"</span>)
+  <span class="k">case</span> <span class="n">2</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Tuesday"</span>)
+  <span class="k">case</span> <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Wednesday"</span>)
+  <span class="k">case</span> <span class="n">4</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Thursday"</span>)
+  <span class="k">case</span> <span class="n">5</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Friday"</span>)
+  <span class="k">case</span> <span class="n">6</span> | <span class="n">7</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Weekend"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Invalid day"</span>)
+}
+</code></pre></div>
+<p><code>match</code> 也可以产生一个值：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> grade: <span class="t">String</span> = score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="s">"B"</span>
+  <span class="k">case</span> _ =&gt;
+    <span class="s">"F"</span>
+}
+</code></pre></div>
+<h3 id="ranges">区间<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case 90..100 =&gt;</code> 匹配两端之间的所有值，两端都包含在内。<code>80..&lt;90</code> 不包含终点。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">kind</span>(c: <span class="t">Char</span>): <span class="t">String</span> = c <span class="k">match</span> {
+  <span class="k">case</span> <span class="s">'a'</span>..<span class="s">'z'</span> | <span class="s">'A'</span>..<span class="s">'Z'</span> =&gt; <span class="s">"letter"</span>
+  <span class="k">case</span> <span class="s">'0'</span>..<span class="s">'9'</span> =&gt; <span class="s">"digit"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+
+<span class="k">def</span> <span class="f">level</span>(load: <span class="t">Double</span>): <span class="t">String</span> = load <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0.0</span>..&lt;<span class="n">0.5</span> =&gt; <span class="s">"low"</span>
+  <span class="k">case</span> <span class="n">0.5</span>..&lt;<span class="n">0.9</span> =&gt; <span class="s">"busy"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"full"</span>
+}
+</code></pre></div>
+<ul>
+<li>边界的比较方式与 <code>&lt;=</code> 和 <code>&lt;</code> 相同，所以 <code>String</code> 或 <code>LocalDate</code> 也可以用：<code>case start..end =&gt;</code>。</li>
+<li><code>null</code> 不属于任何区间。</li>
+<li>区间不能完整覆盖任何类型，因此把 <code>match</code> 当作值使用时仍然需要 <code>case _ =&gt;</code>。</li>
+</ul>
+<h3 id="multiple-values-per-case">一个分支匹配多个值<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>把多个值归入同一个分支：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+num <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Other"</span>)
+}
+</code></pre></div>
+<h3 id="match-with-expressions">match 与表达式<a class="anchor" href="#match-with-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+<span class="k">var</span> grade: <span class="t">String</span>? = <span class="k">null</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    grade = <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    grade = <span class="s">"B"</span>
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    grade = <span class="s">"C"</span>
+  <span class="k">case</span> _ =&gt;
+    grade = <span class="s">"F"</span>
+}
+
+<span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
+</code></pre></div>
+<h3 id="type-patterns-destructuring-and-guards">类型模式、解构与守卫<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> 还可以按类型和记录结构匹配。类型模式会绑定一个新名字，它在该分支中具有收窄后的类型：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
+  <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
+  <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
+}
+</code></pre></div>
+<p>记录按位置解构（<code>_</code> 忽略一个组成部分），<code>if</code> 可以给任何模式加上守卫：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">12</span>)
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">10</span> =&gt; <span class="f">println</span>(<span class="s">"big circle"</span>)
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle "</span> + r)
+  <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
+}
+</code></pre></div>
+<p>模式可以嵌套，类型模式也不例外，所以可以就地收窄某个组成部分，并以收窄后的类型使用它：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
+<span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Wrap</span>(x: <span class="t">Object</span>)
+
+e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Add</span>(l, n: <span class="t">Num</span>) =&gt; <span class="f">println</span>(<span class="s">"added "</span> + n.<span class="f">v</span>())  <span class="c">// n is a Num here</span>
+  <span class="k">case</span> <span class="t">Add</span>(l, r) =&gt; <span class="f">println</span>(<span class="s">"added something else"</span>)
+  <span class="k">case</span> n: <span class="t">Num</span> =&gt; <span class="f">println</span>(<span class="s">"just "</span> + n.<span class="f">v</span>())
+}
+
+<span class="c">// Works for a component whose declared type is not a record, which a</span>
+<span class="c">// nested constructor pattern cannot express:</span>
+w <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Wrap</span>(s: <span class="t">String</span>) =&gt; <span class="f">println</span>(s.<span class="f">toUpperCase</span>())
+  <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
+}
+</code></pre></div>
+<p>组成部分也可以是一个用 <code>==</code> 比较的值：字面量、<code>null</code>、<code>Color::RED</code>，或 <code>limit + 1</code> 这样的表达式：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
+<span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+<span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+
+<span class="k">def</span> <span class="f">eval</span>(e: <span class="t">Expr</span>): <span class="t">Int</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Lit</span>(n) =&gt; n
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"+"</span>, l, r) =&gt; <span class="f">eval</span>(l) + <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"*"</span>, l, r) =&gt; <span class="f">eval</span>(l) * <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(op, _, _) =&gt; <span class="k">throw</span> <span class="k">new</span> <span class="t">Exception</span>(<span class="s">"unknown operator: "</span> + op)
+}
+</code></pre></div>
+<ul>
+<li>这样的分支并不能覆盖整个记录：去掉最后一个 <code>case</code>，这个 <code>match</code> 就会报 E0042。</li>
+<li>几个分支可以合起来覆盖一个记录：有了 <code>F(true, _)</code>、<code>F(false, true)</code> 和 <code>F(false, false)</code>，就不需要 <code>case _</code>。</li>
+<li>单独的名字总是绑定变量，所以常量要写成限定形式：<code>Color::RED</code>。</li>
+</ul>
+<p>如果被匹配的值的类型是 <code>sealed</code> 接口，编译器会检查是否穷尽（E0042），并列出没有覆盖到的子类型。所有情况都处理之后，就不需要 <code>case _</code>。</p>
+<h3 id="matching-nested-java-types">匹配嵌套的 Java 类型<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>类型模式可以像 Java 源码那样，用点号写出嵌套的 Java 类：<code>Result.Ok</code>、<code>onion.Result.Ok</code>、<code>Map.Entry</code>。标准库自己的和类型就是这样按情形匹配的：<code>onion.Result</code>（<code>Ok</code>/<code>Err</code>）、<code>onion.Outcome</code>（<code>Ok</code>/<code>Bad</code>）和 <code>onion.Option</code>（<code>Some</code>/<code>None</code>）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
+  <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
+}
+</code></pre></div>
+<p>绑定的变量会恢复被匹配值的类型实参，与 Onion 的 <code>enum</code> 一样，所以 <code>o.value()</code> 是 <code>Int</code>，<code>e.error()</code> 是 <code>String</code>。这三个接口都是 <code>sealed</code> 的 Java 接口，穷尽性检查也会读取 Java 类的 <code>permits</code> 列表：如果去掉上面的 <code>Result.Err</code>，这个匹配就会报 E0042；两种情形都写出时则不需要 <code>case _</code>。你自己的 jar 中的 sealed 层次结构也是如此。</p>
+<p>嵌套类也可以用带点号的名字导入，起不起别名都行，之后就能用简单名字：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Result</span>.<span class="t">Ok</span>
+  onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
+}
+</code></pre></div>
+<p>带点号的名字按 Java 的方式解读：取能表示顶层类的最长前缀，其余部分是它内部的成员类。因此 <code>a.b.C.D</code> 首先是类 <code>a.b.C</code> 中的 <code>D</code>，其次才是类 <code>a.b</code> 中的 <code>C.D</code>。未知的成员（<code>Result.Okk</code>）会报 E0003，并从外层类的成员中给出建议（<code>did you mean: Result.Ok</code>）。</p>
+<p>任何记录都可以解构，包括已编译的库中的记录，写它带点号的名字即可：<code>case Result.Ok(v) =&gt; v</code>。</p>
+<h3 id="regex-patterns">正则表达式模式<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>正则字面量是一等的模式：<code>case re"..." (g1, g2)</code> 把 <code>String</code> 与一个<strong>锚定的</strong>正则表达式匹配（整个字符串都必须匹配），并把捕获组绑定为 <code>String</code> 局部变量。守卫可以使用绑定的捕获组：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"GET (\S+) HTTP/(\S+)"</span> (path, ver) =&gt; <span class="f">handleGet</span>(path, ver)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"POST (\S+)"</span> (path) =&gt; <span class="f">handlePost</span>(path)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (lo, hi) <span class="k">if</span> <span class="t">Integer</span>::<span class="f">parseInt</span>(lo) &lt; <span class="n">20</span> =&gt; <span class="f">low</span>(lo, hi)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"PING"</span> =&gt; <span class="f">pong</span>()   <span class="c">// exact-match test</span>
+  <span class="k">case</span> _ =&gt; <span class="f">bad</span>()
+}
+</code></pre></div>
+<p>因为模式是字面量，所以在编译时就会检查：正则表达式写错是 E0059，捕获组与绑定的数量不一致是 E0060。内容是原始文本，<code>\d</code> 不需要双重转义。</p>
+<h2 id="do-notation-monadic-composition">do 记法（单子组合）<a class="anchor" href="#do-notation-monadic-composition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>do 记法用清晰的语法把 <code>Option</code>、<code>Result</code>、<code>Future</code> 等单子类型上的操作串联起来。它会被转换成 <code>flatMap</code>/<code>map</code> 调用。</p>
+<h3 id="basic-syntax">基本语法<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">MonadType</span>] {
+  x &lt;- expr1   <span class="c">// Bind: extract value from monad</span>
+  y &lt;- expr2   <span class="c">// Chain multiple bindings</span>
+  <span class="k">yield</span> result   <span class="c">// Return: wrap result in monad</span>
+}
+</code></pre></div>
+<h3 id="with-option">用于 Option<a class="anchor" href="#with-option" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>串联可能失败的操作：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">getEmail</span>(user: <span class="t">User</span>): <span class="t">Option</span>[<span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> email: <span class="t">Option</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  user &lt;- <span class="f">findUser</span>(<span class="n">42</span>)
+  email &lt;- <span class="f">getEmail</span>(user)
+  <span class="k">yield</span> email
+}
+
+<span class="c">// Equivalent to:</span>
+<span class="c">// findUser(42).flatMap((user) -&gt; getEmail(user).map((email) -&gt; email))</span>
+</code></pre></div>
+<h3 id="with-result">用于 Result<a class="anchor" href="#with-result" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>优雅地处理错误：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> result: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"2"</span>)
+  z &lt;- <span class="f">divide</span>(x, y)
+  <span class="k">yield</span> z
+}
+</code></pre></div>
+<h3 id="with-future">用于 Future<a class="anchor" href="#with-future" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>组合异步操作：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">fetchPosts</span>(user: <span class="t">User</span>): <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> posts: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  posts &lt;- <span class="f">fetchPosts</span>(user)
+  <span class="k">yield</span> posts
+}
+</code></pre></div>
+<h3 id="with-list-comprehensions">用于 List（列表推导）<a class="anchor" href="#with-list-comprehensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>do[List]</code> 遍历各个绑定的所有组合，也就是列表推导：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> pairs = <span class="k">do</span>[<span class="t">List</span>] {
+  x &lt;- [<span class="n">1</span>, <span class="n">2</span>]
+  y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]
+  <span class="k">yield</span> x + y
+}
+<span class="c">// [1a, 1b, 2a, 2b]</span>
+</code></pre></div>
+<h3 id="intermediate-values-and-side-effects">中间值与副作用<a class="anchor" href="#intermediate-values-and-side-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>do 块中只能有 <code>x &lt;- expr</code> 绑定和最后的 <code>yield</code>。其中不能有 <code>val</code>/<code>var</code>，也不能有单独的语句。</p>
+<ul>
+<li>要给中间值命名，就把它绑定出来：<code>doubled &lt;- Option::some(x * 2)</code>。</li>
+<li>在 <code>do[Result]</code> 中，<code>y &lt;- Result::ok(e)</code>（或 <code>Result::successful(e)</code>）等同于 <code>val y = e</code>；这时块的错误类型由其他绑定决定。这只适用于 <code>onion.Result</code>，不适用于你自己定义的名为 <code>Result</code> 的类。</li>
+<li>要执行副作用，就把它放在 <code>yield</code> 块中、结果之前。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s))
+<span class="k">def</span> <span class="f">validateRange</span>(n: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">if</span> n &lt; <span class="n">100</span> { <span class="t">Option</span>::<span class="f">some</span>(n) } <span class="k">else</span> { <span class="t">Option</span>::<span class="f">none</span>() }
+
+<span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"21"</span>)
+  doubled &lt;- <span class="t">Option</span>::<span class="f">some</span>(x * <span class="n">2</span>)   <span class="c">// an intermediate value</span>
+  y &lt;- <span class="f">validateRange</span>(doubled)
+  <span class="k">yield</span> {
+    <span class="f">println</span>(<span class="s">"Valid: "</span> + y)         <span class="c">// a side effect</span>
+    y
+  }
+}
+<span class="f">println</span>(result.<span class="f">get</span>())
+</code></pre></div>
+<p>输出：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
+42
+</code></pre></div>
+<h3 id="error-short-circuiting">出错时短路<a class="anchor" href="#error-short-circuiting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>任何一步失败，整个 do 块都会立即结束：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// Success</span>
+  y &lt;- <span class="t">Option</span>::<span class="f">none</span>()      <span class="c">// Fails here - short circuits</span>
+  z &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">30</span>)    <span class="c">// Never executed</span>
+  <span class="k">yield</span> x + y + z
+}
+<span class="c">// result is Option::none()</span>
+</code></pre></div>
+<h2 id="break-and-continue">break 与 continue<a class="anchor" href="#break-and-continue" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="break-statement">break 语句<a class="anchor" href="#break-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>提前退出循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> <span class="k">true</span> {
+  <span class="k">if</span> i &gt;= <span class="n">5</span> {
+    <span class="k">break</span>
+  }
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="continue-statement">continue 语句<a class="anchor" href="#continue-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>跳到下一次循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="k">if</span> i % <span class="n">2</span> == <span class="n">0</span> {
+    <span class="k">continue</span>  <span class="c">// Skip even numbers</span>
+  }
+  <span class="f">println</span>(i)  <span class="c">// Print odd numbers only</span>
+}
+</code></pre></div>
+<p>输出：<code>1 3 5 7 9</code></p>
+<h3 id="labeled-break-and-continue">带标签的 break 与 continue<a class="anchor" href="#labeled-break-and-continue" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>循环可以带标签：<code>name: while ...</code>、<code>name: for ...</code>、<code>name: foreach ...</code> 或 <code>name: do { ... } while ...</code>。<code>break name</code> / <code>continue name</code>（标签必须与 <code>break</code>/<code>continue</code> 在同一行）作用于指定的外层循环，而不是最内层的循环。要从嵌套循环内部退出或继续外层循环，这是唯一的办法。引用的标签如果不属于任何外层循环，就会报 <code>[E0058]</code>。</p>
+<p><code>break name</code> 完全退出带标签的循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> i == <span class="n">1</span> &amp;&amp; j == <span class="n">1</span> {
+      <span class="k">break</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>输出：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+0,1
+0,2
+1,0
+</code></pre></div>
+<p><code>continue name</code> 跳过两层循环体的剩余部分，直接进入带标签循环的下一次循环：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> j == <span class="n">1</span> {
+      <span class="k">continue</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>输出：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+1,0
+2,0
+</code></pre></div>
+<p>带标签的 <code>break</code>/<code>continue</code> 也会正确离开它与带标签循环之间的所有 <code>synchronized</code> 块和 <code>try</code>（包括 try-with-resources）：监视器会被释放，资源会被关闭，与正常离开时完全一样。</p>
+<h2 id="exception-handling">异常处理<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="try-catch">try-catch<a class="anchor" href="#try-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 try-catch 块处理异常：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">NumberFormatException</span>; }
+
+<span class="k">val</span> input: <span class="t">String</span> = <span class="s">"not a number"</span>
+
+<span class="k">try</span> {
+  <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(input)
+  <span class="f">println</span>(<span class="s">"Parsed: "</span> + number)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multiple-catch-blocks">多个 catch 块<a class="anchor" href="#multiple-catch-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">FileNotFoundException</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">try</span> {
+  <span class="k">val</span> reader: <span class="t">FileReader</span> = <span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>)
+  <span class="c">// Use reader...</span>
+} <span class="k">catch</span> e: <span class="t">FileNotFoundException</span> {
+  <span class="f">println</span>(<span class="s">"File not found: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multi-catch">一次捕获多种异常<a class="anchor" href="#multi-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用一个处理块应对多种异常类型：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> {
+  <span class="f">println</span>(<span class="s">"bad state or argument: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"anything else"</span>)
+}
+</code></pre></div>
+<h3 id="try-with-resources">try-with-resources<a class="anchor" href="#try-with-resources" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>写在 <code>try</code> 后面括号里的资源会在离开代码块时自动关闭，无论是正常离开还是因为异常。多个资源按声明的相反顺序关闭；<code>catch</code>/<code>finally</code> 可以照常搭配使用：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.* }
+
+<span class="k">try</span> (<span class="k">val</span> reader = <span class="k">new</span> <span class="t">BufferedReader</span>(<span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>))) {
+  <span class="f">println</span>(reader.<span class="f">readLine</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+
+<span class="k">try</span> (<span class="k">val</span> a = <span class="f">openA</span>(); <span class="k">val</span> b = <span class="f">openB</span>()) {
+  <span class="c">// b closes first, then a</span>
+}
+</code></pre></div>
+<p>资源的类型需要有 <code>close(): void</code> 方法（Java 的 <code>AutoCloseable</code> / <code>Closeable</code> 可以直接使用）。</p>
+<h3 id="accessing-exception-information">获取异常信息<a class="anchor" href="#accessing-exception-information" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> result: <span class="t">Int</span> = <span class="n">10</span> / <span class="n">0</span>
+} <span class="k">catch</span> e: <span class="t">ArithmeticException</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + e.<span class="f">getMessage</span>())
+  <span class="f">println</span>(<span class="s">"Type: "</span> + e.<span class="f">getClass</span>().<span class="f">getName</span>())
+}
+</code></pre></div>
+<h2 id="control-flow-best-practices">控制流的最佳实践<a class="anchor" href="#control-flow-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="early-return">尽早返回<a class="anchor" href="#early-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用提前返回来减少嵌套：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processData</span>(data: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> data == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> data.<span class="f">length</span>() == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="c">// Process data...</span>
+  <span class="k">return</span> data.<span class="f">length</span>()
+}
+</code></pre></div>
+<h3 id="guard-clauses">守卫子句<a class="anchor" href="#guard-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>尽早检查前置条件：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Error: Division by zero"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">return</span> a / b
+}
+</code></pre></div>
+<h3 id="avoid-deep-nesting">避免过深的嵌套<a class="anchor" href="#avoid-deep-nesting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>与层层嵌套的条件相比，优先写扁平的代码：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Bad: Deep nesting</span>
+<span class="k">if</span> condition1 {
+  <span class="k">if</span> condition2 {
+    <span class="k">if</span> condition3 {
+      <span class="c">// Code here</span>
+    }
+  }
+}
+
+<span class="c">// Good: Early returns or guard clauses</span>
+<span class="k">if</span> !condition1 { <span class="k">return</span> }
+<span class="k">if</span> !condition2 { <span class="k">return</span> }
+<span class="k">if</span> !condition3 { <span class="k">return</span> }
+<span class="c">// Code here</span>
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../functions/">函数</a> - 函数定义与 lambda</li>
+<li><a href="../classes-and-objects/">类与对象</a> - Onion 中的面向对象编程</li>
+<li><a href="../../examples/basic/">示例</a> - 看看控制流的实际运用</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/control-flow.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../variables-and-types/"><span>上一页</span>变量与类型</a>
+<a class="next" rel="next" href="../functions/"><span>下一页</span>函数</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#conditional-statements">条件语句</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">控制流也是表达式</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">在条件中赋值</a></li>
+<li><a href="#loops">循环</a></li>
+<li class="sub"><a href="#while-loop">while 循环</a></li>
+<li class="sub"><a href="#for-loop">for 循环</a></li>
+<li class="sub"><a href="#do-while-loop">do-while 循环</a></li>
+<li class="sub"><a href="#foreach-loop">foreach 循环</a></li>
+<li><a href="#pattern-matching">模式匹配</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">区间</a></li>
+<li class="sub"><a href="#multiple-values-per-case">一个分支匹配多个值</a></li>
+<li class="sub"><a href="#match-with-expressions">match 与表达式</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">类型模式、解构与守卫</a></li>
+<li class="sub"><a href="#matching-nested-java-types">匹配嵌套的 Java 类型</a></li>
+<li class="sub"><a href="#regex-patterns">正则表达式模式</a></li>
+<li><a href="#do-notation-monadic-composition">do 记法（单子组合）</a></li>
+<li class="sub"><a href="#basic-syntax">基本语法</a></li>
+<li class="sub"><a href="#with-option">用于 Option</a></li>
+<li class="sub"><a href="#with-result">用于 Result</a></li>
+<li class="sub"><a href="#with-future">用于 Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">用于 List（列表推导）</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">中间值与副作用</a></li>
+<li class="sub"><a href="#error-short-circuiting">出错时短路</a></li>
+<li><a href="#break-and-continue">break 与 continue</a></li>
+<li class="sub"><a href="#break-statement">break 语句</a></li>
+<li class="sub"><a href="#continue-statement">continue 语句</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">带标签的 break 与 continue</a></li>
+<li><a href="#exception-handling">异常处理</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">多个 catch 块</a></li>
+<li class="sub"><a href="#multi-catch">一次捕获多种异常</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">获取异常信息</a></li>
+<li><a href="#control-flow-best-practices">控制流的最佳实践</a></li>
+<li class="sub"><a href="#early-return">尽早返回</a></li>
+<li class="sub"><a href="#guard-clauses">守卫子句</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">避免过深的嵌套</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

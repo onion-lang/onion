@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Programación funcional - Onion Programming Language</title>
+<meta name="description" content="Ejemplos de las características de programación funcional de Onion.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Programación funcional - Onion Programming Language">
+<meta property="og:description" content="Ejemplos de las características de programación funcional de Onion.">
+<link rel="canonical" href="https://onion-lang.org/es/examples/functional/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/functional/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/functional/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/functional/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/functional/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/functional/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/functional/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/functional/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/functional/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/functional/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="No se encontró nada" data-results="resultados" data-failed="No se pudo cargar el índice de búsqueda" data-prefix="es/">
+<a class="skip" href="#site-main">Ir al contenido</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menú" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Español"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Español</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/functional/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/functional/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/functional/">简体中文</a></li>
+<li><a lang="es" hreflang="es" aria-current="true" href="./">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/functional/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/functional/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/functional/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/functional/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/functional/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Cambiar entre claro y oscuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Secciones"><ul>
+<li><a href="../../">Inicio</a></li>
+<li><a href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a href="../../guide/testing/">Trabajar con Onion</a></li>
+<li><a href="../overview/" class="open">Ejemplos</a></li>
+<li><a href="../../../tools/compiler/">Herramientas</a></li>
+<li><a href="../../../batteries/llm/">Baterías</a></li>
+<li><a href="../../../reference/specification/">Referencia</a></li>
+<li><a href="../../../contributing/development/">Contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menú"><ul>
+<li><a class="tab" href="../../">Inicio</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeros pasos</a></li>
+<li><a class="tab" href="../../guide/overview/">Guía del lenguaje</a></li>
+<li><a class="tab" href="../../guide/testing/">Trabajar con Onion</a></li>
+<li class="open"><a class="tab" href="../overview/">Ejemplos</a><ul>
+<li><a href="../overview/">Panorama general</a></li>
+<li><a href="../basic/">Programas básicos</a></li>
+<li><a href="../oop/">Ejemplos orientados a objetos</a></li>
+<li><a href="../tools/">Herramientas</a></li>
+<li><a href="./" aria-current="page">Programación funcional</a></li>
+<li><a href="../scripting/">Scripting y línea de comandos</a></li>
+<li><a href="../json-http/">JSON y HTTP</a></li>
+<li><a href="../async/">Asincronía y concurrencia</a></li>
+<li><a href="../error-handling/">Manejo de errores</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Herramientas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterías</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referencia</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de diseño</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="functional-programming-examples">Ejemplos de programación funcional<a class="anchor" href="#functional-programming-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>En esta página</summary><ul>
+<li><a href="#lambda-expressions">Expresiones lambda</a></li>
+<li><a href="#closures">Clausuras</a></li>
+<li><a href="#counter-factory">Fábrica de contadores</a></li>
+<li><a href="#recursion">Recursión</a></li>
+<li><a href="#file-line-counter-with-recursion">Contador recursivo de líneas de archivos</a></li>
+<li><a href="#filter-function">Función de filtrado</a></li>
+<li><a href="#map-function">Función de transformación</a></li>
+<li><a href="#reduce-function">Función de reducción</a></li>
+<li><a href="#composing-functions">Componer funciones</a></li>
+<li><a href="#currying">Currificación</a></li>
+<li><a href="#practical-log-analyzer">Práctica: analizador de logs</a></li>
+<li><a href="#do-notation">Notación do</a></li>
+<li class="sub"><a href="#option-chaining">Encadenar Option</a></li>
+<li class="sub"><a href="#result-error-handling">Manejo de errores con Result</a></li>
+<li class="sub"><a href="#nested-do-blocks">Bloques do anidados</a></li>
+<li><a href="#asynchronous-programming-with-future">Programación asíncrona con Future</a></li>
+<li class="sub"><a href="#creating-futures">Crear futures</a></li>
+<li class="sub"><a href="#transforming-futures">Transformar futures</a></li>
+<li class="sub"><a href="#error-handling">Manejo de errores</a></li>
+<li class="sub"><a href="#combining-futures">Combinar futures</a></li>
+<li class="sub"><a href="#callbacks">Callbacks</a></li>
+<li class="sub"><a href="#blocking-use-sparingly">Bloqueo (úsalo con moderación)</a></li>
+<li class="sub"><a href="#future-with-do-notation">Future con notación do</a></li>
+<li class="sub"><a href="#practical-parallel-api-calls">Práctica: llamadas paralelas a una API</a></li>
+<li><a href="#trailing-lambda-syntax">Sintaxis de lambda final</a></li>
+<li><a href="#primitive-generics-with-java-functional-interfaces">Genéricos primitivos con interfaces funcionales de Java</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></details>
+<p>Ejemplos de las características de programación funcional de Onion.</p>
+<h2 id="lambda-expressions">Expresiones lambda<a class="anchor" href="#lambda-expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Sintaxis básica de las lambdas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Simple lambda</span>
+<span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+<span class="f">println</span>(<span class="f">double</span>(<span class="n">5</span>))  <span class="c">// 10</span>
+
+<span class="c">// Lambda with multiple parameters</span>
+<span class="k">val</span> add: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>, y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+<span class="f">println</span>(<span class="f">add</span>(<span class="n">3</span>, <span class="n">7</span>))  <span class="c">// 10</span>
+
+<span class="c">// Lambda with no parameters</span>
+<span class="k">val</span> greet: () -&gt; <span class="t">String</span> = () -&gt; { <span class="f">println</span>(<span class="s">"Hello!"</span>); <span class="k">return</span> <span class="s">"done"</span>; }
+<span class="f">greet</span>()
+</code></pre></div>
+<h2 id="closures">Clausuras<a class="anchor" href="#closures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Lambdas que capturan variables:</p>
+<p><strong>Archivo: <code>LineFilter.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">val</span> filter: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (line: <span class="t">String</span>) -&gt; {
+  i = i + <span class="n">1</span>
+  <span class="k">return</span> line + <span class="s">" ("</span> + i + <span class="s">")"</span>
+}
+
+<span class="k">foreach</span> line <span class="k">in</span> <span class="s">"First</span><span class="e">\n</span><span class="s">Second</span><span class="e">\n</span><span class="s">Third"</span>.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) {
+  <span class="f">println</span>(<span class="f">filter</span>(line))
+}
+</code></pre></div>
+<p><strong>Salida:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">First (1)
+Second (2)
+Third (3)
+</code></pre></div>
+<p><strong>Temas:</strong></p>
+<ul>
+<li>Una clausura que captura la variable <code>i</code></li>
+<li>Una lambda que devuelve una cadena modificada</li>
+<li>Contar dentro de una clausura</li>
+</ul>
+<h2 id="counter-factory">Fábrica de contadores<a class="anchor" href="#counter-factory" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Crear varios contadores independientes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter1: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="k">val</span> counter2: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+
+<span class="f">println</span>(<span class="f">counter1</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter1</span>())  <span class="c">// 2</span>
+<span class="f">println</span>(<span class="f">counter2</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter1</span>())  <span class="c">// 3</span>
+<span class="f">println</span>(<span class="f">counter2</span>())  <span class="c">// 2</span>
+</code></pre></div>
+<p>Cada contador mantiene su propia variable <code>count</code>.</p>
+<h2 id="recursion">Recursión<a class="anchor" href="#recursion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>Archivo: <code>Factorial.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fact</span>(n: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> n &lt; <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Illegal argument"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+  <span class="k">if</span> n == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">1</span>
+  }
+  <span class="k">return</span> n * <span class="f">fact</span>(n - <span class="n">1</span>)
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+  <span class="k">while</span> (line = <span class="t">IO</span>::<span class="f">readln</span>(<span class="s">"Enter number: "</span>)) != <span class="k">null</span> {
+    <span class="k">try</span> {
+      <span class="f">println</span>(<span class="s">"Factorial: "</span> + <span class="f">fact</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(line)))
+    } <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+      <span class="f">println</span>(<span class="s">"Invalid number"</span>)
+    }
+  }
+}
+</code></pre></div>
+<p><strong>Temas:</strong></p>
+<ul>
+<li>Llamadas recursivas</li>
+<li>Tratamiento del caso base</li>
+<li>Try-catch para manejar errores</li>
+</ul>
+<h2 id="file-line-counter-with-recursion">Contador recursivo de líneas de archivos<a class="anchor" href="#file-line-counter-with-recursion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>Archivo: <code>LineCounter.on</code></strong> (simplified)</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">File</span>;
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">BufferedReader</span>;
+}
+
+<span class="k">def</span> <span class="f">countLines</span>(file: <span class="t">File</span>): <span class="t">Int</span> {
+  <span class="k">if</span> file == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> file.<span class="f">isDirectory</span>() {
+    <span class="k">var</span> total: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">val</span> files: <span class="t">File</span>[] = file.<span class="f">listFiles</span>()
+
+    <span class="k">if</span> files != <span class="k">null</span> {
+      <span class="k">foreach</span> f: <span class="t">File</span> <span class="k">in</span> files {
+        total = total + <span class="f">countLines</span>(f)
+      }
+    }
+
+    <span class="k">return</span> total
+  }
+
+  <span class="k">if</span> !file.name.<span class="f">endsWith</span>(<span class="s">".on"</span>) {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+    <span class="k">new</span> <span class="t">FileReader</span>(file)
+  )
+
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+  <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+    count = count + <span class="n">1</span>
+  }
+
+  reader.<span class="f">close</span>()
+  <span class="f">println</span>(file.name + <span class="s">": "</span> + count)
+  <span class="k">return</span> count
+}
+
+<span class="c">// Usage</span>
+<span class="k">val</span> dir: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"src"</span>)
+<span class="k">val</span> total: <span class="t">Int</span> = <span class="f">countLines</span>(dir)
+<span class="f">println</span>(<span class="s">"Total lines: "</span> + total)
+</code></pre></div>
+<p><strong>Temas:</strong></p>
+<ul>
+<li>Recorrido recursivo de directorios</li>
+<li>Operaciones con archivos</li>
+<li>Lógica condicional</li>
+</ul>
+<h2 id="filter-function">Función de filtrado<a class="anchor" href="#filter-function" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Función de orden superior que filtra una lista:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">List</span>;
+}
+
+<span class="k">def</span> <span class="f">filter</span>(items: <span class="t">List</span>[<span class="t">String</span>], predicate: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span>): <span class="t">ArrayList</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]
+
+  <span class="k">foreach</span> item: <span class="t">String</span> <span class="k">in</span> items {
+    <span class="k">if</span> <span class="f">predicate</span>(item) {
+      result &lt;&lt; item
+    }
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="c">// Usage</span>
+<span class="k">val</span> logs: <span class="t">List</span>[<span class="t">String</span>] = [
+  <span class="s">"INFO: Started"</span>,
+  <span class="s">"ERROR: Failed"</span>,
+  <span class="s">"INFO: Processing"</span>,
+  <span class="s">"ERROR: Timeout"</span>,
+  <span class="s">"INFO: Complete"</span>
+]
+
+<span class="k">val</span> isError: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"ERROR"</span>); }
+
+<span class="k">val</span> errors: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="f">filter</span>(logs, isError)
+
+<span class="k">foreach</span> error: <span class="t">String</span> <span class="k">in</span> errors {
+  <span class="f">println</span>(error)
+}
+</code></pre></div>
+<p><strong>Salida:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">ERROR: Failed
+ERROR: Timeout
+</code></pre></div>
+<h2 id="map-function">Función de transformación<a class="anchor" href="#map-function" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Transformar cada elemento de una colección:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">def</span> <span class="f">map</span>(items: java.util.<span class="t">List</span>[<span class="t">String</span>], transform: (<span class="t">String</span>) -&gt; <span class="t">String</span>): <span class="t">ArrayList</span>[<span class="t">String</span>] {
+  <span class="k">val</span> result: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]
+
+  <span class="k">foreach</span> item: <span class="t">String</span> <span class="k">in</span> items {
+    result &lt;&lt; <span class="f">transform</span>(item)
+  }
+
+  <span class="k">return</span> result
+}
+
+<span class="c">// Usage</span>
+<span class="k">val</span> words: java.util.<span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"hello"</span>, <span class="s">"world"</span>, <span class="s">"onion"</span>]
+<span class="k">val</span> toUpper: (<span class="t">String</span>) -&gt; <span class="t">String</span> = (s: <span class="t">String</span>) -&gt; { <span class="k">return</span> s.<span class="f">toUpperCase</span>(); }
+
+<span class="k">val</span> upper: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="f">map</span>(words, toUpper)
+
+<span class="k">foreach</span> word: <span class="t">String</span> <span class="k">in</span> upper {
+  <span class="f">println</span>(word)
+}
+</code></pre></div>
+<p><strong>Salida:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">HELLO
+WORLD
+ONION
+</code></pre></div>
+<h2 id="reduce-function">Función de reducción<a class="anchor" href="#reduce-function" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Acumular valores:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">List</span>; }
+
+<span class="k">def</span> <span class="f">reduce</span>(items: <span class="t">List</span>[<span class="t">Int</span>], operation: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span>, initial: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">var</span> accumulator: <span class="t">Int</span> = initial
+
+  <span class="k">foreach</span> item: <span class="t">Int</span> <span class="k">in</span> items {
+    accumulator = <span class="f">operation</span>(accumulator, item)
+  }
+
+  <span class="k">return</span> accumulator
+}
+
+<span class="c">// Sum</span>
+<span class="k">val</span> numbers: <span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>]
+<span class="k">val</span> sum: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (acc: <span class="t">Int</span>, n: <span class="t">Int</span>) -&gt; { <span class="k">return</span> acc + n; }
+<span class="k">val</span> total: <span class="t">Int</span> = <span class="f">reduce</span>(numbers, sum, <span class="n">0</span>)
+<span class="f">println</span>(<span class="s">"Sum: "</span> + total)  <span class="c">// 15</span>
+
+<span class="c">// Product</span>
+<span class="k">val</span> product: (<span class="t">Int</span>, <span class="t">Int</span>) -&gt; <span class="t">Int</span> = (acc: <span class="t">Int</span>, n: <span class="t">Int</span>) -&gt; { <span class="k">return</span> acc * n; }
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">reduce</span>(numbers, product, <span class="n">1</span>)
+<span class="f">println</span>(<span class="s">"Product: "</span> + result)  <span class="c">// 120</span>
+</code></pre></div>
+<h2 id="composing-functions">Componer funciones<a class="anchor" href="#composing-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Combinar varias operaciones:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">compose</span>(f: (<span class="t">Int</span>) -&gt; <span class="t">Int</span>, g: (<span class="t">Int</span>) -&gt; <span class="t">Int</span>): (<span class="t">Int</span>) -&gt; <span class="t">Int</span> {
+  <span class="k">return</span> (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> <span class="f">f</span>(<span class="f">g</span>(x)); }
+}
+
+<span class="c">// Define functions</span>
+<span class="k">val</span> addTen: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + <span class="n">10</span>; }
+<span class="k">val</span> double: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+
+<span class="c">// Compose: double then add 10</span>
+<span class="k">val</span> composed: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = <span class="f">compose</span>(addTen, double)
+
+<span class="f">println</span>(<span class="f">composed</span>(<span class="n">5</span>))  <span class="c">// (5 * 2) + 10 = 20</span>
+</code></pre></div>
+<h2 id="currying">Currificación<a class="anchor" href="#currying" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Transformar funciones de varios parámetros:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">add</span>(x: <span class="t">Int</span>): (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (y: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x + y; }
+
+<span class="k">val</span> add5: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = <span class="f">add</span>(<span class="n">5</span>)
+<span class="k">val</span> add10: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = <span class="f">add</span>(<span class="n">10</span>)
+
+<span class="f">println</span>(<span class="f">add5</span>(<span class="n">3</span>))   <span class="c">// 8</span>
+<span class="f">println</span>(<span class="f">add10</span>(<span class="n">3</span>))  <span class="c">// 13</span>
+</code></pre></div>
+<h2 id="practical-log-analyzer">Práctica: analizador de logs<a class="anchor" href="#practical-log-analyzer" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ejemplo completo que combina conceptos funcionales:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">FileReader</span>;
+  java.util.<span class="t">ArrayList</span>;
+}
+
+<span class="k">def</span> <span class="f">analyzeLog</span>(filename: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+    <span class="k">new</span> <span class="t">FileReader</span>(filename)
+  )
+
+  <span class="k">var</span> errorCount: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">var</span> warningCount: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">var</span> infoCount: <span class="t">Int</span> = <span class="n">0</span>
+
+  <span class="k">val</span> isError: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"ERROR"</span>); }
+  <span class="k">val</span> isWarning: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"WARNING"</span>); }
+  <span class="k">val</span> isInfo: (<span class="t">String</span>) -&gt; <span class="t">Boolean</span> = (line: <span class="t">String</span>) -&gt; { <span class="k">return</span> line.<span class="f">startsWith</span>(<span class="s">"INFO"</span>); }
+
+  <span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+  <span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+    <span class="k">if</span> <span class="f">isError</span>(line) {
+      errorCount = errorCount + <span class="n">1</span>
+    } <span class="k">else</span> <span class="k">if</span> <span class="f">isWarning</span>(line) {
+      warningCount = warningCount + <span class="n">1</span>
+    } <span class="k">else</span> <span class="k">if</span> <span class="f">isInfo</span>(line) {
+      infoCount = infoCount + <span class="n">1</span>
+    }
+  }
+
+  reader.<span class="f">close</span>()
+
+  <span class="f">println</span>(<span class="s">"Errors: "</span> + errorCount)
+  <span class="f">println</span>(<span class="s">"Warnings: "</span> + warningCount)
+  <span class="f">println</span>(<span class="s">"Info: "</span> + infoCount)
+}
+
+<span class="f">analyzeLog</span>(<span class="s">"app.log"</span>)
+</code></pre></div>
+<h2 id="do-notation">Notación do<a class="anchor" href="#do-notation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Encadena operaciones monádicas con una sintaxis limpia.</p>
+<h3 id="option-chaining">Encadenar Option<a class="anchor" href="#option-chaining" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] {
+  <span class="k">try</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s));
+  } <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+    <span class="k">return</span> <span class="t">Option</span>::<span class="f">none</span>();
+  }
+}
+
+<span class="c">// Without do notation</span>
+<span class="k">val</span> result1: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="f">parseNumber</span>(<span class="s">"10"</span>).<span class="f">flatMap</span>((x: <span class="t">Int</span>) -&gt; {
+  <span class="k">return</span> <span class="f">parseNumber</span>(<span class="s">"20"</span>).<span class="f">map</span>((y: <span class="t">Int</span>) -&gt; {
+    <span class="k">return</span> x + y;
+  });
+})
+
+<span class="c">// With do notation - much cleaner!</span>
+<span class="k">val</span> result2: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"20"</span>)
+  <span class="k">yield</span> x + y
+}
+
+<span class="f">println</span>(result2.<span class="f">getOrElse</span>(<span class="n">0</span>))  <span class="c">// 30</span>
+</code></pre></div>
+<h3 id="result-error-handling">Manejo de errores con Result<a class="anchor" href="#result-error-handling" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"Division by zero"</span>);
+  }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(a / b);
+}
+
+<span class="k">val</span> calculation: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">divide</span>(<span class="n">100</span>, <span class="n">1</span>)    <span class="c">// 100</span>
+  y &lt;- <span class="f">divide</span>(x, <span class="n">5</span>)      <span class="c">// 20</span>
+  z &lt;- <span class="f">divide</span>(y, <span class="n">4</span>)      <span class="c">// 5</span>
+  <span class="k">yield</span> z * <span class="n">2</span>              <span class="c">// 10</span>
+}
+
+<span class="k">if</span> calculation.<span class="f">isOk</span>() {
+  <span class="f">println</span>(<span class="s">"Result: "</span> + calculation.<span class="f">get</span>())
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + calculation.<span class="f">getError</span>())
+}
+</code></pre></div>
+<h3 id="nested-do-blocks">Bloques do anidados<a class="anchor" href="#nested-do-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nested: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)
+  inner &lt;- <span class="k">do</span>[<span class="t">Option</span>] {
+    y &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">20</span>)
+    <span class="k">yield</span> y * <span class="n">2</span>
+  }
+  <span class="k">yield</span> x + inner  <span class="c">// 10 + 40 = 50</span>
+}
+</code></pre></div>
+<h2 id="asynchronous-programming-with-future">Programación asíncrona con Future<a class="anchor" href="#asynchronous-programming-with-future" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="creating-futures">Crear futures<a class="anchor" href="#creating-futures" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Already completed Future</span>
+<span class="k">val</span> immediate: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::<span class="f">successful</span>(<span class="n">42</span>)
+
+<span class="c">// Async computation</span>
+<span class="k">val</span> async: <span class="t">Future</span>[<span class="t">String</span>] = <span class="t">Future</span>::async {
+  <span class="t">Thread</span>::<span class="f">sleep</span>(<span class="n">1000L</span>)
+  <span class="s">"Hello after 1 second"</span>
+}
+
+<span class="c">// From throwing operation</span>
+<span class="k">val</span> risky: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::asyncThrowing {
+  <span class="k">if</span> <span class="t">Math</span>::<span class="f">random</span>() &lt; <span class="n">0.5</span> {
+    <span class="k">throw</span> <span class="k">new</span> <span class="t">RuntimeException</span>(<span class="s">"Bad luck!"</span>)
+  }
+  <span class="n">100</span>
+}
+</code></pre></div>
+<h3 id="transforming-futures">Transformar futures<a class="anchor" href="#transforming-futures" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> numbers: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::<span class="f">successful</span>(<span class="n">10</span>)
+
+<span class="c">// Map: transform the value</span>
+<span class="k">val</span> doubled: <span class="t">Future</span>[<span class="t">Int</span>] = numbers.<span class="f">map</span>((x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; })
+
+<span class="c">// FlatMap: chain async operations</span>
+<span class="k">val</span> chained: <span class="t">Future</span>[<span class="t">String</span>] = numbers.<span class="f">flatMap</span>((x: <span class="t">Int</span>) -&gt; {
+  <span class="k">return</span> <span class="t">Future</span>::async {
+    <span class="s">"Number is: "</span> + x
+  };
+})
+
+<span class="c">// Filter: fail if predicate not met</span>
+<span class="k">val</span> positive: <span class="t">Future</span>[<span class="t">Int</span>] = numbers.<span class="f">filter</span>((x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x &gt; <span class="n">0</span>; })
+</code></pre></div>
+<h3 id="error-handling">Manejo de errores<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> failing: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::<span class="f">failed</span>(<span class="k">new</span> <span class="t">RuntimeException</span>(<span class="s">"Oops!"</span>))
+
+<span class="c">// Recover with a default value</span>
+<span class="k">val</span> recovered: <span class="t">Future</span>[<span class="t">Int</span>] = failing.<span class="f">recover</span>((error: <span class="t">Throwable</span>) -&gt; {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + error.<span class="f">getMessage</span>());
+  <span class="k">return</span> <span class="n">0</span>;
+})
+
+<span class="c">// Recover with another Future</span>
+<span class="k">val</span> retried: <span class="t">Future</span>[<span class="t">Int</span>] = failing.<span class="f">recoverWith</span>((error: <span class="t">Throwable</span>) -&gt; {
+  <span class="k">return</span> <span class="t">Future</span>::<span class="f">successful</span>(<span class="n">42</span>);
+})
+</code></pre></div>
+<h3 id="combining-futures">Combinar futures<a class="anchor" href="#combining-futures" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> f1: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::async { <span class="t">Thread</span>::<span class="f">sleep</span>(<span class="n">100L</span>); <span class="n">1</span> }
+<span class="k">val</span> f2: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::async { <span class="t">Thread</span>::<span class="f">sleep</span>(<span class="n">200L</span>); <span class="n">2</span> }
+
+<span class="c">// Wait for all</span>
+<span class="k">val</span> all: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">Int</span>]] = <span class="t">Future</span>::<span class="f">all</span>(f1, f2)
+all.<span class="f">onSuccess</span>((results: <span class="t">List</span>[<span class="t">Int</span>]) -&gt; {
+  <span class="f">println</span>(<span class="s">"Results: "</span> + results[<span class="n">0</span>] + <span class="s">", "</span> + results[<span class="n">1</span>]);
+})
+
+<span class="c">// Race: first to complete wins</span>
+<span class="k">val</span> race: <span class="t">Future</span>[<span class="t">Int</span>] = f1.<span class="f">race</span>(f2)
+race.<span class="f">onSuccess</span>((winner: <span class="t">Int</span>) -&gt; {
+  <span class="f">println</span>(<span class="s">"Winner: "</span> + winner);  <span class="c">// Usually f1</span>
+})
+
+<span class="c">// Zip two futures</span>
+<span class="k">val</span> zipped: <span class="t">Future</span>[<span class="t">Object</span>[]] = f1.<span class="f">zip</span>(f2)
+</code></pre></div>
+<h3 id="callbacks">Callbacks<a class="anchor" href="#callbacks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> future: <span class="t">Future</span>[<span class="t">String</span>] = <span class="t">Future</span>::async {
+  <span class="s">"Async result"</span>
+}
+
+future
+  .<span class="f">onSuccess</span>((value: <span class="t">String</span>) -&gt; { <span class="f">println</span>(<span class="s">"Success: "</span> + value); })
+  .<span class="f">onFailure</span>((error: <span class="t">Throwable</span>) -&gt; { <span class="f">println</span>(<span class="s">"Failed: "</span> + error); })
+</code></pre></div>
+<h3 id="blocking-use-sparingly">Bloqueo (úsalo con moderación)<a class="anchor" href="#blocking-use-sparingly" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> future: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::async { <span class="n">42</span> }
+
+<span class="c">// Block until complete</span>
+<span class="k">val</span> result: <span class="t">Int</span> = future.<span class="f">await</span>()
+
+<span class="c">// Block with timeout (in milliseconds)</span>
+<span class="k">val</span> timed: <span class="t">Int</span> = future.<span class="f">awaitTimeout</span>(<span class="n">5000L</span>)
+
+<span class="c">// Get with default on failure</span>
+<span class="k">val</span> safe: <span class="t">Int</span> = future.<span class="f">getOrElse</span>(<span class="n">0</span>)
+</code></pre></div>
+<h3 id="future-with-do-notation">Future con notación do<a class="anchor" href="#future-with-do-notation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">String</span>] {
+  <span class="k">return</span> <span class="t">Future</span>::async { <span class="s">"User"</span> + id };
+}
+
+<span class="k">def</span> <span class="f">fetchProfile</span>(name: <span class="t">String</span>): <span class="t">Future</span>[<span class="t">String</span>] {
+  <span class="k">return</span> <span class="t">Future</span>::async { name + <span class="s">"'s profile"</span> };
+}
+
+<span class="k">val</span> profile: <span class="t">Future</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  profile &lt;- <span class="f">fetchProfile</span>(user)
+  <span class="k">yield</span> profile.<span class="f">toUpperCase</span>()
+}
+
+profile.<span class="f">onSuccess</span>((p: <span class="t">String</span>) -&gt; { <span class="f">println</span>(p); })
+<span class="c">// Prints: USER42'S PROFILE</span>
+</code></pre></div>
+<h3 id="practical-parallel-api-calls">Práctica: llamadas paralelas a una API<a class="anchor" href="#practical-parallel-api-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchFromApi</span>(url: <span class="t">String</span>): <span class="t">Future</span>[<span class="t">String</span>] {
+  <span class="k">return</span> <span class="t">Future</span>::async {
+    <span class="c">// Simulate network request</span>
+    <span class="t">Thread</span>::<span class="f">sleep</span>((<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">1000L</span>) <span class="k">as</span> <span class="t">Long</span>)
+    <span class="s">"Data from "</span> + url
+  };
+}
+
+<span class="c">// Fire off multiple requests in parallel</span>
+<span class="k">val</span> api1: <span class="t">Future</span>[<span class="t">String</span>] = <span class="f">fetchFromApi</span>(<span class="s">"/users"</span>)
+<span class="k">val</span> api2: <span class="t">Future</span>[<span class="t">String</span>] = <span class="f">fetchFromApi</span>(<span class="s">"/posts"</span>)
+<span class="k">val</span> api3: <span class="t">Future</span>[<span class="t">String</span>] = <span class="f">fetchFromApi</span>(<span class="s">"/comments"</span>)
+
+<span class="c">// Wait for all to complete</span>
+<span class="t">Future</span>::<span class="f">all</span>(api1, api2, api3).<span class="f">onSuccess</span>((results: <span class="t">List</span>[<span class="t">String</span>]) -&gt; {
+  <span class="f">println</span>(<span class="s">"Users: "</span> + results[<span class="n">0</span>])
+  <span class="f">println</span>(<span class="s">"Posts: "</span> + results[<span class="n">1</span>])
+  <span class="f">println</span>(<span class="s">"Comments: "</span> + results[<span class="n">2</span>])
+})
+
+<span class="c">// Or use do notation with zip</span>
+<span class="k">val</span> combined: <span class="t">Future</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Future</span>] {
+  pair1 &lt;- api1.<span class="f">zip</span>(api2)
+  data3 &lt;- api3
+  <span class="k">yield</span> pair1[<span class="n">0</span>] <span class="k">as</span> <span class="t">String</span> + <span class="s">" | "</span> + pair1[<span class="n">1</span>] <span class="k">as</span> <span class="t">String</span> + <span class="s">" | "</span> + data3
+}
+</code></pre></div>
+<h2 id="trailing-lambda-syntax">Sintaxis de lambda final<a class="anchor" href="#trailing-lambda-syntax" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Lambda final al estilo de Kotlin, para llamadas más limpias:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Traditional syntax</span>
+list.<span class="f">map</span>((x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; })
+
+<span class="c">// Trailing lambda - more concise</span>
+list.map { x -&gt; x * <span class="n">2</span> }
+
+<span class="c">// Works with any method taking a function last</span>
+future.onSuccess { result -&gt;
+  <span class="f">println</span>(<span class="s">"Got: "</span> + result)
+}
+
+<span class="c">// With other arguments before the trailing lambda</span>
+api.<span class="f">request</span>(<span class="s">"GET"</span>, <span class="s">"/users"</span>) { response -&gt;
+  <span class="f">println</span>(response.<span class="f">body</span>())
+}
+</code></pre></div>
+<h2 id="primitive-generics-with-java-functional-interfaces">Genéricos primitivos con interfaces funcionales de Java<a class="anchor" href="#primitive-generics-with-java-functional-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion puede convertir lambdas en interfaces funcionales de Java incluso cuando los argumentos de tipo son primitivos. El compilador empaqueta internamente el parámetro de tipo y genera el método puente, así que puedes escribir parámetros <code>Int</code> con naturalidad:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">Comparator</span>
+  java.util.function.<span class="t">Predicate</span>
+}
+
+<span class="k">val</span> numbers = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">4</span>, <span class="n">1</span>, <span class="n">5</span>, <span class="n">9</span>, <span class="n">2</span>, <span class="n">6</span>]
+
+<span class="c">// Comparator[Int] with primitive Int parameters</span>
+<span class="t">Collections</span>::<span class="f">sort</span>(numbers, (a: <span class="t">Int</span>, b: <span class="t">Int</span>) -&gt; a - b)
+<span class="f">println</span>(numbers)
+
+<span class="c">// Predicate[Int] with a primitive parameter</span>
+<span class="k">val</span> isEven: <span class="t">Predicate</span>[<span class="t">Int</span>] = (n: <span class="t">Int</span>) -&gt; n % <span class="n">2</span> == <span class="n">0</span>
+numbers.<span class="f">removeIf</span>(isEven)
+<span class="f">println</span>(numbers)
+</code></pre></div>
+<p>También funciona con <code>Supplier[Int]</code>, <code>Function[Int, Int]</code> y otras interfaces con un solo método abstracto.</p>
+<h2 id="next-steps">Próximos pasos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../guide/lambda-expressions/">Expresiones lambda</a> - Documentación detallada de las lambdas</li>
+<li><a href="../../guide/functions/">Funciones</a> - Definición de funciones</li>
+<li><a href="../../../reference/stdlib/">Biblioteca estándar</a> - Referencia de Option, Result y Future</li>
+<li><a href="../basic/">Programas básicos</a> - Programas más sencillos</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/es/examples/functional.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Siguiente">
+<a class="previous" rel="prev" href="../tools/"><span>Anterior</span>Herramientas</a>
+<a class="next" rel="next" href="../scripting/"><span>Siguiente</span>Scripting y línea de comandos</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="En esta página"><p>En esta página</p><ul>
+<li><a href="#lambda-expressions">Expresiones lambda</a></li>
+<li><a href="#closures">Clausuras</a></li>
+<li><a href="#counter-factory">Fábrica de contadores</a></li>
+<li><a href="#recursion">Recursión</a></li>
+<li><a href="#file-line-counter-with-recursion">Contador recursivo de líneas de archivos</a></li>
+<li><a href="#filter-function">Función de filtrado</a></li>
+<li><a href="#map-function">Función de transformación</a></li>
+<li><a href="#reduce-function">Función de reducción</a></li>
+<li><a href="#composing-functions">Componer funciones</a></li>
+<li><a href="#currying">Currificación</a></li>
+<li><a href="#practical-log-analyzer">Práctica: analizador de logs</a></li>
+<li><a href="#do-notation">Notación do</a></li>
+<li class="sub"><a href="#option-chaining">Encadenar Option</a></li>
+<li class="sub"><a href="#result-error-handling">Manejo de errores con Result</a></li>
+<li class="sub"><a href="#nested-do-blocks">Bloques do anidados</a></li>
+<li><a href="#asynchronous-programming-with-future">Programación asíncrona con Future</a></li>
+<li class="sub"><a href="#creating-futures">Crear futures</a></li>
+<li class="sub"><a href="#transforming-futures">Transformar futures</a></li>
+<li class="sub"><a href="#error-handling">Manejo de errores</a></li>
+<li class="sub"><a href="#combining-futures">Combinar futures</a></li>
+<li class="sub"><a href="#callbacks">Callbacks</a></li>
+<li class="sub"><a href="#blocking-use-sparingly">Bloqueo (úsalo con moderación)</a></li>
+<li class="sub"><a href="#future-with-do-notation">Future con notación do</a></li>
+<li class="sub"><a href="#practical-parallel-api-calls">Práctica: llamadas paralelas a una API</a></li>
+<li><a href="#trailing-lambda-syntax">Sintaxis de lambda final</a></li>
+<li><a href="#primitive-generics-with-java-functional-interfaces">Genéricos primitivos con interfaces funcionales de Java</a></li>
+<li><a href="#next-steps">Próximos pasos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar en la documentación" aria-label="Buscar en la documentación" aria-controls="site-results"><button type="submit" class="icon" aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

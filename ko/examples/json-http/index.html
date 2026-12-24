@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON과 HTTP - Onion Programming Language</title>
+<meta name="description" content="Onion은 JSON과 YAML 해석, HTTP 요청, 레코드의 직렬화 파생을 기본으로 지원합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="JSON과 HTTP - Onion Programming Language">
+<meta property="og:description" content="Onion은 JSON과 YAML 해석, HTTP 요청, 레코드의 직렬화 파생을 기본으로 지원합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/examples/json-http/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/json-http/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/json-http/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/json-http/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/json-http/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/json-http/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/json-http/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/json-http/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/json-http/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/json-http/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/json-http/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/json-http/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/json-http/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/json-http/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/json-http/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/json-http/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/json-http/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/json-http/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../overview/" class="open">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li class="open"><a class="tab" href="../overview/">예제</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic/">기본 프로그램</a></li>
+<li><a href="../oop/">객체 지향 예제</a></li>
+<li><a href="../tools/">도구</a></li>
+<li><a href="../functional/">함수형 프로그래밍</a></li>
+<li><a href="../scripting/">스크립팅과 CLI</a></li>
+<li><a href="./" aria-current="page">JSON과 HTTP</a></li>
+<li><a href="../async/">비동기와 동시성</a></li>
+<li><a href="../error-handling/">오류 처리</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="json-http-examples">JSON과 HTTP 예제<a class="anchor" href="#json-http-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#deriving-json-for-records">레코드에 JSON 파생하기</a></li>
+<li><a href="#parsing-json-strings">JSON 문자열 해석하기</a></li>
+<li><a href="#yaml-config-files">YAML 설정 파일</a></li>
+<li><a href="#http-get-requests">HTTP GET 요청</a></li>
+<li><a href="#http-post-with-json">HTTP POST로 JSON 보내기</a></li>
+<li><a href="#complete-example-json-api-client">완성 예제: JSON API 클라이언트</a></li>
+<li><a href="#serving-http">HTTP 서비스 제공하기</a></li>
+<li><a href="#raw-tcp">원시 TCP</a></li>
+<li><a href="#url-utilities">URL 유틸리티</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion은 JSON과 YAML 해석, HTTP 요청, 레코드의 직렬화 파생을 기본으로 지원합니다.</p>
+<h2 id="deriving-json-for-records">레코드에 JSON 파생하기<a class="anchor" href="#deriving-json-for-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>레코드에 <code>derive!(Json)</code>을 쓰면 정적 메서드 <code>toJson</code>과 <code>fromJson</code>이 자동으로 생깁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, name: <span class="t">String</span>, email: <span class="t">String</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
+
+<span class="k">val</span> user = <span class="k">new</span> <span class="t">User</span>(<span class="n">1</span>, <span class="s">"Alice"</span>, <span class="s">"alice@example.com"</span>)
+<span class="k">val</span> json = user.<span class="f">toJson</span>()
+<span class="f">println</span>(json)
+
+<span class="k">val</span> parsed: <span class="t">User</span>? = <span class="t">User</span>::<span class="f">fromJson</span>(json)
+<span class="k">if</span> parsed != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"name="</span> + parsed.<span class="f">name</span>())
+}
+</code></pre></div>
+<p>출력:</p>
+<div class="code"><pre tabindex="0"><code class="language-json">{<span class="s">"id"</span>:1,<span class="s">"name"</span>:<span class="s">"Alice"</span>,<span class="s">"email"</span>:<span class="s">"alice@example.com"</span>}
+</code></pre></div>
+<h2 id="parsing-json-strings">JSON 문자열 해석하기<a class="anchor" href="#parsing-json-strings" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>임시로 JSON을 다룰 때는 <code>Json</code> 모듈을 직접 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> raw = <span class="s">"{</span><span class="e">\"</span><span class="s">count</span><span class="e">\"</span><span class="s">: 42, </span><span class="e">\"</span><span class="s">items</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">b</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">c</span><span class="e">\"</span><span class="s">]}"</span>
+<span class="k">val</span> map = <span class="t">Json</span>::<span class="f">parse</span>(raw) <span class="k">as</span> <span class="t">Map</span>
+<span class="f">println</span>(<span class="s">"count="</span> + map.<span class="f">get</span>(<span class="s">"count"</span>))
+</code></pre></div>
+<h2 id="yaml-config-files">YAML 설정 파일<a class="anchor" href="#yaml-config-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>레코드는 <code>derive!(Yaml)</code>로 YAML 지원도 파생할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">ServerConfig</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Yaml</span>)
+
+<span class="k">val</span> yaml = <span class="s">"host: localhost</span><span class="e">\n</span><span class="s">port: 8080</span><span class="e">\n</span><span class="s">debug: false</span><span class="e">\n</span><span class="s">"</span>
+<span class="k">val</span> cfg: <span class="t">ServerConfig</span>? = <span class="t">ServerConfig</span>::<span class="f">fromYaml</span>(yaml)
+<span class="k">if</span> cfg != <span class="k">null</span> {
+  <span class="f">println</span>(cfg.<span class="f">host</span>() + <span class="s">":"</span> + cfg.<span class="f">port</span>())
+}
+</code></pre></div>
+<h2 id="http-get-requests">HTTP GET 요청<a class="anchor" href="#http-get-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>간단한 HTTP 호출에는 <code>Http</code> 모듈을 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.example.com/users"</span>)
+  <span class="f">println</span>(<span class="s">"length="</span> + response.<span class="f">length</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"request failed: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h2 id="http-post-with-json">HTTP POST로 JSON 보내기<a class="anchor" href="#http-post-with-json" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>POST 요청으로 JSON을 보냅니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> payload = <span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Alice</span><span class="e">\"</span><span class="s">,</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">:30}"</span>
+<span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">postJson</span>(<span class="s">"https://api.example.com/users"</span>, payload)
+  <span class="f">println</span>(response)
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"request failed"</span>)
+}
+</code></pre></div>
+<h2 id="complete-example-json-api-client">완성 예제: JSON API 클라이언트<a class="anchor" href="#complete-example-json-api-client" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>JsonApiClient.on</code></strong> 은 레코드 직렬화, HTTP GET, 네트워크를 쓸 수 없을 때의 매끄러운 대처를 보여 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, name: <span class="t">String</span>, email: <span class="t">String</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
+
+<span class="k">val</span> userJson = <span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">:1,</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Alice</span><span class="e">\"</span><span class="s">,</span><span class="e">\"</span><span class="s">email</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">alice@example.com</span><span class="e">\"</span><span class="s">}"</span>
+<span class="k">val</span> user = <span class="t">User</span>::<span class="f">fromJson</span>(userJson)
+<span class="k">if</span> user != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"parsed "</span> + user.<span class="f">name</span>())
+}
+
+<span class="k">val</span> url = <span class="s">"https://httpbin.org/get"</span>
+<span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">get</span>(url)
+  <span class="f">println</span>(<span class="s">"http status length="</span> + response.<span class="f">length</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"network request skipped"</span>)
+}
+
+<span class="c">// Round-trip</span>
+<span class="k">val</span> bob = <span class="k">new</span> <span class="t">User</span>(<span class="n">42</span>, <span class="s">"Bob"</span>, <span class="s">"bob@example.com"</span>)
+<span class="k">val</span> back = <span class="t">User</span>::<span class="f">fromJson</span>(bob.<span class="f">toJson</span>())
+<span class="k">if</span> back != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"roundtrip="</span> + back.<span class="f">name</span>())
+}
+</code></pre></div>
+<h2 id="serving-http">HTTP 서비스 제공하기<a class="anchor" href="#serving-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>MiniService.on</code></strong> 은 요청을 보내는 대신 요청에 답합니다. 라우팅은 경로에 대한 <code>match</code>로 쓰므로, 정규식 패턴이 캡처한 그룹을 값으로 바인딩합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+
+server.<span class="f">handleAll</span>((req) -&gt; req.<span class="f">path</span>() <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"/users/(\d+)"</span> (id) =&gt; <span class="t">Server</span>::<span class="f">json</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">: "</span> + id + <span class="s">"}"</span>)
+  <span class="k">case</span> <span class="s">"/health"</span> =&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Server</span>::<span class="f">notFound</span>()
+})
+
+<span class="t">IO</span>::<span class="f">println</span>(<span class="s">"listening on "</span> + server.<span class="f">port</span>())
+server.<span class="f">await</span>()
+</code></pre></div>
+<p>포트 <code>0</code>은 운영체제에 빈 포트를 요청하고, <code>port()</code>는 선택된 포트를 알려 줍니다. 그래서 테스트에서 아무 번호나 고르고 운에 맡기지 않아도 서버를 시작할 수 있습니다. <code>run/MiniWebService.on</code>은 스스로 보낸 요청에 답하고 종료하는 완성된 버전입니다.</p>
+<h2 id="raw-tcp">원시 TCP<a class="anchor" href="#raw-tcp" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>TcpClient.on</code></strong> 은 <code>Http</code>가 지원하지 않는 프로토콜을 사용합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> conn = <span class="t">Net</span>::<span class="f">connect</span>(<span class="s">"example.com"</span>, <span class="n">80</span>, <span class="n">5000</span>)
+conn.<span class="f">writeLine</span>(<span class="s">"GET / HTTP/1.0"</span>)
+conn.<span class="f">writeLine</span>(<span class="s">"Host: example.com"</span>)
+conn.<span class="f">writeLine</span>(<span class="s">""</span>)
+<span class="t">IO</span>::<span class="f">println</span>(conn.<span class="f">readAll</span>())
+conn.<span class="f">close</span>()
+</code></pre></div>
+<p>연결을 받는 쪽은 그 반대입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> listener = <span class="t">Net</span>::<span class="f">listen</span>(<span class="s">"localhost"</span>, <span class="n">0</span>, <span class="n">4</span>)
+<span class="k">val</span> peer = listener.<span class="f">accept</span>()
+peer.<span class="f">writeLine</span>(<span class="s">"echo: "</span> + peer.<span class="f">readLine</span>())
+peer.<span class="f">close</span>()
+listener.<span class="f">close</span>()
+</code></pre></div>
+<h2 id="url-utilities">URL 유틸리티<a class="anchor" href="#url-utilities" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>쿼리 문자열을 만들고 값을 인코딩합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> query = <span class="t">Http</span>::<span class="f">buildQuery</span>([<span class="s">"q"</span>, <span class="s">"onion lang"</span>, <span class="s">"limit"</span>, <span class="s">"10"</span>])
+<span class="k">val</span> url = <span class="s">"https://api.example.com/search?"</span> + query
+<span class="f">println</span>(url)
+</code></pre></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">스크립팅과 CLI</a> - CLI 인수와 프로세스 실행</li>
+<li><a href="../async/">비동기와 동시성</a> - HTTP 호출을 동시에 하기</li>
+<li><a href="../../../reference/stdlib/">표준 라이브러리</a> - Http/Json/Yaml API 전체</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/examples/json-http.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../scripting/"><span>이전</span>스크립팅과 CLI</a>
+<a class="next" rel="next" href="../async/"><span>다음</span>비동기와 동시성</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#deriving-json-for-records">레코드에 JSON 파생하기</a></li>
+<li><a href="#parsing-json-strings">JSON 문자열 해석하기</a></li>
+<li><a href="#yaml-config-files">YAML 설정 파일</a></li>
+<li><a href="#http-get-requests">HTTP GET 요청</a></li>
+<li><a href="#http-post-with-json">HTTP POST로 JSON 보내기</a></li>
+<li><a href="#complete-example-json-api-client">완성 예제: JSON API 클라이언트</a></li>
+<li><a href="#serving-http">HTTP 서비스 제공하기</a></li>
+<li><a href="#raw-tcp">원시 TCP</a></li>
+<li><a href="#url-utilities">URL 유틸리티</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

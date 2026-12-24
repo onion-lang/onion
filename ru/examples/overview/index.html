@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Обзор - Onion Programming Language</title>
+<meta name="description" content="В этой главе собраны практические примеры программ на Onion, которые показывают разные возможности языка и приёмы программирования.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Обзор - Onion Programming Language">
+<meta property="og:description" content="В этой главе собраны практические примеры программ на Onion, которые показывают разные возможности языка и приёмы программирования.">
+<link rel="canonical" href="https://onion-lang.org/ru/examples/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/overview/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../../guide/overview/">Руководство по языку</a></li>
+<li><a href="../../guide/testing/">Работа с Onion</a></li>
+<li><a href="./" class="open">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li><a class="tab" href="../../guide/overview/">Руководство по языку</a></li>
+<li><a class="tab" href="../../guide/testing/">Работа с Onion</a></li>
+<li class="open"><a class="tab" href="./">Примеры</a><ul>
+<li><a href="./" aria-current="page">Обзор</a></li>
+<li><a href="../basic/">Простые программы</a></li>
+<li><a href="../oop/">Объектно-ориентированные примеры</a></li>
+<li><a href="../tools/">Инструменты</a></li>
+<li><a href="../functional/">Функциональное программирование</a></li>
+<li><a href="../scripting/">Скрипты и командная строка</a></li>
+<li><a href="../json-http/">JSON и HTTP</a></li>
+<li><a href="../async/">Асинхронность и параллелизм</a></li>
+<li><a href="../error-handling/">Обработка ошибок</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="examples-overview">Обзор примеров<a class="anchor" href="#examples-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#example-programs">Примеры программ</a></li>
+<li class="sub"><a href="#basic-programs">Простые программы</a></li>
+<li class="sub"><a href="#object-oriented-examples">Объектно-ориентированные примеры</a></li>
+<li class="sub"><a href="#functional-programming">Функциональное программирование</a></li>
+<li class="sub"><a href="#practical-use-cases">Практические задачи</a></li>
+<li><a href="#running-examples">Запуск примеров</a></li>
+<li class="sub"><a href="#using-the-script-runner">С помощью запуска скриптов</a></li>
+<li class="sub"><a href="#compiling-and-running">Компиляция и запуск</a></li>
+<li><a href="#example-index">Указатель примеров</a></li>
+<li><a href="#learning-path">Порядок изучения</a></li>
+<li class="sub"><a href="#beginner">Начальный уровень</a></li>
+<li class="sub"><a href="#intermediate">Средний уровень</a></li>
+<li class="sub"><a href="#advanced">Продвинутый уровень</a></li>
+<li class="sub"><a href="#practical">Практика</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p>В этой главе собраны практические примеры программ на Onion, которые показывают разные возможности языка и приёмы программирования.</p>
+<h2 id="example-programs">Примеры программ<a class="anchor" href="#example-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Все примеры находятся в каталоге <code>run/</code> репозитория Onion.</p>
+<h3 id="basic-programs">Простые программы<a class="anchor" href="#basic-programs" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../basic/#hello-world">Hello World</a> - простой вывод</li>
+<li><a href="../basic/#arrays">Массивы</a> - работа с массивами</li>
+<li><a href="../basic/#user-input">Ввод пользователя</a> - чтение ввода</li>
+</ul>
+<h3 id="object-oriented-examples">Объектно-ориентированные примеры<a class="anchor" href="#object-oriented-examples" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../oop/#classes-and-objects">Классы и объекты</a> - основы ООП</li>
+<li><a href="../oop/#inheritance">Наследование</a> - расширение классов</li>
+<li><a href="../oop/#interfaces">Интерфейсы</a> - реализация интерфейсов</li>
+</ul>
+<h3 id="functional-programming">Функциональное программирование<a class="anchor" href="#functional-programming" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../functional/#lambda-expressions">Лямбда-выражения</a> - анонимные функции</li>
+<li><a href="../functional/#closures">Замыкания</a> - захват переменных</li>
+<li><a href="../functional/#recursion">Рекурсия</a> - рекурсивные алгоритмы</li>
+</ul>
+<h3 id="practical-use-cases">Практические задачи<a class="anchor" href="#practical-use-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../scripting/">Скрипты и командная строка</a> - аргументы, запуск процессов, чтение и запись файлов</li>
+<li><a href="../json-http/">JSON и HTTP</a> - разбор JSON/YAML, основы HTTP-клиента</li>
+<li><a href="../async/">Асинхронность и параллелизм</a> - Future, асинхронная композиция, do-нотация</li>
+<li><a href="../error-handling/">Обработка ошибок</a> - Option, Result, приёмы проверки данных</li>
+</ul>
+<h2 id="running-examples">Запуск примеров<a class="anchor" href="#running-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-the-script-runner">С помощью запуска скриптов<a class="anchor" href="#using-the-script-runner" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd run
+onion Hello.on
+</code></pre></div>
+<h3 id="compiling-and-running">Компиляция и запуск<a class="anchor" href="#compiling-and-running" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p>Инструкции из <code>Hello.on</code> становятся классом <code>HelloMain</code>. <code>onion.jar</code> лежит в каталоге, куда установлен Onion. В Windows пишите <code>;</code> вместо <code>:</code>.</p>
+<h2 id="example-index">Указатель примеров<a class="anchor" href="#example-index" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Файл / Описание / Темы" tabindex="0"><table>
+<thead><tr><th>Файл</th><th>Описание</th><th>Темы</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Hello.on</code></td><td>Hello World</td><td>Простейший ввод-вывод</td></tr>
+<tr><td><code>Array.on</code></td><td>Операции с массивами</td><td>Массивы, циклы</td></tr>
+<tr><td><code>StringCat.on</code></td><td>Конкатенация строк</td><td>Строки, массивы</td></tr>
+<tr><td><code>ReadLine.on</code></td><td>Ввод пользователя</td><td>Ввод-вывод, строки</td></tr>
+<tr><td><code>List.on</code></td><td>Динамические списки</td><td>ArrayList, оператор <code>&lt;&lt;</code></td></tr>
+<tr><td><code>Foreach.on</code></td><td>Цикл foreach</td><td>Перебор, коллекции</td></tr>
+<tr><td><code>Match.on</code></td><td>Сопоставление с образцом</td><td>Выражение <code>match</code></td></tr>
+<tr><td><code>LineFilter.on</code></td><td>Фильтрация с помощью лямбд</td><td>Лямбды, замыкания</td></tr>
+<tr><td><code>LineCounter.on</code></td><td>Обработка файлов</td><td>Рекурсия, ввод-вывод</td></tr>
+<tr><td><code>Factorial.on</code></td><td>Рекурсия</td><td>Рекурсивные функции</td></tr>
+<tr><td><code>Primes.on</code></td><td>Решето Эратосфена и разложение на множители</td><td>Логические массивы, циклы for/while</td></tr>
+<tr><td><code>Delegation.on</code></td><td>Шаблон делегирования</td><td>Интерфейсы, forward</td></tr>
+<tr><td><code>Calculator.on</code></td><td>Калькулятор с графическим интерфейсом</td><td>Swing, обработка событий</td></tr>
+<tr><td><code>Bean.on</code></td><td>Шаблон JavaBean</td><td>Сериализация, геттеры и сеттеры</td></tr>
+<tr><td><code>OrderReport.on</code></td><td>Конвейер данных побольше</td><td>Записи, перечисления, цепочки операций над коллекциями</td></tr>
+<tr><td><code>DeptReport.on</code></td><td>Группировка и агрегирование CSV</td><td>Csv, записи, <code>groupBy</code>, Stats</td></tr>
+<tr><td><code>ExprEval.on</code></td><td>Вычислитель выражений</td><td>Интерфейсы, полиморфизм</td></tr>
+<tr><td><code>AdtExpr.on</code></td><td>Вычислитель выражений на ADT-перечислении</td><td><code>case</code> в <code>enum</code>, <code>match</code>, полнота разбора</td></tr>
+<tr><td><code>StatsApp.on</code></td><td>Статистическая обработка</td><td>Дженерики, методы расширения</td></tr>
+<tr><td><code>TodoManager.on</code></td><td>Менеджер задач</td><td>Записи, перечисления, методы расширения</td></tr>
+<tr><td><code>ShapeProcessor.on</code></td><td>Геометрические фигуры</td><td>Наследование, методы расширения</td></tr>
+<tr><td><code>TextAnalyzer.on</code></td><td>Статистика текста</td><td>Методы расширения String/List</td></tr>
+<tr><td><code>WordStats.on</code></td><td>Статистика частоты слов</td><td>Строки, <code>countBy</code>, записи</td></tr>
+<tr><td><code>LogSummary.on</code></td><td>Анализ журнала, начиная с shape</td><td><code>record ... from re"..."</code>, <code>countBy</code></td></tr>
+<tr><td><code>ConfigApp.on</code></td><td>Командная строка и файл конфигурации</td><td>Args, YAML, <code>derive!(Yaml)</code></td></tr>
+<tr><td><code>JsonApiClient.on</code></td><td>Клиент JSON и HTTP</td><td>Http, Json, записи</td></tr>
+<tr><td><code>AsyncDownloader.on</code></td><td>Параллельные Future</td><td>Future, do-нотация</td></tr>
+<tr><td><code>ShellPipeline.on</code></td><td>Конвейер процессов оболочки</td><td>Proc, чтение и запись файлов</td></tr>
+<tr><td><code>ResultValidation.on</code></td><td>Проверка данных с ошибками</td><td>Option, Result</td></tr>
+<tr><td><code>StaticImports.on</code></td><td>Импорт статических методов</td><td><code>import { Class::method }</code></td></tr>
+<tr><td><code>UnitConverter.on</code></td><td>Конвертер единиц для командной строки</td><td>Методы расширения, Args</td></tr>
+<tr><td><code>SetOperations.on</code></td><td>Операции над множествами</td><td>Методы <code>Set</code> (объединение, пересечение, разность)</td></tr>
+<tr><td><code>PrimitivePredicate.on</code></td><td>Фильтрация предикатом над примитивным типом</td><td><code>java.util.function.Predicate[Int]</code>, <code>removeIf</code></td></tr>
+<tr><td><code>PrimitiveFunctionalInterfaces.on</code></td><td>Функциональные интерфейсы Java с примитивными типами</td><td><code>Predicate</code>, <code>Supplier</code>, <code>Function</code> с примитивными аргументами типа</td></tr>
+<tr><td><code>SortWithPrimitiveComparator.on</code></td><td>Сортировка компаратором над примитивным типом</td><td><code>java.util.Comparator[Int]</code>, мост для примитивных лямбд</td></tr>
+<tr><td><code>CollectionUtilities.on</code></td><td>Утилиты для словарей и списков</td><td>Методы <code>Map</code> (<code>mapValues</code>), своя сортировка</td></tr>
+<tr><td><code>FizzBuzz.on</code></td><td>Классический FizzBuzz</td><td>Циклы, остаток от деления, условия</td></tr>
+<tr><td><code>Fibonacci.on</code></td><td>Числа Фибоначчи: рекурсия и цикл</td><td>Рекурсия, циклы, <code>Timing</code></td></tr>
+<tr><td><code>DataClass.on</code></td><td>Демонстрация <code>equals</code>/<code>hashCode</code>/<code>copy</code> у записей</td><td>Записи, <code>toString</code>, <code>copy</code></td></tr>
+<tr><td><code>Bidirectional.on</code></td><td>Одна запись, все направления</td><td><code>from re"..."</code>, <code>derive!(Json, Yaml)</code>, <code>ensures result</code></td></tr>
+<tr><td><code>CsvProcessor.on</code></td><td>Чтение заголовков CSV и агрегирование</td><td><code>Csv::parseWithHeader</code></td></tr>
+<tr><td><code>CliArgsDemo.on</code></td><td>Ручной разбор аргументов</td><td><code>onion.Args</code></td></tr>
+<tr><td><code>FileWordCounter.on</code></td><td>Подсчёт слов в файле</td><td>Чтение файлов, <code>BufferedReader</code></td></tr>
+<tr><td><code>Generics.on</code></td><td>Обобщённый класс Box</td><td>Обобщённые классы, параметры типа</td></tr>
+<tr><td><code>PairSample.on</code></td><td>Обобщённый класс Pair</td><td>Обобщённые классы, несколько параметров типа</td></tr>
+<tr><td><code>Extension.on</code></td><td>Методы расширения для встроенного типа</td><td>Блоки <code>extension</code></td></tr>
+<tr><td><code>NullSafety.on</code></td><td>Nullable-типы и безопасный доступ</td><td><code>T?</code>, оператор безопасного вызова <code>?.</code></td></tr>
+<tr><td><code>ValVarInference.on</code></td><td>Вывод типов с <code>val</code>/<code>var</code></td><td>Локальный вывод типов, изменяемое и неизменяемое</td></tr>
+<tr><td><code>PrimitivePrint.on</code></td><td>Вывод примитивных значений</td><td><code>IO::println</code>/<code>IO::print</code></td></tr>
+<tr><td><code>FunctionTypesSample.on</code></td><td>Параметры функционального типа</td><td>Функциональные типы, лямбды</td></tr>
+<tr><td><code>JavaCollectionsSample.on</code></td><td>Работа с коллекциями Java</td><td><code>java.util.ArrayList</code>, <code>Collections</code></td></tr>
+<tr><td><code>JavaGenerics.on</code></td><td>Работа с дженериками Java</td><td><code>java.util.ArrayList[String]</code></td></tr>
+<tr><td><code>GuessNumber.on</code></td><td>Игра «угадай число»</td><td><code>BufferedReader</code>, управление потоком выполнения</td></tr>
+<tr><td><code>TodoApp.on</code></td><td>Интерактивный список дел в терминале</td><td><code>ArrayList</code>, консольный ввод-вывод</td></tr>
+<tr><td><code>HttpJsonClient.on</code></td><td>Клиент HTTP и JSON</td><td><code>onion.Http</code></td></tr>
+<tr><td><code>RegexLogParser.on</code></td><td>Разбор строк журнала</td><td>Образцы с регулярными выражениями <code>re"..."</code> в <code>match</code></td></tr>
+<tr><td><code>RecordLaws.on</code></td><td>Правила записи, проверяемые при компиляции</td><td><code>ensures result</code> у <code>static def</code></td></tr>
+<tr><td><code>SchemePrefix.on</code></td><td>Свои литералы с префиксом</td><td>Необрабатываемые строковые литералы <code>prefix"..."</code></td></tr>
+<tr><td><code>ShapeFirst.on</code></td><td>Обзор скриптов, построенных от shape</td><td><code>re"..."</code>, конвейер, do-нотация, автоматическая командная строка</td></tr>
+<tr><td><code>FixedWidthDemo.on</code></td><td>Собственная реализация <code>Shape</code></td><td><code>onion.Shape</code>, Outcome/Defect, <code>printable</code></td></tr>
+<tr><td><code>JsonYamlShapeDemo.on</code></td><td>Именованный shape JSON/YAML у записи</td><td><code>shape name = json</code>/<code>yaml</code></td></tr>
+<tr><td><code>ConfigEditDemo.on</code></td><td>Правка конфигурации без потерь</td><td>Lens, <code>Residue</code>, сохранение комментариев и порядка</td></tr>
+<tr><td><code>BrokenLogDemo.on</code></td><td>Разбор журнала с частичными ошибками</td><td><code>onion.Shape</code>, <code>Outcome::values</code>/<code>defects</code></td></tr>
+<tr><td><code>ToolDemo.on</code></td><td>Программа командной строки из объявления <code>tool</code></td><td><code>tool</code>, права, <code>--help</code>/<code>--contract</code>/<code>--plan</code></td></tr>
+<tr><td><code>ArchiveDemo.on</code></td><td>Упаковка и распаковка zip, gzip туда и обратно</td><td><code>onion.Archive</code></td></tr>
+</tbody></table></div>
+<h2 id="learning-path">Порядок изучения<a class="anchor" href="#learning-path" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="beginner">Начальный уровень<a class="anchor" href="#beginner" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Начните с <code>Hello.on</code> - базовый синтаксис</li>
+<li>Попробуйте <code>Array.on</code> - структуры данных</li>
+<li>Изучите <code>Foreach.on</code> - перебор</li>
+</ol>
+<h3 id="intermediate">Средний уровень<a class="anchor" href="#intermediate" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Разберите <code>Factorial.on</code> - рекурсия</li>
+<li>Учитесь на <code>LineFilter.on</code> - лямбды</li>
+<li>Прочитайте <code>Bean.on</code> - приёмы ООП</li>
+<li>Попробуйте <code>UnitConverter.on</code> - методы расширения и аргументы</li>
+</ol>
+<h3 id="advanced">Продвинутый уровень<a class="anchor" href="#advanced" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Проанализируйте <code>Calculator.on</code> - графический интерфейс</li>
+<li>Разберитесь в <code>Delegation.on</code> - шаблоны проектирования</li>
+<li>Изучите <code>LineCounter.on</code> - обработка файлов</li>
+</ol>
+<h3 id="practical">Практика<a class="anchor" href="#practical" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><code>ConfigApp.on</code> - загрузчик конфигурации с управлением из командной строки</li>
+<li><code>JsonApiClient.on</code> - разбор JSON и вызов HTTP API</li>
+<li><code>AsyncDownloader.on</code> - параллельное выполнение задач</li>
+<li><code>ShellPipeline.on</code> - управление командами оболочки</li>
+<li><code>ResultValidation.on</code> - функциональная обработка ошибок</li>
+</ol>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic/">Простые программы</a> - небольшие программы для начала</li>
+<li><a href="../oop/">Объектно-ориентированные примеры</a> - объектно-ориентированный код</li>
+<li><a href="../functional/">Функциональное программирование</a> - функциональное программирование</li>
+<li><a href="../scripting/">Скрипты и командная строка</a> - командная строка и автоматизация процессов</li>
+<li><a href="../json-http/">JSON и HTTP</a> - сеть и форматы данных</li>
+<li><a href="../async/">Асинхронность и параллелизм</a> - параллельное программирование</li>
+<li><a href="../error-handling/">Обработка ошибок</a> - проверка данных и ошибки</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/examples/overview.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../../guide/style/"><span>Назад</span>Стиль кода</a>
+<a class="next" rel="next" href="../basic/"><span>Далее</span>Простые программы</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#example-programs">Примеры программ</a></li>
+<li class="sub"><a href="#basic-programs">Простые программы</a></li>
+<li class="sub"><a href="#object-oriented-examples">Объектно-ориентированные примеры</a></li>
+<li class="sub"><a href="#functional-programming">Функциональное программирование</a></li>
+<li class="sub"><a href="#practical-use-cases">Практические задачи</a></li>
+<li><a href="#running-examples">Запуск примеров</a></li>
+<li class="sub"><a href="#using-the-script-runner">С помощью запуска скриптов</a></li>
+<li class="sub"><a href="#compiling-and-running">Компиляция и запуск</a></li>
+<li><a href="#example-index">Указатель примеров</a></li>
+<li><a href="#learning-path">Порядок изучения</a></li>
+<li class="sub"><a href="#beginner">Начальный уровень</a></li>
+<li class="sub"><a href="#intermediate">Средний уровень</a></li>
+<li class="sub"><a href="#advanced">Продвинутый уровень</a></li>
+<li class="sub"><a href="#practical">Практика</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>生产环境运行 - Onion Programming Language</title>
+<meta name="description" content="用 Onion 编写的服务就是一个 jar，只需要 Java 就能运行。本页从这里讲起，一直到带有设置、日志、指标并能干净停止的容器。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="生产环境运行 - Onion Programming Language">
+<meta property="og:description" content="用 Onion 编写的服务就是一个 jar，只需要 Java 就能运行。本页从这里讲起，一直到带有设置、日志、指标并能干净停止的容器。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/production/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/production/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/production/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/">语言指南</a></li>
+<li><a href="../testing/" class="open">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../overview/">语言指南</a></li>
+<li class="open"><a class="tab" href="../testing/">用 Onion 工作</a><ul>
+<li><a href="../testing/">测试</a></li>
+<li><a href="../debugging/">调试</a></li>
+<li><a href="../database/">数据库</a></li>
+<li><a href="./" aria-current="page">生产环境运行</a></li>
+<li><a href="../style/">代码风格</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="running-in-production">生产环境运行<a class="anchor" href="#running-in-production" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#the-service">服务</a></li>
+<li><a href="#package-it">打包</a></li>
+<li><a href="#settings">设置</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">日志</a></li>
+<li><a href="#metrics">指标</a></li>
+<li><a href="#health-checks">健康检查</a></li>
+<li><a href="#stopping-and-deploying">停止与部署</a></li>
+<li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#without-a-container">不使用容器</a></li>
+<li><a href="#before-the-first-user">迎接第一个用户之前</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>用 Onion 编写的服务就是一个 jar，只需要 Java 就能运行。本页从这里讲起，一直到带有设置、日志、指标并能干净停止的容器。</p>
+<h2 id="the-service">服务<a class="anchor" href="#the-service" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>下面的内容都使用这个 <code>src/main.on</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(port: <span class="t">Int</span> = <span class="n">8080</span>, metricsPort: <span class="t">Int</span> = <span class="n">9100</span>): <span class="t">void</span> {
+  <span class="k">val</span> db = <span class="t">Db</span>::<span class="f">pool</span>(<span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:h2:mem:app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">""</span>),
+    <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>))
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(port)
+  server.<span class="f">accessLog</span>()
+  server.onStop { db.<span class="f">close</span>() }
+  server.<span class="f">get</span>(<span class="s">"/health"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>) }
+  server.<span class="f">get</span>(<span class="s">"/ready"</span>) { req -&gt;
+    db.<span class="f">queryValue</span>(<span class="s">"select 1"</span>)
+    <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  }
+
+  <span class="t">Server</span>::<span class="f">start</span>(metricsPort).<span class="f">get</span>(<span class="s">"/metrics"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(server.<span class="f">metrics</span>()) }
+  <span class="t">Log</span>::<span class="f">info</span>(<span class="s">"listening"</span>, [<span class="s">"port"</span>: server.<span class="f">port</span>()])
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<p><code>Server::start(port)</code> 监听所有地址，这正是容器所需要的。<code>Server::start("localhost", port)</code> 只能从同一台机器访问。</p>
+<h2 id="package-it">打包<a class="anchor" href="#package-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion package
+Packaged /home/me/svc/target/svc-0.1.0.jar
+$ java -jar target/svc-0.1.0.jar --port 8080
+</code></pre></div>
+<p>这个 jar 包含你的类、所用的库和 Onion 的运行时。<code>src/</code> 以外的文件不在其中，例如 <code>web/</code> 中的页面。请把它们放在 jar 旁边一起发布。</p>
+<h2 id="settings">设置<a class="anchor" href="#settings" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="种类 / 写在哪里" tabindex="0"><table>
+<thead><tr><th>种类</th><th>写在哪里</th></tr>
+</thead>
+<tbody>
+<tr><td>运维人员在启动时选择的内容，例如端口</td><td><code>main</code> 的参数。它有类型、默认值，并在 <code>--help</code> 中占一行</td></tr>
+<tr><td>随环境而不同的内容，例如地址</td><td>环境变量：<code>Config::getEnv("DB_URL", "...")</code></td></tr>
+<tr><td>机密</td><td>没有可用默认值的环境变量。绝不要写在源代码、jar 或命令行标志中</td></tr>
+<tr><td>许多属于一组的设置</td><td>一个文件，读成记录。参见 <a href="../shapes/">Shape</a></td></tr>
+</tbody></table></div>
+<p>在 <code>main</code> 的开头把它们全部读入一个记录。这样，缺少设置时程序会立刻停止，而不是等到第一个需要它的请求：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Settings</span>(svcDbUrl: <span class="t">String</span>, svcApiKey: <span class="t">String</span>, svcWorkers: <span class="t">Int</span> = <span class="n">4</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">try</span> {
+  <span class="k">val</span> settings = <span class="t">Config</span>::<span class="f">env</span>(<span class="t">Settings</span>::<span class="f">doc</span>())     <span class="c">// SVC_DB_URL, SVC_API_KEY, SVC_WORKERS</span>
+  <span class="f">println</span>(settings.<span class="f">svcWorkers</span>())
+} <span class="k">catch</span> e: <span class="t">IllegalStateException</span> { <span class="f">println</span>(e.<span class="f">getMessage</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
+</code></pre></div>
+<ul>
+<li><code>svcDbUrl</code> 读取 <code>SVC_DB_URL</code>。带默认值的字段或 <code>T?</code> 可以省略。</li>
+<li>空的变量视为未设置。</li>
+<li>在测试中传入映射：<code>Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])</code>。</li>
+</ul>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>Dockerfile</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+RUN curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+ENV PATH=<span class="s">"/root/.local/bin:$PATH"</span>
+WORKDIR /app
+COPY onion.toml onion.lock* ./
+COPY src src
+COPY tests tests
+RUN onion test &amp;&amp; onion package -o app.jar
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system app
+USER app
+WORKDIR /app
+COPY --from=build /app/app.jar .
+ENV ONION_LOG_FORMAT=json
+EXPOSE 8080
+ENTRYPOINT [<span class="s">"java"</span>, <span class="s">"-XX:MaxRAMPercentage=75"</span>, <span class="s">"-jar"</span>, <span class="s">"app.jar"</span>]
+</code></pre></div>
+<p><strong><code>.dockerignore</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">target
+.git
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">docker build -t svc .
+docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 8080
+</code></pre></div>
+<ul>
+<li><strong>第二个镜像中没有编译器</strong>，只有 Java 运行时和你的 jar。</li>
+<li><strong><code>MaxRAMPercentage</code></strong> 把容器内存的四分之三分给堆。不指定的话，Java 只使用四分之一。</li>
+<li><strong>请保留 <code>ENTRYPOINT</code> 的方括号。</strong>没有它们，中间会隔着一个 shell，程序可能永远收不到停止的通知。</li>
+<li>对于 Web 应用，请在第二个镜像中加上 <code>COPY web web</code>。</li>
+</ul>
+<h2 id="logs">日志<a class="anchor" href="#logs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Log</code> 写到标准错误，Docker、systemd 和 Kubernetes 会从那里收集：</p>
+<div class="table" role="region" aria-label="变量 / 设置为" tabindex="0"><table>
+<thead><tr><th>变量</th><th>设置为</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ONION_LOG_FORMAT</code></td><td><code>json</code>：每行一个对象，供日志收集器使用</td></tr>
+<tr><td><code>ONION_LOG</code></td><td>平时用 <code>info</code>，查找问题时用 <code>debug</code>，只看问题时用 <code>warn</code></td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-text">{"time":"2026-12-22T23:45:23.119+00:00","level":"info","message":"request","id":"e93a92977821b81a","method":"GET","path":"/health","status":200,"ms":31,"bytes":2,"client":"127.0.0.1"}
+</code></pre></div>
+<ul>
+<li><code>server.accessLog()</code> 为每个请求写出这样一行。异常的那一行带有相同的 <code>id</code>。</li>
+<li>在你自己的日志行中也加上 <code>id</code>：<code>Log::info("paid", ["id": req.id(), "order": order])</code>。</li>
+<li>记录字段，而不是句子，这样才便于搜索。绝不要记录密码或令牌。</li>
+</ul>
+<h2 id="metrics">指标<a class="anchor" href="#metrics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.metrics()</code> 是 Prometheus 读取的文本：按路由和状态统计的请求数、耗时、打开的连接数和内存。上面的服务为它使用单独的端口，这样你就可以不让外部访问。</p>
+<p>可以先从这三个告警开始：</p>
+<div class="table" role="region" aria-label="监视 / 原因" tabindex="0"><table>
+<thead><tr><th>监视</th><th>原因</th></tr>
+</thead>
+<tbody>
+<tr><td><code>http_requests_total</code> 中 <code>status</code> 为 500 或以上的比例</td><td>有东西坏了</td></tr>
+<tr><td><code>http_request_duration_seconds</code> 的第 95 百分位数</td><td>有东西很慢</td></tr>
+<tr><td><code>http_requests_waiting</code> 连续几分钟大于 0</td><td>所有处理线程都在忙</td></tr>
+</tbody></table></div>
+<h2 id="health-checks">健康检查<a class="anchor" href="#health-checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="路由 / 询问的内容 / 失败时" tabindex="0"><table>
+<thead><tr><th>路由</th><th>询问的内容</th><th>失败时</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/health</code></td><td>进程还活着吗？它不能去查询数据库</td><td>重启它</td></tr>
+<tr><td><code>/ready</code></td><td>它现在能工作吗？</td><td>不向它发送请求</td></tr>
+</tbody></table></div>
+<p>如果 <code>/health</code> 去查询数据库，那么数据库一出问题，你的服务的所有副本都会被重启。</p>
+<p>在 Kubernetes 中：</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">containers:
+  - name: svc
+    image: svc
+    ports:
+      - containerPort: 8080
+    envFrom:
+      - secretRef:
+          name: svc
+    resources:
+      limits:
+        memory: 512Mi
+    livenessProbe:
+      httpGet: { path: /health, port: 8080 }
+      periodSeconds: 10
+    readinessProbe:
+      httpGet: { path: /ready, port: 8080 }
+      periodSeconds: 5
+</code></pre></div>
+<h2 id="stopping-and-deploying">停止与部署<a class="anchor" href="#stopping-and-deploying" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>收到 SIGTERM 或按下 Ctrl-C 时，处于 <code>await()</code> 中的服务器不再接受新连接，处理完手头的请求后结束。部署不会中断任何人。</p>
+<ul>
+<li>它会等待 5 秒。<code>server.graceSeconds(20)</code> 可以延长。请低于系统的上限：Docker 是 10 秒，Kubernetes 是 30 秒。</li>
+<li><code>server.onStop { db.close() }</code> 会在最后一个请求之后关闭请求所用的资源。不要为此使用你自己的关闭钩子（shutdown hook）：它运行时，请求还在处理中。</li>
+<li>退出代码 143 是收到 SIGTERM 后的正常结束。</li>
+</ul>
+<h2 id="work-in-the-background">后台的工作<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> 在服务内重复执行工作，例如删除过期的数据：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
+<span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
+
+<span class="t">Timing</span>::<span class="f">sleep</span>(<span class="n">500L</span>)     <span class="c">// the service does its work</span>
+cleanup.<span class="f">close</span>()
+<span class="f">println</span>(runs.<span class="f">get</span>() &gt; <span class="n">1L</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">true
+</code></pre></div>
+<ul>
+<li>它会立刻执行一次，之后每次在上一次执行结束并经过间隔时间后再执行。各次执行绝不会重叠。</li>
+<li>某次执行抛出异常时，会作为错误记入日志，工作继续进行。</li>
+<li><code>close()</code> 会等待正在进行的那次执行。在服务器中，请先停止后台工作，再关闭数据库：先 <code>server.onStop { cleanup.close() }</code>，然后 <code>server.onStop { db.close() }</code>。</li>
+<li>服务有多个副本时，每个副本都会执行。请让数据库决定由谁来做，在事务中使用 <code>select ... for update</code>。</li>
+</ul>
+<h2 id="without-a-container">不使用容器<a class="anchor" href="#without-a-container" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>在普通机器上，systemd 单元可以做到同样的事：</p>
+<div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
+User=svc
+WorkingDirectory=/opt/svc
+Environment=ONION_LOG_FORMAT=json
+EnvironmentFile=/etc/svc.env
+ExecStart=/usr/bin/java -Xmx512m -jar app.jar --port 8080
+SuccessExitStatus=143
+Restart=on-failure
+
+<span class="k">[Install]</span>
+WantedBy=multi-user.target
+</code></pre></div>
+<h2 id="before-the-first-user">迎接第一个用户之前<a class="anchor" href="#before-the-first-user" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS：</strong>用 <code>Server::startHttps</code> 在服务器自身配置证书，或者在前面放置代理并使用 <code>server.behindProxy(true)</code>。参见 <a href="../../../reference/stdlib/#https">HTTPS</a>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>限流：</strong>对每个客户端使用 <code>server.limitRequests(600, 60L)</code>，对登录使用 <code>RateLimit</code>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>时限：</strong>对其他服务的每次调用都要设置：<code>Http::request("GET", url).timeoutSeconds(5)</code>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> 数据库使用<strong>连接池</strong>，大小按<a href="../database/">数据库</a>中的说明确定。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> 已提交，并且由 <a href="../../../tools/github-actions/">CI</a> 构建你所部署的内容。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>测试停止过程：</strong>在一个慢请求期间发送 SIGTERM，确认该请求能够完成。</li>
+</ul>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../web-apps/">Web 应用</a>，以及标准库中的 <a href="../../../reference/stdlib/#server">Server</a></li>
+<li><a href="../debugging/">调试</a> - 程序卡住，或只在生产环境失败</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/production.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../database/"><span>上一页</span>数据库</a>
+<a class="next" rel="next" href="../style/"><span>下一页</span>代码风格</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#the-service">服务</a></li>
+<li><a href="#package-it">打包</a></li>
+<li><a href="#settings">设置</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#logs">日志</a></li>
+<li><a href="#metrics">指标</a></li>
+<li><a href="#health-checks">健康检查</a></li>
+<li><a href="#stopping-and-deploying">停止与部署</a></li>
+<li><a href="#work-in-the-background">后台的工作</a></li>
+<li><a href="#without-a-container">不使用容器</a></li>
+<li><a href="#before-the-first-user">迎接第一个用户之前</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

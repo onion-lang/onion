@@ -1,415 +1,424 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-    <url>
-         <loc>https://onion-lang.org/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/GENERICS_DESIGN/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/RELEASING/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/parser-refactoring/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/quality-bar/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/batteries/llm/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/compiler/tail-call-optimization/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/contributing/building/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/contributing/development/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/contributing/syntax-highlighting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/contracts/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/onion-v0.5-audit/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/readme-rewrite-proposal/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/roadmap/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/type-classes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/design/typed-boundaries/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/async/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/basic/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/error-handling/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/functional/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/json-http/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/oop/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/overview/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/scripting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/examples/tools/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/getting-started/hello-world/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/getting-started/installation/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/getting-started/quick-start/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/basic-syntax/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/classes-and-objects/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/collections/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/control-flow/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/functions/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/inheritance/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/java-interop/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/lambda-expressions/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/null-safety/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/overview/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/scripting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/shapes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/tools/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/type-classes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/guide/variables-and-types/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/CLAUDE_ja/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/GENERICS_DESIGN/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/RELEASING/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/parser-refactoring/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/quality-bar/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/batteries/llm/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/compiler/tail-call-optimization/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/contributing/building/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/contributing/development/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/contributing/syntax-highlighting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/async/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/basic/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/error-handling/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/functional/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/json-http/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/oop/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/scripting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/examples/tools/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/getting-started/hello-world/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/getting-started/installation/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/getting-started/quick-start/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/basic-syntax/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/classes-and-objects/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/collections/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/control-flow/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/functions/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/inheritance/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/java-interop/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/lambda-expressions/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/null-safety/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/overview/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/scripting/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/shapes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/tools/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/type-classes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/guide/variables-and-types/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/migration/pre-1.0/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/reference/compiler-architecture/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/reference/effects/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/reference/error-codes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/reference/specification/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/reference/stdlib/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/tools/compiler/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/tools/language-server/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/tools/project-cli/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/tools/repl/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/ja/tools/script-runner/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/migration/pre-1.0/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/reference/compiler-architecture/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/reference/effects/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/reference/error-codes/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/reference/specification/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/reference/stdlib/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/tools/compiler/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/tools/language-server/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/tools/project-cli/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/tools/repl/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
-    <url>
-         <loc>https://onion-lang.org/tools/script-runner/</loc>
-         <lastmod>2026-12-18</lastmod>
-    </url>
+<url><loc>https://onion-lang.org/</loc></url>
+<url><loc>https://onion-lang.org/ja/</loc></url>
+<url><loc>https://onion-lang.org/ja/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/ja/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/ja/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/ja/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/ja/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/compiler/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/script-runner/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/project-cli/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/repl/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/github-actions/</loc></url>
+<url><loc>https://onion-lang.org/ja/tools/language-server/</loc></url>
+<url><loc>https://onion-lang.org/ja/batteries/llm/</loc></url>
+<url><loc>https://onion-lang.org/ja/reference/specification/</loc></url>
+<url><loc>https://onion-lang.org/ja/reference/stdlib/</loc></url>
+<url><loc>https://onion-lang.org/ja/reference/effects/</loc></url>
+<url><loc>https://onion-lang.org/ja/reference/compiler-architecture/</loc></url>
+<url><loc>https://onion-lang.org/ja/reference/error-codes/</loc></url>
+<url><loc>https://onion-lang.org/ja/migration/pre-1.0/</loc></url>
+<url><loc>https://onion-lang.org/ja/compiler/tail-call-optimization/</loc></url>
+<url><loc>https://onion-lang.org/ja/contributing/development/</loc></url>
+<url><loc>https://onion-lang.org/ja/contributing/building/</loc></url>
+<url><loc>https://onion-lang.org/ja/contributing/syntax-highlighting/</loc></url>
+<url><loc>https://onion-lang.org/ja/RELEASING/</loc></url>
+<url><loc>https://onion-lang.org/ja/CLAUDE_ja/</loc></url>
+<url><loc>https://onion-lang.org/ja/GENERICS_DESIGN/</loc></url>
+<url><loc>https://onion-lang.org/ja/quality-bar/</loc></url>
+<url><loc>https://onion-lang.org/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/tools/compiler/</loc></url>
+<url><loc>https://onion-lang.org/tools/script-runner/</loc></url>
+<url><loc>https://onion-lang.org/tools/project-cli/</loc></url>
+<url><loc>https://onion-lang.org/tools/repl/</loc></url>
+<url><loc>https://onion-lang.org/tools/github-actions/</loc></url>
+<url><loc>https://onion-lang.org/tools/language-server/</loc></url>
+<url><loc>https://onion-lang.org/batteries/llm/</loc></url>
+<url><loc>https://onion-lang.org/reference/specification/</loc></url>
+<url><loc>https://onion-lang.org/reference/stdlib/</loc></url>
+<url><loc>https://onion-lang.org/reference/effects/</loc></url>
+<url><loc>https://onion-lang.org/reference/compiler-architecture/</loc></url>
+<url><loc>https://onion-lang.org/reference/error-codes/</loc></url>
+<url><loc>https://onion-lang.org/migration/pre-1.0/</loc></url>
+<url><loc>https://onion-lang.org/compiler/tail-call-optimization/</loc></url>
+<url><loc>https://onion-lang.org/contributing/development/</loc></url>
+<url><loc>https://onion-lang.org/contributing/building/</loc></url>
+<url><loc>https://onion-lang.org/contributing/syntax-highlighting/</loc></url>
+<url><loc>https://onion-lang.org/RELEASING/</loc></url>
+<url><loc>https://onion-lang.org/design/typed-boundaries/</loc></url>
+<url><loc>https://onion-lang.org/design/contracts/</loc></url>
+<url><loc>https://onion-lang.org/design/onion-v0.5-audit/</loc></url>
+<url><loc>https://onion-lang.org/design/roadmap/</loc></url>
+<url><loc>https://onion-lang.org/design/practical-roadmap/</loc></url>
+<url><loc>https://onion-lang.org/design/web-server-roadmap/</loc></url>
+<url><loc>https://onion-lang.org/design/readme-rewrite-proposal/</loc></url>
+<url><loc>https://onion-lang.org/design/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-bootstrap/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-endgame/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-handoff/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-cli-handoff/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-contracts/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-method-calls/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-typing/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-members/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-lambdas/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-parsing/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-pipeline/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-backend/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-declarations/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-control/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-construction/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-method-bodies/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-helpers/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-tools/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-cli/</loc></url>
+<url><loc>https://onion-lang.org/design/self-hosting-project/</loc></url>
+<url><loc>https://onion-lang.org/GENERICS_DESIGN/</loc></url>
+<url><loc>https://onion-lang.org/quality-bar/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/zh-Hans/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/es/</loc></url>
+<url><loc>https://onion-lang.org/es/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/es/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/es/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/es/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/es/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/es/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/pt-BR/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/ko/</loc></url>
+<url><loc>https://onion-lang.org/ko/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/ko/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/ko/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/ko/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/ko/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/ko/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/fr/</loc></url>
+<url><loc>https://onion-lang.org/fr/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/fr/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/fr/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/fr/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/fr/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/fr/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/de/</loc></url>
+<url><loc>https://onion-lang.org/de/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/de/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/de/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/de/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/de/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/de/examples/error-handling/</loc></url>
+<url><loc>https://onion-lang.org/ru/</loc></url>
+<url><loc>https://onion-lang.org/ru/getting-started/installation/</loc></url>
+<url><loc>https://onion-lang.org/ru/getting-started/hello-world/</loc></url>
+<url><loc>https://onion-lang.org/ru/getting-started/quick-start/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/from-java/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/from-kotlin/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/from-python/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/overview/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/basic-syntax/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/variables-and-types/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/control-flow/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/functions/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/classes-and-objects/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/inheritance/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/null-safety/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/lambda-expressions/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/collections/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/type-classes/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/shapes/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/tools/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/macros/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/web-apps/</loc></url>
+<url><loc>https://onion-lang.org/ru/tools/ai-agents/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/java-interop/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/testing/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/debugging/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/database/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/production/</loc></url>
+<url><loc>https://onion-lang.org/ru/guide/style/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/overview/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/basic/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/oop/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/tools/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/functional/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/scripting/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/json-http/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/async/</loc></url>
+<url><loc>https://onion-lang.org/ru/examples/error-handling/</loc></url>
 </urlset>

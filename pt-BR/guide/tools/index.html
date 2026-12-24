@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools e capacidades - Onion Programming Language</title>
+<meta name="description" content="Um tool é uma função com uma fronteira: ele diz de antemão o que pode fazer com o mundo fora do programa, e o compilador garante que isso seja cumprido.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Tools e capacidades - Onion Programming Language">
+<meta property="og:description" content="Um tool é uma função com uma fronteira: ele diz de antemão o que pode fazer com o mundo fora do programa, e o compilador garante que isso seja cumprido.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/tools/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/tools/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/tools/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/tools/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/tools/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/tools/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/tools/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/tools/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/tools/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/tools/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/tools/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/tools/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/tools/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/tools/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/tools/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/tools/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/tools/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/tools/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="./" aria-current="page">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="tools-and-capabilities">Tools e capacidades<a class="anchor" href="#tools-and-capabilities" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">O acordo: inferência em toda parte, declaração na fronteira</a></li>
+<li><a href="#what-a-violation-looks-like">Como é uma violação</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown precisa ser admitido, não ignorado</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Quanto custa um tool em execução: nada</a></li>
+<li><a href="#two-details-worth-knowing">Dois detalhes que vale conhecer</a></li>
+<li><a href="#from-declaration-to-command-line">Da declaração à linha de comando</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: o que uma execução faria, sem fazê-lo</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Operandos que o código-fonte deixa escritos</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas</a></li>
+</ul></details>
+<p>Um <code>tool</code> é uma função com uma fronteira: ele diz de antemão o que pode fazer com o mundo fora do programa, e o compilador garante que isso seja cumprido.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">ingest</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), <span class="f">write</span>(dst) }
+{
+  <span class="k">val</span> data = <span class="t">Files</span>::<span class="f">readText</span>(src)
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, data)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>A cláusula <code>requires</code> lista <em>capacidades</em>: efeitos que o corpo pode produzir, cada um ligado, se você quiser, ao parâmetro pelo qual age. Se o corpo, ou qualquer coisa que ele chame, mesmo indiretamente, produzir um efeito que a cláusula não declara, o programa não compila.</p>
+<h2 id="the-deal-inference-everywhere-declaration-at-the-boundary">O acordo: inferência em toda parte, declaração na fronteira<a class="anchor" href="#the-deal-inference-everywhere-declaration-at-the-boundary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Funções comuns nunca levam anotações de efeito. O compilador deduz o que cada uma pode fazer olhando o corpo e juntando os resultados ao longo das chamadas (a <a href="../../../reference/effects/">referência de efeitos</a> descreve o vocabulário e a análise). Você declara efeitos em um único lugar, a fronteira de um <code>tool</code>, e a verificação compara a declaração com o que foi deduzido:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">helper</span>(msg: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(msg)          <span class="c">// inferred: console — no annotation needed</span>
+}
+
+<span class="k">tool</span> <span class="f">speak</span>(msg: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { console }      <span class="c">// declared once, at the boundary</span>
+{
+  <span class="f">helper</span>(msg)               <span class="c">// covered: helper's inferred console is inside the clause</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Não há polimorfismo de efeitos, nem variáveis de efeito em assinaturas comuns, nem tratadores. Essa contenção é proposital: o objetivo é uma promessa verificável na borda de um programa, não um sistema de efeitos para a linguagem inteira.</p>
+<h2 id="what-a-violation-looks-like">Como é uma violação<a class="anchor" href="#what-a-violation-looks-like" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um tool que só declara <code>read</code> e depois escreve não compila, e o diagnóstico cita o efeito, o método chamado e a chamada exata que o introduziu:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">ingest.on:5:10: [E0077] tool `sneaky` performs `write` here (calling
+onion.Files::writeText) but does not declare it. Add `write` to its
+`requires { ... }` clause.
+  5 |   Files::writeText(dst, data)
+    |          ~~~~~~~~~~~~~~~~~~~~
+</code></pre></div>
+<p>A verificação também é honesta no outro sentido. Uma capacidade que o corpo não tem como exercer é um erro, não um enfeite: um tool que declara <code>net</code> e nunca acessa a rede declara demais e recebe <code>E0078</code>. E uma capacidade que não está no vocabulário, ou que cita um parâmetro que o tool não tem, é <code>E0079</code>.</p>
+<h2 id="unknown-must-be-admitted-not-assumed-away"><code>unknown</code> precisa ser admitido, não ignorado<a class="anchor" href="#unknown-must-be-admitted-not-assumed-away" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um método Java pelo qual a tabela de efeitos não pode responder tem efeitos <em>desconhecidos</em>; nenhuma tabela jamais cobrirá o JDK e todos os jars de um classpath. Tratar o desconhecido como proibido acabaria com a interoperabilidade; tratá-lo como inofensivo tornaria a garantia uma mentira. Por isso, <code>unknown</code> se propaga como qualquer outro efeito e precisa ser admitido explicitamente na fronteira:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">Random</span>; }
+
+<span class="k">tool</span> <span class="f">roll</span>(): <span class="t">Int</span>
+  <span class="k">requires</span> { unknown }      <span class="c">// says out loud: this body calls code I cannot vouch for</span>
+{
+  <span class="k">return</span> <span class="k">new</span> <span class="t">Random</span>().<span class="f">nextInt</span>()
+}
+</code></pre></div>
+<p>Sem a cláusula, o local da chamada recebe <code>E0077</code> citando <code>unknown</code>. Com ela, o contrato do tool é verdadeiro: "isto faz algo que a análise não consegue delimitar".</p>
+<h2 id="what-a-tool-costs-at-runtime-nothing">Quanto custa um tool em execução: nada<a class="anchor" href="#what-a-tool-costs-at-runtime-nothing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Os efeitos são verificados durante a checagem de tipos e apagados ali. Um <code>tool</code> é compilado exatamente para o mesmo bytecode da função equivalente; os testes do compilador garantem isso desmontando os dois e comparando instrução por instrução. A fronteira é uma promessa em tempo de compilação, não um ambiente isolado em execução: chamar um tool não custa nada, e em execução ele não impede nada. O que ele garante é mais restrito e mais útil: <em>um tool que compila não pode fazer às escondidas mais do que sua declaração diz</em>.</p>
+<h2 id="two-details-worth-knowing">Dois detalhes que vale conhecer<a class="anchor" href="#two-details-worth-knowing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Os efeitos de uma closure são atribuídos à função que a <em>cria</em>, não à que acaba por invocá-la. Se um tool constrói uma lambda que imprime, ele precisa de <code>console</code> mesmo que a lambda só seja invocada em outro lugar: o local de criação é o que o verificador sempre consegue ver.</p>
+<p>Além disso, <code>tool</code> e <code>requires</code> são palavras-chave contextuais: só <code>tool name(</code> abre uma declaração e só <code>requires {</code> abre a cláusula, então as duas continuam disponíveis como identificadores comuns no código existente.</p>
+<h2 id="from-declaration-to-command-line">Da declaração à linha de comando<a class="anchor" href="#from-declaration-to-command-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um script que declara tools no nível superior, e que não tem <code>main</code> próprio nem instruções de nível superior, <em>é</em> um programa de linha de comando. O compilador deriva tudo das declarações. Aqui, <code>ingest</code> também recebe <code>count: Int = 3</code> e <code>loud: Boolean = false</code>, e declara <code>console</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on --contract
+[{<span class="s">"tool"</span>:<span class="s">"ingest"</span>,
+  <span class="s">"params"</span>:[{<span class="s">"name"</span>:<span class="s">"src"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"dst"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"count"</span>,<span class="s">"type"</span>:<span class="s">"Int"</span>,<span class="s">"role"</span>:<span class="s">"flag"</span>,<span class="s">"default"</span>:<span class="s">"3"</span>},
+            {<span class="s">"name"</span>:<span class="s">"loud"</span>,<span class="s">"type"</span>:<span class="s">"Boolean"</span>,<span class="s">"role"</span>:<span class="s">"switch"</span>,<span class="s">"default"</span>:<span class="s">"false"</span>}],
+  <span class="s">"returns"</span>:<span class="s">"Int"</span>,
+  <span class="s">"capabilities"</span>:[<span class="s">"read(src)"</span>,<span class="s">"write(dst)"</span>,<span class="s">"console"</span>]}]
+
+$ onion ingest.on --help
+usage: ingest.on &lt;src&gt; &lt;dst&gt; [--count &lt;Int&gt;] [--loud]
+  &lt;src&gt;                   String
+  &lt;dst&gt;                   String
+  --count &lt;int&gt;           Int (default: 3)
+  --loud                  Boolean (default: false)
+  requires: read(src), write(dst), console
+  --plan                  show what a run would <span class="k">do</span>, without doing it
+  --contract              print the machine-readable contract
+  --help, -h              show this help
+</code></pre></div>
+<p>O contrato é a única fonte. <code>--contract</code> o imprime tal como é, para um agente ler; <code>--help</code>, a análise das opções, a conversão de tipos e as mensagens de erro são derivados dele em execução, e a chamada tipada ao seu tool é derivada da mesma declaração na compilação. Parâmetros obrigatórios são posicionais; os que têm valor padrão viram opções <code>--name</code> (<code>--count 5</code> ou <code>--count=5</code>); os <code>Boolean</code> viram chaves liga/desliga. Um parâmetro em camelCase atende tanto pela opção em kebab-case quanto pelo próprio nome: <code>maxRows</code> é <code>--max-rows</code> ou <code>--maxRows</code>, e <code>--help</code> mostra a forma em kebab-case; dois parâmetros que dividiriam uma opção (<code>parseURL</code> e <code>parseUrl</code>) são um erro de compilação (<code>E0093</code>). Um valor padrão ausente na linha de comando é avaliado como a expressão original, na linguagem; ele nunca passa por uma string.</p>
+<p>A análise e a conversão de tipos por trás de <code>--help</code> e das opções são código gerado que chama <code>onion.Cli</code>, um módulo de nível mais baixo que também pode ser usado diretamente; veja o <a href="../../../reference/stdlib/#cli-module">módulo <code>Cli</code></a> na referência da biblioteca padrão.</p>
+<p>Um valor padrão que não é um literal (por exemplo, <code>= retries() + 1</code>) não tem valor que o contrato possa citar, então sua entrada traz <code>"defaultComputed":true</code> em vez da chave <code>"default"</code>. <code>--help</code> o descreve como <code>(default: computed at call time)</code>, e <code>--plan</code> relata um operando não informado, ligado a esse parâmetro, como um valor padrão calculado, em vez de inventar ou omitir um valor: a mesma regra de honestidade que <code>--plan</code> aplica em todo o resto.</p>
+<p>Um <code>--</code> sozinho encerra as opções: tudo depois dele é um valor, como quer que esteja escrito, então um tool pode receber um argumento que começa com <code>--</code>. As três opções de modo (<code>--help</code>, <code>--contract</code>, <code>--plan</code>) são mutuamente exclusivas, e passar duas é um erro, não uma escolha silenciosa entre elas. Os nomes dos tools precisam ser distintos (<code>E0082</code>), pois o nome é o único seletor que a linha de comando tem.</p>
+<p>Falhas são códigos de saída, não <code>System.exit</code>: um argumento posicional ausente, um valor que não corresponde ao tipo declarado ou uma opção desconhecida imprimem uma mensagem com o argumento e o tipo esperado, e <code>main</code> devolve <code>1</code>. Quando um script declara vários tools, o primeiro argumento escolhe um pelo nome, como um subcomando, e o contrato traz uma entrada por tool.</p>
+<p>O tipo de retorno de um tool decide o que ele imprime e seu código de saída:</p>
+<div class="table" role="region" aria-label="Tipo de retorno / Código de saída / Saída" tabindex="0"><table>
+<thead><tr><th>Tipo de retorno</th><th>Código de saída</th><th>Saída</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>o valor devolvido (o sistema operacional mantém os 8 bits baixos, então <code>256</code> sai com <code>0</code>)</td><td>nenhuma</td></tr>
+<tr><td><code>void</code></td><td><code>0</code></td><td>nenhuma</td></tr>
+<tr><td>qualquer outro (<code>String</code>, <code>Long</code>, <code>Boolean</code>, um registro...)</td><td><code>0</code></td><td>o valor, em uma linha da saída padrão</td></tr>
+</tbody></table></div>
+<p>Portanto, um <code>Int</code> é um estado, não uma resposta: <code>return lines.size</code> em um tool que conta não imprime nada e sai com um código diferente de zero, que um shell ou uma etapa de CI lê como falha. Imprima você mesmo a resposta e devolva <code>0</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">count</span>(path: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">read</span>(path), console } {
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Todo parâmetro de todo <code>tool</code> precisa ser de um tipo conversível a partir da linha de comando (<code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code> ou uma enumeração), pois não há uma forma geral de analisar um tipo qualquer a partir de uma string. Um <code>tool</code> com um parâmetro de outro tipo (um registro, por exemplo) não compila, e a mensagem cita o tool e o parâmetro, em vez de compilar silenciosamente um script que nunca o chama.</p>
+<p>Um parâmetro de tipo enumeração recebe o nome de uma de suas constantes, em maiúsculas ou minúsculas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Order</span> { <span class="t">SIZE</span>, <span class="t">NAME</span>, <span class="t">AGE</span> }
+
+<span class="k">tool</span> <span class="f">list</span>(dir: <span class="t">String</span>, order: <span class="t">Order</span> = <span class="t">Order</span>::<span class="t">SIZE</span>) <span class="k">requires</span> { console } {
+  <span class="f">println</span>(dir + <span class="s">" by "</span> + order)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion list.on src --order name
+src by NAME
+$ onion list.on src --order color
+option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
+</code></pre></div>
+<p>A enumeração precisa ser declarada no próprio módulo do tool, em qualquer um de seus arquivos, e suas constantes não podem ser <code>case</code>. <code>--help</code> lista as constantes, e o contrato as traz como <code>"choices"</code>.</p>
+<p>A linha de capacidades em <code>--help</code> e o campo <code>capabilities</code> do contrato não são documentação: são a declaração verificada da seção acima. O que o contrato diz que o tool pode fazer é o que o compilador provou que ele não pode ultrapassar.</p>
+<h2 id="-plan-what-a-run-would-do-without-doing-it"><code>--plan</code>: o que uma execução faria, sem fazê-lo<a class="anchor" href="#-plan-what-a-run-would-do-without-doing-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Esta é a recompensa das capacidades verificadas. Como o compilador sabe o que o corpo pode fazer, a CLI pode relatar o que uma <em>invocação específica</em> faria, ou seja, o conjunto de efeitos declarado com os valores reais dos argumentos, e encerrar sem fazer nada disso:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on access.log /backup/access.log --plan
+plan: `ingest` would
+  read    derived from src = access.log
+  write   derived from dst = /backup/access.log
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Uma capacidade liga um efeito a um <em>parâmetro</em>, então <code>write derived from dst = …</code> diz que a escrita passa por <code>dst</code>, não que a execução toca exatamente esse caminho: o corpo pode montar <code>dst + ".1"</code> a partir dele. Os argumentos são analisados exatamente como em uma execução real: um valor inválido faz o plano falhar como faria a execução falhar, e um operando deixado no padrão mostra o valor padrão do contrato. As regras de honestidade são rígidas nos dois sentidos. Um efeito ambiental (<code>console</code>, <code>clock</code>, <code>env</code>, <code>rand</code>) é apenas citado. Um operando que a análise não consegue ligar a um parâmetro é relatado como <code>(operand not statically known)</code>, nunca adivinhado. E um corpo que contém <code>unknown</code> diz isso com todas as letras:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">  unknown  — calls code the analysis cannot characterize; this plan is a lower bound
+</code></pre></div>
+<p>Um plano que omitisse em silêncio o que não consegue descrever seria pior do que não ter plano. É isso que torna a simulação <em>confiável</em>, e não decorativa: uma CLI derivada de uma assinatura é coisa comum; um plano derivado do conjunto de efeitos verificado exige saber o que o corpo faz.</p>
+<h3 id="operands-the-source-spells-out">Operandos que o código-fonte deixa escritos<a class="anchor" href="#operands-the-source-spells-out" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uma capacidade sem parâmetro (<code>net</code>, <code>exec</code>, <code>env</code>, <code>read</code>, <code>write</code>) não está ligada a nenhum, mas seu operando muitas vezes está no código-fonte como literal: o servidor da API, o comando externo que o tool executa, a variável de ambiente que ele lê. <code>--plan</code> os imprime:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion digest.on out/digest.md gh --plan
+plan: `digest` would
+  write   derived from out = out/digest.md
+  exec    gh … list --repo onion-lang/onion --state all --search … --json number,…
+  net     $SLACK_WEBHOOK_URL
+  net     api.github.com
+  env     SLACK_WEBHOOK_URL
+  env     GITHUB_TOKEN
+  clock
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>O compilador lê, de cada chamada que o tool pode alcançar (seu corpo, as closures que cria e os métodos do próprio programa que chama, direta ou indiretamente):</p>
+<div class="table" role="region" aria-label="Efeito / Operando mostrado / Lido de" tabindex="0"><table>
+<thead><tr><th>Efeito</th><th>Operando mostrado</th><th>Lido de</th></tr>
+</thead>
+<tbody>
+<tr><td><code>net</code></td><td>o servidor (e a porta)</td><td>a URL de <code>Http::get</code>/<code>post</code>/<code>put</code>/<code>delete</code>/<code>postJson</code>/<code>getResponse</code>/<code>postResponse</code>/<code>getBytes</code>/<code>download</code>/<code>request</code> (pelas etapas do construtor até <code>send()</code>), um recurso <code>http"…"</code>, <code>Net::connect</code></td></tr>
+<tr><td><code>exec</code></td><td>o comando, com <code>…</code> para cada argumento que não é literal</td><td>as palavras do comando de <code>Proc::capture</code>/<code>run</code>/<code>exec</code>, ou as que vêm depois do diretório em <code>captureIn</code>/<code>runIn</code>/<code>execIn</code></td></tr>
+<tr><td><code>env</code></td><td>o nome da variável</td><td><code>System::getenv("NAME")</code>, <code>Config::getEnv("NAME", …)</code></td></tr>
+<tr><td><code>read</code>/<code>write</code></td><td>o caminho</td><td>o argumento de caminho das operações de <code>Files</code> e de <code>download</code>, um recurso <code>file"…"</code></td></tr>
+</tbody></table></div>
+<p>Um operando é considerado conhecido quando é um literal de string; uma concatenação ou interpolação que <em>começa</em> com um literal (<code>"https://api.github.com/search?q=" + q</code>; de um prefixo assim só se lê o servidor de uma URL, e só quando o literal vai além dele); um <code>val</code> local atribuído uma única vez a partir de um dos anteriores; ou <code>System::getenv("NAME")</code>, mostrado como <code>$NAME</code> (a URL de um webhook guardada em uma variável de ambiente aparece como <code>net $SLACK_WEBHOOK_URL</code>). As informações de usuário em uma URL (<code>user:password@</code>) nunca são impressas. Cada operando tem sua própria linha, com o nome do efeito repetido, na ordem em que as chamadas são encontradas: primeiro o corpo do próprio tool, depois os métodos que ele chama.</p>
+<p>Uma linha <code>exec</code> mostra o comando inteiro: os argumentos literais como estão e <code>…</code> no lugar de cada argumento que não é um literal exato (um parâmetro, uma variável de laço, <code>"updated:&gt;=" + since</code>); vários em sequência viram um só. Assim, <code>Proc::capture("gh", kind, "list", "--repo", "onion-lang/onion")</code> aparece no plano como <code>exec    gh … list --repo onion-lang/onion</code>, e é daí que vem a linha de <code>digest.on</code> acima. Um comando com mais de 72 caracteres é cortado e termina em <code>…</code>; um argumento com espaço ou aspas é mostrado entre aspas simples. O mesmo comando chamado de dois lugares é listado uma única vez.</p>
+<p>A lista é um <strong>limite inferior</strong>. O restante (um parâmetro, um <code>var</code>, um valor calculado em execução, um literal passado ao parâmetro de uma função auxiliar, já que os argumentos não são seguidos até a função chamada) não é adivinhado. Quando uma chamada com certo efeito tem um operando que a análise não conseguiu ler, os operandos conhecidos são seguidos de uma linha <code>(operand not statically known)</code> para o mesmo efeito, de modo que uma lista parcial nunca parece completa. Em uma capacidade ligada a um parâmetro (<code>write(out)</code>), a linha <code>derived from</code> não muda; os operandos literais do mesmo efeito em outras partes do corpo são listados abaixo dela.</p>
+<p>Os mesmos fatos aparecem em <code>--contract</code> como uma chave a mais por tool, presente apenas quando algo é conhecido; todas as chaves existentes mantêm seu valor e sua posição:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"staticOperands"</span>:{<span class="s">"net"</span>:{<span class="s">"known"</span>:[<span class="s">"$SLACK_WEBHOOK_URL"</span>,<span class="s">"api.github.com"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>}}
+</code></pre></div>
+<p><code>unresolved</code> é <code>true</code> quando ao menos uma chamada com aquele efeito tinha um operando que a análise não conseguiu determinar. Uma entrada <code>exec</code> também traz <code>commands</code>, a lista completa de argumentos de cada chamada, com <code>null</code> para os que não são literais; <code>known</code> continua sendo a lista dos nomes de comando:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"exec"</span>:{<span class="s">"known"</span>:[<span class="s">"gh"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>,<span class="s">"commands"</span>:[[<span class="s">"gh"</span>,<span class="k">null</span>,<span class="s">"list"</span>,<span class="s">"--repo"</span>,<span class="s">"onion-lang/onion"</span>,<span class="s">"--state"</span>,<span class="s">"all"</span>,<span class="s">"--search"</span>,<span class="k">null</span>,<span class="s">"--json"</span>,<span class="s">"number,title,author,url"</span>,<span class="s">"--limit"</span>,<span class="s">"100"</span>]]}
+</code></pre></div>
+<h3 id="libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uma chamada a um jar de biblioteca é <code>unknown</code> enquanto nada disser o contrário, e a própria biblioteca pode dizer. Um jar no classpath de compilação (<code>-classpath</code>, uma diretiva <code>//&gt; using dep</code>, as <code>[dependencies]</code> de um projeto) pode trazer uma tabela de efeitos em <code>META-INF/onion/effect-table.txt</code>, no formato da tabela embutida, com um operando fixo opcional por efeito:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#text=pure
+</code></pre></div>
+<p>Com esse jar no classpath, um tool que chama <code>Llm::ask(...)</code> declara <code>requires { net, env, console }</code>, sem <code>unknown</code>, e seu plano cita o servidor e a variável, embora nenhum dos dois apareça no script:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ask.on <span class="s">"What is Onion?"</span> --plan
+plan: `ask` would
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Os operandos fixos também entram em <code>staticOperands</code> de <code>--contract</code>, ao lado dos lidos de literais. Uma biblioteca só pode classificar classes cujo arquivo de classe esteja no próprio jar (outras linhas são ignoradas, com o aviso W0018); para classes de <code>onion.*</code> e <code>java.*</code>, a entrada embutida sempre prevalece; quando dois jars classificam a mesma classe, vale o que vem antes no classpath; e uma tabela que não pode ser analisada é ignorada por inteiro, com o aviso W0017 indicando o jar e a linha. A <a href="../../../reference/effects/">referência de efeitos</a> traz a gramática completa das linhas e as regras.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/tools.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../shapes/"><span>Anterior</span>Shapes</a>
+<a class="next" rel="next" href="../macros/"><span>Próxima</span>Macros</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">O acordo: inferência em toda parte, declaração na fronteira</a></li>
+<li><a href="#what-a-violation-looks-like">Como é uma violação</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown precisa ser admitido, não ignorado</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Quanto custa um tool em execução: nada</a></li>
+<li><a href="#two-details-worth-knowing">Dois detalhes que vale conhecer</a></li>
+<li><a href="#from-declaration-to-command-line">Da declaração à linha de comando</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: o que uma execução faria, sem fazê-lo</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Operandos que o código-fonte deixa escritos</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Bibliotecas podem classificar suas próprias chamadas</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

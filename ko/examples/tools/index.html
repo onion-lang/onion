@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>도구 - Onion Programming Language</title>
+<meta name="description" content="tool은 권한의 경계를 검사받는 함수입니다. 선언 하나로 CLI, --help, 기계가 읽을 수 있는 계약, --plan 예행 실행이 생깁니다. 그리고 컴파일러는 본문이 선언을 넘어설 수 없음을 증명합니다(넘어서면 해당 호출 위치에 E0077, 지나치게 많이 선언하면 E0078).">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="도구 - Onion Programming Language">
+<meta property="og:description" content="tool은 권한의 경계를 검사받는 함수입니다. 선언 하나로 CLI, --help, 기계가 읽을 수 있는 계약, --plan 예행 실행이 생깁니다. 그리고 컴파일러는 본문이 선언을 넘어설 수 없음을 증명합니다(넘어서면 해당 호출 위치에 E0077, 지나치게 많이 선언하면 E0078).">
+<link rel="canonical" href="https://onion-lang.org/ko/examples/tools/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/tools/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/tools/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/tools/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/tools/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/tools/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/tools/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/tools/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/tools/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/tools/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/tools/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/tools/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/tools/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/tools/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/tools/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/tools/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/tools/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/tools/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../overview/" class="open">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li class="open"><a class="tab" href="../overview/">예제</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic/">기본 프로그램</a></li>
+<li><a href="../oop/">객체 지향 예제</a></li>
+<li><a href="./" aria-current="page">도구</a></li>
+<li><a href="../functional/">함수형 프로그래밍</a></li>
+<li><a href="../scripting/">스크립팅과 CLI</a></li>
+<li><a href="../json-http/">JSON과 HTTP</a></li>
+<li><a href="../async/">비동기와 동시성</a></li>
+<li><a href="../error-handling/">오류 처리</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="tools">tool<a class="anchor" href="#tools" aria-hidden="true" tabindex="-1">#</a></h1>
+<p><code>tool</code>은 권한의 경계를 검사받는 함수입니다. 선언 하나로 CLI, <code>--help</code>, 기계가 읽을 수 있는 계약, <code>--plan</code> 예행 실행이 생깁니다. 그리고 컴파일러는 본문이 선언을 넘어설 수 없음을 증명합니다(넘어서면 해당 호출 위치에 <code>E0077</code>, 지나치게 많이 선언하면 <code>E0078</code>).</p>
+<p>에이전트가 차례로 쓰는 세 명령입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion Snapshot.on --contract
+[{<span class="s">"tool"</span>:<span class="s">"snapshot"</span>,<span class="s">"params"</span>:[{<span class="s">"name"</span>:<span class="s">"src"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+  {<span class="s">"name"</span>:<span class="s">"dst"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+  {<span class="s">"name"</span>:<span class="s">"tag"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"flag"</span>,<span class="s">"default"</span>:<span class="s">"latest"</span>}],
+  <span class="s">"returns"</span>:<span class="s">"Int"</span>,<span class="s">"capabilities"</span>:[<span class="s">"read(src)"</span>,<span class="s">"write(dst)"</span>,<span class="s">"console"</span>]}]
+
+$ onion Snapshot.on notes.txt backup.txt --plan
+plan: `snapshot` would
+  read    src = notes.txt
+  write   dst = backup.txt
+  console
+(nothing was executed)
+
+$ onion Snapshot.on notes.txt backup.txt --tag nightly
+snapshot [nightly]: 1 file copied
+</code></pre></div>
+<p><strong>Snapshot.on</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">snapshot</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>, tag: <span class="t">String</span> = <span class="s">"latest"</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), <span class="f">write</span>(dst), console }
+{
+  <span class="k">val</span> data = <span class="t">Files</span>::<span class="f">readText</span>(src)
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, data)
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"snapshot ["</span> + tag + <span class="s">"]: 1 file copied"</span>)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>필수 매개변수는 위치 인수가 되고, 기본값이 있는 매개변수는 <code>--name</code> 플래그가 되며, 기본값이 <code>Boolean</code>이면 스위치가 됩니다. 플래그를 주지 않으면 기본값이 언어 안에서 원래의 식 그대로 계산됩니다.</p>
+<p>전체 시연은 저장소의 <code>run/ToolDemo.on</code>입니다. 지저분한 입력을 위한 <code>shape</code> 경계와 효과를 위한 권한 경계를 결합한 로그 요약 도구입니다. 가이드의 해당 장에서 모든 부분을 설명합니다: <a href="../../guide/tools/">tool과 권한</a>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/examples/tools.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../oop/"><span>이전</span>객체 지향 예제</a>
+<a class="next" rel="next" href="../functional/"><span>다음</span>함수형 프로그래밍</a>
+</nav>
+</footer>
+</main>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

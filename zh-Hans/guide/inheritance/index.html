@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>继承 - Onion Programming Language</title>
+<meta name="description" content="Onion 既支持类的继承，也支持接口的实现，可以用来构建有层次的类型体系。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="继承 - Onion Programming Language">
+<meta property="og:description" content="Onion 既支持类的继承，也支持接口的实现，可以用来构建有层次的类型体系。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/inheritance/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/inheritance/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/inheritance/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/inheritance/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/inheritance/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/inheritance/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/inheritance/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/inheritance/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/inheritance/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/inheritance/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/inheritance/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/inheritance/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/inheritance/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/inheritance/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/inheritance/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/inheritance/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="../overview/">语言指南</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="../basic-syntax/">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="../control-flow/">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="./" aria-current="page">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="../macros/">宏</a></li>
+<li><a href="../web-apps/">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="inheritance">继承<a class="anchor" href="#inheritance" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#extending-classes">扩展类</a></li>
+<li class="sub"><a href="#basic-inheritance">基本继承</a></li>
+<li class="sub"><a href="#calling-parent-constructor">调用父类构造函数</a></li>
+<li class="sub"><a href="#method-overriding">重写方法</a></li>
+<li><a href="#implementing-interfaces">实现接口</a></li>
+<li class="sub"><a href="#single-interface">单个接口</a></li>
+<li class="sub"><a href="#default-methods">默认方法</a></li>
+<li class="sub"><a href="#multiple-interfaces">多个接口</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">就地实现</a></li>
+<li><a href="#combining-inheritance-and-interfaces">同时使用继承和接口</a></li>
+<li><a href="#delegation-pattern">委托模式</a></li>
+<li class="sub"><a href="#forward-directive">forward 指令</a></li>
+<li class="sub"><a href="#forwarding-a-generic-interface">转发泛型接口</a></li>
+<li><a href="#polymorphism">多态</a></li>
+<li class="sub"><a href="#type-substitution">类型替换</a></li>
+<li class="sub"><a href="#interface-polymorphism">接口多态</a></li>
+<li><a href="#abstract-concepts">抽象</a></li>
+<li class="sub"><a href="#note-on-abstract-methods">关于抽象方法</a></li>
+<li><a href="#inheritance-best-practices">使用继承的最佳实践</a></li>
+<li class="sub"><a href="#favor-composition-over-inheritance">优先使用组合，而不是继承</a></li>
+<li class="sub"><a href="#keep-hierarchies-shallow">保持层次较浅</a></li>
+<li class="sub"><a href="#override-consistently">重写时保持一致</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>Onion 既支持类的继承，也支持接口的实现，可以用来构建有层次的类型体系。</p>
+<h2 id="extending-classes">扩展类<a class="anchor" href="#extending-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-inheritance">基本继承<a class="anchor" href="#basic-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>extends</code> 扩展父类：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+<span class="k">protected</span>:
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Some sound"</span>
+}
+
+<span class="k">class</span> <span class="t">Dog</span>(n: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(n) {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Woof!"</span>
+}
+
+<span class="k">val</span> dog: <span class="t">Dog</span> = <span class="k">new</span> <span class="t">Dog</span>(<span class="s">"Buddy"</span>)
+<span class="f">println</span>(dog.<span class="f">speak</span>())  <span class="c">// "Woof!"</span>
+</code></pre></div>
+<h3 id="calling-parent-constructor">调用父类构造函数<a class="anchor" href="#calling-parent-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>父类构造函数的实参写在 <code>extends</code> 子句中，其中可以使用本类自己的参数：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vehicle</span> {
+  <span class="k">val</span> brand: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(b: <span class="t">String</span>) {
+      <span class="k">this</span>.brand = b
+    }
+}
+
+<span class="k">class</span> <span class="t">Car</span>(b: <span class="t">String</span>, <span class="k">val</span> model: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Vehicle</span>(b) { }
+</code></pre></div>
+<h3 id="method-overriding">重写方法<a class="anchor" href="#method-overriding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>子类可以重写父类的方法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Shape</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">0.0</span>
+
+    <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A shape"</span>
+}
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Shape</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius  <span class="c">// Override</span>
+
+    <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A circle with radius "</span> + <span class="k">this</span>.radius  <span class="c">// Override</span>
+}
+</code></pre></div>
+<h2 id="implementing-interfaces">实现接口<a class="anchor" href="#implementing-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="single-interface">单个接口<a class="anchor" href="#single-interface" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>conforms</code> 实现接口：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Comparable</span>; }
+
+<span class="k">class</span> <span class="t">Person</span> <span class="k">conforms</span> <span class="t">Comparable</span>[<span class="t">Object</span>] {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">val</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> <span class="f">compareTo</span>(other: <span class="t">Object</span>): <span class="t">Int</span> {
+      <span class="k">val</span> otherPerson: <span class="t">Person</span> = (other <span class="k">as</span> <span class="t">Person</span>)
+      <span class="k">return</span> <span class="k">this</span>.age - otherPerson.age
+    }
+}
+</code></pre></div>
+<h3 id="default-methods">默认方法<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>带有方法体的接口方法会编译成 JVM 的默认方法：实现它的类会继承这个方法，也可以重写它；通过接口类型调用时仍是虚分派。也可以用表达式作方法体。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"Hello, "</span> + <span class="k">this</span>.<span class="f">name</span>() }
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> = <span class="s">"HEY "</span> + <span class="k">this</span>.<span class="f">name</span>()
+}
+
+<span class="k">class</span> <span class="t">K</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"kota"</span> }
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota — no override needed</span>
+</code></pre></div>
+<p>重写的方法可以用 <code>super.m()</code> 调用被它取代的默认方法（Java 写作 <code>Greeter.super.greet()</code>）。父类中的同名方法优先。如果两个接口给出不同的默认方法，<code>super.m()</code> 就有歧义（E0006）。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"kota"</span> }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="k">super</span>.<span class="f">greet</span>().<span class="f">toUpperCase</span>()
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
+</code></pre></div>
+<h3 id="multiple-interfaces">多个接口<a class="anchor" href="#multiple-interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用逗号分隔的列表实现多个接口：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">Serializable</span>;
+  java.lang.<span class="t">Comparable</span>;
+}
+
+<span class="k">class</span> <span class="t">Student</span> <span class="k">conforms</span> <span class="t">Serializable</span>, <span class="t">Comparable</span>[<span class="t">Object</span>] {
+  <span class="k">val</span> id: <span class="t">Int</span>
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(i: <span class="t">Int</span>, n: <span class="t">String</span>) {
+      <span class="k">this</span>.id = i
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> <span class="f">compareTo</span>(other: <span class="t">Object</span>): <span class="t">Int</span> {
+      <span class="k">val</span> otherStudent: <span class="t">Student</span> = (other <span class="k">as</span> <span class="t">Student</span>)
+      <span class="k">return</span> <span class="k">this</span>.id - otherStudent.id
+    }
+}
+</code></pre></div>
+<h3 id="implementing-on-the-spot">就地实现<a class="anchor" href="#implementing-on-the-spot" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>new L { ... }</code> 在创建对象的地方直接实现接口或扩展类。当实现只用一次、而 lambda 又不够用（需要多个方法或状态）时，可以使用它。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Counter</span> {
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span>
+}
+
+<span class="k">def</span> <span class="f">startingAt</span>(start: <span class="t">Int</span>): <span class="t">Counter</span> = <span class="k">new</span> <span class="t">Counter</span> {
+  <span class="k">var</span> sum: <span class="t">Int</span> = start
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span> { sum += n }
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = sum
+}
+
+<span class="k">val</span> c = <span class="f">startingAt</span>(<span class="n">10</span>)
+c.<span class="f">add</span>(<span class="n">5</span>)
+<span class="f">println</span>(c.<span class="f">total</span>())   <span class="c">// 15</span>
+</code></pre></div>
+<ul>
+<li>主体中可以写 <code>def</code>、<code>override def</code>、<code>val</code> 和 <code>var</code> 成员。它们都是公有的，每个方法都要有方法体。</li>
+<li>主体可以读取和修改外围的局部变量，也可以使用外围类的私有成员。</li>
+<li><code>this</code> 是新对象。要访问外围的对象，请先给它起个名字：<code>val outer = this</code>。</li>
+<li>类可以接受构造函数的实参：<code>new Thread("worker") { override def run(): void { ... } }</code>。</li>
+<li>类型实参来自预期类型：<code>val it: Iterator[Int] = new Iterator { ... }</code>。</li>
+<li>这个值的类型是 <code>L</code>，所以 <code>L</code> 没有声明的方法只在主体内可见。</li>
+<li>在 <code>if</code>、<code>while</code>、<code>foreach</code> 或 <code>match</code> 之后，要给这个表达式加上圆括号，否则它的 <code>{</code> 会被当作语句块的开头。</li>
+<li>字段不能与外围的局部变量同名（E0007）。其他包中的类的 <code>protected</code> 字段无法访问（E0014）。</li>
+</ul>
+<p>如果接口只有一个抽象方法，用 lambda 更简短。</p>
+<h2 id="combining-inheritance-and-interfaces">同时使用继承和接口<a class="anchor" href="#combining-inheritance-and-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>可以同时使用 <code>extends</code>（扩展类）和 <code>conforms</code>（实现接口）：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JFrame</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+}
+
+<span class="k">class</span> <span class="t">Calculator</span> <span class="k">extends</span> <span class="t">JFrame</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">var</span> result: <span class="t">Long</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="c">// JFrame constructor</span>
+      <span class="k">this</span>.result = <span class="n">0L</span>
+    }
+
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="c">// Implement ActionListener interface</span>
+      <span class="f">println</span>(<span class="s">"Button clicked"</span>)
+    }
+}
+</code></pre></div>
+<p>语法：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Child</span> <span class="k">extends</span> <span class="t">ParentClass</span> <span class="k">conforms</span> <span class="t">Interface1</span>, <span class="t">Interface2</span> {
+  <span class="c">// ...</span>
+}
+</code></pre></div>
+<h2 id="delegation-pattern">委托模式<a class="anchor" href="#delegation-pattern" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="forward-directive">forward 指令<a class="anchor" href="#forward-directive" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>forward</code> 把接口的方法委托给一个成员：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Logger</span> {
+  <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="k">class</span> <span class="t">BasicLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> { <span class="k">this</span>.n = <span class="n">0</span> }
+    <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.n = <span class="k">this</span>.n + <span class="n">1</span>
+      <span class="f">println</span>(message)
+    }
+    <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span> = n
+}
+
+<span class="k">class</span> <span class="t">PrefixLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">forward</span> <span class="k">val</span> delegate: <span class="t">Logger</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(delegate: <span class="t">Logger</span>) {
+      <span class="k">this</span>.delegate = delegate
+    }
+
+    <span class="c">// Custom method</span>
+    <span class="k">def</span> <span class="f">logAll</span>(items: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> item: <span class="t">String</span> <span class="k">in</span> items {
+        <span class="k">this</span>.delegate.<span class="f">log</span>(<span class="s">"[app] "</span> + item)
+      }
+    }
+}
+
+<span class="k">val</span> logger: <span class="t">PrefixLogger</span> = <span class="k">new</span> <span class="t">PrefixLogger</span>(<span class="k">new</span> <span class="t">BasicLogger</span>())
+logger.<span class="f">logAll</span>(<span class="k">new</span> <span class="t">String</span>[]{<span class="s">"First"</span>, <span class="s">"Second"</span>})
+<span class="f">println</span>(logger.<span class="f">count</span>())   <span class="c">// count() is forwarded to BasicLogger -&gt; 2</span>
+</code></pre></div>
+<p><code>forward</code> 指令会自动实现接口的方法（<code>log</code>/<code>count</code>），把调用转发给成员 <code>delegate</code>，所以 <code>PrefixLogger</code> 只需添加自己的行为。</p>
+<h3 id="forwarding-a-generic-interface">转发泛型接口<a class="anchor" href="#forwarding-a-generic-interface" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>forward</code> 也适用于<strong>带类型实参的泛型接口</strong>，不限于非泛型接口。委托给一个 <code>List[String]</code> 成员，这个类就直接满足 <code>List[String]</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>;
+  java.util.<span class="t">ArrayList</span>;
+}
+
+<span class="k">class</span> <span class="t">MyList</span> <span class="k">conforms</span> <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">forward</span> <span class="k">val</span> backing: <span class="t">List</span>[<span class="t">String</span>]
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(xs: <span class="t">List</span>[<span class="t">String</span>]) { backing = xs }
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> base: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+  base.<span class="f">add</span>(<span class="s">"a"</span>)
+  base.<span class="f">add</span>(<span class="s">"b"</span>)
+
+  <span class="c">// MyList is usable anywhere a List[String] is expected</span>
+  <span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">MyList</span>(base)
+  list.<span class="f">add</span>(<span class="s">"c"</span>)
+  <span class="f">println</span>(<span class="s">"size="</span> + list.<span class="f">size</span>())   <span class="c">// size=3</span>
+  <span class="k">foreach</span> s: <span class="t">String</span> <span class="k">in</span> list {
+    <span class="f">println</span>(s)                      <span class="c">// a, b, c</span>
+  }
+}
+</code></pre></div>
+<p><strong>自己定义的泛型接口</strong>也一样：转发给 <code>Container[Int]</code> 成员，这个类就实现了 <code>Container[Int]</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Container</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">first</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="k">class</span> <span class="t">IntBox</span> <span class="k">conforms</span> <span class="t">Container</span>[<span class="t">Int</span>] {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {}
+    <span class="k">def</span> <span class="f">first</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">42</span> }
+    <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">3</span> }
+}
+
+<span class="k">class</span> <span class="t">Wrapper</span> <span class="k">conforms</span> <span class="t">Container</span>[<span class="t">Int</span>] {
+  <span class="k">forward</span> <span class="k">val</span> inner: <span class="t">Container</span>[<span class="t">Int</span>]
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(c: <span class="t">Container</span>[<span class="t">Int</span>]) { inner = c }
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> w: <span class="t">Container</span>[<span class="t">Int</span>] = <span class="k">new</span> <span class="t">Wrapper</span>(<span class="k">new</span> <span class="t">IntBox</span>())
+  <span class="f">println</span>(<span class="s">"count="</span> + w.<span class="f">count</span>())   <span class="c">// count=3</span>
+  <span class="f">println</span>(<span class="s">"first="</span> + w.<span class="f">first</span>())   <span class="c">// first=42</span>
+}
+</code></pre></div>
+<h2 id="polymorphism">多态<a class="anchor" href="#polymorphism" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="type-substitution">类型替换<a class="anchor" href="#type-substitution" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>子类的对象可以赋给父类类型的变量：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Generic sound"</span>
+}
+
+<span class="k">class</span> <span class="t">Dog</span> <span class="k">extends</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Woof!"</span>
+}
+
+<span class="k">class</span> <span class="t">Cat</span> <span class="k">extends</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Meow!"</span>
+}
+
+<span class="k">val</span> animals: <span class="t">Animal</span>[] = <span class="k">new</span> <span class="t">Animal</span>[<span class="n">3</span>]
+animals[<span class="n">0</span>] = <span class="k">new</span> <span class="t">Dog</span>
+animals[<span class="n">1</span>] = <span class="k">new</span> <span class="t">Cat</span>
+animals[<span class="n">2</span>] = <span class="k">new</span> <span class="t">Animal</span>
+
+<span class="k">foreach</span> animal: <span class="t">Animal</span> <span class="k">in</span> animals {
+  <span class="f">println</span>(animal.<span class="f">speak</span>())
+}
+<span class="c">// Output:</span>
+<span class="c">// Woof!</span>
+<span class="c">// Meow!</span>
+<span class="c">// Generic sound</span>
+</code></pre></div>
+<h3 id="interface-polymorphism">接口多态<a class="anchor" href="#interface-polymorphism" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>;
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">LinkedList</span>;
+}
+
+<span class="k">val</span> list1: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()  <span class="c">// ArrayList implements List</span>
+<span class="k">val</span> list2: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">LinkedList</span>[<span class="t">String</span>]()  <span class="c">// LinkedList implements List</span>
+
+<span class="k">val</span> lists: java.util.<span class="t">List</span>[<span class="t">List</span>[<span class="t">String</span>]] = [list1, list2]
+<span class="k">foreach</span> list: <span class="t">List</span>[<span class="t">String</span>] <span class="k">in</span> lists {
+  list.<span class="f">add</span>(<span class="s">"Item"</span>)
+  <span class="f">println</span>(<span class="s">"Size: "</span> + list.<span class="f">size</span>())
+}
+</code></pre></div>
+<h2 id="abstract-concepts">抽象<a class="anchor" href="#abstract-concepts" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="note-on-abstract-methods">关于抽象方法<a class="anchor" href="#note-on-abstract-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>编译器会在编译时检查抽象方法是否已经实现。具体的子类必须实现抽象成员，否则就要声明为 <code>abstract</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">Shape</span> {
+  <span class="k">public</span>:
+    <span class="k">abstract</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span>;
+}
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Shape</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+}
+</code></pre></div>
+<h2 id="inheritance-best-practices">使用继承的最佳实践<a class="anchor" href="#inheritance-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="favor-composition-over-inheritance">优先使用组合，而不是继承<a class="anchor" href="#favor-composition-over-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>尽可能使用委托：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Logger</span> {
+  <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="c">// Instead of inheriting from a concrete BasicLogger...</span>
+<span class="c">// class PrefixLogger extends BasicLogger { ... }</span>
+
+<span class="c">// ...prefer delegating to the Logger interface.</span>
+<span class="k">class</span> <span class="t">PrefixLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">forward</span> <span class="k">val</span> delegate: <span class="t">Logger</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(delegate: <span class="t">Logger</span>) {
+      <span class="k">this</span>.delegate = delegate
+    }
+}
+</code></pre></div>
+<h3 id="keep-hierarchies-shallow">保持层次较浅<a class="anchor" href="#keep-hierarchies-shallow" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>避免很深的继承链：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">// Good: Shallow hierarchy
+Animal
+  ├─ Dog
+  └─ Cat
+
+// Bad: Deep hierarchy
+Vehicle
+  └─ MotorVehicle
+      └─ Car
+          └─ Sedan
+              └─ LuxurySedan
+</code></pre></div>
+<h3 id="override-consistently">重写时保持一致<a class="anchor" href="#override-consistently" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>重写方法时，要遵守父类的约定：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parent</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">process</span>(value: <span class="t">Int</span>): <span class="t">Int</span> {
+      <span class="k">if</span> value &lt; <span class="n">0</span> {
+        <span class="k">return</span> <span class="n">0</span>
+      }
+      <span class="k">return</span> value * <span class="n">2</span>
+    }
+}
+
+<span class="k">class</span> <span class="t">Child</span> <span class="k">extends</span> <span class="t">Parent</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">process</span>(value: <span class="t">Int</span>): <span class="t">Int</span> {
+      <span class="c">// Maintain parent's behavior</span>
+      <span class="k">if</span> value &lt; <span class="n">0</span> {
+        <span class="k">return</span> <span class="n">0</span>
+      }
+      <span class="k">return</span> value * <span class="n">3</span>  <span class="c">// Different implementation, same contract</span>
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../java-interop/">与 Java 互操作</a> - 使用 Java 类</li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a> - 函数式编程</li>
+<li><a href="../../examples/oop/">示例</a> - 面向对象的示例</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/inheritance.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../classes-and-objects/"><span>上一页</span>类与对象</a>
+<a class="next" rel="next" href="../null-safety/"><span>下一页</span>空安全</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#extending-classes">扩展类</a></li>
+<li class="sub"><a href="#basic-inheritance">基本继承</a></li>
+<li class="sub"><a href="#calling-parent-constructor">调用父类构造函数</a></li>
+<li class="sub"><a href="#method-overriding">重写方法</a></li>
+<li><a href="#implementing-interfaces">实现接口</a></li>
+<li class="sub"><a href="#single-interface">单个接口</a></li>
+<li class="sub"><a href="#default-methods">默认方法</a></li>
+<li class="sub"><a href="#multiple-interfaces">多个接口</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">就地实现</a></li>
+<li><a href="#combining-inheritance-and-interfaces">同时使用继承和接口</a></li>
+<li><a href="#delegation-pattern">委托模式</a></li>
+<li class="sub"><a href="#forward-directive">forward 指令</a></li>
+<li class="sub"><a href="#forwarding-a-generic-interface">转发泛型接口</a></li>
+<li><a href="#polymorphism">多态</a></li>
+<li class="sub"><a href="#type-substitution">类型替换</a></li>
+<li class="sub"><a href="#interface-polymorphism">接口多态</a></li>
+<li><a href="#abstract-concepts">抽象</a></li>
+<li class="sub"><a href="#note-on-abstract-methods">关于抽象方法</a></li>
+<li><a href="#inheritance-best-practices">使用继承的最佳实践</a></li>
+<li class="sub"><a href="#favor-composition-over-inheritance">优先使用组合，而不是继承</a></li>
+<li class="sub"><a href="#keep-hierarchies-shallow">保持层次较浅</a></li>
+<li class="sub"><a href="#override-consistently">重写时保持一致</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

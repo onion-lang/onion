@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基础程序 - Onion Programming Language</title>
+<meta name="description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="基础程序 - Onion Programming Language">
+<meta property="og:description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/examples/basic/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/basic/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/basic/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/basic/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/basic/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/basic/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/basic/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/basic/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/basic/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/basic/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/basic/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/basic/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/basic/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/basic/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/basic/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/basic/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/basic/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/basic/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../overview/" class="open">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li class="open"><a class="tab" href="../overview/">示例</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="./" aria-current="page">基础程序</a></li>
+<li><a href="../oop/">面向对象示例</a></li>
+<li><a href="../tools/">工具</a></li>
+<li><a href="../functional/">函数式编程</a></li>
+<li><a href="../scripting/">脚本与命令行</a></li>
+<li><a href="../json-http/">JSON 与 HTTP</a></li>
+<li><a href="../async/">异步与并发</a></li>
+<li><a href="../error-handling/">错误处理</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="basic-examples">基础程序<a class="anchor" href="#basic-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#hello-world">Hello World</a></li>
+<li><a href="#arrays">数组</a></li>
+<li><a href="#string-concatenation">字符串拼接</a></li>
+<li><a href="#user-input">用户输入</a></li>
+<li><a href="#dynamic-lists">动态列表</a></li>
+<li><a href="#foreach-loop">foreach 循环</a></li>
+<li><a href="#pattern-matching">模式匹配</a></li>
+<li><a href="#complete-example-array-processing">完整示例：数组处理</a></li>
+<li><a href="#complete-example-simple-calculator">完整示例：简单计算器</a></li>
+<li><a href="#csv-processing">CSV 处理</a></li>
+<li><a href="#regex-log-parsing">用正则解析日志</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>展示 Onion 基本特性的简单程序。</p>
+<h2 id="hello-world">Hello World<a class="anchor" href="#hello-world" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>最简单的 Onion 程序：</p>
+<p><strong>文件：<code>Hello.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+</code></pre></div>
+<p><strong>运行：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion Hello.on
+</code></pre></div>
+<p><strong>输出：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Hello
+</code></pre></div>
+<h2 id="arrays">数组<a class="anchor" href="#arrays" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>使用数组：</p>
+<p><strong>文件：<code>Array.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> array: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+array[<span class="n">0</span>] = <span class="s">"A"</span>
+array[<span class="n">1</span>] = <span class="s">"B"</span>
+array[<span class="n">2</span>] = <span class="s">"C"</span>
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; array.length; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(array[i])
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>数组的声明与初始化</li>
+<li>通过索引访问</li>
+<li>使用 <code>.length</code> 属性的 for 循环</li>
+</ul>
+<h2 id="string-concatenation">字符串拼接<a class="anchor" href="#string-concatenation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>字符串操作与列表迭代：</p>
+<p><strong>文件：<code>StringCat.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = [<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>, <span class="s">"d"</span>, <span class="s">"e"</span>, <span class="s">"f"</span>, <span class="s">"g"</span>];
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; list.size; i = i + <span class="n">1</span> {
+  <span class="t">System</span>::out.<span class="f">println</span>(<span class="s">"list["</span> + i + <span class="s">"] = "</span> + list[i]);
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>列表字面量</li>
+<li>用 <code>+</code> 拼接字符串</li>
+<li><code>.size</code> 属性</li>
+<li>系统输出</li>
+</ul>
+<h2 id="user-input">用户输入<a class="anchor" href="#user-input" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>读取用户输入：</p>
+<p><strong>文件：<code>ReadLine.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span> = <span class="t">IO</span>::<span class="f">readln</span>(<span class="s">"What's your name? "</span>)
+<span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+</code></pre></div>
+<p><strong>运行：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ReadLine.on
+</code></pre></div>
+<p><strong>交互：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">What's your name? Alice
+Hello, Alice!
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>用 <code>IO::readln()</code> 读取输入</li>
+<li>字符串拼接</li>
+<li>交互式程序</li>
+</ul>
+<h2 id="dynamic-lists">动态列表<a class="anchor" href="#dynamic-lists" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用追加运算符 <code>&lt;&lt;</code> 让列表增长：</p>
+<p><strong>文件：<code>List.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = [];
+
+list &lt;&lt; <span class="s">"a"</span>;
+list &lt;&lt; <span class="s">"b"</span>;
+list &lt;&lt; <span class="s">"c"</span>;
+list &lt;&lt; <span class="s">"d"</span>;
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; list.size; i = i + <span class="n">1</span> {
+  <span class="t">System</span>::out.<span class="f">println</span>(list[i]);
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>创建空列表</li>
+<li>追加运算符 <code>&lt;&lt;</code></li>
+<li>通过索引访问集合</li>
+</ul>
+<h2 id="foreach-loop">foreach 循环<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用于集合的增强型 for 循环：</p>
+<p><strong>文件：<code>Foreach.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]
+list &lt;&lt; <span class="s">"HELLO"</span>;
+list &lt;&lt; <span class="s">"WORLD"</span>;
+list &lt;&lt; <span class="s">"ONION"</span>;
+
+<span class="k">foreach</span> object: <span class="t">String</span> <span class="k">in</span> list {
+  <span class="f">println</span>(object.<span class="f">toLowerCase</span>())
+}
+</code></pre></div>
+<p><strong>输出：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">hello
+world
+onion
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li><code>foreach</code> 循环语法</li>
+<li>循环中的类型标注</li>
+<li>在循环变量上调用方法</li>
+</ul>
+<h2 id="pattern-matching">模式匹配<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>使用 <code>match</code> 语句：</p>
+<p><strong>文件：<code>Match.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> value: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+value <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low: "</span> + value)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium: "</span> + value)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High: "</span> + value)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Out of range: "</span> + value)
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li><code>match</code> 语句</li>
+<li>一个 case 对应多个值</li>
+<li>用 <code>case _</code> 处理其余情况</li>
+<li>用 <code>as</code> 转换类型</li>
+<li><code>Math::random()</code> 函数</li>
+</ul>
+<h2 id="complete-example-array-processing">完整示例：数组处理<a class="anchor" href="#complete-example-array-processing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>组合多个概念：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="c">// Create numbers list</span>
+<span class="k">val</span> numbers: java.util.<span class="t">List</span>[<span class="t">Int</span>] = [<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>, <span class="n">40</span>, <span class="n">50</span>]
+
+<span class="c">// Filter even numbers</span>
+<span class="k">val</span> evens: <span class="t">ArrayList</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">Integer</span>]
+<span class="k">foreach</span> num: <span class="t">Int</span> <span class="k">in</span> numbers {
+  <span class="k">if</span> num % <span class="n">2</span> == <span class="n">0</span> {
+    evens &lt;&lt; num
+  }
+}
+
+<span class="c">// Print results</span>
+<span class="f">println</span>(<span class="s">"Even numbers:"</span>)
+<span class="k">foreach</span> even: <span class="t">Object</span> <span class="k">in</span> evens {
+  <span class="f">println</span>((even <span class="k">as</span> <span class="t">Int</span>))
+}
+</code></pre></div>
+<p><strong>输出：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Even numbers:
+10
+20
+30
+40
+50
+</code></pre></div>
+<h2 id="complete-example-simple-calculator">完整示例：简单计算器<a class="anchor" href="#complete-example-simple-calculator" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> y: <span class="t">Int</span> = <span class="n">3</span>
+
+<span class="f">println</span>(<span class="s">"Addition: "</span> + (x + y))
+<span class="f">println</span>(<span class="s">"Subtraction: "</span> + (x - y))
+<span class="f">println</span>(<span class="s">"Multiplication: "</span> + (x * y))
+<span class="f">println</span>(<span class="s">"Division: "</span> + (x / y))
+<span class="f">println</span>(<span class="s">"Modulo: "</span> + (x % y))
+</code></pre></div>
+<p><strong>输出：</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">Addition: 13
+Subtraction: 7
+Multiplication: 30
+Division: 3
+Modulo: 1
+</code></pre></div>
+<h2 id="csv-processing">CSV 处理<a class="anchor" href="#csv-processing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>解析 CSV 数据并计算简单的聚合值：</p>
+<p><strong>文件：<code>CsvProcessor.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">Integer</span> <span class="k">as</span> <span class="t">JInt</span>;
+}
+
+<span class="k">class</span> <span class="t">CsvProcessor</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">String</span> {
+    <span class="k">val</span> input = <span class="s">"name,score</span><span class="e">\n</span><span class="s">Alice,85</span><span class="e">\n</span><span class="s">Bob,92</span><span class="e">\n</span><span class="s">Charlie,78</span><span class="e">\n</span><span class="s">Diana,95</span><span class="e">\n</span><span class="s">"</span>
+    <span class="k">val</span> rows = <span class="t">Csv</span>::<span class="f">parseWithHeader</span>(input)
+
+    <span class="k">var</span> total: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; rows.<span class="f">size</span>(); i = i + <span class="n">1</span> {
+      <span class="k">val</span> row = rows.<span class="f">get</span>(i)
+      <span class="k">val</span> scoreText = row.<span class="f">get</span>(<span class="s">"score"</span>)
+      <span class="k">if</span> (scoreText != <span class="k">null</span>) {
+        total = total + <span class="t">JInt</span>::<span class="f">parseInt</span>(scoreText)
+        count = count + <span class="n">1</span>
+      }
+    }
+
+    <span class="k">var</span> average: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">if</span> (count &gt; <span class="n">0</span>) {
+      average = total / count
+    }
+    <span class="k">return</span> <span class="s">"Processed "</span> + count.<span class="f">toString</span>() + <span class="s">" rows, average score = "</span> + average.<span class="f">toString</span>()
+  }
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>用 <code>Csv::parseWithHeader</code> 解析 CSV</li>
+<li>迭代 <code>List[Map[String, String]]</code></li>
+<li>用 <code>JInt::parseInt</code> 把字符串解析为整数</li>
+<li>对 null 安全的字段访问</li>
+</ul>
+<h2 id="regex-log-parsing">用正则解析日志<a class="anchor" href="#regex-log-parsing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用正则表达式从文本中提取数值：</p>
+<p><strong>文件：<code>RegexLogParser.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.lang.<span class="t">Integer</span> <span class="k">as</span> <span class="t">JInt</span>;
+}
+
+<span class="k">class</span> <span class="t">RegexLogParser</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">String</span> {
+    <span class="k">val</span> logs = [
+      <span class="s">"[INFO] request took 45ms"</span>,
+      <span class="s">"[WARN] request took 120ms"</span>,
+      <span class="s">"[INFO] request took 30ms"</span>
+    ]
+
+    <span class="k">val</span> pattern = <span class="s">"</span><span class="e">\\</span><span class="s">d+ms"</span>
+    <span class="k">var</span> total: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+
+    <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; logs.<span class="f">size</span>(); i = i + <span class="n">1</span> {
+      <span class="k">val</span> line = logs.<span class="f">get</span>(i)
+      <span class="k">val</span> match = <span class="t">Regex</span>::<span class="f">findFirst</span>(line, pattern)
+      <span class="k">if</span> (match.<span class="f">length</span>() &gt; <span class="n">0</span>) {
+        <span class="k">val</span> msText = match.<span class="f">substring</span>(<span class="n">0</span>, match.<span class="f">length</span>() - <span class="n">2</span>)
+        total = total + <span class="t">JInt</span>::<span class="f">parseInt</span>(msText)
+        count = count + <span class="n">1</span>
+      }
+    }
+
+    <span class="k">var</span> average: <span class="t">Int</span> = <span class="n">0</span>
+    <span class="k">if</span> (count &gt; <span class="n">0</span>) {
+      average = total / count
+    }
+    <span class="k">return</span> <span class="s">"Average response time: "</span> + average.<span class="f">toString</span>() + <span class="s">"ms"</span>
+  }
+}
+</code></pre></div>
+<p><strong>主题：</strong></p>
+<ul>
+<li>用 <code>Regex::findFirst</code> 进行模式匹配</li>
+<li>用 <code>substring</code> 截取字符串</li>
+<li>聚合列表中的值</li>
+</ul>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../oop/">面向对象示例</a> - 面向对象的程序</li>
+<li><a href="../functional/">函数式编程</a> - Lambda 与高阶函数</li>
+<li><a href="../../guide/overview/">语言指南</a> - 深入了解各项特性</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/examples/basic.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../overview/"><span>上一页</span>概览</a>
+<a class="next" rel="next" href="../oop/"><span>下一页</span>面向对象示例</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#hello-world">Hello World</a></li>
+<li><a href="#arrays">数组</a></li>
+<li><a href="#string-concatenation">字符串拼接</a></li>
+<li><a href="#user-input">用户输入</a></li>
+<li><a href="#dynamic-lists">动态列表</a></li>
+<li><a href="#foreach-loop">foreach 循环</a></li>
+<li><a href="#pattern-matching">模式匹配</a></li>
+<li><a href="#complete-example-array-processing">完整示例：数组处理</a></li>
+<li><a href="#complete-example-simple-calculator">完整示例：简单计算器</a></li>
+<li><a href="#csv-processing">CSV 处理</a></li>
+<li><a href="#regex-log-parsing">用正则解析日志</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概览 - Onion Programming Language</title>
+<meta name="description" content="本章提供实用的 Onion 程序示例，展示各种语言特性和编程模式。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="概览 - Onion Programming Language">
+<meta property="og:description" content="本章提供实用的 Onion 程序示例，展示各种语言特性和编程模式。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/examples/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/overview/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="./" class="open">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li class="open"><a class="tab" href="./">示例</a><ul>
+<li><a href="./" aria-current="page">概览</a></li>
+<li><a href="../basic/">基础程序</a></li>
+<li><a href="../oop/">面向对象示例</a></li>
+<li><a href="../tools/">工具</a></li>
+<li><a href="../functional/">函数式编程</a></li>
+<li><a href="../scripting/">脚本与命令行</a></li>
+<li><a href="../json-http/">JSON 与 HTTP</a></li>
+<li><a href="../async/">异步与并发</a></li>
+<li><a href="../error-handling/">错误处理</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="examples-overview">示例概览<a class="anchor" href="#examples-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#example-programs">示例程序</a></li>
+<li class="sub"><a href="#basic-programs">基础程序</a></li>
+<li class="sub"><a href="#object-oriented-examples">面向对象示例</a></li>
+<li class="sub"><a href="#functional-programming">函数式编程</a></li>
+<li class="sub"><a href="#practical-use-cases">实际用例</a></li>
+<li><a href="#running-examples">运行示例</a></li>
+<li class="sub"><a href="#using-the-script-runner">使用脚本运行器</a></li>
+<li class="sub"><a href="#compiling-and-running">编译并运行</a></li>
+<li><a href="#example-index">示例索引</a></li>
+<li><a href="#learning-path">学习路线</a></li>
+<li class="sub"><a href="#beginner">初级</a></li>
+<li class="sub"><a href="#intermediate">中级</a></li>
+<li class="sub"><a href="#advanced">高级</a></li>
+<li class="sub"><a href="#practical">实用</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>本章提供实用的 Onion 程序示例，展示各种语言特性和编程模式。</p>
+<h2 id="example-programs">示例程序<a class="anchor" href="#example-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>所有示例都在 Onion 仓库的 <code>run/</code> 目录中。</p>
+<h3 id="basic-programs">基础程序<a class="anchor" href="#basic-programs" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../basic/#hello-world">Hello World</a> - 简单的输出</li>
+<li><a href="../basic/#arrays">数组</a> - 操作数组</li>
+<li><a href="../basic/#user-input">用户输入</a> - 读取输入</li>
+</ul>
+<h3 id="object-oriented-examples">面向对象示例<a class="anchor" href="#object-oriented-examples" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../oop/#classes-and-objects">类与对象</a> - 面向对象基础</li>
+<li><a href="../oop/#inheritance">继承</a> - 扩展类</li>
+<li><a href="../oop/#interfaces">接口</a> - 实现接口</li>
+</ul>
+<h3 id="functional-programming">函数式编程<a class="anchor" href="#functional-programming" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../functional/#lambda-expressions">Lambda 表达式</a> - 匿名函数</li>
+<li><a href="../functional/#closures">闭包</a> - 捕获变量</li>
+<li><a href="../functional/#recursion">递归</a> - 递归算法</li>
+</ul>
+<h3 id="practical-use-cases">实际用例<a class="anchor" href="#practical-use-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../scripting/">脚本与命令行</a> - 命令行参数、执行进程、文件读写</li>
+<li><a href="../json-http/">JSON 与 HTTP</a> - 解析 JSON/YAML、HTTP 客户端基础</li>
+<li><a href="../async/">异步与并发</a> - Future、异步组合、do 记法</li>
+<li><a href="../error-handling/">错误处理</a> - Option、Result、验证模式</li>
+</ul>
+<h2 id="running-examples">运行示例<a class="anchor" href="#running-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-the-script-runner">使用脚本运行器<a class="anchor" href="#using-the-script-runner" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd run
+onion Hello.on
+</code></pre></div>
+<h3 id="compiling-and-running">编译并运行<a class="anchor" href="#compiling-and-running" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p><code>Hello.on</code> 中的语句会成为类 <code>HelloMain</code>。<code>onion.jar</code> 在安装 Onion 的目录中。在 Windows 上，请用 <code>;</code> 代替 <code>:</code>。</p>
+<h2 id="example-index">示例索引<a class="anchor" href="#example-index" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="文件 / 说明 / 涉及的主题" tabindex="0"><table>
+<thead><tr><th>文件</th><th>说明</th><th>涉及的主题</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Hello.on</code></td><td>Hello World</td><td>基本输入输出</td></tr>
+<tr><td><code>Array.on</code></td><td>数组操作</td><td>数组、循环</td></tr>
+<tr><td><code>StringCat.on</code></td><td>字符串拼接</td><td>字符串、数组</td></tr>
+<tr><td><code>ReadLine.on</code></td><td>用户输入</td><td>输入输出、字符串</td></tr>
+<tr><td><code>List.on</code></td><td>动态列表</td><td>ArrayList、<code>&lt;&lt;</code> 运算符</td></tr>
+<tr><td><code>Foreach.on</code></td><td>foreach 循环</td><td>迭代、集合</td></tr>
+<tr><td><code>Match.on</code></td><td>模式匹配</td><td><code>match</code> 表达式</td></tr>
+<tr><td><code>LineFilter.on</code></td><td>用 lambda 过滤</td><td>Lambda、闭包</td></tr>
+<tr><td><code>LineCounter.on</code></td><td>文件处理</td><td>递归、输入输出</td></tr>
+<tr><td><code>Factorial.on</code></td><td>递归</td><td>递归函数</td></tr>
+<tr><td><code>Primes.on</code></td><td>埃拉托斯特尼筛法与质因数分解</td><td>布尔数组、for/while 循环</td></tr>
+<tr><td><code>Delegation.on</code></td><td>委托模式</td><td>接口、forward</td></tr>
+<tr><td><code>Calculator.on</code></td><td>图形界面计算器</td><td>Swing、事件处理</td></tr>
+<tr><td><code>Bean.on</code></td><td>JavaBean 模式</td><td>序列化、getter/setter</td></tr>
+<tr><td><code>OrderReport.on</code></td><td>较大的数据管道</td><td>记录、枚举、集合管道</td></tr>
+<tr><td><code>DeptReport.on</code></td><td>CSV 分组与聚合管道</td><td>Csv、记录、<code>groupBy</code>、Stats</td></tr>
+<tr><td><code>ExprEval.on</code></td><td>表达式求值器</td><td>接口、多态</td></tr>
+<tr><td><code>AdtExpr.on</code></td><td>用 ADT 枚举实现的表达式求值器</td><td><code>enum</code> 的 <code>case</code>、<code>match</code>、穷尽性检查</td></tr>
+<tr><td><code>StatsApp.on</code></td><td>统计处理</td><td>泛型、扩展方法</td></tr>
+<tr><td><code>TodoManager.on</code></td><td>任务管理器</td><td>记录、枚举、扩展方法</td></tr>
+<tr><td><code>ShapeProcessor.on</code></td><td>几何图形</td><td>继承、扩展方法</td></tr>
+<tr><td><code>TextAnalyzer.on</code></td><td>文本统计</td><td>String/List 的扩展方法</td></tr>
+<tr><td><code>WordStats.on</code></td><td>单词频率统计</td><td>字符串、<code>countBy</code>、记录</td></tr>
+<tr><td><code>LogSummary.on</code></td><td>从 shape 出发的日志分析</td><td><code>record ... from re"..."</code>, <code>countBy</code></td></tr>
+<tr><td><code>ConfigApp.on</code></td><td>命令行加配置文件</td><td>Args、YAML、<code>derive!(Yaml)</code></td></tr>
+<tr><td><code>JsonApiClient.on</code></td><td>JSON 加 HTTP 客户端</td><td>Http、Json、记录</td></tr>
+<tr><td><code>AsyncDownloader.on</code></td><td>并发的 Future</td><td>Future、do 记法</td></tr>
+<tr><td><code>ShellPipeline.on</code></td><td>Shell 进程管道</td><td>Proc、文件读写</td></tr>
+<tr><td><code>ResultValidation.on</code></td><td>带错误信息的验证</td><td>Option、Result</td></tr>
+<tr><td><code>StaticImports.on</code></td><td>导入静态方法</td><td><code>import { Class::method }</code></td></tr>
+<tr><td><code>UnitConverter.on</code></td><td>命令行单位换算器</td><td>扩展方法、Args</td></tr>
+<tr><td><code>SetOperations.on</code></td><td>集合运算</td><td><code>Set</code> 的方法（并集、交集、差集）</td></tr>
+<tr><td><code>PrimitivePredicate.on</code></td><td>用基本类型的谓词过滤</td><td><code>java.util.function.Predicate[Int]</code>, <code>removeIf</code></td></tr>
+<tr><td><code>PrimitiveFunctionalInterfaces.on</code></td><td>使用基本类型的 Java 函数式接口</td><td>带基本类型参数的 <code>Predicate</code>、<code>Supplier</code>、<code>Function</code></td></tr>
+<tr><td><code>SortWithPrimitiveComparator.on</code></td><td>用基本类型的比较器排序</td><td><code>java.util.Comparator[Int]</code>、基本类型 lambda 的桥接</td></tr>
+<tr><td><code>CollectionUtilities.on</code></td><td>映射/列表的实用功能</td><td><code>Map</code> 的方法（<code>mapValues</code>）、自定义排序</td></tr>
+<tr><td><code>FizzBuzz.on</code></td><td>经典的 FizzBuzz</td><td>循环、取模、条件</td></tr>
+<tr><td><code>Fibonacci.on</code></td><td>递归与迭代的斐波那契数列</td><td>递归、循环、<code>Timing</code></td></tr>
+<tr><td><code>DataClass.on</code></td><td>记录的 <code>equals</code>/<code>hashCode</code>/<code>copy</code> 演示</td><td>记录、<code>toString</code>、<code>copy</code></td></tr>
+<tr><td><code>Bidirectional.on</code></td><td>一个记录，所有方向</td><td><code>from re"..."</code>, <code>derive!(Json, Yaml)</code>, <code>ensures result</code></td></tr>
+<tr><td><code>CsvProcessor.on</code></td><td>解析 CSV 表头并聚合</td><td><code>Csv::parseWithHeader</code></td></tr>
+<tr><td><code>CliArgsDemo.on</code></td><td>手动解析命令行参数</td><td><code>onion.Args</code></td></tr>
+<tr><td><code>FileWordCounter.on</code></td><td>统计文件中的单词数</td><td>文件读写、<code>BufferedReader</code></td></tr>
+<tr><td><code>Generics.on</code></td><td>泛型的 Box 类</td><td>泛型类、类型参数</td></tr>
+<tr><td><code>PairSample.on</code></td><td>泛型的 Pair 类</td><td>泛型类、多个类型参数</td></tr>
+<tr><td><code>Extension.on</code></td><td>为内置类型添加扩展方法</td><td><code>extension</code> 块</td></tr>
+<tr><td><code>NullSafety.on</code></td><td>可空类型与安全访问</td><td><code>T?</code>、<code>?.</code> 安全调用运算符</td></tr>
+<tr><td><code>ValVarInference.on</code></td><td><code>val</code>/<code>var</code> 的类型推断</td><td>局部类型推断、可变与不可变</td></tr>
+<tr><td><code>PrimitivePrint.on</code></td><td>打印基本类型</td><td><code>IO::println</code>/<code>IO::print</code></td></tr>
+<tr><td><code>FunctionTypesSample.on</code></td><td>函数类型的参数</td><td>函数类型、lambda</td></tr>
+<tr><td><code>JavaCollectionsSample.on</code></td><td>与 Java 集合互操作</td><td><code>java.util.ArrayList</code>, <code>Collections</code></td></tr>
+<tr><td><code>JavaGenerics.on</code></td><td>与 Java 泛型互操作</td><td><code>java.util.ArrayList[String]</code></td></tr>
+<tr><td><code>GuessNumber.on</code></td><td>猜数字游戏</td><td><code>BufferedReader</code>、控制流</td></tr>
+<tr><td><code>TodoApp.on</code></td><td>交互式命令行待办列表</td><td><code>ArrayList</code>、控制台输入输出</td></tr>
+<tr><td><code>HttpJsonClient.on</code></td><td>HTTP 加 JSON 客户端</td><td><code>onion.Http</code></td></tr>
+<tr><td><code>RegexLogParser.on</code></td><td>解析日志行</td><td><code>re"..."</code> 正则匹配模式</td></tr>
+<tr><td><code>RecordLaws.on</code></td><td>编译时检查的记录规则</td><td><code>static def</code> 上的 <code>ensures result</code></td></tr>
+<tr><td><code>SchemePrefix.on</code></td><td>用户自定义的带前缀字面量</td><td><code>prefix"..."</code> 原始字符串字面量</td></tr>
+<tr><td><code>ShapeFirst.on</code></td><td>从 shape 出发的脚本编程之旅</td><td><code>re"..."</code>、管道、do 记法、自动命令行</td></tr>
+<tr><td><code>FixedWidthDemo.on</code></td><td>用户编写的 <code>Shape</code> 实例</td><td><code>onion.Shape</code>、Outcome/Defect、<code>printable</code></td></tr>
+<tr><td><code>JsonYamlShapeDemo.on</code></td><td>记录上具名的 JSON/YAML shape</td><td><code>shape name = json</code>/<code>yaml</code></td></tr>
+<tr><td><code>ConfigEditDemo.on</code></td><td>无损编辑配置</td><td>Lens、<code>Residue</code>、保留注释和顺序</td></tr>
+<tr><td><code>BrokenLogDemo.on</code></td><td>允许部分失败的日志解析</td><td><code>onion.Shape</code>, <code>Outcome::values</code>/<code>defects</code></td></tr>
+<tr><td><code>ToolDemo.on</code></td><td>由 <code>tool</code> 声明派生的命令行程序</td><td><code>tool</code>、能力、<code>--help</code>/<code>--contract</code>/<code>--plan</code></td></tr>
+<tr><td><code>ArchiveDemo.on</code></td><td>zip 压缩、解压与 gzip 往返</td><td><code>onion.Archive</code></td></tr>
+</tbody></table></div>
+<h2 id="learning-path">学习路线<a class="anchor" href="#learning-path" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="beginner">初级<a class="anchor" href="#beginner" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>从 <code>Hello.on</code> 开始 - 基本语法</li>
+<li>试试 <code>Array.on</code> - 数据结构</li>
+<li>看看 <code>Foreach.on</code> - 迭代</li>
+</ol>
+<h3 id="intermediate">中级<a class="anchor" href="#intermediate" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>学习 <code>Factorial.on</code> - 递归</li>
+<li>学习 <code>LineFilter.on</code> - Lambda</li>
+<li>阅读 <code>Bean.on</code> - 面向对象模式</li>
+<li>试试 <code>UnitConverter.on</code> - 扩展方法与命令行参数</li>
+</ol>
+<h3 id="advanced">高级<a class="anchor" href="#advanced" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>分析 <code>Calculator.on</code> - 图形界面编程</li>
+<li>理解 <code>Delegation.on</code> - 设计模式</li>
+<li>研究 <code>LineCounter.on</code> - 文件处理</li>
+</ol>
+<h3 id="practical">实用<a class="anchor" href="#practical" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><code>ConfigApp.on</code> - 编写由命令行驱动的配置加载器</li>
+<li><code>JsonApiClient.on</code> - 解析 JSON 并调用 HTTP API</li>
+<li><code>AsyncDownloader.on</code> - 并发执行任务</li>
+<li><code>ShellPipeline.on</code> - 编排 shell 命令</li>
+<li><code>ResultValidation.on</code> - 以函数式方式处理错误</li>
+</ol>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic/">基础程序</a> - 简单的程序</li>
+<li><a href="../oop/">面向对象示例</a> - 面向对象的代码</li>
+<li><a href="../functional/">函数式编程</a> - 函数式编程</li>
+<li><a href="../scripting/">脚本与命令行</a> - 命令行与流程自动化</li>
+<li><a href="../json-http/">JSON 与 HTTP</a> - 网络与数据格式</li>
+<li><a href="../async/">异步与并发</a> - 并发编程</li>
+<li><a href="../error-handling/">错误处理</a> - 验证与错误</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/examples/overview.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../../guide/style/"><span>上一页</span>代码风格</a>
+<a class="next" rel="next" href="../basic/"><span>下一页</span>基础程序</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#example-programs">示例程序</a></li>
+<li class="sub"><a href="#basic-programs">基础程序</a></li>
+<li class="sub"><a href="#object-oriented-examples">面向对象示例</a></li>
+<li class="sub"><a href="#functional-programming">函数式编程</a></li>
+<li class="sub"><a href="#practical-use-cases">实际用例</a></li>
+<li><a href="#running-examples">运行示例</a></li>
+<li class="sub"><a href="#using-the-script-runner">使用脚本运行器</a></li>
+<li class="sub"><a href="#compiling-and-running">编译并运行</a></li>
+<li><a href="#example-index">示例索引</a></li>
+<li><a href="#learning-path">学习路线</a></li>
+<li class="sub"><a href="#beginner">初级</a></li>
+<li class="sub"><a href="#intermediate">中级</a></li>
+<li class="sub"><a href="#advanced">高级</a></li>
+<li class="sub"><a href="#practical">实用</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

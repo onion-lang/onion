@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Classes e objetos - Onion Programming Language</title>
+<meta name="description" content="Onion é uma linguagem orientada a objetos com suporte completo a classes, herança e interfaces.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Classes e objetos - Onion Programming Language">
+<meta property="og:description" content="Onion é uma linguagem orientada a objetos com suporte completo a classes, herança e interfaces.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/classes-and-objects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/classes-and-objects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/classes-and-objects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/classes-and-objects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/classes-and-objects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/classes-and-objects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/classes-and-objects/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="./" aria-current="page">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="classes-and-objects">Classes e objetos<a class="anchor" href="#classes-and-objects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#class-definition">Definição de classes</a></li>
+<li class="sub"><a href="#basic-class">Classe básica</a></li>
+<li class="sub"><a href="#creating-objects">Criando objetos</a></li>
+<li><a href="#primary-constructors">Construtores primários</a></li>
+<li><a href="#fields">Campos</a></li>
+<li class="sub"><a href="#instance-fields">Campos de instância</a></li>
+<li class="sub"><a href="#access-modifiers">Modificadores de acesso</a></li>
+<li class="sub"><a href="#static-members">Membros estáticos</a></li>
+<li><a href="#constructors">Construtores</a></li>
+<li class="sub"><a href="#superclass-arguments">Argumentos da superclasse</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">Classes sem construtor primário</a></li>
+<li class="sub"><a href="#field-initializers">Inicializadores de campos</a></li>
+<li class="sub"><a href="#checked-exceptions">Exceções verificadas</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">O que os argumentos de um construtor não podem fazer</a></li>
+<li><a href="#methods">Métodos</a></li>
+<li class="sub"><a href="#instance-methods">Métodos de instância</a></li>
+<li class="sub"><a href="#method-overloading">Sobrecarga de métodos</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Métodos de acesso (getters e setters)</a></li>
+<li><a href="#the-this-reference">A referência this</a></li>
+<li><a href="#records">Registros</a></li>
+<li><a href="#generic-classes">Classes genéricas</a></li>
+<li><a href="#operator-overloading">Sobrecarga de operadores</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Dinheiro e números grandes</a></li>
+<li><a href="#enums">Enums</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Tipos de dados algébricos (casos com case)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">Um caso que precisa das próprias cláusulas</a></li>
+<li><a href="#nested-types">Tipos aninhados</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Onion é uma linguagem orientada a objetos com suporte completo a classes, herança e interfaces.</p>
+<h2 id="class-definition">Definição de classes<a class="anchor" href="#class-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-class">Classe básica<a class="anchor" href="#basic-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Defina uma classe com a palavra-chave <code>class</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> greet: <span class="t">String</span> = <span class="s">"Hello, I'm "</span> + <span class="k">this</span>.name
+}
+</code></pre></div>
+<h3 id="creating-objects">Criando objetos<a class="anchor" href="#creating-objects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Crie objetos com a palavra-chave <code>new</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> person: <span class="t">Person</span> = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>, <span class="n">30</span>)
+<span class="f">println</span>(person.<span class="f">greet</span>())  <span class="c">// "Hello, I'm Alice"</span>
+</code></pre></div>
+<h2 id="primary-constructors">Construtores primários<a class="anchor" href="#primary-constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A forma concisa de declarar uma classe: os parâmetros depois do nome formam o construtor primário. Parâmetros <code>val</code>/<code>var</code> viram campos públicos (imutáveis ou mutáveis) atribuídos automaticamente; parâmetros simples existem só no construtor: os argumentos da superclasse e os inicializadores de campos podem lê-los, os métodos não. Valores padrão e argumentos nomeados funcionam como em qualquer lugar.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="k">this</span>.x * <span class="k">this</span>.x + <span class="k">this</span>.y * <span class="k">this</span>.y }
+}
+
+<span class="k">class</span> <span class="t">Conf</span>(<span class="k">val</span> host: <span class="t">String</span> = <span class="s">"localhost"</span>, <span class="k">var</span> port: <span class="t">Int</span> = <span class="n">8080</span>)
+
+<span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)   <span class="c">// body-less is fine</span>
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x, p.y readable; p.x = 9 is an error (val)</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host defaults to "localhost"</span>
+</code></pre></div>
+<p>Uma classe com construtor primário ainda pode declarar mais construtores com <code>def this</code>, e cada um <strong>delega ao primário</strong> com <code>: this(...)</code>. Veja <a href="#constructors">Construtores</a> abaixo.</p>
+<h2 id="fields">Campos<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-fields">Campos de instância<a class="anchor" href="#instance-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Declare campos de instância com <code>val</code> (imutável) ou <code>var</code> (mutável) e acesse-os com <code>this.field</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="k">this</span>.count = <span class="n">0</span>
+    }
+
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+
+    <span class="k">def</span> getCount: <span class="t">Int</span> = <span class="k">this</span>.count
+}
+</code></pre></div>
+<h3 id="access-modifiers">Modificadores de acesso<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os membros são <strong>privados por padrão</strong>. Use <code>public:</code> para marcar os públicos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">BankAccount</span> {
+  <span class="k">var</span> balance: <span class="t">Double</span>  <span class="c">// Private (default)</span>
+  <span class="k">val</span> accountNumber: <span class="t">String</span>  <span class="c">// Private</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> owner: <span class="t">String</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> <span class="k">this</span>(owner: <span class="t">String</span>, initial: <span class="t">Double</span>) {
+      <span class="k">this</span>.owner = owner
+      <span class="k">this</span>.balance = initial
+      <span class="k">this</span>.accountNumber = <span class="s">"UNKNOWN"</span>
+    }
+
+    <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Double</span>): <span class="t">void</span> {  <span class="c">// Public method</span>
+      <span class="k">this</span>.balance = <span class="k">this</span>.balance + amount
+    }
+
+    <span class="k">def</span> getBalance: <span class="t">Double</span> = <span class="k">this</span>.balance  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<p>Um membro <code>internal</code> só é visível no seu módulo, seja qual for a seção em que está escrito:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> app.core
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">internal</span> <span class="k">var</span> hits: <span class="t">Int</span>                  <span class="c">// any class of app.core reads and writes it</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { hits = <span class="n">0</span> }
+  <span class="k">internal</span> <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { hits = <span class="n">0</span> } <span class="c">// not callable from another module: E0013</span>
+}
+</code></pre></div>
+<ul>
+<li>Ele é compilado como membro privado do pacote, então o código Java do mesmo pacote também pode usá-lo.</li>
+<li>Uma <code>internal class</code> só pode ser nomeada no seu módulo (fora dele, E0015).</li>
+<li>Um membro ou uma classe Java sem modificador de acesso segue a mesma regra: pode ser usado pelo módulo que tem o nome do pacote.</li>
+</ul>
+<h3 id="static-members">Membros estáticos<a class="anchor" href="#static-members" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membros estáticos pertencem à classe, não às instâncias:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14159</span>
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Double</span>): <span class="t">Double</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">circleArea</span>(radius: <span class="t">Double</span>): <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span> * radius * radius
+}
+
+<span class="c">// Access static members with ::</span>
+<span class="k">val</span> pi: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span>
+<span class="k">val</span> area: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="f">circleArea</span>(<span class="n">5.0</span>)
+</code></pre></div>
+<h2 id="constructors">Construtores<a class="anchor" href="#constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion segue o modelo de construtor primário e secundários do Scala e do Kotlin.</p>
+<ul>
+<li>O <strong>construtor primário</strong> é a lista de parâmetros depois do nome da classe, junto com os argumentos da cláusula <code>extends</code>. É ali que o construtor da superclasse é chamado e que cada parâmetro <code>val</code>/<code>var</code> é guardado no seu campo.</li>
+<li>Um <strong>construtor secundário</strong> é um <code>def this(...)</code> no corpo da classe. Em uma classe com construtor primário, todo secundário delega a ele com <code>: this(...)</code>, diretamente ou por meio de outro secundário. Essa regra garante que um campo <code>val</code> do primário nunca seja visto sem inicialização e que a superclasse seja sempre construída como diz a cláusula <code>extends</code>.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) : <span class="k">this</span>(x, <span class="n">0</span>) { }      <span class="c">// secondary: delegates to the primary</span>
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }                 <span class="c">// secondaries may chain</span>
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> x * x + y * y }
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
+</code></pre></div>
+<p>Em uma classe com construtor primário, um <code>def this</code> que não delega é um erro (<code>E0087</code>). Antes de essa regra existir, <code>class P(val x: Int) { def this { } }</code> compilava, e <code>new P().x</code> era <code>0</code>.</p>
+<h3 id="superclass-arguments">Argumentos da superclasse<a class="anchor" href="#superclass-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os argumentos do construtor da superclasse são escritos na cláusula <code>extends</code>, e só ali. Um construtor secundário os fornece delegando ao primário:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>) : <span class="k">this</span>(name, <span class="s">"mixed"</span>) { }
+}
+</code></pre></div>
+<p>Uma classe sem lista de parâmetros, mas com argumentos em <code>extends</code>, tem um construtor primário sem argumentos que os repassa, como em Kotlin e Scala:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rex</span> <span class="k">extends</span> <span class="t">Animal</span>(<span class="s">"Rex"</span>) { }      <span class="c">// new Rex().name == "Rex"</span>
+</code></pre></div>
+<h3 id="classes-without-a-primary-constructor">Classes sem construtor primário<a class="anchor" href="#classes-without-a-primary-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uma classe que não declara lista de parâmetros nem argumentos em <code>extends</code> não tem construtor primário. Seus construtores <code>def this</code> chamam implicitamente o construtor sem argumentos da superclasse e podem delegar uns aos outros:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rectangle</span> {
+  <span class="k">val</span> width: <span class="t">Int</span>
+  <span class="k">val</span> height: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) {
+    <span class="k">this</span>.width = w
+    <span class="k">this</span>.height = h
+  }
+  <span class="k">def</span> <span class="k">this</span>(size: <span class="t">Int</span>) : <span class="k">this</span>(size, size) { }
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }
+}
+</code></pre></div>
+<p>Uma classe assim não pode passar argumentos à superclasse; escreva um construtor primário quando ela precisar disso. (Uma forma antiga, <code>def this(x) : (x) { }</code>, servia para isso e não existe mais; se o compilador a encontra, aponta a cláusula <code>extends</code>.)</p>
+<h3 id="field-initializers">Inicializadores de campos<a class="anchor" href="#field-initializers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os inicializadores de campos são executados depois que o construtor primário guarda seus parâmetros. Eles podem ler todos os parâmetros do primário, com ou sem <code>val</code>/<code>var</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> opening: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">var</span> balance: <span class="t">Int</span> = opening        <span class="c">// reads the field the primary just stored</span>
+  <span class="k">var</span> history: <span class="t">List</span>[<span class="t">Int</span>] = [opening]
+}
+
+<span class="k">class</span> <span class="t">Timer</span>(seconds: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">val</span> millis: <span class="t">Long</span> = seconds * <span class="n">1000L</span>   <span class="c">// reads the constructor's parameter</span>
+}
+</code></pre></div>
+<p>Eles são executados uma vez, no primário, seja qual for o construtor usado por <code>new</code>. Um parâmetro simples (sem <code>val</code>/<code>var</code>) continua não sendo um campo:</p>
+<ul>
+<li>Um método ou um inicializador <code>static</code> que o lê é um erro (<code>E0002</code>). Declare-o <code>val</code> ou <code>var</code> para usá-lo ali.</li>
+<li>Em um inicializador, ele tem prioridade sobre um campo de mesmo nome.</li>
+<li>Uma lambda em um inicializador mantém o valor dele depois que o construtor termina.</li>
+</ul>
+<p>O tipo de um campo pode ser omitido quando o valor o nomeia: <code>new T(...)</code>, um literal ou <code>(e as T)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
+  <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">var</span> hits = <span class="n">0</span>
+}
+</code></pre></div>
+<ul>
+<li>Qualquer outro valor, como uma chamada ou um literal de lista, precisa do tipo: <code>val history: List[Int] = []</code>.</li>
+<li><code>new T(...)</code> dá exatamente <code>T</code>. Escreva o tipo para manter um mais amplo: <code>val seen: Set[String] = ...</code>.</li>
+</ul>
+<h3 id="checked-exceptions">Exceções verificadas<a class="anchor" href="#checked-exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um construtor declara as exceções verificadas que lança como um método, com <code>throws</code> antes do corpo. Onion não as verifica; quem chama a partir de Java precisa capturá-las ou declará-las.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.<span class="t">IOException</span> }
+
+<span class="k">class</span> <span class="t">Source</span>(<span class="k">val</span> path: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>) : <span class="k">this</span>(dir + <span class="s">"/"</span> + name) <span class="k">throws</span> <span class="t">IOException</span> {
+    <span class="k">if</span> name == <span class="s">""</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IOException</span>(<span class="s">"no name"</span>) }
+  }
+}
+</code></pre></div>
+<h3 id="what-a-constructors-arguments-may-not-do">O que os argumentos de um construtor não podem fazer<a class="anchor" href="#what-a-constructors-arguments-may-not-do" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>O objeto ainda não existe enquanto os argumentos da delegação são avaliados, então nem <code>this</code> nem um campo podem ser lidos dentro de <code>: this(...)</code> ou <code>extends B(...)</code> (<code>E0090</code>); passe um parâmetro ou uma constante. Uma closure nessa posição é válida: ela captura <code>this</code> e é executada mais tarde. Dois construtores que delegam um ao outro em ciclo são rejeitados (<code>E0088</code>), em vez de estourar a pilha no <code>new</code>. Registros e enums têm seu construtor canônico e não podem declarar outro (<code>E0089</code>).</p>
+<p>Um registro pode verificar seus componentes em um <code>def this</code> sem parâmetros:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Interval</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> lo &gt; hi { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"lo &gt; hi"</span>) }
+  }
+}
+</code></pre></div>
+<ul>
+<li>Ele é executado em toda construção, inclusive em <code>copy</code>, antes de os componentes serem guardados.</li>
+<li>Ele vê os componentes como variáveis. Atribuir a um deles muda o que é guardado.</li>
+<li>Ele não pode conter <code>return</code>, e um registro tem no máximo um (<code>E0089</code>).</li>
+</ul>
+<p>O construtor primário é sempre público. Uma classe que quer um construtor privado (o padrão de método de fábrica) não declara um primário e usa <code>def this</code> na seção padrão (privada).</p>
+<h2 id="methods">Métodos<a class="anchor" href="#methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-methods">Métodos de instância<a class="anchor" href="#instance-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Métodos que trabalham com os dados da instância:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Circle</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+
+    <span class="k">def</span> circumference: <span class="t">Double</span> = <span class="n">2.0</span> * <span class="n">3.14159</span> * <span class="k">this</span>.radius
+}
+
+<span class="k">val</span> circle: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">5.0</span>)
+<span class="f">println</span>(<span class="s">"Area: "</span> + circle.<span class="f">area</span>())
+</code></pre></div>
+<h3 id="method-overloading">Sobrecarga de métodos<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Vários métodos com o mesmo nome e parâmetros diferentes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Printer</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Int: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"String: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Double</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Double: "</span> + value)
+    }
+}
+
+<span class="k">val</span> printer: <span class="t">Printer</span> = <span class="k">new</span> <span class="t">Printer</span>
+printer.<span class="f">print</span>(<span class="n">42</span>)
+printer.<span class="f">print</span>(<span class="s">"Hello"</span>)
+printer.<span class="f">print</span>(<span class="n">3.14</span>)
+</code></pre></div>
+<h3 id="getter-and-setter-methods">Métodos de acesso (getters e setters)<a class="anchor" href="#getter-and-setter-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">var</span> name: <span class="t">String</span> = <span class="s">""</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name
+
+    <span class="k">def</span> <span class="f">setName</span>(name: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.name = name
+    }
+
+    <span class="k">def</span> getAge: <span class="t">Int</span> = <span class="k">this</span>.age
+
+    <span class="k">def</span> <span class="f">setAge</span>(age: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="k">if</span> age &gt;= <span class="n">0</span> {
+        <span class="k">this</span>.age = age
+      }
+    }
+}
+</code></pre></div>
+<h2 id="the-this-reference">A referência <code>this</code><a class="anchor" href="#the-this-reference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Refira-se à instância atual com <code>this</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JButton</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+}
+
+<span class="k">class</span> <span class="t">ButtonHandler</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="k">val</span> button: <span class="t">JButton</span> = event.<span class="f">getSource</span>() <span class="k">as</span> <span class="t">JButton</span>
+      button.<span class="f">addActionListener</span>(<span class="k">this</span>)  <span class="c">// Reference to this instance</span>
+    }
+}
+</code></pre></div>
+<p><code>this</code> só está disponível em contextos de instância; métodos e campos estáticos não podem usá-lo.</p>
+<p>Onion aceitava <code>self</code> como outra grafia de <code>this</code>. Ela foi retirada: <code>self</code> agora é o erro E0117, e <code>onion migrate</code> a reescreve (veja o <a href="../../../migration/pre-1.0/">guia de migração</a>).</p>
+<h2 id="records">Registros<a class="anchor" href="#records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Registros são classes de dados imutáveis e concisas, com <code>equals</code>, <code>hashCode</code>, <code>toString</code> e <code>copy</code> gerados:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)
+p.<span class="f">x</span>()                       <span class="c">// component access (methods)</span>
+p.<span class="f">copy</span>(y = <span class="n">9</span>)               <span class="c">// partial copy with named arguments</span>
+p.<span class="f">copy</span>()                    <span class="c">// full clone</span>
+p.<span class="f">copy</span>(<span class="n">5</span>, <span class="n">6</span>)                <span class="c">// positional copy</span>
+</code></pre></div>
+<p>Registros funcionam com <code>match</code> quando combinados com interfaces sealed e aceitam parâmetros de tipo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pair</span>[<span class="t">A</span>, <span class="t">B</span>](first: <span class="t">A</span>, second: <span class="t">B</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Pair</span>[<span class="t">String</span>, <span class="t">Integer</span>](<span class="s">"gen"</span>, <span class="n">9</span>)
+<span class="k">val</span> (s, n) = p                 <span class="c">// destructuring declaration</span>
+p.<span class="f">copy</span>(second = <span class="n">42</span>)            <span class="c">// named-argument copy</span>
+</code></pre></div>
+<p>Um registro também pode ter um corpo <code>{ ... }</code> com métodos (de instância, fábricas estáticas, auxiliares privados e operadores), como uma classe ou um enum. Os métodos enxergam os métodos de acesso gerados para os componentes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(n: <span class="t">Int</span>, d: <span class="t">Int</span>): <span class="t">Fraction</span> {
+    <span class="k">val</span> g = <span class="f">gcd</span>(<span class="t">Math</span>::<span class="f">abs</span>(n), d)
+    <span class="k">return</span> <span class="k">new</span> <span class="t">Fraction</span>(n / g, d / g)
+  }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Fraction</span>): <span class="t">Fraction</span> =         <span class="c">// backs the `+` operator</span>
+    <span class="t">Fraction</span>::<span class="f">of</span>(<span class="f">num</span>() * o.<span class="f">den</span>() + o.<span class="f">num</span>() * <span class="f">den</span>(), <span class="f">den</span>() * o.<span class="f">den</span>())
+  <span class="k">def</span> <span class="f">toDouble</span>(): <span class="t">Double</span> = (<span class="f">num</span>() <span class="k">as</span> <span class="t">Double</span>) / (<span class="f">den</span>() <span class="k">as</span> <span class="t">Double</span>)
+<span class="k">private</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">gcd</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> { ... }
+}
+
+<span class="k">val</span> third = <span class="t">Fraction</span>::<span class="f">of</span>(<span class="n">1</span>, <span class="n">3</span>)
+<span class="k">val</span> one = third + third + third            <span class="c">// exactly 1/1</span>
+</code></pre></div>
+<p>O corpo também pode declarar campos. Um <code>static val</code> é uma constante do tipo do registro; um campo de instância é calculado a partir dos componentes quando o registro é construído:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>) {
+  <span class="k">val</span> squared: <span class="t">Double</span> = radius * radius      <span class="c">// private: before the first section</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">UNIT</span>: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = squared * <span class="n">3.14</span>
+}
+
+<span class="f">println</span>(<span class="t">Circle</span>::<span class="t">UNIT</span>.<span class="f">area</span>())   <span class="c">// 3.14</span>
+</code></pre></div>
+<p>Só os componentes participam de <code>==</code>, <code>toString</code>, <code>copy</code> e dos padrões.</p>
+<p>Um corpo não pode redefinir o método de acesso de um componente: <code>def num(): Int</code> em <code>Fraction</code> é E0010. Mude o nome do método; uma sobrecarga com parâmetros, como <code>num(scale: Int)</code>, é válida.</p>
+<h2 id="generic-classes">Classes genéricas<a class="anchor" href="#generic-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Classes podem ter parâmetros de tipo entre <code>[]</code>. Um parâmetro fica disponível em todo o corpo como um tipo comum:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> v: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">T</span>) { v = x }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> = v
+}
+</code></pre></div>
+<p>Um construtor infere seus argumentos de tipo, então <code>new Box(...)</code> não precisa de <code>[T]</code> (o “diamante”). Eles são inferidos do tipo esperado, quando há um, e caso contrário dos argumentos do construtor, como em uma chamada de método genérico. Argumentos de tipo explícitos continuam valendo, e todas as formas são equivalentes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"x"</span>)           <span class="c">// T inferred from the expected type</span>
+<span class="k">val</span> n: <span class="t">Box</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="n">9</span>)            <span class="c">// T inferred as Integer</span>
+<span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// explicit — same result</span>
+<span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// T inferred from the argument</span>
+</code></pre></div>
+<p>Argumentos de tipos diferentes convergem para o tipo que compartilham, tanto em uma função quanto em um construtor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">def</span> pick[<span class="t">T</span>](a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span> = a
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="f">pick</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))   <span class="c">// T is Shape</span>
+<span class="k">val</span> n: <span class="t">Double</span> = <span class="f">pick</span>(<span class="n">1</span>, <span class="n">2.5</span>)                            <span class="c">// T is Double</span>
+<span class="c">// pick("a", 1)                                         // ERROR E0000: nothing in common</span>
+</code></pre></div>
+<ul>
+<li>Um literal de lista ou de mapa se adapta aos outros argumentos: um <code>Shape</code> ao lado de <code>[new Square(2)]</code> o torna uma <code>List[Shape]</code>.</li>
+<li>Uma lista em uma variável mantém seu tipo, então o outro argumento precisa se encaixar nela.</li>
+</ul>
+<p>Uma lambda também conta, quando declara os tipos dos seus parâmetros:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
+<span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>A inferência por argumentos exige que algum argumento determine cada parâmetro de tipo. Quando nada os determina, o genérico sem argumentos é rejeitado; forneça um tipo esperado ou argumentos de tipo explícitos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Empty</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+
+<span class="c">// val bad = new Empty()    // ERROR E0066: raw generic type Empty — nothing to</span>
+                            <span class="c">// infer T from; write `new Empty[String]()` or</span>
+                            <span class="c">// annotate the target</span>
+</code></pre></div>
+<p>Argumentos de tipo são invariantes (<code>Box[Dog]</code> não é um <code>Box[Animal]</code>); veja <a href="../variables-and-types/#generic-types-java-generics">Variáveis e tipos</a>.</p>
+<h2 id="operator-overloading">Sobrecarga de operadores<a class="anchor" href="#operator-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Operadores binários chamam métodos com nomes convencionados no operando esquerdo (como em Kotlin): <code>a + b</code> chama <code>a.plus(b)</code>, e da mesma forma <code>-</code> → <code>minus</code>, <code>*</code> → <code>times</code>, <code>/</code> → <code>div</code>, <code>%</code> → <code>rem</code>. A atribuição composta (<code>a += b</code>) usa o mesmo método. <code>+</code> continua sendo concatenação sempre que há uma <code>String</code>, e operandos numéricos mantêm a aritmética primitiva.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vec</span> {
+  <span class="k">val</span> x: <span class="t">Int</span>
+  <span class="k">val</span> y: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) { <span class="k">this</span>.x = x; <span class="k">this</span>.y = y }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Vec</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x + o.x, <span class="k">this</span>.y + o.y) }
+  <span class="k">def</span> <span class="f">times</span>(k: <span class="t">Int</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x * k, <span class="k">this</span>.y * k) }
+}
+
+<span class="k">val</span> v = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) + <span class="k">new</span> <span class="t">Vec</span>(<span class="n">3</span>, <span class="n">4</span>)   <span class="c">// Vec(4, 6)</span>
+<span class="k">val</span> w = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) * <span class="n">3</span>               <span class="c">// Vec(3, 6)</span>
+</code></pre></div>
+<p>O <code>-a</code> unário chama <code>a.negate()</code>.</p>
+<h3 id="money-and-big-numbers">Dinheiro e números grandes<a class="anchor" href="#money-and-big-numbers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>BigDecimal</code> e <code>BigInteger</code> têm esses operadores sem precisar importá-los:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigDecimal</span> }
+
+<span class="k">val</span> price = <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"19.99"</span>)
+<span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// 64.47, exactly</span>
+total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
+<span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+</code></pre></div>
+<ul>
+<li>O outro operando é do mesmo tipo, um <code>Int</code> ou um <code>Long</code>. Um <code>Double</code> é E0001: ele não é exato.</li>
+<li><code>/</code> em um <code>BigDecimal</code> mantém 34 dígitos significativos e arredonda os empates para o par. Para escolher, chame <code>a.divide(b, 2, RoundingMode::HALF_UP)</code>.</li>
+<li><code>==</code> compara também a escala, como <code>equals</code>: <code>1.0</code> não é <code>1.00</code>. Use <code>a.compareTo(b) == 0</code>.</li>
+</ul>
+<h2 id="enums">Enums<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Enums são compilados como enums comuns da JVM. As constantes têm <code>name()</code> / <code>ordinal()</code>; <code>values()</code> e <code>valueOf(String)</code> funcionam como em Java. Com parâmetros no estilo dos registros, o enum carrega dados: cada parâmetro vira um campo final com método de acesso, e as constantes passam argumentos ao construtor.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
+
+<span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+}
+
+<span class="f">println</span>(<span class="s">""</span> + <span class="t">Planet</span>::<span class="t">EARTH</span>.<span class="f">mass</span>())
+<span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
+  <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
+}
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)     <span class="c">// works with java.lang.Enum.valueOf</span>
+</code></pre></div>
+<p>Enums podem declarar métodos em seções de acesso depois da lista de constantes: os de instância enxergam os dados da constante, e os estáticos enxergam <code>values()</code>. Um <code>static val</code> também funciona ali e é definido depois das constantes:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">heavierThan</span>(other: <span class="t">Planet</span>): <span class="t">Boolean</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="f">mass</span>() &gt; other.<span class="f">mass</span>()
+  }
+}
+</code></pre></div>
+<h3 id="algebraic-data-types-case-cases">Tipos de dados algébricos (casos com <code>case</code>)<a class="anchor" href="#algebraic-data-types-case-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Quando os casos usam a palavra-chave <code>case</code>, cada um pode ter seus <strong>próprios</strong> campos. O enum se torna uma soma de produtos completa, então um tipo de dados algébrico não precisa mais de uma <code>sealed interface</code> e de vários <code>record</code> escritos à mão:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="k">this</span> <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; c.<span class="f">radius</span>() * c.<span class="f">radius</span>() * <span class="n">3.14</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; s.<span class="f">side</span>() * s.<span class="f">side</span>()
+    <span class="k">case</span> o: <span class="t">Origin</span> =&gt; <span class="n">0.0</span>
+  }
+}
+
+<span class="k">val</span> c: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+c.<span class="f">area</span>()                      <span class="c">// 12.56</span>
+</code></pre></div>
+<p>Cada caso com dados (<code>case Circle(radius: Double)</code>) tem campos tipados com métodos de acesso; um caso único (<code>case Origin</code>) não tem campos e é usado como <code>new Origin()</code>. O enum é convertido em uma <code>sealed interface</code> com um <code>record</code> por caso, então a verificação de exaustividade (<code>E0042</code>) e o <code>match</code> já vêm incluídos.</p>
+<p>Um enum com <code>case</code> é uma hierarquia selada e não um <code>java.lang.Enum</code>, por isso não tem <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code>; use a forma de constantes acima quando precisar deles.</p>
+<p>Por ser uma hierarquia selada, um enum com <code>case</code> aceita parâmetros de tipo, o que permite expressar tipos como <code>Option</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Opt</span>[<span class="t">T</span>] {
+  <span class="k">case</span> <span class="t">Some</span>(value: <span class="t">T</span>)
+  <span class="k">case</span> <span class="t">Nothing</span>
+}
+
+<span class="k">def</span> <span class="f">describe</span>(o: <span class="t">Opt</span>[<span class="t">String</span>]): <span class="t">String</span> = o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">Some</span> =&gt; <span class="s">"some: "</span> + s.<span class="f">value</span>()   <span class="c">// s is a Some[String] here</span>
+  <span class="k">case</span> n: <span class="t">Nothing</span> =&gt; <span class="s">"none"</span>
+}
+</code></pre></div>
+<p>Os parâmetros passam para a interface gerada e para o registro de cada caso, e um padrão de tipo recupera o argumento de tipo do valor comparado: ao extrair <code>Some</code> de um <code>Opt[String]</code>, obtém-se <code>Some[String]</code>, então <code>s.value()</code> é uma <code>String</code> e não um simples <code>T</code>. A forma de constantes não aceita parâmetros de tipo: ela é compilada como <code>java.lang.Enum</code>, que a JVM não permite que seja genérico.</p>
+<h3 id="a-case-that-needs-its-own-clauses">Um caso que precisa das próprias cláusulas<a class="anchor" href="#a-case-that-needs-its-own-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Uma linha <code>case</code> não aceita corpo nem cláusulas <code>derive!</code> ou <code>from</code>. Quando um caso precisa de um método, de um predicado verificado na compilação, de uma codificação JSON própria ou de um analisador com expressão regular, declare ao lado do enum um <code>record</code> ligado a ele por <code>conforms</code> e retire o <code>case</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Msg</span> {
+  <span class="k">case</span> <span class="t">Ping</span>(id: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
+}
+
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {   <span class="c">// derive!/from go before conforms</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="k">new</span> <span class="t">Pang</span>(<span class="n">3</span>).<span class="f">id</span>() == <span class="n">3</span>
+  <span class="k">def</span> <span class="f">label</span>(): <span class="t">String</span> = <span class="s">"pang "</span> + <span class="f">id</span>()   <span class="c">// methods go under public:</span>
+}
+
+<span class="k">def</span> <span class="f">kind</span>(m: <span class="t">Msg</span>): <span class="t">String</span> = m <span class="k">match</span> {
+  <span class="k">case</span> p: <span class="t">Ping</span> =&gt; <span class="s">"ping"</span>
+  <span class="k">case</span> p: <span class="t">Pong</span> =&gt; <span class="s">"pong"</span>
+  <span class="k">case</span> p: <span class="t">Pang</span> =&gt; <span class="t">Pang</span>::<span class="f">toJson</span>(p)   <span class="c">// leave this out and match reports E0042</span>
+}
+</code></pre></div>
+<p>O registro entra no conjunto selado do enum, então <code>match</code> ainda precisa listá-lo. Para um enum genérico, repita os parâmetros de tipo dos dois lados: <code>record Some[T](value: T) conforms Opt[T]</code>.</p>
+<h2 id="nested-types">Tipos aninhados<a class="anchor" href="#nested-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O corpo de uma classe, de um registro ou de um enum pode declarar tipos: <code>class</code>, <code>record</code>, <code>interface</code> ou <code>enum</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
+  <span class="k">record</span> <span class="t">Pending</span>(name: <span class="t">String</span>, at: <span class="t">Int</span>)      <span class="c">// before the first section: private</span>
+
+<span class="k">public</span>:
+  <span class="k">final</span> <span class="k">class</span> <span class="t">Result</span> {
+    <span class="k">val</span> count: <span class="t">Int</span>
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(count: <span class="t">Int</span>) { <span class="k">this</span>.count = count }
+  }
+  <span class="k">enum</span> <span class="t">Mode</span> { <span class="t">STRICT</span>, <span class="t">LOOSE</span> }
+
+  <span class="k">static</span> <span class="k">def</span> <span class="f">run</span>(mode: <span class="t">Mode</span>): <span class="t">Result</span> = <span class="k">new</span> <span class="t">Result</span>(<span class="k">new</span> <span class="t">Pending</span>(<span class="s">"x"</span>, <span class="n">1</span>).<span class="f">at</span>())
+}
+
+<span class="k">val</span> r: <span class="t">Parser</span>.<span class="t">Result</span> = <span class="t">Parser</span>::<span class="f">run</span>(<span class="t">Parser</span>.<span class="t">Mode</span>::<span class="t">STRICT</span>)
+</code></pre></div>
+<ul>
+<li><strong>Nome.</strong> Dentro do tipo que o contém, use o nome simples (<code>Result</code>). Fora dele, qualifique-o (<code>Parser.Result</code>).</li>
+<li><strong>Sem instância externa.</strong> Um tipo aninhado é como uma classe aninhada <code>static</code> do Java. Ele não enxerga os campos nem os parâmetros de tipo do tipo que o contém.</li>
+<li><strong>Acesso.</strong> A seção decide. Um tipo aninhado em uma seção <code>private:</code>, ou antes da primeira seção, só pode ser nomeado dentro do tipo mais externo que o contém (senão, E0015).</li>
+<li><strong>Membros do tipo externo.</strong> Qualifique os membros estáticos dele (<code>Parser::run(...)</code>). Um membro <code>private</code> é privado do seu próprio tipo: o tipo externo e o aninhado não enxergam os membros privados um do outro.</li>
+<li><strong>Profundidade.</strong> Tipos aninhados podem declarar tipos aninhados (<code>A.B.C</code>).</li>
+<li><strong>Enums com case.</strong> Os casos de um enum <code>case</code> aninhado ficam ao lado dele: com <code>Draw.Shape</code>, existe <code>Draw.Circle</code>.</li>
+<li><strong>Java.</strong> O nome na JVM é <code>Parser$Result</code>; o código Java escreve <code>Parser.Result</code>.</li>
+</ul>
+<p>O corpo de uma interface, ou de um trait, também pode declarar tipos. Eles são públicos e ficam entre os métodos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>] {
+  <span class="k">record</span> <span class="t">Ok</span>[<span class="t">T</span>, <span class="t">E</span>](value: <span class="t">T</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">record</span> <span class="t">Err</span>[<span class="t">T</span>, <span class="t">E</span>](error: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">def</span> <span class="f">isOk</span>(): <span class="t">Boolean</span> = <span class="k">this</span> <span class="k">is</span> <span class="t">Ok</span>
+}
+
+<span class="k">val</span> r: <span class="t">Res</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">Res</span>.<span class="t">Ok</span>[<span class="t">Int</span>, <span class="t">String</span>](<span class="n">3</span>)
+</code></pre></div>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../inheritance/">Herança</a> - Estender classes e implementar interfaces</li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a> - Como trabalhar com classes Java</li>
+<li><a href="../../examples/oop/">Exemplos</a> - Exemplos orientados a objetos</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/classes-and-objects.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../functions/"><span>Anterior</span>Funções</a>
+<a class="next" rel="next" href="../inheritance/"><span>Próxima</span>Herança</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#class-definition">Definição de classes</a></li>
+<li class="sub"><a href="#basic-class">Classe básica</a></li>
+<li class="sub"><a href="#creating-objects">Criando objetos</a></li>
+<li><a href="#primary-constructors">Construtores primários</a></li>
+<li><a href="#fields">Campos</a></li>
+<li class="sub"><a href="#instance-fields">Campos de instância</a></li>
+<li class="sub"><a href="#access-modifiers">Modificadores de acesso</a></li>
+<li class="sub"><a href="#static-members">Membros estáticos</a></li>
+<li><a href="#constructors">Construtores</a></li>
+<li class="sub"><a href="#superclass-arguments">Argumentos da superclasse</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">Classes sem construtor primário</a></li>
+<li class="sub"><a href="#field-initializers">Inicializadores de campos</a></li>
+<li class="sub"><a href="#checked-exceptions">Exceções verificadas</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">O que os argumentos de um construtor não podem fazer</a></li>
+<li><a href="#methods">Métodos</a></li>
+<li class="sub"><a href="#instance-methods">Métodos de instância</a></li>
+<li class="sub"><a href="#method-overloading">Sobrecarga de métodos</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Métodos de acesso (getters e setters)</a></li>
+<li><a href="#the-this-reference">A referência this</a></li>
+<li><a href="#records">Registros</a></li>
+<li><a href="#generic-classes">Classes genéricas</a></li>
+<li><a href="#operator-overloading">Sobrecarga de operadores</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Dinheiro e números grandes</a></li>
+<li><a href="#enums">Enums</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Tipos de dados algébricos (casos com case)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">Um caso que precisa das próprias cláusulas</a></li>
+<li><a href="#nested-types">Tipos aninhados</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

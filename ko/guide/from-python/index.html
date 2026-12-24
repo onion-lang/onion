@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python 프로그래머를 위한 안내 - Onion Programming Language</title>
+<meta name="description" content="스크립트는 여전히 파일 하나와 명령 하나입니다. 다른 점은 Onion이 첫 줄을 실행하기 전에 타입을 검사한다는 것과 JVM에서 시작한다는 것입니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Python 프로그래머를 위한 안내 - Onion Programming Language">
+<meta property="og:description" content="스크립트는 여전히 파일 하나와 명령 하나입니다. 다른 점은 Onion이 첫 줄을 실행하기 전에 타입을 검사한다는 것과 JVM에서 시작한다는 것입니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/from-python/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-python/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-python/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-python/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-python/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-python/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-python/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-python/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-python/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-python/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-python/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-python/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-python/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-python/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-python/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-python/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-python/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-python/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/" class="open">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">시작하기</a><ul>
+<li><a href="../../getting-started/installation/">설치</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">빠른 시작</a></li>
+<li><a href="../from-java/">Java 프로그래머를 위한 안내</a></li>
+<li><a href="../from-kotlin/">Kotlin 프로그래머를 위한 안내</a></li>
+<li><a href="./" aria-current="page">Python 프로그래머를 위한 안내</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-python-programmers">Python 프로그래머를 위한 Onion<a class="anchor" href="#onion-for-python-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#everyday-tasks">일상적인 작업</a></li>
+<li><a href="#what-will-surprise-you">뜻밖일 수 있는 것</a></li>
+<li><a href="#your-tools">도구</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>스크립트는 여전히 파일 하나와 명령 하나입니다. 다른 점은 Onion이 첫 줄을 실행하기 전에 타입을 검사한다는 것과 JVM에서 시작한다는 것입니다.</p>
+<h2 id="the-same-program">같은 프로그램<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">count</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> w <span class="k">in</span> words {
+    result[w] = result.<span class="f">getOrDefault</span>(w, <span class="n">0</span>) + <span class="n">1</span>
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> text = <span class="s">"the cat and the dog and the bird"</span>
+<span class="k">val</span> counts = <span class="f">count</span>(text.<span class="f">split</span>(<span class="s">" "</span>).toList)
+<span class="k">foreach</span> (word, n) <span class="k">in</span> counts {
+  <span class="k">if</span> n &gt; <span class="n">1</span> { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>word<span class="i">}</span><span class="s">: </span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span>) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the: 3
+and: 2
+</code></pre></div>
+<p><code>count.on</code>으로 저장하고 <code>onion count.on</code>으로 실행하세요.</p>
+<h2 id="spelling">표기<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x = 1</code></td><td><code>val x = 1</code>, 값이 바뀌면 <code>var x = 1</code></td></tr>
+<tr><td><code>def add(a, b): return a + b</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td>들여쓰기</td><td><code>{ ... }</code>. 들여쓰기는 자유입니다</td></tr>
+<tr><td><code>if a: ... elif b: ... else: ...</code></td><td><code>if a { ... } else if b { ... } else { ... }</code></td></tr>
+<tr><td><code>for x in xs:</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>for i, x in enumerate(xs):</code></td><td><code>foreach (i, x) in xs.withIndex() { ... }</code></td></tr>
+<tr><td><code>for i in range(10):</code></td><td><code>foreach i in 0..&lt;10 { ... }</code></td></tr>
+<tr><td><code>for k, v in d.items():</code></td><td><code>foreach (k, v) in d { ... }</code></td></tr>
+<tr><td><code>None</code>, <code>x is None</code></td><td><code>null</code>, <code>x == null</code></td></tr>
+<tr><td>없는 값에 쓰는 <code>x or default</code></td><td><code>x ?: default</code></td></tr>
+<tr><td><code>a if c else b</code></td><td><code>if c { a } else { b }</code></td></tr>
+<tr><td><code>and</code>, <code>or</code>, <code>not</code></td><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td></tr>
+<tr><td><code>f"{name}: {n}"</code></td><td><code>"#{name}: #{n}"</code></td></tr>
+<tr><td><code>[1, 2]</code>, <code>{"a": 1}</code>, <code>{}</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>, <code>[:]</code></td></tr>
+<tr><td><code>[x * 2 for x in xs if x &gt; 1]</code></td><td><code>xs.filter { x -&gt; x &gt; 1 }.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>lambda x: x * 2</code></td><td><code>x -&gt; x * 2</code></td></tr>
+<tr><td><code>s[1:4]</code>, <code>len(s)</code></td><td><code>s[1..&lt;4]</code>, <code>s.length</code></td></tr>
+<tr><td><code>len(xs)</code>, <code>xs.append(1)</code></td><td><code>xs.size</code>, <code>xs &lt;&lt; 1</code></td></tr>
+<tr><td><code>@dataclass class P: x: int</code></td><td><code>record P(x: Int)</code></td></tr>
+<tr><td><code>self.x</code></td><td><code>this.x</code>, 또는 그냥 <code>x</code></td></tr>
+<tr><td><code>match v: case 1: ...</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>raise ValueError("no")</code></td><td><code>throw new IllegalArgumentException("no")</code></td></tr>
+<tr><td><code>try: ... except IOError as e:</code></td><td><code>try { ... } catch e: IOException { ... }</code></td></tr>
+<tr><td><code>with open(p) as f:</code></td><td><code>try (val f = ...) { ... }</code></td></tr>
+<tr><td><code># comment</code></td><td><code>// comment</code></td></tr>
+</tbody></table></div>
+<h2 id="everyday-tasks">일상적인 작업<a class="anchor" href="#everyday-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Path(p).read_text()</code></td><td><code>file(p).text()</code></td></tr>
+<tr><td><code>for line in open(p):</code></td><td><code>Files::eachLine(p) { line -&gt; ... }</code></td></tr>
+<tr><td><code>csv.DictReader(open(p))</code></td><td><code>file(p).csvRows()</code></td></tr>
+<tr><td><code>json.loads(s)</code></td><td><code>Json::parse(s)</code>, 또는 <code>shape doc = json</code>이 있는 레코드</td></tr>
+<tr><td><code>requests.get(url).text</code></td><td><code>Http::get(url)</code></td></tr>
+<tr><td><code>subprocess.run([...])</code></td><td><code>Proc::run("git", "status")</code></td></tr>
+<tr><td><code>re.fullmatch(r"(\d+)-(\d+)", s)</code></td><td><code>s match { case re"(\d+)-(\d+)" (a, b) =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>os.environ.get("PORT", "80")</code></td><td><code>Config::getEnv("PORT", "80")</code></td></tr>
+<tr><td><code>logging.info(...)</code></td><td><code>Log::info(...)</code></td></tr>
+<tr><td><code>argparse</code></td><td>아래에서 설명하는 <code>main</code>의 매개변수</td></tr>
+<tr><td><code>if __name__ == "__main__":</code></td><td>필요 없음</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>, limit: <span class="t">Int</span> = <span class="n">10</span>, quiet: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">val</span> lines = <span class="f">file</span>(path).<span class="f">lines</span>()
+  <span class="k">if</span> !quiet { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>lines.size<span class="i">}</span><span class="s"> lines"</span>) }
+  <span class="k">foreach</span> line <span class="k">in</span> lines.<span class="f">take</span>(limit) { <span class="f">println</span>(line) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion head.on notes.txt --limit 1
+2 lines
+first line
+</code></pre></div>
+<p>옵션, <code>Int</code>로의 변환, <code>--help</code>는 모두 매개변수에서 나옵니다.</p>
+<h2 id="what-will-surprise-you">뜻밖일 수 있는 것<a class="anchor" href="#what-will-surprise-you" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>정수에는 크기가 있습니다.</strong> <code>Int</code>는 32비트, <code>Long</code>은 64비트입니다. 넘치면 반대쪽 끝으로 돌아갑니다. <code>BigInteger</code>는 Python처럼 커집니다. <code>7 / 2</code>는 <code>3</code>입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigInteger</span> }
+
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2</span>)
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2.0</span>)
+<span class="f">println</span>(<span class="n">2147483647</span> + <span class="n">1</span>)
+<span class="f">println</span>(<span class="t">BigInteger</span>::<span class="f">valueOf</span>(<span class="n">2L</span>).<span class="f">pow</span>(<span class="n">100</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">3
+3.5
+-2147483648
+1267650600228229401496703205376
+</code></pre></div>
+<p><strong>타입이 틀리면 프로그램이 시작하기 전에 멈춥니다.</strong> 거의 실행되지 않을 줄이라도 그렇습니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">half</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n / <span class="n">2</span>
+<span class="f">half</span>(<span class="s">"ten"</span>)
+</code></pre></div>
+<p><strong><code>null</code>은 허용해야 쓸 수 있습니다.</strong> 없을 수 있는 값의 타입에는 <code>?</code>가 붙습니다. 없을 때 어떻게 할지 정하지 않으면 프로그램이 컴파일되지 않습니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">find</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="f">println</span>(<span class="f">find</span>(<span class="n">2</span>) ?: <span class="s">"nobody"</span>)
+<span class="k">val</span> name = <span class="f">find</span>(<span class="n">1</span>)
+<span class="k">if</span> name != <span class="k">null</span> { <span class="f">println</span>(name.<span class="f">toUpperCase</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+ANN
+</code></pre></div>
+<p><strong>조건은 <code>Boolean</code>입니다.</strong> <code>if xs</code>가 아니라 <code>if xs.isEmpty()</code>라고 쓰세요.</p>
+<p><strong>스레드는 병렬로 실행됩니다.</strong> 전역 잠금이 없으므로 공유 데이터는 조심해서 다뤄야 합니다. <a href="../../../reference/stdlib/">표준 라이브러리</a>의 <code>Concurrent</code> 모듈을 참고하세요.</p>
+<h2 id="your-tools">도구<a class="anchor" href="#your-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="쓰던 것 / 여기서는" tabindex="0"><table>
+<thead><tr><th>쓰던 것</th><th>여기서는</th></tr>
+</thead>
+<tbody>
+<tr><td>파일 없이 실행하는 <code>python</code></td><td><code>onion repl</code></td></tr>
+<tr><td><code>pip install x</code>, <code>requirements.txt</code></td><td><code>onion add group:name</code>, <code>onion.toml</code>, <code>onion.lock</code></td></tr>
+<tr><td><code>uv run</code>이나 <code>pipx</code>용 주석</td><td>스크립트 맨 위의 <code>//&gt; using dep "group:name:version"</code></td></tr>
+<tr><td><code>venv</code></td><td>필요 없음. 프로젝트마다 자기 라이브러리를 적습니다</td></tr>
+<tr><td>PyPI</td><td><a href="https://central.sonatype.com">Maven Central</a>, Onion 라이브러리는 <code>onion search</code></td></tr>
+<tr><td><code>pytest</code></td><td><code>onion test</code>. <a href="../testing/">테스트</a> 참고</td></tr>
+<tr><td><code>black</code></td><td><code>onion fmt</code>. 공백만 바꿉니다</td></tr>
+<tr><td><code>pdb</code></td><td>JVM 디버거. <a href="../debugging/">디버깅</a> 참고</td></tr>
+</tbody></table></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../getting-started/quick-start/">빠른 시작</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../shapes/">Shape</a> - JSON과 로그를 레코드로 읽고 모든 오류를 얻기</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/from-python.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../from-kotlin/"><span>이전</span>Kotlin 프로그래머를 위한 안내</a>
+<a class="next" rel="next" href="../overview/"><span>다음</span>개요</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#everyday-tasks">일상적인 작업</a></li>
+<li><a href="#what-will-surprise-you">뜻밖일 수 있는 것</a></li>
+<li><a href="#your-tools">도구</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

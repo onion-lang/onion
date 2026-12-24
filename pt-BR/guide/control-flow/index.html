@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de fluxo - Onion Programming Language</title>
+<meta name="description" content="Onion oferece várias construções de controle de fluxo para condicionais, laços e casamento de padrões.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Controle de fluxo - Onion Programming Language">
+<meta property="og:description" content="Onion oferece várias construções de controle de fluxo para condicionais, laços e casamento de padrões.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="./" aria-current="page">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="control-flow">Controle de fluxo<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#conditional-statements">Instruções condicionais</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Controle de fluxo como expressão</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Atribuição em condições</a></li>
+<li><a href="#loops">Laços</a></li>
+<li class="sub"><a href="#while-loop">Laço while</a></li>
+<li class="sub"><a href="#for-loop">Laço for</a></li>
+<li class="sub"><a href="#do-while-loop">Laço do-while</a></li>
+<li class="sub"><a href="#foreach-loop">Laço foreach</a></li>
+<li><a href="#pattern-matching">Casamento de padrões</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">Intervalos</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Vários valores por caso</a></li>
+<li class="sub"><a href="#match-with-expressions">match com expressões</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Padrões de tipo, desestruturação e guardas</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Casamento com tipos Java aninhados</a></li>
+<li class="sub"><a href="#regex-patterns">Padrões de expressão regular</a></li>
+<li><a href="#do-notation-monadic-composition">Notação do (composição monádica)</a></li>
+<li class="sub"><a href="#basic-syntax">Sintaxe básica</a></li>
+<li class="sub"><a href="#with-option">Com Option</a></li>
+<li class="sub"><a href="#with-result">Com Result</a></li>
+<li class="sub"><a href="#with-future">Com Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">Com List (compreensões)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Valores intermediários e efeitos colaterais</a></li>
+<li class="sub"><a href="#error-short-circuiting">Interrupção em caso de erro</a></li>
+<li><a href="#break-and-continue">break e continue</a></li>
+<li class="sub"><a href="#break-statement">A instrução break</a></li>
+<li class="sub"><a href="#continue-statement">A instrução continue</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">break e continue com rótulo</a></li>
+<li><a href="#exception-handling">Tratamento de exceções</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Vários blocos catch</a></li>
+<li class="sub"><a href="#multi-catch">Captura múltipla</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">Acessando as informações da exceção</a></li>
+<li><a href="#control-flow-best-practices">Boas práticas de controle de fluxo</a></li>
+<li class="sub"><a href="#early-return">Retorno antecipado</a></li>
+<li class="sub"><a href="#guard-clauses">Cláusulas de guarda</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Evite aninhamento profundo</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Onion oferece várias construções de controle de fluxo para condicionais, laços e casamento de padrões.</p>
+<h2 id="conditional-statements">Instruções condicionais<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="control-flow-as-expressions">Controle de fluxo como expressão<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>As formas de controle de fluxo são expressões. Um bloco vale o que vale sua última expressão, e <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> têm o tipo inferior (nunca produzem um valor). Laços valem <code>void</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+
+<span class="k">val</span> word: <span class="t">String</span> = {
+  <span class="k">val</span> base = <span class="s">"a"</span>
+  base + <span class="s">"!"</span>
+}
+</code></pre></div>
+<h3 id="if-else">if-else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Execução condicional básica:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
+
+<span class="k">if</span> age &gt;= <span class="n">18</span> {
+  <span class="f">println</span>(<span class="s">"Adult"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Minor"</span>)
+}
+</code></pre></div>
+<h3 id="if-else-if-else">if-else if-else<a class="anchor" href="#if-else-if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Várias condições:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+<span class="k">if</span> score &gt;= <span class="n">90</span> {
+  <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">80</span> {
+  <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">70</span> {
+  <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">60</span> {
+  <span class="f">println</span>(<span class="s">"Grade: D"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h3 id="assignment-in-conditions">Atribuição em condições<a class="anchor" href="#assignment-in-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Você pode atribuir e testar em uma única expressão:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">InputStreamReader</span>;
+}
+
+<span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+  <span class="k">new</span> <span class="t">InputStreamReader</span>(<span class="t">System</span>::in)
+)
+
+<span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"Read: "</span> + line)
+}
+</code></pre></div>
+<h2 id="loops">Laços<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="while-loop">Laço while<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Executa enquanto a condição for verdadeira:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> count &lt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + count)
+  count = count + <span class="n">1</span>
+}
+</code></pre></div>
+<p>Saída:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Count: 0
+Count: 1
+Count: 2
+Count: 3
+Count: 4
+</code></pre></div>
+<h3 id="for-loop">Laço for<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>O laço for tradicional no estilo do C:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(i)
+}
+</code></pre></div>
+<p>Sintaxe: <code>for init; condition; update { body }</code></p>
+<h3 id="do-while-loop">Laço do-while<a class="anchor" href="#do-while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Executa o corpo pelo menos uma vez e verifica a condição depois. <code>continue</code> pula para a verificação, e <code>break</code> sai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i = <span class="n">0</span>
+<span class="k">do</span> {
+  i = i + <span class="n">1</span>
+} <span class="k">while</span> i &lt; <span class="n">3</span>
+</code></pre></div>
+<h3 id="foreach-loop">Laço foreach<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Percorre uma lista, um array, os caracteres de uma String ou qualquer coisa que tenha um <code>iterator()</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
+  <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
+}
+</code></pre></div>
+<p>Com coleções:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+
+<span class="k">foreach</span> item: <span class="t">Object</span> <span class="k">in</span> list {
+  <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
+}
+</code></pre></div>
+<p>Intervalos são percorridos sem criar um array (<code>a..b</code> inclui o final, <code>a..&lt;b</code> o exclui), e mapas são separados em pares de chave e valor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
+
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">foreach</span> (name, age) <span class="k">in</span> ages {
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+</code></pre></div>
+<p>Outros elementos também são separados quando são registros, entradas, listas ou arrays:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
+<span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+</code></pre></div>
+<h2 id="pattern-matching">Casamento de padrões<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="match">match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Casamento de padrões no estilo do switch, com vários valores por caso:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> day: <span class="t">Int</span> = <span class="n">3</span>
+
+day <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Monday"</span>)
+  <span class="k">case</span> <span class="n">2</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Tuesday"</span>)
+  <span class="k">case</span> <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Wednesday"</span>)
+  <span class="k">case</span> <span class="n">4</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Thursday"</span>)
+  <span class="k">case</span> <span class="n">5</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Friday"</span>)
+  <span class="k">case</span> <span class="n">6</span> | <span class="n">7</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Weekend"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Invalid day"</span>)
+}
+</code></pre></div>
+<p><code>match</code> também pode produzir um valor:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> grade: <span class="t">String</span> = score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="s">"B"</span>
+  <span class="k">case</span> _ =&gt;
+    <span class="s">"F"</span>
+}
+</code></pre></div>
+<h3 id="ranges">Intervalos<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case 90..100 =&gt;</code> aceita todos os valores entre os limites, ambos incluídos. <code>80..&lt;90</code> deixa o final de fora.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">kind</span>(c: <span class="t">Char</span>): <span class="t">String</span> = c <span class="k">match</span> {
+  <span class="k">case</span> <span class="s">'a'</span>..<span class="s">'z'</span> | <span class="s">'A'</span>..<span class="s">'Z'</span> =&gt; <span class="s">"letter"</span>
+  <span class="k">case</span> <span class="s">'0'</span>..<span class="s">'9'</span> =&gt; <span class="s">"digit"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+
+<span class="k">def</span> <span class="f">level</span>(load: <span class="t">Double</span>): <span class="t">String</span> = load <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0.0</span>..&lt;<span class="n">0.5</span> =&gt; <span class="s">"low"</span>
+  <span class="k">case</span> <span class="n">0.5</span>..&lt;<span class="n">0.9</span> =&gt; <span class="s">"busy"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"full"</span>
+}
+</code></pre></div>
+<ul>
+<li>Os limites são comparados como fazem <code>&lt;=</code> e <code>&lt;</code>, então uma <code>String</code> ou uma <code>LocalDate</code> também funciona: <code>case start..end =&gt;</code>.</li>
+<li>Um <code>null</code> não está em nenhum intervalo.</li>
+<li>Intervalos não cobrem nenhum tipo por completo, então um <code>match</code> usado como valor ainda precisa de <code>case _ =&gt;</code>.</li>
+</ul>
+<h3 id="multiple-values-per-case">Vários valores por caso<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Agrupe vários valores em um único caso:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+num <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Other"</span>)
+}
+</code></pre></div>
+<h3 id="match-with-expressions">match com expressões<a class="anchor" href="#match-with-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+<span class="k">var</span> grade: <span class="t">String</span>? = <span class="k">null</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    grade = <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    grade = <span class="s">"B"</span>
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    grade = <span class="s">"C"</span>
+  <span class="k">case</span> _ =&gt;
+    grade = <span class="s">"F"</span>
+}
+
+<span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
+</code></pre></div>
+<h3 id="type-patterns-destructuring-and-guards">Padrões de tipo, desestruturação e guardas<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> também compara tipos e a estrutura de registros. Um padrão de tipo cria um novo nome que, no seu ramo, tem o tipo mais específico:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
+  <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
+  <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
+}
+</code></pre></div>
+<p>Registros são desestruturados por posição (<code>_</code> ignora um componente), e <code>if</code> acrescenta uma guarda a qualquer padrão:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">12</span>)
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">10</span> =&gt; <span class="f">println</span>(<span class="s">"big circle"</span>)
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle "</span> + r)
+  <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
+}
+</code></pre></div>
+<p>Padrões podem ser aninhados, inclusive os de tipo, de modo que um componente pode ser especializado ali mesmo e usado com o tipo mais específico:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
+<span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Wrap</span>(x: <span class="t">Object</span>)
+
+e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Add</span>(l, n: <span class="t">Num</span>) =&gt; <span class="f">println</span>(<span class="s">"added "</span> + n.<span class="f">v</span>())  <span class="c">// n is a Num here</span>
+  <span class="k">case</span> <span class="t">Add</span>(l, r) =&gt; <span class="f">println</span>(<span class="s">"added something else"</span>)
+  <span class="k">case</span> n: <span class="t">Num</span> =&gt; <span class="f">println</span>(<span class="s">"just "</span> + n.<span class="f">v</span>())
+}
+
+<span class="c">// Works for a component whose declared type is not a record, which a</span>
+<span class="c">// nested constructor pattern cannot express:</span>
+w <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Wrap</span>(s: <span class="t">String</span>) =&gt; <span class="f">println</span>(s.<span class="f">toUpperCase</span>())
+  <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
+}
+</code></pre></div>
+<p>Um componente também pode ser um valor, comparado com <code>==</code>: um literal, <code>null</code>, <code>Color::RED</code> ou uma expressão como <code>limit + 1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
+<span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+<span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+
+<span class="k">def</span> <span class="f">eval</span>(e: <span class="t">Expr</span>): <span class="t">Int</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Lit</span>(n) =&gt; n
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"+"</span>, l, r) =&gt; <span class="f">eval</span>(l) + <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"*"</span>, l, r) =&gt; <span class="f">eval</span>(l) * <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(op, _, _) =&gt; <span class="k">throw</span> <span class="k">new</span> <span class="t">Exception</span>(<span class="s">"unknown operator: "</span> + op)
+}
+</code></pre></div>
+<ul>
+<li>Um caso assim não cobre o seu registro: sem o último <code>case</code>, este <code>match</code> é E0042.</li>
+<li>Vários casos podem cobrir juntos um registro: <code>F(true, _)</code>, <code>F(false, true)</code> e <code>F(false, false)</code> dispensam o <code>case _</code>.</li>
+<li>Um nome sozinho sempre cria uma variável, então escreva constantes com a classe: <code>Color::RED</code>.</li>
+</ul>
+<p>Quando o tipo do valor comparado é uma interface <code>sealed</code>, o compilador verifica se todos os casos foram cobertos (E0042) e lista os subtipos que faltam. Com todos os casos tratados, <code>case _</code> é desnecessário.</p>
+<h3 id="matching-nested-java-types">Casamento com tipos Java aninhados<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um padrão de tipo pode nomear uma classe Java aninhada com pontos, como no código Java: <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. É assim que os tipos soma da própria biblioteca padrão são comparados por caso: <code>onion.Result</code> (<code>Ok</code>/<code>Err</code>), <code>onion.Outcome</code> (<code>Ok</code>/<code>Bad</code>) e <code>onion.Option</code> (<code>Some</code>/<code>None</code>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
+  <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
+}
+</code></pre></div>
+<p>A variável recupera os argumentos de tipo do valor comparado, como acontece com um <code>enum</code> do Onion, então <code>o.value()</code> é um <code>Int</code> e <code>e.error()</code> uma <code>String</code>. As três são interfaces Java <code>sealed</code>, e a verificação também lê a lista <code>permits</code> de uma classe Java: sem o <code>Result.Err</code> acima, o match é E0042, e com os dois casos o <code>case _</code> não é necessário. O mesmo vale para uma hierarquia selada de um jar seu.</p>
+<p>Uma classe aninhada também pode ser importada pelo nome com pontos, com ou sem apelido, e depois usada pelo nome simples:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Result</span>.<span class="t">Ok</span>
+  onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
+}
+</code></pre></div>
+<p>Um nome com pontos é lido como o Java lê: vence o maior prefixo que nomeia uma classe de nível superior, e o restante são classes-membro dentro dela. Por isso <code>a.b.C.D</code> é <code>D</code> dentro da classe <code>a.b.C</code> antes de ser <code>C.D</code> dentro da classe <code>a.b</code>. Um membro desconhecido (<code>Result.Okk</code>) é E0003, com uma sugestão tirada dos membros da classe externa (<code>did you mean: Result.Ok</code>).</p>
+<p>A desestruturação aceita qualquer registro, inclusive o de uma biblioteca compilada, escrito com o nome com pontos: <code>case Result.Ok(v) =&gt; v</code>.</p>
+<h3 id="regex-patterns">Padrões de expressão regular<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um literal de expressão regular é um padrão de primeira classe: <code>case re"..." (g1, g2)</code> compara uma <code>String</code> com uma expressão regular <strong>ancorada</strong> (a string inteira precisa casar) e associa os grupos de captura a variáveis locais <code>String</code>. As guardas podem usar esses grupos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"GET (\S+) HTTP/(\S+)"</span> (path, ver) =&gt; <span class="f">handleGet</span>(path, ver)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"POST (\S+)"</span> (path) =&gt; <span class="f">handlePost</span>(path)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (lo, hi) <span class="k">if</span> <span class="t">Integer</span>::<span class="f">parseInt</span>(lo) &lt; <span class="n">20</span> =&gt; <span class="f">low</span>(lo, hi)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"PING"</span> =&gt; <span class="f">pong</span>()   <span class="c">// exact-match test</span>
+  <span class="k">case</span> _ =&gt; <span class="f">bad</span>()
+}
+</code></pre></div>
+<p>Como o padrão é um literal, ele é validado na compilação: uma expressão regular malformada é E0059, e uma quantidade diferente de grupos e variáveis é E0060. O conteúdo é texto bruto: <code>\d</code> não precisa de escape duplo.</p>
+<h2 id="do-notation-monadic-composition">Notação do (composição monádica)<a class="anchor" href="#do-notation-monadic-composition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A notação do oferece uma sintaxe limpa para encadear operações em tipos monádicos como <code>Option</code>, <code>Result</code> e <code>Future</code>. Ela é convertida em chamadas a <code>flatMap</code>/<code>map</code>.</p>
+<h3 id="basic-syntax">Sintaxe básica<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">MonadType</span>] {
+  x &lt;- expr1   <span class="c">// Bind: extract value from monad</span>
+  y &lt;- expr2   <span class="c">// Chain multiple bindings</span>
+  <span class="k">yield</span> result   <span class="c">// Return: wrap result in monad</span>
+}
+</code></pre></div>
+<h3 id="with-option">Com Option<a class="anchor" href="#with-option" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Encadeie operações que podem falhar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">getEmail</span>(user: <span class="t">User</span>): <span class="t">Option</span>[<span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> email: <span class="t">Option</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  user &lt;- <span class="f">findUser</span>(<span class="n">42</span>)
+  email &lt;- <span class="f">getEmail</span>(user)
+  <span class="k">yield</span> email
+}
+
+<span class="c">// Equivalent to:</span>
+<span class="c">// findUser(42).flatMap((user) -&gt; getEmail(user).map((email) -&gt; email))</span>
+</code></pre></div>
+<h3 id="with-result">Com Result<a class="anchor" href="#with-result" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trate erros com elegância:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> result: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"2"</span>)
+  z &lt;- <span class="f">divide</span>(x, y)
+  <span class="k">yield</span> z
+}
+</code></pre></div>
+<h3 id="with-future">Com Future<a class="anchor" href="#with-future" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Componha operações assíncronas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">fetchPosts</span>(user: <span class="t">User</span>): <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> posts: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  posts &lt;- <span class="f">fetchPosts</span>(user)
+  <span class="k">yield</span> posts
+}
+</code></pre></div>
+<h3 id="with-list-comprehensions">Com List (compreensões)<a class="anchor" href="#with-list-comprehensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>do[List]</code> percorre todas as combinações de suas variáveis; é uma compreensão de lista:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> pairs = <span class="k">do</span>[<span class="t">List</span>] {
+  x &lt;- [<span class="n">1</span>, <span class="n">2</span>]
+  y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]
+  <span class="k">yield</span> x + y
+}
+<span class="c">// [1a, 1b, 2a, 2b]</span>
+</code></pre></div>
+<h3 id="intermediate-values-and-side-effects">Valores intermediários e efeitos colaterais<a class="anchor" href="#intermediate-values-and-side-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um bloco do contém apenas associações <code>x &lt;- expr</code> e um <code>yield</code> final. Não há <code>val</code>/<code>var</code> nem instruções soltas.</p>
+<ul>
+<li>Para dar nome a um valor intermediário, associe-o: <code>doubled &lt;- Option::some(x * 2)</code>.</li>
+<li>Em <code>do[Result]</code>, <code>y &lt;- Result::ok(e)</code> (ou <code>Result::successful(e)</code>) é o mesmo que <code>val y = e</code>; o tipo de erro do bloco vem então das outras associações. Isso vale apenas para <code>onion.Result</code>, não para uma classe sua chamada <code>Result</code>.</li>
+<li>Para executar um efeito colateral, coloque-o no bloco <code>yield</code>, antes do resultado.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s))
+<span class="k">def</span> <span class="f">validateRange</span>(n: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">if</span> n &lt; <span class="n">100</span> { <span class="t">Option</span>::<span class="f">some</span>(n) } <span class="k">else</span> { <span class="t">Option</span>::<span class="f">none</span>() }
+
+<span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"21"</span>)
+  doubled &lt;- <span class="t">Option</span>::<span class="f">some</span>(x * <span class="n">2</span>)   <span class="c">// an intermediate value</span>
+  y &lt;- <span class="f">validateRange</span>(doubled)
+  <span class="k">yield</span> {
+    <span class="f">println</span>(<span class="s">"Valid: "</span> + y)         <span class="c">// a side effect</span>
+    y
+  }
+}
+<span class="f">println</span>(result.<span class="f">get</span>())
+</code></pre></div>
+<p>Saída:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
+42
+</code></pre></div>
+<h3 id="error-short-circuiting">Interrupção em caso de erro<a class="anchor" href="#error-short-circuiting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Se qualquer etapa falhar, o bloco do inteiro termina ali:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// Success</span>
+  y &lt;- <span class="t">Option</span>::<span class="f">none</span>()      <span class="c">// Fails here - short circuits</span>
+  z &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">30</span>)    <span class="c">// Never executed</span>
+  <span class="k">yield</span> x + y + z
+}
+<span class="c">// result is Option::none()</span>
+</code></pre></div>
+<h2 id="break-and-continue">break e continue<a class="anchor" href="#break-and-continue" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="break-statement">A instrução break<a class="anchor" href="#break-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Sai de um laço antes do fim:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> <span class="k">true</span> {
+  <span class="k">if</span> i &gt;= <span class="n">5</span> {
+    <span class="k">break</span>
+  }
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="continue-statement">A instrução continue<a class="anchor" href="#continue-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Pula para a próxima iteração:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="k">if</span> i % <span class="n">2</span> == <span class="n">0</span> {
+    <span class="k">continue</span>  <span class="c">// Skip even numbers</span>
+  }
+  <span class="f">println</span>(i)  <span class="c">// Print odd numbers only</span>
+}
+</code></pre></div>
+<p>Saída: <code>1 3 5 7 9</code></p>
+<h3 id="labeled-break-and-continue">break e continue com rótulo<a class="anchor" href="#labeled-break-and-continue" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um laço pode ter um rótulo (<code>name: while ...</code>, <code>name: for ...</code>, <code>name: foreach ...</code> ou <code>name: do { ... } while ...</code>), e <code>break name</code> / <code>continue name</code> (o rótulo precisa estar na mesma linha que <code>break</code>/<code>continue</code>) se aplica a esse laço em vez do mais interno. É a única maneira de sair de um laço externo, ou de continuá-lo, de dentro de um laço aninhado. Usar um rótulo que não pertence a nenhum laço ao redor é <code>[E0058]</code>.</p>
+<p><code>break name</code> sai completamente do laço rotulado:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> i == <span class="n">1</span> &amp;&amp; j == <span class="n">1</span> {
+      <span class="k">break</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Saída:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+0,1
+0,2
+1,0
+</code></pre></div>
+<p><code>continue name</code> pula o resto dos dois corpos e vai direto para a próxima iteração do laço rotulado:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> j == <span class="n">1</span> {
+      <span class="k">continue</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Saída:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+1,0
+2,0
+</code></pre></div>
+<p>Um <code>break</code>/<code>continue</code> com rótulo também sai corretamente dos blocos <code>synchronized</code> e <code>try</code> (inclusive try-with-resources) que estejam entre ele e o laço rotulado: os monitores são liberados e os recursos são fechados exatamente como em uma saída normal.</p>
+<h2 id="exception-handling">Tratamento de exceções<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="try-catch">try-catch<a class="anchor" href="#try-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Trate exceções com blocos try-catch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">NumberFormatException</span>; }
+
+<span class="k">val</span> input: <span class="t">String</span> = <span class="s">"not a number"</span>
+
+<span class="k">try</span> {
+  <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(input)
+  <span class="f">println</span>(<span class="s">"Parsed: "</span> + number)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multiple-catch-blocks">Vários blocos catch<a class="anchor" href="#multiple-catch-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">FileNotFoundException</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">try</span> {
+  <span class="k">val</span> reader: <span class="t">FileReader</span> = <span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>)
+  <span class="c">// Use reader...</span>
+} <span class="k">catch</span> e: <span class="t">FileNotFoundException</span> {
+  <span class="f">println</span>(<span class="s">"File not found: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multi-catch">Captura múltipla<a class="anchor" href="#multi-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um único bloco para vários tipos de exceção:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> {
+  <span class="f">println</span>(<span class="s">"bad state or argument: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"anything else"</span>)
+}
+</code></pre></div>
+<h3 id="try-with-resources">try-with-resources<a class="anchor" href="#try-with-resources" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Recursos declarados entre parênteses depois de <code>try</code> são fechados automaticamente ao sair do bloco, normalmente ou por exceção. Vários recursos são fechados na ordem inversa da declaração; <code>catch</code>/<code>finally</code> combinam como de costume:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.* }
+
+<span class="k">try</span> (<span class="k">val</span> reader = <span class="k">new</span> <span class="t">BufferedReader</span>(<span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>))) {
+  <span class="f">println</span>(reader.<span class="f">readLine</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+
+<span class="k">try</span> (<span class="k">val</span> a = <span class="f">openA</span>(); <span class="k">val</span> b = <span class="f">openB</span>()) {
+  <span class="c">// b closes first, then a</span>
+}
+</code></pre></div>
+<p>O tipo do recurso precisa de um método <code>close(): void</code> (os <code>AutoCloseable</code> / <code>Closeable</code> do Java funcionam diretamente).</p>
+<h3 id="accessing-exception-information">Acessando as informações da exceção<a class="anchor" href="#accessing-exception-information" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> result: <span class="t">Int</span> = <span class="n">10</span> / <span class="n">0</span>
+} <span class="k">catch</span> e: <span class="t">ArithmeticException</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + e.<span class="f">getMessage</span>())
+  <span class="f">println</span>(<span class="s">"Type: "</span> + e.<span class="f">getClass</span>().<span class="f">getName</span>())
+}
+</code></pre></div>
+<h2 id="control-flow-best-practices">Boas práticas de controle de fluxo<a class="anchor" href="#control-flow-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="early-return">Retorno antecipado<a class="anchor" href="#early-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use retornos antecipados para reduzir o aninhamento:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processData</span>(data: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> data == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> data.<span class="f">length</span>() == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="c">// Process data...</span>
+  <span class="k">return</span> data.<span class="f">length</span>()
+}
+</code></pre></div>
+<h3 id="guard-clauses">Cláusulas de guarda<a class="anchor" href="#guard-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Valide as precondições logo no início:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Error: Division by zero"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">return</span> a / b
+}
+</code></pre></div>
+<h3 id="avoid-deep-nesting">Evite aninhamento profundo<a class="anchor" href="#avoid-deep-nesting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Prefira código plano a condições muito aninhadas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Bad: Deep nesting</span>
+<span class="k">if</span> condition1 {
+  <span class="k">if</span> condition2 {
+    <span class="k">if</span> condition3 {
+      <span class="c">// Code here</span>
+    }
+  }
+}
+
+<span class="c">// Good: Early returns or guard clauses</span>
+<span class="k">if</span> !condition1 { <span class="k">return</span> }
+<span class="k">if</span> !condition2 { <span class="k">return</span> }
+<span class="k">if</span> !condition3 { <span class="k">return</span> }
+<span class="c">// Code here</span>
+</code></pre></div>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../functions/">Funções</a> - Definição de funções e lambdas</li>
+<li><a href="../classes-and-objects/">Classes e objetos</a> - Orientação a objetos em Onion</li>
+<li><a href="../../examples/basic/">Exemplos</a> - Veja o controle de fluxo em ação</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/control-flow.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../variables-and-types/"><span>Anterior</span>Variáveis e tipos</a>
+<a class="next" rel="next" href="../functions/"><span>Próxima</span>Funções</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#conditional-statements">Instruções condicionais</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Controle de fluxo como expressão</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Atribuição em condições</a></li>
+<li><a href="#loops">Laços</a></li>
+<li class="sub"><a href="#while-loop">Laço while</a></li>
+<li class="sub"><a href="#for-loop">Laço for</a></li>
+<li class="sub"><a href="#do-while-loop">Laço do-while</a></li>
+<li class="sub"><a href="#foreach-loop">Laço foreach</a></li>
+<li><a href="#pattern-matching">Casamento de padrões</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">Intervalos</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Vários valores por caso</a></li>
+<li class="sub"><a href="#match-with-expressions">match com expressões</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Padrões de tipo, desestruturação e guardas</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Casamento com tipos Java aninhados</a></li>
+<li class="sub"><a href="#regex-patterns">Padrões de expressão regular</a></li>
+<li><a href="#do-notation-monadic-composition">Notação do (composição monádica)</a></li>
+<li class="sub"><a href="#basic-syntax">Sintaxe básica</a></li>
+<li class="sub"><a href="#with-option">Com Option</a></li>
+<li class="sub"><a href="#with-result">Com Result</a></li>
+<li class="sub"><a href="#with-future">Com Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">Com List (compreensões)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Valores intermediários e efeitos colaterais</a></li>
+<li class="sub"><a href="#error-short-circuiting">Interrupção em caso de erro</a></li>
+<li><a href="#break-and-continue">break e continue</a></li>
+<li class="sub"><a href="#break-statement">A instrução break</a></li>
+<li class="sub"><a href="#continue-statement">A instrução continue</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">break e continue com rótulo</a></li>
+<li><a href="#exception-handling">Tratamento de exceções</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Vários blocos catch</a></li>
+<li class="sub"><a href="#multi-catch">Captura múltipla</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">Acessando as informações da exceção</a></li>
+<li><a href="#control-flow-best-practices">Boas práticas de controle de fluxo</a></li>
+<li class="sub"><a href="#early-return">Retorno antecipado</a></li>
+<li class="sub"><a href="#guard-clauses">Cláusulas de guarda</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Evite aninhamento profundo</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

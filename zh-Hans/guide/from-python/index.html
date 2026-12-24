@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>致 Python 程序员 - Onion Programming Language</title>
+<meta name="description" content="脚本仍然是一个文件、一条命令。不同之处在于，Onion 在第一行运行之前就检查类型，并且在 JVM 上启动。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="致 Python 程序员 - Onion Programming Language">
+<meta property="og:description" content="脚本仍然是一个文件、一条命令。不同之处在于，Onion 在第一行运行之前就检查类型，并且在 JVM 上启动。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/from-python/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-python/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-python/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-python/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-python/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-python/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-python/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-python/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-python/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-python/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-python/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-python/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-python/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-python/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-python/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-python/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-python/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-python/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/" class="open">快速入门</a></li>
+<li><a href="../overview/">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">快速入门</a><ul>
+<li><a href="../../getting-started/installation/">安装</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">快速上手</a></li>
+<li><a href="../from-java/">致 Java 程序员</a></li>
+<li><a href="../from-kotlin/">致 Kotlin 程序员</a></li>
+<li><a href="./" aria-current="page">致 Python 程序员</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">语言指南</a></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-python-programmers">致 Python 程序员<a class="anchor" href="#onion-for-python-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#the-same-program">同一个程序</a></li>
+<li><a href="#spelling">写法</a></li>
+<li><a href="#everyday-tasks">日常任务</a></li>
+<li><a href="#what-will-surprise-you">会让你意外的地方</a></li>
+<li><a href="#your-tools">你的工具</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>脚本仍然是一个文件、一条命令。不同之处在于，Onion 在第一行运行之前就检查类型，并且在 JVM 上启动。</p>
+<h2 id="the-same-program">同一个程序<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">count</span>(words: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> w <span class="k">in</span> words {
+    result[w] = result.<span class="f">getOrDefault</span>(w, <span class="n">0</span>) + <span class="n">1</span>
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> text = <span class="s">"the cat and the dog and the bird"</span>
+<span class="k">val</span> counts = <span class="f">count</span>(text.<span class="f">split</span>(<span class="s">" "</span>).toList)
+<span class="k">foreach</span> (word, n) <span class="k">in</span> counts {
+  <span class="k">if</span> n &gt; <span class="n">1</span> { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>word<span class="i">}</span><span class="s">: </span><span class="i">#{</span>n<span class="i">}</span><span class="s">"</span>) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the: 3
+and: 2
+</code></pre></div>
+<p>把它保存为 <code>count.on</code>，用 <code>onion count.on</code> 运行。</p>
+<h2 id="spelling">写法<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>x = 1</code></td><td><code>val x = 1</code>；如果它会变，用 <code>var x = 1</code></td></tr>
+<tr><td><code>def add(a, b): return a + b</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td>缩进</td><td><code>{ ... }</code>；如何缩进由你决定</td></tr>
+<tr><td><code>if a: ... elif b: ... else: ...</code></td><td><code>if a { ... } else if b { ... } else { ... }</code></td></tr>
+<tr><td><code>for x in xs:</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>for i, x in enumerate(xs):</code></td><td><code>foreach (i, x) in xs.withIndex() { ... }</code></td></tr>
+<tr><td><code>for i in range(10):</code></td><td><code>foreach i in 0..&lt;10 { ... }</code></td></tr>
+<tr><td><code>for k, v in d.items():</code></td><td><code>foreach (k, v) in d { ... }</code></td></tr>
+<tr><td><code>None</code>, <code>x is None</code></td><td><code>null</code>, <code>x == null</code></td></tr>
+<tr><td>对缺失的值用 <code>x or default</code></td><td><code>x ?: default</code></td></tr>
+<tr><td><code>a if c else b</code></td><td><code>if c { a } else { b }</code></td></tr>
+<tr><td><code>and</code>, <code>or</code>, <code>not</code></td><td><code>&amp;&amp;</code>, <code>||</code>, <code>!</code></td></tr>
+<tr><td><code>f"{name}: {n}"</code></td><td><code>"#{name}: #{n}"</code></td></tr>
+<tr><td><code>[1, 2]</code>, <code>{"a": 1}</code>, <code>{}</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>, <code>[:]</code></td></tr>
+<tr><td><code>[x * 2 for x in xs if x &gt; 1]</code></td><td><code>xs.filter { x -&gt; x &gt; 1 }.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>lambda x: x * 2</code></td><td><code>x -&gt; x * 2</code></td></tr>
+<tr><td><code>s[1:4]</code>, <code>len(s)</code></td><td><code>s[1..&lt;4]</code>, <code>s.length</code></td></tr>
+<tr><td><code>len(xs)</code>, <code>xs.append(1)</code></td><td><code>xs.size</code>, <code>xs &lt;&lt; 1</code></td></tr>
+<tr><td><code>@dataclass class P: x: int</code></td><td><code>record P(x: Int)</code></td></tr>
+<tr><td><code>self.x</code></td><td><code>this.x</code>，或只写 <code>x</code></td></tr>
+<tr><td><code>match v: case 1: ...</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>raise ValueError("no")</code></td><td><code>throw new IllegalArgumentException("no")</code></td></tr>
+<tr><td><code>try: ... except IOError as e:</code></td><td><code>try { ... } catch e: IOException { ... }</code></td></tr>
+<tr><td><code>with open(p) as f:</code></td><td><code>try (val f = ...) { ... }</code></td></tr>
+<tr><td><code># comment</code></td><td><code>// comment</code></td></tr>
+</tbody></table></div>
+<h2 id="everyday-tasks">日常任务<a class="anchor" href="#everyday-tasks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Python / Onion" tabindex="0"><table>
+<thead><tr><th>Python</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Path(p).read_text()</code></td><td><code>file(p).text()</code></td></tr>
+<tr><td><code>for line in open(p):</code></td><td><code>Files::eachLine(p) { line -&gt; ... }</code></td></tr>
+<tr><td><code>csv.DictReader(open(p))</code></td><td><code>file(p).csvRows()</code></td></tr>
+<tr><td><code>json.loads(s)</code></td><td><code>Json::parse(s)</code>，或带 <code>shape doc = json</code> 的记录</td></tr>
+<tr><td><code>requests.get(url).text</code></td><td><code>Http::get(url)</code></td></tr>
+<tr><td><code>subprocess.run([...])</code></td><td><code>Proc::run("git", "status")</code></td></tr>
+<tr><td><code>re.fullmatch(r"(\d+)-(\d+)", s)</code></td><td><code>s match { case re"(\d+)-(\d+)" (a, b) =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>os.environ.get("PORT", "80")</code></td><td><code>Config::getEnv("PORT", "80")</code></td></tr>
+<tr><td><code>logging.info(...)</code></td><td><code>Log::info(...)</code></td></tr>
+<tr><td><code>argparse</code></td><td><code>main</code> 的参数，见下文</td></tr>
+<tr><td><code>if __name__ == "__main__":</code></td><td>不需要</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(path: <span class="t">String</span>, limit: <span class="t">Int</span> = <span class="n">10</span>, quiet: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">val</span> lines = <span class="f">file</span>(path).<span class="f">lines</span>()
+  <span class="k">if</span> !quiet { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>lines.size<span class="i">}</span><span class="s"> lines"</span>) }
+  <span class="k">foreach</span> line <span class="k">in</span> lines.<span class="f">take</span>(limit) { <span class="f">println</span>(line) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion head.on notes.txt --limit 1
+2 lines
+first line
+</code></pre></div>
+<p>命令行选项、到 <code>Int</code> 的转换和 <code>--help</code> 都来自这些参数。</p>
+<h2 id="what-will-surprise-you">会让你意外的地方<a class="anchor" href="#what-will-surprise-you" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>整数有大小限制。</strong> <code>Int</code> 有 32 位，<code>Long</code> 有 64 位，溢出时会回绕。<code>BigInteger</code> 像 Python 一样会自动变大。<code>7 / 2</code> 等于 <code>3</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigInteger</span> }
+
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2</span>)
+<span class="f">println</span>(<span class="n">7</span> / <span class="n">2.0</span>)
+<span class="f">println</span>(<span class="n">2147483647</span> + <span class="n">1</span>)
+<span class="f">println</span>(<span class="t">BigInteger</span>::<span class="f">valueOf</span>(<span class="n">2L</span>).<span class="f">pow</span>(<span class="n">100</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">3
+3.5
+-2147483648
+1267650600228229401496703205376
+</code></pre></div>
+<p><strong>类型错误会让程序在启动之前就停下</strong>，哪怕那一行很少执行：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">half</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n / <span class="n">2</span>
+<span class="f">half</span>(<span class="s">"ten"</span>)
+</code></pre></div>
+<p><strong><code>null</code> 需要明确允许。</strong> 可能缺失的值，类型带有 <code>?</code>。你必须决定缺失时怎么办，否则程序无法编译：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">find</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="f">println</span>(<span class="f">find</span>(<span class="n">2</span>) ?: <span class="s">"nobody"</span>)
+<span class="k">val</span> name = <span class="f">find</span>(<span class="n">1</span>)
+<span class="k">if</span> name != <span class="k">null</span> { <span class="f">println</span>(name.<span class="f">toUpperCase</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+ANN
+</code></pre></div>
+<p><strong>条件必须是 <code>Boolean</code>。</strong> 写 <code>if xs.isEmpty()</code>，而不是 <code>if xs</code>。</p>
+<p><strong>线程真正并行运行。</strong> 没有全局锁，所以共享数据时要小心。参见<a href="../../../reference/stdlib/">标准库</a>中的 <code>Concurrent</code> 模块。</p>
+<h2 id="your-tools">你的工具<a class="anchor" href="#your-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="你在用 / 在这里" tabindex="0"><table>
+<thead><tr><th>你在用</th><th>在这里</th></tr>
+</thead>
+<tbody>
+<tr><td>不带文件的 <code>python</code></td><td><code>onion repl</code></td></tr>
+<tr><td><code>pip install x</code>, <code>requirements.txt</code></td><td><code>onion add group:name</code>、<code>onion.toml</code> 和 <code>onion.lock</code></td></tr>
+<tr><td>给 <code>uv run</code> 或 <code>pipx</code> 用的注释</td><td>脚本开头的 <code>//&gt; using dep "group:name:version"</code></td></tr>
+<tr><td><code>venv</code></td><td>不需要。每个项目写明自己的库</td></tr>
+<tr><td>PyPI</td><td><a href="https://central.sonatype.com">Maven Central</a>；查找 Onion 库用 <code>onion search</code></td></tr>
+<tr><td><code>pytest</code></td><td><code>onion test</code>。参见<a href="../testing/">测试</a></td></tr>
+<tr><td><code>black</code></td><td><code>onion fmt</code>，只调整空白</td></tr>
+<tr><td><code>pdb</code></td><td>JVM 调试器。参见<a href="../debugging/">调试</a></td></tr>
+</tbody></table></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../getting-started/quick-start/">快速上手</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../shapes/">Shape</a> - 把 JSON 和日志读入记录，并得到每一个错误</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/from-python.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../from-kotlin/"><span>上一页</span>致 Kotlin 程序员</a>
+<a class="next" rel="next" href="../overview/"><span>下一页</span>概览</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#the-same-program">同一个程序</a></li>
+<li><a href="#spelling">写法</a></li>
+<li><a href="#everyday-tasks">日常任务</a></li>
+<li><a href="#what-will-surprise-you">会让你意外的地方</a></li>
+<li><a href="#your-tools">你的工具</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

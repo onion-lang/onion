@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: handoff, the command-line tools - Onion Programming Language</title>
+<meta name="description" content="Date: 2026-12-21. Goal: no Scala left under src/main/scala/onion/tools/.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: handoff, the command-line tools - Onion Programming Language">
+<meta property="og:description" content="Date: 2026-12-21. Goal: no Scala left under src/main/scala/onion/tools/.">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-cli-handoff/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="./" aria-current="page">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-handoff-the-command-line-tools">Self-hosting handoff: the command-line tools<a class="anchor" href="#self-hosting-handoff-the-command-line-tools" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#current-status">Current status</a></li>
+<li><a href="#merged">Merged</a></li>
+<li><a href="#open">Open</a></li>
+<li><a href="#parked-not-pushed-as-a-pr">Parked (not pushed as a PR)</a></li>
+<li><a href="#still-scala-under-tools-after-that">Still Scala under tools/ after that</a></li>
+<li><a href="#tips">Tips</a></li>
+</ul></details>
+<p>Date: 2026-12-21. Goal: no Scala left under <code>src/main/scala/onion/tools/</code>.</p>
+<h2 id="current-status">Current status<a class="anchor" href="#current-status" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The entry point patch has been applied and the last Scala sources under
+<code>src/main/scala/onion/tools/</code> have been removed. The following handoff describes
+the earlier checkout. See <a href="../self-hosting-cli/">CLI</a>, <a href="../self-hosting-project/">project commands</a>
+and <a href="../self-hosting-tools/">other tools</a> for the current implementation.</p>
+<h2 id="merged">Merged<a class="anchor" href="#merged" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>3777: <code>//&gt; using</code> value checks + script dependency resolution in Onion (<code>OnionScriptDirectives.on</code>).</li>
+<li>3783: Shell / REPL compile helpers / <code>onion</code> dispatch in Onion (<code>OnionShell.on</code>, <code>ReplCompiling.on</code>); <code>ReplSupport.scala</code> deleted.</li>
+</ul>
+<h2 id="open">Open<a class="anchor" href="#open" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>PR 3793 (MERGED): <code>onion migrate</code> entry + benchmark compile
+scenarios in Onion, <code>package.scala</code> removed, <code>CompilerConfig.basic/forTools/withWarningLevel/withJars</code>
+(Onion-callable factories). testFull en/ja passed (16,748), CI green.</li>
+</ul>
+<h2 id="parked-not-pushed-as-a-pr">Parked (not pushed as a PR)<a class="anchor" href="#parked-not-pushed-as-a-pr" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Patch <a href="../handoff/cli-entry-points.patch"><code>handoff/cli-entry-points.patch</code></a> (<code>git am</code> it), made on top of main after 3793.
+<ul>
+<li>Deletes <code>FrontEnds.scala</code>, <code>CompilerFrontend.scala</code>, <code>ScriptRunner.scala</code>, <code>OnionCli.scala</code>, <code>Shell.scala</code>,
+<code>daemon/CompilerWork.scala</code>.</li>
+<li>Onion replacements keep the same class names: <code>onion.tools.CompilerFrontend</code>, <code>ScriptRunner</code>
+(with nested record <code>Prepared</code>; <code>prepare</code> returns <code>ScriptPreparation(exitCode, prepared?)</code>), <code>OnionCli</code>,
+<code>LegacyCommands</code>, <code>onion.tools.daemon.CompilerWork</code> (in <code>OnionScriptRunner.on</code>, <code>OnionShell.on</code>,
+<code>onion-late/onion/tools/daemon/CompilerWork.on</code>).</li>
+<li>Specs: <code>Shell</code> moved to <code>src/test/scala/onion/tools/Shell.scala</code> as a test helper over <code>OnionShell</code>,
+so the ~4,400 <code>Shell.Success/Failure</code> matches stay as they are. <code>FrontEndsParitySpec</code> updated.</li>
+<li>State: <code>Test/compile</code> passes. Not yet run: targeted specs (OnionCliSpec, DaemonSpec, FrontEndsParitySpec,
+Project*IntegrationSpec, HelloWorldSpec) and testFull en/ja. Specs that may need edits: <code>OnionCliSpec</code>,
+<code>ProjectTestIntegrationSpec</code> (they call <code>OnionCli.run(..., legacy, projects)</code>; now a public static).</li>
+<li>Watch: <code>CompilerWork</code> redirects Scala <code>Console</code> with Onion lambdas passed as <code>scala.Function0</code>; check
+<code>DaemonSpec</code>. The build runs <code>onion.tools.CompilerFrontend</code> from the late classes (build.sbt), so run
+<code>sbt Compile/managedResources</code> and a full build after applying.</li>
+</ul></li>
+</ul>
+<h2 id="still-scala-under-tools-after-that">Still Scala under tools/ after that<a class="anchor" href="#still-scala-under-tools-after-that" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>ScriptDirectives.scala</code>, <code>ScriptDependencies.scala</code>, <code>CompiledClassWriter.scala</code>, and all of
+<code>tools/project/*.scala</code> (incl. <code>ProjectInOnion.scala</code>; the other project files call it). Also <code>doc/</code> and
+<code>format/</code> (other threads). Approach: make the Onion late source carry the same class names, point specs
+at it (late classes ARE on the test compile classpath), delete the Scala.</li>
+<li>Then: <code>ClassTable.scala</code>, <code>AbstractTable.scala</code>, <code>OrderedTable.scala</code>, <code>MultiTable.scala</code> (assigned, not started).</li>
+</ul>
+<h2 id="tips">Tips<a class="anchor" href="#tips" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Late sources: block bodies need explicit <code>return</code>; <code>module</code>, <code>match</code>, <code>self</code>, <code>internal</code>, <code>record</code>,
+<code>instance</code> are reserved; Scala default args are not visible (use the <code>CompilerConfig</code> factories);
+a Scala <code>copy</code> works when every argument is passed; constructor delegation is <code>def this(a) : this(a, b) { }</code>.</li>
+<li>sbt: Google Maven mirror (Maven Central rate-limits shared IPs); testFull with -Xmx10G, ~25 min/locale.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-cli-handoff.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-handoff/"><span>Previous</span>Self-hosting: handoff</a>
+<a class="next" rel="next" href="../self-hosting-contracts/"><span>Next</span>Self-hosting: the contract passes</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#current-status">Current status</a></li>
+<li><a href="#merged">Merged</a></li>
+<li><a href="#open">Open</a></li>
+<li><a href="#parked-not-pushed-as-a-pr">Parked (not pushed as a PR)</a></li>
+<li><a href="#still-scala-under-tools-after-that">Still Scala under tools/ after that</a></li>
+<li><a href="#tips">Tips</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

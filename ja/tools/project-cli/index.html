@@ -1,5672 +1,864 @@
-
-<!doctype html>
-<html lang="en" class="no-js">
-  <head>
-    
-      <meta charset="utf-8">
-      <meta name="viewport" content="width=device-width,initial-scale=1">
-      
-        <meta name="description" content="A statically-typed, object-oriented programming language for the JVM">
-      
-      
-        <meta name="author" content="Onion Language Team">
-      
-      
-        <link rel="canonical" href="https://onion-lang.org/ja/tools/project-cli/">
-      
-      
-        <link rel="prev" href="../script-runner/">
-      
-      
-        <link rel="next" href="../repl/">
-      
-      
-        
-      
-      
-      <link rel="icon" href="../../../assets/favicon.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
-    
-    
-      
-        <title>プロジェクトCLI - Onion Programming Language</title>
-      
-    
-    
-      <link rel="stylesheet" href="../../../assets/stylesheets/main.57a0d79d.min.css">
-      
-        
-        <link rel="stylesheet" href="../../../assets/stylesheets/palette.fb2fffe2.min.css">
-      
-      
-
-
-    
-    
-      
-    
-    
-      
-        
-        
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
-        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
-      
-    
-    
-    <script>__md_scope=new URL("../../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
-    
-      
-
-    
-    
-  </head>
-  
-  
-    
-    
-      
-    
-    
-    
-    
-    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple">
-  
-    
-    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
-    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
-    <label class="md-overlay" for="__drawer"></label>
-    <div data-md-component="skip">
-      
-        
-        <a href="#clionion-newbuildruntestclean" class="md-skip">
-          Skip to content
-        </a>
-      
-    </div>
-    <div data-md-component="announce">
-      
-    </div>
-    
-    
-      
-
-<header class="md-header" data-md-component="header">
-  <nav class="md-header__inner md-grid" aria-label="Header">
-    <a href="../../.." title="Onion Programming Language" class="md-header__button md-logo" aria-label="Onion Programming Language" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
-    <label class="md-header__button md-icon" for="__drawer">
-      
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-    </label>
-    <div class="md-header__title" data-md-component="header-title">
-      <div class="md-header__ellipsis">
-        <div class="md-header__topic">
-          <span class="md-ellipsis">
-            Onion Programming Language
-          </span>
-        </div>
-        <div class="md-header__topic" data-md-component="header-topic">
-          <span class="md-ellipsis">
-            
-              プロジェクトCLI
-            
-          </span>
-        </div>
-      </div>
-    </div>
-    
-      
-        <form class="md-header__option" data-md-component="palette">
-  
-    
-    
-    
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
-    
-      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
-      </label>
-    
-  
-    
-    
-    
-    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="purple"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
-    
-      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
-      </label>
-    
-  
-</form>
-      
-    
-    
-      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
-    
-    
-    
-      
-      
-        <label class="md-header__button md-icon" for="__search">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        </label>
-        <div class="md-search" data-md-component="search" role="dialog">
-  <label class="md-search__overlay" for="__search"></label>
-  <div class="md-search__inner" role="search">
-    <form class="md-search__form" name="search">
-      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
-      <label class="md-search__icon md-icon" for="__search">
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
-        
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-      </label>
-      <nav class="md-search__options" aria-label="Search">
-        
-        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
-          
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
-        </button>
-      </nav>
-      
-        <div class="md-search__suggest" data-md-component="search-suggest"></div>
-      
-    </form>
-    <div class="md-search__output">
-      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
-        <div class="md-search-result" data-md-component="search-result">
-          <div class="md-search-result__meta">
-            Initializing search
-          </div>
-          <ol class="md-search-result__list" role="presentation"></ol>
-        </div>
-      </div>
-    </div>
-  </div>
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>プロジェクトCLI - Onion Programming Language</title>
+<meta name="description" content="onion コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや REPLと共存します。new・init・build・run・test・check・explain・mcp・search・add・remove…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="プロジェクトCLI - Onion Programming Language">
+<meta property="og:description" content="onion コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや REPLと共存します。new・init・build・run・test・check・explain・mcp・search・add・remove…">
+<link rel="canonical" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/project-cli/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/project-cli/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/project-cli/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
 </div>
-      
-    
-    
-      <div class="md-header__source">
-        <a href="https://github.com/onion-lang/onion" title="Go to repository" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
-  </div>
-  <div class="md-source__repository">
-    onion-lang/onion
-  </div>
-</a>
-      </div>
-    
-  </nav>
-  
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../../guide/overview/">言語ガイド</a></li>
+<li><a href="../../guide/testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../compiler/" class="open">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
 </header>
-    
-    <div class="md-container" data-md-component="container">
-      
-      
-        
-          
-            
-<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
-  <div class="md-grid">
-    <ul class="md-tabs__list">
-      
-        
-  
-  
-  
-  
-    <li class="md-tabs__item">
-      <a href="../../.." class="md-tabs__link">
-        
-  
-  
-    
-  
-  Home
-
-      </a>
-    </li>
-  
-
-      
-        
-  
-  
-  
-    
-  
-  
-    
-    
-      <li class="md-tabs__item md-tabs__item--active">
-        <a href="../../" class="md-tabs__link">
-          
-  
-  
-  日本語
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../getting-started/installation/" class="md-tabs__link">
-          
-  
-  
-  Getting Started
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../guide/overview/" class="md-tabs__link">
-          
-  
-  
-  Language Guide
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../examples/overview/" class="md-tabs__link">
-          
-  
-  
-  Examples
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../tools/compiler/" class="md-tabs__link">
-          
-  
-  
-  Tools
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../batteries/llm/" class="md-tabs__link">
-          
-  
-  
-  Batteries
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../reference/specification/" class="md-tabs__link">
-          
-  
-  
-  Reference
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../contributing/development/" class="md-tabs__link">
-          
-  
-  
-  Contributing
-
-        </a>
-      </li>
-    
-  
-
-      
-        
-  
-  
-  
-  
-    
-    
-      <li class="md-tabs__item">
-        <a href="../../../design/typed-boundaries/" class="md-tabs__link">
-          
-  
-  
-  Design Notes
-
-        </a>
-      </li>
-    
-  
-
-      
-    </ul>
-  </div>
-</nav>
-          
-        
-      
-      <main class="md-main" data-md-component="main">
-        <div class="md-main__inner md-grid">
-          
-            
-              
-              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-
-  
-
-
-<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
-  <label class="md-nav__title" for="__drawer">
-    <a href="../../.." title="Onion Programming Language" class="md-nav__button md-logo" aria-label="Onion Programming Language" data-md-component="logo">
-      
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
-
-    </a>
-    Onion Programming Language
-  </label>
-  
-    <div class="md-nav__source">
-      <a href="https://github.com/onion-lang/onion" title="Go to repository" class="md-source" data-md-component="source">
-  <div class="md-source__icon md-icon">
-    
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
-  </div>
-  <div class="md-source__repository">
-    onion-lang/onion
-  </div>
-</a>
-    </div>
-  
-  <ul class="md-nav__list" data-md-scrollfix>
-    
-      
-      
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../.." class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Home
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-        
-        
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    日本語
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    日本語
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ホーム
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_2" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_2" id="__nav_2_2_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    はじめに
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_2_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_2">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    はじめに
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../getting-started/installation/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    インストール
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../getting-started/hello-world/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Hello World
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../getting-started/quick-start/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    クイックスタート
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_3" id="__nav_2_3_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    言語ガイド
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    言語ガイド
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/overview/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    言語概要
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/basic-syntax/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    基本構文
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/variables-and-types/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    変数と型
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/null-safety/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Null安全
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/control-flow/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    制御フロー
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/functions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    関数
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/lambda-expressions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ラムダ式
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/classes-and-objects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    クラスとオブジェクト
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/inheritance/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    継承
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/collections/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    コレクション
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/type-classes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    型クラス
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/java-interop/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Javaとの相互運用
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/shapes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Shape
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    tool と capability
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../guide/scripting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    スクリプティング
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_4" id="__nav_2_4_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    サンプル集
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    サンプル集
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    概要
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/basic/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    基本例
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/oop/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    オブジェクト指向の例
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    tool
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/functional/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    関数型の例
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/scripting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    スクリプティングとCLI
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/json-http/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JSONとHTTP
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/async/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    非同期・並行処理
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../examples/error-handling/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    エラーハンドリング
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
-      
-        
-        
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2_5" checked>
-        
-          
-          <label class="md-nav__link" for="__nav_2_5" id="__nav_2_5_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ツール
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_5_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_2_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    ツール
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../compiler/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    コンパイラ（onionc）
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../script-runner/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    スクリプトランナー（onion）
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-    
-  
-  
-  
-    <li class="md-nav__item md-nav__item--active">
-      
-      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
-      
-      
-        
-      
-      
-        <label class="md-nav__link md-nav__link--active" for="__toc">
-          
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    プロジェクトCLI
-  
-
-    
-  </span>
-  
-  
-
-          <span class="md-nav__icon md-icon"></span>
-        </label>
-      
-      <a href="./" class="md-nav__link md-nav__link--active">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    プロジェクトCLI
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-      
-        
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        クイックスタート
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        コマンド
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="コマンド">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#onion-test-report-xml" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion test --report-xml
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-fmt" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion fmt
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-migrate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion migrate
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-doc" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion doc
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        マニフェスト
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="マニフェスト">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#dependencies" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        [dependencies]
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#repositories" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        [[repositories]]
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        まだ対応していないこと
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onionlock" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion.lock
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ソースレイアウト
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ビルドキャッシュ
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        エントリーポイントの規約
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        テスト
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_9" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        クリーン
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#repl" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        スクリプト・REPLとの互換性
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_10" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        対象外の機能
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_11" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        次のステップ
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../repl/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    REPL
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../language-server/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    言語サーバー
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_6" id="__nav_2_6_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    バッテリー
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    バッテリー
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../batteries/llm/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    LLM（Claude）
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_7" id="__nav_2_7_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    リファレンス
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    リファレンス
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/specification/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    言語仕様
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/stdlib/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    標準ライブラリ
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    効果
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    APIドキュメント (oniondoc)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/compiler-architecture/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    コンパイラアーキテクチャ
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../reference/error-codes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    エラーコード
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../migration/pre-1.0/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    1.0 への移行
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_7_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_7_8" id="__nav_2_7_8_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    コンパイラ内部
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="3" aria-labelledby="__nav_2_7_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_7_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    コンパイラ内部
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../compiler/tail-call-optimization/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    末尾呼び出し最適化
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_8" id="__nav_2_8_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    コントリビューション
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    コントリビューション
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../contributing/development/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    開発ガイド
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../contributing/building/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ソースからビルド
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../contributing/syntax-highlighting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    シンタックスハイライト
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../RELEASING/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    リリース手順
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../CLAUDE_ja/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Claude Code ガイダンス
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-          
-          
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--section md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_2_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_2_9" id="__nav_2_9_label" tabindex="">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    デザインノート
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_2_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_2_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    デザインノート
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../GENERICS_DESIGN/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    ジェネリクス設計
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../parser-refactoring/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    パーサーリファクタリング
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../quality-bar/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    品質基準
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
-        
-          
-          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Getting Started
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_3">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Getting Started
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../getting-started/installation/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Installation
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../getting-started/hello-world/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Hello World
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../getting-started/quick-start/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Quick Start
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
-        
-          
-          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Language Guide
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_4">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Language Guide
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/overview/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Overview
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/basic-syntax/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Basic Syntax
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/variables-and-types/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Variables and Types
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/control-flow/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Control Flow
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/functions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Functions
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/classes-and-objects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Classes and Objects
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/inheritance/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Inheritance
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/null-safety/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Null Safety
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/lambda-expressions/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Lambda Expressions
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/collections/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Collections
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/type-classes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Type Classes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/shapes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Shapes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tools and Capabilities
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/scripting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scripting
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../guide/java-interop/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Java Interoperability
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
-        
-          
-          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Examples
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_5">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Examples
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/overview/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Overview
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/basic/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Basic Programs
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/oop/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Object-Oriented Examples
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/tools/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tools
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/functional/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Functional Programming
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/scripting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Scripting & CLI
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/json-http/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    JSON & HTTP
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/async/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Async & Concurrency
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../examples/error-handling/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Error Handling
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
-        
-          
-          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tools
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_6">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Tools
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../tools/compiler/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compiler (onionc)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../tools/script-runner/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Script Runner (onion)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../tools/project-cli/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Project CLI
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../tools/repl/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    REPL
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../tools/language-server/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Language Server
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
-        
-          
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Batteries
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Batteries
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../batteries/llm/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    LLM (Claude)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8" id="__nav_8_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Reference
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Reference
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/specification/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Language Specification
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/stdlib/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Standard Library
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/effects/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Effects
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../api/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    APIドキュメント (oniondoc)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/compiler-architecture/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compiler Architecture
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../reference/error-codes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Error Codes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../migration/pre-1.0/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Migrating to 1.0
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_8_8" >
-        
-          
-          <label class="md-nav__link" for="__nav_8_8" id="__nav_8_8_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Compiler Internals
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_8_8_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_8_8">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Compiler Internals
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../compiler/tail-call-optimization/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Tail Call Optimization
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_9" >
-        
-          
-          <label class="md-nav__link" for="__nav_9" id="__nav_9_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Contributing
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_9_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_9">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Contributing
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../contributing/development/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Development Guide
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../contributing/building/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Building from Source
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../contributing/syntax-highlighting/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Syntax Highlighting
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../RELEASING/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Releasing
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
-    
-    
-    
-    
-      
-      
-        
-      
-    
-    
-    <li class="md-nav__item md-nav__item--nested">
-      
-        
-        
-          
-        
-        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_10" >
-        
-          
-          <label class="md-nav__link" for="__nav_10" id="__nav_10_label" tabindex="0">
-            
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Design Notes
-  
-
-    
-  </span>
-  
-  
-
-            <span class="md-nav__icon md-icon"></span>
-          </label>
-        
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_10_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_10">
-            <span class="md-nav__icon md-icon"></span>
-            
-  
-    Design Notes
-  
-
-          </label>
-          <ul class="md-nav__list" data-md-scrollfix>
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/typed-boundaries/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Typed Boundaries (thesis)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/contracts/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Contracts (proposal)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/onion-v0.5-audit/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    v0.5 Audit
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/roadmap/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Roadmap: v0.6-v0.8 (shipped)
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/readme-rewrite-proposal/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    README Rewrite Proposal
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../design/type-classes/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Type Classes
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../GENERICS_DESIGN/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Generics Design
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../parser-refactoring/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Parser Refactoring
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-              
-                
-  
-  
-  
-  
-    <li class="md-nav__item">
-      <a href="../../../quality-bar/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Quality Bar
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-              
-            
-          </ul>
-        </nav>
-      
-    </li>
-  
-
-    
-  </ul>
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-            
-              
-              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
-                <div class="md-sidebar__scrollwrap">
-                  <div class="md-sidebar__inner">
-                    
-
-<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
-  
-  
-  
-    
-  
-  
-    <label class="md-nav__title" for="__toc">
-      <span class="md-nav__icon md-icon"></span>
-      Table of contents
-    </label>
-    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#_1" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        クイックスタート
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_2" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        コマンド
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="コマンド">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#onion-test-report-xml" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion test --report-xml
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-fmt" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion fmt
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-migrate" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion migrate
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onion-doc" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion doc
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_3" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        マニフェスト
-      
-    </span>
-  </a>
-  
-    <nav class="md-nav" aria-label="マニフェスト">
-      <ul class="md-nav__list">
-        
-          <li class="md-nav__item">
-  <a href="#dependencies" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        [dependencies]
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#repositories" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        [[repositories]]
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#_4" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        まだ対応していないこと
-      
-    </span>
-  </a>
-  
-</li>
-        
-          <li class="md-nav__item">
-  <a href="#onionlock" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        onion.lock
-      
-    </span>
-  </a>
-  
-</li>
-        
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_5" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ソースレイアウト
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_6" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        ビルドキャッシュ
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_7" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        エントリーポイントの規約
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_8" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        テスト
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_9" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        クリーン
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#repl" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        スクリプト・REPLとの互換性
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_10" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        対象外の機能
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
-  <a href="#_11" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        次のステップ
-      
-    </span>
-  </a>
-  
-</li>
-      
-    </ul>
-  
-</nav>
-                  </div>
-                </div>
-              </div>
-            
-          
-          
-            <div class="md-content" data-md-component="content">
-              
-              <article class="md-content__inner md-typeset">
-                
-                  
-
-
-  
-  
-
-
-<h1 id="clionion-newbuildruntestclean">プロジェクトCLI（onion new/build/run/test/clean）<a class="headerlink" href="#clionion-newbuildruntestclean" title="Permanent link">&para;</a></h1>
-<p><code>onion</code> コマンドは、設定より規約（convention over configuration）に基づく
-軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
-REPLと共存します。<code>new</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>clean</code> は、それが
-最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../../guide/overview/">言語ガイド</a></li>
+<li><a class="tab" href="../../guide/testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li class="open"><a class="tab" href="../compiler/">ツール</a><ul>
+<li><a href="../compiler/">コンパイラ（onionc）</a></li>
+<li><a href="../script-runner/">スクリプトランナー（onion）</a></li>
+<li><a href="./" aria-current="page">プロジェクトCLI</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="../github-actions/">継続的インテグレーション</a></li>
+<li><a href="../language-server/">言語サーバー</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="clionion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean">プロジェクトCLI（onion new/init/build/run/test/check/explain/search/add/remove/outdated/update/package/publish/clean）<a class="anchor" href="#clionion-newinitbuildruntestcheckexplainsearchaddremoveoutdatedupdatepackagepublishclean" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_1">クイックスタート</a></li>
+<li><a href="#_2">コマンド</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#onion-run">onion run が失敗したとき</a></li>
+<li class="sub"><a href="#onion-test">onion test &lt;名前&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdatedonion-update">onion outdated、onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migrationonion-db">onion generate migration、onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li><a href="#_4">マニフェスト</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#_5">パスで別のプロジェクトを使う</a></li>
+<li class="sub"><a href="#git">gitのプロジェクトを使う</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#_6">まだ対応していないこと</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#_7">ソースレイアウト</a></li>
+<li><a href="#_8">ビルドキャッシュ</a></li>
+<li><a href="#_9">エントリーポイントの規約</a></li>
+<li><a href="#_10">テスト</a></li>
+<li class="sub"><a href="#onion">Onion で名前付きテストを書く</a></li>
+<li class="sub"><a href="#_11">ファイル単位のテスト</a></li>
+<li><a href="#_12">クリーン</a></li>
+<li><a href="#repl">スクリプト・REPLとの互換性</a></li>
+<li><a href="#_13">対象外の機能</a></li>
+<li><a href="#_14">次のステップ</a></li>
+</ul></details>
+<p><code>onion</code> コマンドは、設定より規約（convention over configuration）に基づく軽量なプロジェクトワークフローも備えています。これはスクリプトランナーや
+REPLと共存します。<code>new</code>・<code>init</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>check</code>・<code>explain</code>・<code>mcp</code>・<code>search</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>clean</code> は、それが最初の引数と完全に一致する場合にのみ予約語として扱われるため、既存の
 <code>onion [オプション] file.on [引数...]</code> や <code>onion repl</code> の挙動はそのまま変わりません。</p>
-<h2 id="_1">クイックスタート<a class="headerlink" href="#_1" title="Permanent link">&para;</a></h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>onion<span class="w"> </span>new<span class="w"> </span>hello
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nb">cd</span><span class="w"> </span>hello
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>onion<span class="w"> </span>run
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a>onion<span class="w"> </span><span class="nb">test</span>
-</span></code></pre></div>
+<h2 id="_1">クイックスタート<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new hello
+cd hello
+onion run
+onion test
+</code></pre></div>
 <p><code>onion new hello</code> は次の構成を作成します。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>hello/
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>├── onion.toml
-</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>├── src/
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>│   └── main.on
-</span><span id="__span-1-5"><a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a>└── tests/
-</span><span id="__span-1-6"><a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>    └── main_test.on
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">hello/
+├── onion.toml
+├── src/
+│   └── main.on
+└── tests/
+    └── main_test.on
+</code></pre></div>
 <p>生成物は <code>hello/target/</code> 以下に置かれ、<code>onion clean</code> で削除できます。
 Gitリポジトリの初期化は行われず、既存のパスを上書きすることもありません。</p>
 <p>生成されるマニフェスト:</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">[package]</span>
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"hello"</span>
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.1.0"</span>
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"hello"</span>
+version = <span class="s">"0.1.0"</span>
+</code></pre></div>
 <p>生成されるプログラム:</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kd">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span><span class="w"> </span><span class="kt">void</span><span class="w"> </span><span class="p">{</span>
-</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nf">println</span><span class="p">(</span><span class="s2">"Hello, hello!"</span><span class="p">)</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="p">}</span>
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="s">"Hello, hello!"</span>)
+}
+</code></pre></div>
 <p>生成されるテスト:</p>
-<div class="language-onion highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nb">Assert</span><span class="o">::</span><span class="nf">equals</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span>
-</span></code></pre></div>
-<h2 id="_2">コマンド<a class="headerlink" href="#_2" title="Permanent link">&para;</a></h2>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>onion new &lt;name&gt;
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>onion build [--verbose]
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>onion run [--verbose] [-- &lt;引数...&gt;]
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>onion test [--verbose] [--report-xml &lt;パス&gt;]
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>onion clean
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>onion doc [-d &lt;ディレクトリ&gt;] [&lt;source.on&gt;...]
-</span><span id="__span-5-7"><a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>onion fmt [--check] [&lt;パス&gt;...]
-</span><span id="__span-5-8"><a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>onion migrate [--check] [-classpath &lt;パス&gt;] &lt;パス&gt;...
-</span></code></pre></div>
-<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="headerlink" href="#onion-test-report-xml" title="Permanent link">&para;</a></h3>
-<p>実行結果を JUnit XML で書き出します。CI がこれを読むことで、「何かが失敗した」だけでなく
-「どのテストが失敗したか」をビルドに注釈できます。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>onion<span class="w"> </span><span class="nb">test</span><span class="w"> </span>--report-xml<span class="w"> </span>target/test-reports/junit.xml
-</span></code></pre></div>
-<p>サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。
-失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。</p>
-<h3 id="onion-fmt"><code>onion fmt</code><a class="headerlink" href="#onion-fmt" title="Permanent link">&para;</a></h3>
-<p>空白を整えます。プロジェクト内で引数なしに実行すると、<code>src/</code> と <code>tests/</code> 配下をすべて
-対象にします。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>onion<span class="w"> </span>fmt
-</span></code></pre></div>
-<p>パスにはファイルもディレクトリも渡せます。ディレクトリを渡すと <code>.on</code> ファイルを再帰的に
-辿るので、プロジェクトの外でも使えます。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>onion<span class="w"> </span>fmt<span class="w"> </span>scripts/
-</span></code></pre></div>
-<p><code>--check</code> は書き込みを一切せず、変更されるファイルを列挙して、1 つでもあれば <code>1</code> で
-終了します。CI に組み込むための形です。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a>onion<span class="w"> </span>fmt<span class="w"> </span>--check
-</span></code></pre></div>
-<p><strong>変更する範囲は意図的に狭くしてあります。</strong> そして境界はすべて実測で決めました。
-隣接するものに結合する句読点だけを詰め（<code>f(a , b)</code> → <code>f(a, b)</code>、<code>"=" .rep(60)</code> →
-<code>"=".rep(60)</code>、<code>f(- 1)</code> → <code>f(-1)</code>）、末尾に改行が無いファイルには改行を足します。
-それ以外はタブも含めてバイト単位でそのまま再現します。</p>
-<p>インデントの再計算は<strong>しません</strong>。Onion の継続行は括弧で囲まれていません——<code>=</code> の次の行に
-置いた式本体、<code>.filter</code> から始まるメソッドチェーン、行末の <code>+</code> で続く式、record に付く
-<code>from re"…"</code> 節。これらを「インデントを間違えた行」と区別する手がかりが字句の上に無いため、
-波括弧の深さからインデントを計算する実装は<strong>正しく書かれたコードをデデントします</strong>。
-サンプルプログラムで実測したところ、その設計は全体の 36% の行を書き換え、
-そのほとんどが誤りでした。</p>
-<p>改行の移動も<strong>しません</strong>。Onion では改行が文の終わりになりうるので、改行を動かすのは
-見た目の変更ではなく意味の変更です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MainSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"addition"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">2</span>, <span class="n">4</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MainSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<h2 id="_2">コマンド<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-text">onion help [&lt;command&gt;]
+onion new [--web] &lt;name&gt;
+onion init [--web] [&lt;名前&gt;]
+onion build [--verbose]
+onion run [--verbose] [-- &lt;引数...&gt;]
+onion test [--verbose] [--coverage] [--report-xml &lt;パス&gt;] [&lt;名前&gt;...]
+onion check [--format text|json|github] [--deny-warnings] [&lt;パス&gt;...]
+onion debug [--at &lt;場所&gt;] [--trace &lt;関数&gt;] [...] &lt;source.on&gt; | run | test
+onion explain &lt;コード&gt;
+onion mcp [--read-only]
+onion search [&lt;単語&gt;...]
+onion add [--test] &lt;group:artifact[:version]&gt;
+onion add --path &lt;ディレクトリ&gt;
+onion add --git &lt;URL&gt; [--tag &lt;タグ&gt; | --rev &lt;コミット&gt;]
+onion remove &lt;名前&gt;...
+onion outdated
+onion update [--major] [&lt;名前&gt;...]
+onion generate migration &lt;名前&gt; [&lt;列&gt;:&lt;型&gt;...]
+onion generate seeds
+onion db:migrate [--to &lt;バージョン&gt;] [--no-dump] [--database &lt;URL&gt;]
+onion db:rollback [--steps &lt;数&gt;] [--no-dump] [--database &lt;URL&gt;]
+onion db:migrate:redo [--steps &lt;数&gt;] [--no-dump] [--database &lt;URL&gt;]
+onion db:migrate:status [--database &lt;URL&gt;]
+onion db:schema:load [--database &lt;URL&gt;]
+onion db:schema:dump [--database &lt;URL&gt;]
+onion db:seed [--database &lt;URL&gt;]
+onion db:setup [--database &lt;URL&gt;]
+onion package [--native] [-o &lt;ファイル&gt;]
+onion publish [--dry-run | --release]
+onion clean
+onion doc [-d &lt;ディレクトリ&gt;] [&lt;source.on&gt;...]
+onion fmt [--check] [&lt;パス&gt;...]
+onion migrate [--check] [-classpath &lt;パス&gt;] &lt;パス&gt;...
+</code></pre></div>
+<h3 id="onion-help"><code>onion help</code><a class="anchor" href="#onion-help" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion help</code> は、すべてのコマンドを1行ずつの説明とともに一覧します。<code>onion help &lt;command&gt;</code> か
+<code>onion &lt;command&gt; --help</code> で、書き方とオプションの意味を見られます。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion help package
+Write one jar that runs with java -jar, or one native program.
+
+Usage:
+  onion package [--native] [-o &lt;file&gt;]
+
+Options:
+  --native             Write a program that needs no Java and starts in milliseconds (needs GraalVM)
+  -o &lt;file&gt;            Where to write it
+</code></pre></div>
+<p>コマンドを打ち間違えると、近い名前を示し、<code>2</code> で終了します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion buidl
+エラー: `buidl` という onion のコマンドもファイルもありません。
+もしかして: `onion build`
+コマンドの一覧は `onion help` で見られます。
+</code></pre></div>
+<p><code>--</code> の後ろはプログラムに渡します。<code>onion run -- --help</code> は、プログラム自身のヘルプを表示します。</p>
+<h3 id="onion-init"><code>onion init</code><a class="anchor" href="#onion-init" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>カレントディレクトリをプロジェクトにします。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ cd notes
+$ onion init
+Created /home/me/notes/src/main.on
+Created /home/me/notes/tests/main_test.on
+Created /home/me/notes/onion.toml
+</code></pre></div>
+<ul>
+<li><strong>プロジェクト名</strong>はディレクトリ名です。使えない文字は <code>-</code> に変えます。
+<code>onion init &lt;名前&gt;</code> で指定できます。</li>
+<li><strong>すでにあるファイルは変更しません。</strong> <code>src/main.on</code> を書くのは <code>src/</code> に <code>.on</code> ファイルがないときだけです。<code>tests/main_test.on</code> を書くのは <code>tests/</code> にテストがないときだけです。</li>
+<li><strong><code>src/</code> の外にある <code>.on</code> ファイル</strong>は、移動せずに一覧で示します。プロジェクトに入れるものは自分で移してください。</li>
+</ul>
+<h3 id="onion-new-web"><code>onion new --web</code><a class="anchor" href="#onion-new-web" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>代わりにWebアプリを作ります。型付きの JSON API、それを使う画面、テストが入ります。
+<a href="../../guide/web-apps/">Webアプリ</a> を参照してください。</p>
+<ul>
+<li><code>onion init --web</code> は、今のディレクトリに作ります。</li>
+<li><code>src/</code>・<code>tests/</code>・<code>web/</code> のどれかがあれば、何も書かずに中止します。</li>
+</ul>
+<h3 id="onion-run"><code>onion run</code> が失敗したとき<a class="anchor" href="#onion-run" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>捕まえなかった例外は、ファイル名、行番号、そこまでの呼び出しと一緒に表示します。終了コードは
+<code>1</code> です。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+src/ink.on:2: error: IllegalArgumentException: negative count: ink
+  2 |   if n &lt; 0 { throw new IllegalArgumentException("negative count: " + name) }
+  呼び出し元 src/main.on:2 (main)
+  (完全な JVM スタックトレースは onion run --verbose で確認できます)
+</code></pre></div>
+<p><code>--verbose</code> を付けると、Java のスタックトレースも表示します。</p>
+<h3 id="onion-test"><code>onion test &lt;名前&gt;...</code><a class="anchor" href="#onion-test" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>名前に指定した文字列を含むテストだけを実行します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test "adds two"
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<ul>
+<li><strong>探す対象</strong>は、<code>onion test</code> が表示する名前（<code>&lt;ファイル&gt; / &lt;スイート&gt; / &lt;テスト&gt;</code>）です。大文字と小文字は区別します。</li>
+<li><strong>ファイルのパス</strong>を指定すると、そのファイル全体を実行します（<code>onion test math_test</code>）。</li>
+<li><strong>スイートのないファイル</strong>は、パスが一致したときだけ実行します。</li>
+<li><strong>1件も一致しないとエラー</strong>になり、終了コードは <code>1</code> です。名前の打ち間違いが成功に見えることはありません。</li>
+<li>テストファイルのコンパイルは全部行います。コンパイルできないファイルは、パスが一致しない限り <code>note:</code> で知らせるだけです。</li>
+<li>スイートを宣言したファイルは、テストを探すために起動します。そのため、そのファイルのトップレベルのコードは動きます。</li>
+</ul>
+<h3 id="onion-test-report-xml"><code>onion test --report-xml</code><a class="anchor" href="#onion-test-report-xml" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>実行結果を JUnit XML で書き出します。CI がこれを読むことで、「何かが失敗した」だけでなく「どのテストが失敗したか」をビルドに注釈できます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --report-xml target/test-reports/junit.xml
+</code></pre></div>
+<p>サマリ行と終了コードは変わりません。レポートを書けなかった場合はそれ自体をエラーとして扱います。失敗した実行を黙って成功に変えることも、本物のテスト失敗を I/O エラーで覆い隠すこともありません。</p>
+<h3 id="onion-test-coverage"><code>onion test --coverage</code><a class="anchor" href="#onion-test-coverage" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>テストが <code>src/</code> のどの行を実行したかを示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test --coverage
+test tests/math_test.on / MathSuite / adds two integers ... ok
+
+1 tests, 1 passed, 0 failed
+Line coverage: 83.3% (35 of 42 lines)
+Wrote /home/me/calc/target/coverage/index.html and /home/me/calc/target/coverage/cobertura.xml
+</code></pre></div>
+<div class="table" role="region" aria-label="ファイル / 用途" tabindex="0"><table>
+<thead><tr><th>ファイル</th><th>用途</th></tr>
+</thead>
+<tbody>
+<tr><td><code>target/coverage/index.html</code></td><td>人が読むもの。ファイルごとの割合と、実行された行・されなかった行に色を付けたソース</td></tr>
+<tr><td><code>target/coverage/cobertura.xml</code></td><td>CI が読むもの。GitLab、Jenkins、Azure DevOps、Codecov が対応する Cobertura 形式</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>数えるのはコードのある行だけです。</strong> 空行、コメント、閉じ括弧だけの行は数えません。</li>
+<li><strong>行のコードが一部でも動けば、実行済みと数えます。</strong> 1 行に書いた <code>if a { b() } else { c() }</code> では、どちらの分岐が動いたかは分かりません。</li>
+<li><strong>テストの名前を指定すると</strong>、そのテストだけの結果になります。レポートは実行のたびに置き換わります。</li>
+<li><strong>測定しないもの:</strong> テスト自身、依存ライブラリ、フィールドの初期化式、テストが別プロセスとして起動したプログラム。</li>
+<li>終了コードが示すのは、これまでどおりテストの成否だけです。</li>
+</ul>
+<h3 id="onion-check"><code>onion check</code><a class="anchor" href="#onion-check" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>何も実行せずに、エラーと警告を探します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion check
+src/main.on:3:14: [E0000] 型 Int が期待されている箇所に、型 String を使用しました。キャストや戻り型を確認してください。
+  3 | val x: Int = "s"
+    |              ~~~
+Checked 12 file(s): 1 error(s), 0 warning(s)
+</code></pre></div>
+<ul>
+<li><strong>プロジェクトの中では、</strong> <code>src/</code> と <code>tests/</code> のすべてのファイルを検査します。<code>onion build</code> はテストをコンパイルしません。</li>
+<li><strong>パスを渡すと、</strong> そのスクリプトやディレクトリを検査します。プロジェクトのファイルはプロジェクト全体と一緒に、スクリプトは単独で検査します。</li>
+<li><strong>あなたのコードは動きません。</strong> プロジェクトの中に何も書き込みません。ビルドが評価する契約の述語も評価しないので、<code>onion build</code> があとから <code>E0113</code> を報告することはあります。ただし、パスや
+git で依存しているほかの Onion プロジェクトは、ビルドのときと同じく先にビルドします。</li>
+<li><strong>終了コード</strong>は、エラーがあれば <code>1</code> です。<code>--deny-warnings</code> を付けると、警告でも <code>1</code> になります。</li>
+<li><strong><code>--hook</code></strong> は、エージェントが編集の直後に使うものです。<a href="../ai-agents/#_6">AIエージェントとOnion</a>を見てください。</li>
+</ul>
+<div class="table" role="region" aria-label="--format / 用途" tabindex="0"><table>
+<thead><tr><th><code>--format</code></th><th>用途</th></tr>
+</thead>
+<tbody>
+<tr><td><code>text</code></td><td>人が読む形式。既定です</td></tr>
+<tr><td><code>json</code></td><td>プログラム向け。<code>diagnostics</code> に、ファイル・位置・重大度・コード・メッセージが入ります</td></tr>
+<tr><td><code>github</code></td><td>GitHub Actions 向け。プルリクエストの該当行にメッセージが出ます</td></tr>
+</tbody></table></div>
+<h3 id="onion-debug"><code>onion debug</code><a class="anchor" href="#onion-debug" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プロジェクト（<code>onion debug run</code>）、そのテスト（<code>onion debug test &lt;名前&gt;</code>）、またはスクリプトを実行し、例外・行・関数での変数を報告します。
+<a href="../../guide/debugging/#_5">デバッグ</a>を参照してください。</p>
+<h3 id="onion-explain"><code>onion explain</code><a class="anchor" href="#onion-explain" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>エラーや警告のコードの意味を、インストール済みのバージョンのドキュメントから表示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion explain E0066
+`E0066` — raw なジェネリック型は使用できない
+
+ジェネリック型が型引数なしで使われました。...
+</code></pre></div>
+<p>ネットワークは要りません。ロケールが日本語なら日本語で表示します。</p>
+<h3 id="onion-mcp"><code>onion mcp</code><a class="anchor" href="#onion-mcp" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Model Context Protocol（AI エージェントが外の道具を使うための規格）のサーバーを起動します。AI エージェントが Onion のコードを検査・実行し、ドキュメントを調べられるようになります。<a href="../ai-agents/">AIエージェントとOnion</a>を参照してください。</p>
+<h3 id="onion-search"><code>onion search</code><a class="anchor" href="#onion-search" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>公開の一覧から Onion のライブラリを探し、追加するためのコマンドを表示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion search claude
+onion-llm - Calls Claude and reads the answer back as a typed record
+  https://github.com/onion-lang/onion
+  onion add org.onion-lang:onion-llm
+</code></pre></div>
+<ul>
+<li><strong>すべての単語</strong>が、名前・説明・アドレスのどれかに含まれるものを表示します。大文字と小文字は区別しません。単語を省くと一覧をすべて表示します。</li>
+<li><strong>載っているのは Onion のライブラリだけ</strong>です。Java のライブラリは
+<a href="https://central.sonatype.com">central.sonatype.com</a> で探せます。</li>
+<li><strong>自分のライブラリを載せるには</strong>、
+<a href="https://github.com/onion-lang/onion/blob/main/libraries.toml">libraries.toml</a> に数行を足すプルリクエストを送ります。Maven Central にあるか、git リポジトリにバージョンのタグが付いていることが条件です。載っていることは、コードを審査したという意味ではありません。</li>
+</ul>
+<h3 id="onion-add"><code>onion add</code><a class="anchor" href="#onion-add" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion.toml</code> に依存を1つ追加します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion add com.google.code.gson:gson
+Resolving com.google.code.gson:gson:2.15.0
+Added "com.google.code.gson:gson" = "2.15.0"
+$ onion add --path ../greeter
+Added greeter = { path = "../greeter" }
+</code></pre></div>
+<ul>
+<li><strong>バージョンを省くと</strong>、プレリリースを除いた最新版を使います。探す順番は、プロジェクトのリポジトリ、Maven Central です。<code>group:artifact:version</code> と書けば指定できます。</li>
+<li><strong>先に確かめます。</strong> 解決できないライブラリなら、何も変更しません。</li>
+<li><strong>すでにあるライブラリ</strong>は、その行のバージョンだけを書き換えます。</li>
+<li><strong><code>--test</code></strong> を付けると、<a href="#test-dependencies">テストだけで使う依存</a>として追加します。</li>
+<li><strong><code>--path &lt;ディレクトリ&gt;</code></strong> は<a href="#_5">別の Onion プロジェクト</a>を、そのプロジェクトの名前で追加します。</li>
+<li><strong><code>--git &lt;URL&gt;</code></strong> は <a href="#git">git リポジトリにある Onion プロジェクト</a>を、そのプロジェクトの名前で追加します。<code>v1.2.0</code> のようなバージョンのタグのうち最新のものを使います。
+<code>--tag</code> か <code>--rev</code> で指定もできます。</li>
+<li><strong>ファイルのほかの部分はそのまま</strong>です。コメントも残ります。</li>
+</ul>
+<p><code>onion.lock</code> は、次の <code>build</code>・<code>run</code>・<code>test</code> のときに更新されます。</p>
+<h3 id="onion-outdatedonion-update"><code>onion outdated</code>、<code>onion update</code><a class="anchor" href="#onion-outdatedonion-update" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>outdated</code> は、新しいバージョンがある依存を一覧にします。<code>update</code> は、そのうち今のコードを壊さないはずのものに上げます。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion outdated
+Library                    Now       Compatible  Newest
+com.google.code.gson:gson  2.10.1    2.15.0      2.15.0
+com.google.guava:guava     31.1-jre  -           33.8.0-jre
+$ onion update
+Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
+com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
+</code></pre></div>
+<ul>
+<li><strong>Compatible（互換）</strong> は、先頭の数字が同じという意味です。2.10 から 2.15 などです。1.0 より前は先頭の2つが同じものです。0.4.1 から 0.4.9 などです。これは慣習で、守らないライブラリもあります。上げたあとはテストを実行してください。</li>
+<li><strong><code>--major</code></strong> を付けると、番号に関係なく最新版にします。</li>
+<li><strong>名前</strong>を書くと、その依存だけを上げます。<code>onion update gson</code> のように書きます。短い名前が
+2つのライブラリで重なるときは <code>group:artifact</code> と書きます。</li>
+<li><strong>全部か、なしか</strong>です。新しいバージョンの組を解決できなければ、<code>onion.toml</code> は元のままです。</li>
+<li><strong>git の依存</strong>は、新しいバージョンのタグに移ります。<code>rev</code> や <code>path</code> の依存は変えません。</li>
+<li><strong>プレリリースは飛ばします。</strong> 今プレリリースを使っているときは対象にします。<code>-jre</code> が
+<code>-android</code> に変わるようなことはありません。</li>
+</ul>
+<h3 id="onion-remove"><code>onion remove</code><a class="anchor" href="#onion-remove" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion.toml</code> から依存を外します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion remove gson
+Removed "com.google.code.gson:gson" = "2.15.0"
+</code></pre></div>
+<h3 id="onion-generate-migrationonion-db"><code>onion generate migration</code>、<code>onion db:</code><a class="anchor" href="#onion-generate-migrationonion-db" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>データベースのテーブルを少しずつ変えていきます。使い方は
+<a href="../../guide/database/#_5">データベースのガイド</a>に、マイグレーションに書けることは
+<a href="../../reference/stdlib/#_66">リファレンス</a>にあります。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion generate migration AddEmailToUsers email:string:uniq
+Created db/migrate/20261223093000_add_email_to_users.on
+$ onion db:migrate --database jdbc:sqlite:app.db
+</code></pre></div>
+<ul>
+<li><strong>名前で書く内容が決まります。</strong> <code>Create&lt;テーブル&gt;</code>、<code>Add&lt;内容&gt;To&lt;テーブル&gt;</code>、<code>Remove&lt;内容&gt;From&lt;テーブル&gt;</code> は、渡した列を使います。それ以外の名前では、空の <code>change</code> ができます。</li>
+<li><strong>列</strong>は <code>&lt;名前&gt;:&lt;型&gt;</code> です。型の後の <code>!</code> は NULL を禁止します。最後の <code>:index</code> か <code>:uniq</code> はインデックスを加えます。型は <code>string</code>、<code>text</code>、<code>integer</code>、<code>bigint</code>、<code>float</code>、<code>decimal</code>、<code>boolean</code>、<code>date</code>、<code>time</code>、
+<code>datetime</code>、<code>binary</code>、<code>json</code>、<code>uuid</code>、<code>references</code> です。</li>
+<li><strong>ファイル名</strong>は、UTC の時刻とクラスの名前です。クラスの名前が違うと、ビルドは失敗します。</li>
+<li><strong>データベース</strong>は <code>--database &lt;URL&gt;</code> で、省くと <code>DATABASE_URL</code> で指定します。どちらにも、JDBC のアドレス、
+<code>postgres://user:password@host/name</code>、<code>mysql://...</code>、<code>mariadb://...</code>、<code>sqlite:&lt;ファイル&gt;</code> を書けます。ドライバは <code>[dependencies]</code> に必要です。</li>
+<li><code>db:migrate --to &lt;バージョン&gt;</code> は、そのバージョンまで進めるか戻します。<code>--to 0</code> はすべて元に戻します。</li>
+<li><code>db:rollback</code> と <code>db:migrate:redo</code> には <code>--steps &lt;数&gt;</code> を付けられます。</li>
+<li><strong><code>db/schema.on</code></strong> は、この3つのコマンドの後、テーブルが変わっていれば書き出します。<code>--no-dump</code> を付けると書き出しません。ソースのないサーバーで使います。<code>db:schema:dump</code> は、いつでも書き出します。</li>
+<li><code>db:schema:load</code> は、空のデータベースに <code>db/schema.on</code> のテーブルを作ります。<code>db:seed</code> は <code>db/seeds.on</code> を実行します。このファイルは <code>onion generate seeds</code> で作れます。<code>db:setup</code> は両方を行います。</li>
+<li><code>--verbose</code> を付けると、エラーに Java のスタックトレースが加わります。</li>
+</ul>
+<h3 id="onion-package"><code>onion package</code><a class="anchor" href="#onion-package" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>プロジェクトを1つの jar に書き出します。この jar は Java 17 以降だけで動きます。動かす側に Onion のインストールは要りません。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package
+Packaged /home/me/hello/target/hello-0.1.0.jar
+$ java -jar target/hello-0.1.0.jar
+Hello, hello!
+</code></pre></div>
+<ul>
+<li><strong>出力先</strong>は <code>target/&lt;name&gt;-&lt;version&gt;.jar</code> です。<code>-o &lt;ファイル.jar&gt;</code> で変更できます。相対パスはカレントディレクトリから数えます。</li>
+<li><strong>jar の中身</strong>は、プロジェクトのクラス、解決済みの依存、Onion のランタイムライブラリです。コンパイラは入りません。</li>
+<li><strong>起動するものは <code>onion run</code> と同じ</strong>です。そのため
+<a href="#_9">エントリーポイント</a>がちょうど1つ必要です。引数はそのままプログラムに渡ります（<code>java -jar app.jar --help</code>）。</li>
+<li><strong>終了コード</strong>は、<code>main</code> が0以外の数を返すか例外を投げると <code>1</code> です。捕捉されなかった例外は Java のスタックトレースで表示します。</li>
+<li><strong>同じ入力からは同じバイト列</strong>ができます。エントリの時刻と順序は固定です。</li>
+</ul>
+<p>依存の jar は1つの jar にまとめます。</p>
+<div class="table" role="region" aria-label="複数の jar にあるもの / 扱い" tabindex="0"><table>
+<thead><tr><th>複数の jar にあるもの</th><th>扱い</th></tr>
+</thead>
+<tbody>
+<tr><td><code>META-INF/services/*</code></td><td>プロバイダの一覧をつなげます</td></tr>
+<tr><td>そのほかのファイル</td><td>クラスパスの順で最初のものを使います</td></tr>
+<tr><td>jar の署名、マニフェスト、<code>module-info.class</code></td><td>入れません</td></tr>
+</tbody></table></div>
+<h4 id="_3">ネイティブの実行ファイル<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h4>
+<p><code>onion package --native</code> は、実行ファイルを1つ書き出します。Java は要らず、数ミリ秒で起動します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion package --native
+Building hello with native-image. This takes a minute or two.
+Packaged /home/me/hello/target/hello
+$ ./target/hello
+Hello, hello!
+</code></pre></div>
+<p>JDK 21 以降向けの <a href="https://www.graalvm.org/downloads/">GraalVM</a> に入っている <code>native-image</code> が必要です。
+Onion は <code>GRAALVM_HOME</code>、<code>JAVA_HOME</code>、<code>PATH</code> の順に探します。</p>
+<div class="table" role="region" aria-label="/ onion package / onion package --native" tabindex="0"><table>
+<thead><tr><th></th><th><code>onion package</code></th><th><code>onion package --native</code></th></tr>
+</thead>
+<tbody>
+<tr><td>動く場所</td><td>Java 17 のあるすべてのシステム</td><td>ビルドしたのと同じ OS とプロセッサ</td></tr>
+<tr><td>起動</td><td>約 0.1 秒以上</td><td>数ミリ秒</td></tr>
+<tr><td>長い計算</td><td>速い（JVM が実行しながら最適化します）</td><td>遅くなることが多い</td></tr>
+<tr><td>向くもの</td><td>サーバー、データ処理</td><td>コマンドラインツール、小さいコンテナ</td></tr>
+</tbody></table></div>
+<p><strong>クラスを名前で探すライブラリは、実行時に失敗することがあります。</strong> <code>native-image</code> に必要な一覧を同梱するライブラリも多くあります。ない場合は
+<a href="https://www.graalvm.org/latest/reference-manual/native-image/metadata/">GraalVM の説明</a>を見てください。
+Onion の標準ライブラリ、レコード、JSON には何も要りません。</p>
+<h3 id="onion-publish"><code>onion publish</code><a class="anchor" href="#onion-publish" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>ライブラリを Maven Central に公開します。公開すると、だれでも <code>onion add group:name</code> で使えます。アカウントなしで共有するだけなら、<a href="#git">git リポジトリ</a>で十分です。</p>
+<p><strong>最初に1回だけ:</strong></p>
+<ol>
+<li><a href="https://central.sonatype.com">central.sonatype.com</a> にサインインして、名前空間の確認を受けます。GitHub でサインインすると <code>io.github.&lt;ユーザー名&gt;</code> が使えます。</li>
+<li><a href="https://central.sonatype.com/usertoken">central.sonatype.com/usertoken</a> でユーザートークンを作ります。2つの値を <code>CENTRAL_USERNAME</code> と <code>CENTRAL_PASSWORD</code> に設定します。</li>
+<li><code>gpg --gen-key</code> で GPG 鍵を作り、公開鍵を鍵サーバーに送ります（<code>gpg --keyserver keyserver.ubuntu.com --send-keys &lt;鍵ID&gt;</code>）。パスフレーズは <code>gpg</code> が尋ねます。CI のように尋ねられない環境では <code>PGP_PASSPHRASE</code> を設定します。</li>
+<li>ライブラリの説明を <code>onion.toml</code> に書きます。どのキーも必須です。</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[publish]</span>
+group = <span class="s">"io.github.someone"</span>
+description = <span class="s">"Greets people"</span>
+license = <span class="s">"MIT"</span>                      <span class="c"># SPDX の名前。選べる場合は "MIT OR Apache-2.0"</span>
+repository = <span class="s">"https://github.com/someone/greeter"</span>
+developer = <span class="s">"Some One"</span>
+</code></pre></div>
+<p><strong>バージョンごとに:</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion publish --dry-run
+Checked io.github.someone:greeter:1.0.0. Nothing was signed or uploaded:
+  target/publish/io/github/someone/greeter/1.0.0/greeter-1.0.0.jar
+  ...
+$ onion publish
+Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
+Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
+</code></pre></div>
+<ul>
+<li><strong>公開は取り消せません。</strong> あとから変更も削除もできません。そのため <code>onion publish</code> は最後の一歩の手前で止まり、公開のボタン（Publish）は自分で押します。<code>--release</code> を付けると、そこまで自動で進みます。</li>
+<li><strong><code>--dry-run</code></strong> にはアカウントも鍵も要りません。できた <code>target/publish</code> は Maven リポジトリの形をしています。別のプロジェクトの <a href="#repositories"><code>[[repositories]]</code></a> にその <code>file:</code> URL を書くと、公開前に試せます。</li>
+<li><strong>公開するもの</strong>は、クラス、依存を書いた POM、ソース、<code>onion doc</code> が作るページです。使う側はライブラリのトップレベル関数を名前で呼べます。</li>
+<li><strong>どのファイルにも <code>module</code> が必要です。</strong> ないと、ほかのライブラリのクラスと重なるおそれがあります。</li>
+<li><strong>プロジェクト自身のプログラムは入りません。</strong> <code>onion run</code> が起動するファイルのことです。ライブラリからそのファイルの中身を使うことはできません。</li>
+<li><strong>依存も公開済みのものに限ります。</strong> <code>path</code> と <code>git</code> の依存、スナップショットは使えません。</li>
+</ul>
+<h3 id="onion-fmt"><code>onion fmt</code><a class="anchor" href="#onion-fmt" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>空白を整えます。プロジェクト内で引数なしに実行すると、<code>src/</code> と <code>tests/</code> 配下をすべて対象にします。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt
+</code></pre></div>
+<p>パスにはファイルもディレクトリも渡せます。ディレクトリを渡すと <code>.on</code> ファイルを再帰的に辿るので、プロジェクトの外でも使えます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt scripts/
+</code></pre></div>
+<p><code>--check</code> は書き込みを一切せず、変更されるファイルを列挙して、1 つでもあれば <code>1</code> で終了します。CI に組み込むための形です。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt --check
+</code></pre></div>
+<p><strong>変更する範囲は意図的に狭くしてあります。</strong> そして境界はすべて実測で決めました。隣接するものに結合する句読点だけを詰め（<code>f(a , b)</code> → <code>f(a, b)</code>、<code>"=" .rep(60)</code> →
+<code>"=".rep(60)</code>、<code>f(- 1)</code> → <code>f(-1)</code>）、末尾に改行が無いファイルには改行を足します。それ以外はタブも含めてバイト単位でそのまま再現します。</p>
+<p>インデントの再計算は<strong>しません</strong>。Onion の継続行は括弧で囲まれていません——<code>=</code> の次の行に置いた式本体、<code>.filter</code> から始まるメソッドチェーン、行末の <code>+</code> で続く式、record に付く
+<code>from re"…"</code> 節。これらを「インデントを間違えた行」と区別する手がかりが字句の上に無いため、波括弧の深さからインデントを計算する実装は<strong>正しく書かれたコードをデデントします</strong>。サンプルプログラムで実測したところ、その設計は全体の 36% の行を書き換え、そのほとんどが誤りでした。</p>
+<p>改行の移動も<strong>しません</strong>。Onion では改行が文の終わりになりうるので、改行を動かすのは見た目の変更ではなく意味の変更です。</p>
 <p>括弧にも、内側・外側どちらからも<strong>触れません</strong>。理由はサンプルプログラムにあります。
 <code>f( a )</code> を <code>f(a)</code> に詰めるのは改善に見えますが、<code>new Employee( 1, …)</code> が
-<code>new Employee(10, …)</code> の上にある箇所では、その空白は ID 桁の右揃えです。<code>f (1)</code> を詰めるのも
-改善に見えますが、enum の各 case を引数リストが揃うようにパディングしている箇所では、
-ある行が空白5個、次の行が空白1個です。つまり「空白1個だけ詰める」という規則でも
-打ち間違いと意図を区別できません。182 本のサンプルプログラムに対してこの2つの規則は
-何十回も発火し、そのすべてが破壊でした。</p>
-<p>結果として小さいツールになりました。サンプル全体にかけて変わるのは 4 行です。これが、
-トークン列だけを見るフォーマッタに見える問題の正直な大きさです。残りはパーサが要ります。</p>
-<p>ファイルを書き込む前に、整形後のテキストを再度字句解析して、コメントを含むトークン列が
-元と一致するかを検査します。一致しない場合はそのファイルを書き換えず、フォーマッタ側の
-バグとして報告します。</p>
-<h3 id="onion-migrate"><code>onion migrate</code><a class="headerlink" href="#onion-migrate" title="Permanent link">&para;</a></h3>
-<p>1.0 までの互換性を壊す変更の前に書かれたコードを、今のバージョンでコンパイルできるように
-書き換えます。ファイルをその場で書き換え、変更を 1 件ずつ表示します。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>onion<span class="w"> </span>migrate<span class="w"> </span>scripts/
-</span></code></pre></div>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>scripts/old.on:5:3: ret -&gt; yield
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a>Migrated 1 of 4 file(s)
-</span></code></pre></div>
+<code>new Employee(10, …)</code> の上にある箇所では、その空白は ID 桁の右揃えです。<code>f (1)</code> を詰めるのも改善に見えますが、enum の各 case を引数リストが揃うようにパディングしている箇所では、ある行が空白5個、次の行が空白1個です。つまり「空白1個だけ詰める」という規則でも打ち間違いと意図を区別できません。182 本のサンプルプログラムに対してこの2つの規則は何十回も発火し、そのすべてが破壊でした。</p>
+<p>結果として小さいツールになりました。サンプル全体にかけて変わるのは 4 行です。これが、トークン列だけを見るフォーマッタに見える問題の正直な大きさです。残りはパーサが要ります。</p>
+<p>ファイルを書き込む前に、整形後のテキストを再度字句解析して、コメントを含むトークン列が元と一致するかを検査します。一致しない場合はそのファイルを書き換えず、フォーマッタ側のバグとして報告します。</p>
+<h3 id="onion-migrate"><code>onion migrate</code><a class="anchor" href="#onion-migrate" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>1.0 までの互換性を壊す変更の前に書かれたコードを、今のバージョンでコンパイルできるように書き換えます。ファイルをその場で書き換え、変更を 1 件ずつ表示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion migrate scripts/
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">scripts/old.on:5:3: ret -&gt; yield
+Migrated 1 of 4 file(s)
+</code></pre></div>
 <ul>
 <li><strong>パスは必須です。</strong> ファイルかディレクトリを渡します。ディレクトリは <code>.on</code> ファイルを再帰的に辿ります。</li>
 <li><strong><code>--check</code></strong> は何も書き込まず、変わる箇所を表示し、1 つでもあれば <code>1</code> で終了します。</li>
 <li><strong>変えるのはコードだけです。</strong> 文字列・コメント・空白はバイト単位でそのまま残ります。文字列の <code>#{...}</code> の中はコードなので、ここも書き換えます。</li>
 <li><strong>判断はコンパイラがします。</strong> そのままでコンパイルできるファイルは変更しません。コンパイルできないファイルは、エラーがすべて書き換え対象の <code>ret</code> の位置にあり、書き換えた結果がコンパイルできる場合だけ書き換えます。</li>
 <li><strong>推測はしません。</strong> どちらもコンパイルできなければ、各箇所を行番号付きで表示し、ファイルは書き換えずに残します。最後の集計にも数えます（<code>1 file(s) need a manual change</code>）。終了コードは <code>1</code> です。コンパイラの最初のエラーも表示します。そのエラーを直すか、その行を手で直してください。</li>
-<li><strong>互いに使い合うファイルも扱えます。</strong> 各ファイルは、指定したすべてのファイルと一緒にコンパイルしても確かめます。そのままで一緒にコンパイルできるなら（たとえば別のファイルが <code>extension</code> で <code>ret</code> を宣言している）、ファイルは変更しません。一つのプログラムを作るファイルを指定してください（<code>onion migrate src/ tests/</code>）。
-  指定したどのファイルでも、<code>ret</code> の位置にないエラーは判断の根拠になりません。無関係な 2 つのスクリプトがどちらも <code>class Helper</code> を宣言すると、片方に <code>E0008</code> が出ます。そのときはどのファイルも書き換えず、各 <code>ret</code> を報告します。こうしたスクリプトは 1 つずつ移行してください（<code>for f in scripts/*.on; do onion migrate "$f"; done</code>）。
-  構文エラーがあると、その一括コンパイルは何も確かめないまま止まります。
-  そのとき判断が必要な <code>ret</code> を含むファイルは「手作業での修正が必要」に数えられ、構文エラーが表示されます。
-  例外は古い <code>ret [a, b]</code> です。今の文法では解析できないので、そのファイルは <code>yield</code> にした形で読みます。
-  読めないファイルは報告します（onion migrate が読むのは UTF-8 だけです）。
-  そのファイルが <code>ret</code> を宣言しているかもしれないので、読めないファイルが 1 つでもあれば、どのファイルも書き換えず、各 <code>ret</code> を報告します。
-  2 通りの書き方で指定したファイル（<code>src</code> と <code>./src/Main.on</code>）は 1 回だけ読みます。</li>
+<li><strong>互いに使い合うファイルも扱えます。</strong> 各ファイルは、指定したすべてのファイルと一緒にコンパイルしても確かめます。そのままで一緒にコンパイルできるなら（たとえば別のファイルが <code>extension</code> で <code>ret</code> を宣言している）、ファイルは変更しません。一つのプログラムを作るファイルを指定してください（<code>onion migrate src/ tests/</code>）。指定したどのファイルでも、<code>ret</code> の位置にないエラーは判断の根拠になりません。無関係な 2 つのスクリプトがどちらも <code>class Helper</code> を宣言すると、片方に <code>E0008</code> が出ます。そのときはどのファイルも書き換えず、各 <code>ret</code> を報告します。こうしたスクリプトは 1 つずつ移行してください（<code>for f in scripts/*.on; do onion migrate "$f"; done</code>）。構文エラーがあると、その一括コンパイルは何も確かめないまま止まります。そのとき判断が必要な <code>ret</code> を含むファイルは「手作業での修正が必要」に数えられ、構文エラーが表示されます。例外は古い <code>ret [a, b]</code> です。今の文法では解析できないので、そのファイルは <code>yield</code> にした形で読みます。読めないファイルは報告します（onion migrate が読むのは UTF-8 だけです）。そのファイルが <code>ret</code> を宣言しているかもしれないので、読めないファイルが 1 つでもあれば、どのファイルも書き換えず、各 <code>ret</code> を報告します。
+2 通りの書き方で指定したファイル（<code>src</code> と <code>./src/Main.on</code>）は 1 回だけ読みます。</li>
 <li><strong><code>-classpath &lt;パス&gt;</code></strong> は、指定したファイル以外から来るクラス（ライブラリの jar など）の置き場所です。</li>
 </ul>
 <p>現在のルール:</p>
-<table>
-<thead>
-<tr>
-<th>ルール</th>
-<th>変更前</th>
-<th>変更後</th>
-</tr>
+<div class="table" role="region" aria-label="ルール / 変更前 / 変更後" tabindex="0"><table>
+<thead><tr><th>ルール</th><th>変更前</th><th>変更後</th></tr>
 </thead>
 <tbody>
-<tr>
-<td><code>do</code> ブロックの最終値</td>
-<td><code>ret a + b</code></td>
-<td><code>yield a + b</code></td>
-</tr>
-<tr>
-<td>レコードの <code>law</code>（0.151.0 で削除）</td>
-<td><code>law rt(p: Pt) { e }</code></td>
-<td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td>
-</tr>
-<tr>
-<td>レコード内またはトップレベルの <code>example</code></td>
-<td><code>example { e }</code></td>
-<td><code>static def example1(): Boolean ensures result = e</code>（トップレベルは <code>def</code>）</td>
-</tr>
-</tbody>
-</table>
+<tr><td><code>do</code> ブロックの最終値</td><td><code>ret a + b</code></td><td><code>yield a + b</code></td></tr>
+<tr><td>レコードの <code>law</code>（0.151.0 で削除）</td><td><code>law rt(p: Pt) { e }</code></td><td><code>public: static def rt(p: Pt): Boolean ensures result = e</code></td></tr>
+<tr><td>レコード内またはトップレベルの <code>example</code></td><td><code>example { e }</code></td><td><code>static def example1(): Boolean ensures result = e</code>（トップレベルは <code>def</code>）</td></tr>
+</tbody></table></div>
 <p><code>do</code> ブロックの最後の節（clause、<code>do</code> ブロック内の一つの式や束縛）の先頭にある <code>ret</code> は、古いキーワードかもしれません。別の場所で宣言された <code>ret</code> という名前（継承したメソッドやフィールド）と、それに続く別の節かもしれません。区別できるのはコンパイラだけです。</p>
-<table>
-<thead>
-<tr>
-<th>ファイル</th>
-<th><code>migrate</code> の動作</th>
-</tr>
+<div class="table" role="region" aria-label="ファイル / migrate の動作" tabindex="0"><table>
+<thead><tr><th>ファイル</th><th><code>migrate</code> の動作</th></tr>
 </thead>
 <tbody>
-<tr>
-<td>単独でも、指定した他のファイルと一緒でも、そのままでコンパイルできる</td>
-<td><code>note:</code> を表示し、そのまま残します。ここでの <code>ret</code> は名前です</td>
-</tr>
-<tr>
-<td>コンパイルできず、指定したファイルのエラーがすべて <code>ret</code> の位置にあり、<code>yield</code> にするとコンパイルできる</td>
-<td><code>yield</code> に書き換えます</td>
-</tr>
-<tr>
-<td>他のエラーがある、または <code>yield</code> にしてもコンパイルできない</td>
-<td>そのエラーとともに報告し、終了コード 1 で終わります</td>
-</tr>
-</tbody>
-</table>
+<tr><td>単独でも、指定した他のファイルと一緒でも、そのままでコンパイルできる</td><td><code>note:</code> を表示し、そのまま残します。ここでの <code>ret</code> は名前です</td></tr>
+<tr><td>コンパイルできず、指定したファイルのエラーがすべて <code>ret</code> の位置にあり、<code>yield</code> にするとコンパイルできる</td><td><code>yield</code> に書き換えます</td></tr>
+<tr><td>他のエラーがある、または <code>yield</code> にしてもコンパイルできない</td><td>そのエラーとともに報告し、終了コード 1 で終わります</td></tr>
+</tbody></table></div>
 <p>後ろに別の節が続く <code>ret</code>（<code>ret(a); yield a</code>）は、常に <code>note:</code> を表示してそのまま残します。古いキーワードは最後の節にしか書けなかったので、これは呼び出しです。</p>
-<p><code>law</code> と <code>example</code> も同じ条件で書き換えます。そのままではコンパイルできず、書き換えるとコンパイルできるときだけです。
-トップレベルの <code>example { e }</code> は、今の文法では関数 <code>example</code> の呼び出しとしても読めます。その呼び出しがコンパイルできるファイルは変更しません。
-<code>::*</code> のインポートがあるファイルのトップレベルの <code>example</code> も変更しません。そのインポートが関数 <code>example</code> を持ち込むかもしれないからです。<code>note:</code> でそう表示します。
-偽の述語は書き換えても偽のままです。書き換え後は E0113 になるので、そのファイルは書き換えずに、その節の行を示して報告します。</p>
+<p><code>law</code> と <code>example</code> も同じ条件で書き換えます。そのままではコンパイルできず、書き換えるとコンパイルできるときだけです。トップレベルの <code>example { e }</code> は、今の文法では関数 <code>example</code> の呼び出しとしても読めます。その呼び出しがコンパイルできるファイルは変更しません。
+<code>::*</code> のインポートがあるファイルのトップレベルの <code>example</code> も変更しません。そのインポートが関数 <code>example</code> を持ち込むかもしれないからです。<code>note:</code> でそう表示します。偽の述語は書き換えても偽のままです。書き換え後は E0113 になるので、そのファイルは書き換えずに、その節の行を示して報告します。</p>
 <p>変更ごとの説明は <a href="../../migration/pre-1.0/">1.0 への移行</a> を参照してください。</p>
-<h3 id="onion-doc"><code>onion doc</code><a class="headerlink" href="#onion-doc" title="Permanent link">&para;</a></h3>
+<h3 id="onion-doc"><code>onion doc</code><a class="anchor" href="#onion-doc" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>API ドキュメントを HTML で生成します。プロジェクト内で引数なしに実行すると、<code>src/</code> 配下の
 production ソースを対象に <code>target/doc</code> へ出力します。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>onion<span class="w"> </span>doc
-</span></code></pre></div>
-<p><code>-d &lt;ディレクトリ&gt;</code> で出力先を変えられます。ソースファイルを明示すれば、プロジェクトの外でも
-使えます。</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>onion<span class="w"> </span>doc<span class="w"> </span>-d<span class="w"> </span>api<span class="w"> </span>src/main.on<span class="w"> </span>src/util.on
-</span></code></pre></div>
-<p>クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（<code>/** … */</code>）は
-シグネチャだけでなく本文も引き継がれます。</p>
-<p><code>build</code>・<code>run</code>・<code>test</code>・<code>doc</code>・<code>fmt</code>・<code>clean</code> はカレントディレクトリから開始して
-<code>onion.toml</code> が見つかるまで親方向に探索するため、<code>src/</code> や <code>tests/</code> など
-プロジェクト配下のネストしたディレクトリからでも実行できます。
-プロジェクトルートに戻る必要はありません。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc
+</code></pre></div>
+<p><code>-d &lt;ディレクトリ&gt;</code> で出力先を変えられます。ソースファイルを明示すれば、プロジェクトの外でも使えます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion doc -d api src/main.on src/util.on
+</code></pre></div>
+<p>クラス・インターフェース・record・enum・メソッドに付けたドキュメントコメント（<code>/** … */</code>）はシグネチャだけでなく本文も引き継がれます。</p>
+<p><code>build</code>・<code>run</code>・<code>test</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>doc</code>・<code>fmt</code>・<code>clean</code> はカレントディレクトリから開始して
+<code>onion.toml</code> が見つかるまで親方向に探索するため、<code>src/</code> や <code>tests/</code> などプロジェクト配下のネストしたディレクトリからでも実行できます。プロジェクトルートに戻る必要はありません。</p>
 <p>終了コードはすべてのプロジェクトコマンドで共通です。</p>
 <ul>
 <li><code>0</code> — コマンドが正常に完了した。</li>
 <li><code>1</code> — プロジェクト・マニフェスト・ビルド・テスト・実行時のいずれかの失敗。</li>
 <li><code>2</code> — コマンドライン引数の指定が不正。</li>
 </ul>
-<h2 id="_3">マニフェスト<a class="headerlink" href="#_3" title="Permanent link">&para;</a></h2>
+<h2 id="_4">マニフェスト<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
 <p>マニフェストには <code>[package]</code> テーブルが必須で、必須の文字列キーは
 <code>name</code>（<code>[A-Za-z][A-Za-z0-9_-]*</code> に一致すること）と
-<code>version</code>（有効な <a href="https://semver.org/lang/ja/spec/v2.0.0.html">SemVer 2.0</a> の
-バージョン）の2つです。未知のキー・未知のテーブル・重複キー・
-不正なTOML・無効な名前やバージョンはすべてエラーとなり、TOMLパーサーが
-位置情報を提供できる場合は行・列も報告されます。ソースルートやエントリーポイントの
-上書き、コンパイラフラグ、スクリプトは受け付けません。</p>
-<h3 id="dependencies"><code>[dependencies]</code><a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h3>
+<code>version</code>（有効な <a href="https://semver.org/lang/ja/spec/v2.0.0.html">SemVer 2.0</a> のバージョン）の2つです。未知のキー・未知のテーブル・重複キー・不正なTOML・無効な名前やバージョンはすべてエラーとなり、TOMLパーサーが位置情報を提供できる場合は行・列も報告されます。ソースルートやエントリーポイントの上書き、コンパイラフラグ、スクリプトは受け付けません。</p>
+<h3 id="dependencies"><code>[dependencies]</code><a class="anchor" href="#dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>Maven の座標を <code>"group:artifact" = "version"</code> の形で1行ずつ書きます。</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="k">[package]</span>
-</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">name</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"report"</span>
-</span><span id="__span-14-3"><a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">version</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"0.1.0"</span>
-</span><span id="__span-14-4"><a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a>
-</span><span id="__span-14-5"><a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="k">[dependencies]</span>
-</span><span id="__span-14-6"><a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="s2">"org.postgresql:postgresql"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"42.7.3"</span>
-</span><span id="__span-14-7"><a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="s2">"com.fasterxml.jackson.core:jackson-databind"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"2.17.0"</span>
-</span></code></pre></div>
-<p>Maven の座標はコロンを含むため、キーは必ずクォートします。バージョンは厳密指定で、
-範囲指定や <code>latest</code> は使えません。Maven の範囲指定（<code>[1.0,2.0)</code>・<code>(,1.0]</code> など、<code>[</code>・<code>]</code>・
-<code>(</code>・<code>)</code>・<code>,</code> を含むもの）、<code>+</code> で終わる動的リビジョン（<code>1.+</code>）、動くエイリアス
-（<code>LATEST</code>・<code>RELEASE</code>・<code>latest.release</code> や <code>latest.integration</code> などの <code>latest.*</code>）は、
-マニフェストが依存の名前と行を示してエラーにします。SemVer のビルドメタデータ中の <code>+</code>
-（<code>1.0.0+build.5</code>）と <code>-SNAPSHOT</code> は受け付けます。スクリプトの <code>//&gt; using dep</code> も
-同じ規則です。推移的依存も解決され、<code>build</code>・<code>run</code>・<code>test</code> の
-いずれでも classpath に載ります。コンパイル時に使えるライブラリは実行時にも存在します。</p>
-<p>ビルドのフィンガープリントに入るのはマニフェストの本文だけでなく、<strong>解決後</strong>の集合
-（推移的依存を含む）です。推移的依存が動けばキャッシュは無効化されて再コンパイルされ、
-古い classpath でコンパイルされたクラスが現行のものとして使われることはありません。</p>
-<p>解決できない座標があるとビルドは失敗し、coursier のメッセージがどの座標を見つけられ
-なかったかを示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[package]</span>
+name = <span class="s">"report"</span>
+version = <span class="s">"0.1.0"</span>
+
+<span class="k">[dependencies]</span>
+<span class="s">"org.postgresql:postgresql"</span> = <span class="s">"42.7.3"</span>
+<span class="s">"com.fasterxml.jackson.core:jackson-databind"</span> = <span class="s">"2.17.0"</span>
+</code></pre></div>
+<p>Maven の座標はコロンを含むため、キーは必ずクォートします。バージョンは厳密指定で、範囲指定や <code>latest</code> は使えません。Maven の範囲指定（<code>[1.0,2.0)</code>・<code>(,1.0]</code> など、<code>[</code>・<code>]</code>・
+<code>(</code>・<code>)</code>・<code>,</code> を含むもの）、<code>+</code> で終わる動的リビジョン（<code>1.+</code>）、動くエイリアス（<code>LATEST</code>・<code>RELEASE</code>・<code>latest.release</code> や <code>latest.integration</code> などの <code>latest.*</code>）は、マニフェストが依存の名前と行を示してエラーにします。SemVer のビルドメタデータ中の <code>+</code>
+（<code>1.0.0+build.5</code>）と <code>-SNAPSHOT</code> は受け付けます。スクリプトの <code>//&gt; using dep</code> も同じ規則です。推移的依存も解決され、<code>build</code>・<code>run</code>・<code>test</code> のいずれでも classpath に載ります。コンパイル時に使えるライブラリは実行時にも存在します。</p>
+<p>ビルドのフィンガープリントに入るのはマニフェストの本文だけでなく、<strong>解決後</strong>の集合（推移的依存を含む）です。推移的依存が動けばキャッシュは無効化されて再コンパイルされ、古い classpath でコンパイルされたクラスが現行のものとして使われることはありません。</p>
+<p>解決できない座標があるとビルドは失敗し、Ivy のメッセージがどの座標を見つけられなかったかを示します。</p>
 <p>単一ファイルのスクリプトでは、同じことを先頭の <code>//&gt; using dep "group:artifact:version"</code>
 行で宣言します（<a href="../script-runner/">スクリプトランナー</a> を参照）。スクリプトには
-<code>onion.lock</code> がないため推移的依存のバージョンは固定されません。それが問題になるなら
-プロジェクトにしてください。</p>
-<h3 id="repositories"><code>[[repositories]]</code><a class="headerlink" href="#repositories" title="Permanent link">&para;</a></h3>
+<code>onion.lock</code> がないため推移的依存のバージョンは固定されません。それが問題になるならプロジェクトにしてください。</p>
+<h3 id="test-dependencies"><code>[test-dependencies]</code><a class="anchor" href="#test-dependencies" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>テストだけで使うライブラリを、<code>[dependencies]</code> と同じ形で書きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[test-dependencies]</span>
+<span class="s">"com.h2database:h2"</span> = <span class="s">"2.3.232"</span>
+</code></pre></div>
+<p><code>onion add --test com.h2database:h2</code> で追加できます。</p>
+<ul>
+<li><strong><code>onion test</code> と <code>onion check</code></strong> が、<code>tests/</code> のファイルに使います。エディタも同じです。</li>
+<li><strong><code>build</code>・<code>run</code>・<code>package</code>・<code>publish</code></strong> は使いません。ダウンロードせず、パッケージした jar に入れず、ライブラリの利用者にも求めません。</li>
+<li><strong>プログラムのバージョンが優先です。</strong> 両方が同じライブラリを必要とするとき、テストはプログラムと同じバージョンで動きます。書いたバージョンと違うときは、最初の実行で知らせます。</li>
+<li><strong><code>onion.lock</code> が固定します。</strong> 専用の <code>[test]</code> の部分に記録します。<code>[dependencies]</code> を変えるとこの部分は消えるので、コミットの前に <code>onion test</code> を実行してください。</li>
+<li>両方の表に同じライブラリを書くとエラーです。パスや git のプロジェクトもエラーになります。それらは <code>[dependencies]</code> に書いてください。</li>
+</ul>
+<h3 id="_5">パスで別のプロジェクトを使う<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>[dependencies]</code> には、別の Onion プロジェクトをディレクトリで書くこともできます。</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { path = <span class="s">"../greeter"</span> }
+</code></pre></div>
+<p>キーは、そのプロジェクトの <code>onion.toml</code> にある <code>name</code> です。パスは、このプロジェクトの
+<code>onion.toml</code> からの相対パスです。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// greeter/src/greet.on</span>
+<span class="k">def</span> <span class="f">shout</span>(s: <span class="t">String</span>): <span class="t">String</span> = s.<span class="f">toUpperCase</span>()
+
+<span class="c">// app/src/main.on</span>
+<span class="f">println</span>(<span class="f">shout</span>(<span class="s">"hello"</span>))
+</code></pre></div>
+<ul>
+<li><strong>使えるもの:</strong> そのプロジェクトのクラスと、トップレベル関数です。関数は名前だけで呼べます。そのプロジェクト自身のプログラム（<code>onion run</code> が起動するファイル）の関数は除きます。</li>
+<li><strong>ビルドの順番:</strong> <code>build</code>・<code>run</code>・<code>test</code>・<code>package</code> は、先にそちらをビルドします。そのディレクトリで <code>onion build</code> をするのと同じです。そちらが変わると、このプロジェクトもビルドし直します。</li>
+<li><strong>依存の依存も付いてきます。</strong> パスと Maven 座標の両方です。Maven の分は、このプロジェクトの <code>onion.lock</code> に記録します。2つのプロジェクトが同じライブラリの違うバージョンを求めると、新しいほうを使います。</li>
+<li><strong>クラス名は重ねられません。</strong> 両方のプロジェクトにあるクラスは、その名前を示すエラーになります。ファイルのトップレベルのコードもクラスとして数えます。たとえば両方に <code>util.on</code> があると <code>utilMain</code> が重なります。片方の名前を変えるか、先頭に <code>module &lt;name&gt;</code> を書いてください。両方に <code>src/main.on</code> のプログラムがあるのは問題ありません。ただし、ライブラリ側の
+<code>src/main.on</code> をほかのコードが使っていない場合に限ります。</li>
+<li>互いに依存し合うプロジェクトはエラーになります。</li>
+</ul>
+<h3 id="git">gitのプロジェクトを使う<a class="anchor" href="#git" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>git リポジトリにある Onion プロジェクトも依存にできます。どこかに公開の登録をする必要はありません。</p>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[dependencies]</span>
+greeter = { git = <span class="s">"https://github.com/someone/greeter"</span>, tag = <span class="s">"v1.0.0"</span> }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run
+Fetching https://github.com/someone/greeter v1.0.0
+Hello, app
+</code></pre></div>
+<p>使い方は<a href="#_5">パスで指定したプロジェクト</a>と同じです。自分のライブラリを共有するには、<code>onion.toml</code> をリポジトリの一番上に置いて push し、コミットにタグを付けます。</p>
+<ul>
+<li><strong><code>tag</code> か <code>rev</code></strong> のどちらか1つを書きます。<code>rev</code> はコミットの完全な名前（16進数40桁）です。ブランチは中身が動くので指定できません。</li>
+<li><strong>URL</strong> は <code>https://</code>、<code>ssh://</code>、<code>git@host:path</code>、<code>file://</code> です。非公開のリポジトリは、自分の ssh 鍵や git の credential helper で使えます。URL にパスワードは書けません。</li>
+<li><strong><code>onion.lock</code> にタグのコミットを記録します。</strong> あとからタグが動いても、<code>onion.lock</code> を消すまでは何も変わりません。</li>
+<li><strong><code>git</code> コマンドが必要です。</strong> 呼び出すのは、手元にまだないコミットを取るときだけです。取ったファイルは Onion のキャッシュに残るので、<code>onion clean</code> のあとも取り直しません。</li>
+<li><strong>2つのライブラリが同じライブラリの別のバージョンを求める</strong>とエラーです。使うほうを自分の
+<code>[dependencies]</code> に書くと、それが優先されます。手元の変更を試すときは <code>path</code> でも書けます。</li>
+<li>ライブラリがパスで指定できるのは、自分のリポジトリの中のプロジェクトだけです。git のサブモジュールは取得しません。シンボリックリンクはたどりません。</li>
+</ul>
+<h3 id="repositories"><code>[[repositories]]</code><a class="anchor" href="#repositories" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>追加の Maven リポジトリを、書いた順に、<strong>Maven Central より先に</strong>探索します。</p>
-<div class="language-toml highlight"><pre><span></span><code><span id="__span-15-1"><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="k">[[repositories]]</span>
-</span><span id="__span-15-2"><a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">url</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"https://nexus.example.com/repository/maven-public"</span>
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-toml"><span class="k">[[repositories]</span>]
+url = <span class="s">"https://nexus.example.com/repository/maven-public"</span>
+</code></pre></div>
 <p>Maven Central は置き換えではなく併用されるので、そのまま使えます。受け付けるのは絶対
-URL の <code>http</code>・<code>https</code>・<code>file</code> のみです。相対パスやスペルミスはここで弾かれ、後段で
-「依存が解決できない」という別の原因に見えるエラーにはなりません。</p>
-<p>これが単なる <code>repositories = [...]</code> 配列ではなく配列テーブルなのは意図的です。素の
-キー＝値のペアは直前のテーブルヘッダに属するため、<code>[package]</code> の後ろに書くと黙って
-<code>package.repositories</code> になってしまいます。テーブルヘッダならファイル中のどこに書いても
-同じ意味になります。</p>
-<h3 id="_4">まだ対応していないこと<a class="headerlink" href="#_4" title="Permanent link">&para;</a></h3>
-<p>オフラインモードはありません。解決は、現在の <code>onion.lock</code> に対して記録したクラスパスを
-ビルドが再利用できないとき（後述）に実行され、取得済みのものは coursier のキャッシュ（<code>~/.cache/coursier</code>）から読まれるため、ウォームな状態では
-ネットワークに出ません。ただしネットワークアクセスを<strong>禁止</strong>しているわけではありません。
-Onion が組み込んでいる coursier の Java API はキャッシュポリシーを公開していないため、
-<code>--offline</code> フラグは偽装するしかありません。保証でないものを保証のように見せないため、
-あえて入れていません。</p>
-<h3 id="onionlock"><code>onion.lock</code><a class="headerlink" href="#onionlock" title="Permanent link">&para;</a></h3>
+URL の <code>http</code>・<code>https</code>・<code>file</code> のみです。相対パスやスペルミスはここで弾かれ、後段で「依存が解決できない」という別の原因に見えるエラーにはなりません。</p>
+<p>これが単なる <code>repositories = [...]</code> 配列ではなく配列テーブルなのは意図的です。素のキー＝値のペアは直前のテーブルヘッダに属するため、<code>[package]</code> の後ろに書くと黙って
+<code>package.repositories</code> になってしまいます。テーブルヘッダならファイル中のどこに書いても同じ意味になります。</p>
+<h3 id="_6">まだ対応していないこと<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>記録したクラスパスを再利用できない場合、Onion は Apache Ivy で依存を解決します。リポジトリを宣言順に調べ、最後に Maven Central を検索します。ダウンロードしたファイルは
+Onion のキャッシュディレクトリ（<code>-Donion.cache.dir</code> または <code>ONION_CACHE_DIR</code> で指定可能）の
+<code>ivy/</code> 配下に、リポジトリの並びごとに分けて保存します。ローカルのファイルリポジトリでは元の jar をそのまま参照します。</p>
+<h3 id="onionlock"><code>onion.lock</code><a class="anchor" href="#onionlock" aria-hidden="true" tabindex="-1">#</a></h3>
 <p>ビルドは <code>onion.toml</code> の隣に <code>onion.lock</code> を書き、以降のビルドはそこから解決します。
 <strong>コミットしてください。</strong></p>
-<p><code>[dependencies]</code> が書き留めるのは直接依存のバージョンだけで、それではビルドは再現しません。
-推移的依存のバージョンは解決時に決まるため、<code>onion.toml</code> が1バイトも変わっていなくても、
-推移的依存が新しい版を publish した瞬間に別の jar でコンパイルされます。この種の失敗は
-「片方のマシンでだけ起き、もう片方では再現せず、プロジェクトは何も変わっていない」という
-一番厄介な形で出ます。</p>
+<p><code>[dependencies]</code> が書き留めるのは直接依存のバージョンだけで、それではビルドは再現しません。推移的依存のバージョンは解決時に決まるため、<code>onion.toml</code> が1バイトも変わっていなくても、推移的依存が新しい版を publish した瞬間に別の jar でコンパイルされます。この種の失敗は「片方のマシンでだけ起き、もう片方では再現せず、プロジェクトは何も変わっていない」という一番厄介な形で出ます。</p>
 <p>ロックは推移的依存を含む座標集合全体を記録し、以降のビルドは <code>[dependencies]</code> を
-<strong>その</strong>バージョンすべてを強制（force）したうえで解決します。バージョンを導き直すことは
-しません。強制はマニフェスト自身の依存グラフにかけるもので、座標を平らなルートの並びとして
-解決するのではありません。平らにすると、推移的依存がそのバージョンを管理している POM
-（<code>&lt;dependencyManagement&gt;</code> や親 BOM）の下から外れ、別のバージョンが選ばれることがあるからです。
-さらに各成果物の SHA-256 を記録し、コンパイル前に照合します。既に publish された版の
-バイト列が変わっていたらビルドを止めます。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-16-1"><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a>error: Resolved dependencies do not match onion.lock:
-</span><span id="__span-16-2"><a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a>different bytes for the same file:
-</span><span id="__span-16-3"><a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a>  postgresql-42.7.3.jar
-</span><span id="__span-16-4"><a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a>    locked 8f3a...
-</span><span id="__span-16-5"><a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a>    found  1c90...
-</span><span id="__span-16-6"><a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a>A published version's bytes should never change. Check the repository, or delete onion.lock
-</span><span id="__span-16-7"><a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a>to accept what it is serving now.
-</span></code></pre></div>
-<p>成果物の<strong>集合</strong>が違うのはバイト列の変化ではなく解決結果の違いなので、エラーもそう述べ、
-リポジトリのせいにする代わりに動いたバージョンを列挙します。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-17-1"><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a>error: Resolved dependencies do not match onion.lock:
-</span><span id="__span-17-2"><a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>not in the lock: lib-2.0.0.jar
-</span><span id="__span-17-3"><a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a>missing: lib-1.0.0.jar
-</span><span id="__span-17-4"><a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a>resolved versions differ from the lock:
-</span><span id="__span-17-5"><a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a>  com.example:lib  locked 1.0.0  resolved 2.0.0
-</span><span id="__span-17-6"><a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a>The artifacts resolved differently from the ones the lock records; no file's bytes changed.
-</span><span id="__span-17-7"><a id="__codelineno-17-7" name="__codelineno-17-7" href="#__codelineno-17-7"></a>Delete onion.lock to resolve again and record the new answer.
-</span></code></pre></div>
+<strong>その</strong>バージョンすべてを強制（force）したうえで解決します。バージョンを導き直すことはしません。強制はマニフェスト自身の依存グラフにかけるもので、座標を平らなルートの並びとして解決するのではありません。平らにすると、推移的依存がそのバージョンを管理している POM
+（<code>&lt;dependencyManagement&gt;</code> や親 BOM）の下から外れ、別のバージョンが選ばれることがあるからです。さらに各成果物の SHA-256 を記録し、コンパイル前に照合します。既に publish された版のバイト列が変わっていたらビルドを止めます。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+different bytes for the same file:
+  postgresql-42.7.3.jar
+    locked 8f3a...
+    found  1c90...
+A published version's bytes should never change. Check the repository, or delete onion.lock
+to accept what it is serving now.
+</code></pre></div>
+<p>成果物の<strong>集合</strong>が違うのはバイト列の変化ではなく解決結果の違いなので、エラーもそう述べ、リポジトリのせいにする代わりに動いたバージョンを列挙します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">error: Resolved dependencies do not match onion.lock:
+not in the lock: lib-2.0.0.jar
+missing: lib-1.0.0.jar
+resolved versions differ from the lock:
+  com.example:lib  locked 1.0.0  resolved 2.0.0
+The artifacts resolved differently from the ones the lock records; no file's bytes changed.
+Delete onion.lock to resolve again and record the new answer.
+</code></pre></div>
 <p>ロックを解決して照合し終えたビルドは、得られたクラスパスをロックの内容をキーにして
 <code>target/.onion/dependency-classpath.json</code> に記録します。同じロックでの次の
-<code>build</code>/<code>run</code>/<code>test</code> は、記録された jar がすべて存在し、その SHA-256 がロックと一致する限り
-（サイズか更新時刻が変わった jar は再ハッシュします）、coursier に一切問い合わせずにその
-クラスパスを使います。それ以外——ロックが違う、jar が無い・変わった、記録が無い——は解決に
-戻ります。記録はこのマシンのキャッシュへの絶対パスを持つので <code>target/</code> の下に置き、
-コミットしません。<code>onion clean</code> で消えます。言語サーバーも同じ記録を読み取り専用で使います。</p>
-<p><code>onion.toml</code> のバージョンを変えたりリポジトリを足したりすると、ロックはもう「今きいている
-問い」を説明していないので、その問いに対して強制するのではなく破棄して書き直します。
-<code>[dependencies]</code> の並べ替えは変更に当たらず、ロックは維持されます。<code>onion clean</code> はロックを
-消しません。これは今回のビルドの出力ではなく、次のビルドの入力だからです。</p>
-<p><strong>これは offline モードではありません。</strong> coursier の埋め込み API が露出しているのは
-キャッシュの場所・スレッドプール・ロガーだけで、キャッシュ方針は一切ありません。したがって
-「ネットワークに一切触れないビルド」を約束する誠実な方法がありません。ロックが与えるのは
-毎回同じ答えであって、問いを無くすことではありません。記録されたクラスパスは、同じ問いを
-たいてい二度きかずに済む、というだけです。</p>
-<h2 id="_5">ソースレイアウト<a class="headerlink" href="#_5" title="Permanent link">&para;</a></h2>
-<p>プロダクションソースは <code>src/</code> 以下のすべての <code>.on</code> ファイル、テストは
-<code>tests/</code> 以下のすべての <code>_test.on</code> ファイルです。どちらも再帰的に探索され、
-プロジェクト相対パスでソートされ、シンボリックリンクはたどりません。
-プロダクションソースが空の場合はビルドエラーになりますが、<code>tests/</code> が
-存在しない・空の場合はテスト0件の成功として扱われます。</p>
-<h2 id="_6">ビルドキャッシュ<a class="headerlink" href="#_6" title="Permanent link">&para;</a></h2>
-<p><code>build</code> は一度だけコンパイルし、結果を <code>target/</code> 以下にキャッシュします。
-コンパイラの識別子・Javaのバージョン・マニフェストの正確なバイト列・
-すべてのソースパスとその内容から計算したSHA-256フィンガープリントが
-一致する限り、2回目以降の <code>build</code>（および <code>run</code>・<code>test</code> が最初に行う
-ビルド）はそのキャッシュを再利用します。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-18-1"><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a>$ onion build
-</span><span id="__span-18-2"><a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>Built hello (1 classes)
-</span><span id="__span-18-3"><a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a>$ onion build
-</span><span id="__span-18-4"><a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a>Built hello (cached)
-</span></code></pre></div>
-<p>ソースの追加・削除・リネーム・内容の変更はいずれもキャッシュを無効化し、
-フルリビルドを引き起こします。</p>
-<p>コンパイラの識別子は、バージョンに加えて、コンパイラを読み込んだ jar（またはクラス
-ディレクトリ）のダイジェストを含みます。そのため、アップグレードやローカルで作り直した
-<code>onion.jar</code>、エフェクトテーブルのようなコンパイラのリソースの変更など、バージョンが
-同じでもコンパイラが変われば、次の <code>build</code> でプロジェクトが再ビルドされます。新しい
-診断やエフェクト検査が <code>onion clean</code> なしで走ります。jar のハッシュ計算はビルドの
-たびには行いません。ダイジェストはユーザーキャッシュディレクトリ
-（<code>-Donion.cache.dir</code>・<code>$ONION_CACHE_DIR</code>・プラットフォームの既定）に、jar の
-パス・サイズ・更新時刻をキーとしてキャッシュされます。</p>
+<code>build</code>/<code>run</code>/<code>test</code> は、記録された jar がすべて存在し、その SHA-256 がロックと一致する限り（サイズか更新時刻が変わった jar は再ハッシュします）、Ivy に一切問い合わせずにそのクラスパスを使います。それ以外——ロックが違う、jar が無い・変わった、記録が無い——は解決に戻ります。記録はこのマシンのキャッシュへの絶対パスを持つので <code>target/</code> の下に置き、コミットしません。<code>onion clean</code> で消えます。言語サーバーも同じ記録を読み取り専用で使います。</p>
+<p><code>onion.toml</code> のバージョンを変えたりリポジトリを足したりすると、ロックはもう「今きいている問い」を説明していないので、その問いに対して強制するのではなく破棄して書き直します。
+<code>[dependencies]</code> の並べ替えは変更に当たらず、ロックは維持されます。<code>onion clean</code> はロックを消しません。これは今回のビルドの出力ではなく、次のビルドの入力だからです。</p>
+<p><a href="#git">git の依存</a>については、タグが指していたコミットを記録します。</p>
+<p>ロックはバージョンを固定し、jar の内容を検証します。記録したクラスパスを再利用できないときは、依存解決でネットワークにアクセスする場合があります。</p>
+<h2 id="_7">ソースレイアウト<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>プロダクションソースは <code>src/</code> 以下のすべての <code>.on</code> ファイルと、データベース用の
+<code>db/migrate/</code>・<code>db/schema.on</code>・<code>db/seeds.on</code> です。テストは
+<code>tests/</code> 以下のすべての <code>_test.on</code> ファイルです。どちらも再帰的に探索され、プロジェクト相対パスでソートされ、シンボリックリンクはたどりません。プロダクションソースが空の場合はビルドエラーになりますが、<code>tests/</code> が存在しない・空の場合はテスト0件の成功として扱われます。</p>
+<h2 id="_8">ビルドキャッシュ<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>build</code> は一度だけコンパイルし、結果を <code>target/</code> 以下にキャッシュします。コンパイラの識別子・Javaのバージョン・マニフェストの正確なバイト列・すべてのソースパスとその内容から計算したSHA-256フィンガープリントが一致する限り、2回目以降の <code>build</code>（および <code>run</code>・<code>test</code> が最初に行うビルド）はそのキャッシュを再利用します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion build
+Built hello (1 classes)
+$ onion build
+Built hello (cached)
+</code></pre></div>
+<p>ソースの追加・削除・リネーム・内容の変更はいずれもキャッシュを無効化し、フルリビルドを引き起こします。</p>
+<p>コンパイラの識別子は、バージョンに加えて、コンパイラを読み込んだ jar（またはクラスディレクトリ）のダイジェストを含みます。そのため、アップグレードやローカルで作り直した
+<code>onion.jar</code>、エフェクトテーブルのようなコンパイラのリソースの変更など、バージョンが同じでもコンパイラが変われば、次の <code>build</code> でプロジェクトが再ビルドされます。新しい診断やエフェクト検査が <code>onion clean</code> なしで走ります。jar のハッシュ計算はビルドのたびには行いません。ダイジェストはユーザーキャッシュディレクトリ（<code>-Donion.cache.dir</code>・<code>$ONION_CACHE_DIR</code>・プラットフォームの既定）に、jar のパス・サイズ・更新時刻をキーとしてキャッシュされます。</p>
 <p>リビルドに失敗しても、直前の成功した
 <code>target/classes</code> やビルド状態ファイルが壊れることはありません —
-新しい出力は一時領域にステージングされ、すべての成果物が正しく
-書き込まれた後にのみ昇格されます。</p>
-<h2 id="_7">エントリーポイントの規約<a class="headerlink" href="#_7" title="Permanent link">&para;</a></h2>
-<p>コンパイラはすべてのトップレベルソースに対してJVMの <code>main</code> を生成する
-ため、クラスファイルだけでは本物のエントリーポイントとヘルパー用の
-ソースを区別できません。そこでプロジェクトのビルドは、構文解析結果を
-直接見て次のように判定します。</p>
+新しい出力は一時領域にステージングされ、すべての成果物が正しく書き込まれた後にのみ昇格されます。</p>
+<h2 id="_9">エントリーポイントの規約<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>コンパイラはすべてのトップレベルソースに対してJVMの <code>main</code> を生成するため、クラスファイルだけでは本物のエントリーポイントとヘルパー用のソースを区別できません。そこでプロジェクトのビルドは、構文解析結果を直接見て次のように判定します。</p>
 <ol>
 <li><code>src/main.on</code> は、トップレベルの文（裸の式や変数宣言を含む）を
-   1つ以上持つ場合に候補となります。</li>
-<li>トップレベルに <code>main</code> という名前の関数を宣言しているプロダクション
-   ソースは、それだけで候補となります。</li>
-<li>トップレベルに <code>tool</code> を宣言し、<code>main</code> もトップレベルの文も持たない
-   プロダクションソースは候補となります。これはちょうどコンパイラが
-   そのソースにツールCLI用の <code>main</code>（スクリプトが得るものと同じ）を
-   合成する条件なので、<code>run</code> はそれを通じて実行され、<code>--help</code>・
-   <code>--contract</code>・<code>--plan</code> がすべて使えます。</li>
+1つ以上持つ場合に候補となります。</li>
+<li>トップレベルに <code>main</code> という名前の関数を宣言しているプロダクションソースは、それだけで候補となります。</li>
+<li>トップレベルに <code>tool</code> を宣言し、<code>main</code> もトップレベルの文も持たないプロダクションソースは候補となります。これはちょうどコンパイラがそのソースにツールCLI用の <code>main</code>（スクリプトが得るものと同じ）を合成する条件なので、<code>run</code> はそれを通じて実行され、<code>--help</code>・
+<code>--contract</code>・<code>--plan</code> がすべて使えます。</li>
 <li>それ以外のコンパイラ生成の <code>main</code> はすべて無視されます。</li>
 </ol>
 <p><code>run</code> は候補がちょうど1つであることを要求します。候補が0件の場合は
-<code>src/main.on</code> に実行可能なコードを追加するか、トップレベルの <code>main</code> を
-定義するか、トップレベルの <code>tool</code> を宣言するようヒントとともに失敗し、
-候補が2件以上の場合はすべての候補のソースと位置を列挙して失敗するため、
-あいまいさを解消できます。</p>
-<p><code>--</code> より後ろの引数はプログラムに渡されるので、ツールのプロジェクトは
-スクリプトの場合と同じように操作できます。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-19-1"><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a>$ onion run -- --help
-</span><span id="__span-19-2"><a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>usage: meeting-summary &lt;notes&gt; &lt;out&gt;
-</span><span id="__span-19-3"><a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a>  ...
-</span><span id="__span-19-4"><a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a>$ onion run -- samples/notes.md out.json --plan
-</span><span id="__span-19-5"><a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a>plan: `summarize` would
-</span><span id="__span-19-6"><a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a>  read    derived from notes = samples/notes.md
-</span><span id="__span-19-7"><a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a>  write   derived from out = out.json
-</span><span id="__span-19-8"><a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a>  ...
-</span></code></pre></div>
-<p>使い方の行には、スクリプトならファイル名が入るところにプロジェクトの
-パッケージ名（<code>[package].name</code>）が入ります。</p>
-<h2 id="_8">テスト<a class="headerlink" href="#_8" title="Permanent link">&para;</a></h2>
-<p><code>test</code> はまずプロダクションソースを一度だけビルドし、その後、発見した
-各テストファイルをソート順に1つずつ、順番にコンパイル・実行します。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-20-1"><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a>$ onion test
-</span><span id="__span-20-2"><a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>test tests/main_test.on ... ok
-</span><span id="__span-20-3"><a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a>
-</span><span id="__span-20-4"><a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a>1 tests, 1 passed, 0 failed
-</span></code></pre></div>
-<p>各テストの <code>stdout</code>/<code>stderr</code> は、<code>--verbose</code> を指定しない限り失敗した
-場合にのみ表示されます。あるテストのコンパイル失敗・アサーション失敗・
-実行時例外・0以外の数値結果は、そのテスト単体の失敗として報告され、
-残りのテストはすべて実行され続けます。テストが1つも無いプロジェクトは
+<code>src/main.on</code> に実行可能なコードを追加するか、トップレベルの <code>main</code> を定義するか、トップレベルの <code>tool</code> を宣言するようヒントとともに失敗し、候補が2件以上の場合はすべての候補のソースと位置を列挙して失敗するため、あいまいさを解消できます。</p>
+<p><code>--</code> より後ろの引数はプログラムに渡されるので、ツールのプロジェクトはスクリプトの場合と同じように操作できます。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion run -- --help
+usage: meeting-summary &lt;notes&gt; &lt;out&gt;
+  ...
+$ onion run -- samples/notes.md out.json --plan
+plan: `summarize` would
+  read    derived from notes = samples/notes.md
+  write   derived from out = out.json
+  ...
+</code></pre></div>
+<p>使い方の行には、スクリプトならファイル名が入るところにプロジェクトのパッケージ名（<code>[package].name</code>）が入ります。</p>
+<h2 id="_10">テスト<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="onion">Onion で名前付きテストを書く<a class="anchor" href="#onion" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>次のコードを <code>tests/math_test.on</code> に保存し、<code>onion test</code> を実行します。標準ライブラリの <code>onion.test.FunSuite</code> だけでテストを書けます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">MathSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds two integers"</span>) {
+      <span class="f">assertEquals</span>(<span class="n">2</span> + <span class="n">3</span>, <span class="n">5</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"rejects invalid input"</span>) {
+      <span class="k">val</span> error = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) {
+        <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative size"</span>)
+      }
+      <span class="f">assertEquals</span>(error.<span class="f">getMessage</span>(), <span class="s">"negative size"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">MathSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>コンストラクタでテストを登録し、<code>run()</code> で登録順に実行します。途中で失敗しても次のテストに進み、端末と <code>--report-xml</code> に各テストの結果を記録します。標準出力と標準エラーはファイル単位でまとめ、失敗時または <code>--verbose</code> の指定時に一度だけ表示します。</p>
+<ul>
+<li><code>assert(条件)</code> には第2引数でメッセージを渡せます。<code>fail(メッセージ)</code> で明示的に失敗させられます。</li>
+<li><code>assertEquals(実際の値, 期待値)</code> と <code>assertNotEquals(実際の値, 期待値)</code> は配列の中身も比較します。</li>
+<li><code>intercept(例外型::class) { ... }</code> は該当する例外を返します。別の例外が出た場合や例外が出なかった場合は失敗します。</li>
+<li>全体の前後処理は <code>beforeAll()</code> と <code>afterAll()</code>、各テストの前後処理は <code>beforeEach()</code> と <code>afterEach()</code> をオーバーライドします。失敗時も後処理を実行します。</li>
+<li><code>evaluate()</code> は表示せずに各テストの結果を返します。通常の実行には <code>run()</code> を使います。</li>
+<li><code>onion tests/math_test.on</code> で単独実行すると、全件を実行した後に最初の失敗を再送出します。</li>
+<li>失敗したテストは、メッセージとソースの行を表示します。JVM のトレース全体を見るには <code>onion</code> に <code>--stacktrace</code> を渡します。</li>
+</ul>
+<h3 id="_11">ファイル単位のテスト<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>test</code> はまずプロダクションソースを一度だけビルドし、その後、発見した各テストファイルをソート順に1つずつ、順番にコンパイル・実行します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/main_test.on / MainSuite / addition ... ok
+
+1 tests, 1 passed, 0 failed
+</code></pre></div>
+<p>テストからは、プロジェクトのクラスとトップレベル関数を名前で呼べます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="k">def</span> <span class="f">twice</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n * <span class="n">2</span>
+
+<span class="c">// tests/main_test.on</span>
+<span class="t">Assert</span>::<span class="f">equals</span>(<span class="n">42</span>, <span class="f">twice</span>(<span class="n">21</span>))
+</code></pre></div>
+<ul>
+<li>テストファイル自身が宣言した関数は、プロジェクトの関数より優先されます。</li>
+<li>呼び出しに合う関数を2つのプロジェクトファイルが宣言していると、E0005 になります。</li>
+<li>プロジェクトのトップレベル文は、テストでは実行されません。そのため、呼び出した関数が読むトップレベルの <code>var</code> は <code>0</code>、<code>false</code>、<code>null</code> のままです。<code>val</code> も同じですが、<code>val limit = 10</code> のような定数は読めます。</li>
+<li>ほかのテストファイルの関数は見えません。</li>
+</ul>
+<p>各テストの <code>stdout</code>/<code>stderr</code> は、<code>--verbose</code> を指定しない限り失敗した場合にのみ表示されます。あるテストのコンパイル失敗・アサーション失敗・実行時例外・0以外の数値結果は、そのテスト単体の失敗として報告され、残りのテストはすべて実行され続けます。テストが1つも無いプロジェクトは
 <code>0 tests, 0 passed, 0 failed</code> というサマリーとともに成功します。</p>
-<p>アサーション失敗や実行時例外は、それを起こした行 —— <code>Assert::</code> の呼び出しなら、
-テスト内であれ、テストから到達したプロジェクトのソース内であれ、その呼び出しの行 ——
+<p>アサーション失敗や実行時例外は、それを起こした行 —— <code>Assert::</code> の呼び出しなら、テスト内であれ、テストから到達したプロジェクトのソース内であれ、その呼び出しの行 ——
 で報告され、続けてその行が表示されます：</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-21-1"><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a>$ onion test
-</span><span id="__span-21-2"><a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a>test tests/summary_test.on ... FAILED
-</span><span id="__span-21-3"><a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a>
-</span><span id="__span-21-4"><a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>1 tests, 0 passed, 1 failed
-</span><span id="__span-21-5"><a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a>error: tests/summary_test.on:4: AssertionError: Expected true but was false
-</span><span id="__span-21-6"><a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>  4 | Assert::isTrue(words.size == 4)
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion test
+test tests/summary_test.on ... FAILED
+
+1 tests, 0 passed, 1 failed
+error: tests/summary_test.on:4: AssertionError: Expected true but was false
+  4 | Assert::isTrue(words.size == 4)
+</code></pre></div>
 <p><code>onion script.on</code> でも、失敗したアサーションは同じように報告されます。</p>
-<h2 id="_9">クリーン<a class="headerlink" href="#_9" title="Permanent link">&para;</a></h2>
+<h2 id="_12">クリーン<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
 <p><code>clean</code> はプロジェクトの正規の <code>target/</code> ディレクトリだけを削除します。</p>
-<div class="language-text highlight"><pre><span></span><code><span id="__span-22-1"><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a>$ onion clean
-</span><span id="__span-22-2"><a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a>Cleaned target
-</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion clean
+Cleaned target
+</code></pre></div>
 <p>実行には有効な、発見済みのプロジェクトであることが前提となり、
-<code>target/</code> が存在するかどうかにかかわらず同じメッセージで成功します。
-また <code>target</code> 自体がシンボリックリンクである場合は、それをたどって
-削除するのではなく拒否します。</p>
-<h2 id="repl">スクリプト・REPLとの互換性<a class="headerlink" href="#repl" title="Permanent link">&para;</a></h2>
-<p><code>new</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>clean</code> は、最初の引数と完全に一致する
-場合にのみ予約されます。それ以外——たとえば <code>build.on</code> という名前の
-ファイルや <code>--</code> から始まるオプションなど——は既存のスクリプトランナーに
-そのまま渡され、<code>onion repl [オプション...]</code> も従来どおり対話シェルを
-起動します。</p>
-<h2 id="_10">対象外の機能<a class="headerlink" href="#_10" title="Permanent link">&para;</a></h2>
-<p>このバージョンでは、実際の利用実績に基づく判断より先に <code>onion.toml</code> が
-巨大なビルド言語になってしまうのを避けるため、次の機能を意図的に
-対象外としています: 公開、オフライン解決、複数モジュール・
-ワークスペース、ソース・テスト・出力・エントリーポイントの
-パス変更、ファイル単位の差分コンパイルや並列コンパイル、
-プロジェクトのウォッチモード、テスト用アノテーションや新しい
-テストフレームワーク、パッケージ／アーカイブコマンド、リンター連携、
-ライフサイクルフックやマニフェストスクリプト、
-ターミナルの色付け、既存ディレクトリを取り込むための <code>onion init</code>。</p>
-<h2 id="_11">次のステップ<a class="headerlink" href="#_11" title="Permanent link">&para;</a></h2>
+<code>target/</code> が存在するかどうかにかかわらず同じメッセージで成功します。また <code>target</code> 自体がシンボリックリンクである場合は、それをたどって削除するのではなく拒否します。</p>
+<h2 id="repl">スクリプト・REPLとの互換性<a class="anchor" href="#repl" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>new</code>・<code>init</code>・<code>build</code>・<code>run</code>・<code>test</code>・<code>search</code>・<code>add</code>・<code>remove</code>・<code>outdated</code>・<code>update</code>・<code>generate</code>・<code>db:</code> のコマンド・<code>package</code>・<code>publish</code>・<code>clean</code> は、最初の引数と完全に一致する場合にのみ予約されます。それ以外——たとえば <code>build.on</code> という名前のファイルや <code>--</code> から始まるオプションなど——は既存のスクリプトランナーにそのまま渡され、<code>onion repl [オプション...]</code> も従来どおり対話シェルを起動します。</p>
+<h2 id="_13">対象外の機能<a class="anchor" href="#_13" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>このバージョンでは、実際の利用実績に基づく判断より先に <code>onion.toml</code> が巨大なビルド言語になってしまうのを避けるため、次の機能を意図的に対象外としています: オフライン解決、複数モジュール・ワークスペース、ソース・テスト・出力・エントリーポイントのパス変更、ファイル単位の差分コンパイルや並列コンパイル、プロジェクトのウォッチモード、テスト用アノテーションや新しいテストフレームワーク、リンター連携、ライフサイクルフックやマニフェストスクリプト、ターミナルの色付け。</p>
+<h2 id="_14">次のステップ<a class="anchor" href="#_14" aria-hidden="true" tabindex="-1">#</a></h2>
 <ul>
 <li><a href="../script-runner/">スクリプトランナー（onion）</a> - Onionファイルを1つ直接実行</li>
 <li><a href="../compiler/">コンパイラ（onionc）</a> - クラスファイルへコンパイル</li>
 <li><a href="../repl/">REPLシェル</a> - 対話的なプログラミング</li>
 </ul>
-
-
-
-
-
-
-
-
-
-
-
-
-                
-              </article>
-            </div>
-          
-          
-<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
-        </div>
-        
-          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
-  
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
-  Back to top
-</button>
-        
-      </main>
-      
-        <footer class="md-footer">
-  
-    
-      
-      <nav class="md-footer__inner md-grid" aria-label="Footer" >
-        
-          
-          <a href="../script-runner/" class="md-footer__link md-footer__link--prev" aria-label="Previous: スクリプトランナー（onion）">
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
-            </div>
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
-                Previous
-              </span>
-              <div class="md-ellipsis">
-                スクリプトランナー（onion）
-              </div>
-            </div>
-          </a>
-        
-        
-          
-          <a href="../repl/" class="md-footer__link md-footer__link--next" aria-label="Next: REPL">
-            <div class="md-footer__title">
-              <span class="md-footer__direction">
-                Next
-              </span>
-              <div class="md-ellipsis">
-                REPL
-              </div>
-            </div>
-            <div class="md-footer__button md-icon">
-              
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
-            </div>
-          </a>
-        
-      </nav>
-    
-  
-  <div class="md-footer-meta md-typeset">
-    <div class="md-footer-meta__inner md-grid">
-      <div class="md-copyright">
-  
-  
-    Made with
-    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
-      Material for MkDocs
-    </a>
-  
-</div>
-      
-        
-<div class="md-social">
-  
-    
-    
-    
-    
-      
-      
-    
-    <a href="https://github.com/onion-lang/onion" target="_blank" rel="noopener" title="github.com" class="md-social__link">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
-    </a>
-  
-</div>
-      
-    </div>
-  </div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/tools/project-cli.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../script-runner/"><span>前へ</span>スクリプトランナー（onion）</a>
+<a class="next" rel="next" href="../repl/"><span>次へ</span>REPL</a>
+</nav>
 </footer>
-      
-    </div>
-    <div class="md-dialog" data-md-component="dialog">
-      <div class="md-dialog__inner md-typeset"></div>
-    </div>
-    
-    
-    
-      
-      
-      <script id="__config" type="application/json">{"annotate": null, "base": "../../..", "features": ["navigation.instant", "navigation.tracking", "navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.footer", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate"], "search": "../../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
-    
-    
-      <script src="../../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-    
-  </body>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_1">クイックスタート</a></li>
+<li><a href="#_2">コマンド</a></li>
+<li class="sub"><a href="#onion-help">onion help</a></li>
+<li class="sub"><a href="#onion-init">onion init</a></li>
+<li class="sub"><a href="#onion-new-web">onion new --web</a></li>
+<li class="sub"><a href="#onion-run">onion run が失敗したとき</a></li>
+<li class="sub"><a href="#onion-test">onion test &lt;名前&gt;...</a></li>
+<li class="sub"><a href="#onion-test-report-xml">onion test --report-xml</a></li>
+<li class="sub"><a href="#onion-test-coverage">onion test --coverage</a></li>
+<li class="sub"><a href="#onion-check">onion check</a></li>
+<li class="sub"><a href="#onion-debug">onion debug</a></li>
+<li class="sub"><a href="#onion-explain">onion explain</a></li>
+<li class="sub"><a href="#onion-mcp">onion mcp</a></li>
+<li class="sub"><a href="#onion-search">onion search</a></li>
+<li class="sub"><a href="#onion-add">onion add</a></li>
+<li class="sub"><a href="#onion-outdatedonion-update">onion outdated、onion update</a></li>
+<li class="sub"><a href="#onion-remove">onion remove</a></li>
+<li class="sub"><a href="#onion-generate-migrationonion-db">onion generate migration、onion db:</a></li>
+<li class="sub"><a href="#onion-package">onion package</a></li>
+<li class="sub"><a href="#onion-publish">onion publish</a></li>
+<li class="sub"><a href="#onion-fmt">onion fmt</a></li>
+<li class="sub"><a href="#onion-migrate">onion migrate</a></li>
+<li class="sub"><a href="#onion-doc">onion doc</a></li>
+<li><a href="#_4">マニフェスト</a></li>
+<li class="sub"><a href="#dependencies">[dependencies]</a></li>
+<li class="sub"><a href="#test-dependencies">[test-dependencies]</a></li>
+<li class="sub"><a href="#_5">パスで別のプロジェクトを使う</a></li>
+<li class="sub"><a href="#git">gitのプロジェクトを使う</a></li>
+<li class="sub"><a href="#repositories">[[repositories]]</a></li>
+<li class="sub"><a href="#_6">まだ対応していないこと</a></li>
+<li class="sub"><a href="#onionlock">onion.lock</a></li>
+<li><a href="#_7">ソースレイアウト</a></li>
+<li><a href="#_8">ビルドキャッシュ</a></li>
+<li><a href="#_9">エントリーポイントの規約</a></li>
+<li><a href="#_10">テスト</a></li>
+<li class="sub"><a href="#onion">Onion で名前付きテストを書く</a></li>
+<li class="sub"><a href="#_11">ファイル単位のテスト</a></li>
+<li><a href="#_12">クリーン</a></li>
+<li><a href="#repl">スクリプト・REPLとの互換性</a></li>
+<li><a href="#_13">対象外の機能</a></li>
+<li><a href="#_14">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
 </html>

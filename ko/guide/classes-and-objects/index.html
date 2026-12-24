@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>클래스와 객체 - Onion Programming Language</title>
+<meta name="description" content="Onion은 클래스, 상속, 인터페이스를 완전히 지원하는 객체 지향 언어입니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="클래스와 객체 - Onion Programming Language">
+<meta property="og:description" content="Onion은 클래스, 상속, 인터페이스를 완전히 지원하는 객체 지향 언어입니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/classes-and-objects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/classes-and-objects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/classes-and-objects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/classes-and-objects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/classes-and-objects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/classes-and-objects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/classes-and-objects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/classes-and-objects/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="./" aria-current="page">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="classes-and-objects">클래스와 객체<a class="anchor" href="#classes-and-objects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#class-definition">클래스 정의</a></li>
+<li class="sub"><a href="#basic-class">기본 클래스</a></li>
+<li class="sub"><a href="#creating-objects">객체 만들기</a></li>
+<li><a href="#primary-constructors">주 생성자</a></li>
+<li><a href="#fields">필드</a></li>
+<li class="sub"><a href="#instance-fields">인스턴스 필드</a></li>
+<li class="sub"><a href="#access-modifiers">접근 제한자</a></li>
+<li class="sub"><a href="#static-members">정적 멤버</a></li>
+<li><a href="#constructors">생성자</a></li>
+<li class="sub"><a href="#superclass-arguments">상위 클래스에 넘기는 인자</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">주 생성자가 없는 클래스</a></li>
+<li class="sub"><a href="#field-initializers">필드 초기화식</a></li>
+<li class="sub"><a href="#checked-exceptions">검사 예외</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">생성자의 인자에서 할 수 없는 일</a></li>
+<li><a href="#methods">메서드</a></li>
+<li class="sub"><a href="#instance-methods">인스턴스 메서드</a></li>
+<li class="sub"><a href="#method-overloading">메서드 오버로딩</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">게터와 세터 메서드</a></li>
+<li><a href="#the-this-reference">this 참조</a></li>
+<li><a href="#records">레코드</a></li>
+<li><a href="#generic-classes">제네릭 클래스</a></li>
+<li><a href="#operator-overloading">연산자 오버로딩</a></li>
+<li class="sub"><a href="#money-and-big-numbers">금액과 큰 수</a></li>
+<li><a href="#enums">Enum</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">대수적 데이터 타입(case를 쓰는 경우)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">자체 절이 필요한 경우</a></li>
+<li><a href="#nested-types">중첩 타입</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion은 클래스, 상속, 인터페이스를 완전히 지원하는 객체 지향 언어입니다.</p>
+<h2 id="class-definition">클래스 정의<a class="anchor" href="#class-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-class">기본 클래스<a class="anchor" href="#basic-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>클래스는 <code>class</code> 키워드로 정의합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> greet: <span class="t">String</span> = <span class="s">"Hello, I'm "</span> + <span class="k">this</span>.name
+}
+</code></pre></div>
+<h3 id="creating-objects">객체 만들기<a class="anchor" href="#creating-objects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>객체는 <code>new</code> 키워드로 만듭니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> person: <span class="t">Person</span> = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>, <span class="n">30</span>)
+<span class="f">println</span>(person.<span class="f">greet</span>())  <span class="c">// "Hello, I'm Alice"</span>
+</code></pre></div>
+<h2 id="primary-constructors">주 생성자<a class="anchor" href="#primary-constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>클래스를 간결하게 선언하는 방법입니다. 클래스 이름 뒤의 매개변수가 주 생성자가 됩니다. <code>val</code>/<code>var</code> 매개변수는 자동으로 값이 대입되는 공개 필드(불변/가변)가 됩니다. 아무것도 붙지 않은 매개변수는 생성자 안에만 있습니다. 상위 클래스에 넘기는 인자와 필드 초기화식은 이를 읽을 수 있지만 메서드는 읽을 수 없습니다. 기본값과 이름 붙인 인자는 다른 곳과 똑같이 동작합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="k">this</span>.x * <span class="k">this</span>.x + <span class="k">this</span>.y * <span class="k">this</span>.y }
+}
+
+<span class="k">class</span> <span class="t">Conf</span>(<span class="k">val</span> host: <span class="t">String</span> = <span class="s">"localhost"</span>, <span class="k">var</span> port: <span class="t">Int</span> = <span class="n">8080</span>)
+
+<span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)   <span class="c">// body-less is fine</span>
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x, p.y readable; p.x = 9 is an error (val)</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host defaults to "localhost"</span>
+</code></pre></div>
+<p>주 생성자가 있는 클래스도 <code>def this</code>로 생성자를 더 선언할 수 있으며, 각각은 <code>: this(...)</code>로 <strong>주 생성자에 위임합니다</strong>. 아래의 <a href="#constructors">생성자</a>를 참고하세요.</p>
+<h2 id="fields">필드<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-fields">인스턴스 필드<a class="anchor" href="#instance-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>인스턴스 필드는 <code>val</code>(불변) 또는 <code>var</code>(가변)로 선언하고 <code>this.field</code>로 접근합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="k">this</span>.count = <span class="n">0</span>
+    }
+
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+
+    <span class="k">def</span> getCount: <span class="t">Int</span> = <span class="k">this</span>.count
+}
+</code></pre></div>
+<h3 id="access-modifiers">접근 제한자<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>멤버는 <strong>기본적으로 비공개</strong>입니다. 공개 멤버에는 <code>public:</code>을 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">BankAccount</span> {
+  <span class="k">var</span> balance: <span class="t">Double</span>  <span class="c">// Private (default)</span>
+  <span class="k">val</span> accountNumber: <span class="t">String</span>  <span class="c">// Private</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> owner: <span class="t">String</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> <span class="k">this</span>(owner: <span class="t">String</span>, initial: <span class="t">Double</span>) {
+      <span class="k">this</span>.owner = owner
+      <span class="k">this</span>.balance = initial
+      <span class="k">this</span>.accountNumber = <span class="s">"UNKNOWN"</span>
+    }
+
+    <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Double</span>): <span class="t">void</span> {  <span class="c">// Public method</span>
+      <span class="k">this</span>.balance = <span class="k">this</span>.balance + amount
+    }
+
+    <span class="k">def</span> getBalance: <span class="t">Double</span> = <span class="k">this</span>.balance  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<p><code>internal</code> 멤버는 어느 구역에 있든 자기 모듈 안에서만 보입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> app.core
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">internal</span> <span class="k">var</span> hits: <span class="t">Int</span>                  <span class="c">// any class of app.core reads and writes it</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { hits = <span class="n">0</span> }
+  <span class="k">internal</span> <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { hits = <span class="n">0</span> } <span class="c">// not callable from another module: E0013</span>
+}
+</code></pre></div>
+<ul>
+<li>패키지 전용 멤버로 컴파일되므로 같은 패키지의 Java 코드도 쓸 수 있습니다.</li>
+<li><code>internal class</code>는 자기 모듈 안에서만 이름을 쓸 수 있습니다(다른 곳에서는 E0015).</li>
+<li>접근 제한자가 없는 Java 멤버나 클래스도 같은 규칙을 따릅니다. 패키지와 이름이 같은 모듈에서 쓸 수 있습니다.</li>
+</ul>
+<h3 id="static-members">정적 멤버<a class="anchor" href="#static-members" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>정적 멤버는 인스턴스가 아니라 클래스에 속합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14159</span>
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Double</span>): <span class="t">Double</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">circleArea</span>(radius: <span class="t">Double</span>): <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span> * radius * radius
+}
+
+<span class="c">// Access static members with ::</span>
+<span class="k">val</span> pi: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span>
+<span class="k">val</span> area: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="f">circleArea</span>(<span class="n">5.0</span>)
+</code></pre></div>
+<h2 id="constructors">생성자<a class="anchor" href="#constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion의 생성자는 Scala나 Kotlin처럼 주 생성자와 보조 생성자로 나뉩니다.</p>
+<ul>
+<li><strong>주 생성자</strong>는 클래스 이름 뒤의 매개변수 목록과 <code>extends</code> 절의 인자로 이루어집니다. 상위 클래스의 생성자가 여기서 호출되고, 모든 <code>val</code>/<code>var</code> 매개변수가 여기서 필드에 저장됩니다.</li>
+<li><strong>보조 생성자</strong>는 클래스 본문의 <code>def this(...)</code>입니다. 주 생성자가 있는 클래스에서는 모든 보조 생성자가 <code>: this(...)</code>로 직접, 또는 다른 보조 생성자를 거쳐 주 생성자에 위임합니다. 이 규칙 덕분에 주 생성자의 <code>val</code> 필드가 초기화되지 않은 채로 보이는 일이 없고, 상위 클래스는 언제나 <code>extends</code> 절에 적힌 대로 만들어집니다.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) : <span class="k">this</span>(x, <span class="n">0</span>) { }      <span class="c">// secondary: delegates to the primary</span>
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }                 <span class="c">// secondaries may chain</span>
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> x * x + y * y }
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
+</code></pre></div>
+<p>주 생성자가 있는 클래스에서 위임하지 않는 <code>def this</code>는 오류입니다(<code>E0087</code>). 이 규칙이 생기기 전에는 <code>class P(val x: Int) { def this { } }</code>가 컴파일되었고 <code>new P().x</code>는 <code>0</code>이었습니다.</p>
+<h3 id="superclass-arguments">상위 클래스에 넘기는 인자<a class="anchor" href="#superclass-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>상위 클래스 생성자의 인자는 <code>extends</code> 절에, 그리고 거기에만 씁니다. 보조 생성자는 주 생성자에 위임해서 이를 전달합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>) : <span class="k">this</span>(name, <span class="s">"mixed"</span>) { }
+}
+</code></pre></div>
+<p>매개변수 목록은 없지만 <code>extends</code>에 인자가 있는 클래스에는 그 인자를 전달하는 매개변수 없는 주 생성자가 생깁니다. Kotlin과 Scala에서도 같습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rex</span> <span class="k">extends</span> <span class="t">Animal</span>(<span class="s">"Rex"</span>) { }      <span class="c">// new Rex().name == "Rex"</span>
+</code></pre></div>
+<h3 id="classes-without-a-primary-constructor">주 생성자가 없는 클래스<a class="anchor" href="#classes-without-a-primary-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>매개변수 목록도 <code>extends</code>의 인자도 없는 클래스에는 주 생성자가 없습니다. 이런 클래스의 <code>def this</code> 생성자는 상위 클래스의 매개변수 없는 생성자를 암묵적으로 호출하며, 서로에게 위임할 수도 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rectangle</span> {
+  <span class="k">val</span> width: <span class="t">Int</span>
+  <span class="k">val</span> height: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) {
+    <span class="k">this</span>.width = w
+    <span class="k">this</span>.height = h
+  }
+  <span class="k">def</span> <span class="k">this</span>(size: <span class="t">Int</span>) : <span class="k">this</span>(size, size) { }
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }
+}
+</code></pre></div>
+<p>이런 클래스는 상위 클래스에 인자를 넘길 수 없습니다. 필요하면 주 생성자를 쓰세요. (예전에는 <code>def this(x) : (x) { }</code>라는 형식이 있었지만 지금은 없습니다. 컴파일러가 이를 만나면 <code>extends</code> 절을 안내합니다.)</p>
+<h3 id="field-initializers">필드 초기화식<a class="anchor" href="#field-initializers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>필드 초기화식은 주 생성자가 매개변수를 저장한 뒤에 실행됩니다. <code>val</code>/<code>var</code>가 붙었든 아니든 주 생성자의 모든 매개변수를 읽을 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> opening: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">var</span> balance: <span class="t">Int</span> = opening        <span class="c">// reads the field the primary just stored</span>
+  <span class="k">var</span> history: <span class="t">List</span>[<span class="t">Int</span>] = [opening]
+}
+
+<span class="k">class</span> <span class="t">Timer</span>(seconds: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">val</span> millis: <span class="t">Long</span> = seconds * <span class="n">1000L</span>   <span class="c">// reads the constructor's parameter</span>
+}
+</code></pre></div>
+<p><code>new</code>가 어떤 생성자를 거쳤든 주 생성자에서 한 번 실행됩니다. <code>val</code>/<code>var</code>가 없는 매개변수는 여전히 필드가 아닙니다:</p>
+<ul>
+<li>메서드나 <code>static</code> 초기화식에서 읽으면 오류입니다(<code>E0002</code>). 거기서 쓰려면 <code>val</code>이나 <code>var</code>로 선언하세요.</li>
+<li>초기화식 안에서는 같은 이름의 필드보다 우선합니다.</li>
+<li>초기화식 안의 람다는 생성자가 끝난 뒤에도 그 값을 유지합니다.</li>
+</ul>
+<p>값이 타입을 드러내면 필드의 타입을 생략할 수 있습니다. <code>new T(...)</code>, 리터럴, <code>(e as T)</code>가 그렇습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
+  <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">var</span> hits = <span class="n">0</span>
+}
+</code></pre></div>
+<ul>
+<li>호출이나 리스트 리터럴 같은 다른 값에는 타입이 필요합니다: <code>val history: List[Int] = []</code>.</li>
+<li><code>new T(...)</code>의 타입은 정확히 <code>T</code>입니다. 더 넓은 타입으로 두려면 타입을 쓰세요: <code>val seen: Set[String] = ...</code>.</li>
+</ul>
+<h3 id="checked-exceptions">검사 예외<a class="anchor" href="#checked-exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>생성자는 메서드처럼 본문 앞에 <code>throws</code>를 써서 던지는 검사 예외를 선언합니다. Onion은 이를 검사하지 않지만, Java에서 호출할 때는 잡거나 선언해야 합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.<span class="t">IOException</span> }
+
+<span class="k">class</span> <span class="t">Source</span>(<span class="k">val</span> path: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>) : <span class="k">this</span>(dir + <span class="s">"/"</span> + name) <span class="k">throws</span> <span class="t">IOException</span> {
+    <span class="k">if</span> name == <span class="s">""</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IOException</span>(<span class="s">"no name"</span>) }
+  }
+}
+</code></pre></div>
+<h3 id="what-a-constructors-arguments-may-not-do">생성자의 인자에서 할 수 없는 일<a class="anchor" href="#what-a-constructors-arguments-may-not-do" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>위임 인자를 평가하는 동안에는 객체가 아직 없으므로, <code>: this(...)</code>나 <code>extends B(...)</code> 안에서는 <code>this</code>도 필드도 읽을 수 없습니다(<code>E0090</code>). 대신 매개변수나 상수를 넘기세요. 그 자리의 클로저는 괜찮습니다. <code>this</code>를 캡처하고 나중에 실행되기 때문입니다. 두 생성자가 서로에게 순환해서 위임하면 <code>new</code>에서 스택이 넘치도록 두지 않고 거부합니다(<code>E0088</code>). 레코드와 enum에는 정해진 표준 생성자가 있어 다른 생성자를 선언할 수 없습니다(<code>E0089</code>).</p>
+<p>레코드는 매개변수 없는 <code>def this</code>에서 구성 요소를 검사할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Interval</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> lo &gt; hi { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"lo &gt; hi"</span>) }
+  }
+}
+</code></pre></div>
+<ul>
+<li><code>copy</code>를 포함해 만들어질 때마다, 구성 요소가 저장되기 전에 실행됩니다.</li>
+<li>구성 요소를 변수로 봅니다. 값을 대입하면 저장되는 값이 바뀝니다.</li>
+<li><code>return</code>을 쓸 수 없고, 레코드 하나에 하나만 둘 수 있습니다(<code>E0089</code>).</li>
+</ul>
+<p>주 생성자는 항상 공개입니다. 비공개 생성자가 필요한 클래스(팩토리 메서드 패턴)는 주 생성자를 선언하지 않고 기본(비공개) 구역에서 <code>def this</code>를 씁니다.</p>
+<h2 id="methods">메서드<a class="anchor" href="#methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-methods">인스턴스 메서드<a class="anchor" href="#instance-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>인스턴스의 데이터를 다루는 메서드입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Circle</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+
+    <span class="k">def</span> circumference: <span class="t">Double</span> = <span class="n">2.0</span> * <span class="n">3.14159</span> * <span class="k">this</span>.radius
+}
+
+<span class="k">val</span> circle: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">5.0</span>)
+<span class="f">println</span>(<span class="s">"Area: "</span> + circle.<span class="f">area</span>())
+</code></pre></div>
+<h3 id="method-overloading">메서드 오버로딩<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>이름은 같고 매개변수가 다른 메서드들입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Printer</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Int: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"String: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Double</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Double: "</span> + value)
+    }
+}
+
+<span class="k">val</span> printer: <span class="t">Printer</span> = <span class="k">new</span> <span class="t">Printer</span>
+printer.<span class="f">print</span>(<span class="n">42</span>)
+printer.<span class="f">print</span>(<span class="s">"Hello"</span>)
+printer.<span class="f">print</span>(<span class="n">3.14</span>)
+</code></pre></div>
+<h3 id="getter-and-setter-methods">게터와 세터 메서드<a class="anchor" href="#getter-and-setter-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">var</span> name: <span class="t">String</span> = <span class="s">""</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name
+
+    <span class="k">def</span> <span class="f">setName</span>(name: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.name = name
+    }
+
+    <span class="k">def</span> getAge: <span class="t">Int</span> = <span class="k">this</span>.age
+
+    <span class="k">def</span> <span class="f">setAge</span>(age: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="k">if</span> age &gt;= <span class="n">0</span> {
+        <span class="k">this</span>.age = age
+      }
+    }
+}
+</code></pre></div>
+<h2 id="the-this-reference"><code>this</code> 참조<a class="anchor" href="#the-this-reference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>현재 인스턴스는 <code>this</code>로 가리킵니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JButton</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+}
+
+<span class="k">class</span> <span class="t">ButtonHandler</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="k">val</span> button: <span class="t">JButton</span> = event.<span class="f">getSource</span>() <span class="k">as</span> <span class="t">JButton</span>
+      button.<span class="f">addActionListener</span>(<span class="k">this</span>)  <span class="c">// Reference to this instance</span>
+    }
+}
+</code></pre></div>
+<p><code>this</code>는 인스턴스 문맥에서만 쓸 수 있습니다. 정적 메서드와 정적 필드에서는 참조할 수 없습니다.</p>
+<p>예전 Onion은 <code>this</code> 대신 <code>self</code>도 받아들였습니다. 이제는 폐지되어 <code>self</code>는 오류 E0117이며, <code>onion migrate</code>가 고쳐 줍니다(<a href="../../../migration/pre-1.0/">마이그레이션 가이드</a> 참고).</p>
+<h2 id="records">레코드<a class="anchor" href="#records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>레코드는 <code>equals</code>, <code>hashCode</code>, <code>toString</code>, <code>copy</code>가 자동으로 만들어지는 간결한 불변 데이터 클래스입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)
+p.<span class="f">x</span>()                       <span class="c">// component access (methods)</span>
+p.<span class="f">copy</span>(y = <span class="n">9</span>)               <span class="c">// partial copy with named arguments</span>
+p.<span class="f">copy</span>()                    <span class="c">// full clone</span>
+p.<span class="f">copy</span>(<span class="n">5</span>, <span class="n">6</span>)                <span class="c">// positional copy</span>
+</code></pre></div>
+<p>레코드는 sealed 인터페이스와 함께 쓰면 <code>match</code> 패턴 매칭에 쓸 수 있고, 타입 매개변수도 받습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pair</span>[<span class="t">A</span>, <span class="t">B</span>](first: <span class="t">A</span>, second: <span class="t">B</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Pair</span>[<span class="t">String</span>, <span class="t">Integer</span>](<span class="s">"gen"</span>, <span class="n">9</span>)
+<span class="k">val</span> (s, n) = p                 <span class="c">// destructuring declaration</span>
+p.<span class="f">copy</span>(second = <span class="n">42</span>)            <span class="c">// named-argument copy</span>
+</code></pre></div>
+<p>레코드도 클래스나 enum처럼 메서드가 담긴 <code>{ ... }</code> 본문을 가질 수 있습니다. 인스턴스 메서드, 정적 팩토리, 비공개 도우미, 연산자 메서드를 넣을 수 있습니다. 이 메서드들은 자동으로 만들어진 구성 요소 접근자를 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(n: <span class="t">Int</span>, d: <span class="t">Int</span>): <span class="t">Fraction</span> {
+    <span class="k">val</span> g = <span class="f">gcd</span>(<span class="t">Math</span>::<span class="f">abs</span>(n), d)
+    <span class="k">return</span> <span class="k">new</span> <span class="t">Fraction</span>(n / g, d / g)
+  }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Fraction</span>): <span class="t">Fraction</span> =         <span class="c">// backs the `+` operator</span>
+    <span class="t">Fraction</span>::<span class="f">of</span>(<span class="f">num</span>() * o.<span class="f">den</span>() + o.<span class="f">num</span>() * <span class="f">den</span>(), <span class="f">den</span>() * o.<span class="f">den</span>())
+  <span class="k">def</span> <span class="f">toDouble</span>(): <span class="t">Double</span> = (<span class="f">num</span>() <span class="k">as</span> <span class="t">Double</span>) / (<span class="f">den</span>() <span class="k">as</span> <span class="t">Double</span>)
+<span class="k">private</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">gcd</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> { ... }
+}
+
+<span class="k">val</span> third = <span class="t">Fraction</span>::<span class="f">of</span>(<span class="n">1</span>, <span class="n">3</span>)
+<span class="k">val</span> one = third + third + third            <span class="c">// exactly 1/1</span>
+</code></pre></div>
+<p>본문에는 필드도 선언할 수 있습니다. <code>static val</code>은 그 레코드 타입의 상수이고, 인스턴스 필드는 레코드를 만들 때 구성 요소에서 계산됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>) {
+  <span class="k">val</span> squared: <span class="t">Double</span> = radius * radius      <span class="c">// private: before the first section</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">UNIT</span>: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = squared * <span class="n">3.14</span>
+}
+
+<span class="f">println</span>(<span class="t">Circle</span>::<span class="t">UNIT</span>.<span class="f">area</span>())   <span class="c">// 3.14</span>
+</code></pre></div>
+<p><code>==</code>, <code>toString</code>, <code>copy</code>, 패턴에는 구성 요소만 관여합니다.</p>
+<p>본문에서 구성 요소의 접근자를 다시 정의할 수 없습니다. <code>Fraction</code>에서 <code>def num(): Int</code>는 E0010입니다. 메서드 이름을 바꾸세요. <code>num(scale: Int)</code>처럼 매개변수가 있는 오버로드는 괜찮습니다.</p>
+<h2 id="generic-classes">제네릭 클래스<a class="anchor" href="#generic-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>클래스는 <code>[]</code> 안에 타입 매개변수를 받을 수 있습니다. 매개변수는 본문 전체에서 보통 타입처럼 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> v: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">T</span>) { v = x }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> = v
+}
+</code></pre></div>
+<p>생성자는 타입 인자를 추론하므로 <code>new Box(...)</code>에 <code>[T]</code>가 필요 없습니다(“다이아몬드”). 기대 타입이 있으면 거기서, 없으면 생성자 인자에서 추론합니다. 제네릭 메서드 호출이 인자에서 추론하는 것과 같습니다. 타입 인자를 직접 써도 되며, 모든 형식이 같은 뜻입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"x"</span>)           <span class="c">// T inferred from the expected type</span>
+<span class="k">val</span> n: <span class="t">Box</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="n">9</span>)            <span class="c">// T inferred as Integer</span>
+<span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// explicit — same result</span>
+<span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// T inferred from the argument</span>
+</code></pre></div>
+<p>인자의 타입이 서로 다르면 공통된 타입으로 정해집니다. 함수도 생성자도 같습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">def</span> pick[<span class="t">T</span>](a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span> = a
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="f">pick</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))   <span class="c">// T is Shape</span>
+<span class="k">val</span> n: <span class="t">Double</span> = <span class="f">pick</span>(<span class="n">1</span>, <span class="n">2.5</span>)                            <span class="c">// T is Double</span>
+<span class="c">// pick("a", 1)                                         // ERROR E0000: nothing in common</span>
+</code></pre></div>
+<ul>
+<li>리스트나 맵 리터럴은 다른 인자에 맞춰집니다. <code>[new Square(2)]</code> 옆에 <code>Shape</code>가 있으면 <code>List[Shape]</code>가 됩니다.</li>
+<li>변수에 든 리스트는 자기 타입을 유지하므로 다른 인자가 거기에 맞아야 합니다.</li>
+</ul>
+<p>매개변수 타입을 선언한 람다도 추론에 쓰입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
+<span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>인자로 추론하려면 모든 타입 매개변수가 어떤 인자로든 정해져야 합니다. 정할 것이 없으면 타입 인자 없는 제네릭은 여전히 거부됩니다. 기대 타입이나 타입 인자를 직접 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Empty</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+
+<span class="c">// val bad = new Empty()    // ERROR E0066: raw generic type Empty — nothing to</span>
+                            <span class="c">// infer T from; write `new Empty[String]()` or</span>
+                            <span class="c">// annotate the target</span>
+</code></pre></div>
+<p>타입 인자는 무공변입니다(<code>Box[Dog]</code>는 <code>Box[Animal]</code>이 아닙니다). <a href="../variables-and-types/#generic-types-java-generics">변수와 타입</a>을 참고하세요.</p>
+<h2 id="operator-overloading">연산자 오버로딩<a class="anchor" href="#operator-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>이항 연산자는 왼쪽 피연산자의 정해진 이름의 메서드를 호출합니다(Kotlin과 비슷합니다). <code>a + b</code>는 <code>a.plus(b)</code>를 호출하고, 마찬가지로 <code>-</code> → <code>minus</code>, <code>*</code> → <code>times</code>, <code>/</code> → <code>div</code>, <code>%</code> → <code>rem</code>입니다. 복합 대입(<code>a += b</code>)도 같은 메서드를 씁니다. <code>String</code>이 끼어 있으면 <code>+</code>는 언제나 문자열 연결이고, 숫자 피연산자는 기본 타입 산술을 그대로 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vec</span> {
+  <span class="k">val</span> x: <span class="t">Int</span>
+  <span class="k">val</span> y: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) { <span class="k">this</span>.x = x; <span class="k">this</span>.y = y }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Vec</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x + o.x, <span class="k">this</span>.y + o.y) }
+  <span class="k">def</span> <span class="f">times</span>(k: <span class="t">Int</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x * k, <span class="k">this</span>.y * k) }
+}
+
+<span class="k">val</span> v = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) + <span class="k">new</span> <span class="t">Vec</span>(<span class="n">3</span>, <span class="n">4</span>)   <span class="c">// Vec(4, 6)</span>
+<span class="k">val</span> w = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) * <span class="n">3</span>               <span class="c">// Vec(3, 6)</span>
+</code></pre></div>
+<p>단항 <code>-a</code>는 <code>a.negate()</code>를 호출합니다.</p>
+<h3 id="money-and-big-numbers">금액과 큰 수<a class="anchor" href="#money-and-big-numbers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>BigDecimal</code>과 <code>BigInteger</code>에서는 따로 임포트하지 않아도 이 연산자들을 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigDecimal</span> }
+
+<span class="k">val</span> price = <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"19.99"</span>)
+<span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// 64.47, exactly</span>
+total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
+<span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+</code></pre></div>
+<ul>
+<li>다른 쪽 피연산자는 같은 타입이거나 <code>Int</code>, <code>Long</code>입니다. <code>Double</code>은 정확하지 않으므로 E0001입니다.</li>
+<li><code>BigDecimal</code>의 <code>/</code>는 유효 숫자 34자리를 유지하고, 정확히 절반이면 짝수 쪽으로 반올림합니다. 직접 정하려면 <code>a.divide(b, 2, RoundingMode::HALF_UP)</code>를 호출하세요.</li>
+<li><code>==</code>는 <code>equals</code>처럼 소수 자릿수까지 비교합니다. <code>1.0</code>은 <code>1.00</code>과 다릅니다. <code>a.compareTo(b) == 0</code>을 쓰세요.</li>
+</ul>
+<h2 id="enums">Enum<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Enum은 표준 JVM enum으로 컴파일됩니다. 상수에는 <code>name()</code> / <code>ordinal()</code>이 있고, <code>values()</code>와 <code>valueOf(String)</code>은 Java와 같습니다. 레코드처럼 매개변수를 쓰면 데이터를 가진 enum이 됩니다. 각 매개변수는 접근자가 있는 final 필드가 되고, 상수는 생성자 인자를 넘깁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
+
+<span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+}
+
+<span class="f">println</span>(<span class="s">""</span> + <span class="t">Planet</span>::<span class="t">EARTH</span>.<span class="f">mass</span>())
+<span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
+  <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
+}
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)     <span class="c">// works with java.lang.Enum.valueOf</span>
+</code></pre></div>
+<p>Enum은 상수 목록 뒤의 접근 구역에 메서드를 선언할 수 있습니다. 인스턴스 메서드는 상수의 데이터를, 정적 메서드는 <code>values()</code>를 쓸 수 있습니다. <code>static val</code>도 쓸 수 있으며, 상수보다 나중에 값이 정해집니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">heavierThan</span>(other: <span class="t">Planet</span>): <span class="t">Boolean</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="f">mass</span>() &gt; other.<span class="f">mass</span>()
+  }
+}
+</code></pre></div>
+<h3 id="algebraic-data-types-case-cases">대수적 데이터 타입(<code>case</code>를 쓰는 경우)<a class="anchor" href="#algebraic-data-types-case-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case</code> 키워드를 쓰면 각 경우가 <strong>자신만의</strong> 필드를 가질 수 있습니다. Enum이 완전한 곱의 합이 되므로, 대수적 데이터 타입을 위해 <code>sealed interface</code>와 <code>record</code>를 직접 쓸 필요가 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="k">this</span> <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; c.<span class="f">radius</span>() * c.<span class="f">radius</span>() * <span class="n">3.14</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; s.<span class="f">side</span>() * s.<span class="f">side</span>()
+    <span class="k">case</span> o: <span class="t">Origin</span> =&gt; <span class="n">0.0</span>
+  }
+}
+
+<span class="k">val</span> c: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+c.<span class="f">area</span>()                      <span class="c">// 12.56</span>
+</code></pre></div>
+<p>필드가 있는 경우(<code>case Circle(radius: Double)</code>)에는 접근자가 딸린 타입 있는 필드가 있습니다. 단일 값인 경우(<code>case Origin</code>)는 필드가 없고 <code>new Origin()</code>으로 씁니다. 이 enum은 <code>sealed interface</code> 하나와 경우마다 하나씩의 <code>record</code>로 바뀌므로, 완전성 검사(<code>E0042</code>)와 <code>match</code> 패턴 매칭을 그대로 쓸 수 있습니다.</p>
+<p><code>case</code> 방식의 enum은 <code>java.lang.Enum</code>이 아니라 sealed 계층이므로 <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code>이 없습니다. 이들이 필요하면 위의 일반 상수 형식을 쓰세요.</p>
+<p>sealed 계층이므로 <code>case</code> 방식의 enum은 타입 매개변수를 받을 수 있습니다. 그래서 <code>Option</code> 같은 타입도 표현할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Opt</span>[<span class="t">T</span>] {
+  <span class="k">case</span> <span class="t">Some</span>(value: <span class="t">T</span>)
+  <span class="k">case</span> <span class="t">Nothing</span>
+}
+
+<span class="k">def</span> <span class="f">describe</span>(o: <span class="t">Opt</span>[<span class="t">String</span>]): <span class="t">String</span> = o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">Some</span> =&gt; <span class="s">"some: "</span> + s.<span class="f">value</span>()   <span class="c">// s is a Some[String] here</span>
+  <span class="k">case</span> n: <span class="t">Nothing</span> =&gt; <span class="s">"none"</span>
+}
+</code></pre></div>
+<p>매개변수는 만들어진 인터페이스와 모든 경우의 레코드에 전달되고, 타입 패턴은 매칭 대상의 타입 인자를 되찾습니다. <code>Opt[String]</code>에서 <code>Some</code>을 매칭하면 <code>Some[String]</code>이 묶이므로 <code>s.value()</code>는 그냥 <code>T</code>가 아니라 <code>String</code>입니다. 일반 상수 형식은 타입 매개변수를 받을 수 없습니다. JVM이 제네릭을 허용하지 않는 <code>java.lang.Enum</code>으로 컴파일되기 때문입니다.</p>
+<h3 id="a-case-that-needs-its-own-clauses">자체 절이 필요한 경우<a class="anchor" href="#a-case-that-needs-its-own-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case</code> 줄에는 본문도 <code>derive!</code>나 <code>from</code> 절도 쓸 수 없습니다. 어떤 경우에 메서드, 빌드 시점에 검사하는 술어, 독자적인 JSON 변환, 정규식 파서가 필요하면 그 <code>case</code>를 빼고, enum 옆에 그 enum을 <code>conforms</code>하는 <code>record</code>로 선언하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Msg</span> {
+  <span class="k">case</span> <span class="t">Ping</span>(id: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
+}
+
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {   <span class="c">// derive!/from go before conforms</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="k">new</span> <span class="t">Pang</span>(<span class="n">3</span>).<span class="f">id</span>() == <span class="n">3</span>
+  <span class="k">def</span> <span class="f">label</span>(): <span class="t">String</span> = <span class="s">"pang "</span> + <span class="f">id</span>()   <span class="c">// methods go under public:</span>
+}
+
+<span class="k">def</span> <span class="f">kind</span>(m: <span class="t">Msg</span>): <span class="t">String</span> = m <span class="k">match</span> {
+  <span class="k">case</span> p: <span class="t">Ping</span> =&gt; <span class="s">"ping"</span>
+  <span class="k">case</span> p: <span class="t">Pong</span> =&gt; <span class="s">"pong"</span>
+  <span class="k">case</span> p: <span class="t">Pang</span> =&gt; <span class="t">Pang</span>::<span class="f">toJson</span>(p)   <span class="c">// leave this out and match reports E0042</span>
+}
+</code></pre></div>
+<p>이 레코드는 enum의 sealed 집합에 들어가므로 <code>match</code>에서 여전히 다루어야 합니다. 제네릭 enum이면 양쪽에 타입 매개변수를 반복해서 쓰세요: <code>record Some[T](value: T) conforms Opt[T]</code>.</p>
+<h2 id="nested-types">중첩 타입<a class="anchor" href="#nested-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>클래스, 레코드, enum의 본문에는 <code>class</code>, <code>record</code>, <code>interface</code>, <code>enum</code> 타입을 선언할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
+  <span class="k">record</span> <span class="t">Pending</span>(name: <span class="t">String</span>, at: <span class="t">Int</span>)      <span class="c">// before the first section: private</span>
+
+<span class="k">public</span>:
+  <span class="k">final</span> <span class="k">class</span> <span class="t">Result</span> {
+    <span class="k">val</span> count: <span class="t">Int</span>
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(count: <span class="t">Int</span>) { <span class="k">this</span>.count = count }
+  }
+  <span class="k">enum</span> <span class="t">Mode</span> { <span class="t">STRICT</span>, <span class="t">LOOSE</span> }
+
+  <span class="k">static</span> <span class="k">def</span> <span class="f">run</span>(mode: <span class="t">Mode</span>): <span class="t">Result</span> = <span class="k">new</span> <span class="t">Result</span>(<span class="k">new</span> <span class="t">Pending</span>(<span class="s">"x"</span>, <span class="n">1</span>).<span class="f">at</span>())
+}
+
+<span class="k">val</span> r: <span class="t">Parser</span>.<span class="t">Result</span> = <span class="t">Parser</span>::<span class="f">run</span>(<span class="t">Parser</span>.<span class="t">Mode</span>::<span class="t">STRICT</span>)
+</code></pre></div>
+<ul>
+<li><strong>이름.</strong> 바깥 타입 안에서는 짧은 이름(<code>Result</code>)을 씁니다. 밖에서는 한정해서 씁니다(<code>Parser.Result</code>).</li>
+<li><strong>바깥 인스턴스 없음.</strong> 중첩 타입은 Java의 <code>static</code> 중첩 클래스와 같습니다. 바깥 타입의 필드나 타입 매개변수를 볼 수 없습니다.</li>
+<li><strong>접근.</strong> 구역이 결정합니다. <code>private:</code> 구역이나 첫 구역보다 앞에 있는 중첩 타입은 그것을 감싸는 가장 바깥 타입 안에서만 이름을 쓸 수 있습니다(아니면 E0015).</li>
+<li><strong>바깥 타입의 멤버.</strong> 바깥 타입의 정적 멤버는 한정해서 씁니다(<code>Parser::run(...)</code>). <code>private</code> 멤버는 자기 타입에만 비공개로 남습니다. 바깥 타입과 중첩 타입은 서로의 비공개 멤버를 볼 수 없습니다.</li>
+<li><strong>깊이.</strong> 중첩 타입 안에 또 중첩 타입을 선언할 수 있습니다(<code>A.B.C</code>).</li>
+<li><strong>case enum.</strong> 중첩된 <code>case</code> enum의 경우들은 enum 옆에 놓입니다. <code>Draw.Shape</code>가 있으면 <code>Draw.Circle</code>이 있습니다.</li>
+<li><strong>Java.</strong> JVM에서의 이름은 <code>Parser$Result</code>이고, Java 코드에서는 <code>Parser.Result</code>라고 씁니다.</li>
+</ul>
+<p>인터페이스나 트레이트의 본문에도 타입을 선언할 수 있습니다. 이들은 공개이며, 메서드 사이에 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>] {
+  <span class="k">record</span> <span class="t">Ok</span>[<span class="t">T</span>, <span class="t">E</span>](value: <span class="t">T</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">record</span> <span class="t">Err</span>[<span class="t">T</span>, <span class="t">E</span>](error: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">def</span> <span class="f">isOk</span>(): <span class="t">Boolean</span> = <span class="k">this</span> <span class="k">is</span> <span class="t">Ok</span>
+}
+
+<span class="k">val</span> r: <span class="t">Res</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">Res</span>.<span class="t">Ok</span>[<span class="t">Int</span>, <span class="t">String</span>](<span class="n">3</span>)
+</code></pre></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../inheritance/">상속</a> - 클래스 확장과 인터페이스 구현</li>
+<li><a href="../java-interop/">Java 상호 운용</a> - Java 클래스 사용하기</li>
+<li><a href="../../examples/oop/">예제</a> - 객체 지향 예제</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/classes-and-objects.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../functions/"><span>이전</span>함수</a>
+<a class="next" rel="next" href="../inheritance/"><span>다음</span>상속</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#class-definition">클래스 정의</a></li>
+<li class="sub"><a href="#basic-class">기본 클래스</a></li>
+<li class="sub"><a href="#creating-objects">객체 만들기</a></li>
+<li><a href="#primary-constructors">주 생성자</a></li>
+<li><a href="#fields">필드</a></li>
+<li class="sub"><a href="#instance-fields">인스턴스 필드</a></li>
+<li class="sub"><a href="#access-modifiers">접근 제한자</a></li>
+<li class="sub"><a href="#static-members">정적 멤버</a></li>
+<li><a href="#constructors">생성자</a></li>
+<li class="sub"><a href="#superclass-arguments">상위 클래스에 넘기는 인자</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">주 생성자가 없는 클래스</a></li>
+<li class="sub"><a href="#field-initializers">필드 초기화식</a></li>
+<li class="sub"><a href="#checked-exceptions">검사 예외</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">생성자의 인자에서 할 수 없는 일</a></li>
+<li><a href="#methods">메서드</a></li>
+<li class="sub"><a href="#instance-methods">인스턴스 메서드</a></li>
+<li class="sub"><a href="#method-overloading">메서드 오버로딩</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">게터와 세터 메서드</a></li>
+<li><a href="#the-this-reference">this 참조</a></li>
+<li><a href="#records">레코드</a></li>
+<li><a href="#generic-classes">제네릭 클래스</a></li>
+<li><a href="#operator-overloading">연산자 오버로딩</a></li>
+<li class="sub"><a href="#money-and-big-numbers">금액과 큰 수</a></li>
+<li><a href="#enums">Enum</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">대수적 데이터 타입(case를 쓰는 경우)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">자체 절이 필요한 경우</a></li>
+<li><a href="#nested-types">중첩 타입</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

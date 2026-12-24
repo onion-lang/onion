@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sûreté face à null - Onion Programming Language</title>
+<meta name="description" content="Onion offre des mécanismes de sûreté face à null inspirés de Kotlin, qui vous aident à éviter NullPointerException dès la compilation.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Sûreté face à null - Onion Programming Language">
+<meta property="og:description" content="Onion offre des mécanismes de sûreté face à null inspirés de Kotlin, qui vous aident à éviter NullPointerException dès la compilation.">
+<link rel="canonical" href="https://onion-lang.org/fr/guide/null-safety/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/null-safety/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/null-safety/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/null-safety/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/null-safety/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/null-safety/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/null-safety/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/null-safety/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/null-safety/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/null-safety/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/null-safety/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/null-safety/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/null-safety/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/null-safety/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/null-safety/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/null-safety/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/null-safety/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/null-safety/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a href="../overview/" class="open">Guide du langage</a></li>
+<li><a href="../testing/">Travailler avec Onion</a></li>
+<li><a href="../../examples/overview/">Exemples</a></li>
+<li><a href="../../../tools/compiler/">Outils</a></li>
+<li><a href="../../../batteries/llm/">Batteries</a></li>
+<li><a href="../../../reference/specification/">Référence</a></li>
+<li><a href="../../../contributing/development/">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Premiers pas</a></li>
+<li class="open"><a class="tab" href="../overview/">Guide du langage</a><ul>
+<li><a href="../overview/">Vue d'ensemble</a></li>
+<li><a href="../basic-syntax/">Syntaxe de base</a></li>
+<li><a href="../variables-and-types/">Variables et types</a></li>
+<li><a href="../control-flow/">Structures de contrôle</a></li>
+<li><a href="../functions/">Fonctions</a></li>
+<li><a href="../classes-and-objects/">Classes et objets</a></li>
+<li><a href="../inheritance/">Héritage</a></li>
+<li><a href="./" aria-current="page">Sûreté face à null</a></li>
+<li><a href="../lambda-expressions/">Expressions lambda</a></li>
+<li><a href="../collections/">Collections</a></li>
+<li><a href="../type-classes/">Classes de types</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools et capacités</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Applications web</a></li>
+<li><a href="../../tools/ai-agents/">Agents IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interopérabilité avec Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Travailler avec Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemples</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="null-safety">Sûreté face à null<a class="anchor" href="#null-safety" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#nullable-types">Types nullables</a></li>
+<li class="sub"><a href="#type-compatibility">Compatibilité des types</a></li>
+<li><a href="#safe-call-operator">Opérateur d'appel sûr (?.)</a></li>
+<li class="sub"><a href="#basic-usage">Utilisation simple</a></li>
+<li class="sub"><a href="#method-calls-with-arguments">Appels de méthodes avec arguments</a></li>
+<li class="sub"><a href="#safe-call-on-non-nullable-types">Appel sûr sur des types non nullables</a></li>
+<li><a href="#combining-with-elvis-operator">Combinaison avec l'opérateur Elvis (?:)</a></li>
+<li class="sub"><a href="#elvis-with-nullable-primitives">Elvis avec des primitifs nullables</a></li>
+<li class="sub"><a href="#a-fallback-of-another-type">Une valeur de repli d'un autre type</a></li>
+<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis avec une expression de contrôle à droite</a></li>
+<li><a href="#null-checking-with-if">Tester null avec if</a></li>
+<li class="sub"><a href="#negated-conditions">Conditions inversées</a></li>
+<li class="sub"><a href="#smart-casting-nullable-fields">Conversion intelligente des champs nullables</a></li>
+<li class="sub"><a href="#where-a-null-check-narrows">Où un test de null affine le type</a></li>
+<li><a href="#return-type-of-safe-calls">Type de retour des appels sûrs</a></li>
+<li><a href="#complete-example">Exemple complet</a></li>
+<li><a href="#best-practices">Bonnes pratiques</a></li>
+<li><a href="#comparison-with-other-languages">Comparaison avec d'autres langages</a></li>
+<li><a href="#null-literal-checking-w0012">Vérification du littéral null (W0012)</a></li>
+<li class="sub"><a href="#why-a-warning-and-not-an-error">Pourquoi un avertissement et non une erreur</a></li>
+<li><a href="#on-nullable-types-is-null-safe-value-equality">== sur des types nullables est une égalité de valeur sûre face à null</a></li>
+<li><a href="#safe-indexing-and-non-null-assertion">Indexation sûre (?[]) et assertion de non-nullité (!!)</a></li>
+<li><a href="#nullable-aware-generics">Génériques et nullabilité</a></li>
+<li class="sub"><a href="#bare-t-ranges-over-nullable-types">Un [T] sans borne couvre les types nullables</a></li>
+<li class="sub"><a href="#t-extends-b-keeps-t-non-null">[T extends B] garde T non nullable</a></li>
+<li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] admet à nouveau null avec une borne</a></li>
+<li class="sub"><a href="#inference">Inférence</a></li>
+<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Déballer une valeur qui peut être null (W0015)</a></li>
+<li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></details>
+<p class="partly">Les parties en anglais sont nouvelles ou ont changé depuis la traduction de cette page.</p>
+<p>Onion offre des mécanismes de sûreté face à null inspirés de Kotlin, qui vous aident à éviter <code>NullPointerException</code> dès la compilation.</p>
+<h2 id="nullable-types">Types nullables<a class="anchor" href="#nullable-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Par défaut, les types d'Onion ne peuvent pas contenir <code>null</code>. Pour l'autoriser, utilisez le suffixe <code>?</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Non-nullable: not meant to hold null</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>
+<span class="c">// val name: String = null  // W0012 warning — see "Null Literal Checking" below</span>
+
+<span class="c">// Nullable: can be null</span>
+<span class="k">val</span> maybeName: <span class="t">String</span>? = <span class="k">null</span>  <span class="c">// OK</span>
+<span class="k">val</span> anotherName: <span class="t">String</span>? = <span class="s">"Bob"</span>  <span class="c">// Also OK</span>
+</code></pre></div>
+<p>Affecter le littéral <code>null</code> à un type non nullable donne un <strong>avertissement</strong>, et non une erreur, afin que <code>null</code> reste utilisable là où c'est du code JVM ordinaire, comme <code>val anything: Object = null</code>. La section <a href="#null-literal-checking-w0012">Vérification du littéral null</a> explique ce choix et comment en faire une erreur dans votre propre compilation.</p>
+<h3 id="type-compatibility">Compatibilité des types<a class="anchor" href="#type-compatibility" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>De <code>T</code> vers <code>T?</code> : autorisé (élargissement)</li>
+<li>De <code>T?</code> vers <code>T</code> : <strong>interdit</strong> (il faut un traitement explicite)</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span> = <span class="s">"hello"</span>
+<span class="k">val</span> nullable: <span class="t">String</span>? = s  <span class="c">// OK: String → String?</span>
+
+<span class="k">val</span> maybeS: <span class="t">String</span>? = <span class="s">"world"</span>
+<span class="c">// val nonNull: String = maybeS  // Compile error: String? → String</span>
+</code></pre></div>
+<h2 id="safe-call-operator">Opérateur d'appel sûr (<code>?.</code>)<a class="anchor" href="#safe-call-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>L'opérateur d'appel sûr permet d'accéder sans risque aux méthodes ou aux propriétés d'une valeur nullable. Si la cible est <code>null</code>, toute l'expression renvoie <code>null</code> au lieu de lever une exception.</p>
+<h3 id="basic-usage">Utilisation simple<a class="anchor" href="#basic-usage" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">val</span> upper: <span class="t">Object</span>? = s?.<span class="f">toUpperCase</span>()  <span class="c">// Returns null, no exception!</span>
+
+<span class="k">val</span> s2: <span class="t">String</span>? = <span class="s">"hello"</span>
+<span class="k">val</span> upper2: <span class="t">Object</span>? = s2?.<span class="f">toUpperCase</span>()  <span class="c">// Returns "HELLO"</span>
+</code></pre></div>
+<h3 id="method-calls-with-arguments">Appels de méthodes avec arguments<a class="anchor" href="#method-calls-with-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="s">"hello world"</span>
+<span class="k">val</span> sub: <span class="t">Object</span>? = s?.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">5</span>)  <span class="c">// Returns "hello"</span>
+
+<span class="k">val</span> nullS: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">val</span> nullSub: <span class="t">Object</span>? = nullS?.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">5</span>)  <span class="c">// Returns null</span>
+</code></pre></div>
+<h3 id="safe-call-on-non-nullable-types">Appel sûr sur des types non nullables<a class="anchor" href="#safe-call-on-non-nullable-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Vous pouvez aussi utiliser <code>?.</code> sur des types non nullables (c'est moins utile, puisqu'ils ne peuvent pas être <code>null</code>) :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span> = <span class="s">"hello"</span>
+<span class="k">val</span> upper: <span class="t">Object</span>? = s?.<span class="f">toUpperCase</span>()  <span class="c">// Works, returns "HELLO"</span>
+</code></pre></div>
+<h2 id="combining-with-elvis-operator">Combinaison avec l'opérateur Elvis (<code>?:</code>)<a class="anchor" href="#combining-with-elvis-operator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>L'opérateur d'appel sûr se combine très bien avec l'opérateur Elvis pour fournir des valeurs par défaut :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span>? = <span class="k">null</span>
+
+<span class="c">// If name is null, use "unknown"</span>
+<span class="k">val</span> displayName: <span class="t">String</span> = name ?: <span class="s">"unknown"</span>
+
+<span class="c">// Chain safe call with Elvis</span>
+<span class="k">val</span> s: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">val</span> upper: <span class="t">String</span> = s?.<span class="f">toUpperCase</span>() ?: <span class="s">"DEFAULT"</span>  <span class="c">// Returns "DEFAULT"</span>
+
+<span class="k">val</span> s2: <span class="t">String</span>? = <span class="s">"hello"</span>
+<span class="k">val</span> upper2: <span class="t">String</span> = s2?.<span class="f">toUpperCase</span>() ?: <span class="s">"DEFAULT"</span>  <span class="c">// Returns "HELLO"</span>
+</code></pre></div>
+<h3 id="elvis-with-nullable-primitives">Elvis avec des primitifs nullables<a class="anchor" href="#elvis-with-nullable-primitives" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>L'opérateur Elvis fonctionne aussi avec les types <em>primitifs</em> nullables. Le résultat est un primitif déballé, que l'on peut donc affecter directement à un <code>Int</code>, <code>Long</code>, <code>Double</code>, etc. non nullable :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> n: <span class="t">Int</span>? = <span class="k">null</span>
+<span class="k">val</span> v: <span class="t">Int</span> = n ?: -<span class="n">1</span>        <span class="c">// -1</span>
+
+<span class="k">val</span> m: <span class="t">Int</span>? = <span class="n">42</span>
+<span class="k">val</span> w: <span class="t">Int</span> = m ?: -<span class="n">1</span>        <span class="c">// 42</span>
+</code></pre></div>
+<p>Cela se marie bien avec l'appel sûr d'une méthode qui renvoie un primitif : l'appel donne un <code>Integer?</code> emballé, et <code>?:</code> fournit le primitif de repli quand le receveur est <code>null</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">val</span> len: <span class="t">Int</span> = s?.<span class="f">length</span>() ?: -<span class="n">1</span>    <span class="c">// -1 (s is null)</span>
+
+<span class="k">val</span> s2: <span class="t">String</span>? = <span class="s">"hello"</span>
+<span class="k">val</span> len2: <span class="t">Int</span> = s2?.<span class="f">length</span>() ?: -<span class="n">1</span>  <span class="c">// 5</span>
+</code></pre></div>
+<h3 id="a-fallback-of-another-type">Une valeur de repli d'un autre type<a class="anchor" href="#a-fallback-of-another-type" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>La valeur et son repli prennent le type qu'ils partagent :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> circles: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Circle</span>] = [:]
+<span class="k">val</span> shape: <span class="t">Shape</span> = circles[<span class="s">"a"</span>] ?: <span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>)
+
+<span class="k">val</span> found: <span class="t">Option</span>[<span class="t">Circle</span>] = <span class="t">Option</span>::<span class="f">none</span>()
+<span class="k">val</span> other: <span class="t">Shape</span> = found.<span class="f">getOrElse</span>(<span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))
+</code></pre></div>
+<ul>
+<li><code>orElse</code>, <code>orElseGet</code>, <code>recover</code> et <code>recoverWith</code> font de même sur un <code>Option</code>, un <code>Result</code>, un <code>Outcome</code> ou un <code>Future</code>.</li>
+<li>Un littéral vide prend le type de la valeur : <code>m[key] ?: []</code> sur une <code>Map[String, List[Int]]</code> est une <code>List[Int]</code>.</li>
+<li>Deux types qui ne partagent que <code>Object</code> donnent une erreur : E0001 pour <code>?:</code>, E0005 pour une méthode.</li>
+</ul>
+<h3 id="elvis-with-a-control-expression-on-the-right">Elvis avec une expression de contrôle à droite<a class="anchor" href="#elvis-with-a-control-expression-on-the-right" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Le côté droit de <code>?:</code> peut être n'importe quelle expression, y compris une expression de contrôle comme <code>throw</code> ou <code>return</code>. <code>?:</code> offre ainsi une façon concise d'échouer ou de sortir tôt quand une valeur manque :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">firstName</span>(s: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="c">// If s is null, throw instead of producing a value</span>
+  <span class="k">val</span> name: <span class="t">String</span> = s ?: <span class="k">throw</span> <span class="k">new</span> <span class="t">RuntimeException</span>(<span class="s">"nil"</span>)
+  <span class="k">return</span> name
+}
+
+<span class="k">def</span> <span class="f">lenOrDefault</span>(s: <span class="t">String</span>?, default: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="c">// If s is null, return early from the method</span>
+  <span class="k">val</span> v: <span class="t">String</span> = s ?: <span class="k">return</span> default
+  <span class="k">return</span> v.<span class="f">length</span>()
+}
+</code></pre></div>
+<h2 id="null-checking-with-if">Tester null avec <code>if</code><a class="anchor" href="#null-checking-with-if" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Vous pouvez tester <code>null</code> avec une instruction <code>if</code> ordinaire :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name: <span class="t">String</span>? = <span class="f">getUserName</span>()
+
+<span class="k">if</span> name != <span class="k">null</span> {
+  <span class="c">// Inside this block, we know name is not null</span>
+  <span class="f">println</span>(<span class="s">"Hello, "</span> + name)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Hello, guest"</span>)
+}
+</code></pre></div>
+<h3 id="negated-conditions">Conditions inversées<a class="anchor" href="#negated-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>!(cond)</code> échange la branche où le type est affiné, ce qui est utile pour sortir tôt :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(s: <span class="t">String</span>?): <span class="t">String</span> {
+  <span class="k">if</span> !(s != <span class="k">null</span>) {
+    <span class="k">return</span> <span class="s">"nil"</span>
+  } <span class="k">else</span> {
+    <span class="k">return</span> <span class="s">"n"</span> + s.<span class="f">length</span>()   <span class="c">// s narrowed to String here</span>
+  }
+}
+
+<span class="k">if</span> !(o <span class="k">is</span> <span class="t">String</span>) { <span class="k">return</span> <span class="s">"not a string"</span> }
+</code></pre></div>
+<h3 id="smart-casting-nullable-fields">Conversion intelligente des champs nullables<a class="anchor" href="#smart-casting-nullable-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un test de null affine le type des variables locales, mais aussi celui des champs nullables immuables (<code>val</code>). Dans un bloc <code>if field != null { ... }</code>, un champ <code>val</code> de type <code>T?</code> est traité comme un <code>T</code> : vous pouvez donc appeler directement ses méthodes :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>?
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>?) { <span class="k">this</span>.name = name }
+  <span class="k">def</span> <span class="f">nameLength</span>(): <span class="t">Int</span> {
+    <span class="k">if</span> name != <span class="k">null</span> {
+      <span class="k">return</span> name.<span class="f">length</span>()   <span class="c">// name narrowed to String here</span>
+    } <span class="k">else</span> {
+      <span class="k">return</span> -<span class="n">1</span>
+    }
+  }
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>).<span class="f">nameLength</span>())  <span class="c">// 5</span>
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Person</span>(<span class="k">null</span>).<span class="f">nameLength</span>())     <span class="c">// -1</span>
+</code></pre></div>
+<p>Un champ modifiable (<code>var</code>) n'est <strong>pas</strong> affiné, car sa valeur pourrait changer entre le test et l'utilisation (E0041 si vous essayez). Copiez-le d'abord dans un <code>val</code> local ; les variables locales sont toujours affinées :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> label: <span class="t">String</span>?
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(label: <span class="t">String</span>?) { <span class="k">this</span>.label = label }
+  <span class="k">def</span> <span class="f">show</span>(): <span class="t">Int</span> {
+    <span class="k">val</span> l = label            <span class="c">// snapshot into a local val</span>
+    <span class="k">if</span> l != <span class="k">null</span> {
+      <span class="k">return</span> l.<span class="f">length</span>()      <span class="c">// l narrowed to String</span>
+    } <span class="k">else</span> {
+      <span class="k">return</span> -<span class="n">1</span>
+    }
+  }
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Counter</span>(<span class="s">"hi"</span>).<span class="f">show</span>())   <span class="c">// 2</span>
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Counter</span>(<span class="k">null</span>).<span class="f">show</span>())   <span class="c">// -1</span>
+</code></pre></div>
+<p>Une variable <strong>locale</strong> modifiable (<code>var</code>) est affinée elle aussi, tant qu'elle n'est pas réaffectée entre le test et l'utilisation. Un <code>var</code> affecté une seule fois, ou réaffecté seulement ailleurs, est donc affiné là où cela compte :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">firstNonEmpty</span>(lines: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">String</span> {
+  <span class="k">var</span> found: <span class="t">String</span>? = <span class="k">null</span>
+  <span class="k">foreach</span> line: <span class="t">String</span> <span class="k">in</span> lines {
+    <span class="k">if</span> found == <span class="k">null</span> &amp;&amp; line.<span class="f">length</span>() &gt; <span class="n">0</span> {
+      found = line
+    }
+  }
+  <span class="k">if</span> found != <span class="k">null</span> {
+    <span class="k">return</span> found            <span class="c">// found (a var) narrowed to String here</span>
+  }
+  <span class="k">return</span> <span class="s">"(none)"</span>
+}
+</code></pre></div>
+<p>Dans la branche testée, l'affinement dure jusqu'à la réaffectation de la variable. Une instruction susceptible de la réaffecter (un <code>if</code> imbriqué, une boucle) y met fin pour la suite :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> shortest: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">foreach</span> s: <span class="t">String</span> <span class="k">in</span> words {
+  <span class="k">if</span> shortest == <span class="k">null</span> {
+    shortest = s
+  } <span class="k">else</span> {
+    <span class="k">if</span> shortest.<span class="f">length</span>() &gt; s.<span class="f">length</span>() { shortest = s }   <span class="c">// narrowed in the condition</span>
+    <span class="c">// shortest is String? again here: the `if` above may have reassigned it</span>
+  }
+}
+</code></pre></div>
+<p>Cela couvre aussi la boucle de lecture classique <code>while (line = next()) != null { ... }</code>, où <code>line</code> est affinée au début du corps. Une réaffectation <em>après</em> l'utilisation n'annule pas l'affinement, mais un <code>var</code> capturé par une fermeture y reste nullable, car la fermeture peut s'exécuter après la modification de la variable.</p>
+<h3 id="where-a-null-check-narrows">Où un test de null affine le type<a class="anchor" href="#where-a-null-check-narrows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un test de null affine le type partout où le flux de contrôle garantit que la valeur n'est pas null, et pas seulement dans la branche <code>then</code> d'un <code>if</code>. Toutes ces formes affinent <code>x</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">if</span> x != <span class="k">null</span> &amp;&amp; x.<span class="f">length</span>() &gt; <span class="n">0</span> { ... }   <span class="c">// right operand of &amp;&amp; (x is non-null there)</span>
+<span class="k">val</span> ok = x == <span class="k">null</span> || x.<span class="f">length</span>() == <span class="n">0</span>    <span class="c">// right operand of || (x is non-null when the left is false)</span>
+<span class="k">while</span> x != <span class="k">null</span> { x.<span class="f">length</span>() }           <span class="c">// while body (runs only when x != null)</span>
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; x != <span class="k">null</span>; i = i + <span class="n">1</span> { x.<span class="f">length</span>() }   <span class="c">// for body, same reason</span>
+v <span class="k">match</span> { <span class="k">case</span> s <span class="k">if</span> s != <span class="k">null</span> =&gt; s.<span class="f">length</span>() ... }        <span class="c">// a case body, guarded by its `if`</span>
+</code></pre></div>
+<p>L'affinement dans <code>while</code>/<code>for</code> suit le flux d'exécution, si bien que la boucle classique qui avance un pointeur fonctionne : une utilisation <em>avant</em> l'avancée est affinée, et la réaffectation y met fin à partir de ce point :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> cur: <span class="t">Node</span>? = head
+<span class="k">while</span> cur != <span class="k">null</span> {
+  <span class="f">visit</span>(cur.value)   <span class="c">// cur narrowed to Node here</span>
+  cur = cur.next     <span class="c">// advance; narrowing cleared past this point</span>
+}
+</code></pre></div>
+<p>Une garde <code>if x == null || cond { return }</code> affine <code>x</code> sur le chemin qui continue : après ce retour anticipé, <code>x</code> n'est donc pas null.</p>
+<h2 id="return-type-of-safe-calls">Type de retour des appels sûrs<a class="anchor" href="#return-type-of-safe-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Le type de retour d'un appel sûr est toujours nullable (<code>T?</code>), puisqu'il peut renvoyer <code>null</code> quand la cible est <code>null</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="s">"hello"</span>
+
+<span class="c">// toUpperCase() returns String, but s?.toUpperCase() returns String?</span>
+<span class="k">val</span> upper: <span class="t">Object</span>? = s?.<span class="f">toUpperCase</span>()
+</code></pre></div>
+<p>Les types de retour primitifs sont emballés (par exemple, <code>Int</code> devient <code>Integer?</code>) :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="s">"hello"</span>
+<span class="k">val</span> len: <span class="t">Object</span>? = s?.<span class="f">length</span>()  <span class="c">// Returns boxed Integer (5), not primitive int</span>
+</code></pre></div>
+<h2 id="complete-example">Exemple complet<a class="anchor" href="#complete-example" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Main</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="c">// Nullable type declaration</span>
+    <span class="k">val</span> maybeString: <span class="t">String</span>? = <span class="k">null</span>
+    <span class="f">println</span>(<span class="s">"maybeString is null: "</span> + (maybeString == <span class="k">null</span>))
+
+    <span class="k">val</span> definiteString: <span class="t">String</span>? = <span class="s">"hello"</span>
+    <span class="f">println</span>(<span class="s">"definiteString is null: "</span> + (definiteString == <span class="k">null</span>))
+
+    <span class="c">// Safe call returns nullable result</span>
+    <span class="k">val</span> upper: <span class="t">Object</span>? = definiteString?.<span class="f">toUpperCase</span>()
+    <span class="k">if</span> upper != <span class="k">null</span> {
+      <span class="f">println</span>(<span class="s">"Upper: "</span> + upper)
+    }
+
+    <span class="c">// Safe call on null returns null</span>
+    <span class="k">val</span> nullResult: <span class="t">Object</span>? = maybeString?.<span class="f">toUpperCase</span>()
+    <span class="k">if</span> nullResult == <span class="k">null</span> {
+      <span class="f">println</span>(<span class="s">"nullResult is null as expected"</span>)
+    }
+
+    <span class="c">// Safe call with arguments</span>
+    <span class="k">val</span> sub: <span class="t">Object</span>? = definiteString?.<span class="f">substring</span>(<span class="n">0</span>, <span class="n">3</span>)
+    <span class="k">if</span> sub != <span class="k">null</span> {
+      <span class="f">println</span>(<span class="s">"Substring: "</span> + sub)
+    }
+  }
+}
+</code></pre></div>
+<p>Sortie :</p>
+<div class="code"><pre tabindex="0"><code class="language-text">maybeString is null: true
+definiteString is null: false
+Upper: HELLO
+nullResult is null as expected
+Substring: hel
+</code></pre></div>
+<h2 id="best-practices">Bonnes pratiques<a class="anchor" href="#best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>Préférez les types non nullables</strong> - N'utilisez <code>T?</code> que si <code>null</code> est une valeur qui a un sens</li>
+<li><strong>Utilisez <code>?.</code> pour enchaîner</strong> - Évitez les tests de null imbriqués grâce aux chaînes d'appels sûrs</li>
+<li><strong>Donnez des valeurs par défaut avec <code>?:</code></strong> - Utilisez l'opérateur Elvis pour fournir des valeurs par défaut raisonnables</li>
+<li><strong>Vérifiez tôt</strong> - Validez les entrées nullables à l'entrée des fonctions</li>
+</ol>
+<h2 id="comparison-with-other-languages">Comparaison avec d'autres langages<a class="anchor" href="#comparison-with-other-languages" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Fonctionnalité / Onion / Kotlin / Java" tabindex="0"><table>
+<thead><tr><th>Fonctionnalité</th><th>Onion</th><th>Kotlin</th><th>Java</th></tr>
+</thead>
+<tbody>
+<tr><td>Type nullable</td><td><code>T?</code></td><td><code>T?</code></td><td><code>@Nullable T</code></td></tr>
+<tr><td>Appel sûr</td><td><code>?.</code></td><td><code>?.</code></td><td>N/A</td></tr>
+<tr><td>Indexation sûre</td><td><code>?[i]</code></td><td>N/A</td><td>N/A</td></tr>
+<tr><td>Opérateur Elvis</td><td><code>?:</code></td><td><code>?:</code></td><td>N/A</td></tr>
+<tr><td>Assertion de non-nullité</td><td><code>!!</code></td><td><code>!!</code></td><td>N/A</td></tr>
+</tbody></table></div>
+<h2 id="null-literal-checking-w0012">Vérification du littéral null (W0012)<a class="anchor" href="#null-literal-checking-w0012" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Affecter le littéral <code>null</code> à un type non nullable donne un avertissement :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span> = <span class="k">null</span>     <span class="c">// W0012: declare as String? or avoid null</span>
+<span class="k">val</span> ok: <span class="t">String</span>? = <span class="k">null</span>   <span class="c">// fine</span>
+</code></pre></div>
+<p>L'avertissement couvre les déclarations, les affectations, les arguments et les retours. Transformez-le en erreur avec <code>--warn error</code>, ou supprimez-le avec <code>--Wno null-to-non-nullable</code>.</p>
+<p>Les API Java ne sont pas vérifiées, car le compilateur ne sait pas si elles admettent null :</p>
+<ul>
+<li>Une valeur renvoyée par une méthode Java.</li>
+<li>Un argument <code>null</code> passé à une méthode Java : <code>String::format("%s", null)</code> et <code>Http::encodeUrl(null)</code> ne donnent pas d'avertissement.</li>
+<li>Sauf quand le paramètre est l'argument de type du receveur lui-même : <code>xs.add(null)</code> sur une <code>List[String]</code> donne un avertissement, car c'est vous qui y avez choisi <code>String</code>. Quand cet argument de type est un primitif, c'est une erreur (E0000) et non un avertissement : <code>xs.add(null)</code> sur une <code>List[Int]</code>, <code>f(null)</code> sur un <code>(Int) -&gt; T</code>. Un <code>Int</code> n'est jamais null ; pour ranger <code>null</code>, écrivez l'argument de type <code>Int?</code> (<code>List[Int?]</code>).</li>
+</ul>
+<p>Une méthode écrite en Onion donne un avertissement, même si elle a été compilée séparément (les <code>tests/</code> d'un projet qui appellent <code>src/</code>, ou le jar d'une bibliothèque Onion).</p>
+<h3 id="why-a-warning-and-not-an-error">Pourquoi un avertissement et non une erreur<a class="anchor" href="#why-a-warning-and-not-an-error" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>On sait statiquement que la valeur écrite ici est <code>null</code> : la déréférencer ensuite provoque à coup sûr une <code>NullPointerException</code>, et une erreur semblerait nettement préférable. C'est un avertissement parce que <code>null</code> est aussi une valeur <em>légitime</em> à plusieurs endroits couverts par la même vérification :</p>
+<ul>
+<li><code>val anything: Object = null</code>, qui est du code JVM ordinaire.</li>
+<li>Un champ ou une variable locale dont le type est une variable de type sans borne <code>T</code>, où <code>null</code> est la seule valeur disponible sans instance (voir le ticket #283).</li>
+</ul>
+<p>En faire une erreur a été essayé puis rejeté : 23 tests de 12 suites échouaient, presque tous des usages légitimes comme ceux ci-dessus, et non des NPE latentes. Si votre code ne contient pas de tels cas, <code>--warn error</code> donne le comportement strict à votre compilation sans l'imposer à l'interopérabilité avec Java.</p>
+<p>Si vous ne voulez cette rigueur que là où elle compte le plus, n'écrivez pas <code>null</code> dans les <em>déclarations</em> non nullables (<code>val s: String = null</code>), car c'est cette forme qui devient plus tard une NPE inattendue, et réservez-le aux arguments des API dont la documentation dit qu'elles l'acceptent.</p>
+<h2 id="on-nullable-types-is-null-safe-value-equality"><code>==</code> sur des types nullables est une égalité de valeur sûre face à null<a class="anchor" href="#on-nullable-types-is-null-safe-value-equality" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>==</code> est une <strong>égalité de valeur</strong> (équivalente à <code>java.util.Objects.equals</code>), même quand un opérande est statiquement nullable. Deux null sont égaux, un seul null donne une inégalité, et sinon les opérandes sont comparés avec <code>equals</code>. <strong>Inutile de tester null auparavant :</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">compute</span>(): <span class="t">String</span>? = <span class="k">null</span>
+
+<span class="k">class</span> <span class="t">Test</span> {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+    <span class="k">val</span> a: <span class="t">String</span>? = <span class="f">compute</span>()
+    <span class="k">if</span> a == <span class="s">"expected"</span> { <span class="f">println</span>(<span class="s">"match"</span>) } <span class="k">else</span> { <span class="f">println</span>(<span class="s">"no match"</span>) }
+  }
+}
+</code></pre></div>
+<p>Sortie :</p>
+<div class="code"><pre tabindex="0"><code class="language-text">no match
+</code></pre></div>
+<p>Il en va de même quand le type ne porte pas de <code>?</code>. Une <code>Map</code> donne <code>null</code> pour une clé absente, et une méthode Java peut aussi le faire :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [<span class="s">"ann"</span>: <span class="n">30</span>]
+<span class="f">println</span>(ages[<span class="s">"bob"</span>] == <span class="n">30</span>)        <span class="c">// false</span>
+<span class="f">println</span>(ages[<span class="s">"bob"</span>] != <span class="n">30</span>)        <span class="c">// true</span>
+</code></pre></div>
+<p>Utilisez <code>===</code> quand il vous faut l'identité de référence plutôt que l'égalité de valeur.</p>
+<h2 id="safe-indexing-and-non-null-assertion">Indexation sûre (<code>?[]</code>) et assertion de non-nullité (<code>!!</code>)<a class="anchor" href="#safe-indexing-and-non-null-assertion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>xs?[i]</code> indexe un receveur nullable : null quand <code>xs</code> est null, sinon l'élément (élargi en nullable). Cela fonctionne avec les tableaux, les <code>List</code> et les maps, et s'enchaîne avec <code>?.</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs: <span class="t">List</span>[<span class="t">String</span>]? = <span class="f">loadOrNull</span>()
+<span class="k">val</span> first = xs?[<span class="n">0</span>]
+<span class="k">val</span> len = names?[<span class="n">0</span>]?.<span class="f">length</span>()
+</code></pre></div>
+<p><code>expr!!</code> affirme que la valeur n'est pas null : le type statique perd un niveau de nullabilité, et une <code>NullPointerException</code> est levée à cet endroit si la valeur est en fait null. Préférez <code>?.</code>, <code>?:</code> ou un test de null ; utilisez <code>!!</code> quand vous en savez plus que le système de types :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s: <span class="t">String</span>? = <span class="f">definitelyThere</span>()
+<span class="f">println</span>(s!!.<span class="f">length</span>())
+</code></pre></div>
+<h2 id="nullable-aware-generics">Génériques et nullabilité<a class="anchor" href="#nullable-aware-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Les paramètres de type se comportent vis-à-vis de la nullabilité comme en Kotlin.</p>
+<h3 id="bare-t-ranges-over-nullable-types">Un <code>[T]</code> sans borne couvre les types nullables<a class="anchor" href="#bare-t-ranges-over-nullable-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Un paramètre de type déclaré sans borne accepte aussi bien <code>String</code> que <code>String?</code> comme argument de type :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> item: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(item: <span class="t">T</span>) { <span class="k">this</span>.item = item }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> { <span class="k">return</span> <span class="k">this</span>.item }
+}
+
+<span class="k">val</span> maybe: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">val</span> box = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>?](maybe)   <span class="c">// OK: T := String?</span>
+<span class="k">val</span> out: <span class="t">String</span>? = box.<span class="f">get</span>()
+</code></pre></div>
+<p>Comme <code>T</code> peut être un type nullable, une valeur de type <code>T</code> ne peut pas être déréférencée directement dans le corps générique (E0057) :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">show</span>(): <span class="t">String</span> {
+  <span class="k">return</span> <span class="k">this</span>.item.<span class="f">toString</span>()       <span class="c">// E0057: item may be null</span>
+}
+</code></pre></div>
+<p>Utilisez l'appel sûr, l'opérateur Elvis ou un test de null, les mêmes outils que pour <code>T?</code> :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">safe</span>(): <span class="t">String</span>? { <span class="k">return</span> <span class="k">this</span>.item?.<span class="f">toString</span>() }
+<span class="k">def</span> <span class="f">fallback</span>(): <span class="t">String</span> { <span class="k">return</span> (<span class="k">this</span>.item ?: <span class="s">"fb"</span>).<span class="f">toString</span>() }
+<span class="k">def</span> <span class="f">checked</span>(): <span class="t">String</span> {
+  <span class="k">val</span> it = <span class="k">this</span>.item
+  <span class="k">if</span> it != <span class="k">null</span> { <span class="k">return</span> it.<span class="f">toString</span>() } <span class="k">else</span> { <span class="k">return</span> <span class="s">"&lt;null&gt;"</span> }
+}
+</code></pre></div>
+<h3 id="t-extends-b-keeps-t-non-null"><code>[T extends B]</code> garde T non nullable<a class="anchor" href="#t-extends-b-keeps-t-non-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Déclarer une borne restreint le paramètre aux types non nullables : les arguments de type nullables sont refusés, et les valeurs de <code>T</code> se déréférencent librement dans le corps :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Sorted</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Comparable</span>] {
+  <span class="k">val</span> item: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(item: <span class="t">T</span>) { <span class="k">this</span>.item = item }
+  <span class="k">def</span> <span class="f">show</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="k">this</span>.item.<span class="f">toString</span>() }  <span class="c">// OK</span>
+}
+
+<span class="k">new</span> <span class="t">Sorted</span>[<span class="t">String</span>](<span class="s">"ok"</span>)      <span class="c">// OK</span>
+<span class="k">new</span> <span class="t">Sorted</span>[<span class="t">String</span>?](maybe)    <span class="c">// E0000: String? does not satisfy the bound</span>
+</code></pre></div>
+<p>Cela vaut aussi pour <code>[T extends Object]</code> : contrairement à un <code>[T]</code> sans borne, il refuse les arguments nullables.</p>
+<h3 id="t-extends-b-opts-back-into-nullable-with-a-bound"><code>[T extends B?]</code> admet à nouveau null avec une borne<a class="anchor" href="#t-extends-b-opts-back-into-nullable-with-a-bound" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span>[<span class="t">T</span> <span class="k">extends</span> <span class="t">Comparable</span>?] { ... }   <span class="c">// accepts String and String?</span>
+</code></pre></div>
+<h3 id="inference">Inférence<a class="anchor" href="#inference" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>L'inférence des arguments de type choisit des types nullables quand les arguments l'exigent, et fusionne les nullabilités mélangées :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">static</span> <span class="k">def</span> first[<span class="t">T</span>](a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span> { <span class="k">return</span> a }
+
+<span class="f">first</span>(maybe, <span class="s">"solid"</span>)   <span class="c">// T := String?  (String? + String merge)</span>
+</code></pre></div>
+<p>Les variables de type issues de classes Java sont des paramètres de <em>plateforme</em> : leur nullabilité est inconnue ; elles acceptent donc des arguments nullables et restent déréférençables (comme les valeurs Java partout ailleurs).</p>
+<h3 id="unboxing-a-value-that-may-be-null-w0015">Déballer une valeur qui peut être null (W0015)<a class="anchor" href="#unboxing-a-value-that-may-be-null-w0015" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Déballer un null en <code>Int</code> lève une exception ; il y a donc un avertissement, sauf si Onion a créé la valeur ou la collection dont elle provient :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(n: <span class="t">Int</span>): <span class="t">Int</span> = n
+<span class="k">val</span> made = [<span class="n">1</span>, <span class="n">2</span>]
+<span class="k">val</span> java = <span class="t">Arrays</span>::<span class="f">asList</span>(<span class="k">new</span> <span class="t">Integer</span>[<span class="n">2</span>])   <span class="c">// holds two nulls</span>
+
+<span class="f">f</span>(made[<span class="n">0</span>])          <span class="c">// no warning</span>
+<span class="f">f</span>(java[<span class="n">0</span>])          <span class="c">// W0015: Java made the list</span>
+<span class="f">f</span>([<span class="s">"a"</span>: <span class="n">1</span>][<span class="s">"b"</span>])    <span class="c">// W0015: a lookup that finds nothing is null</span>
+</code></pre></div>
+<p>Réglez la question avec une valeur par défaut ou un test :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">f</span>(java[<span class="n">0</span>] ?: <span class="n">0</span>)
+<span class="k">val</span> n = java[<span class="n">0</span>]
+<span class="k">if</span> n != <span class="k">null</span> { <span class="f">f</span>(n) }
+</code></pre></div>
+<ul>
+<li>Toujours un avertissement : une recherche qui répond null pour « rien ici » (<code>map[k]</code>, <code>Map.get</code>, <code>Deque.poll()</code>).</li>
+<li>La lecture d'un élément (<code>xs[i]</code>, <code>List.get</code>, <code>Iterator.next</code>, <code>Map.Entry.getValue</code>) dépend de la collection. Une annotation n'y change rien : <code>val l: List[Int] = Arrays::asList(..)</code> reste une liste créée par Java.</li>
+<li>Un paramètre, un champ ou un résultat de méthode déclaré <code>List[Int]</code> est jugé fiable quand un élément y est lu directement. Vérifiez une liste Java avant de la transmettre.</li>
+<li>Un test règle le cas d'une variable locale. Lisez d'abord dans un <code>val</code> un champ ou un <code>var</code> de premier niveau.</li>
+<li><code>xs.add(null)</code> sur une <code>List[Int]</code> ne compile pas. Du code Java qui reçoit la liste peut encore y mettre un null, et une lecture de <code>xs</code> n'en avertit pas.</li>
+</ul>
+<div class="english" lang="en">
+<h3 id="library-calls-that-can-return-null">Library calls that can return null<a class="anchor" href="#library-calls-that-can-return-null" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>A standard library call that answers null for "nothing here" has a nullable type.
+Using its result unchecked is E0070:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">agent</span>(req: <span class="t">Server</span>.<span class="t">Request</span>): <span class="t">String</span> = req.<span class="f">header</span>(<span class="s">"User-Agent"</span>) ?: <span class="s">"unknown"</span>
+
+<span class="k">def</span> <span class="f">port</span>(config: <span class="t">Object</span>): <span class="t">Int</span> = <span class="t">Json</span>::<span class="f">getInt</span>(config, <span class="s">"port"</span>) ?: <span class="n">8080</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Null when / Calls" tabindex="0"><table>
+<thead><tr><th>Null when</th><th>Calls</th></tr>
+</thead>
+<tbody>
+<tr><td>the header, option or path is absent</td><td><code>header(name)</code> of a server request or a response, <code>Args</code>' <code>option(name)</code>, <code>Config::get</code></td></tr>
+<tr><td>the key is absent or holds another type</td><td><code>Json::get</code>, <code>getString</code>, <code>getInt</code> and the other getters, <code>asObject</code>, <code>asArray</code></td></tr>
+<tr><td>the text cannot be parsed</td><td><code>Json::parseOrNull</code>, <code>Yaml::parseOrNull</code>, <code>Toml::parseOrNull</code>, <code>Xml::parseOrNull</code></td></tr>
+<tr><td>there is nothing more to read</td><td><code>Net</code>'s <code>readLine()</code>, a channel's <code>receive()</code> and <code>receiveTimeout(n)</code></td></tr>
+<tr><td>there is no value</td><td><code>orNull()</code>, <code>minOrNull()</code>, <code>maxOrNull()</code>, <code>asString()</code> and <code>raw()</code> of a <code>Json::value</code></td></tr>
+</tbody></table></div>
+<p><code>Json::parse</code> has the plain type <code>Object</code>, though the document <code>null</code> parses to null.</p>
+</div>
+<h2 id="next-steps">Étapes suivantes<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../control-flow/">Structures de contrôle</a> - if, while, for, match</li>
+<li><a href="../functions/">Fonctions</a> - Définition de fonctions et lambdas</li>
+<li><a href="../variables-and-types/">Variables et types</a> - Vue d'ensemble du système de types</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/guide/null-safety.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../inheritance/"><span>Précédent</span>Héritage</a>
+<a class="next" rel="next" href="../lambda-expressions/"><span>Suivant</span>Expressions lambda</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#nullable-types">Types nullables</a></li>
+<li class="sub"><a href="#type-compatibility">Compatibilité des types</a></li>
+<li><a href="#safe-call-operator">Opérateur d'appel sûr (?.)</a></li>
+<li class="sub"><a href="#basic-usage">Utilisation simple</a></li>
+<li class="sub"><a href="#method-calls-with-arguments">Appels de méthodes avec arguments</a></li>
+<li class="sub"><a href="#safe-call-on-non-nullable-types">Appel sûr sur des types non nullables</a></li>
+<li><a href="#combining-with-elvis-operator">Combinaison avec l'opérateur Elvis (?:)</a></li>
+<li class="sub"><a href="#elvis-with-nullable-primitives">Elvis avec des primitifs nullables</a></li>
+<li class="sub"><a href="#a-fallback-of-another-type">Une valeur de repli d'un autre type</a></li>
+<li class="sub"><a href="#elvis-with-a-control-expression-on-the-right">Elvis avec une expression de contrôle à droite</a></li>
+<li><a href="#null-checking-with-if">Tester null avec if</a></li>
+<li class="sub"><a href="#negated-conditions">Conditions inversées</a></li>
+<li class="sub"><a href="#smart-casting-nullable-fields">Conversion intelligente des champs nullables</a></li>
+<li class="sub"><a href="#where-a-null-check-narrows">Où un test de null affine le type</a></li>
+<li><a href="#return-type-of-safe-calls">Type de retour des appels sûrs</a></li>
+<li><a href="#complete-example">Exemple complet</a></li>
+<li><a href="#best-practices">Bonnes pratiques</a></li>
+<li><a href="#comparison-with-other-languages">Comparaison avec d'autres langages</a></li>
+<li><a href="#null-literal-checking-w0012">Vérification du littéral null (W0012)</a></li>
+<li class="sub"><a href="#why-a-warning-and-not-an-error">Pourquoi un avertissement et non une erreur</a></li>
+<li><a href="#on-nullable-types-is-null-safe-value-equality">== sur des types nullables est une égalité de valeur sûre face à null</a></li>
+<li><a href="#safe-indexing-and-non-null-assertion">Indexation sûre (?[]) et assertion de non-nullité (!!)</a></li>
+<li><a href="#nullable-aware-generics">Génériques et nullabilité</a></li>
+<li class="sub"><a href="#bare-t-ranges-over-nullable-types">Un [T] sans borne couvre les types nullables</a></li>
+<li class="sub"><a href="#t-extends-b-keeps-t-non-null">[T extends B] garde T non nullable</a></li>
+<li class="sub"><a href="#t-extends-b-opts-back-into-nullable-with-a-bound">[T extends B?] admet à nouveau null avec une borne</a></li>
+<li class="sub"><a href="#inference">Inférence</a></li>
+<li class="sub"><a href="#unboxing-a-value-that-may-be-null-w0015">Déballer une valeur qui peut être null (W0015)</a></li>
+<li class="sub"><a href="#library-calls-that-can-return-null">Library calls that can return null</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>テスト - Onion Programming Language</title>
+<meta name="description" content="onion test は、プロジェクトの tests/**/*_test.on をすべて実行します。テスト用のライブラリは Onion に含まれているので、何も追加しなくて構いません。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="テスト - Onion Programming Language">
+<meta property="og:description" content="onion test は、プロジェクトの tests/**/*_test.on をすべて実行します。テスト用のライブラリは Onion に含まれているので、何も追加しなくて構いません。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/testing/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/testing/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/testing/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/testing/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/testing/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/testing/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/testing/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/testing/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/testing/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/testing/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/testing/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/testing/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/testing/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/testing/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/testing/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/testing/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/testing/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/testing/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/">言語ガイド</a></li>
+<li><a href="./" class="open">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../overview/">言語ガイド</a></li>
+<li class="open"><a class="tab" href="./">実務で使う</a><ul>
+<li><a href="./" aria-current="page">テスト</a></li>
+<li><a href="../debugging/">デバッグ</a></li>
+<li><a href="../database/">データベース</a></li>
+<li><a href="../production/">本番運用</a></li>
+<li><a href="../style/">コーディング規約</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="_1">テスト<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_2">最初のテスト</a></li>
+<li><a href="#_3">検査</a></li>
+<li><a href="#_4">場合ごとに一つのテスト</a></li>
+<li><a href="#_5">準備と後始末</a></li>
+<li><a href="#_6">テストで使えないものを差し替える</a></li>
+<li><a href="#web">Web サーバー</a></li>
+<li><a href="#_7">どの値でも成り立つ規則</a></li>
+<li><a href="#_8">裏で動く処理</a></li>
+<li><a href="#_9">テストが届いていない所を見る</a></li>
+<li><a href="#push">push のたびに</a></li>
+<li><a href="#_10">次のステップ</a></li>
+</ul></details>
+<p><code>onion test</code> は、プロジェクトの <code>tests/**/*_test.on</code> をすべて実行します。テスト用のライブラリは Onion に含まれているので、何も追加しなくて構いません。</p>
+<h2 id="_2">最初のテスト<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>src/cart.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">total</span>(items: <span class="t">List</span>[<span class="t">Item</span>]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">foreach</span> i <span class="k">in</span> items {
+    <span class="k">if</span> i.<span class="f">count</span>() &lt; <span class="n">0</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative count: "</span> + i.<span class="f">name</span>()) }
+    sum += i.<span class="f">price</span>() * i.<span class="f">count</span>()
+  }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<p><strong><code>tests/cart_test.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">CartSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds price times count"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"pen"</span>, <span class="n">120</span>, <span class="n">2</span>), <span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, <span class="n">1</span>)]), <span class="n">1140</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"refuses a negative count"</span>) {
+      <span class="k">val</span> e = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) { <span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, -<span class="n">1</span>)]) }
+      <span class="f">assertEquals</span>(e.<span class="f">getMessage</span>(), <span class="s">"negative count: ink"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">CartSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion test
+test tests/cart_test.on / CartSuite / adds price times count ... ok
+test tests/cart_test.on / CartSuite / refuses a negative count ... ok
+
+2 tests, 2 passed, 0 failed
+</code></pre></div>
+<ul>
+<li>テストからは、<code>src/</code> のクラスと関数を名前で使えます。</li>
+<li>失敗すると、その行の番号と内容が出ます。ほかのテストは続きます。</li>
+<li><code>onion test cart</code> は、名前に <code>cart</code> を含むテストだけを実行します。</li>
+<li>最後の行 <code>new CartSuite().run()</code> は必要です。無いと、そのファイルはエラーになります。</li>
+</ul>
+<h2 id="_3">検査<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="呼び出し / 通る条件" tabindex="0"><table>
+<thead><tr><th>呼び出し</th><th>通る条件</th></tr>
+</thead>
+<tbody>
+<tr><td><code>assertEquals(actual, expected)</code></td><td>値が等しい。リスト、レコード、配列は中身で比べます</td></tr>
+<tr><td><code>assertNotEquals(actual, other)</code></td><td>値が等しくない</td></tr>
+<tr><td><code>assert(condition)</code>、<code>assert(condition, "message")</code></td><td>条件が真</td></tr>
+<tr><td><code>intercept(SomeException::class) { ... }</code></td><td>ブロックがその例外を投げる。例外を返します</td></tr>
+<tr><td><code>fail("message")</code></td><td>通りません</td></tr>
+</tbody></table></div>
+<p><code>assertEquals</code> は、実際の値を先に書きます。スクリプト用の <code>Assert::equals(expected, actual)</code> は順序が逆です。</p>
+<h2 id="_4">場合ごとに一つのテスト<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>test</code> はふつうの呼び出しなので、ループでいくつも作れます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">def</span> <span class="f">quantity</span>(text: <span class="t">String</span>): <span class="t">Int</span>? = text.<span class="f">trim</span>() <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)"</span> (n) =&gt; <span class="t">JInteger</span>::<span class="f">parseInt</span>(n)
+  <span class="k">case</span> _ =&gt; <span class="k">null</span>
+}
+
+<span class="k">class</span> <span class="t">QuantitySuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">foreach</span> (text, expected) <span class="k">in</span> [<span class="s">"7"</span>: <span class="n">7</span>, <span class="s">" 7 "</span>: <span class="n">7</span>, <span class="s">"x"</span>: <span class="k">null</span>] {
+      <span class="f">test</span>(<span class="s">"reads '</span><span class="i">#{</span>text<span class="i">}</span><span class="s">'"</span>) { <span class="f">assertEquals</span>(<span class="f">quantity</span>(text), expected) }
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">QuantitySuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>名前は、それぞれ別にしてください。</p>
+<h2 id="_5">準備と後始末<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>次のメソッドを上書きします。後始末は、テストが失敗しても動きます。</p>
+<div class="table" role="region" aria-label="メソッド / 動くとき" tabindex="0"><table>
+<thead><tr><th>メソッド</th><th>動くとき</th></tr>
+</thead>
+<tbody>
+<tr><td><code>beforeAll()</code>、<code>afterAll()</code></td><td>スイート全体の前と後に一度ずつ</td></tr>
+<tr><td><code>beforeEach()</code>、<code>afterEach()</code></td><td>各テストの前と後</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Files</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">ReportSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> dir: <span class="t">String</span> = <span class="s">""</span>
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> { dir = <span class="t">Files</span>::<span class="f">createTempDir</span>(<span class="s">"report"</span>) }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { <span class="t">Files</span>::<span class="f">deleteDir</span>(dir) }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"writes one line for each order"</span>) {
+      <span class="t">Files</span>::<span class="f">writeText</span>(dir + <span class="s">"/r.txt"</span>, <span class="s">"pen</span><span class="e">\n</span><span class="s">ink</span><span class="e">\n</span><span class="s">"</span>)
+      <span class="f">assertEquals</span>(<span class="f">file</span>(dir + <span class="s">"/r.txt"</span>).<span class="f">lines</span>(), [<span class="s">"pen"</span>, <span class="s">"ink"</span>])
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">ReportSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<h2 id="_6">テストで使えないものを差し替える<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>時計、ネットワーク、有料のサービスは、インタフェースとして受け取ります。テストでは別の実装を渡します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">interface</span> <span class="t">Rates</span> {
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span>
+}
+
+<span class="k">def</span> <span class="f">price</span>(yen: <span class="t">Int</span>, currency: <span class="t">String</span>, rates: <span class="t">Rates</span>): <span class="t">Double</span> = yen / rates.<span class="f">of</span>(currency)
+
+<span class="k">class</span> <span class="t">FixedRates</span>(rate: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Rates</span> {
+  <span class="k">val</span> rate: <span class="t">Double</span> = rate
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span> = rate
+}
+
+<span class="k">class</span> <span class="t">PriceSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"converts at the given rate"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">price</span>(<span class="n">300</span>, <span class="s">"USD"</span>, <span class="k">new</span> <span class="t">FixedRates</span>(<span class="n">150.0</span>)), <span class="n">2.0</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">PriceSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>メソッドが一つのインタフェースには、ラムダも渡せます: <code>price(300, "USD", c -&gt; 150.0)</code>。</p>
+<h2 id="web">Web サーバー<a class="anchor" href="#web" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>ポート 0 で起動します。空いているポートをシステムが選ぶので、テストどうしがぶつかりません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Http</span>
+  onion.<span class="t">Server</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">HelloSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">val</span> server: <span class="t">Server</span>.<span class="t">Instance</span> = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">0</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeAll</span>(): <span class="t">void</span> {
+    server.<span class="f">get</span>(<span class="s">"/hello/:name"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"hello "</span> + req.<span class="f">param</span>(<span class="s">"name"</span>)) }
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterAll</span>(): <span class="t">void</span> { server.<span class="f">stop</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"greets by name"</span>) {
+      <span class="k">val</span> answer = <span class="t">Http</span>::<span class="f">request</span>(<span class="s">"GET"</span>, <span class="s">"http://localhost:</span><span class="i">#{</span>server.<span class="f">port</span>()<span class="i">}</span><span class="s">/hello/ann"</span>).<span class="f">sendOrThrow</span>()
+      <span class="f">assertEquals</span>(answer.<span class="f">status</span>(), <span class="n">200</span>)
+      <span class="f">assertEquals</span>(answer.<span class="f">body</span>(), <span class="s">"hello ann"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">HelloSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>ルートの登録は、<code>def mount(server: Server.Instance)</code> のように、サーバーを受け取る関数にまとめます。プログラムとテストで同じものを使えます。<code>onion new --web</code> は、この形のプロジェクトを作ります。</p>
+<h2 id="_7">どの値でも成り立つ規則<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Boolean</code> を返し、<code>ensures result</code> と書いた <code>static def</code> は、コンパイル時に検査されます。値はコンパイラが作ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span> <span class="k">ensures</span> result =
+    <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>規則を破る値が見つかると、ビルドが失敗し、その値を表示します。例は <a href="../shapes/">Shape</a> にもあります。</p>
+<h2 id="_8">裏で動く処理<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>時間の上限を付けて待ちます。間違いがあっても、テストが止まったままにならず、失敗します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> answer = <span class="t">Future</span>::async { <span class="n">21</span> * <span class="n">2</span> }
+<span class="f">println</span>(answer.<span class="f">awaitTimeout</span>(<span class="n">1000L</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">42
+</code></pre></div>
+<h2 id="_9">テストが届いていない所を見る<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --coverage
+</code></pre></div>
+<p><code>src/</code> のうち実行された行の割合を表示し、<code>target/coverage/index.html</code> を書きます。この頁では、どのテストも通らなかった行に印が付きます。数字を追うのではなく、抜けを探すために読んでください。数え方は<a href="../../tools/project-cli/#onion-test-coverage">プロジェクトCLI</a>にあります。</p>
+<h2 id="push">push のたびに<a class="anchor" href="#push" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion test --report-xml target/junit.xml</code> は、CI サービスが読めるレポートを書きます。
+<a href="../../tools/github-actions/">継続的インテグレーション</a>に、写して使えるワークフローがあります。</p>
+<h2 id="_10">次のステップ<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../debugging/">デバッグ</a> - テストが失敗する理由が分からないとき</li>
+<li><a href="../../tools/project-cli/">プロジェクトCLI</a> - <code>onion test</code> のすべての規則</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/testing.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../scripting/"><span>前へ</span>スクリプティング</a>
+<a class="next" rel="next" href="../debugging/"><span>次へ</span>デバッグ</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_2">最初のテスト</a></li>
+<li><a href="#_3">検査</a></li>
+<li><a href="#_4">場合ごとに一つのテスト</a></li>
+<li><a href="#_5">準備と後始末</a></li>
+<li><a href="#_6">テストで使えないものを差し替える</a></li>
+<li><a href="#web">Web サーバー</a></li>
+<li><a href="#_7">どの値でも成り立つ規則</a></li>
+<li><a href="#_8">裏で動く処理</a></li>
+<li><a href="#_9">テストが届いていない所を見る</a></li>
+<li><a href="#push">push のたびに</a></li>
+<li><a href="#_10">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Überblick - Onion Programming Language</title>
+<meta name="description" content="Dieses Kapitel bietet praktische Beispiele für Onion-Programme, die verschiedene Sprachmerkmale und Programmiermuster zeigen.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Überblick - Onion Programming Language">
+<meta property="og:description" content="Dieses Kapitel bietet praktische Beispiele für Onion-Programme, die verschiedene Sprachmerkmale und Programmiermuster zeigen.">
+<link rel="canonical" href="https://onion-lang.org/de/examples/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/overview/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/overview/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../../guide/overview/">Sprachführer</a></li>
+<li><a href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a href="./" class="open">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a class="tab" href="../../guide/overview/">Sprachführer</a></li>
+<li><a class="tab" href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li class="open"><a class="tab" href="./">Beispiele</a><ul>
+<li><a href="./" aria-current="page">Überblick</a></li>
+<li><a href="../basic/">Einfache Programme</a></li>
+<li><a href="../oop/">Objektorientierte Beispiele</a></li>
+<li><a href="../tools/">Werkzeuge</a></li>
+<li><a href="../functional/">Funktionale Programmierung</a></li>
+<li><a href="../scripting/">Skripte und Kommandozeile</a></li>
+<li><a href="../json-http/">JSON und HTTP</a></li>
+<li><a href="../async/">Asynchronität und Nebenläufigkeit</a></li>
+<li><a href="../error-handling/">Fehlerbehandlung</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="examples-overview">Überblick über die Beispiele<a class="anchor" href="#examples-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#example-programs">Beispielprogramme</a></li>
+<li class="sub"><a href="#basic-programs">Einfache Programme</a></li>
+<li class="sub"><a href="#object-oriented-examples">Objektorientierte Beispiele</a></li>
+<li class="sub"><a href="#functional-programming">Funktionale Programmierung</a></li>
+<li class="sub"><a href="#practical-use-cases">Praktische Anwendungsfälle</a></li>
+<li><a href="#running-examples">Beispiele ausführen</a></li>
+<li class="sub"><a href="#using-the-script-runner">Mit dem Skriptstarter</a></li>
+<li class="sub"><a href="#compiling-and-running">Kompilieren und ausführen</a></li>
+<li><a href="#example-index">Verzeichnis der Beispiele</a></li>
+<li><a href="#learning-path">Lernpfad</a></li>
+<li class="sub"><a href="#beginner">Einstieg</a></li>
+<li class="sub"><a href="#intermediate">Fortgeschritten</a></li>
+<li class="sub"><a href="#advanced">Für Erfahrene</a></li>
+<li class="sub"><a href="#practical">Praxis</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p>Dieses Kapitel bietet praktische Beispiele für Onion-Programme, die verschiedene Sprachmerkmale und Programmiermuster zeigen.</p>
+<h2 id="example-programs">Beispielprogramme<a class="anchor" href="#example-programs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Alle Beispiele liegen im Verzeichnis <code>run/</code> des Onion-Repositorys.</p>
+<h3 id="basic-programs">Einfache Programme<a class="anchor" href="#basic-programs" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../basic/#hello-world">Hello World</a> - Einfache Ausgabe</li>
+<li><a href="../basic/#arrays">Arrays</a> - Mit Arrays arbeiten</li>
+<li><a href="../basic/#user-input">Benutzereingabe</a> - Eingaben lesen</li>
+</ul>
+<h3 id="object-oriented-examples">Objektorientierte Beispiele<a class="anchor" href="#object-oriented-examples" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../oop/#classes-and-objects">Klassen und Objekte</a> - Grundlagen der Objektorientierung</li>
+<li><a href="../oop/#inheritance">Vererbung</a> - Klassen erweitern</li>
+<li><a href="../oop/#interfaces">Interfaces</a> - Interfaces implementieren</li>
+</ul>
+<h3 id="functional-programming">Funktionale Programmierung<a class="anchor" href="#functional-programming" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../functional/#lambda-expressions">Lambda-Ausdrücke</a> - Anonyme Funktionen</li>
+<li><a href="../functional/#closures">Closures</a> - Variablen einfangen</li>
+<li><a href="../functional/#recursion">Rekursion</a> - Rekursive Algorithmen</li>
+</ul>
+<h3 id="practical-use-cases">Praktische Anwendungsfälle<a class="anchor" href="#practical-use-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li><a href="../scripting/">Skripte und Kommandozeile</a> - Argumente, Prozesse ausführen, Dateien lesen und schreiben</li>
+<li><a href="../json-http/">JSON und HTTP</a> - JSON/YAML lesen, Grundlagen des HTTP-Clients</li>
+<li><a href="../async/">Asynchronität und Nebenläufigkeit</a> - Futures, asynchrone Komposition, do-Notation</li>
+<li><a href="../error-handling/">Fehlerbehandlung</a> - Option, Result, Validierungsmuster</li>
+</ul>
+<h2 id="running-examples">Beispiele ausführen<a class="anchor" href="#running-examples" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-the-script-runner">Mit dem Skriptstarter<a class="anchor" href="#using-the-script-runner" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">cd run
+onion Hello.on
+</code></pre></div>
+<h3 id="compiling-and-running">Kompilieren und ausführen<a class="anchor" href="#compiling-and-running" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-bash">onionc Hello.on
+java -cp <span class="s">"/path/to/onion.jar:."</span> HelloMain
+</code></pre></div>
+<p>Aus den Anweisungen von <code>Hello.on</code> wird die Klasse <code>HelloMain</code>. <code>onion.jar</code> liegt in dem Verzeichnis, in dem Onion installiert ist. Unter Windows schreiben Sie <code>;</code> statt <code>:</code>.</p>
+<h2 id="example-index">Verzeichnis der Beispiele<a class="anchor" href="#example-index" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Datei / Beschreibung / Behandelte Themen" tabindex="0"><table>
+<thead><tr><th>Datei</th><th>Beschreibung</th><th>Behandelte Themen</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Hello.on</code></td><td>Hello World</td><td>Einfache Ein- und Ausgabe</td></tr>
+<tr><td><code>Array.on</code></td><td>Array-Operationen</td><td>Arrays, Schleifen</td></tr>
+<tr><td><code>StringCat.on</code></td><td>Zeichenketten verketten</td><td>Zeichenketten, Arrays</td></tr>
+<tr><td><code>ReadLine.on</code></td><td>Benutzereingabe</td><td>Ein- und Ausgabe, Zeichenketten</td></tr>
+<tr><td><code>List.on</code></td><td>Dynamische Listen</td><td>ArrayList, Operator <code>&lt;&lt;</code></td></tr>
+<tr><td><code>Foreach.on</code></td><td>foreach-Schleife</td><td>Iteration, Collections</td></tr>
+<tr><td><code>Match.on</code></td><td>Musterabgleich</td><td><code>match</code>-Ausdruck</td></tr>
+<tr><td><code>LineFilter.on</code></td><td>Filtern mit Lambdas</td><td>Lambdas, Closures</td></tr>
+<tr><td><code>LineCounter.on</code></td><td>Dateiverarbeitung</td><td>Rekursion, Ein- und Ausgabe</td></tr>
+<tr><td><code>Factorial.on</code></td><td>Rekursion</td><td>Rekursive Funktionen</td></tr>
+<tr><td><code>Primes.on</code></td><td>Sieb des Eratosthenes und Primfaktorzerlegung</td><td>Boolesche Arrays, for-/while-Schleifen</td></tr>
+<tr><td><code>Delegation.on</code></td><td>Delegationsmuster</td><td>Interfaces, forward</td></tr>
+<tr><td><code>Calculator.on</code></td><td>Taschenrechner mit grafischer Oberfläche</td><td>Swing, Ereignisbehandlung</td></tr>
+<tr><td><code>Bean.on</code></td><td>JavaBean-Muster</td><td>Serialisierung, Getter/Setter</td></tr>
+<tr><td><code>OrderReport.on</code></td><td>Größere Datenpipeline</td><td>Records, Enums, verkettete Operationen auf Collections</td></tr>
+<tr><td><code>DeptReport.on</code></td><td>CSV gruppieren und aggregieren</td><td>Csv, Records, <code>groupBy</code>, Stats</td></tr>
+<tr><td><code>ExprEval.on</code></td><td>Ausdrucksauswerter</td><td>Interfaces, Polymorphie</td></tr>
+<tr><td><code>AdtExpr.on</code></td><td>Ausdrucksauswerter als ADT-Enum</td><td><code>case</code> eines <code>enum</code>, <code>match</code>, Vollständigkeit</td></tr>
+<tr><td><code>StatsApp.on</code></td><td>Statistische Verarbeitung</td><td>Generics, Erweiterungsmethoden</td></tr>
+<tr><td><code>TodoManager.on</code></td><td>Aufgabenverwaltung</td><td>Records, Enums, Erweiterungsmethoden</td></tr>
+<tr><td><code>ShapeProcessor.on</code></td><td>Geometrische Formen</td><td>Vererbung, Erweiterungsmethoden</td></tr>
+<tr><td><code>TextAnalyzer.on</code></td><td>Textstatistik</td><td>Erweiterungsmethoden für String/List</td></tr>
+<tr><td><code>WordStats.on</code></td><td>Statistik der Worthäufigkeit</td><td>Zeichenketten, <code>countBy</code>, Records</td></tr>
+<tr><td><code>LogSummary.on</code></td><td>Loganalyse, ausgehend von einem Shape</td><td><code>record ... from re"..."</code>, <code>countBy</code></td></tr>
+<tr><td><code>ConfigApp.on</code></td><td>Kommandozeile und Konfigurationsdatei</td><td>Args, YAML, <code>derive!(Yaml)</code></td></tr>
+<tr><td><code>JsonApiClient.on</code></td><td>JSON- und HTTP-Client</td><td>Http, Json, Records</td></tr>
+<tr><td><code>AsyncDownloader.on</code></td><td>Nebenläufige Futures</td><td>Future, do-Notation</td></tr>
+<tr><td><code>ShellPipeline.on</code></td><td>Pipeline aus Shell-Prozessen</td><td>Proc, Dateien lesen und schreiben</td></tr>
+<tr><td><code>ResultValidation.on</code></td><td>Validierung mit Fehlern</td><td>Option, Result</td></tr>
+<tr><td><code>StaticImports.on</code></td><td>Statische Methoden importieren</td><td><code>import { Class::method }</code></td></tr>
+<tr><td><code>UnitConverter.on</code></td><td>Einheitenumrechner für die Kommandozeile</td><td>Erweiterungsmethoden, Args</td></tr>
+<tr><td><code>SetOperations.on</code></td><td>Mengenalgebra</td><td>Methoden von <code>Set</code> (Vereinigung, Schnitt, Differenz)</td></tr>
+<tr><td><code>PrimitivePredicate.on</code></td><td>Filtern mit einem Prädikat über einem primitiven Typ</td><td><code>java.util.function.Predicate[Int]</code>, <code>removeIf</code></td></tr>
+<tr><td><code>PrimitiveFunctionalInterfaces.on</code></td><td>Funktionale Java-Interfaces mit primitiven Typen</td><td><code>Predicate</code>, <code>Supplier</code>, <code>Function</code> mit primitiven Typargumenten</td></tr>
+<tr><td><code>SortWithPrimitiveComparator.on</code></td><td>Sortieren mit einem Komparator über einem primitiven Typ</td><td><code>java.util.Comparator[Int]</code>, Brücke für primitive Lambdas</td></tr>
+<tr><td><code>CollectionUtilities.on</code></td><td>Hilfsmittel für Maps und Listen</td><td>Methoden von <code>Map</code> (<code>mapValues</code>), eigene Sortierung</td></tr>
+<tr><td><code>FizzBuzz.on</code></td><td>Das klassische FizzBuzz</td><td>Schleifen, Modulo, Bedingungen</td></tr>
+<tr><td><code>Fibonacci.on</code></td><td>Fibonacci, rekursiv und iterativ</td><td>Rekursion, Schleifen, <code>Timing</code></td></tr>
+<tr><td><code>DataClass.on</code></td><td>Vorführung von <code>equals</code>/<code>hashCode</code>/<code>copy</code> bei Records</td><td>Records, <code>toString</code>, <code>copy</code></td></tr>
+<tr><td><code>Bidirectional.on</code></td><td>Ein Record, alle Richtungen</td><td><code>from re"..."</code>, <code>derive!(Json, Yaml)</code>, <code>ensures result</code></td></tr>
+<tr><td><code>CsvProcessor.on</code></td><td>CSV-Kopfzeile lesen und aggregieren</td><td><code>Csv::parseWithHeader</code></td></tr>
+<tr><td><code>CliArgsDemo.on</code></td><td>Argumente von Hand auswerten</td><td><code>onion.Args</code></td></tr>
+<tr><td><code>FileWordCounter.on</code></td><td>Wörter einer Datei zählen</td><td>Dateien lesen, <code>BufferedReader</code></td></tr>
+<tr><td><code>Generics.on</code></td><td>Generische Klasse Box</td><td>Generische Klassen, Typparameter</td></tr>
+<tr><td><code>PairSample.on</code></td><td>Generische Klasse Pair</td><td>Generische Klassen, mehrere Typparameter</td></tr>
+<tr><td><code>Extension.on</code></td><td>Erweiterungsmethoden für einen eingebauten Typ</td><td><code>extension</code>-Blöcke</td></tr>
+<tr><td><code>NullSafety.on</code></td><td>Nullbare Typen und sichere Navigation</td><td><code>T?</code>, Operator <code>?.</code> für sichere Aufrufe</td></tr>
+<tr><td><code>ValVarInference.on</code></td><td>Typinferenz mit <code>val</code>/<code>var</code></td><td>Lokale Typinferenz, veränderlich und unveränderlich</td></tr>
+<tr><td><code>PrimitivePrint.on</code></td><td>Primitive Werte ausgeben</td><td><code>IO::println</code>/<code>IO::print</code></td></tr>
+<tr><td><code>FunctionTypesSample.on</code></td><td>Parameter mit Funktionstyp</td><td>Funktionstypen, Lambdas</td></tr>
+<tr><td><code>JavaCollectionsSample.on</code></td><td>Zusammenspiel mit Java-Collections</td><td><code>java.util.ArrayList</code>, <code>Collections</code></td></tr>
+<tr><td><code>JavaGenerics.on</code></td><td>Zusammenspiel mit Java-Generics</td><td><code>java.util.ArrayList[String]</code></td></tr>
+<tr><td><code>GuessNumber.on</code></td><td>Zahlenratespiel</td><td><code>BufferedReader</code>, Kontrollfluss</td></tr>
+<tr><td><code>TodoApp.on</code></td><td>Interaktive Aufgabenliste im Terminal</td><td><code>ArrayList</code>, Ein- und Ausgabe über die Konsole</td></tr>
+<tr><td><code>HttpJsonClient.on</code></td><td>HTTP- und JSON-Client</td><td><code>onion.Http</code></td></tr>
+<tr><td><code>RegexLogParser.on</code></td><td>Logzeilen auswerten</td><td><code>re"..."</code>-Muster mit regulären Ausdrücken in <code>match</code></td></tr>
+<tr><td><code>RecordLaws.on</code></td><td>Regeln eines Records, beim Kompilieren geprüft</td><td><code>ensures result</code> an einer <code>static def</code></td></tr>
+<tr><td><code>SchemePrefix.on</code></td><td>Selbst definierte Literale mit Präfix</td><td>Rohe Zeichenkettenliterale <code>prefix"..."</code></td></tr>
+<tr><td><code>ShapeFirst.on</code></td><td>Rundgang durch das Skripten mit Shapes</td><td><code>re"..."</code>, Verkettung, do-Notation, automatische Kommandozeile</td></tr>
+<tr><td><code>FixedWidthDemo.on</code></td><td>Selbst geschriebene <code>Shape</code>-Instanz</td><td><code>onion.Shape</code>, Outcome/Defect, <code>printable</code></td></tr>
+<tr><td><code>JsonYamlShapeDemo.on</code></td><td>Benanntes JSON-/YAML-Shape an einem Record</td><td><code>shape name = json</code>/<code>yaml</code></td></tr>
+<tr><td><code>ConfigEditDemo.on</code></td><td>Konfiguration verlustfrei bearbeiten</td><td>Lens, <code>Residue</code>, Kommentare und Reihenfolge bleiben erhalten</td></tr>
+<tr><td><code>BrokenLogDemo.on</code></td><td>Loganalyse mit teilweisen Fehlschlägen</td><td><code>onion.Shape</code>, <code>Outcome::values</code>/<code>defects</code></td></tr>
+<tr><td><code>ToolDemo.on</code></td><td>Kommandozeilenprogramm, abgeleitet aus einer <code>tool</code>-Deklaration</td><td><code>tool</code>, Berechtigungen, <code>--help</code>/<code>--contract</code>/<code>--plan</code></td></tr>
+<tr><td><code>ArchiveDemo.on</code></td><td>Zip packen und entpacken, gzip hin und zurück</td><td><code>onion.Archive</code></td></tr>
+</tbody></table></div>
+<h2 id="learning-path">Lernpfad<a class="anchor" href="#learning-path" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="beginner">Einstieg<a class="anchor" href="#beginner" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Beginnen Sie mit <code>Hello.on</code> - Grundlegende Syntax</li>
+<li>Probieren Sie <code>Array.on</code> aus - Datenstrukturen</li>
+<li>Erkunden Sie <code>Foreach.on</code> - Iteration</li>
+</ol>
+<h3 id="intermediate">Fortgeschritten<a class="anchor" href="#intermediate" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Studieren Sie <code>Factorial.on</code> - Rekursion</li>
+<li>Lernen Sie mit <code>LineFilter.on</code> - Lambdas</li>
+<li>Lesen Sie <code>Bean.on</code> - Objektorientierte Muster</li>
+<li>Probieren Sie <code>UnitConverter.on</code> aus - Erweiterungsmethoden und Argumente</li>
+</ol>
+<h3 id="advanced">Für Erfahrene<a class="anchor" href="#advanced" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li>Analysieren Sie <code>Calculator.on</code> - Programmierung grafischer Oberflächen</li>
+<li>Verstehen Sie <code>Delegation.on</code> - Entwurfsmuster</li>
+<li>Untersuchen Sie <code>LineCounter.on</code> - Dateiverarbeitung</li>
+</ol>
+<h3 id="practical">Praxis<a class="anchor" href="#practical" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><code>ConfigApp.on</code> - Einen Konfigurationslader für die Kommandozeile bauen</li>
+<li><code>JsonApiClient.on</code> - JSON lesen und HTTP-APIs aufrufen</li>
+<li><code>AsyncDownloader.on</code> - Aufgaben nebenläufig ausführen</li>
+<li><code>ShellPipeline.on</code> - Shell-Befehle koordinieren</li>
+<li><code>ResultValidation.on</code> - Fehler funktional behandeln</li>
+</ol>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic/">Einfache Programme</a> - Kleine Programme zum Einstieg</li>
+<li><a href="../oop/">Objektorientierte Beispiele</a> - Objektorientierter Code</li>
+<li><a href="../functional/">Funktionale Programmierung</a> - Funktionale Programmierung</li>
+<li><a href="../scripting/">Skripte und Kommandozeile</a> - Kommandozeile und Prozessautomatisierung</li>
+<li><a href="../json-http/">JSON und HTTP</a> - Netzwerk und Datenformate</li>
+<li><a href="../async/">Asynchronität und Nebenläufigkeit</a> - Nebenläufige Programmierung</li>
+<li><a href="../error-handling/">Fehlerbehandlung</a> - Validierung und Fehler</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/examples/overview.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../../guide/style/"><span>Zurück</span>Stilrichtlinien</a>
+<a class="next" rel="next" href="../basic/"><span>Weiter</span>Einfache Programme</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#example-programs">Beispielprogramme</a></li>
+<li class="sub"><a href="#basic-programs">Einfache Programme</a></li>
+<li class="sub"><a href="#object-oriented-examples">Objektorientierte Beispiele</a></li>
+<li class="sub"><a href="#functional-programming">Funktionale Programmierung</a></li>
+<li class="sub"><a href="#practical-use-cases">Praktische Anwendungsfälle</a></li>
+<li><a href="#running-examples">Beispiele ausführen</a></li>
+<li class="sub"><a href="#using-the-script-runner">Mit dem Skriptstarter</a></li>
+<li class="sub"><a href="#compiling-and-running">Kompilieren und ausführen</a></li>
+<li><a href="#example-index">Verzeichnis der Beispiele</a></li>
+<li><a href="#learning-path">Lernpfad</a></li>
+<li class="sub"><a href="#beginner">Einstieg</a></li>
+<li class="sub"><a href="#intermediate">Fortgeschritten</a></li>
+<li class="sub"><a href="#advanced">Für Erfahrene</a></li>
+<li class="sub"><a href="#practical">Praxis</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

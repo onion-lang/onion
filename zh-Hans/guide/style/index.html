@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>代码风格 - Onion Programming Language</title>
+<meta name="description" content="怎样写出别人一眼就能读懂的 Onion 代码。空格交给 onion fmt 处理，其余的都在这里。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="代码风格 - Onion Programming Language">
+<meta property="og:description" content="怎样写出别人一眼就能读懂的 Onion 代码。空格交给 onion fmt 处理，其余的都在这里。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/style/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/">语言指南</a></li>
+<li><a href="../testing/" class="open">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../overview/">语言指南</a></li>
+<li class="open"><a class="tab" href="../testing/">用 Onion 工作</a><ul>
+<li><a href="../testing/">测试</a></li>
+<li><a href="../debugging/">调试</a></li>
+<li><a href="../database/">数据库</a></li>
+<li><a href="../production/">生产环境运行</a></li>
+<li><a href="./" aria-current="page">代码风格</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="style-guide">代码风格<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#names">命名</a></li>
+<li><a href="#layout">排版</a></li>
+<li><a href="#choose-the-simple-form">选择简单的写法</a></li>
+<li><a href="#missing-values-and-errors">缺失的值与错误</a></li>
+<li><a href="#projects">项目</a></li>
+<li><a href="#comments">注释</a></li>
+<li><a href="#let-the-tools-check">让工具来检查</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>怎样写出别人一眼就能读懂的 Onion 代码。空格交给 <code>onion fmt</code> 处理，其余的都在这里。</p>
+<h2 id="names">命名<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="对象 / 写法 / 示例" tabindex="0"><table>
+<thead><tr><th>对象</th><th>写法</th><th>示例</th></tr>
+</thead>
+<tbody>
+<tr><td>类、记录、接口、枚举、trait</td><td><code>UpperCamelCase</code>，用名词</td><td><code>OrderStore</code></td></tr>
+<tr><td>函数、方法、变量、参数</td><td><code>lowerCamelCase</code></td><td><code>findOrder</code>, <code>lineCount</code></td></tr>
+<tr><td>常量（<code>static val</code>）、枚举常量</td><td><code>UPPER_CASE</code></td><td><code>MAX_RETRIES</code></td></tr>
+<tr><td>类型参数</td><td>一个大写字母</td><td><code>T</code>, <code>K</code>, <code>V</code></td></tr>
+<tr><td>模块</td><td>小写，用点分隔</td><td><code>shop.orders</code></td></tr>
+<tr><td>文件</td><td>小写；按内容命名，不必每个类一个文件</td><td><code>orders.on</code></td></tr>
+<tr><td>测试文件</td><td>同样的名称加上 <code>_test</code></td><td><code>orders_test.on</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>回答是或否的函数，读起来要像一个问题：<code>isEmpty</code>、<code>hasNext</code>。</li>
+<li>在模式中，小写字母开头会引入新名称，大写字母开头则进行比较。所以请遵守这些规则，否则 <code>case limit =&gt;</code> 的行为会与看上去的不同。</li>
+</ul>
+<h2 id="layout">排版<a class="anchor" href="#layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>用 2 个空格缩进。每行不超过 120 个字符。</li>
+<li>省略分号。</li>
+<li><code>public:</code> 和 <code>private:</code> 与类对齐。第一个这样的标记之前的成员是私有的。</li>
+<li><code>=</code> 后面只写一个简短的表达式。更长的内容请用花括号。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop.orders
+
+<span class="k">record</span> <span class="t">Line</span>(product: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = price * count
+}
+
+<span class="c">/** The orders of one day. */</span>
+<span class="k">class</span> <span class="t">Orders</span> {
+  <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">Line</span>] = []
+
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(line: <span class="t">Line</span>): <span class="t">void</span> { lines &lt;&lt; line }
+
+  <span class="c">/** The sum over all lines, before tax. */</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = lines.map { l -&gt; l.<span class="f">total</span>() }.<span class="f">fold</span>(<span class="n">0</span>) { sum, n -&gt; sum + n }
+
+  <span class="k">def</span> <span class="f">largest</span>(): <span class="t">Line</span>? {
+    <span class="k">var</span> best: <span class="t">Line</span>? = <span class="k">null</span>
+    <span class="k">foreach</span> line <span class="k">in</span> lines {
+      <span class="k">if</span> best == <span class="k">null</span> || line.<span class="f">total</span>() &gt; best.<span class="f">total</span>() { best = line }
+    }
+    <span class="k">return</span> best
+  }
+}
+</code></pre></div>
+<h2 id="choose-the-simple-form">选择简单的写法<a class="anchor" href="#choose-the-simple-form" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="情况 / 写法" tabindex="0"><table>
+<thead><tr><th>情况</th><th>写法</th></tr>
+</thead>
+<tbody>
+<tr><td>不会改变的值</td><td><code>val</code>。只有需要再次赋值时才用 <code>var</code></td></tr>
+<tr><td>从右侧就能看出类型</td><td><code>val name = "ann"</code>，不写类型</td></tr>
+<tr><td>公开的函数</td><td>始终写明参数类型和返回类型</td></tr>
+<tr><td>数据</td><td><code>record</code>，而不是带字段的类</td></tr>
+<tr><td>几种类型之一</td><td><code>sealed interface</code> 或带 <code>case</code> 的 <code>enum</code>，配合 <code>match</code></td></tr>
+<tr><td>把一个列表变成另一个</td><td><code>map</code>, <code>filter</code>, <code>fold</code></td></tr>
+<tr><td>对每个元素做某件事</td><td><code>foreach</code></td></tr>
+<tr><td>不需要状态的辅助函数</td><td>顶层函数，而不是只有 <code>static</code> 方法的类</td></tr>
+<tr><td>包含值的文本</td><td><code>"#{name}: #{count}"</code>，而不是 <code>+</code></td></tr>
+</tbody></table></div>
+<h2 id="missing-values-and-errors">缺失的值与错误<a class="anchor" href="#missing-values-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="情况 / 写法" tabindex="0"><table>
+<thead><tr><th>情况</th><th>写法</th></tr>
+</thead>
+<tbody>
+<tr><td>值可能缺失，而且调用者知道原因</td><td>返回 <code>T?</code></td></tr>
+<tr><td>调用者必须知道出了什么问题</td><td>返回 <code>Result[T, E]</code></td></tr>
+<tr><td>从外部读取数据</td><td>Shape，它返回带有全部原因的 <code>Outcome</code></td></tr>
+<tr><td>程序本身有错，或者无法继续</td><td><code>throw</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>只有在你能说明值为什么一定存在时才用 <code>!!</code>。多数情况下 <code>?:</code>、<code>?.</code> 或 <code>if x != null</code> 更好。</li>
+<li>只捕获你能处理的异常。<code>catch e: Exception</code> 应该放在程序的边缘，并在那里记录日志。</li>
+<li>绝不要让 <code>catch</code> 为空。</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parsePort</span>(text: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">val</span> port = text.<span class="f">toIntOrNull</span>()
+  <span class="k">if</span> port == <span class="k">null</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a number: "</span> + text) }
+  <span class="k">if</span> port &lt; <span class="n">1</span> || port &gt; <span class="n">65535</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"out of range: "</span> + port) }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(port)
+}
+
+<span class="k">foreach</span> text <span class="k">in</span> [<span class="s">"8080"</span>, <span class="s">"http"</span>, <span class="s">"99999"</span>] {
+  <span class="f">parsePort</span>(text) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(port) =&gt; <span class="f">println</span>(<span class="s">"port "</span> + port)
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(why) =&gt; <span class="f">println</span>(why)
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">port 8080
+not a number: http
+out of range: 99999
+</code></pre></div>
+<h2 id="projects">项目<a class="anchor" href="#projects" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>项目的文件多起来之后，<strong>每个文件都以 <code>module</code> 开头</strong>。这样，两个文件中的同名类就不会冲突。</li>
+<li><strong>按主题划分：</strong><code>shop.orders</code>、<code>shop.billing</code>。不要按种类划分，例如 <code>models</code> 和 <code>utils</code>。</li>
+<li><strong>把类所需要的东西传给</strong>它的构造函数：数据库、时钟。这样测试就能<a href="../testing/#replace-what-a-test-cannot-use">替换它们</a>。</li>
+<li><strong>让 <code>src/main.on</code> 保持简短。</strong>它读取设置，把各部分组合起来并启动它们。</li>
+<li><strong><code>internal</code></strong> 对其他模块隐藏成员或类。</li>
+</ul>
+<h2 id="comments">注释<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>说明为什么，而不是做什么。做什么由代码来说明。</li>
+<li>公开的类或函数前面的 <code>/** ... */</code> 就是它的文档。<code>onion doc</code> 和编辑器会显示它。第一句话应该能够独立成义。</li>
+</ul>
+<h2 id="let-the-tools-check">让工具来检查<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># tidy the spacing of src/ and tests/</span>
+onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
+onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
+</code></pre></div>
+<p>请修正警告，而不是隐藏它。如果警告不对，就用 <code>--Wno</code> 加上它的代码，只关闭那一种。</p>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../testing/">测试</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/style.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../production/"><span>上一页</span>生产环境运行</a>
+<a class="next" rel="next" href="../../examples/overview/"><span>下一页</span>概览</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#names">命名</a></li>
+<li><a href="#layout">排版</a></li>
+<li><a href="#choose-the-simple-form">选择简单的写法</a></li>
+<li><a href="#missing-values-and-errors">缺失的值与错误</a></li>
+<li><a href="#projects">项目</a></li>
+<li><a href="#comments">注释</a></li>
+<li><a href="#let-the-tools-check">让工具来检查</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

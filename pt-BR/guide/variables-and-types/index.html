@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Variáveis e tipos - Onion Programming Language</title>
+<meta name="description" content="Onion é uma linguagem de tipagem estática: toda variável tem um tipo determinado na compilação.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Variáveis e tipos - Onion Programming Language">
+<meta property="og:description" content="Onion é uma linguagem de tipagem estática: toda variável tem um tipo determinado na compilação.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/variables-and-types/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/variables-and-types/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/variables-and-types/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/variables-and-types/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/variables-and-types/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/variables-and-types/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/variables-and-types/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/variables-and-types/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/variables-and-types/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/variables-and-types/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/variables-and-types/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/variables-and-types/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/variables-and-types/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/variables-and-types/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/variables-and-types/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/variables-and-types/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/variables-and-types/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/variables-and-types/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="./" aria-current="page">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="variables-and-types">Variáveis e tipos<a class="anchor" href="#variables-and-types" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#type-annotations">Anotações de tipo</a></li>
+<li><a href="#type-system">Sistema de tipos</a></li>
+<li class="sub"><a href="#primitive-types">Tipos primitivos</a></li>
+<li class="sub"><a href="#reference-types">Tipos de referência</a></li>
+<li class="sub"><a href="#list-and-map-types">Tipos de lista e de mapa</a></li>
+<li class="sub"><a href="#array-types">Tipos de array</a></li>
+<li class="sub"><a href="#null-type-and-nullable-types">Tipo nulo e tipos anuláveis</a></li>
+<li class="sub"><a href="#bottom-type-nothing">Tipo inferior (Nothing)</a></li>
+<li><a href="#type-casting">Conversão de tipos</a></li>
+<li class="sub"><a href="#using-the-as-operator">Usando o operador as</a></li>
+<li class="sub"><a href="#automatic-widening">Alargamento automático</a></li>
+<li class="sub"><a href="#explicit-narrowing">Estreitamento explícito</a></li>
+<li><a href="#type-compatibility">Compatibilidade de tipos</a></li>
+<li class="sub"><a href="#assignment-compatibility">Compatibilidade na atribuição</a></li>
+<li><a href="#variable-scope">Escopo das variáveis</a></li>
+<li class="sub"><a href="#local-variables">Variáveis locais</a></li>
+<li class="sub"><a href="#fields">Campos</a></li>
+<li class="sub"><a href="#static-variables">Variáveis estáticas</a></li>
+<li class="sub"><a href="#top-level-values-in-several-files">Valores de nível superior em vários arquivos</a></li>
+<li><a href="#type-inference">Inferência de tipos</a></li>
+<li><a href="#destructuring-declarations">Declarações com desestruturação</a></li>
+<li><a href="#generic-types-java-generics">Tipos genéricos (genéricos do Java)</a></li>
+<li class="sub"><a href="#primitive-type-arguments">Primitivos como argumentos de tipo</a></li>
+<li class="sub"><a href="#invariance-of-type-arguments">Invariância dos argumentos de tipo</a></li>
+<li><a href="#function-types">Tipos de função</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Onion é uma linguagem de tipagem estática: toda variável tem um tipo determinado na compilação.</p>
+<h2 id="type-annotations">Anotações de tipo<a class="anchor" href="#type-annotations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Declarações <code>val</code> / <code>var</code> locais e de nível superior podem omitir o tipo quando têm um valor inicial. Um campo de uma classe só pode omiti-lo quando o próprio valor nomeia o tipo, como fazem <code>new T(...)</code> ou um literal. Uma declaração sem valor inicial sempre precisa dele:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> height: <span class="t">Double</span> = <span class="n">5.8</span>
+</code></pre></div>
+<h2 id="type-system">Sistema de tipos<a class="anchor" href="#type-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="primitive-types">Tipos primitivos<a class="anchor" href="#primitive-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion oferece todos os tipos primitivos da JVM:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> byteVal: <span class="t">Byte</span> = <span class="n">127</span>
+<span class="k">val</span> shortVal: <span class="t">Short</span> = <span class="n">32767</span>
+<span class="k">val</span> intVal: <span class="t">Int</span> = <span class="n">2147483647</span>
+<span class="k">val</span> longVal: <span class="t">Long</span> = <span class="n">9223372036854775807L</span>
+<span class="k">val</span> floatVal: <span class="t">Float</span> = <span class="n">3.14f</span>
+<span class="k">val</span> doubleVal: <span class="t">Double</span> = <span class="n">3.14159</span>
+<span class="k">val</span> charVal: <span class="t">Char</span> = <span class="s">'A'</span>
+<span class="k">val</span> boolVal: <span class="t">Boolean</span> = <span class="k">true</span>
+</code></pre></div>
+<h3 id="reference-types">Tipos de referência<a class="anchor" href="#reference-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<h4 id="string-type">O tipo String<a class="anchor" href="#string-type" aria-hidden="true" tabindex="-1">#</a></h4>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> message: <span class="t">String</span> = <span class="s">"Hello, World!"</span>
+<span class="k">val</span> empty: <span class="t">String</span> = <span class="s">""</span>
+<span class="k">val</span> multiline: <span class="t">String</span> = <span class="s">"Line 1</span><span class="e">\n</span><span class="s">Line 2"</span>
+</code></pre></div>
+<h4 id="class-types">Tipos de classe<a class="anchor" href="#class-types" aria-hidden="true" tabindex="-1">#</a></h4>
+<p>Qualquer classe Java ou Onion pode ser usada como tipo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h4 id="interface-types">Tipos de interface<a class="anchor" href="#interface-types" aria-hidden="true" tabindex="-1">#</a></h4>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>;
+  java.util.<span class="t">ArrayList</span>;
+}
+
+<span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()  <span class="c">// Interface type</span>
+</code></pre></div>
+<h3 id="list-and-map-types">Tipos de lista e de mapa<a class="anchor" href="#list-and-map-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>List[T]</code> e <code>Map[K, V]</code> são os que você mais vai usar, e ambos têm uma forma literal, então raramente é preciso escrever o tipo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> names = [<span class="s">"ann"</span>, <span class="s">"bo"</span>]              <span class="c">// List[String], inferred</span>
+<span class="k">val</span> ages  = [<span class="s">"ann"</span>: <span class="n">30</span>, <span class="s">"bo"</span>: <span class="n">25</span>]      <span class="c">// Map[String, Int], inferred</span>
+
+<span class="k">val</span> empty: <span class="t">List</span>[<span class="t">String</span>] = []           <span class="c">// annotate when there is nothing to infer from</span>
+<span class="k">val</span> blank: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+</code></pre></div>
+<p>A biblioteca padrão recebe e devolve listas, portanto são esses os tipos que circulam pelo seu programa.</p>
+<h3 id="array-types">Tipos de array<a class="anchor" href="#array-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Arrays são declarados com <code>Type[]</code> e existem principalmente para conversar com Java: <code>main(args: String[])</code>, <code>byte[]</code> para E/S binária e argumentos variáveis:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> buffer: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+buffer[<span class="n">0</span>] = <span class="s">"a"</span>
+<span class="k">val</span> n = buffer.length     <span class="c">// .length for an array, .size for a list</span>
+</code></pre></div>
+<p><code>args.toList</code> converte um array em lista quando você quer as operações encadeáveis de volta.</p>
+<h3 id="null-type-and-nullable-types">Tipo nulo e tipos anuláveis<a class="anchor" href="#null-type-and-nullable-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>O literal <code>null</code> pode ser atribuído a tipos de referência. Para mais segurança contra nulos, use tipos anuláveis (<code>T?</code>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Traditional (allows null implicitly)</span>
+<span class="k">val</span> maybeString: <span class="t">String</span> = <span class="k">null</span>
+<span class="k">val</span> maybeObject: <span class="t">Object</span> = <span class="k">null</span>
+
+<span class="c">// Recommended: Explicit nullable types</span>
+<span class="k">val</span> safeName: <span class="t">String</span>? = <span class="k">null</span>        <span class="c">// Clearly nullable</span>
+<span class="k">val</span> definite: <span class="t">String</span> = <span class="s">"hello"</span>      <span class="c">// Cannot be null</span>
+<span class="k">val</span> upper: <span class="t">Object</span>? = safeName?.<span class="f">toUpperCase</span>()  <span class="c">// Safe call</span>
+</code></pre></div>
+<p>Veja <a href="../null-safety/">Segurança contra null</a> para detalhes sobre tipos anuláveis e o operador de chamada segura (<code>?.</code>).</p>
+<h3 id="bottom-type-nothing">Tipo inferior (Nothing)<a class="anchor" href="#bottom-type-nothing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>Nothing</code> é subtipo de todos os tipos e é usado para expressões que nunca retornam, como <code>return</code>, <code>throw</code>, <code>break</code> e <code>continue</code>.</p>
+<h2 id="type-casting">Conversão de tipos<a class="anchor" href="#type-casting" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="using-the-as-operator">Usando o operador <code>as</code><a class="anchor" href="#using-the-as-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Converta entre tipos com o operador <code>as</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Numeric casting</span>
+<span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = (x <span class="k">as</span> <span class="t">Int</span>)  <span class="c">// 3</span>
+
+<span class="c">// Object casting</span>
+<span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"Hello"</span>
+<span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)
+
+<span class="c">// Random number to Int</span>
+<span class="k">val</span> random: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+</code></pre></div>
+<h3 id="automatic-widening">Alargamento automático<a class="anchor" href="#automatic-widening" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Tipos numéricos menores são alargados automaticamente para os maiores:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> i: <span class="t">Int</span> = <span class="n">42</span>
+<span class="k">val</span> l: <span class="t">Long</span> = i  <span class="c">// Int → Long (automatic)</span>
+<span class="k">val</span> d: <span class="t">Double</span> = l  <span class="c">// Long → Double (automatic)</span>
+</code></pre></div>
+<h3 id="explicit-narrowing">Estreitamento explícito<a class="anchor" href="#explicit-narrowing" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Conversões que estreitam o tipo precisam ser escritas explicitamente:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> d: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> i: <span class="t">Int</span> = (d <span class="k">as</span> <span class="t">Int</span>)  <span class="c">// Must use an explicit cast</span>
+</code></pre></div>
+<h2 id="type-compatibility">Compatibilidade de tipos<a class="anchor" href="#type-compatibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="assignment-compatibility">Compatibilidade na atribuição<a class="anchor" href="#assignment-compatibility" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um valor pode ser atribuído a uma variável se:</p>
+<ol>
+<li>Os tipos são exatamente iguais</li>
+<li>O tipo do valor é subtipo do tipo da variável</li>
+<li>O alargamento automático se aplica (para primitivos)</li>
+</ol>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; java.util.<span class="t">List</span>; }
+
+<span class="c">// Same type</span>
+<span class="k">val</span> s1: <span class="t">String</span> = <span class="s">"Hello"</span>
+<span class="k">val</span> s2: <span class="t">String</span> = s1  <span class="c">// OK</span>
+
+<span class="c">// Subtype</span>
+<span class="k">val</span> arrayList: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = arrayList  <span class="c">// OK (ArrayList implements List)</span>
+
+<span class="c">// Widening</span>
+<span class="k">val</span> i: <span class="t">Int</span> = <span class="n">42</span>
+<span class="k">val</span> l: <span class="t">Long</span> = i  <span class="c">// OK (Int → Long)</span>
+</code></pre></div>
+<h2 id="variable-scope">Escopo das variáveis<a class="anchor" href="#variable-scope" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="local-variables">Variáveis locais<a class="anchor" href="#local-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Variáveis declaradas em métodos ou blocos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> method: <span class="t">void</span> {
+  <span class="k">val</span> local: <span class="t">Int</span> = <span class="n">10</span>
+  <span class="k">if</span> <span class="k">true</span> {
+    <span class="k">val</span> nested: <span class="t">Int</span> = <span class="n">20</span>
+    <span class="f">println</span>(local)   <span class="c">// OK</span>
+    <span class="f">println</span>(nested)  <span class="c">// OK</span>
+  }
+  <span class="c">// println(nested)  // ERROR: nested not in scope</span>
+}
+</code></pre></div>
+<h3 id="fields">Campos<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Declare campos com <code>val</code> / <code>var</code> e acesse-os com <code>this.field</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="k">this</span>.count = <span class="n">0</span>  <span class="c">// Initialize member</span>
+    }
+
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>  <span class="c">// Access member</span>
+    }
+
+    <span class="k">def</span> getCount: <span class="t">Int</span> = <span class="k">this</span>.count  <span class="c">// Return member value</span>
+}
+</code></pre></div>
+<h3 id="static-variables">Variáveis estáticas<a class="anchor" href="#static-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Membros estáticos pertencem à classe, não às instâncias:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14159</span>
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Double</span>): <span class="t">Double</span> = x * x
+}
+
+<span class="c">// Access static members</span>
+<span class="k">val</span> pi: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span>
+<span class="k">val</span> result: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="f">square</span>(<span class="n">5.0</span>)
+</code></pre></div>
+<h3 id="top-level-values-in-several-files">Valores de nível superior em vários arquivos<a class="anchor" href="#top-level-values-in-several-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os arquivos de um projeto enxergam pelo nome os <code>val</code> e <code>var</code> de nível superior uns dos outros, assim como as funções:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/config.on</span>
+<span class="k">val</span> names = [<span class="s">"a"</span>, <span class="s">"b"</span>]
+<span class="k">def</span> <span class="f">size</span>(): <span class="t">Int</span> = names.size
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// src/main.on</span>
+<span class="f">println</span>(names[<span class="n">0</span>])   <span class="c">// a</span>
+<span class="f">println</span>(<span class="f">size</span>())     <span class="c">// 2</span>
+</code></pre></div>
+<ul>
+<li><strong>O arquivo que é executado</strong> define seus valores em ordem, entre suas outras instruções.</li>
+<li><strong>Qualquer outro arquivo</strong> define todos os seus valores de uma vez, logo antes de ser usada uma função, um método ou uma classe que leia algum deles. Suas outras instruções não são executadas, e <code>args</code> fica vazio ali.</li>
+<li>Os nomes do próprio arquivo têm prioridade. Um nome declarado por dois outros arquivos é E0002.</li>
+<li>Um <code>var</code> pode ser alterado por outro arquivo de <code>src/</code>. Um teste em <code>tests/</code> só pode lê-lo.</li>
+<li>Quando dois valores em arquivos diferentes precisam cada um do tipo do outro, escreva o tipo de um deles: <code>val limit: Int = ...</code>.</li>
+</ul>
+<p>As funções e os valores de uma biblioteca compilada chegam com o módulo dela. Seus <code>var</code> são somente leitura:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { geo.* }          <span class="c">// the library has `module geo`</span>
+
+<span class="f">println</span>(<span class="f">area</span>(<span class="n">3</span>, <span class="n">2</span>))       <span class="c">// a top-level function of geo</span>
+<span class="f">println</span>(names.size)       <span class="c">// a top-level value of geo</span>
+</code></pre></div>
+<ul>
+<li>Os nomes do seu próprio projeto têm prioridade, assim como as importações estáticas. <code>max(1, 2)</code> continua sendo <code>Math::max</code>, que todo arquivo importa; escreva <code>geoMain::max(1, 2)</code> para usar o da biblioteca.</li>
+<li>Um nome que existe em duas bibliotecas importadas não é encontrado. Escreva a classe dele: <code>geoMain::area(3, 2)</code> para <code>area</code> de <code>geo.on</code>.</li>
+<li><code>internal def</code> mantém uma função dentro do seu módulo.</li>
+</ul>
+<h2 id="type-inference">Inferência de tipos<a class="anchor" href="#type-inference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion infere o tipo de um <code>val</code> / <code>var</code> local ou de nível superior a partir do valor inicial. Em um campo de uma classe é preciso escrever o tipo, a menos que o próprio valor o nomeie, como fazem <code>new T(...)</code> ou um literal:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// With explicit type</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>
+
+<span class="c">// Inferred from the initializer</span>
+<span class="k">val</span> age = <span class="n">30</span>         <span class="c">// Int</span>
+<span class="k">var</span> greeting = <span class="s">"Hi"</span>  <span class="c">// String</span>
+</code></pre></div>
+<h2 id="destructuring-declarations">Declarações com desestruturação<a class="anchor" href="#destructuring-declarations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>val (a, b) = expr</code> associa nomes aos componentes de um registro pela posição (ou a um <code>Map.Entry</code> por meio de getKey/getValue). Com <code>var</code>, as variáveis são mutáveis. O valor inicial é avaliado uma única vez; quantidades diferentes são erro de compilação.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+
+<span class="k">val</span> (a, b) = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)   <span class="c">// a = 1, b = 2</span>
+<span class="k">var</span> (mx, my) = <span class="k">new</span> <span class="t">Point</span>(<span class="n">7</span>, <span class="n">8</span>)
+mx = mx + <span class="n">1</span>
+</code></pre></div>
+<p>Uma <code>List</code> e um array são separados por índice. Se houver menos elementos do que nomes, uma exceção é lançada:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> (key, value) = <span class="s">"name=Alice"</span>.<span class="f">split</span>(<span class="s">"="</span>, <span class="n">2</span>)   <span class="c">// key = "name", value = "Alice"</span>
+</code></pre></div>
+<p><code>_</code> ignora um valor, quantas vezes for preciso: <code>val (_, _, year) = date.split("/")</code>. Um <code>foreach</code> (<a href="../control-flow/">Controle de fluxo</a>) e uma <a href="../lambda-expressions/#trailing-lambdas">lambda final</a> decompõem um valor do mesmo jeito.</p>
+<h2 id="generic-types-java-generics">Tipos genéricos (genéricos do Java)<a class="anchor" href="#generic-types-java-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Ao usar tipos genéricos do Java, indique os parâmetros de tipo com <code>[]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">Int</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">Int</span>]
+</code></pre></div>
+<h3 id="primitive-type-arguments">Primitivos como argumentos de tipo<a class="anchor" href="#primitive-type-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Argumentos de tipo podem ser primitivos (por exemplo, <code>Int</code>). Onion usa o apagamento de tipos da JVM, então argumentos primitivos são convertidos em objeto e de volta nos limites das chamadas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">Int</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">Int</span>]
+list.<span class="f">add</span>(<span class="n">1</span>)
+<span class="k">val</span> x: <span class="t">Int</span> = list.<span class="f">get</span>(<span class="n">0</span>)
+</code></pre></div>
+<h3 id="invariance-of-type-arguments">Invariância dos argumentos de tipo<a class="anchor" href="#invariance-of-type-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Argumentos de tipo são <strong>invariantes</strong>: <code>Box[Dog]</code> <em>não</em> pode ser atribuído a <code>Box[Animal]</code>, mesmo que <code>Dog</code> seja subtipo de <code>Animal</code>. Isso evita a poluição do heap (caso contrário, por meio de <code>Box[Animal]</code> seria possível guardar algo que não é um <code>Dog</code>). Só uma parametrização idêntica é compatível:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+<span class="k">class</span> <span class="t">Dog</span> <span class="k">extends</span> <span class="t">Animal</span> { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+
+<span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> v: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">T</span>) { v = x }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> = v
+}
+
+<span class="k">val</span> bd: <span class="t">Box</span>[<span class="t">Dog</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="k">new</span> <span class="t">Dog</span>())
+<span class="k">val</span> same: <span class="t">Box</span>[<span class="t">Dog</span>] = bd        <span class="c">// OK: identical parameterization</span>
+<span class="c">// val wide: Box[Animal] = bd  // ERROR E0000: Box[Dog] is not a Box[Animal]</span>
+</code></pre></div>
+<p>A invariância se aplica aos <em>argumentos</em> de tipo; a classe genérica em si continua participando da relação normal de subtipos (por exemplo, <code>ArrayList[String]</code> é uma <code>List[String]</code>).</p>
+<h2 id="function-types">Tipos de função<a class="anchor" href="#function-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Funções são representadas pelas interfaces <code>Function0</code> a <code>Function10</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> func: (<span class="t">Int</span>) -&gt; <span class="t">Int</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x * <span class="n">2</span>; }
+<span class="k">val</span> result: <span class="t">Int</span> = <span class="f">func</span>(<span class="n">5</span>)  <span class="c">// 10</span>
+</code></pre></div>
+<p>Quando o tipo de função esperado é conhecido, os parâmetros da lambda podem omitir os tipos. Se nenhum tipo de função explícito for dado, o tipo de retorno é inferido a partir do corpo.</p>
+<ul>
+<li><code>Function0</code> - Nenhum parâmetro</li>
+<li><code>Function1</code> - Um parâmetro</li>
+<li><code>Function2</code> - Dois parâmetros</li>
+<li>... até <code>Function10</code></li>
+</ul>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">Segurança contra null</a> - Tipos anuláveis e operador de chamada segura</li>
+<li><a href="../control-flow/">Controle de fluxo</a> - if, while, for, match</li>
+<li><a href="../functions/">Funções</a> - Definição de funções e lambdas</li>
+<li><a href="../classes-and-objects/">Classes e objetos</a> - Programação orientada a objetos</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/variables-and-types.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../basic-syntax/"><span>Anterior</span>Sintaxe básica</a>
+<a class="next" rel="next" href="../control-flow/"><span>Próxima</span>Controle de fluxo</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#type-annotations">Anotações de tipo</a></li>
+<li><a href="#type-system">Sistema de tipos</a></li>
+<li class="sub"><a href="#primitive-types">Tipos primitivos</a></li>
+<li class="sub"><a href="#reference-types">Tipos de referência</a></li>
+<li class="sub"><a href="#list-and-map-types">Tipos de lista e de mapa</a></li>
+<li class="sub"><a href="#array-types">Tipos de array</a></li>
+<li class="sub"><a href="#null-type-and-nullable-types">Tipo nulo e tipos anuláveis</a></li>
+<li class="sub"><a href="#bottom-type-nothing">Tipo inferior (Nothing)</a></li>
+<li><a href="#type-casting">Conversão de tipos</a></li>
+<li class="sub"><a href="#using-the-as-operator">Usando o operador as</a></li>
+<li class="sub"><a href="#automatic-widening">Alargamento automático</a></li>
+<li class="sub"><a href="#explicit-narrowing">Estreitamento explícito</a></li>
+<li><a href="#type-compatibility">Compatibilidade de tipos</a></li>
+<li class="sub"><a href="#assignment-compatibility">Compatibilidade na atribuição</a></li>
+<li><a href="#variable-scope">Escopo das variáveis</a></li>
+<li class="sub"><a href="#local-variables">Variáveis locais</a></li>
+<li class="sub"><a href="#fields">Campos</a></li>
+<li class="sub"><a href="#static-variables">Variáveis estáticas</a></li>
+<li class="sub"><a href="#top-level-values-in-several-files">Valores de nível superior em vários arquivos</a></li>
+<li><a href="#type-inference">Inferência de tipos</a></li>
+<li><a href="#destructuring-declarations">Declarações com desestruturação</a></li>
+<li><a href="#generic-types-java-generics">Tipos genéricos (genéricos do Java)</a></li>
+<li class="sub"><a href="#primitive-type-arguments">Primitivos como argumentos de tipo</a></li>
+<li class="sub"><a href="#invariance-of-type-arguments">Invariância dos argumentos de tipo</a></li>
+<li><a href="#function-types">Tipos de função</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

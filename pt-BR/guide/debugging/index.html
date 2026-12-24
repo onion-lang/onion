@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Depuração - Onion Programming Language</title>
+<meta name="description" content="Comece pelo que diz o relatório de erro. Depois imprima, e só então pare o programa com um depurador.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Depuração - Onion Programming Language">
+<meta property="og:description" content="Comece pelo que diz o relatório de erro. Depois imprima, e só então pare o programa com um depurador.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/debugging/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/debugging/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/debugging/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/debugging/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/debugging/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/debugging/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/debugging/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/debugging/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/debugging/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/debugging/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/debugging/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/debugging/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/debugging/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/">Guia da linguagem</a></li>
+<li><a href="../testing/" class="open">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a class="tab" href="../overview/">Guia da linguagem</a></li>
+<li class="open"><a class="tab" href="../testing/">Trabalhando com Onion</a><ul>
+<li><a href="../testing/">Testes</a></li>
+<li><a href="./" aria-current="page">Depuração</a></li>
+<li><a href="../database/">Bancos de dados</a></li>
+<li><a href="../production/">Em produção</a></li>
+<li><a href="../style/">Guia de estilo</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="debugging">Depuração<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#read-the-report">Ler o relatório</a></li>
+<li><a href="#print-and-log">Imprimir e registrar</a></li>
+<li><a href="#ask-for-a-type">Perguntar por um tipo</a></li>
+<li><a href="#see-the-variables-without-stepping">Ver as variáveis sem ir passo a passo</a></li>
+<li><a href="#stop-at-a-line">Parar em uma linha</a></li>
+<li class="sub"><a href="#with-jdb">Com jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">Um programa que trava ou é lento</a></li>
+<li><a href="#only-in-production">Só em produção</a></li>
+<li><a href="#the-compiler-is-wrong">O compilador está errado</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Comece pelo que diz o relatório de erro. Depois imprima, e só então pare o programa com um depurador.</p>
+<h2 id="read-the-report">Ler o relatório<a class="anchor" href="#read-the-report" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um script cita a linha que falhou e a mostra. <code>onion run</code> também, com as chamadas que levaram até ela:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion cart.on
+cart.on:6: error: IllegalArgumentException: negative count: ink
+  6 |     <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+  (run with --stacktrace <span class="k">for</span> the full JVM trace)
+</code></pre></div>
+<div class="table" role="region" aria-label="Você executou / Para ver o rastreamento completo" tabindex="0"><table>
+<thead><tr><th>Você executou</th><th>Para ver o rastreamento completo</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion script.on</code></td><td><code>onion --stacktrace script.on</code></td></tr>
+<tr><td><code>onion run</code></td><td><code>onion run --verbose</code></td></tr>
+<tr><td><code>onion test</code></td><td>a linha que falha está no relatório; <code>--verbose</code> também mostra o que os testes imprimiram</td></tr>
+<tr><td><code>java -jar app.jar</code></td><td>é sempre impresso</td></tr>
+</tbody></table></div>
+<p>Em um rastreamento, procure seus próprios arquivos:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">    at cartMain.total(cart.on:6)
+    at mainMain.main(main.on:3)
+</code></pre></div>
+<p>As funções de <code>cart.on</code> ficam na classe <code>cartMain</code>. O código de uma lambda tem uma classe própria, como <code>cartMain$Closure1</code>.</p>
+<h2 id="print-and-log">Imprimir e registrar<a class="anchor" href="#print-and-log" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong><code>println(x)</code></strong> é o mais rápido. Registros, listas e mapas mostram seu conteúdo.</li>
+<li><strong><code>Log::debug("cache", ["size": n])</code></strong> pode ficar no programa. Só imprime com <code>ONION_LOG=debug</code>.</li>
+</ul>
+<h2 id="ask-for-a-type">Perguntar por um tipo<a class="anchor" href="#ask-for-a-type" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Quando o compilador discordar de você sobre um tipo, pergunte a ele. <code>:type</code> no REPL não executa o código:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion repl
+onion&gt; val x = [1, 2]
+onion&gt; :type x.map { y -&gt; y * 2.0 }
+x.map { y -&gt; y * 2.0 }: List[Double]
+</code></pre></div>
+<p>Um editor com o <a href="../../../tools/language-server/">servidor de linguagem</a> mostra o tipo quando você aponta para um nome.</p>
+<h2 id="see-the-variables-without-stepping">Ver as variáveis sem ir passo a passo<a class="anchor" href="#see-the-variables-without-stepping" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion debug</code> executa o programa uma vez e grava um relatório. Ninguém precisa ficar diante de um depurador, por isso serve para um agente de IA, para um log e para a pressa. Uma exceção vem com as variáveis de cada chamada:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item(<span class="s">"pen"</span>, 120, 2), new Item(<span class="s">"ink"</span>, 80, -1)]))
+    args: String[] = []
+exit code: 1
+</code></pre></div>
+<p>Para ver como se chegou a um valor, acompanhe uma função. Cada linha mostra o que mudou:</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    <span class="c"># sum = 0</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=pen, price=120, count=2)</span>
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    7 | sum += i.price() * i.count()    <span class="c"># sum: 0 -&gt; 240</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=ink, price=80, count=-1)</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="Você quer / Opção" tabindex="0"><table>
+<thead><tr><th>Você quer</th><th>Opção</th></tr>
+</thead>
+<tbody>
+<tr><td>As variáveis em uma linha ou função</td><td><code>--at 7</code>, <code>--at cart.on:7</code>, <code>--at total</code>, <code>--at Cart.total</code></td></tr>
+<tr><td>Só a passagem que interessa</td><td><code>--at "7 if sum &gt; 100"</code></td></tr>
+<tr><td>Algumas expressões em vez de todas as variáveis</td><td><code>--at 7 --show "i.name()" --show "sum / 2"</code></td></tr>
+<tr><td>Todas as linhas de uma função</td><td><code>--trace total</code></td></tr>
+<tr><td>Também as exceções que o programa captura</td><td><code>--caught</code></td></tr>
+<tr><td>Mais que as 5 primeiras passagens por um lugar</td><td><code>--hits 50</code></td></tr>
+<tr><td>Uma resposta antes dos 60 segundos</td><td><code>--timeout 5</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Funciona com</strong> um script, com um projeto por meio de <code>onion debug run -- &lt;arguments&gt;</code> e com os testes dele por meio de <code>onion debug test &lt;name&gt;</code>. As opções vêm antes dessas palavras.</li>
+<li><strong>Um programa que não termina</strong> é parado no limite. O relatório então diz onde está cada thread, com suas variáveis, e, em um deadlock, quem detém o bloqueio.</li>
+<li><strong>O que o programa imprime</strong> aparece no lugar certo entre as paradas, depois de <code>out|</code> ou <code>err|</code>. De uma saída longa ficam as primeiras e as últimas linhas.</li>
+<li><strong>Mostrar um valor</strong> executa o <code>toString()</code> dele. Um <code>--show</code> ou um <code>if</code> também podem chamar os métodos do programa.</li>
+<li><strong>O código de saída</strong> é <code>0</code> quando foi possível executar o programa. O do próprio programa está na última linha.</li>
+</ul>
+<h2 id="stop-at-a-line">Parar em uma linha<a class="anchor" href="#stop-at-a-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>No VS Code com a <a href="../../../tools/language-server/#vscode-integration">extensão do Onion</a>, clique na margem ao lado da linha e pressione F5. O programa para ali e mostra suas variáveis.</p>
+<p>Outros editores compatíveis com o Debug Adapter Protocol, como Neovim ou Emacs, podem fazer o mesmo. <a href="../../../tools/language-server/#debugging">Configure</a> com <code>onion-lsp --debug-adapter</code>.</p>
+<h3 id="with-jdb">Com jdb<a class="anchor" href="#with-jdb" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Qualquer depurador da JVM pode parar um programa Onion e mostrar suas variáveis. Inicie o programa de modo que ele espere por um:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span>
+onion run                 <span class="c"># or: onion script.on</span>
+</code></pre></div>
+<p>Conecte-se de outro terminal. O <code>jdb</code> vem com o JDK:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at cartMain:7
+main[1] run
+Breakpoint hit: "thread=main", cartMain.total(), line=7 bci=83
+main[1] locals
+Method arguments:
+items = instance of java.util.ArrayList(id=1237)
+Local variables:
+sum = 0
+i = instance of Item(id=1238)
+main[1] print i
+ i = "Item(name=pen, price=120, count=2)"
+main[1] where
+  [1] cartMain.total (cart.on:7)
+  [2] mainMain.main (main.on:3)
+</code></pre></div>
+<div class="table" role="region" aria-label="Comando / O que faz" tabindex="0"><table>
+<thead><tr><th>Comando</th><th>O que faz</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stop at cartMain:7</code>, <code>stop in Item.name</code></td><td>define um ponto de parada, por linha ou por método</td></tr>
+<tr><td><code>locals</code>, <code>print i</code></td><td>mostra as variáveis, ou um só valor</td></tr>
+<tr><td><code>next</code>, <code>step</code>, <code>cont</code></td><td>vai para a próxima linha, entra em uma chamada ou continua</td></tr>
+<tr><td><code>catch java.lang.IllegalArgumentException</code></td><td>para onde ela é lançada</td></tr>
+</tbody></table></div>
+<ul>
+<li>Para um jar, passe a mesma opção ao Java: <code>java -agentlib:jdwp=... -jar app.jar</code>.</li>
+<li>Execute <code>unset ONION_JAVA_OPTS</code> quando terminar. Senão, todo comando <code>onion</code> vai esperar por um depurador.</li>
+<li><strong>Mantenha o endereço <code>127.0.0.1</code>.</strong> Quem consegue acessar a porta pode executar código como se fosse você.</li>
+</ul>
+<h2 id="a-program-that-hangs-or-is-slow">Um programa que trava ou é lento<a class="anchor" href="#a-program-that-hangs-or-is-slow" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>As ferramentas do JDK funcionam com um programa Onion em execução:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jps -l                                   <span class="c"># the process id</span>
+jcmd &lt;pid&gt; Thread.print                  <span class="c"># what every thread is doing now</span>
+jcmd &lt;pid&gt; GC.class_histogram            <span class="c"># which objects fill the memory</span>
+</code></pre></div>
+<p><code>Thread.print</code> cita suas funções e linhas, como um rastreamento. Execute duas vezes, com alguns segundos de intervalo: a linha que aparece nas duas é onde o programa está esperando.</p>
+<p>Para ver onde o tempo é gasto, grave com o Flight Recorder e abra o arquivo no <a href="https://jdk.java.net/jmc/">JDK Mission Control</a>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-XX:StartFlightRecording=filename=run.jfr"</span> onion report.on
+jfr summary run.jfr
+</code></pre></div>
+<p>Para medir uma só parte, use <code>Timing::measure("load") { load() }</code>.</p>
+<h2 id="only-in-production">Só em produção<a class="anchor" href="#only-in-production" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Registre com campos, para poder pesquisar: <code>Log::error("could not save", ["id": id], e)</code>.</li>
+<li><code>server.accessLog()</code> dá a cada requisição um <code>id</code>. A linha de uma exceção traz o mesmo.</li>
+<li><a href="../production/">Em produção</a> trata de logs, métricas e verificações de saúde.</li>
+</ul>
+<h2 id="the-compiler-is-wrong">O compilador está errado<a class="anchor" href="#the-compiler-is-wrong" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Se ele falhar internamente, ou se um programa fizer algo diferente do que diz o código, é um bug do Onion. Deixe o programa o mais curto possível e <a href="https://github.com/onion-lang/onion/issues/new?template=friction.md">avise-nos</a>.</p>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../../tools/script-runner/">Executor de scripts</a> - Todas as opções do <code>onion</code></li>
+<li><a href="../../../reference/error-codes/">Códigos de erro</a> - O que significa um erro de compilação</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/debugging.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../testing/"><span>Anterior</span>Testes</a>
+<a class="next" rel="next" href="../database/"><span>Próxima</span>Bancos de dados</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#read-the-report">Ler o relatório</a></li>
+<li><a href="#print-and-log">Imprimir e registrar</a></li>
+<li><a href="#ask-for-a-type">Perguntar por um tipo</a></li>
+<li><a href="#see-the-variables-without-stepping">Ver as variáveis sem ir passo a passo</a></li>
+<li><a href="#stop-at-a-line">Parar em uma linha</a></li>
+<li class="sub"><a href="#with-jdb">Com jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">Um programa que trava ou é lento</a></li>
+<li><a href="#only-in-production">Só em produção</a></li>
+<li><a href="#the-compiler-is-wrong">O compilador está errado</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

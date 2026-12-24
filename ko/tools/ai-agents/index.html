@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 에이전트 - Onion Programming Language</title>
+<meta name="description" content="Claude Code나 Codex 같은 AI 에이전트는 Java, Scala, Kotlin을 바탕으로 Onion을 짐작하고, 자주 틀립니다. onion mcp를 쓰면 짐작하는 대신 물어볼 수 있습니다. 코드를 검사하고, 메서드를 찾아보고, 설치된 버전의 문서를 읽습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="AI 에이전트 - Onion Programming Language">
+<meta property="og:description" content="Claude Code나 Codex 같은 AI 에이전트는 Java, Scala, Kotlin을 바탕으로 Onion을 짐작하고, 자주 틀립니다. onion mcp를 쓰면 짐작하는 대신 물어볼 수 있습니다. 코드를 검사하고, 메서드를 찾아보고, 설치된 버전의 문서를 읽습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/tools/ai-agents/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/ai-agents/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/ai-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/ai-agents/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/ai-agents/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/ai-agents/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/ai-agents/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/ai-agents/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/ai-agents/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/ai-agents/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/tools/ai-agents/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/ai-agents/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/ai-agents/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/ai-agents/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/ai-agents/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/ai-agents/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/ai-agents/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/" class="open">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../../guide/overview/">언어 가이드</a><ul>
+<li><a href="../../guide/overview/">개요</a></li>
+<li><a href="../../guide/basic-syntax/">기본 문법</a></li>
+<li><a href="../../guide/variables-and-types/">변수와 타입</a></li>
+<li><a href="../../guide/control-flow/">제어 흐름</a></li>
+<li><a href="../../guide/functions/">함수</a></li>
+<li><a href="../../guide/classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../../guide/inheritance/">상속</a></li>
+<li><a href="../../guide/null-safety/">널 안전성</a></li>
+<li><a href="../../guide/lambda-expressions/">람다 표현식</a></li>
+<li><a href="../../guide/collections/">컬렉션</a></li>
+<li><a href="../../guide/type-classes/">타입 클래스</a></li>
+<li><a href="../../guide/shapes/">Shape</a></li>
+<li><a href="../../guide/tools/">tool과 권한</a></li>
+<li><a href="../../guide/macros/">매크로</a></li>
+<li><a href="../../guide/web-apps/">웹 앱</a></li>
+<li><a href="./" aria-current="page">AI 에이전트</a></li>
+<li><a href="../../guide/scripting/">스크립팅</a></li>
+<li><a href="../../guide/java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-with-an-ai-agent">AI 에이전트와 함께 쓰는 Onion<a class="anchor" href="#onion-with-an-ai-agent" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#set-it-up">설정하기</a></li>
+<li><a href="#what-the-agent-gets">에이전트가 얻는 것</a></li>
+<li><a href="#instructions-for-a-project">프로젝트용 지침</a></li>
+<li><a href="#looking-inside-a-program">프로그램 안을 들여다보기</a></li>
+<li><a href="#the-language-on-one-page">한 페이지로 보는 언어</a></li>
+<li class="sub"><a href="#common-mistakes">흔한 실수</a></li>
+<li><a href="#checking-from-another-agent">다른 에이전트에서 검사하기</a></li>
+<li><a href="#without-mcp">MCP 없이</a></li>
+</ul></details>
+<p>Claude Code나 Codex 같은 AI 에이전트는 Java, Scala, Kotlin을 바탕으로 Onion을 짐작하고, 자주 틀립니다. <code>onion mcp</code>를 쓰면 짐작하는 대신 물어볼 수 있습니다. 코드를 검사하고, 메서드를 찾아보고, 설치된 버전의 문서를 읽습니다.</p>
+<h2 id="set-it-up">설정하기<a class="anchor" href="#set-it-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>0.170.0보다 새로운 Onion을 설치한 다음, 사용하는 에이전트의 플러그인을 설치하세요.</p>
+<div class="table" role="region" aria-label="에이전트 / 할 일" tabindex="0"><table>
+<thead><tr><th>에이전트</th><th>할 일</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>, 그다음 <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>, 그다음 <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>, 그다음 <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>그 밖의 에이전트</td><td><code>onion</code>을 인수 <code>mcp</code>와 함께 시작하고 표준 입력과 표준 출력으로 통신합니다</td></tr>
+</tbody></table></div>
+<p>플러그인에는 다음이 들어 있습니다.</p>
+<div class="table" role="region" aria-label="구성 요소 / 하는 일 / 대상" tabindex="0"><table>
+<thead><tr><th>구성 요소</th><th>하는 일</th><th>대상</th></tr>
+</thead>
+<tbody>
+<tr><td>스킬</td><td>에이전트가 Onion을 작성할 때만, 언어를 한 페이지로 가르칩니다</td><td>셋 모두</td></tr>
+<tr><td>MCP 서버</td><td>아래의 도구</td><td>셋 모두</td></tr>
+<tr><td>편집할 때마다 검사</td><td>프로젝트에 <code>onion check</code>를 실행하고 오류를 에이전트에게 넘기면, 에이전트가 묻지 않고 고칩니다</td><td>Claude Code, Codex</td></tr>
+<tr><td>언어 서버</td><td>정의로 이동, 참조 찾기</td><td>Claude Code</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Codex는</strong> 이 검사를 신뢰할지 <strong>한 번 묻습니다</strong>. <code>/hooks</code>로 내용을 볼 수 있습니다.</li>
+<li>오류가 없으면 <strong>검사는 아무 말도 하지 않으며</strong>, <code>.on</code>이 아닌 파일에는 아무것도 시작하지 않습니다.</li>
+<li><strong>플러그인 없이</strong> <code>claude mcp add onion -- onion mcp</code> 또는 <code>codex mcp add onion -- onion mcp</code>를 쓰면 도구만 추가됩니다.</li>
+</ul>
+<p>프로젝트에서 함께 일하는 모두와 도구를 공유하려면 프로젝트 맨 위에 <code>.mcp.json</code>을 커밋하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-json">{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
+  }
+}
+</code></pre></div>
+<p><code>onion</code>이 <code>PATH</code>에 있어야 합니다. 그렇지 않으면 전체 경로를 적으세요.</p>
+<h2 id="what-the-agent-gets">에이전트가 얻는 것<a class="anchor" href="#what-the-agent-gets" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="도구 / 하는 일" tabindex="0"><table>
+<thead><tr><th>도구</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code></td><td>코드 조각, 파일 또는 프로젝트 전체의 오류와 경고. 아무것도 실행하지 않습니다</td></tr>
+<tr><td><code>run</code></td><td>코드 조각, 스크립트 또는 프로젝트를 실행하고 종료 코드와 출력을 돌려줍니다</td></tr>
+<tr><td><code>test</code></td><td>프로젝트의 테스트 전부 또는 이름을 지정한 테스트를 실행합니다</td></tr>
+<tr><td><code>debug</code></td><td>실행하면서 변수를 보여 줍니다: 예외가 났을 때, 특정 줄에서, 또는 함수의 줄마다</td></tr>
+<tr><td><code>members</code></td><td>어떤 타입의 메서드와 시그니처. 예를 들어 <code>List[Int]</code>의 메서드</td></tr>
+<tr><td><code>docs</code></td><td>이 문서를 검색해 답이 되는 부분을 돌려줍니다. 페이지 전체나 그 안의 한 절도 가능합니다</td></tr>
+<tr><td><code>explain</code></td><td>오류 코드의 의미</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>상대 경로</strong>는 서버를 시작한 디렉터리를 기준으로 합니다.</li>
+<li><strong><code>run</code>, <code>test</code>, <code>debug</code>는 여러분의 권한으로 코드를 실행합니다.</strong> 에이전트는 보통 호출하기 전에 묻습니다. <code>onion mcp --read-only</code>는 이 도구들을 제외합니다.</li>
+<li><strong>스스로 멈춥니다:</strong> 60초 뒤, 또는 에이전트가 지정한 제한 시간(최대 10분)이 지나면 멈춥니다. 출력은 스트림마다 30,000바이트에서 잘립니다.</li>
+<li><strong><code>check</code>는</strong> 프로젝트나 <code>//&gt; using dep</code> 줄에 적힌 라이브러리를 <strong>내려받을 수 있습니다</strong>.</li>
+</ul>
+<h2 id="instructions-for-a-project">프로젝트용 지침<a class="anchor" href="#instructions-for-a-project" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>에이전트는 <code>AGENTS.md</code>나 <code>CLAUDE.md</code> 같은 파일을 먼저 읽습니다. 몇 줄이면 충분합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-markdown">This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
+After each edit run `onion check`. Before you finish run `onion test`.
+When a result is wrong, look at the variables with `onion debug` instead of adding println.
+</code></pre></div>
+<h2 id="looking-inside-a-program">프로그램 안을 들여다보기<a class="anchor" href="#looking-inside-a-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>에이전트는 디버거를 클릭하며 다룰 수 없습니다. 대신 <code>debug</code>는 한 번의 호출로 답합니다. 프로그램을 실행하고, 지정한 곳에서 변수를 기록한 뒤 계속 진행합니다.</p>
+<div class="table" role="region" aria-label="질문 / 인수" tabindex="0"><table>
+<thead><tr><th>질문</th><th>인수</th></tr>
+</thead>
+<tbody>
+<tr><td>왜 예외가 나는가?</td><td><code>{"path": "cart.on"}</code></td></tr>
+<tr><td>여기서 값은 무엇인가?</td><td><code>{"path": "cart.on", "at": ["7 if sum &gt; 100"]}</code></td></tr>
+<tr><td>어느 줄이 결과를 틀리게 하는가?</td><td><code>{"path": "cart.on", "trace": ["total"]}</code></td></tr>
+<tr><td>이 테스트는 왜 실패하는가?</td><td><code>{"tests": ["empty cart"], "at": ["cart.on:7"]}</code></td></tr>
+<tr><td>어디서 멈춰 있는가?</td><td><code>{"path": "cart.on", "timeoutSeconds": 5}</code></td></tr>
+</tbody></table></div>
+<p>명령줄에도 같은 기능이 있습니다: <a href="../../guide/debugging/#see-the-variables-without-stepping"><code>onion debug</code></a>.</p>
+<h2 id="the-language-on-one-page">한 페이지로 보는 언어<a class="anchor" href="#the-language-on-one-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>이 프로그램은 그대로 실행됩니다. Java, Scala, Kotlin과 가장 많이 다른 부분을 보여 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">ConcurrentHashMap</span> <span class="k">as</span> <span class="t">Table</span>
+}
+
+<span class="c">// Values. Types are inferred; `var` can change.</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Onion"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> big = <span class="n">42L</span>
+<span class="k">val</span> maybe: <span class="t">String</span>? = <span class="t">System</span>::<span class="f">getenv</span>(<span class="s">"HOME"</span>)       <span class="c">// `?`: may be null</span>
+<span class="k">val</span> home = maybe ?: <span class="s">"/tmp"</span>                        <span class="c">// a default instead of null</span>
+<span class="k">val</span> length = maybe?.<span class="f">length</span>()                      <span class="c">// null when maybe is null</span>
+<span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s"> has </span><span class="i">#{</span>count + <span class="n">1</span><span class="i">}</span><span class="s"> user in </span><span class="i">#{</span>home<span class="i">}</span><span class="s">, </span><span class="i">#{</span>length<span class="i">}</span><span class="s">"</span>)
+
+<span class="c">// Control flow: no parentheses around the condition. `if` and `match` are also expressions.</span>
+<span class="k">val</span> size = <span class="k">if</span> big &gt; <span class="n">10L</span> { <span class="s">"large"</span> } <span class="k">else</span> <span class="k">if</span> big &gt; <span class="n">5L</span> { <span class="s">"medium"</span> } <span class="k">else</span> { <span class="s">"small"</span> }
+<span class="k">foreach</span> i <span class="k">in</span> <span class="n">1</span>..<span class="n">3</span> { count += i }
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i++ { <span class="k">if</span> i == <span class="n">1</span> { <span class="k">continue</span> } }
+<span class="k">while</span> count &gt; <span class="n">0</span> { count -= <span class="n">1</span> }
+
+<span class="c">// Collections. A List and a Map read and write with [].</span>
+<span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
+<span class="k">val</span> ages = [<span class="s">"ann"</span>: <span class="n">31</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> none: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+<span class="f">println</span>(xs[<span class="n">0</span>] + xs.size)
+<span class="f">println</span>(xs.map { x -&gt; x * <span class="n">2</span> }.filter { x -&gt; x &gt; <span class="n">2</span> }.<span class="f">sorted</span>())
+<span class="k">foreach</span> (person, age) <span class="k">in</span> ages { <span class="f">println</span>(person + <span class="s">" "</span> + age) }
+<span class="k">val</span> table = <span class="k">new</span> <span class="t">Table</span>[<span class="t">String</span>, <span class="t">Int</span>]()
+
+<span class="c">// Functions. The last expression is returned only from an expression body and a lambda.</span>
+<span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Int</span> = a + b
+<span class="k">def</span> <span class="f">sign</span>(n: <span class="t">Int</span>): <span class="t">String</span> {
+  <span class="k">if</span> n &lt; <span class="n">0</span> { <span class="k">return</span> <span class="s">"-"</span> }
+  <span class="k">return</span> <span class="s">"+"</span>
+}
+<span class="k">val</span> twice: <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x * <span class="n">2</span>
+<span class="f">println</span>(<span class="f">add</span>(b = <span class="n">5</span>, a = <span class="f">twice</span>(<span class="n">2</span>)) + <span class="f">sign</span>(-<span class="n">1</span>))
+
+<span class="c">// Types. A member section starts with `public:` or `private:`; before it, members are private.</span>
+<span class="k">interface</span> <span class="t">Greeter</span> { <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> }
+<span class="k">class</span> <span class="t">Polite</span>(<span class="k">val</span> prefix: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">var</span> used: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> {
+    used += <span class="n">1</span>
+    <span class="k">return</span> prefix + <span class="s">", "</span> + who
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">standard</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Hello"</span>)
+}
+<span class="f">println</span>(<span class="t">Polite</span>::<span class="f">standard</span>().<span class="f">greet</span>(<span class="s">"Ann"</span>))
+
+<span class="c">// Records have accessor methods. An enum with `case`s is a closed set of records.</span>
+<span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>).<span class="f">copy</span>(y = <span class="n">9</span>).<span class="f">y</span>())
+<span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+}
+<span class="k">def</span> <span class="f">area</span>(s: <span class="t">Shape</span>): <span class="t">Double</span> = s <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="n">3.14</span> * r * r
+  <span class="k">case</span> q: <span class="t">Square</span> =&gt; q.<span class="f">side</span>() * q.<span class="f">side</span>()
+}
+<span class="k">def</span> <span class="f">word</span>(n: <span class="t">Int</span>): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> =&gt; <span class="s">"few"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"many"</span>
+}
+<span class="k">def</span> <span class="f">kind</span>(v: <span class="t">Object</span>?): <span class="t">String</span> = v <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> <span class="k">if</span> s.<span class="f">isEmpty</span>() =&gt; <span class="s">"empty"</span>
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; s
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+<span class="f">println</span>(<span class="f">area</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)) + <span class="f">kind</span>(<span class="s">"text"</span>) + <span class="f">word</span>(<span class="n">2</span>))
+
+<span class="c">// Errors.</span>
+<span class="k">try</span> {
+  <span class="f">println</span>(<span class="t">Integer</span>::<span class="f">parseInt</span>(<span class="s">"x"</span>))
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"not a number: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">finally</span> { <span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">2</span>)) }
+
+<span class="c">// JSON, read into a typed value.</span>
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+<span class="t">User</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">ann</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">tags</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">]}"</span>) <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Outcome</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">name</span>())
+  <span class="k">case</span> bad: <span class="t">Outcome</span>.<span class="t">Bad</span> =&gt; <span class="f">println</span>(bad.<span class="f">defects</span>())
+}
+
+<span class="c">// Files. The other modules are listed in reference/stdlib.</span>
+<span class="k">if</span> <span class="t">Files</span>::<span class="f">exists</span>(<span class="s">"data.csv"</span>) { <span class="f">println</span>(<span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()) }
+</code></pre></div>
+<h3 id="common-mistakes">흔한 실수<a class="anchor" href="#common-mistakes" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="잘못된 코드 / Onion" tabindex="0"><table>
+<thead><tr><th>잘못된 코드</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>if (x &gt; 0) { }</code>, <code>switch</code>, <code>x ? a : b</code></td><td><code>if x &gt; 0 { }</code>, <code>x match { case ... =&gt; ... }</code>, <code>if x { a } else { b }</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code>, <code>int</code>, <code>String | null</code></td><td><code>List[String]</code>, <code>Int</code>, <code>String?</code></td></tr>
+<tr><td><code>Files.readText(p)</code>, <code>System.out</code></td><td><code>Files::readText(p)</code>, <code>System::out</code></td></tr>
+<tr><td><code>(String) x</code>, <code>x as String.length()</code></td><td><code>(x as String).length()</code></td></tr>
+<tr><td>람다 안의 <code>x =&gt; x * 2</code></td><td><code>x -&gt; x * 2</code>. <code>=&gt;</code>는 <code>case</code>에 씁니다</td></tr>
+<tr><td><code>list.stream().map(f).collect(...)</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>"$name"</code>, <code>"${name}"</code></td><td><code>"#{name}"</code></td></tr>
+<tr><td><code>class A : B</code>, <code>implements I</code></td><td><code>class A extends B conforms I</code></td></tr>
+<tr><td>생성자로 쓴 <code>A(int x) { }</code></td><td><code>def this(x: Int) { }</code></td></tr>
+<tr><td>레코드에 쓴 <code>point.x</code></td><td><code>point.x()</code></td></tr>
+<tr><td><code>x ?? y</code></td><td><code>x ?: y</code></td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+</tbody></table></div>
+<h2 id="checking-from-another-agent">다른 에이전트에서 검사하기<a class="anchor" href="#checking-from-another-agent" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion check --hook</code>은 에이전트가 방금 한 일을 표준 입력에서 JSON으로 읽고, 거기에 나온 <code>.on</code> 파일을 검사합니다. 오류가 있으면 표준 오류로 출력하고 <code>2</code>로 종료합니다.</p>
+<div class="table" role="region" aria-label="에이전트 / 읽는 이벤트" tabindex="0"><table>
+<thead><tr><th>에이전트</th><th>읽는 이벤트</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>{"tool_input": {"file_path": "/work/cart.on"}}</code></td></tr>
+<tr><td>Codex</td><td><code>{"cwd": "/work", "tool_input": {"command": "*** Update File: cart.on ..."}}</code></td></tr>
+</tbody></table></div>
+<h2 id="without-mcp">MCP 없이<a class="anchor" href="#without-mcp" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>명령줄에서도 같은 답을 얻을 수 있습니다: <code>--format json</code>을 붙인 <a href="../../../tools/project-cli/#onion-check"><code>onion check</code></a>, <a href="../../../tools/project-cli/#onion-explain"><code>onion explain</code></a>, 그리고 <a href="../../guide/debugging/#see-the-variables-without-stepping"><code>onion debug</code></a>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/tools/ai-agents.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../guide/web-apps/"><span>이전</span>웹 앱</a>
+<a class="next" rel="next" href="../../guide/scripting/"><span>다음</span>스크립팅</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#set-it-up">설정하기</a></li>
+<li><a href="#what-the-agent-gets">에이전트가 얻는 것</a></li>
+<li><a href="#instructions-for-a-project">프로젝트용 지침</a></li>
+<li><a href="#looking-inside-a-program">프로그램 안을 들여다보기</a></li>
+<li><a href="#the-language-on-one-page">한 페이지로 보는 언어</a></li>
+<li class="sub"><a href="#common-mistakes">흔한 실수</a></li>
+<li><a href="#checking-from-another-agent">다른 에이전트에서 검사하기</a></li>
+<li><a href="#without-mcp">MCP 없이</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

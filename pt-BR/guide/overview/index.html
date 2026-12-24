@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visão geral - Onion Programming Language</title>
+<meta name="description" content="Scripts que crescem e viram programas. Onion é uma linguagem de tipagem estática que roda na JVM e chama Java diretamente.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Visão geral - Onion Programming Language">
+<meta property="og:description" content="Scripts que crescem e viram programas. Onion é uma linguagem de tipagem estática que roda na JVM e chama Java diretamente.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/overview/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="./" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="./">Guia da linguagem</a><ul>
+<li><a href="./" aria-current="page">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-overview">Visão geral da linguagem<a class="anchor" href="#language-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#what-onion-is-for">Para que serve o Onion</a></li>
+<li><a href="#reading-external-data">Lendo dados externos</a></li>
+<li><a href="#design-goals">Objetivos de projeto</a></li>
+<li><a href="#language-characteristics">Características da linguagem</a></li>
+<li class="sub"><a href="#statically-typed">Tipagem estática</a></li>
+<li class="sub"><a href="#object-oriented">Orientação a objetos</a></li>
+<li class="sub"><a href="#functional-elements">Elementos funcionais</a></li>
+<li class="sub"><a href="#jvm-target">A JVM como destino</a></li>
+<li class="sub"><a href="#java-interoperability">Interoperabilidade com Java</a></li>
+<li><a href="#compilation-model">Modelo de compilação</a></li>
+<li class="sub"><a href="#compilation-modes">Modos de compilação</a></li>
+<li><a href="#syntax-highlights">Destaques da sintaxe</a></li>
+<li class="sub"><a href="#fields-with-val-var">Campos com val / var</a></li>
+<li class="sub"><a href="#type-annotations-with">Anotações de tipo com :</a></li>
+<li class="sub"><a href="#static-access-with">Acesso estático com ::</a></li>
+<li class="sub"><a href="#type-casting-with-as">Conversão de tipos com as</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">Casamento de padrões com match</a></li>
+<li><a href="#whats-different-from-java">O que muda em relação ao Java?</a></li>
+<li><a href="#current-limitations">Limitações atuais</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p><strong>Scripts que crescem e viram programas.</strong> Onion é uma linguagem de tipagem estática que roda na JVM e chama Java diretamente.</p>
+<p>Se você já escreveu Java, Kotlin ou Scala, a maior parte desta página vai parecer familiar: classes, interfaces, genéricos e lambdas funcionam como você espera. Esta página passa rápido por esse terreno para você chegar logo ao que é diferente.</p>
+<h2 id="what-onion-is-for">Para que serve o Onion<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion é para programas que começam pequenos e talvez não continuem assim. A linguagem é a mesma em todos os tamanhos:</p>
+<div class="table" role="region" aria-label="Etapa / O que você faz / O que você tem" tabindex="0"><table>
+<thead><tr><th>Etapa</th><th>O que você faz</th><th>O que você tem</th></tr>
+</thead>
+<tbody>
+<tr><td>Script</td><td><code>onion report.on</code></td><td>Um arquivo com os tipos verificados; um <code>main</code> tipado fornece opções e <code>--help</code></td></tr>
+<tr><td>Projeto</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>Vários arquivos, testes, bibliotecas do Maven</td></tr>
+<tr><td>Lançamento</td><td><code>onion package</code></td><td>Um jar que roda só com Java</td></tr>
+</tbody></table></div>
+<p>Veja <a href="../scripting/">Scripts</a> para a primeira etapa e a <a href="../../../tools/project-cli/">CLI de projetos</a> para as outras duas.</p>
+<h2 id="reading-external-data">Lendo dados externos<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tanto scripts quanto serviços leem texto de fora. A maioria das linguagens entrega uma <code>String</code> na fronteira (uma linha de log, um corpo JSON, um argumento de linha de comando) e deixa o resto com você. O Onion pede que você descreva essa fronteira uma vez e deriva dessa única descrição a leitura, a escrita, o relato de falhas e a CLI.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+
+<span class="k">val</span> each = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> rows = <span class="t">Outcome</span>::<span class="f">values</span>(each)      <span class="c">// the lines that read</span>
+<span class="k">val</span> bad  = <span class="t">Outcome</span>::<span class="f">defects</span>(each)     <span class="c">// the ones that didn't, with line numbers</span>
+</code></pre></div>
+<p>Um log de mil linhas com cinco corrompidas dá a você 995 registros <strong>e</strong> as cinco linhas que não puderam ser lidas. A maioria das ferramentas dá 995 registros e nenhum sinal de que as outras cinco existiam.</p>
+<p>Essa ideia é explicada em <a href="../shapes/">Shapes</a>. Tudo a seguir é a linguagem comum.</p>
+<h2 id="design-goals">Objetivos de projeto<a class="anchor" href="#design-goals" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>Uma linguagem para todos os tamanhos</strong> - um script vira projeto sem ser reescrito</li>
+<li><strong>Segurança de tipos estática</strong> - encontra erros na compilação sem deixar de ser concisa</li>
+<li><strong>Fronteiras honestas</strong> - uma falha ao ler dados externos é um valor que diz onde e por quê</li>
+<li><strong>Interoperabilidade com Java</strong> - use qualquer biblioteca Java sem adaptadores</li>
+<li><strong>Verificado na compilação</strong> - predicados marcados com <code>ensures result</code> são executados durante a compilação</li>
+<li><strong>Desempenho da JVM</strong> - um ambiente de execução maduro, sem outra máquina virtual para instalar</li>
+</ol>
+<h2 id="language-characteristics">Características da linguagem<a class="anchor" href="#language-characteristics" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="statically-typed">Tipagem estática<a class="anchor" href="#statically-typed" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Toda variável e toda expressão têm um tipo conhecido na compilação:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>          <span class="c">// inferred as String</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> scores = [<span class="n">95</span>, <span class="n">87</span>, <span class="n">91</span>]   <span class="c">// inferred as List[Int]</span>
+</code></pre></div>
+<p>O sistema de tipos inclui:</p>
+<ul>
+<li>Tipos primitivos: <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Byte</code>, <code>Short</code>, <code>Char</code></li>
+<li>Tipos de referência: classes e interfaces</li>
+<li>Tipos de array: <code>Type[]</code></li>
+<li>Tipo nulo: tratamento especial para valores <code>null</code></li>
+<li>Tipo inferior: <code>Nothing</code> para expressões que não retornam</li>
+</ul>
+<h3 id="object-oriented">Orientação a objetos<a class="anchor" href="#object-oriented" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion oferece suporte completo à programação orientada a objetos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Some sound"</span>
+    }
+}
+
+<span class="k">class</span> <span class="t">Dog</span>(n: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(n) {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Woof!"</span>
+    }
+}
+</code></pre></div>
+<p>Recursos:</p>
+<ul>
+<li><strong>Classes</strong> - Encapsulamento de dados e comportamento</li>
+<li><strong>Herança</strong> - Herança simples de classes, implementação de várias interfaces</li>
+<li><strong>Polimorfismo</strong> - Sobrescrita e sobrecarga de métodos</li>
+<li><strong>Controle de acesso</strong> - Visibilidade pública ou privada</li>
+<li><strong>Interfaces</strong> - Contratos abstratos</li>
+</ul>
+<h3 id="functional-elements">Elementos funcionais<a class="anchor" href="#functional-elements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Embora seja principalmente orientada a objetos, a linguagem Onion inclui recursos de programação funcional:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Lambda expressions</span>
+<span class="k">val</span> filter: (<span class="t">Int</span>) -&gt; <span class="t">Boolean</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x &gt; <span class="n">10</span>; }
+
+<span class="c">// Closures</span>
+<span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>;
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 2</span>
+</code></pre></div>
+<p>Recursos:</p>
+<ul>
+<li><strong>Expressões lambda</strong> - Funções anônimas com a sintaxe <code>(params) -&gt; { body }</code></li>
+<li><strong>Closures</strong> - Funções que capturam variáveis do escopo ao redor</li>
+<li><strong>Funções de primeira classe</strong> - Funções como valores por meio das interfaces <code>Function0</code> a <code>Function10</code></li>
+</ul>
+<h3 id="jvm-target">A JVM como destino<a class="anchor" href="#jvm-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion compila diretamente para bytecode da JVM:</p>
+<ul>
+<li>Os arquivos <code>.class</code> compilados são classes comuns da JVM</li>
+<li>Podem ser empacotados em JARs junto com classes Java</li>
+<li>Herda as características de desempenho da JVM</li>
+<li>Acesso a todo o ecossistema Java</li>
+</ul>
+<h3 id="java-interoperability">Interoperabilidade com Java<a class="anchor" href="#java-interoperability" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Acesso direto e sem atrito ao Java:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  javax.swing.<span class="t">JFrame</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> window: <span class="t">JFrame</span> = <span class="k">new</span> <span class="t">JFrame</span>(<span class="s">"Title"</span>)
+</code></pre></div>
+<p>Pontos principais:</p>
+<ul>
+<li>Importe classes Java com <code>import { }</code></li>
+<li>Crie objetos Java com <code>new</code></li>
+<li>Chame métodos Java normalmente</li>
+<li>Implemente interfaces Java</li>
+<li>Estenda classes Java</li>
+<li>Use <code>::</code> para acessar métodos estáticos</li>
+</ul>
+<h2 id="compilation-model">Modelo de compilação<a class="anchor" href="#compilation-model" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O compilador do Onion segue uma arquitetura de várias fases:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Source Code (.on)
+    ↓
+[Parsing] - Tokens and grammar → Untyped AST
+    ↓
+[Rewriting] - Normalization → Transformed AST
+    ↓
+[Type Checking] - Type inference &amp; validation → Typed AST
+    ↓
+[Code Generation] - ASM bytecode generation → .class files
+</code></pre></div>
+<h3 id="compilation-modes">Modos de compilação<a class="anchor" href="#compilation-modes" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><strong>Compilação de arquivos</strong> (<code>onionc</code>) - Produz arquivos <code>.class</code></li>
+<li><strong>Execução de scripts</strong> (<code>onion</code>) - Compila na memória e executa imediatamente</li>
+<li><strong>REPL interativo</strong> (<code>onion repl</code>) - Avalia expressões de forma interativa</li>
+</ol>
+<h2 id="syntax-highlights">Destaques da sintaxe<a class="anchor" href="#syntax-highlights" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="fields-with-val-var">Campos com <code>val</code> / <code>var</code><a class="anchor" href="#fields-with-val-var" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Declare campos com <code>val</code> (imutável) ou <code>var</code> (mutável) e acesse-os com <code>this.field</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="type-annotations-with">Anotações de tipo com <code>:</code><a class="anchor" href="#type-annotations-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os tipos vêm depois de dois-pontos. Declarações locais podem omitir o tipo quando há um valor inicial:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> variable: <span class="t">Type</span> = value
+<span class="k">val</span> inferred = value
+<span class="k">def</span> <span class="f">method</span>(param: <span class="t">Type</span>): <span class="t">ReturnType</span> { }
+</code></pre></div>
+<h3 id="static-access-with">Acesso estático com <code>::</code><a class="anchor" href="#static-access-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Métodos e campos estáticos usam <code>::</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="t">Math</span>::<span class="f">random</span>()
+<span class="t">System</span>::out.<span class="f">println</span>(<span class="s">"Java style"</span>)
+</code></pre></div>
+<p>As importações estáticas padrão deixam alguns membros de classe disponíveis sem <code>::</code> (por exemplo, <code>println("Hello")</code> de <code>onion.IO</code>). O conjunto padrão é pequeno de propósito: funções auxiliares puras e <code>onion.IO</code> como única exceção para o console. Assim, uma linha com efeitos parece ter efeitos: <code>Files::readText</code>, <code>Http::get</code>, <code>DateTime::now</code> e <code>System::exit</code> precisam ser escritos com o nome da classe, ou importados explicitamente com <code>import { onion.Files::* }</code> (uma classe inteira) ou <code>import { java.lang.System::exit }</code> (um membro). A lista fica em <code>src/main/resources/onion/default-static-imports.txt</code>.</p>
+<h3 id="type-casting-with-as">Conversão de tipos com <code>as</code><a class="anchor" href="#type-casting-with-as" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Conversões de tipo usam o operador <code>as</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = (x <span class="k">as</span> <span class="t">Int</span>)  <span class="c">// Cast to Int</span>
+
+<span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"string"</span>
+<span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)  <span class="c">// Cast to String</span>
+</code></pre></div>
+<h3 id="pattern-matching-with-match">Casamento de padrões com <code>match</code><a class="anchor" href="#pattern-matching-with-match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Casamento de padrões no estilo do switch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">value <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Small"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Large"</span>)
+}
+</code></pre></div>
+<h2 id="whats-different-from-java">O que muda em relação ao Java?<a class="anchor" href="#whats-different-from-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Recurso / Java / Onion" tabindex="0"><table>
+<thead><tr><th>Recurso</th><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td>Declaração de campos</td><td><code>Type field</code></td><td><code>val/var field: Type</code></td></tr>
+<tr><td>Declaração de variáveis</td><td><code>Type variable</code></td><td><code>val/var variable[: Type] = value</code></td></tr>
+<tr><td>Acesso estático</td><td><code>Class.method()</code></td><td><code>Class::method()</code></td></tr>
+<tr><td>Conversão de tipos</td><td><code>(Type) value</code></td><td><code>value as Type</code></td></tr>
+<tr><td>Sintaxe de lambda</td><td><code>(x) -&gt; x + 1</code></td><td><code>x -&gt; x + 1</code></td></tr>
+<tr><td>Casamento de padrões</td><td><code>switch</code> (Java 14+)</td><td><code>match</code></td></tr>
+<tr><td>Acrescentar a uma lista</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
+</tbody></table></div>
+<h2 id="current-limitations">Limitações atuais<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>Robustez</strong> - O compilador mantém a exigência de não travar nem compilar errado com um fuzzer de mutação, um acervo de casos que reproduzem falhas e testes de correção da geração de código; se mesmo assim você encontrar uma falha ou uma compilação incorreta, envie um exemplo mínimo que a reproduza</li>
+<li><strong>Genéricos com apagamento de tipos</strong> - Não há informação de tipos em tempo de execução; os argumentos de tipo são invariantes (sem variância nem curingas)</li>
+<li><strong>Otimização de chamadas de cauda</strong> - Cobre a autorrecursão direta e a mútua, não o estilo geral de passagem de continuação</li>
+<li><strong>Diagnósticos</strong> - Alguns erros são informados em uma fase mais tardia do que o ideal</li>
+</ol>
+<p>Os exemplos do diretório <code>run/</code> foram verificados: compilam e executam corretamente.</p>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic-syntax/">Sintaxe básica</a> - Aprenda os fundamentos</li>
+<li><a href="../classes-and-objects/">Classes e objetos</a> - Programação orientada a objetos</li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a> - Como trabalhar com bibliotecas Java</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/overview.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../from-python/"><span>Anterior</span>Para quem programa em Python</a>
+<a class="next" rel="next" href="../basic-syntax/"><span>Próxima</span>Sintaxe básica</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#what-onion-is-for">Para que serve o Onion</a></li>
+<li><a href="#reading-external-data">Lendo dados externos</a></li>
+<li><a href="#design-goals">Objetivos de projeto</a></li>
+<li><a href="#language-characteristics">Características da linguagem</a></li>
+<li class="sub"><a href="#statically-typed">Tipagem estática</a></li>
+<li class="sub"><a href="#object-oriented">Orientação a objetos</a></li>
+<li class="sub"><a href="#functional-elements">Elementos funcionais</a></li>
+<li class="sub"><a href="#jvm-target">A JVM como destino</a></li>
+<li class="sub"><a href="#java-interoperability">Interoperabilidade com Java</a></li>
+<li><a href="#compilation-model">Modelo de compilação</a></li>
+<li class="sub"><a href="#compilation-modes">Modos de compilação</a></li>
+<li><a href="#syntax-highlights">Destaques da sintaxe</a></li>
+<li class="sub"><a href="#fields-with-val-var">Campos com val / var</a></li>
+<li class="sub"><a href="#type-annotations-with">Anotações de tipo com :</a></li>
+<li class="sub"><a href="#static-access-with">Acesso estático com ::</a></li>
+<li class="sub"><a href="#type-casting-with-as">Conversão de tipos com as</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">Casamento de padrões com match</a></li>
+<li><a href="#whats-different-from-java">O que muda em relação ao Java?</a></li>
+<li><a href="#current-limitations">Limitações atuais</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

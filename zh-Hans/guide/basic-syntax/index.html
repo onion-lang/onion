@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基本语法 - Onion Programming Language</title>
+<meta name="description" content="本指南介绍 Onion 编程语言的基本语法元素。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="基本语法 - Onion Programming Language">
+<meta property="og:description" content="本指南介绍 Onion 编程语言的基本语法元素。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/basic-syntax/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/basic-syntax/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/basic-syntax/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/basic-syntax/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/basic-syntax/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/basic-syntax/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/basic-syntax/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/basic-syntax/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/basic-syntax/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/basic-syntax/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/basic-syntax/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/basic-syntax/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/basic-syntax/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/basic-syntax/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/basic-syntax/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/basic-syntax/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/basic-syntax/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/basic-syntax/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="../overview/">语言指南</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="./" aria-current="page">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="../control-flow/">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="../inheritance/">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="../macros/">宏</a></li>
+<li><a href="../web-apps/">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="basic-syntax">基本语法<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#comments">注释</a></li>
+<li><a href="#variables">变量</a></li>
+<li class="sub"><a href="#variable-declaration">变量声明</a></li>
+<li class="sub"><a href="#naming-conventions">命名约定</a></li>
+<li><a href="#primitive-types">基本类型</a></li>
+<li><a href="#literals">字面量</a></li>
+<li class="sub"><a href="#string-literals">字符串字面量</a></li>
+<li class="sub"><a href="#numeric-literals">数值字面量</a></li>
+<li class="sub"><a href="#character-literals">字符字面量</a></li>
+<li class="sub"><a href="#boolean-literals">布尔字面量</a></li>
+<li class="sub"><a href="#null-literal">空字面量</a></li>
+<li><a href="#operators">运算符</a></li>
+<li class="sub"><a href="#arithmetic-operators">算术运算符</a></li>
+<li class="sub"><a href="#comparison-operators">比较运算符</a></li>
+<li class="sub"><a href="#logical-operators">逻辑运算符</a></li>
+<li class="sub"><a href="#assignment-operators">赋值运算符</a></li>
+<li class="sub"><a href="#incrementdecrement">自增/自减</a></li>
+<li class="sub"><a href="#type-casting-operator">类型转换运算符</a></li>
+<li class="sub"><a href="#list-append-operator">列表追加运算符</a></li>
+<li><a href="#lists-and-maps">列表与映射</a></li>
+<li class="sub"><a href="#arrays">数组</a></li>
+<li><a href="#expressions">表达式</a></li>
+<li class="sub"><a href="#arithmetic-expressions">算术表达式</a></li>
+<li class="sub"><a href="#string-concatenation">字符串拼接</a></li>
+<li class="sub"><a href="#method-calls">方法调用</a></li>
+<li class="sub"><a href="#object-creation">创建对象</a></li>
+<li><a href="#block-elements">代码块的元素</a></li>
+<li class="sub"><a href="#expressions-in-blocks">代码块中的表达式</a></li>
+<li class="sub"><a href="#block-expressions">块表达式</a></li>
+<li><a href="#scope-and-visibility">作用域与可见性</a></li>
+<li class="sub"><a href="#local-variables">局部变量</a></li>
+<li class="sub"><a href="#fields">字段</a></li>
+<li class="sub"><a href="#access-modifiers">访问修饰符</a></li>
+<li><a href="#interfaces">接口</a></li>
+<li><a href="#module-system">模块系统</a></li>
+<li class="sub"><a href="#import-statements">导入语句</a></li>
+<li class="sub"><a href="#fully-qualified-names">全限定名</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>本指南介绍 Onion 编程语言的基本语法元素。</p>
+<h2 id="comments">注释<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>注释的写法与 C 和 Java 相同：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Single-line comment</span>
+
+<span class="c">/*
+ * Multi-line comment
+ * Spans multiple lines
+ */</span>
+</code></pre></div>
+<h2 id="variables">变量<a class="anchor" href="#variables" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="variable-declaration">变量声明<a class="anchor" href="#variable-declaration" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>变量用 <code>val</code>（不可变）或 <code>var</code>（可变）声明。局部声明如果有初始值，可以省略类型；否则要写明类型：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> price: <span class="t">Double</span> = <span class="n">19.99</span>
+<span class="k">val</span> isActive: <span class="t">Boolean</span> = <span class="k">true</span>
+</code></pre></div>
+<p>赋值只更新已有的变量，不会声明新变量。</p>
+<h3 id="naming-conventions">命名约定<a class="anchor" href="#naming-conventions" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>变量名使用 camelCase：<code>firstName</code>、<code>totalCount</code></li>
+<li>类名使用 PascalCase：<code>Person</code>、<code>Calculator</code></li>
+<li>字段通过 <code>this.field</code> 访问</li>
+</ul>
+<h2 id="primitive-types">基本类型<a class="anchor" href="#primitive-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 支持标准的 JVM 基本类型：</p>
+<div class="table" role="region" aria-label="类型 / 说明 / 示例" tabindex="0"><table>
+<thead><tr><th>类型</th><th>说明</th><th>示例</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>32 位整数</td><td><code>42</code></td></tr>
+<tr><td><code>Long</code></td><td>64 位整数</td><td><code>42L</code></td></tr>
+<tr><td><code>Double</code></td><td>64 位浮点数</td><td><code>3.14</code></td></tr>
+<tr><td><code>Float</code></td><td>32 位浮点数</td><td><code>3.14f</code></td></tr>
+<tr><td><code>Boolean</code></td><td>真或假</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>Char</code></td><td>单个字符</td><td><code>'A'</code></td></tr>
+<tr><td><code>Byte</code></td><td>8 位整数</td><td><code>127</code></td></tr>
+<tr><td><code>Short</code></td><td>16 位整数</td><td><code>1000</code></td></tr>
+</tbody></table></div>
+<h2 id="literals">字面量<a class="anchor" href="#literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="string-literals">字符串字面量<a class="anchor" href="#string-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> greeting: <span class="t">String</span> = <span class="s">"Hello, World!"</span>
+<span class="k">val</span> multiline: <span class="t">String</span> = <span class="s">"Line 1</span><span class="e">\n</span><span class="s">Line 2</span><span class="e">\n</span><span class="s">Line 3"</span>
+<span class="k">val</span> withQuotes: <span class="t">String</span> = <span class="s">"She said </span><span class="e">\"</span><span class="s">Hello</span><span class="e">\"</span><span class="s">"</span>
+</code></pre></div>
+<h3 id="numeric-literals">数值字面量<a class="anchor" href="#numeric-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> decimal: <span class="t">Int</span> = <span class="n">42</span>
+<span class="k">val</span> hex: <span class="t">Int</span> = <span class="n">0xFF</span>
+<span class="k">val</span> binary: <span class="t">Int</span> = <span class="n">0b1010</span>
+<span class="k">val</span> octal: <span class="t">Int</span> = <span class="n">077</span>
+<span class="k">val</span> longValue: <span class="t">Long</span> = <span class="n">100L</span>
+<span class="k">val</span> byteValue: <span class="t">Byte</span> = <span class="n">5B</span>
+<span class="k">val</span> shortValue: <span class="t">Short</span> = <span class="n">5S</span>
+<span class="k">val</span> doubleValue: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> floatValue: <span class="t">Float</span> = <span class="n">3.14f</span>
+<span class="k">val</span> scientific: <span class="t">Double</span> = <span class="n">1.23e10</span>
+</code></pre></div>
+<p>任何数值字面量都可以用下划线给数字分组：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> million = <span class="n">1_000_000</span>
+<span class="k">val</span> mask = <span class="n">0xFF_FF</span>
+<span class="k">val</span> flags = <span class="n">0b1010_1010</span>
+<span class="k">val</span> precise = <span class="n">1_234.5</span>
+</code></pre></div>
+<h3 id="character-literals">字符字面量<a class="anchor" href="#character-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> letter: <span class="t">Char</span> = <span class="s">'A'</span>
+<span class="k">val</span> newline: <span class="t">Char</span> = <span class="s">'\n'</span>
+<span class="k">val</span> tab: <span class="t">Char</span> = <span class="s">'\t'</span>
+</code></pre></div>
+<h3 id="boolean-literals">布尔字面量<a class="anchor" href="#boolean-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> isTrue: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> isFalse: <span class="t">Boolean</span> = <span class="k">false</span>
+</code></pre></div>
+<h3 id="null-literal">空字面量<a class="anchor" href="#null-literal" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nullable: <span class="t">String</span>? = <span class="k">null</span>   <span class="c">// null needs a nullable type (W0012 otherwise)</span>
+</code></pre></div>
+<h2 id="operators">运算符<a class="anchor" href="#operators" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-operators">算术运算符<a class="anchor" href="#arithmetic-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">3</span>
+
+<span class="k">val</span> sum: <span class="t">Int</span> = a + b        <span class="c">// 13</span>
+<span class="k">val</span> diff: <span class="t">Int</span> = a - b       <span class="c">// 7</span>
+<span class="k">val</span> product: <span class="t">Int</span> = a * b    <span class="c">// 30</span>
+<span class="k">val</span> quotient: <span class="t">Int</span> = a / b   <span class="c">// 3</span>
+<span class="k">val</span> remainder: <span class="t">Int</span> = a % b  <span class="c">// 1</span>
+</code></pre></div>
+<h3 id="comparison-operators">比较运算符<a class="anchor" href="#comparison-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">5</span>
+<span class="k">val</span> y: <span class="t">Int</span> = <span class="n">10</span>
+
+x == y  <span class="c">// false (equal)</span>
+x != y  <span class="c">// true  (not equal)</span>
+x &lt; y   <span class="c">// true  (less than)</span>
+x &gt; y   <span class="c">// false (greater than)</span>
+x &lt;= y  <span class="c">// true  (less than or equal)</span>
+x &gt;= y  <span class="c">// false (greater than or equal)</span>
+</code></pre></div>
+<h3 id="logical-operators">逻辑运算符<a class="anchor" href="#logical-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> b: <span class="t">Boolean</span> = <span class="k">false</span>
+
+a &amp;&amp; b  <span class="c">// false (logical AND)</span>
+a || b  <span class="c">// true  (logical OR)</span>
+!a      <span class="c">// false (logical NOT)</span>
+</code></pre></div>
+<h3 id="assignment-operators">赋值运算符<a class="anchor" href="#assignment-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+
+x = <span class="n">20</span>       <span class="c">// Simple assignment</span>
+x += <span class="n">5</span>       <span class="c">// Add and assign</span>
+x -= <span class="n">3</span>       <span class="c">// Subtract and assign</span>
+x *= <span class="n">2</span>       <span class="c">// Multiply and assign</span>
+</code></pre></div>
+<h3 id="incrementdecrement">自增/自减<a class="anchor" href="#incrementdecrement" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+count++      <span class="c">// 1</span>
+count--      <span class="c">// 0</span>
+</code></pre></div>
+<h3 id="type-casting-operator">类型转换运算符<a class="anchor" href="#type-casting-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>as</code> 关键字用于类型转换。要接着调用方法时，需要加括号：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = x <span class="k">as</span> <span class="t">Int</span>  <span class="c">// Cast to Int (3)</span>
+
+<span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> randomInt: <span class="t">Int</span> = (random * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="c">// When chaining method calls, parentheses are required</span>
+<span class="k">val</span> btn: <span class="t">Object</span> = <span class="f">getButton</span>()
+<span class="k">val</span> text: <span class="t">String</span> = (btn <span class="k">as</span> <span class="t">JButton</span>).<span class="f">getText</span>()
+</code></pre></div>
+<h3 id="list-append-operator">列表追加运算符<a class="anchor" href="#list-append-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>&lt;&lt;</code> 运算符向列表追加元素：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+</code></pre></div>
+<h2 id="lists-and-maps">列表与映射<a class="anchor" href="#lists-and-maps" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>列表写在方括号之间。大多数时候你用的就是它：标准库接收和返回的都是列表，从不使用数组。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> colors = [<span class="s">"red"</span>, <span class="s">"green"</span>, <span class="s">"blue"</span>]
+<span class="k">val</span> scores = [<span class="n">95.5</span>, <span class="n">87.3</span>, <span class="n">91.0</span>]
+<span class="k">val</span> empty: <span class="t">List</span>[<span class="t">String</span>] = []          <span class="c">// annotate when there is nothing to infer from</span>
+</code></pre></div>
+<p>用 <code>[]</code> 读写元素，用 <code>.size</code> 取得大小：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> first = colors[<span class="n">0</span>]      <span class="c">// "red"</span>
+<span class="k">val</span> n = colors.size        <span class="c">// 3</span>
+</code></pre></div>
+<p>映射字面量把键和值配成对：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> lookup = ages[<span class="s">"alice"</span>]            <span class="c">// 30</span>
+<span class="k">val</span> nothing: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]   <span class="c">// the empty map</span>
+</code></pre></div>
+<p>列表自带流水线操作，因此你几乎不需要索引：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> odds = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>].filter { n -&gt; n % <span class="n">2</span> == <span class="n">1</span> }   <span class="c">// [1, 3, 5]</span>
+<span class="k">val</span> tens = odds.map { n -&gt; n * <span class="n">10</span> }                     <span class="c">// [10, 30, 50]</span>
+</code></pre></div>
+<p>完整内容见<a href="../collections/">集合</a>。</p>
+<h3 id="arrays">数组<a class="anchor" href="#arrays" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>数组是存在的，但只在一个地方需要它：与 Java 打交道。常见情形是 <code>main(args: String[])</code>、用于二进制 I/O 的 <code>byte[]</code>，以及可变参数。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> buffer: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+buffer[<span class="n">0</span>] = <span class="s">"a"</span>
+<span class="k">val</span> length: <span class="t">Int</span> = buffer.length   <span class="c">// .length, not .size — arrays are the Java type</span>
+</code></pre></div>
+<p>想重新使用流水线操作时，<code>args.toList</code> 可以把数组变成列表。</p>
+<h2 id="expressions">表达式<a class="anchor" href="#expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-expressions">算术表达式<a class="anchor" href="#arithmetic-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Int</span> = (<span class="n">10</span> + <span class="n">5</span>) * <span class="n">2</span> - <span class="n">3</span>  <span class="c">// 27</span>
+<span class="k">val</span> average: <span class="t">Double</span> = (<span class="n">10</span> + <span class="n">20</span> + <span class="n">30</span>) / <span class="n">3.0</span>
+</code></pre></div>
+<h3 id="string-concatenation">字符串拼接<a class="anchor" href="#string-concatenation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> firstName: <span class="t">String</span> = <span class="s">"Alice"</span>
+<span class="k">val</span> lastName: <span class="t">String</span> = <span class="s">"Smith"</span>
+<span class="k">val</span> fullName: <span class="t">String</span> = firstName + <span class="s">" "</span> + lastName
+
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> message: <span class="t">String</span> = <span class="s">"I am "</span> + age + <span class="s">" years old"</span>
+</code></pre></div>
+<h3 id="method-calls">方法调用<a class="anchor" href="#method-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Static method call</span>
+<span class="f">println</span>(<span class="s">"Hello"</span>)
+
+<span class="c">// Instance method call</span>
+<span class="k">val</span> text: <span class="t">String</span> = <span class="s">"hello"</span>
+<span class="k">val</span> upper: <span class="t">String</span> = text.<span class="f">toUpperCase</span>()
+<span class="k">val</span> len: <span class="t">Int</span> = text.length
+</code></pre></div>
+<h3 id="object-creation">创建对象<a class="anchor" href="#object-creation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> array: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">10</span>]
+<span class="k">val</span> grid: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">2</span>][<span class="n">3</span>]    <span class="c">// 2 rows of 3</span>
+<span class="k">val</span> rows: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">3</span>][]     <span class="c">// 3 rows, each null until assigned</span>
+rows[<span class="n">0</span>] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">5</span>]
+</code></pre></div>
+<h2 id="block-elements">代码块的元素<a class="anchor" href="#block-elements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="expressions-in-blocks">代码块中的表达式<a class="anchor" href="#expressions-in-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>任何表达式都可以直接出现在代码块中：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+x = x + <span class="n">1</span>
+</code></pre></div>
+<h3 id="block-expressions">块表达式<a class="anchor" href="#block-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>代码块用花括号括起来：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">{
+  <span class="k">val</span> temp: <span class="t">Int</span> = <span class="n">5</span>
+  <span class="f">println</span>(temp)
+  <span class="c">// temp is only visible in this block</span>
+}
+</code></pre></div>
+<h2 id="scope-and-visibility">作用域与可见性<a class="anchor" href="#scope-and-visibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="local-variables">局部变量<a class="anchor" href="#local-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>在方法或代码块中声明的变量只在该作用域内有效：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> method: <span class="t">void</span> {
+  <span class="k">val</span> local: <span class="t">Int</span> = <span class="n">10</span>
+  <span class="c">// local is only visible here</span>
+}
+</code></pre></div>
+<h3 id="fields">字段<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>字段用 <code>val</code> / <code>var</code> 声明，通过 <code>this.field</code> 访问：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Example</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+  <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"default"</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="access-modifiers">访问修饰符<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>成员默认是私有的。用 <code>public:</code> 标记公有成员：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> ssn: <span class="t">String</span> = <span class="s">"000-00-0000"</span>  <span class="c">// Private by default</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<h2 id="interfaces">接口<a class="anchor" href="#interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>接口声明没有方法体的方法签名。整个接口可以写在一行里，没有方法体的方法后面也可以在同一行接上结尾的 <code>}</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Shape</span> { <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Object</span> <span class="k">conforms</span> <span class="t">Shape</span> {
+  <span class="k">val</span> r: <span class="t">Double</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) { <span class="k">this</span>.r = r }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="n">3.14</span> * <span class="k">this</span>.r * <span class="k">this</span>.r
+}
+
+<span class="k">val</span> s: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+<span class="f">println</span>(s.<span class="f">area</span>())   <span class="c">// 12.56</span>
+</code></pre></div>
+<h2 id="module-system">模块系统<a class="anchor" href="#module-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="import-statements">导入语句<a class="anchor" href="#import-statements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>导入 Java 类，以便在 Onion 代码中使用：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h3 id="fully-qualified-names">全限定名<a class="anchor" href="#fully-qualified-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>也可以不导入，直接使用全限定名：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>]()
+</code></pre></div>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../variables-and-types/">变量与类型</a> - 深入了解类型系统</li>
+<li><a href="../control-flow/">控制流</a> - 条件与循环</li>
+<li><a href="../functions/">函数</a> - 函数定义与 lambda</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/basic-syntax.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../overview/"><span>上一页</span>概览</a>
+<a class="next" rel="next" href="../variables-and-types/"><span>下一页</span>变量与类型</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#comments">注释</a></li>
+<li><a href="#variables">变量</a></li>
+<li class="sub"><a href="#variable-declaration">变量声明</a></li>
+<li class="sub"><a href="#naming-conventions">命名约定</a></li>
+<li><a href="#primitive-types">基本类型</a></li>
+<li><a href="#literals">字面量</a></li>
+<li class="sub"><a href="#string-literals">字符串字面量</a></li>
+<li class="sub"><a href="#numeric-literals">数值字面量</a></li>
+<li class="sub"><a href="#character-literals">字符字面量</a></li>
+<li class="sub"><a href="#boolean-literals">布尔字面量</a></li>
+<li class="sub"><a href="#null-literal">空字面量</a></li>
+<li><a href="#operators">运算符</a></li>
+<li class="sub"><a href="#arithmetic-operators">算术运算符</a></li>
+<li class="sub"><a href="#comparison-operators">比较运算符</a></li>
+<li class="sub"><a href="#logical-operators">逻辑运算符</a></li>
+<li class="sub"><a href="#assignment-operators">赋值运算符</a></li>
+<li class="sub"><a href="#incrementdecrement">自增/自减</a></li>
+<li class="sub"><a href="#type-casting-operator">类型转换运算符</a></li>
+<li class="sub"><a href="#list-append-operator">列表追加运算符</a></li>
+<li><a href="#lists-and-maps">列表与映射</a></li>
+<li class="sub"><a href="#arrays">数组</a></li>
+<li><a href="#expressions">表达式</a></li>
+<li class="sub"><a href="#arithmetic-expressions">算术表达式</a></li>
+<li class="sub"><a href="#string-concatenation">字符串拼接</a></li>
+<li class="sub"><a href="#method-calls">方法调用</a></li>
+<li class="sub"><a href="#object-creation">创建对象</a></li>
+<li><a href="#block-elements">代码块的元素</a></li>
+<li class="sub"><a href="#expressions-in-blocks">代码块中的表达式</a></li>
+<li class="sub"><a href="#block-expressions">块表达式</a></li>
+<li><a href="#scope-and-visibility">作用域与可见性</a></li>
+<li class="sub"><a href="#local-variables">局部变量</a></li>
+<li class="sub"><a href="#fields">字段</a></li>
+<li class="sub"><a href="#access-modifiers">访问修饰符</a></li>
+<li><a href="#interfaces">接口</a></li>
+<li><a href="#module-system">模块系统</a></li>
+<li class="sub"><a href="#import-statements">导入语句</a></li>
+<li class="sub"><a href="#fully-qualified-names">全限定名</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

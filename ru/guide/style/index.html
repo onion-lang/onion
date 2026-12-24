@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Стиль кода - Onion Programming Language</title>
+<meta name="description" content="Как писать на Onion так, чтобы другие понимали код с первого взгляда. О пробелах заботится onion fmt. Всё остальное — здесь.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Стиль кода - Onion Programming Language">
+<meta property="og:description" content="Как писать на Onion так, чтобы другие понимали код с первого взгляда. О пробелах заботится onion fmt. Всё остальное — здесь.">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/style/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/style/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/">Руководство по языку</a></li>
+<li><a href="../testing/" class="open">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li><a class="tab" href="../overview/">Руководство по языку</a></li>
+<li class="open"><a class="tab" href="../testing/">Работа с Onion</a><ul>
+<li><a href="../testing/">Тестирование</a></li>
+<li><a href="../debugging/">Отладка</a></li>
+<li><a href="../database/">Базы данных</a></li>
+<li><a href="../production/">Работа в продакшене</a></li>
+<li><a href="./" aria-current="page">Стиль кода</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="style-guide">Стиль кода<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#names">Имена</a></li>
+<li><a href="#layout">Оформление</a></li>
+<li><a href="#choose-the-simple-form">Выбирайте простую форму</a></li>
+<li><a href="#missing-values-and-errors">Отсутствующие значения и ошибки</a></li>
+<li><a href="#projects">Проекты</a></li>
+<li><a href="#comments">Комментарии</a></li>
+<li><a href="#let-the-tools-check">Доверьте проверку инструментам</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p>Как писать на Onion так, чтобы другие понимали код с первого взгляда. О пробелах заботится <code>onion fmt</code>. Всё остальное — здесь.</p>
+<h2 id="names">Имена<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Что / Как / Пример" tabindex="0"><table>
+<thead><tr><th>Что</th><th>Как</th><th>Пример</th></tr>
+</thead>
+<tbody>
+<tr><td>Класс, запись, интерфейс, перечисление, трейт</td><td><code>UpperCamelCase</code>, существительное</td><td><code>OrderStore</code></td></tr>
+<tr><td>Функция, метод, переменная, параметр</td><td><code>lowerCamelCase</code></td><td><code>findOrder</code>, <code>lineCount</code></td></tr>
+<tr><td>Константа (<code>static val</code>), константа перечисления</td><td><code>UPPER_CASE</code></td><td><code>MAX_RETRIES</code></td></tr>
+<tr><td>Параметр типа</td><td>одна заглавная буква</td><td><code>T</code>, <code>K</code>, <code>V</code></td></tr>
+<tr><td>Модуль</td><td>строчные буквы, через точку</td><td><code>shop.orders</code></td></tr>
+<tr><td>Файл</td><td>строчные буквы; по содержимому, а не по файлу на каждый класс</td><td><code>orders.on</code></td></tr>
+<tr><td>Файл с тестами</td><td>то же имя с <code>_test</code></td><td><code>orders_test.on</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Функция, которая отвечает «да» или «нет», читается как вопрос: <code>isEmpty</code>, <code>hasNext</code>.</li>
+<li>В образце имя со строчной буквы создаёт новую переменную, а с заглавной — сравнивается. Поэтому соблюдайте эти правила, иначе <code>case limit =&gt;</code> сделает не то, чего от него ждут.</li>
+</ul>
+<h2 id="layout">Оформление<a class="anchor" href="#layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Отступ — 2 пробела. Длина строки — не более 120 символов.</li>
+<li>Не ставьте точки с запятой.</li>
+<li>Пишите <code>public:</code> и <code>private:</code> на уровне класса. Члены до первой такой метки закрытые.</li>
+<li>После <code>=</code> пишите одно короткое выражение. Для всего более длинного используйте фигурные скобки.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop.orders
+
+<span class="k">record</span> <span class="t">Line</span>(product: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = price * count
+}
+
+<span class="c">/** The orders of one day. */</span>
+<span class="k">class</span> <span class="t">Orders</span> {
+  <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">Line</span>] = []
+
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(line: <span class="t">Line</span>): <span class="t">void</span> { lines &lt;&lt; line }
+
+  <span class="c">/** The sum over all lines, before tax. */</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = lines.map { l -&gt; l.<span class="f">total</span>() }.<span class="f">fold</span>(<span class="n">0</span>) { sum, n -&gt; sum + n }
+
+  <span class="k">def</span> <span class="f">largest</span>(): <span class="t">Line</span>? {
+    <span class="k">var</span> best: <span class="t">Line</span>? = <span class="k">null</span>
+    <span class="k">foreach</span> line <span class="k">in</span> lines {
+      <span class="k">if</span> best == <span class="k">null</span> || line.<span class="f">total</span>() &gt; best.<span class="f">total</span>() { best = line }
+    }
+    <span class="k">return</span> best
+  }
+}
+</code></pre></div>
+<h2 id="choose-the-simple-form">Выбирайте простую форму<a class="anchor" href="#choose-the-simple-form" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Ситуация / Что писать" tabindex="0"><table>
+<thead><tr><th>Ситуация</th><th>Что писать</th></tr>
+</thead>
+<tbody>
+<tr><td>Значение, которое не меняется</td><td><code>val</code>. Используйте <code>var</code>, только если присваиваете повторно</td></tr>
+<tr><td>Тип ясен из правой части</td><td><code>val name = "ann"</code>, без типа</td></tr>
+<tr><td>Открытая функция</td><td>Всегда указывайте типы параметров и результата</td></tr>
+<tr><td>Данные</td><td><code>record</code>, а не класс с полями</td></tr>
+<tr><td>Один из нескольких видов</td><td><code>sealed interface</code> или <code>enum</code> с <code>case</code>, а также <code>match</code></td></tr>
+<tr><td>Преобразование одного списка в другой</td><td><code>map</code>, <code>filter</code>, <code>fold</code></td></tr>
+<tr><td>Действие для каждого элемента</td><td><code>foreach</code></td></tr>
+<tr><td>Вспомогательная функция без состояния</td><td>Функция верхнего уровня, а не класс из <code>static</code>-методов</td></tr>
+<tr><td>Текст со значениями внутри</td><td><code>"#{name}: #{count}"</code>, а не <code>+</code></td></tr>
+</tbody></table></div>
+<h2 id="missing-values-and-errors">Отсутствующие значения и ошибки<a class="anchor" href="#missing-values-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Ситуация / Что писать" tabindex="0"><table>
+<thead><tr><th>Ситуация</th><th>Что писать</th></tr>
+</thead>
+<tbody>
+<tr><td>Значения может не быть, и вызывающий знает почему</td><td>Возвращайте <code>T?</code></td></tr>
+<tr><td>Вызывающий должен знать, что пошло не так</td><td>Возвращайте <code>Result[T, E]</code></td></tr>
+<tr><td>Чтение данных извне</td><td>Shape, который возвращает <code>Outcome</code> со всеми причинами</td></tr>
+<tr><td>Ошибочна сама программа, или она не может продолжать</td><td><code>throw</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>Используйте <code>!!</code> только там, где можете объяснить, почему значение есть. Чаще всего лучше <code>?:</code>, <code>?.</code> или <code>if x != null</code>.</li>
+<li>Перехватывайте то исключение, которое можете обработать. Место для <code>catch e: Exception</code> — на границе программы, где исключение записывается в журнал.</li>
+<li>Никогда не оставляйте <code>catch</code> пустым.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parsePort</span>(text: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">val</span> port = text.<span class="f">toIntOrNull</span>()
+  <span class="k">if</span> port == <span class="k">null</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a number: "</span> + text) }
+  <span class="k">if</span> port &lt; <span class="n">1</span> || port &gt; <span class="n">65535</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"out of range: "</span> + port) }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(port)
+}
+
+<span class="k">foreach</span> text <span class="k">in</span> [<span class="s">"8080"</span>, <span class="s">"http"</span>, <span class="s">"99999"</span>] {
+  <span class="f">parsePort</span>(text) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(port) =&gt; <span class="f">println</span>(<span class="s">"port "</span> + port)
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(why) =&gt; <span class="f">println</span>(why)
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">port 8080
+not a number: http
+out of range: 99999
+</code></pre></div>
+<h2 id="projects">Проекты<a class="anchor" href="#projects" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Начинайте каждый файл с <code>module</code>,</strong> как только файлов в проекте становится больше нескольких. Тогда два файла с одноимёнными классами не конфликтуют.</li>
+<li><strong>Делите по темам:</strong> <code>shop.orders</code>, <code>shop.billing</code>. Не по видам, как <code>models</code> и <code>utils</code>.</li>
+<li><strong>Передавайте всё, что нужно классу,</strong> в его конструктор: базу данных, часы. Тогда тесты смогут <a href="../testing/#replace-what-a-test-cannot-use">это заменить</a>.</li>
+<li><strong>Пусть <code>src/main.on</code> будет коротким.</strong> Он читает настройки, собирает части вместе и запускает их.</li>
+<li><strong><code>internal</code></strong> скрывает член или класс от других модулей.</li>
+</ul>
+<h2 id="comments">Комментарии<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Пишите «почему», а не «что». О том, что происходит, говорит код.</li>
+<li><code>/** ... */</code> перед открытым классом или функцией — это их документация. Её показывают <code>onion doc</code> и редактор. Первое предложение должно быть понятно само по себе.</li>
+</ul>
+<h2 id="let-the-tools-check">Доверьте проверку инструментам<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># tidy the spacing of src/ and tests/</span>
+onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
+onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
+</code></pre></div>
+<p>Исправляйте предупреждение, а не прячьте его. Если оно ошибочно, отключите только этот вид с помощью <code>--Wno</code> и его кода.</p>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../testing/">Тестирование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../classes-and-objects/">Классы и объекты</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/style.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../production/"><span>Назад</span>Работа в продакшене</a>
+<a class="next" rel="next" href="../../examples/overview/"><span>Далее</span>Обзор</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#names">Имена</a></li>
+<li><a href="#layout">Оформление</a></li>
+<li><a href="#choose-the-simple-form">Выбирайте простую форму</a></li>
+<li><a href="#missing-values-and-errors">Отсутствующие значения и ошибки</a></li>
+<li><a href="#projects">Проекты</a></li>
+<li><a href="#comments">Комментарии</a></li>
+<li><a href="#let-the-tools-check">Доверьте проверку инструментам</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

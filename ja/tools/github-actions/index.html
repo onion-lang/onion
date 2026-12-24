@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>継続的インテグレーション - Onion Programming Language</title>
+<meta name="description" content="GitHub への push のたびに検査できます。Onion を入れるステップを一つ書き、あとは手元と同じコマンドを並べます。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="継続的インテグレーション - Onion Programming Language">
+<meta property="og:description" content="GitHub への push のたびに検査できます。Onion を入れるステップを一つ書き、あとは手元と同じコマンドを並べます。">
+<link rel="canonical" href="https://onion-lang.org/ja/tools/github-actions/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/github-actions/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/github-actions/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/github-actions/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../../guide/overview/">言語ガイド</a></li>
+<li><a href="../../guide/testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../compiler/" class="open">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../../guide/overview/">言語ガイド</a></li>
+<li><a class="tab" href="../../guide/testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li class="open"><a class="tab" href="../compiler/">ツール</a><ul>
+<li><a href="../compiler/">コンパイラ（onionc）</a></li>
+<li><a href="../script-runner/">スクリプトランナー（onion）</a></li>
+<li><a href="../project-cli/">プロジェクトCLI</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="./" aria-current="page">継続的インテグレーション</a></li>
+<li><a href="../language-server/">言語サーバー</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="ci">継続的インテグレーション（CI）<a class="anchor" href="#ci" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_1">プロジェクト用のワークフロー</a></li>
+<li><a href="#setup-onion">setup-onion</a></li>
+<li><a href="#os-java">複数の OS と Java</a></li>
+<li><a href="#_2">プロジェクトではなくスクリプトの場合</a></li>
+<li><a href="#ci_1">ほかの CI サービス</a></li>
+<li><a href="#_3">次のステップ</a></li>
+</ul></details>
+<p>GitHub への push のたびに検査できます。Onion を入れるステップを一つ書き、あとは手元と同じコマンドを並べます。</p>
+<h2 id="_1">プロジェクト用のワークフロー<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>次の内容を <code>.github/workflows/ci.yml</code> に保存します。</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: onion-lang/onion/setup-onion@v0.171.0
+        with:
+          version: 0.171.0
+      - run: onion fmt --check
+      - run: onion check --format github
+      - run: onion test --report-xml target/test-reports/junit.xml
+      - run: onion package
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build
+          path: |
+            target/test-reports/
+            target/*.jar
+</code></pre></div>
+<ul>
+<li><code>onion fmt --check</code> は、整形されていないファイルがあると失敗し、その名前を表示します。</li>
+<li><code>onion check --format github</code> は、エラーと警告をプルリクエストの該当する行に表示します。
+<code>--deny-warnings</code> を付けると、警告でも失敗します。</li>
+<li><code>onion test</code> は、テストが一つでも失敗すると失敗します。レポートは JUnit XML で、多くの CI ツールが表示できます。</li>
+<li><code>onion.lock</code> をコミットしてください。手元と同じライブラリが使われ、SHA-256 で検査されます。</li>
+</ul>
+<h2 id="setup-onion"><code>setup-onion</code><a class="anchor" href="#setup-onion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>このステップは JDK を入れ、リリースをダウンロードします。リリースの <code>checksums.txt</code> と照合してから、
+<code>onion</code>、<code>onionc</code>、<code>onionjar</code>、<code>onion-lsp</code> を <code>PATH</code> に加えます。Linux、macOS、Windows で動きます。</p>
+<div class="table" role="region" aria-label="入力 / 既定値 / 意味" tabindex="0"><table>
+<thead><tr><th>入力</th><th>既定値</th><th>意味</th></tr>
+</thead>
+<tbody>
+<tr><td><code>version</code></td><td><code>latest</code></td><td>Onion のリリース。新しいリリースでビルドが壊れないように、番号を書いてください</td></tr>
+<tr><td><code>java-version</code></td><td><code>21</code></td><td>入れる JDK（Temurin）。<code>''</code> なら、すでにある Java 17 以降を使います</td></tr>
+<tr><td><code>cache</code></td><td><code>true</code></td><td>ダウンロードしたライブラリを次の実行まで残します</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>出力:</strong> <code>version</code> は、入れたバージョンです。</li>
+<li><strong><code>@</code> の後ろ</strong>は、このステップ自体のバージョンです。<code>v0.171.0</code> 以降のリリースにあります。それより古い
+Onion も入れられます。</li>
+<li><strong>Windows では</strong>、既定のシェルのまま使います。<code>shell: bash</code> では <code>onion.bat</code> と書きます。</li>
+</ul>
+<h2 id="os-java">複数の OS と Java<a class="anchor" href="#os-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-yaml">jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        java: [<span class="s">'17'</span>, <span class="s">'25'</span>]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: onion-lang/onion/setup-onion@v0.171.0
+        with:
+          version: 0.171.0
+          java-version: ${{ matrix.java }}
+      - run: onion test
+</code></pre></div>
+<h2 id="_2">プロジェクトではなくスクリプトの場合<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>スクリプトにビルドは要りません。実行するか、コンパイルだけして型を検査します。</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">      - run: onionc -d <span class="s">"$RUNNER_TEMP/out"</span> scripts/report.on
+      - run: onion scripts/report.on --dry-run
+</code></pre></div>
+<h2 id="ci_1">ほかの CI サービス<a class="anchor" href="#ci_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Java 17 以降の入ったイメージと、インストーラを使います。GitLab CI の例です。</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">test:
+  image: eclipse-temurin:21
+  script:
+    - curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+    - export PATH=<span class="s">"$HOME/.local/bin:$PATH"</span>
+    - onion test --coverage --report-xml target/junit.xml
+  coverage: <span class="s">'/Line coverage: ([0-9.]+)%/'</span>
+  artifacts:
+    when: always
+    reports:
+      junit: target/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: target/coverage/cobertura.xml
+</code></pre></div>
+<h2 id="_3">次のステップ<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../project-cli/">プロジェクトCLI</a> - 各コマンドの働き</li>
+<li><a href="../compiler/">コンパイラ（onionc）</a> - <code>--warn error</code> などのオプション</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/tools/github-actions.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../repl/"><span>前へ</span>REPL</a>
+<a class="next" rel="next" href="../language-server/"><span>次へ</span>言語サーバー</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_1">プロジェクト用のワークフロー</a></li>
+<li><a href="#setup-onion">setup-onion</a></li>
+<li><a href="#os-java">複数の OS と Java</a></li>
+<li><a href="#_2">プロジェクトではなくスクリプトの場合</a></li>
+<li><a href="#ci_1">ほかの CI サービス</a></li>
+<li><a href="#_3">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Macros - Onion Programming Language</title>
+<meta name="description" content="Uma macro em Onion é uma definição de sintaxe. Ela diz qual é a aparência do uso, que tipo tem cada parte e o que significa. Você pode usá-la sem saber em que…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Macros - Onion Programming Language">
+<meta property="og:description" content="Uma macro em Onion é uma definição de sintaxe. Ela diz qual é a aparência do uso, que tipo tem cada parte e o que significa. Você pode usá-la sem saber em que…">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="./" aria-current="page">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">Macros<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#reading-a-definition">Ler uma definição</a></li>
+<li><a href="#blocks">Blocos</a></li>
+<li><a href="#errors">Erros</a></li>
+<li><a href="#looking-at-what-was-written">Examinar o que foi escrito</a></li>
+<li><a href="#importing">Importar</a></li>
+<li><a href="#rules-for-a-definition">Regras para uma definição</a></li>
+<li><a href="#in-the-editor">No editor</a></li>
+</ul></details>
+<p>Uma macro em Onion é uma <strong>definição de sintaxe</strong>. Ela diz qual é a aparência do uso, que tipo tem cada parte e o que significa. Você pode usá-la sem saber em que ela se expande.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p>Execute com <code>onion main.on</code>: o módulo <code>timing</code> é encontrado em <code>timing.on</code>, ao lado.</p>
+<h2 id="reading-a-definition">Ler uma definição<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="Parte / Significado" tabindex="0"><table>
+<thead><tr><th>Parte</th><th>Significado</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>dá nome à sintaxe, para <code>import syntax</code> e para outros padrões</td></tr>
+<tr><td><code>[T]</code></td><td>parâmetros de tipo, deduzidos em cada uso</td></tr>
+<tr><td><code>PATTERN</code></td><td>exatamente a aparência de um uso</td></tr>
+<tr><td><code>RESULT</code></td><td>o tipo de um uso</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>a expressão que ela representa</td></tr>
+</tbody></table></div>
+<p>Em um padrão, <code>name:Kind</code> é uma variável e <code>"word"</code> é escrito como está.</p>
+<div class="table" role="region" aria-label="Espécie / Aceita" tabindex="0"><table>
+<thead><tr><th>Espécie</th><th>Aceita</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>uma expressão do tipo <code>T</code>, avaliada uma única vez</td></tr>
+<tr><td><code>Literal[T]</code></td><td>um literal do tipo <code>T</code></td></tr>
+<tr><td><code>Type[T]</code></td><td>um tipo, como <code>Class[T]</code>: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>um nome novo, entregue ao bloco por <code>with</code></td></tr>
+<tr><td><code>Block[T]</code></td><td>um <code>{ ... }</code> com um valor do tipo <code>T</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>um <code>{ ... }</code> que o modelo executa em um laço: <code>break</code> e <code>continue</code> agem sobre esse laço</td></tr>
+<tr><td>o nome de uma sintaxe</td><td>somente aquela forma: <code>limit:seconds</code> aceita <code>1s</code>, não uma variável</td></tr>
+</tbody></table></div>
+<p>Há duas formas de uso:</p>
+<ul>
+<li><strong>Uma expressão e uma palavra</strong>, como <code>1s</code> ou <code>500ms</code>. É uma expressão comum e tem precedência maior que <code>+</code>. As duas ficam na mesma linha.</li>
+<li><strong><code>name!( ... )</code></strong>, seguido de um bloco quando o padrão tem um.</li>
+</ul>
+<h2 id="blocks">Blocos<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Acrescente uma segunda sintaxe a <code>timing.on</code>. Ela executa o bloco de novo quando ele lança uma exceção:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p><code>return</code>, <code>break</code> e <code>continue</code> dentro de um bloco agem sobre o <strong>seu</strong> código, não sobre o modelo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> dá ao bloco uma variável com o nome escolhido por quem usa a macro:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>Os nomes de um modelo e os do local de uso nunca entram em conflito, mesmo quando são iguais.</p>
+<h2 id="errors">Erros<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um uso incorreto é um erro no lugar em que você o escreveu, antes de qualquer expansão:</p>
+<div class="table" role="region" aria-label="Escrito / Erro" tabindex="0"><table>
+<thead><tr><th>Escrito</th><th>Erro</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: esperava-se Expr[Int], mas isto é Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: esperava-se "times", mas isto é <code>time</code></td></tr>
+<tr><td><code>println(1s)</code> sem a importação</td><td>E0124, com a linha a acrescentar</td></tr>
+</tbody></table></div>
+<p>Uma definição pode acrescentar sua própria mensagem. Definições com o mesmo nome são tentadas de cima para baixo:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p><code>within!(3) { ... }</code> agora diz "Write a unit: 3s or 500ms." (E0127).</p>
+<h2 id="looking-at-what-was-written">Examinar o que foi escrito<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Um modelo pode escolher pelo tipo sintático de um argumento. A escolha é feita durante a compilação:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>Um caso nomeia <code>Literal[T]</code>, <code>Name</code> ou uma sintaxe: <code>case t: seconds =&gt;</code>.</li>
+<li>Uma guarda <code>if</code> compara o valor do literal. Ela não pode chamar suas funções.</li>
+<li><code>case _</code> é obrigatório. Um ramo que é <code>error("...")</code> rejeita o uso (E0127).</li>
+</ul>
+<p><code>x.text</code> é o texto-fonte de um argumento:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> falha com "failed: xs.size == 3".</p>
+<h2 id="importing">Importar<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> traz uma sintaxe, e <code>timing.*</code>, todas.</li>
+<li>A linha vem depois de <code>import { ... }</code>.</li>
+<li>O módulo <code>a.b</code> é procurado nos arquivos que você compila, depois em <code>a/b.on</code> ou <code>b.on</code> ao lado do arquivo que importa e, por fim, no classpath.</li>
+<li>Um módulo compilado carrega sua sintaxe, então um jar ou uma dependência do projeto funciona do mesmo jeito.</li>
+<li>Uma sintaxe não pode ser usada no arquivo que a define.</li>
+<li>Quando dois módulos oferecem a mesma forma, o uso é um erro (E0125). Uma importação por nome tem prioridade sobre <code>.*</code>.</li>
+</ul>
+<h2 id="rules-for-a-definition">Regras para uma definição<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O compilador verifica uma definição mesmo que ninguém a use (E0126, ou os erros de tipo habituais).</p>
+<ul>
+<li>A palavra que termina uma expressão é um único identificador. Não pode ser um sufixo numérico: <code>3d</code> é um Double.</li>
+<li>Entre duas variáveis vem uma palavra ou uma vírgula.</li>
+<li>Um modelo não pode usar <code>return</code>, <code>this</code>, <code>super</code> nem um rótulo de laço.</li>
+<li>Um modelo menciona seu bloco uma única vez. Para executá-lo de novo, coloque-o em um laço.</li>
+<li>Um modelo só usa membros públicos, e nenhuma classe <code>internal</code>: ele é executado dentro de outros módulos.</li>
+<li>Um modelo não pode ler um <code>val</code> ou <code>var</code> de nível superior do seu arquivo. Funções podem ser usadas.</li>
+<li><code>Name</code> e <code>Type</code> só podem aparecer dentro de <code>name!( ... )</code>.</li>
+</ul>
+<h2 id="in-the-editor">No editor<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>O servidor de linguagem mostra o padrão ao passar o cursor, leva de um uso à sua definição e completa as formas importadas e suas palavras. Uma sintaxe em si não pode ser renomeada ali.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/macros.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../tools/"><span>Anterior</span>Tools e capacidades</a>
+<a class="next" rel="next" href="../web-apps/"><span>Próxima</span>Aplicações web</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#reading-a-definition">Ler uma definição</a></li>
+<li><a href="#blocks">Blocos</a></li>
+<li><a href="#errors">Erros</a></li>
+<li><a href="#looking-at-what-was-written">Examinar o que foi escrito</a></li>
+<li><a href="#importing">Importar</a></li>
+<li><a href="#rules-for-a-definition">Regras para uma definição</a></li>
+<li><a href="#in-the-editor">No editor</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

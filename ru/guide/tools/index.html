@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Инструменты (tool) и права - Onion Programming Language</title>
+<meta name="description" content="tool — это функция с границей: она заранее говорит, что ей разрешено делать с миром за пределами программы, а компилятор следит, чтобы так и было.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Инструменты (tool) и права - Onion Programming Language">
+<meta property="og:description" content="tool — это функция с границей: она заранее говорит, что ей разрешено делать с миром за пределами программы, а компилятор следит, чтобы так и было.">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/tools/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/tools/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/tools/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/tools/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/tools/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/tools/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/tools/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/tools/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/tools/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/tools/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/tools/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/tools/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/tools/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/tools/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/tools/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/tools/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/tools/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/tools/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/" class="open">Руководство по языку</a></li>
+<li><a href="../testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li class="open"><a class="tab" href="../overview/">Руководство по языку</a><ul>
+<li><a href="../overview/">Обзор</a></li>
+<li><a href="../basic-syntax/">Базовый синтаксис</a></li>
+<li><a href="../variables-and-types/">Переменные и типы</a></li>
+<li><a href="../control-flow/">Управление потоком</a></li>
+<li><a href="../functions/">Функции</a></li>
+<li><a href="../classes-and-objects/">Классы и объекты</a></li>
+<li><a href="../inheritance/">Наследование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../lambda-expressions/">Лямбда-выражения</a></li>
+<li><a href="../collections/">Коллекции</a></li>
+<li><a href="../type-classes/">Классы типов</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="./" aria-current="page">Инструменты (tool) и права</a></li>
+<li><a href="../macros/">Макросы</a></li>
+<li><a href="../web-apps/">Веб-приложения</a></li>
+<li><a href="../../tools/ai-agents/">ИИ-агенты</a></li>
+<li><a href="../scripting/">Скрипты</a></li>
+<li><a href="../java-interop/">Взаимодействие с Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="tools-and-capabilities">Инструменты (tool) и права<a class="anchor" href="#tools-and-capabilities" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">Договорённость: вывод везде, объявление на границе</a></li>
+<li><a href="#what-a-violation-looks-like">Как выглядит нарушение</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown нужно признать, а не замолчать</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Сколько стоит tool во время выполнения: нисколько</a></li>
+<li><a href="#two-details-worth-knowing">Две детали, которые стоит знать</a></li>
+<li><a href="#from-declaration-to-command-line">От объявления к командной строке</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: что сделал бы запуск, но без выполнения</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Операнды, записанные в исходном коде</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Библиотека может описать собственные вызовы</a></li>
+</ul></details>
+<p><code>tool</code> — это функция с границей: она заранее говорит, что ей разрешено делать с миром за пределами программы, а компилятор следит, чтобы так и было.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">ingest</span>(src: <span class="t">String</span>, dst: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(src), <span class="f">write</span>(dst) }
+{
+  <span class="k">val</span> data = <span class="t">Files</span>::<span class="f">readText</span>(src)
+  <span class="t">Files</span>::<span class="f">writeText</span>(dst, data)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>В <code>requires</code> перечисляются <em>права</em>: эффекты, которые может производить тело; каждый можно привязать к параметру, через который он действует. Если тело или что угодно, что оно вызывает, пусть даже косвенно, производит эффект, не объявленный в этом списке, программа не компилируется.</p>
+<h2 id="the-deal-inference-everywhere-declaration-at-the-boundary">Договорённость: вывод везде, объявление на границе<a class="anchor" href="#the-deal-inference-everywhere-declaration-at-the-boundary" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Обычные функции никогда не содержат пометок об эффектах. Компилятор сам выводит, что может сделать каждая из них, просматривая тело и объединяя результаты по вызовам (словарь и анализ описаны в <a href="../../../reference/effects/">справочнике по эффектам</a>). Эффекты объявляются ровно в одном месте — на границе <code>tool</code>, и проверка сравнивает объявление с выведенным:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">helper</span>(msg: <span class="t">String</span>): <span class="t">void</span> {
+  <span class="t">IO</span>::<span class="f">println</span>(msg)          <span class="c">// inferred: console — no annotation needed</span>
+}
+
+<span class="k">tool</span> <span class="f">speak</span>(msg: <span class="t">String</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { console }      <span class="c">// declared once, at the boundary</span>
+{
+  <span class="f">helper</span>(msg)               <span class="c">// covered: helper's inferred console is inside the clause</span>
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Нет ни полиморфизма эффектов, ни переменных эффектов в обычных сигнатурах, ни обработчиков. Эта сдержанность намеренна: нужна проверяемая гарантия на краю программы, а не система эффектов для всего языка.</p>
+<h2 id="what-a-violation-looks-like">Как выглядит нарушение<a class="anchor" href="#what-a-violation-looks-like" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Tool, который объявляет только <code>read</code>, а затем пишет, не компилируется, и сообщение называет эффект, вызванный метод и точное место вызова:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">ingest.on:5:10: [E0077] tool `sneaky` performs `write` here (calling
+onion.Files::writeText) but does not declare it. Add `write` to its
+`requires { ... }` clause.
+  5 |   Files::writeText(dst, data)
+    |          ~~~~~~~~~~~~~~~~~~~~
+</code></pre></div>
+<p>Проверка честна и в обратную сторону. Право, которым тело не может воспользоваться, — это ошибка, а не украшение: tool, который объявил <code>net</code> и ни разу не обратился к сети, объявил лишнее и получает <code>E0078</code>. А право, которого нет в словаре или которое называет несуществующий параметр, — это <code>E0079</code>.</p>
+<h2 id="unknown-must-be-admitted-not-assumed-away"><code>unknown</code> нужно признать, а не замолчать<a class="anchor" href="#unknown-must-be-admitted-not-assumed-away" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>У метода Java, за который таблица эффектов не может поручиться, эффекты <em>неизвестны</em>: никакая таблица не охватит JDK и все jar в classpath. Считать неизвестное запрещённым — значит лишиться взаимодействия с Java; считать его безвредным — значит превратить гарантию в ложь. Поэтому <code>unknown</code> распространяется как любой другой эффект, и на границе его нужно признать явно:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">Random</span>; }
+
+<span class="k">tool</span> <span class="f">roll</span>(): <span class="t">Int</span>
+  <span class="k">requires</span> { unknown }      <span class="c">// says out loud: this body calls code I cannot vouch for</span>
+{
+  <span class="k">return</span> <span class="k">new</span> <span class="t">Random</span>().<span class="f">nextInt</span>()
+}
+</code></pre></div>
+<p>Без этого в месте вызова выдаётся <code>E0077</code> с именем <code>unknown</code>. А с ним контракт tool правдив: «здесь делается то, что анализ не может ограничить».</p>
+<h2 id="what-a-tool-costs-at-runtime-nothing">Сколько стоит tool во время выполнения: нисколько<a class="anchor" href="#what-a-tool-costs-at-runtime-nothing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Эффекты проверяются при проверке типов и там же стираются. <code>tool</code> компилируется ровно в тот же байт-код, что и равнозначная функция: тесты компилятора дизассемблируют обе версии и сравнивают их по инструкциям. Граница — это обещание времени компиляции, а не песочница времени выполнения: вызов tool ничего не стоит, и во время выполнения он ничего не запрещает. Гарантия у него более узкая, но и более полезная: <em>tool, который компилируется, не может тайком сделать больше, чем сказано в объявлении</em>.</p>
+<h2 id="two-details-worth-knowing">Две детали, которые стоит знать<a class="anchor" href="#two-details-worth-knowing" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Эффекты замыкания относятся к функции, которая его <em>создаёт</em>, а не к той, которая в итоге его вызывает. Если tool создаёт лямбду, которая что-то печатает, ему нужен <code>console</code>, даже если лямбда вызывается только в другом месте: место создания проверка видит всегда.</p>
+<p>Кроме того, <code>tool</code> и <code>requires</code> — контекстные ключевые слова: объявление начинает только <code>tool name(</code>, а список прав — только <code>requires {</code>, поэтому в существующем коде оба слова по-прежнему можно использовать как обычные идентификаторы.</p>
+<h2 id="from-declaration-to-command-line">От объявления к командной строке<a class="anchor" href="#from-declaration-to-command-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Скрипт, на верхнем уровне которого объявлены tool и нет ни собственного <code>main</code>, ни инструкций верхнего уровня, — это и <em>есть</em> программа командной строки. Компилятор выводит всё из объявлений. Здесь <code>ingest</code> принимает ещё <code>count: Int = 3</code> и <code>loud: Boolean = false</code> и объявляет <code>console</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on --contract
+[{<span class="s">"tool"</span>:<span class="s">"ingest"</span>,
+  <span class="s">"params"</span>:[{<span class="s">"name"</span>:<span class="s">"src"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"dst"</span>,<span class="s">"type"</span>:<span class="s">"String"</span>,<span class="s">"role"</span>:<span class="s">"positional"</span>},
+            {<span class="s">"name"</span>:<span class="s">"count"</span>,<span class="s">"type"</span>:<span class="s">"Int"</span>,<span class="s">"role"</span>:<span class="s">"flag"</span>,<span class="s">"default"</span>:<span class="s">"3"</span>},
+            {<span class="s">"name"</span>:<span class="s">"loud"</span>,<span class="s">"type"</span>:<span class="s">"Boolean"</span>,<span class="s">"role"</span>:<span class="s">"switch"</span>,<span class="s">"default"</span>:<span class="s">"false"</span>}],
+  <span class="s">"returns"</span>:<span class="s">"Int"</span>,
+  <span class="s">"capabilities"</span>:[<span class="s">"read(src)"</span>,<span class="s">"write(dst)"</span>,<span class="s">"console"</span>]}]
+
+$ onion ingest.on --help
+usage: ingest.on &lt;src&gt; &lt;dst&gt; [--count &lt;Int&gt;] [--loud]
+  &lt;src&gt;                   String
+  &lt;dst&gt;                   String
+  --count &lt;int&gt;           Int (default: 3)
+  --loud                  Boolean (default: false)
+  requires: read(src), write(dst), console
+  --plan                  show what a run would <span class="k">do</span>, without doing it
+  --contract              print the machine-readable contract
+  --help, -h              show this help
+</code></pre></div>
+<p>Контракт — единственный источник. <code>--contract</code> печатает его как есть, чтобы его мог прочитать агент; <code>--help</code>, разбор флагов, преобразование типов и сообщения об ошибках выводятся из него во время выполнения, а типизированный вызов вашего tool — из того же объявления при компиляции. Обязательные параметры — позиционные; параметры со значением по умолчанию становятся флагами <code>--name</code> (<code>--count 5</code> или <code>--count=5</code>), а <code>Boolean</code> — переключателями. Параметр в camelCase откликается и на флаг в kebab-case, и на собственное имя: <code>maxRows</code> — это <code>--max-rows</code> или <code>--maxRows</code>, а <code>--help</code> показывает вариант в kebab-case; два параметра, которым достался бы один флаг (<code>parseURL</code> и <code>parseUrl</code>), — ошибка компиляции (<code>E0093</code>). Если значение по умолчанию не указано в командной строке, оно вычисляется как исходное выражение на самом языке и никогда не проходит через строку.</p>
+<p>Разбор и преобразование типов для <code>--help</code> и флагов выполняет сгенерированный код, который вызывает <code>onion.Cli</code> — модуль более низкого уровня, доступный и напрямую; см. <a href="../../../reference/stdlib/#cli-module">модуль <code>Cli</code></a> в справочнике по стандартной библиотеке.</p>
+<p>У значения по умолчанию, которое не является литералом (например, <code>= retries() + 1</code>), нет значения, которое мог бы привести контракт, поэтому в его записи вместо ключа <code>"default"</code> стоит <code>"defaultComputed":true</code>. <code>--help</code> описывает его как <code>(default: computed at call time)</code>, а <code>--plan</code> сообщает о незаданном операнде такого параметра как о вычисляемом значении по умолчанию, не выдумывая и не пропуская его: это то же правило честности, которому <code>--plan</code> следует везде.</p>
+<p>Отдельный <code>--</code> завершает флаги: всё после него — значения, как бы они ни были записаны, поэтому tool можно передать аргумент, который начинается с <code>--</code>. Три флага режима (<code>--help</code>, <code>--contract</code>, <code>--plan</code>) исключают друг друга, и указать два из них — ошибка, а не молчаливый выбор одного. Имена tool должны различаться (<code>E0082</code>), ведь в командной строке выбрать их можно только по имени.</p>
+<p>Неудачи — это коды завершения, а не <code>System.exit</code>: если не хватает позиционного аргумента, значение не соответствует объявленному типу или флаг неизвестен, печатается сообщение с именем аргумента и ожидаемым типом, и <code>main</code> возвращает <code>1</code>. Если в скрипте объявлено несколько tool, первый аргумент выбирает один из них по имени, как подкоманду, а в контракте для каждого есть своя запись.</p>
+<p>Тип результата tool определяет, что он печатает и каков код завершения:</p>
+<div class="table" role="region" aria-label="Тип результата / Код завершения / Вывод" tabindex="0"><table>
+<thead><tr><th>Тип результата</th><th>Код завершения</th><th>Вывод</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>возвращённое значение (операционная система сохраняет младшие 8 бит, поэтому <code>256</code> даёт код <code>0</code>)</td><td>нет</td></tr>
+<tr><td><code>void</code></td><td><code>0</code></td><td>нет</td></tr>
+<tr><td>любой другой (<code>String</code>, <code>Long</code>, <code>Boolean</code>, запись и так далее)</td><td><code>0</code></td><td>значение одной строкой в стандартный вывод</td></tr>
+</tbody></table></div>
+<p>Таким образом, <code>Int</code> — это состояние, а не ответ: <code>return lines.size</code> в tool, который что-то считает, ничего не печатает и завершает программу с ненулевым кодом, а оболочка или шаг CI считает это неудачей. Напечатайте ответ сами и верните <code>0</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">tool</span> <span class="f">count</span>(path: <span class="t">String</span>): <span class="t">Int</span> <span class="k">requires</span> { <span class="f">read</span>(path), console } {
+  <span class="f">println</span>(<span class="t">Files</span>::<span class="f">readLines</span>(path).size)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>Каждый параметр каждого <code>tool</code> должен иметь тип, который можно получить из командной строки (<code>String</code>, <code>Int</code>, <code>Long</code>, <code>Double</code>, <code>Float</code>, <code>Boolean</code>, <code>Short</code>, <code>Byte</code> или перечисление), потому что общего способа разобрать произвольный тип из строки нет. <code>tool</code> с параметром другого типа (например, записи) не компилируется, и сообщение называет tool и параметр, вместо того чтобы молча получился скрипт, который никогда его не вызывает.</p>
+<p>Параметр типа перечисления принимает имя одной из констант прописными или строчными буквами:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Order</span> { <span class="t">SIZE</span>, <span class="t">NAME</span>, <span class="t">AGE</span> }
+
+<span class="k">tool</span> <span class="f">list</span>(dir: <span class="t">String</span>, order: <span class="t">Order</span> = <span class="t">Order</span>::<span class="t">SIZE</span>) <span class="k">requires</span> { console } {
+  <span class="f">println</span>(dir + <span class="s">" by "</span> + order)
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion list.on src --order name
+src by NAME
+$ onion list.on src --order color
+option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
+</code></pre></div>
+<p>Перечисление должно быть объявлено в модуле самого tool, в любом из его файлов, а его константы не должны быть <code>case</code>. <code>--help</code> перечисляет константы, а в контракте они указаны как <code>"choices"</code>.</p>
+<p>Строка прав в <code>--help</code> и поле <code>capabilities</code> в контракте — не документация, а проверенное объявление из раздела выше. То, что по контракту tool может делать, — это граница, которую он, как доказал компилятор, не может превысить.</p>
+<h2 id="-plan-what-a-run-would-do-without-doing-it"><code>--plan</code>: что сделал бы запуск, но без выполнения<a class="anchor" href="#-plan-what-a-run-would-do-without-doing-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Вот ради чего нужны проверенные права. Поскольку компилятор знает, что может сделать тело, командная строка может сообщить, что сделал бы <em>конкретный запуск</em>, то есть объявленный набор эффектов с реальными значениями аргументов, и завершиться, ничего не выполнив:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ingest.on access.log /backup/access.log --plan
+plan: `ingest` would
+  read    derived from src = access.log
+  write   derived from dst = /backup/access.log
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Право привязывает эффект к <em>параметру</em>, поэтому <code>write derived from dst = …</code> говорит, что запись идёт через <code>dst</code>, а не что запуск затронет именно этот путь: тело вправе составить из него <code>dst + ".1"</code>. Аргументы разбираются точно так же, как при настоящем запуске: неверное значение приводит к неудаче плана, как привело бы к неудаче запуска, а для операнда, оставленного по умолчанию, показано значение из контракта. Правила честности строги в обе стороны. Эффект окружения (<code>console</code>, <code>clock</code>, <code>env</code>, <code>rand</code>) просто называется. Операнд, который анализ не может связать с параметром, показан как <code>(operand not statically known)</code> и никогда не угадывается. А если в теле есть <code>unknown</code>, об этом сказано прямо:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">  unknown  — calls code the analysis cannot characterize; this plan is a lower bound
+</code></pre></div>
+<p>План, который молча пропускал бы то, что не может описать, был бы хуже, чем его отсутствие. Именно поэтому пробный запуск здесь <em>заслуживает доверия</em>, а не служит украшением: командная строка, выведенная из сигнатуры, — обычное дело, а для плана, выведенного из проверенного набора эффектов, нужно знать, что делает тело.</p>
+<h3 id="operands-the-source-spells-out">Операнды, записанные в исходном коде<a class="anchor" href="#operands-the-source-spells-out" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Право без параметра (<code>net</code>, <code>exec</code>, <code>env</code>, <code>read</code>, <code>write</code>) ни к чему не привязано, но его операнд часто записан в исходном коде литералом: хост API, внешняя команда, которую запускает tool, переменная окружения, которую он читает. <code>--plan</code> их печатает:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion digest.on out/digest.md gh --plan
+plan: `digest` would
+  write   derived from out = out/digest.md
+  exec    gh … list --repo onion-lang/onion --state all --search … --json number,…
+  net     $SLACK_WEBHOOK_URL
+  net     api.github.com
+  env     SLACK_WEBHOOK_URL
+  env     GITHUB_TOKEN
+  clock
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Компилятор читает из каждого вызова, до которого может дойти tool (его тело, создаваемые в нём замыкания и методы самой программы, которые он вызывает прямо или косвенно):</p>
+<div class="table" role="region" aria-label="Эффект / Показанный операнд / Откуда читается" tabindex="0"><table>
+<thead><tr><th>Эффект</th><th>Показанный операнд</th><th>Откуда читается</th></tr>
+</thead>
+<tbody>
+<tr><td><code>net</code></td><td>хост (и порт)</td><td>URL в <code>Http::get</code>/<code>post</code>/<code>put</code>/<code>delete</code>/<code>postJson</code>/<code>getResponse</code>/<code>postResponse</code>/<code>getBytes</code>/<code>download</code>/<code>request</code> (через шаги построителя до <code>send()</code>), ресурс <code>http"…"</code>, <code>Net::connect</code></td></tr>
+<tr><td><code>exec</code></td><td>команда, где вместо каждого нелитерального аргумента стоит <code>…</code></td><td>слова команды в <code>Proc::capture</code>/<code>run</code>/<code>exec</code> или слова после каталога в <code>captureIn</code>/<code>runIn</code>/<code>execIn</code></td></tr>
+<tr><td><code>env</code></td><td>имя переменной</td><td><code>System::getenv("NAME")</code>, <code>Config::getEnv("NAME", …)</code></td></tr>
+<tr><td><code>read</code>/<code>write</code></td><td>путь</td><td>аргумент-путь операций <code>Files</code> и <code>download</code>, ресурс <code>file"…"</code></td></tr>
+</tbody></table></div>
+<p>Операнд считается известным, если это строковый литерал; конкатенация или интерполяция, которая <em>начинается</em> с литерала (<code>"https://api.github.com/search?q=" + q</code>; из такого начала читается только хост URL и только если литерал продолжается дальше него); локальный <code>val</code>, которому один раз присвоено одно из этого; или <code>System::getenv("NAME")</code>, который показан как <code>$NAME</code> (URL webhook, хранящийся в переменной окружения, печатается как <code>net $SLACK_WEBHOOK_URL</code>). Данные пользователя в URL (<code>user:password@</code>) никогда не печатаются. Каждый операнд занимает отдельную строку с повторённым именем эффекта, в том порядке, в котором найдены вызовы: сначала тело самого tool, затем методы, которые он вызывает.</p>
+<p>Строка <code>exec</code> показывает команду целиком: литеральные аргументы как есть, а вместо каждого аргумента, который не является точным литералом (параметр, переменная цикла, <code>"updated:&gt;=" + since</code>), стоит <code>…</code>; несколько подряд сливаются в одно. Поэтому <code>Proc::capture("gh", kind, "list", "--repo", "onion-lang/onion")</code> в плане выглядит как <code>exec    gh … list --repo onion-lang/onion</code> — так и получилась строка <code>digest.on</code> выше. Команда длиннее 72 символов обрезается и заканчивается на <code>…</code>; аргумент с пробелом или кавычкой показан в одинарных кавычках. Одна и та же команда из двух мест указывается один раз.</p>
+<p>Этот список — <strong>нижняя граница</strong>. Всё остальное (параметр, <code>var</code>, значение, вычисленное при выполнении, литерал, переданный в параметр вспомогательной функции, ведь за аргументами внутрь вызванной функции анализ не следует) не угадывается. Если у какого-то вызова с данным эффектом есть операнд, который анализ не смог прочитать, после известных операндов идёт строка <code>(operand not statically known)</code> для того же эффекта, поэтому неполный список никогда не выглядит полным. Для права, привязанного к параметру (<code>write(out)</code>), строка <code>derived from</code> не меняется; литеральные операнды того же эффекта из других мест тела перечислены под ней.</p>
+<p>Те же сведения есть в <code>--contract</code> в виде одного дополнительного ключа на каждый tool; он появляется, только если что-то известно, а все прежние ключи сохраняют значение и место:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"staticOperands"</span>:{<span class="s">"net"</span>:{<span class="s">"known"</span>:[<span class="s">"$SLACK_WEBHOOK_URL"</span>,<span class="s">"api.github.com"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>}}
+</code></pre></div>
+<p><code>unresolved</code> равно <code>true</code>, если хотя бы у одного вызова с этим эффектом был операнд, который анализ не смог определить. В записи <code>exec</code> есть ещё <code>commands</code> — полный список аргументов каждого вызова, где вместо нелитерального аргумента стоит <code>null</code>; <code>known</code> остаётся списком имён команд:</p>
+<div class="code"><pre tabindex="0"><code class="language-json"><span class="s">"exec"</span>:{<span class="s">"known"</span>:[<span class="s">"gh"</span>],<span class="s">"unresolved"</span>:<span class="k">false</span>,<span class="s">"commands"</span>:[[<span class="s">"gh"</span>,<span class="k">null</span>,<span class="s">"list"</span>,<span class="s">"--repo"</span>,<span class="s">"onion-lang/onion"</span>,<span class="s">"--state"</span>,<span class="s">"all"</span>,<span class="s">"--search"</span>,<span class="k">null</span>,<span class="s">"--json"</span>,<span class="s">"number,title,author,url"</span>,<span class="s">"--limit"</span>,<span class="s">"100"</span>]]}
+</code></pre></div>
+<h3 id="libraries-can-classify-their-own-calls">Библиотека может описать собственные вызовы<a class="anchor" href="#libraries-can-classify-their-own-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Вызов в jar библиотеки — это <code>unknown</code>, пока не сказано иное, а сказать это может сама библиотека. Jar в classpath компиляции (<code>-classpath</code>, директива <code>//&gt; using dep</code>, <code>[dependencies]</code> проекта) может содержать таблицу эффектов в <code>META-INF/onion/effect-table.txt</code> в формате встроенной таблицы, при желании с постоянным операндом для каждого эффекта:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">onion.llm.Llm#ask=net:api.anthropic.com,env:ANTHROPIC_API_KEY
+onion.llm.Llm#text=pure
+</code></pre></div>
+<p>Когда этот jar есть в classpath, tool, вызывающий <code>Llm::ask(...)</code>, объявляет <code>requires { net, env, console }</code> без всякого <code>unknown</code>, а его план называет хост и переменную, хотя ни того, ни другого в скрипте нет:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">$ onion ask.on <span class="s">"What is Onion?"</span> --plan
+plan: `ask` would
+  net     api.anthropic.com
+  env     ANTHROPIC_API_KEY
+  console
+(nothing was executed; operands are the arguments the effects are
+ derived from, not necessarily the exact paths or hosts touched)
+</code></pre></div>
+<p>Постоянные операнды попадают и в <code>staticOperands</code> в <code>--contract</code> вместе с прочитанными из литералов. Библиотека может описывать только классы, файл которых лежит в её собственном jar (остальные строки пропускаются с предупреждением W0018); для классов <code>onion.*</code> и <code>java.*</code> всегда важнее встроенная запись; если один класс описывают два jar, используется тот, что стоит в classpath раньше; а таблица, которую не удалось разобрать, пропускается целиком с предупреждением W0017, где указаны jar и строка. Полная грамматика строк и правила — в <a href="../../../reference/effects/">справочнике по эффектам</a>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/tools.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../shapes/"><span>Назад</span>Shape</a>
+<a class="next" rel="next" href="../macros/"><span>Далее</span>Макросы</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#the-deal-inference-everywhere-declaration-at-the-boundary">Договорённость: вывод везде, объявление на границе</a></li>
+<li><a href="#what-a-violation-looks-like">Как выглядит нарушение</a></li>
+<li><a href="#unknown-must-be-admitted-not-assumed-away">unknown нужно признать, а не замолчать</a></li>
+<li><a href="#what-a-tool-costs-at-runtime-nothing">Сколько стоит tool во время выполнения: нисколько</a></li>
+<li><a href="#two-details-worth-knowing">Две детали, которые стоит знать</a></li>
+<li><a href="#from-declaration-to-command-line">От объявления к командной строке</a></li>
+<li><a href="#-plan-what-a-run-would-do-without-doing-it">--plan: что сделал бы запуск, но без выполнения</a></li>
+<li class="sub"><a href="#operands-the-source-spells-out">Операнды, записанные в исходном коде</a></li>
+<li class="sub"><a href="#libraries-can-classify-their-own-calls">Библиотека может описать собственные вызовы</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

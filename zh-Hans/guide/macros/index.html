@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>宏 - Onion Programming Language</title>
+<meta name="description" content="Onion 的宏是一个语法定义。它说明用法的样子、每个部分的类型以及整体的含义。使用时不必知道它会展开成什么。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="宏 - Onion Programming Language">
+<meta property="og:description" content="Onion 的宏是一个语法定义。它说明用法的样子、每个部分的类型以及整体的含义。使用时不必知道它会展开成什么。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="../overview/">语言指南</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="../basic-syntax/">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="../control-flow/">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="../inheritance/">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="./" aria-current="page">宏</a></li>
+<li><a href="../web-apps/">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">宏<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#reading-a-definition">读懂定义</a></li>
+<li><a href="#blocks">块</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#looking-at-what-was-written">查看写下的内容</a></li>
+<li><a href="#importing">导入</a></li>
+<li><a href="#rules-for-a-definition">定义的规则</a></li>
+<li><a href="#in-the-editor">在编辑器中</a></li>
+</ul></details>
+<p>Onion 的宏是一个<strong>语法定义</strong>。它说明用法的样子、每个部分的类型以及整体的含义。使用时不必知道它会展开成什么。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p>用 <code>onion main.on</code> 运行：模块 <code>timing</code> 会在旁边的 <code>timing.on</code> 中找到。</p>
+<h2 id="reading-a-definition">读懂定义<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="部分 / 含义" tabindex="0"><table>
+<thead><tr><th>部分</th><th>含义</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>语法的名称，供 <code>import syntax</code> 和其他模式使用</td></tr>
+<tr><td><code>[T]</code></td><td>类型参数，每次使用时推断</td></tr>
+<tr><td><code>PATTERN</code></td><td>用法的确切样子</td></tr>
+<tr><td><code>RESULT</code></td><td>用法的类型</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>它所代表的表达式</td></tr>
+</tbody></table></div>
+<p>在模式中，<code>name:Kind</code> 是变量，<code>"word"</code> 则按原样书写。</p>
+<div class="table" role="region" aria-label="种类 / 接受" tabindex="0"><table>
+<thead><tr><th>种类</th><th>接受</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>类型为 <code>T</code> 的表达式，只求值一次</td></tr>
+<tr><td><code>Literal[T]</code></td><td>类型为 <code>T</code> 的字面量</td></tr>
+<tr><td><code>Type[T]</code></td><td>一个类型，以 <code>Class[T]</code> 形式传入：<code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>一个新名称，通过 <code>with</code> 提供给块</td></tr>
+<tr><td><code>Block[T]</code></td><td>一个 <code>{ ... }</code>，其值的类型为 <code>T</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>一个由模板在循环中运行的 <code>{ ... }</code>：<code>break</code> 和 <code>continue</code> 作用于该循环</td></tr>
+<tr><td>某个语法的名称</td><td>只接受那种形式：<code>limit:seconds</code> 接受 <code>1s</code>，不接受变量</td></tr>
+</tbody></table></div>
+<p>用法有两种形式：</p>
+<ul>
+<li><strong>表达式加一个单词</strong>，例如 <code>1s</code> 或 <code>500ms</code>。它是普通的表达式，结合得比 <code>+</code> 更紧。两者必须在同一行。</li>
+<li><strong><code>name!( ... )</code></strong>，如果模式中有块，后面再跟一个块。</li>
+</ul>
+<h2 id="blocks">块<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>在 <code>timing.on</code> 中再加一个语法。当块抛出异常时，它会重新运行这个块：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p>块中的 <code>return</code>、<code>break</code> 和 <code>continue</code> 作用于<strong>你的</strong>代码，而不是模板：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> 用使用者选择的名称，给块提供一个变量：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>模板中的名称与使用处的名称永远不会冲突，即使它们相同。</p>
+<h2 id="errors">错误<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用法有误时，会在展开之前，就在你书写的位置报错：</p>
+<div class="table" role="region" aria-label="写法 / 错误" tabindex="0"><table>
+<thead><tr><th>写法</th><th>错误</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123：期望 Expr[Int]，实际是 Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123：期望 "times"，实际是 <code>time</code></td></tr>
+<tr><td>没有导入时的 <code>println(1s)</code></td><td>E0124，并给出应添加的那一行</td></tr>
+</tbody></table></div>
+<p>定义可以加上自己的消息。同名的定义会从上到下依次尝试：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p><code>within!(3) { ... }</code> 现在会提示“Write a unit: 3s or 500ms.”（E0127）。</p>
+<h2 id="looking-at-what-was-written">查看写下的内容<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>模板可以根据参数的语法类型作出选择。选择在编译时进行：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>case 中写 <code>Literal[T]</code>、<code>Name</code> 或某个语法：<code>case t: seconds =&gt;</code>。</li>
+<li><code>if</code> 守卫比较字面量的值，不能调用你的函数。</li>
+<li>必须有 <code>case _</code>。内容为 <code>error("...")</code> 的分支会拒绝这种用法（E0127）。</li>
+</ul>
+<p><code>x.text</code> 是参数的源代码文本：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> 失败时显示“failed: xs.size == 3”。</p>
+<h2 id="importing">导入<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> 导入一个语法，<code>timing.*</code> 则导入全部。</li>
+<li>这一行写在 <code>import { ... }</code> 之后。</li>
+<li>查找模块 <code>a.b</code> 的顺序是：正在编译的文件，然后是导入它的文件旁边的 <code>a/b.on</code> 或 <code>b.on</code>，最后是类路径。</li>
+<li>编译后的模块带有自己的语法，所以 jar 和项目依赖也以同样的方式工作。</li>
+<li>不能在定义语法的那个文件中使用它。</li>
+<li>如果两个模块提供了相同的形式，使用它就是错误（E0125）。按名称的导入优先于 <code>.*</code>。</li>
+</ul>
+<h2 id="rules-for-a-definition">定义的规则<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>即使没有人使用，编译器也会检查定义（E0126，或通常的类型错误）。</p>
+<ul>
+<li>结束表达式的单词是一个标识符。它不能是数字后缀：<code>3d</code> 是 Double。</li>
+<li>两个变量之间要有单词或逗号。</li>
+<li>模板中不能使用 <code>return</code>、<code>this</code>、<code>super</code> 或循环标签。</li>
+<li>模板中只能写一次它的块。要再次运行，请把它放进循环。</li>
+<li>模板只能使用 public 成员，不能使用 <code>internal</code> 类，因为它会在其他模块中运行。</li>
+<li>模板不能读取所在文件的顶层 <code>val</code> 或 <code>var</code>。函数则可以。</li>
+<li><code>Name</code> 和 <code>Type</code> 只能出现在 <code>name!( ... )</code> 之中。</li>
+</ul>
+<h2 id="in-the-editor">在编辑器中<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>语言服务器会在悬停时显示模式，从使用处跳转到定义，并补全已导入的形式及其单词。语法本身不能在那里重命名。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/macros.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../tools/"><span>上一页</span>tool 与能力</a>
+<a class="next" rel="next" href="../web-apps/"><span>下一页</span>Web 应用</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#reading-a-definition">读懂定义</a></li>
+<li><a href="#blocks">块</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#looking-at-what-was-written">查看写下的内容</a></li>
+<li><a href="#importing">导入</a></li>
+<li><a href="#rules-for-a-definition">定义的规则</a></li>
+<li><a href="#in-the-editor">在编辑器中</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

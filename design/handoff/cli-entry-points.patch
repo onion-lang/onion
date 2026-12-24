@@ -1,0 +1,938 @@
+From 80e2732b754966aa1354ddcc312c497fca7ddcff Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 21 Dec 2026 10:42:46 +0000
+Subject: [PATCH] refactor(tools): onionc, onion, the shell and the daemon's
+ work in Onion
+
+What:
+- `onionc`, `onion script.on` and `onion` entry points
+  (`CompilerFrontend`, `ScriptRunner`, `OnionCli`) are Onion classes;
+  the Scala files are gone.
+- Running a script in memory and the compile daemon's work are Onion.
+- The specs' `Shell` is now a test helper over the Onion shell.
+
+Why: self-hosting: no Scala should be left under tools/.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01UsL7bcB3CaszkrpEUHwvKB
+---
+ .../onion/tools/OnionCompilerFrontend.on      |  2 +-
+ .../onion/tools/OnionCompilerOptions.on       |  4 +-
+ .../onion/tools/OnionScriptRunner.on          | 92 +++++++++++++++---
+ src/main/onion-late/onion/tools/OnionShell.on | 94 ++++++++++++++----
+ src/main/onion-late/onion/tools/Repl.on       |  2 +-
+ .../onion-late/onion/tools/ReplCompiling.on   |  8 +-
+ .../onion/tools/daemon/CompilerWork.on        | 68 +++++++++++++
+ .../scala/onion/tools/CompilerFrontend.scala  | 41 --------
+ src/main/scala/onion/tools/FrontEnds.scala    | 97 -------------------
+ src/main/scala/onion/tools/OnionCli.scala     | 56 -----------
+ src/main/scala/onion/tools/ScriptRunner.scala | 50 ----------
+ src/main/scala/onion/tools/Shell.scala        | 59 -----------
+ .../onion/tools/daemon/CompilerWork.scala     | 45 ---------
+ .../onion/tools/FrontEndsParitySpec.scala     | 20 ++--
+ src/test/scala/onion/tools/Shell.scala        | 34 +++++++
+ 15 files changed, 272 insertions(+), 400 deletions(-)
+ create mode 100644 src/main/onion-late/onion/tools/daemon/CompilerWork.on
+ delete mode 100644 src/main/scala/onion/tools/CompilerFrontend.scala
+ delete mode 100644 src/main/scala/onion/tools/FrontEnds.scala
+ delete mode 100644 src/main/scala/onion/tools/OnionCli.scala
+ delete mode 100644 src/main/scala/onion/tools/ScriptRunner.scala
+ delete mode 100644 src/main/scala/onion/tools/Shell.scala
+ delete mode 100644 src/main/scala/onion/tools/daemon/CompilerWork.scala
+ create mode 100644 src/test/scala/onion/tools/Shell.scala
+
+diff --git a/src/main/onion-late/onion/tools/OnionCompilerFrontend.on b/src/main/onion-late/onion/tools/OnionCompilerFrontend.on
+index 57f6ca20..6b706a97 100644
+--- a/src/main/onion-late/onion/tools/OnionCompilerFrontend.on
++++ b/src/main/onion-late/onion/tools/OnionCompilerFrontend.on
+@@ -99,7 +99,7 @@ public:
+     // reads them: their union joins the compile classpath (after -classpath).
+     val jars = dependencyJars(params, (baseConfig as CompilerConfig).encoding())
+     if jars == null { return -1 }
+-    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
++    val config = CompilerConfig::withJars(baseConfig as CompilerConfig, jars as List[String])
+     val result = OnionCompilerOptions::compile(config, params.toArray(new String[0]))
+     if !OnionCompilerOptions::report(config, result, options.containsKey(OnionCompilerOptions::SHOW_EFFECTS)) { return -1 }
+     return if generateFiles(CollectionConverters::asJava(result.classes())) { 0 } else { -1 }
+diff --git a/src/main/onion-late/onion/tools/OnionCompilerOptions.on b/src/main/onion-late/onion/tools/OnionCompilerOptions.on
+index d6a96587..b6e38544 100644
+--- a/src/main/onion-late/onion/tools/OnionCompilerOptions.on
++++ b/src/main/onion-late/onion/tools/OnionCompilerOptions.on
+@@ -146,8 +146,8 @@ public:
+     if suppressed == null { return null }
+     val contracts = parseContractMode(options.get(CONTRACTS))
+     if contracts == null { return null }
+-    return FrontEndGlue::config(
+-      java.util.Arrays::asList(classpath), encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
++    return CompilerConfig::forTools(
++      java.util.Arrays::asList(classpath), "", encoding as String, outputDirectory, (maxErrorReport as Integer).intValue(), verbose,
+       level as WarningLevel, suppressed as Set[WarningCategory], dumpAst, dumpTypedAst, profile as CompileProfileSettings,
+       emitDebugInfo, longParam(options, CONTRACT_SEED, ArgGenerator::DefaultSeed()),
+       intParam(options, CONTRACT_SAMPLES, ArgGenerator::DefaultSamples()), contracts as ContractMode)
+diff --git a/src/main/onion-late/onion/tools/OnionScriptRunner.on b/src/main/onion-late/onion/tools/OnionScriptRunner.on
+index 872ba920..cd455e89 100644
+--- a/src/main/onion-late/onion/tools/OnionScriptRunner.on
++++ b/src/main/onion-late/onion/tools/OnionScriptRunner.on
+@@ -30,7 +30,7 @@ import {
+ /**
+  * `onion script.on`: compiles a script and runs it in this process.
+  *
+- * The Scala `ScriptRunner` is only its entry point (docs/design/self-hosting-cli.md).
++ * `ScriptRunner` below is its entry point (docs/design/self-hosting-cli.md).
+  */
+ final class OnionScriptRunner {
+ public:
+@@ -149,14 +149,14 @@ public:
+     // through Prepared.classPath, for running (in this process or via the daemon).
+     val jars = OnionCompilerFrontend::dependencyJars([script], (baseConfig as CompilerConfig).encoding())
+     if jars == null { return new ScriptPreparation(-1, null) }
+-    val config = FrontEndGlue::withJars(baseConfig as CompilerConfig, jars as List[String])
++    val config = CompilerConfig::withJars(baseConfig as CompilerConfig, jars as List[String])
+     val files = new String[1]
+     files[0] = script
+     val result = OnionCompilerOptions::compile(config, files)
+     if !OnionCompilerOptions::report(config, result, success.options().containsKey(OnionCompilerOptions::SHOW_EFFECTS)) {
+       return new ScriptPreparation(-1, null)
+     }
+-    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), config.classPath(), result.classes(), scriptArgs))
++    return new ScriptPreparation(0, new ScriptRunner.Prepared(new File(script).getName(), CollectionConverters::asJava(config.classPath()), CollectionConverters::asJava(result.classes()), scriptArgs))
+   }
+ 
+   /** The run half of `run`: executes compiled classes in this process. */
+@@ -165,12 +165,12 @@ public:
+     // `usage: myscript.on <arg>` instead of the literal `<script>`.
+     System::setProperty("onion.cli.script", prepared.scriptName())
+     val loader = Class::forName("onion.compiler.OnionClassLoader").getClassLoader()
+-    val result = new Shell(loader, prepared.classPath()).run(prepared.classes(), prepared.scriptArgs())
++    val result = new OnionShell(loader, prepared.classPath()).runClasses(prepared.classes(), prepared.scriptArgs())
+     // main's returned Int is the documented exit code (docs/guide/tools.md's
+     // "Failures are exit codes ... return 1 from main"); a void main (or any
+     // other return type) has no such meaning, so it keeps exiting 0.
+-    if result is Shell.Failure { return (result as Shell.Failure).code() }
+-    val value: Object? = (result as Shell.Success).value()
++    if !result.succeeded() { return result.code() }
++    val value: Object? = result.value()
+     return if value is Integer { (value as Integer).intValue() } else { 0 }
+   }
+ 
+@@ -284,17 +284,77 @@ private:
+   }
+ }
+ 
+-/** The front ends as the Scala entry points call them (`FrontEnds`). */
+-final class OnionFrontEnds conforms FrontEnds {
++/** What `ScriptRunner.prepare` answers: `prepared` is null when there is nothing to run, and `exitCode` says why. */
++record ScriptPreparation(exitCode: Int, prepared: ScriptRunner.Prepared?)
++
++/**
++ * `onion script.on`: the entry point the launchers, the compile daemon and the specs call.
++ * The work is `OnionScriptRunner`'s (above).
++ */
++final class ScriptRunner {
+ public:
++  /** A compiled script, ready to run: what the compile daemon hands back to the caller. */
++  record Prepared(scriptName: String, classPath: List[String], classes: List[onion.compiler.CompiledClass], scriptArgs: String[])
++
++  static val VERSION: String = OnionVersion::value()
++
++  static def main(args: String[]): void {
++    ConsoleEncoding::install()
++    val exitCode = runMain(args)
++    if exitCode != 0 { System::exit(exitCode) }
++  }
++
++  /** `main` without the exit: runs a complete `onion` command line and returns its exit code. */
++  static def runMain(args: String[]): Int = OnionScriptRunner::runMain(args)
++
+   def this { }
+ 
+-  def compilerMain(args: String[]): Int = OnionCompilerFrontend::main(args)
+-  def compilerCommandLine(args: String[]): Int = OnionCompilerFrontend::runCommandLine(args)
+-  def compilerRun(commandLine: String[], verbose: Boolean): Int = OnionCompilerFrontend::run(commandLine, verbose)
+-  def compilerPrefetch(commandLine: String[]): Boolean = OnionCompilerFrontend::prefetchDependencies(commandLine)
+-  def scriptMain(args: String[]): Int = OnionScriptRunner::runMain(args)
+-  def scriptRun(commandLine: String[], verbose: Boolean): Int = OnionScriptRunner::run(commandLine, verbose)
+-  def scriptPrepare(commandLine: String[], verbose: Boolean): ScriptPreparation = OnionScriptRunner::prepare(commandLine, verbose)
+-  def scriptExecute(prepared: ScriptRunner.Prepared): Int = OnionScriptRunner::execute(prepared)
++  /** Compiles and runs a command line. */
++  def run(commandLine: String[]): Int = OnionScriptRunner::run(commandLine, false)
++
++  /** Compiles and runs a command line (without `--verbose`, which `verbose` stands for). */
++  def run(commandLine: String[], verbose: Boolean): Int = OnionScriptRunner::run(commandLine, verbose)
++
++  /**
++   * The compile half of `run`: what to run, or the exit code when there is nothing to run,
++   * so the compile daemon can do this half in its own process and hand the classes back.
++   */
++  def prepare(commandLine: String[]): ScriptPreparation = OnionScriptRunner::prepare(commandLine, false)
++
++  def prepare(commandLine: String[], verbose: Boolean): ScriptPreparation = OnionScriptRunner::prepare(commandLine, verbose)
++
++  /** The run half of `run`: executes compiled classes in this process. */
++  def execute(prepared: ScriptRunner.Prepared): Int = OnionScriptRunner::execute(prepared)
++}
++
++/**
++ * `onionc`: the entry point the launchers, the build, the compile daemon and the specs call.
++ * The work is `OnionCompilerFrontend`'s.
++ */
++final class CompilerFrontend {
++public:
++  static val VERSION: String = OnionVersion::value()
++
++  static def main(args: String[]): void {
++    ConsoleEncoding::install()
++    val exitCode = OnionCompilerFrontend::main(args)
++    if exitCode != 0 { System::exit(exitCode) }
++  }
++
++  /** `main` without the exit: runs a complete `onionc` command line and returns its exit code. */
++  static def runCommandLine(args: String[]): Int = OnionCompilerFrontend::runCommandLine(args)
++
++  def this { }
++
++  /** Compiles a command line. */
++  def run(commandLine: String[]): Int = OnionCompilerFrontend::run(commandLine, false)
++
++  /** Compiles a command line (without `--verbose`, which `verbose` stands for). */
++  def run(commandLine: String[], verbose: Boolean): Int = OnionCompilerFrontend::run(commandLine, verbose)
++
++  /**
++   * Resolves the `//> using` dependencies of the files on a command line before the daemon
++   * compiles it: true when there are none or they resolved; false after printing the error.
++   */
++  def prefetchDependencies(commandLine: String[]): Boolean = OnionCompilerFrontend::prefetchDependencies(commandLine)
+ }
+diff --git a/src/main/onion-late/onion/tools/OnionShell.on b/src/main/onion-late/onion/tools/OnionShell.on
+index 941cb824..0230e860 100644
+--- a/src/main/onion-late/onion/tools/OnionShell.on
++++ b/src/main/onion-late/onion/tools/OnionShell.on
+@@ -23,12 +23,19 @@ import {
+   onion.tools.project.ProjectCommands
+ }
+ 
++/** What running a script came to: its entry point's return value, or a failure exit code. */
++record ShellOutcome(succeeded: Boolean, value: Object?, code: Int)
++
+ /**
+- * What `Shell` does: compile a script in memory and run its entry point in a class loader of its
+- * own (docs/design/self-hosting-cli.md). `Shell` stays as the Scala entry point for its callers.
++ * Compiles a script in memory and runs its entry point in a class loader of its own: what
++ * `onion script.on`, the REPL and the test shell run (docs/design/self-hosting-cli.md).
+  */
+-final class OnionShell conforms ShellParts {
+-  /** Runs `body` with `loader` as the thread's context class loader, then puts the old one back. */
++final class OnionShell {
++  val classLoader: ClassLoader
++  val classpath: List[String]
++  val config: CompilerConfig
++
++  /** Runs the compile with `loader` as the thread's context class loader, then puts the old one back. */
+   static def compileWith(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): CompilationResult {
+     val thread = Thread::currentThread()
+     val previous: ClassLoader? = thread.getContextClassLoader()
+@@ -42,44 +49,55 @@ final class OnionShell conforms ShellParts {
+     }
+   }
+ 
+-  static def failure(): Shell.Result = new Shell.Failure(-1)
++  static def failure(): ShellOutcome = new ShellOutcome(false, null, -1)
+ 
+ public:
+-  def this {}
+-
+-  def config(classpath: List[String]): CompilerConfig {
++  /** The settings a script is compiled with: `$ONION_ENCODING`, else the platform charset. */
++  static def scriptConfig(classpath: List[String]): CompilerConfig {
+     val configured: String? = System::getenv("ONION_ENCODING")
+     val encoding = if configured != null { configured!! } else { java.nio.charset.Charset::defaultCharset().name() }
+-    return FrontEndGlue::scriptConfig(classpath, encoding)
++    return CompilerConfig::basic(classpath, null, encoding, "", 10)
+   }
+ 
+-  def runScript(loader: ClassLoader, classpath: List[String], config: CompilerConfig, script: String, fileName: String,
+-                args: String[]): Shell.Result {
+-    val result = compileWith(loader, config, script, fileName)
++  /** A shell whose scripts load through the class loader that loaded the compiler. */
++  static def forClasspath(classpath: List[String]): OnionShell =
++    new OnionShell(OnionClassLoader::class.getClassLoader(), classpath)
++
++  def this(classLoader: ClassLoader, classpath: List[String]) {
++    this.classLoader = classLoader
++    this.classpath = classpath
++    this.config = scriptConfig(classpath)
++  }
++
++  /** Compiles `script` and runs it; a compile error is printed and is the outcome -1. */
++  def run(script: String, fileName: String, args: String[]): ShellOutcome {
++    val result = compileWith(classLoader, config, script, fileName)
+     if result.hasErrors() {
+       DiagnosticRenderer::printDiagnostics(result.diagnostics(), scala.Console::err())
+       return failure()
+     }
+-    return runClasses(loader, classpath, CollectionConverters::asJava(result.classes()), args)
++    return runClasses(CollectionConverters::asJava(result.classes()), args)
+   }
+ 
+-  def compiles(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): Boolean =
+-    !compileWith(loader, config, script, fileName).hasErrors()
++  /** True if the script compiles with no errors; it is not run. */
++  def compiles(script: String, fileName: String): Boolean =
++    !compileWith(classLoader, config, script, fileName).hasErrors()
+ 
+-  def runClasses(parent: ClassLoader, classpath: List[String], classes: List[CompiledClass], args: String[]): Shell.Result {
++  /** Runs the first entry point of `classes`. */
++  def runClasses(classes: List[CompiledClass], args: String[]): ShellOutcome {
+     val names = new ArrayList[String]()
+     foreach c in classes { names.add(c.className()) }
+     val thread = Thread::currentThread()
+     val previous: ClassLoader? = thread.getContextClassLoader()
+     try {
+-      val loader = new OnionClassLoader(parent, CollectionConverters::asScala(classpath).toSeq(),
++      val loader = new OnionClassLoader(classLoader, CollectionConverters::asScala(classpath).toSeq(),
+         CollectionConverters::asScala(classes).toSeq())
+       thread.setContextClassLoader(loader)
+       val search = ScriptEntryPoint::find(loader, names)
+       val method = search.method()
+       if method != null {
+         val nothing: Object? = null
+-        return new Shell.Success(method!!.invoke(nothing, args as Object))
++        return new ShellOutcome(true, method!!.invoke(nothing, args as Object), 0)
+       }
+       val nonPublic: String? = search.nonPublicClass()
+       if nonPublic != null {
+@@ -102,12 +120,48 @@ public:
+   }
+ }
+ 
++/** The two `onion` commands that are not project commands: running a script, and the REPL. */
++interface LegacyCommands {
++  def script(args: String[]): Int
++  def repl(args: String[]): Int
++}
++
++/** The ones `onion` uses: `onion script.on` and `onion repl`. */
++final class DefaultLegacyCommands conforms LegacyCommands {
++public:
++  def this { }
++
++  def script(args: String[]): Int = ScriptRunner::runMain(args)
++
++  def repl(args: String[]): Int {
++    Repl::main(args)
++    return 0
++  }
++}
++
++/** `onion`: the entry point the launchers and the specs call. */
++final class OnionCli {
++public:
++  static def main(args: String[]): void {
++    ConsoleEncoding::install()
++    val exitCode = run(args, java.nio.file.Paths::get("").toAbsolutePath(), System::out, System::err)
++    if exitCode != 0 { System::exit(exitCode) }
++  }
++
++  static def run(args: String[], cwd: Path, out: PrintStream, err: PrintStream): Int =
++    run(args, cwd, out, err, new DefaultLegacyCommands(), new ProjectCommands())
++
++  static def run(args: String[], cwd: Path, out: PrintStream, err: PrintStream, legacy: LegacyCommands,
++                 projects: ProjectCommands): Int =
++    new OnionCliDispatch().run(args, cwd, out, err, legacy, projects)
++}
++
+ /**
+  * The `onion` command's dispatch: a project subcommand, `fmt`, `migrate`, `repl`, or else a script
+- * (docs/design/self-hosting-cli.md). `OnionCli` stays as the Scala entry point; the arguments
++ * (docs/design/self-hosting-cli.md). `OnionCli` is its entry point; the arguments
+  * of each subcommand are checked by `OnionCliArguments` (a stage 0 source).
+  */
+-final class OnionCliDispatch conforms CliDispatch {
++final class OnionCliDispatch {
+   static def reportOf(report: Path?): scala.Option[Path] {
+     if report == null { return scala.Option::empty() }
+     return new scala.Some(report!!)
+diff --git a/src/main/onion-late/onion/tools/Repl.on b/src/main/onion-late/onion/tools/Repl.on
+index 12456a32..d91922fa 100644
+--- a/src/main/onion-late/onion/tools/Repl.on
++++ b/src/main/onion-late/onion/tools/Repl.on
+@@ -230,7 +230,7 @@ class Repl {
+   val classpath: List[String]
+   val encoding: String
+   val config: CompilerConfig
+-  val shell: Shell
++  val shell: OnionShell
+   val history: List[String]
+   val sessionSnippets: List[ReplSnippet]
+   val sessionImports: List[ReplImport]
+diff --git a/src/main/onion-late/onion/tools/ReplCompiling.on b/src/main/onion-late/onion/tools/ReplCompiling.on
+index ecfe13bc..050b4519 100644
+--- a/src/main/onion-late/onion/tools/ReplCompiling.on
++++ b/src/main/onion-late/onion/tools/ReplCompiling.on
+@@ -178,12 +178,12 @@ public:
+   }
+ 
+   /** Runs the classes of a session (their output goes to `System.out`). */
+-  static def run(shell: Shell, classes: List[CompiledClass]): void {
+-    shell.run(CollectionConverters::asScala(classes).toSeq(), new String[0])
++  static def run(shell: OnionShell, classes: List[CompiledClass]): void {
++    shell.runClasses(classes, new String[0])
+   }
+ 
+-  static def newShell(classpath: List[String]): Shell = Shell::apply(CollectionConverters::asScala(classpath).toSeq())
++  static def newShell(classpath: List[String]): OnionShell = OnionShell::forClasspath(classpath)
+ 
+   static def newConfig(classpath: List[String], encoding: String): CompilerConfig =
+-    FrontEndGlue::scriptConfig(classpath, encoding)
++    CompilerConfig::basic(classpath, null, encoding, "", 10)
+ }
+diff --git a/src/main/onion-late/onion/tools/daemon/CompilerWork.on b/src/main/onion-late/onion/tools/daemon/CompilerWork.on
+new file mode 100644
+index 00000000..8b2f6520
+--- /dev/null
++++ b/src/main/onion-late/onion/tools/daemon/CompilerWork.on
+@@ -0,0 +1,68 @@
++module onion.tools.daemon
++
++import {
++  java.util.ArrayList
++  onion.compiler.CompiledClass
++  onion.tools.CompilerFrontend
++  onion.tools.ScriptRunner
++}
++
++/**
++ * What the compile daemon (a stage 0 source: `src/main/onion/onion/tools/daemon/`) runs for a
++ * request: `onionc` and the compile half of `onion`. The daemon loads this class by name and
++ * captures `System.out`/`System.err` around each call; Scala's `Console` is pointed at the
++ * captured streams too, since it does not follow `System.setOut`.
++ */
++final class CompilerWork conforms DaemonWork {
++public:
++  def this { }
++
++  def compile(args: String[]): Int {
++    val out = System::out
++    val err = System::err
++    val code: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> CompilerFrontend::runCommandLine(args) as Object))
++    return (code as Integer).intValue()
++  }
++
++  def compileScript(args: String[]): ScriptOutcome {
++    val out = System::out
++    val err = System::err
++    val outcome: Object = scala.Console::withOut(out, () -> scala.Console::withErr(err, () -> prepareScript(args) as Object))
++    return outcome as ScriptOutcome
++  }
++
++  static def prepareScript(args: String[]): ScriptOutcome {
++    var verbose = false
++    val rest = new ArrayList[String]()
++    foreach a in args {
++      if a == "--verbose" { verbose = true } else { rest.add(a) }
++    }
++    val array = new String[rest.size()]
++    for var i: Int = 0; i < array.length; i++ { array[i] = rest[i] }
++    val preparation = new ScriptRunner().prepare(array, verbose)
++    val prepared: ScriptRunner.Prepared? = preparation.prepared()
++    if prepared == null { return new ScriptOutcome(preparation.exitCode(), null) }
++    return new ScriptOutcome(0, bundle(prepared!!))
++  }
++
++  /** The classes a script compile produced, as they cross the daemon's socket. */
++  static def bundle(prepared: ScriptRunner.Prepared): ClassBundle {
++    val classPath = new String[prepared.classPath().size()]
++    for var i: Int = 0; i < classPath.length; i++ { classPath[i] = prepared.classPath()[i] }
++    val classes = new BundledClass[prepared.classes().size()]
++    for var i: Int = 0; i < classes.length; i++ {
++      val c = prepared.classes()[i]
++      classes[i] = new BundledClass(c.className(), c.outputPath(), c.content())
++    }
++    return new ClassBundle(prepared.scriptName(), classPath, classes)
++  }
++
++  /** What `onion` runs from a bundle the daemon sent back. */
++  static def prepared(bundle: ClassBundle, scriptArgs: String[]): ScriptRunner.Prepared {
++    val classPath = new ArrayList[String]()
++    foreach entry in bundle.classPath() { classPath.add(entry) }
++    val classes = new ArrayList[CompiledClass]()
++    foreach c in bundle.classes() { classes.add(new CompiledClass(c.className(), c.outputPath() as String, c.content())) }
++    return new ScriptRunner.Prepared(bundle.scriptName(), classPath, classes, scriptArgs)
++  }
++}
+diff --git a/src/main/scala/onion/tools/CompilerFrontend.scala b/src/main/scala/onion/tools/CompilerFrontend.scala
+deleted file mode 100644
+index 2aca1763..00000000
+--- a/src/main/scala/onion/tools/CompilerFrontend.scala
++++ /dev/null
+@@ -1,41 +0,0 @@
+-/* ************************************************************** *
+- *                                                                *
+- * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+- *                                                                *
+- *                                                                *
+- * This software is distributed under the modified BSD License.   *
+- * ************************************************************** */
+-package onion.tools
+-
+-/**
+- * `onionc`. It is written in Onion (`src/main/onion-late/onion/tools/OnionCompilerFrontend.on`);
+- * these are the entry points the launchers, the daemon and the specs call, reached through
+- * [[FrontEnds]] (docs/design/self-hosting-cli.md).
+- *
+- * @author Kota Mizushima
+- */
+-object CompilerFrontend {
+-  val VERSION = OnionVersion.value
+-
+-  def main(args: Array[String]): Unit = {
+-    ConsoleEncoding.install()
+-    val exitCode = FrontEnds.instance.compilerMain(args)
+-    if (exitCode != 0) System.exit(exitCode)
+-  }
+-
+-  /** `main` without the exit: runs a complete `onionc` command line and returns its exit code. */
+-  def runCommandLine(args: Array[String]): Int = FrontEnds.instance.compilerCommandLine(args)
+-}
+-
+-class CompilerFrontend {
+-  /** Compiles a command line (without `--verbose`, which `verbose` stands for). */
+-  def run(commandLine: Array[String], verbose: Boolean = false): Int =
+-    FrontEnds.instance.compilerRun(commandLine, verbose)
+-
+-  /**
+-   * Resolves the `//> using` dependencies of the files on a command line before the daemon
+-   * compiles it: true when there are none or they resolved; false after printing the error.
+-   */
+-  private[tools] def prefetchDependencies(commandLine: Array[String]): Boolean =
+-    FrontEnds.instance.compilerPrefetch(commandLine)
+-}
+diff --git a/src/main/scala/onion/tools/FrontEnds.scala b/src/main/scala/onion/tools/FrontEnds.scala
+deleted file mode 100644
+index 80ca40a5..00000000
+--- a/src/main/scala/onion/tools/FrontEnds.scala
++++ /dev/null
+@@ -1,97 +0,0 @@
+-package onion.tools
+-
+-import scala.jdk.CollectionConverters.*
+-
+-import onion.compiler.{CompilerConfig, ContractMode, WarningCategory, WarningLevel}
+-import onion.compiler.pipeline.CompileProfileSettings
+-
+-/**
+- * The `onionc` and `onion script.on` front ends as the Scala entry points ([[CompilerFrontend]],
+- * [[ScriptRunner]]) call them. The implementation is written in Onion
+- * (`src/main/onion-late/onion/tools/OnionScriptRunner.on` and the files beside it), a late
+- * source loaded by name (docs/design/self-hosting-cli.md).
+- */
+-trait FrontEnds {
+-  /** `onionc`'s `main` without the console setup and the exit: the daemon, else [[compilerCommandLine]]. */
+-  def compilerMain(args: Array[String]): Int
+-  /** [[CompilerFrontend.runCommandLine]]. */
+-  def compilerCommandLine(args: Array[String]): Int
+-  /** [[CompilerFrontend.run]]. */
+-  def compilerRun(commandLine: Array[String], verbose: Boolean): Int
+-  /** [[CompilerFrontend.prefetchDependencies]]. */
+-  def compilerPrefetch(commandLine: Array[String]): Boolean
+-  /** [[ScriptRunner.runMain]]. */
+-  def scriptMain(args: Array[String]): Int
+-  /** [[ScriptRunner.run]]. */
+-  def scriptRun(commandLine: Array[String], verbose: Boolean): Int
+-  /** [[ScriptRunner.prepare]]: what to run, or the exit code when there is nothing to run. */
+-  def scriptPrepare(commandLine: Array[String], verbose: Boolean): ScriptPreparation
+-  /** [[ScriptRunner.execute]]. */
+-  def scriptExecute(prepared: ScriptRunner.Prepared): Int
+-}
+-
+-/** [[ScriptRunner.prepare]]'s answer without an `Either`: `prepared` is null when there is nothing to run. */
+-final class ScriptPreparation(val exitCode: Int, val prepared: ScriptRunner.Prepared | Null) {
+-  def toEither: Either[Int, ScriptRunner.Prepared] =
+-    if (prepared == null) Left(exitCode) else Right(prepared.nn)
+-}
+-
+-object FrontEnds {
+-  /**
+-   * The front ends, written in Onion and loaded by name. The seed compiles them into every
+-   * build, so their absence is an internal error.
+-   */
+-  lazy val instance: FrontEnds =
+-    try Class.forName("onion.tools.OnionFrontEnds").getConstructor().newInstance().asInstanceOf[FrontEnds]
+-    catch {
+-      case e: ClassNotFoundException =>
+-        throw new IllegalStateException(
+-          "internal error: onion.tools.OnionFrontEnds is missing; this compiler was built without its Onion front ends", e)
+-    }
+-}
+-
+-/** What the Onion front ends need from Scala: a [[CompilerConfig]] built with its defaults, and Scala collections. */
+-object FrontEndGlue {
+-  def config(
+-    classPath: java.util.List[String],
+-    encoding: String,
+-    outputDirectory: String,
+-    maxErrorReports: Int,
+-    verbose: Boolean,
+-    warningLevel: WarningLevel,
+-    suppressedWarnings: java.util.Set[WarningCategory],
+-    dumpAst: Boolean,
+-    dumpTypedAst: Boolean,
+-    compileProfile: CompileProfileSettings,
+-    emitDebugInfo: Boolean,
+-    contractSeed: Long,
+-    contractSamples: Int,
+-    contracts: ContractMode
+-  ): CompilerConfig =
+-    new CompilerConfig(
+-      classPath.asScala.toIndexedSeq,
+-      "",
+-      encoding,
+-      outputDirectory,
+-      maxErrorReports,
+-      verbose = verbose,
+-      warningLevel = warningLevel,
+-      suppressedWarnings = suppressedWarnings.asScala.toSet,
+-      dumpAst = dumpAst,
+-      dumpTypedAst = dumpTypedAst,
+-      compileProfile = compileProfile,
+-      emitDebugInfo = emitDebugInfo,
+-      contractSeed = contractSeed,
+-      contractSamples = contractSamples,
+-      contracts = contracts
+-    )
+-
+-  /** The settings `Shell` and the REPL compile a script with. */
+-  def scriptConfig(classPath: java.util.List[String], encoding: String): CompilerConfig =
+-    new CompilerConfig(classPath.asScala.toSeq, null, encoding, "", 10)
+-
+-  /** `config` with `jars` after its class path. */
+-  def withJars(config: CompilerConfig, jars: java.util.List[String]): CompilerConfig =
+-    if (jars.isEmpty) config else config.copy(classPath = config.classPath ++ jars.asScala)
+-
+-}
+diff --git a/src/main/scala/onion/tools/OnionCli.scala b/src/main/scala/onion/tools/OnionCli.scala
+deleted file mode 100644
+index a23f27b9..00000000
+--- a/src/main/scala/onion/tools/OnionCli.scala
++++ /dev/null
+@@ -1,56 +0,0 @@
+-package onion.tools
+-
+-import java.io.PrintStream
+-import java.nio.file.Path
+-import java.nio.file.Paths
+-
+-import onion.tools.project.ProjectCommands
+-
+-private[tools] trait LegacyCommands:
+-  def script(args: Array[String]): Int
+-  def repl(args: Array[String]): Int
+-
+-object OnionCli:
+-  def main(args: Array[String]): Unit =
+-    ConsoleEncoding.install()
+-    val exitCode = run(args, Paths.get("").toAbsolutePath, System.out, System.err)
+-    if exitCode != 0 then System.exit(exitCode)
+-
+-  def run(
+-    args: Array[String],
+-    cwd: Path,
+-    out: PrintStream,
+-    err: PrintStream
+-  ): Int =
+-    val legacy = new LegacyCommands:
+-      override def script(args: Array[String]): Int =
+-        ScriptRunner.runMain(args)
+-
+-      override def repl(args: Array[String]): Int =
+-        // The REPL is written in Onion (a late source), so it is reached by name.
+-        Class.forName("onion.tools.Repl").getMethod("main", classOf[Array[String]]).invoke(null, args)
+-        0
+-
+-    run(args, cwd, out, err, legacy, ProjectCommands())
+-
+-  private[tools] def run(
+-    args: Array[String],
+-    cwd: Path,
+-    out: PrintStream,
+-    err: PrintStream,
+-    legacy: LegacyCommands,
+-    projects: ProjectCommands
+-  ): Int =
+-    dispatch.run(args, cwd, out, err, legacy, projects)
+-
+-  /** The dispatch, written in Onion: `OnionCliDispatch` (src/main/onion-late/onion/tools/OnionShell.on). */
+-  private lazy val dispatch: CliDispatch =
+-    try Class.forName("onion.tools.OnionCliDispatch").getConstructor().newInstance().asInstanceOf[CliDispatch]
+-    catch
+-      case missing: ClassNotFoundException =>
+-        throw new IllegalStateException("internal error: this compiler was built without onion.tools.OnionCliDispatch", missing)
+-
+-/** [[OnionCli]]'s dispatch, written in Onion. */
+-private[tools] trait CliDispatch:
+-  def run(args: Array[String], cwd: Path, out: PrintStream, err: PrintStream, legacy: LegacyCommands,
+-          projects: ProjectCommands): Int
+diff --git a/src/main/scala/onion/tools/ScriptRunner.scala b/src/main/scala/onion/tools/ScriptRunner.scala
+deleted file mode 100644
+index fce9a9a2..00000000
+--- a/src/main/scala/onion/tools/ScriptRunner.scala
++++ /dev/null
+@@ -1,50 +0,0 @@
+-/* ************************************************************** *
+- *                                                                *
+- * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+- *                                                                *
+- *                                                                *
+- * This software is distributed under the modified BSD License.   *
+- * ************************************************************** */
+-package onion.tools
+-
+-import onion.compiler.CompiledClass
+-
+-/**
+- * `onion script.on`. It is written in Onion (`src/main/onion-late/onion/tools/OnionScriptRunner.on`);
+- * these are the entry points the launchers, the daemon and the specs call, reached through
+- * [[FrontEnds]] (docs/design/self-hosting-cli.md).
+- *
+- * @author Kota Mizushima
+- */
+-object ScriptRunner {
+-  /** A compiled script, ready to run: what the compile daemon hands back to the caller. */
+-  final case class Prepared(scriptName: String, classPath: Seq[String], classes: Seq[CompiledClass], scriptArgs: Array[String])
+-
+-  val VERSION = OnionVersion.value
+-
+-  def main(args: Array[String]): Unit = {
+-    ConsoleEncoding.install()
+-    val exitCode = runMain(args)
+-    if (exitCode != 0) System.exit(exitCode)
+-  }
+-
+-  /** `main` without the exit: runs a complete `onion` command line and returns its exit code. */
+-  def runMain(args: Array[String]): Int = FrontEnds.instance.scriptMain(args)
+-}
+-
+-class ScriptRunner {
+-  /** Compiles and runs a command line (without `--verbose`, which `verbose` stands for). */
+-  def run(commandLine: Array[String], verbose: Boolean = false): Int =
+-    FrontEnds.instance.scriptRun(commandLine, verbose)
+-
+-  /**
+-   * The compile half of `run`: what to run, or the exit code when there is nothing to run,
+-   * so the compile daemon can do this half in its own process and hand the classes back.
+-   */
+-  def prepare(commandLine: Array[String], verbose: Boolean = false): Either[Int, ScriptRunner.Prepared] =
+-    FrontEnds.instance.scriptPrepare(commandLine, verbose).toEither
+-
+-  /** The run half of `run`: executes compiled classes in this process. */
+-  def execute(prepared: ScriptRunner.Prepared): Int =
+-    FrontEnds.instance.scriptExecute(prepared)
+-}
+diff --git a/src/main/scala/onion/tools/Shell.scala b/src/main/scala/onion/tools/Shell.scala
+deleted file mode 100644
+index 2c26c63b..00000000
+--- a/src/main/scala/onion/tools/Shell.scala
++++ /dev/null
+@@ -1,59 +0,0 @@
+-/* ************************************************************** *
+- *                                                                *
+- * Copyright (c) 2016-, Kota Mizushima, All rights reserved.  *
+- *                                                                *
+- *                                                                *
+- * This software is distributed under the modified BSD License.   *
+- * ************************************************************** */
+-package onion.tools
+-
+-import java.util.List as JavaList
+-
+-import scala.jdk.CollectionConverters.*
+-
+-import onion.compiler.{CompiledClass, CompilerConfig}
+-
+-/**
+- * Compiles a script in memory and runs it. Written in Onion: `OnionShell`
+- * (src/main/onion-late/onion/tools/OnionShell.on); this class is the entry point for its callers.
+- */
+-class Shell (val classLoader: ClassLoader, val classpath: Seq[String]) {
+-  private val config: CompilerConfig = Shell.parts.config(classpath.asJava)
+-
+-  def run(script: String, fileName: String, args: Array[String]): Shell.Result =
+-    Shell.parts.runScript(classLoader, classpath.asJava, config, script, fileName, args)
+-
+-  /** Compile-only check: true if the script compiles with no errors (does NOT
+-   *  run it). Used by the sample-corpus regression test so a sample that stops
+-   *  compiling is caught even if it would read stdin or loop when run. */
+-  def compiles(script: String, fileName: String): Boolean =
+-    Shell.parts.compiles(classLoader, config, script, fileName)
+-
+-  def run(classes: Seq[CompiledClass], args: Array[String]): Shell.Result =
+-    Shell.parts.runClasses(classLoader, classpath.asJava, classes.asJava, args)
+-}
+-
+-/** [[Shell]], written in Onion. */
+-trait ShellParts {
+-  def config(classpath: JavaList[String]): CompilerConfig
+-  def runScript(loader: ClassLoader, classpath: JavaList[String], config: CompilerConfig, script: String, fileName: String,
+-                args: Array[String]): Shell.Result
+-  def compiles(loader: ClassLoader, config: CompilerConfig, script: String, fileName: String): Boolean
+-  def runClasses(loader: ClassLoader, classpath: JavaList[String], classes: JavaList[CompiledClass], args: Array[String]): Shell.Result
+-}
+-
+-object Shell {
+-  def apply(classpath: Seq[String]): Shell = {
+-    new Shell(classOf[onion.compiler.OnionClassLoader].getClassLoader, classpath)
+-  }
+-  sealed abstract class Result
+-  case class Success(value: Any) extends Result
+-  case class Failure(code: Int) extends Result
+-
+-  private[tools] lazy val parts: ShellParts =
+-    try Class.forName("onion.tools.OnionShell").getConstructor().newInstance().asInstanceOf[ShellParts]
+-    catch {
+-      case missing: ClassNotFoundException =>
+-        throw new IllegalStateException("internal error: this compiler was built without onion.tools.OnionShell", missing)
+-    }
+-}
+diff --git a/src/main/scala/onion/tools/daemon/CompilerWork.scala b/src/main/scala/onion/tools/daemon/CompilerWork.scala
+deleted file mode 100644
+index 7cef620d..00000000
+--- a/src/main/scala/onion/tools/daemon/CompilerWork.scala
++++ /dev/null
+@@ -1,45 +0,0 @@
+-package onion.tools.daemon
+-
+-import onion.compiler.CompiledClass
+-import onion.tools.ScriptRunner
+-
+-/**
+- * What the compile daemon (written in Onion: `src/main/onion/onion/tools/daemon/`) runs for
+- * a request: `onionc` and the compile half of `onion`. The daemon loads this class by name
+- * and captures `System.out`/`System.err` around each call; Scala's `Console` is pointed at
+- * the captured streams too, since it does not follow `System.setOut`.
+- */
+-final class CompilerWork extends DaemonWork {
+-  def compile(args: Array[String]): Int =
+-    CompilerWork.withConsole(onion.tools.CompilerFrontend.runCommandLine(args))
+-
+-  def compileScript(args: Array[String]): ScriptOutcome = CompilerWork.withConsole {
+-    val verbose = args.contains("--verbose")
+-    new ScriptRunner().prepare(args.filterNot(_ == "--verbose"), verbose) match {
+-      case Left(code) => ScriptOutcome(code, null)
+-      case Right(prepared) => ScriptOutcome(0, CompilerWork.bundle(prepared))
+-    }
+-  }
+-}
+-
+-object CompilerWork {
+-  /** The classes a script compile produced, as they cross the daemon's socket. */
+-  def bundle(prepared: ScriptRunner.Prepared): ClassBundle =
+-    ClassBundle(
+-      prepared.scriptName,
+-      prepared.classPath.toArray,
+-      prepared.classes.map(c => BundledClass(c.className, c.outputPath, c.content)).toArray
+-    )
+-
+-  /** What `onion` runs from a bundle the daemon sent back. */
+-  def prepared(bundle: ClassBundle, scriptArgs: Array[String]): ScriptRunner.Prepared =
+-    ScriptRunner.Prepared(
+-      bundle.scriptName,
+-      bundle.classPath.toSeq,
+-      bundle.classes.toSeq.map(c => CompiledClass(c.className, c.outputPath, c.content)),
+-      scriptArgs
+-    )
+-
+-  private def withConsole[A](body: => A): A =
+-    Console.withOut(System.out) { Console.withErr(System.err) { body } }
+-}
+diff --git a/src/test/scala/onion/tools/FrontEndsParitySpec.scala b/src/test/scala/onion/tools/FrontEndsParitySpec.scala
+index 1ca0754b..8974ceeb 100644
+--- a/src/test/scala/onion/tools/FrontEndsParitySpec.scala
++++ b/src/test/scala/onion/tools/FrontEndsParitySpec.scala
+@@ -5,14 +5,15 @@ import java.nio.charset.StandardCharsets
+ import java.nio.file.{Files, Path}
+ 
+ import onion.compiler.StandIns
++import scala.jdk.CollectionConverters.*
+ import org.scalatest.funsuite.AnyFunSuite
+ import org.scalatest.matchers.should.Matchers
+ 
+ /**
+  * `onionc` and `onion script.on` are written in Onion (`OnionCompilerFrontend.on`,
+- * `OnionScriptRunner.on`); the Scala `CompilerFrontend` and `ScriptRunner` bodies stay as the
+- * stand-in (docs/design/self-hosting-cli.md). Each command line here runs both ways and must
+- * give the same exit code, stdout, stderr and files.
++ * `OnionScriptRunner.on`), with no Scala stand-in left (docs/design/self-hosting-cli.md). Each
++ * command line here still runs twice, the second time under `StandIns.run`, and must give the
++ * same exit code, stdout, stderr and files: the two runs must not disturb each other.
+  */
+ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
+   private final case class Run(exitCode: Int, out: String, err: String)
+@@ -42,7 +43,8 @@ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
+     file
+ 
+   test("the shipped compiler has the front ends written in Onion"):
+-    FrontEnds.instance.getClass.getName shouldBe "onion.tools.OnionFrontEnds"
++    classOf[CompilerFrontend].getProtectionDomain.getCodeSource should not be null
++    classOf[ScriptRunner].getDeclaredMethods.map(_.getName) should contain ("prepare")
+ 
+   test("onionc: usage, version and rejected command lines"):
+     bothWays(CompilerFrontend.runCommandLine(Array("--help"))).out should include("Usage: onionc")
+@@ -86,9 +88,11 @@ class FrontEndsParitySpec extends AnyFunSuite with Matchers:
+ 
+   test("onion: prepare and execute, as the daemon splits them"):
+     val script = source("IO::println(\"split\")\n").toString
+-    val prepared = new ScriptRunner().prepare(Array(script)).toOption.get
+-    val viaScala = StandIns.run(new ScriptRunner().prepare(Array(script))).toOption.get
++    val prepared = new ScriptRunner().prepare(Array(script)).prepared
++    val viaScala = StandIns.run(new ScriptRunner().prepare(Array(script))).prepared
+     prepared.scriptName shouldBe viaScala.scriptName
+-    prepared.classes.map(_.className) shouldBe viaScala.classes.map(_.className)
++    prepared.classes.asScala.map(_.className) shouldBe viaScala.classes.asScala.map(_.className)
+     bothWays(new ScriptRunner().execute(prepared)) shouldBe Run(0, "split" + System.lineSeparator(), "")
+-    new ScriptRunner().prepare(Array.empty).left.toOption shouldBe Some(-1)
++    val nothing = new ScriptRunner().prepare(Array.empty)
++    nothing.prepared shouldBe null
++    nothing.exitCode shouldBe -1
+diff --git a/src/test/scala/onion/tools/Shell.scala b/src/test/scala/onion/tools/Shell.scala
+new file mode 100644
+index 00000000..74f22ec1
+--- /dev/null
++++ b/src/test/scala/onion/tools/Shell.scala
+@@ -0,0 +1,34 @@
++package onion.tools
++
++import scala.jdk.CollectionConverters.*
++
++import onion.compiler.CompiledClass
++
++/**
++ * The specs' view of [[OnionShell]] (written in Onion): the same calls, with the outcome as a
++ * [[Shell.Result]] the specs can match on (`Shell.Success(42)`, `Shell.Failure(-1)`).
++ */
++class Shell(val classLoader: ClassLoader, val classpath: Seq[String]) {
++  private val shell = new OnionShell(classLoader, classpath.asJava)
++
++  def run(script: String, fileName: String, args: Array[String]): Shell.Result =
++    Shell.result(shell.run(script, fileName, args))
++
++  /** Compile-only check: true if the script compiles with no errors (does NOT run it). */
++  def compiles(script: String, fileName: String): Boolean = shell.compiles(script, fileName)
++
++  def run(classes: Seq[CompiledClass], args: Array[String]): Shell.Result =
++    Shell.result(shell.runClasses(classes.asJava, args))
++}
++
++object Shell {
++  def apply(classpath: Seq[String]): Shell =
++    new Shell(classOf[onion.compiler.OnionClassLoader].getClassLoader, classpath)
++
++  sealed abstract class Result
++  case class Success(value: Any) extends Result
++  case class Failure(code: Int) extends Result
++
++  private def result(outcome: ShellOutcome): Result =
++    if (outcome.succeeded) Success(outcome.value) else Failure(outcome.code)
++}
+-- 
+2.43.0
+

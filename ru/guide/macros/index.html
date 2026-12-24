@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Макросы - Onion Programming Language</title>
+<meta name="description" content="Макрос в Onion — это определение синтаксиса. Оно говорит, как выглядит использование, какой тип у каждой части и что всё это означает. Макросом можно…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Макросы - Onion Programming Language">
+<meta property="og:description" content="Макрос в Onion — это определение синтаксиса. Оно говорит, как выглядит использование, какой тип у каждой части и что всё это означает. Макросом можно…">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/" class="open">Руководство по языку</a></li>
+<li><a href="../testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li class="open"><a class="tab" href="../overview/">Руководство по языку</a><ul>
+<li><a href="../overview/">Обзор</a></li>
+<li><a href="../basic-syntax/">Базовый синтаксис</a></li>
+<li><a href="../variables-and-types/">Переменные и типы</a></li>
+<li><a href="../control-flow/">Управление потоком</a></li>
+<li><a href="../functions/">Функции</a></li>
+<li><a href="../classes-and-objects/">Классы и объекты</a></li>
+<li><a href="../inheritance/">Наследование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../lambda-expressions/">Лямбда-выражения</a></li>
+<li><a href="../collections/">Коллекции</a></li>
+<li><a href="../type-classes/">Классы типов</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Инструменты (tool) и права</a></li>
+<li><a href="./" aria-current="page">Макросы</a></li>
+<li><a href="../web-apps/">Веб-приложения</a></li>
+<li><a href="../../tools/ai-agents/">ИИ-агенты</a></li>
+<li><a href="../scripting/">Скрипты</a></li>
+<li><a href="../java-interop/">Взаимодействие с Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">Макросы<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#reading-a-definition">Как читать определение</a></li>
+<li><a href="#blocks">Блоки</a></li>
+<li><a href="#errors">Ошибки</a></li>
+<li><a href="#looking-at-what-was-written">Как узнать, что было написано</a></li>
+<li><a href="#importing">Импорт</a></li>
+<li><a href="#rules-for-a-definition">Правила определения</a></li>
+<li><a href="#in-the-editor">В редакторе</a></li>
+</ul></details>
+<p>Макрос в Onion — это <strong>определение синтаксиса</strong>. Оно говорит, как выглядит использование, какой тип у каждой части и что всё это означает. Макросом можно пользоваться, не зная, во что он раскрывается.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p>Запустите командой <code>onion main.on</code>: модуль <code>timing</code> будет найден в лежащем рядом <code>timing.on</code>.</p>
+<h2 id="reading-a-definition">Как читать определение<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="Часть / Значение" tabindex="0"><table>
+<thead><tr><th>Часть</th><th>Значение</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>имя синтаксиса — для <code>import syntax</code> и для других шаблонов</td></tr>
+<tr><td><code>[T]</code></td><td>параметры типа, выводятся при каждом использовании</td></tr>
+<tr><td><code>PATTERN</code></td><td>точный вид использования</td></tr>
+<tr><td><code>RESULT</code></td><td>тип использования</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>выражение, которое оно обозначает</td></tr>
+</tbody></table></div>
+<p>В шаблоне <code>name:Kind</code> — это переменная, а <code>"word"</code> пишется как есть.</p>
+<div class="table" role="region" aria-label="Вид / Принимает" tabindex="0"><table>
+<thead><tr><th>Вид</th><th>Принимает</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>выражение типа <code>T</code>, вычисляется один раз</td></tr>
+<tr><td><code>Literal[T]</code></td><td>литерал типа <code>T</code></td></tr>
+<tr><td><code>Type[T]</code></td><td>тип в виде <code>Class[T]</code>: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>новое имя, которое <code>with</code> передаёт блоку</td></tr>
+<tr><td><code>Block[T]</code></td><td><code>{ ... }</code> со значением типа <code>T</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td><code>{ ... }</code>, который шаблон выполняет в цикле: <code>break</code> и <code>continue</code> действуют на этот цикл</td></tr>
+<tr><td>имя синтаксиса</td><td>только эта форма: <code>limit:seconds</code> принимает <code>1s</code>, но не переменную</td></tr>
+</tbody></table></div>
+<p>Есть две формы использования:</p>
+<ul>
+<li><strong>Выражение и слово</strong>, например <code>1s</code> или <code>500ms</code>. Это обычное выражение, и связывает оно сильнее, чем <code>+</code>. Обе части стоят на одной строке.</li>
+<li><strong><code>name!( ... )</code></strong>, после которого идёт блок, если он есть в шаблоне.</li>
+</ul>
+<h2 id="blocks">Блоки<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Добавьте в <code>timing.on</code> второй синтаксис. Он выполняет свой блок заново, если тот выбросил исключение:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p><code>return</code>, <code>break</code> и <code>continue</code> внутри блока действуют на <strong>ваш</strong> код, а не на шаблон:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> даёт блоку переменную с именем, выбранным при использовании:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>Имена в шаблоне и имена в месте использования никогда не конфликтуют, даже если совпадают.</p>
+<h2 id="errors">Ошибки<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Неверное использование — это ошибка в том месте, где вы его написали, ещё до раскрытия:</p>
+<div class="table" role="region" aria-label="Написано / Ошибка" tabindex="0"><table>
+<thead><tr><th>Написано</th><th>Ошибка</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: ожидается Expr[Int], а здесь Literal[String]</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: ожидается "times", а здесь <code>time</code></td></tr>
+<tr><td><code>println(1s)</code> без импорта</td><td>E0124 с указанием строки, которую нужно добавить</td></tr>
+</tbody></table></div>
+<p>Определение может добавить своё сообщение. Определения с одним именем проверяются сверху вниз:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p>Теперь <code>within!(3) { ... }</code> сообщает «Write a unit: 3s or 500ms.» (E0127).</p>
+<h2 id="looking-at-what-was-written">Как узнать, что было написано<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Шаблон может делать выбор по синтаксическому типу аргумента. Выбор происходит при компиляции:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>В варианте указывается <code>Literal[T]</code>, <code>Name</code> или синтаксис: <code>case t: seconds =&gt;</code>.</li>
+<li>Условие <code>if</code> сравнивает значение литерала. Вызывать ваши функции оно не может.</li>
+<li><code>case _</code> обязателен. Ветвь вида <code>error("...")</code> отвергает использование (E0127).</li>
+</ul>
+<p><code>x.text</code> — это исходный текст аргумента:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> завершается с сообщением «failed: xs.size == 3».</p>
+<h2 id="importing">Импорт<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> импортирует один синтаксис, а <code>timing.*</code> — все.</li>
+<li>Эта строка стоит после <code>import { ... }</code>.</li>
+<li>Модуль <code>a.b</code> ищется в компилируемых файлах, затем в <code>a/b.on</code> или <code>b.on</code> рядом с импортирующим файлом, затем в classpath.</li>
+<li>Скомпилированный модуль несёт свой синтаксис с собой, поэтому jar и зависимость проекта работают так же.</li>
+<li>Синтаксис нельзя использовать в том файле, где он определён.</li>
+<li>Если два модуля предлагают одну и ту же форму, её использование — ошибка (E0125). Импорт по имени важнее, чем <code>.*</code>.</li>
+</ul>
+<h2 id="rules-for-a-definition">Правила определения<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Компилятор проверяет определение, даже если им никто не пользуется (E0126 или обычные ошибки типов).</p>
+<ul>
+<li>Слово, завершающее выражение, — это один идентификатор. Оно не может быть числовым суффиксом: <code>3d</code> — это Double.</li>
+<li>Между двумя переменными стоит слово или запятая.</li>
+<li>В шаблоне нельзя использовать <code>return</code>, <code>this</code>, <code>super</code> и метки циклов.</li>
+<li>Шаблон упоминает свой блок один раз. Чтобы выполнить его снова, поместите его в цикл.</li>
+<li>Шаблон использует только открытые члены и никаких <code>internal</code>-классов: он выполняется внутри других модулей.</li>
+<li>Шаблон не может читать <code>val</code> и <code>var</code> верхнего уровня своего файла. Функции использовать можно.</li>
+<li><code>Name</code> и <code>Type</code> допустимы только внутри <code>name!( ... )</code>.</li>
+</ul>
+<h2 id="in-the-editor">В редакторе<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Языковой сервер показывает шаблон при наведении, переводит от использования к определению и дополняет импортированные формы и их слова. Сам синтаксис там переименовать нельзя.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/macros.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../tools/"><span>Назад</span>Инструменты (tool) и права</a>
+<a class="next" rel="next" href="../web-apps/"><span>Далее</span>Веб-приложения</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#reading-a-definition">Как читать определение</a></li>
+<li><a href="#blocks">Блоки</a></li>
+<li><a href="#errors">Ошибки</a></li>
+<li><a href="#looking-at-what-was-written">Как узнать, что было написано</a></li>
+<li><a href="#importing">Импорт</a></li>
+<li><a href="#rules-for-a-definition">Правила определения</a></li>
+<li><a href="#in-the-editor">В редакторе</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

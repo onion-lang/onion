@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>デバッグ - Onion Programming Language</title>
+<meta name="description" content="まずエラーの報告を読みます。次に値を表示します。デバッガで止めるのは、その後です。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="デバッグ - Onion Programming Language">
+<meta property="og:description" content="まずエラーの報告を読みます。次に値を表示します。デバッガで止めるのは、その後です。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/debugging/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/debugging/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/debugging/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/debugging/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/debugging/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/debugging/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/debugging/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/debugging/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/debugging/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/debugging/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/debugging/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/debugging/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/debugging/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/">言語ガイド</a></li>
+<li><a href="../testing/" class="open">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../overview/">言語ガイド</a></li>
+<li class="open"><a class="tab" href="../testing/">実務で使う</a><ul>
+<li><a href="../testing/">テスト</a></li>
+<li><a href="./" aria-current="page">デバッグ</a></li>
+<li><a href="../database/">データベース</a></li>
+<li><a href="../production/">本番運用</a></li>
+<li><a href="../style/">コーディング規約</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="_1">デバッグ<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_2">報告を読む</a></li>
+<li><a href="#_3">表示とログ</a></li>
+<li><a href="#_4">型を尋ねる</a></li>
+<li><a href="#_5">ステップ実行せずに変数を見る</a></li>
+<li><a href="#_6">行で止める</a></li>
+<li class="sub"><a href="#jdb">jdb</a></li>
+<li><a href="#_7">止まったままのプログラム、遅いプログラム</a></li>
+<li><a href="#_8">本番でだけ起きるとき</a></li>
+<li><a href="#_9">コンパイラがおかしいとき</a></li>
+<li><a href="#_10">次のステップ</a></li>
+</ul></details>
+<p>まずエラーの報告を読みます。次に値を表示します。デバッガで止めるのは、その後です。</p>
+<h2 id="_2">報告を読む<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>スクリプトは、失敗した行の番号と中身を表示します。<code>onion run</code> も同じで、そこまでの呼び出し元も示します。</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion cart.on
+cart.on:6: error: IllegalArgumentException: negative count: ink
+  6 |     <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+  (run with --stacktrace <span class="k">for</span> the full JVM trace)
+</code></pre></div>
+<div class="table" role="region" aria-label="実行したもの / スタックトレース全体を見るには" tabindex="0"><table>
+<thead><tr><th>実行したもの</th><th>スタックトレース全体を見るには</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion script.on</code></td><td><code>onion --stacktrace script.on</code></td></tr>
+<tr><td><code>onion run</code></td><td><code>onion run --verbose</code></td></tr>
+<tr><td><code>onion test</code></td><td>失敗した行は報告に出ます。<code>--verbose</code> は、テストが表示したものも見せます</td></tr>
+<tr><td><code>java -jar app.jar</code></td><td>いつも表示されます</td></tr>
+</tbody></table></div>
+<p>トレースでは、自分のファイルを探します。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">    at cartMain.total(cart.on:6)
+    at mainMain.main(main.on:3)
+</code></pre></div>
+<p><code>cart.on</code> の関数は、<code>cartMain</code> というクラスに入っています。ラムダのコードは、<code>cartMain$Closure1</code> のような別のクラスに入ります。</p>
+<h2 id="_3">表示とログ<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong><code>println(x)</code></strong> が手軽です。レコード、リスト、マップは中身が出ます。</li>
+<li><strong><code>Log::debug("cache", ["size": n])</code></strong> は、プログラムに残しておけます。<code>ONION_LOG=debug</code> のときだけ表示されます。</li>
+</ul>
+<h2 id="_4">型を尋ねる<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>型についてコンパイラと意見が合わないときは、尋ねてください。REPL の <code>:type</code> は、コードを実行しません。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion repl
+onion&gt; val x = [1, 2]
+onion&gt; :type x.map { y -&gt; y * 2.0 }
+x.map { y -&gt; y * 2.0 }: List[Double]
+</code></pre></div>
+<p><a href="../../tools/language-server/">言語サーバー</a>につないだエディタなら、名前にカーソルを合わせると型が出ます。</p>
+<h2 id="_5">ステップ実行せずに変数を見る<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion debug</code> は、プログラムを一度だけ実行して報告を書きます。デバッガの前に人が座る必要がないので、
+AI エージェントにも、ログに残すときにも、急ぐときにも向いています。例外には、すべての呼び出し元の変数が付きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item(<span class="s">"pen"</span>, 120, 2), new Item(<span class="s">"ink"</span>, 80, -1)]))
+    args: String[] = []
+exit code: 1
+</code></pre></div>
+<p>値がどうやってできたかを見るには、関数を追跡します。各行に、その行が変えたものが付きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    <span class="c"># sum = 0</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=pen, price=120, count=2)</span>
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    7 | sum += i.price() * i.count()    <span class="c"># sum: 0 -&gt; 240</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=ink, price=80, count=-1)</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="見たいもの / オプション" tabindex="0"><table>
+<thead><tr><th>見たいもの</th><th>オプション</th></tr>
+</thead>
+<tbody>
+<tr><td>ある行や関数での変数</td><td><code>--at 7</code>、<code>--at cart.on:7</code>、<code>--at total</code>、<code>--at Cart.total</code></td></tr>
+<tr><td>気になる回だけ</td><td><code>--at "7 if sum &gt; 100"</code></td></tr>
+<tr><td>すべての変数の代わりに、いくつかの式</td><td><code>--at 7 --show "i.name()" --show "sum / 2"</code></td></tr>
+<tr><td>関数のすべての行</td><td><code>--trace total</code></td></tr>
+<tr><td>プログラムが捕まえた例外も</td><td><code>--caught</code></td></tr>
+<tr><td>1 か所につき、最初の 5 回より多く</td><td><code>--hits 50</code></td></tr>
+<tr><td>60 秒待たずに答えを</td><td><code>--timeout 5</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>使える対象</strong>は、スクリプトとプロジェクトです。プロジェクトは <code>onion debug run -- &lt;引数&gt;</code>、テストは
+<code>onion debug test &lt;名前&gt;</code> とします。オプションは、これらの語より前に書きます。</li>
+<li><strong>終わらないプログラム</strong>は、制限時間で止めます。そのとき各スレッドがどこにいるかを、変数と一緒に報告します。デッドロックなら、だれがロックを持っているかも出ます。</li>
+<li><strong>プログラムが表示したもの</strong>は、<code>out|</code> か <code>err|</code> に続けて、停止と停止のあいだの実際の位置に出ます。長い出力は、最初と最後の行だけを残します。</li>
+<li><strong>値の表示</strong>には、その値の <code>toString()</code> を実行します。<code>--show</code> や <code>if</code> も、プログラムのメソッドを呼べます。</li>
+<li><strong>終了コード</strong>は、プログラムを実行できれば <code>0</code> です。プログラム自身の終了コードは、最後の行に出ます。</li>
+</ul>
+<h2 id="_6">行で止める<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>VS Code に <a href="../../tools/language-server/#vscode">Onion の拡張</a>を入れているなら、行の左の余白をクリックして
+F5 キーを押します。プログラムがそこで止まり、変数が見えます。</p>
+<p>Debug Adapter Protocol に対応したほかのエディタ（Neovim や Emacs など）でも、同じことができます。
+<code>onion-lsp --debug-adapter</code> を<a href="../../tools/language-server/#_12">設定してください</a>。</p>
+<h3 id="jdb">jdb<a class="anchor" href="#jdb" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>JVM のデバッガなら、どれでも Onion のプログラムを止めて変数を見られます。デバッガを待つように起動します。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span>
+onion run                 <span class="c"># または onion script.on</span>
+</code></pre></div>
+<p>別のターミナルから接続します。<code>jdb</code> は JDK に付いています。</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at cartMain:7
+main[1] run
+Breakpoint hit: "thread=main", cartMain.total(), line=7 bci=83
+main[1] locals
+Method arguments:
+items = instance of java.util.ArrayList(id=1237)
+Local variables:
+sum = 0
+i = instance of Item(id=1238)
+main[1] print i
+ i = "Item(name=pen, price=120, count=2)"
+main[1] where
+  [1] cartMain.total (cart.on:7)
+  [2] mainMain.main (main.on:3)
+</code></pre></div>
+<div class="table" role="region" aria-label="コマンド / 働き" tabindex="0"><table>
+<thead><tr><th>コマンド</th><th>働き</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stop at cartMain:7</code>、<code>stop in Item.name</code></td><td>行またはメソッドにブレークポイントを置く</td></tr>
+<tr><td><code>locals</code>、<code>print i</code></td><td>変数をすべて、または一つだけ表示する</td></tr>
+<tr><td><code>next</code>、<code>step</code>、<code>cont</code></td><td>次の行へ、呼び出しの中へ、または先へ進む</td></tr>
+<tr><td><code>catch java.lang.IllegalArgumentException</code></td><td>その例外が投げられた所で止まる</td></tr>
+</tbody></table></div>
+<ul>
+<li>jar では、同じオプションを Java に渡します: <code>java -agentlib:jdwp=... -jar app.jar</code>。</li>
+<li>終わったら <code>unset ONION_JAVA_OPTS</code> を実行します。忘れると、どの <code>onion</code> コマンドもデバッガを待ちます。</li>
+<li><strong>アドレスは <code>127.0.0.1</code> のままにしてください。</strong> このポートに届く人は、あなたの権限でコードを動かせます。</li>
+</ul>
+<h2 id="_7">止まったままのプログラム、遅いプログラム<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>JDK の道具は、動いている Onion のプログラムにも使えます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jps -l                                   <span class="c"># プロセス番号</span>
+jcmd &lt;pid&gt; Thread.print                  <span class="c"># 各スレッドがいましていること</span>
+jcmd &lt;pid&gt; GC.class_histogram            <span class="c"># メモリを占めているオブジェクト</span>
+</code></pre></div>
+<p><code>Thread.print</code> には、トレースと同じように関数名と行番号が出ます。数秒おいて二度取ってください。両方に出る行が、プログラムの待っている所です。</p>
+<p>どこに時間がかかっているかは、Flight Recorder で記録します。できたファイルは
+<a href="https://jdk.java.net/jmc/">JDK Mission Control</a> で開きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-XX:StartFlightRecording=filename=run.jfr"</span> onion report.on
+jfr summary run.jfr
+</code></pre></div>
+<p>一部分の時間だけを計るには、<code>Timing::measure("load") { load() }</code> を使います。</p>
+<h2 id="_8">本番でだけ起きるとき<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>あとで探せるように、項目を付けてログを書きます: <code>Log::error("could not save", ["id": id], e)</code>。</li>
+<li><code>server.accessLog()</code> は、リクエストごとに <code>id</code> を付けます。例外の行にも同じ <code>id</code> が出ます。</li>
+<li>ログ、メトリクス、死活監視は<a href="../production/">本番運用</a>にあります。</li>
+</ul>
+<h2 id="_9">コンパイラがおかしいとき<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>コンパイラが異常終了したり、プログラムがソースと違う動きをしたりするのは、Onion のバグです。プログラムをできるだけ短くして、<a href="https://github.com/onion-lang/onion/issues/new?template=friction.md">報告してください</a>。</p>
+<h2 id="_10">次のステップ<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../tools/script-runner/">スクリプトランナー</a> - <code>onion</code> のすべてのオプション</li>
+<li><a href="../../reference/error-codes/">エラーコード</a> - コンパイルエラーの意味</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/debugging.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../testing/"><span>前へ</span>テスト</a>
+<a class="next" rel="next" href="../database/"><span>次へ</span>データベース</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_2">報告を読む</a></li>
+<li><a href="#_3">表示とログ</a></li>
+<li><a href="#_4">型を尋ねる</a></li>
+<li><a href="#_5">ステップ実行せずに変数を見る</a></li>
+<li><a href="#_6">行で止める</a></li>
+<li class="sub"><a href="#jdb">jdb</a></li>
+<li><a href="#_7">止まったままのプログラム、遅いプログラム</a></li>
+<li><a href="#_8">本番でだけ起きるとき</a></li>
+<li><a href="#_9">コンパイラがおかしいとき</a></li>
+<li><a href="#_10">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

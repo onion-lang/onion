@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: typing method bodies - Onion Programming Language</title>
+<meta name="description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: typing method bodies - Onion Programming Language">
+<meta property="og:description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-method-bodies/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="./" aria-current="page">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-typing-method-and-constructor-bodies">Self-hosting: typing method and constructor bodies<a class="anchor" href="#self-hosting-typing-method-and-constructor-bodies" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#default-arguments">Default arguments</a></li>
+<li><a href="#constructor-delegation">Constructor delegation</a></li>
+<li><a href="#body-setup">Body setup</a></li>
+<li><a href="#contract-clauses">Contract clauses</a></li>
+</ul></details>
+<blockquote>
+<p><strong>Historical.</strong> The Scala classes, stand-ins and <code>-Donion.standins</code> switches named below are
+gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+<a href="../self-hosting-endgame/">status and verification</a>.</p>
+</blockquote>
+<p>How the compiler sets up and checks a method's or constructor's body, written in Onion (see
+<a href="../self-hosting-bootstrap/">self-hosting-bootstrap.md</a>, "Late sources"). The Scala stand-in in
+<code>MethodBodySupport</code> is removed; that class now only delegates, and a missing Onion class is an
+internal error.</p>
+<div class="table" role="region" aria-label="Part / Onion source (src/main/onion-late/onion/compiler/typing/)" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Onion source (<code>src/main/onion-late/onion/compiler/typing/</code>)</th></tr>
+</thead>
+<tbody>
+<tr><td>Default arguments</td><td><code>OnionParameterDefaults.on</code></td></tr>
+<tr><td>Constructor delegation</td><td><code>OnionConstructorBodies.on</code></td></tr>
+<tr><td>Body setup</td><td><code>OnionMethodBodies.on</code></td></tr>
+<tr><td>Contract clauses</td><td><code>OnionContractClauses.on</code></td></tr>
+</tbody></table></div>
+<h2 id="default-arguments">Default arguments<a class="anchor" href="#default-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A default becomes a synthetic method of the callee's class:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">f</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = a + <span class="n">1</span>)   <span class="c">// b's default: f$default$2$C(a: Int): Int</span>
+</code></pre></div>
+<ul>
+<li>It is typed as the method's body would see it, with only the earlier parameters bound
+(#2358, #2375). It is checked like <code>val b: Int = e</code> (#2541).</li>
+<li>The class's name is part of the method's name, so a subclass never overrides it (#2548).</li>
+<li>Two overloads over the same erased types get <code>$2</code>, <code>$3</code>, ... (#3168).</li>
+<li>Defaults are typed before any body, so a call written above the method sees them (#2637).
+Extension methods and constructors work the same way (#2653).</li>
+<li>A method with no defaults still names its parameters, for a named call above it (#3105, #3248).</li>
+</ul>
+<h2 id="constructor-delegation">Constructor delegation<a class="anchor" href="#constructor-delegation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A constructor's <code>: Super(args)</code> or <code>: this(args)</code> picks the constructor it calls:</p>
+<ul>
+<li>Arguments are typed in the order written, also with names (#2659, #2660).</li>
+<li>A missing trailing argument takes its default; a vararg tail is packed (#2801).</li>
+<li>An <code>Int</code> boxes into an <code>Integer</code> slot, and a type variable slot of a generic superclass is
+fitted from the arguments (#3006).</li>
+<li><code>this</code> before the delegation is E0090. An inaccessible super constructor is E0013.</li>
+<li><code>null</code> passed to a non-null parameter warns with W0012.</li>
+</ul>
+<h2 id="body-setup">Body setup<a class="anchor" href="#body-setup" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Every method, constructor and extension method body is typed in a context built the same way:</p>
+<ul>
+<li>Each parameter is bound. One the body never assigns narrows like a <code>val</code> (#273).</li>
+<li>A parameter that a closure captures while the body assigns it lives in a box (#2335).</li>
+<li>Defaults typed ahead of the bodies are reused, so their parameters count as used.</li>
+<li>An extension method binds its receiver as an immutable <code>this</code>.</li>
+</ul>
+<p>After the body:</p>
+<ul>
+<li>A value-returning body that can end without <code>return</code> is an error. It names the last line
+when that line's value fits the return type (#3605).</li>
+<li>Under <code>--contracts runtime</code>, a constructor checks the class's <code>invariant</code> after its body.
+A body with its own <code>return</code> is not checked and warns W0026 instead.</li>
+</ul>
+<h2 id="contract-clauses">Contract clauses<a class="anchor" href="#contract-clauses" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>requires</code>, <code>ensures</code>, <code>invariant</code> and <code>history</code> (RFC #2557) are typed as conditions:</p>
+<ul>
+<li>A clause that is not a condition gets the clause hint (#2605). With <code>--contracts off</code>
+each clause is E0105.</li>
+<li><code>result</code> exists only in <code>ensures</code>; <code>old(e)</code> only in <code>ensures</code> and <code>history</code>.</li>
+<li>A <code>history</code> that is not a preorder is reported.</li>
+</ul>
+<p>Under <code>--contracts runtime</code>:</p>
+<ul>
+<li>A <code>requires</code> becomes a guard at the top of the body. Its message shows the parameters the
+clause names (#3613).</li>
+<li>With an <code>ensures</code>, or a class <code>invariant</code>/<code>history</code>, the body moves to a private
+<code>m$body</code> and <code>m</code> becomes the guard.</li>
+<li>A superclass's or an interface's <code>history</code> guards the subclass too, when it reads the
+same fields there (#2731, #2735).</li>
+<li>A clause the guard cannot enforce warns W0026.</li>
+</ul>
+<p>The Onion code reaches the typing through <code>MethodBodyHost</code>.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-method-bodies.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-construction/"><span>Previous</span>Self-hosting: typing new, arrays and indexing</a>
+<a class="next" rel="next" href="../self-hosting-helpers/"><span>Next</span>Self-hosting: the compiler's helpers</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#default-arguments">Default arguments</a></li>
+<li><a href="#constructor-delegation">Constructor delegation</a></li>
+<li><a href="#body-setup">Body setup</a></li>
+<li><a href="#contract-clauses">Contract clauses</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

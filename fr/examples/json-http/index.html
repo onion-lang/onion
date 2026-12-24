@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JSON et HTTP - Onion Programming Language</title>
+<meta name="description" content="Onion sait, sans ajout, analyser du JSON et du YAML, envoyer des requêtes HTTP et dériver des sérialiseurs pour les enregistrements.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="JSON et HTTP - Onion Programming Language">
+<meta property="og:description" content="Onion sait, sans ajout, analyser du JSON et du YAML, envoyer des requêtes HTTP et dériver des sérialiseurs pour les enregistrements.">
+<link rel="canonical" href="https://onion-lang.org/fr/examples/json-http/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/json-http/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/json-http/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/json-http/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/json-http/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/json-http/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/json-http/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/json-http/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/json-http/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/json-http/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copier" data-copied="Copié" data-none="Aucun résultat" data-results="résultats" data-failed="Impossible de charger l'index de recherche" data-prefix="fr/">
+<a class="skip" href="#site-main">Aller au contenu</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Rechercher</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Langue: Français"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Français</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/json-http/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/json-http/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/json-http/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/json-http/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/json-http/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/json-http/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" aria-current="true" href="./">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/json-http/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/json-http/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Basculer entre clair et sombre"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Accueil</a></li>
+<li><a href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a href="../../guide/overview/">Guide du langage</a></li>
+<li><a href="../../guide/testing/">Travailler avec Onion</a></li>
+<li><a href="../overview/" class="open">Exemples</a></li>
+<li><a href="../../../tools/compiler/">Outils</a></li>
+<li><a href="../../../batteries/llm/">Batteries</a></li>
+<li><a href="../../../reference/specification/">Référence</a></li>
+<li><a href="../../../contributing/development/">Contribuer</a></li>
+<li><a href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Accueil</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Premiers pas</a></li>
+<li><a class="tab" href="../../guide/overview/">Guide du langage</a></li>
+<li><a class="tab" href="../../guide/testing/">Travailler avec Onion</a></li>
+<li class="open"><a class="tab" href="../overview/">Exemples</a><ul>
+<li><a href="../overview/">Vue d'ensemble</a></li>
+<li><a href="../basic/">Programmes de base</a></li>
+<li><a href="../oop/">Exemples orientés objet</a></li>
+<li><a href="../tools/">Outils</a></li>
+<li><a href="../functional/">Programmation fonctionnelle</a></li>
+<li><a href="../scripting/">Scripts et ligne de commande</a></li>
+<li><a href="./" aria-current="page">JSON et HTTP</a></li>
+<li><a href="../async/">Asynchronisme et concurrence</a></li>
+<li><a href="../error-handling/">Gestion des erreurs</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Outils</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../../reference/specification/">Référence</a></li>
+<li><a class="tab" href="../../../contributing/development/">Contribuer</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notes de conception</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="json-http-examples">Exemples JSON et HTTP<a class="anchor" href="#json-http-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Sur cette page</summary><ul>
+<li><a href="#deriving-json-for-records">Dériver du JSON pour les enregistrements</a></li>
+<li><a href="#parsing-json-strings">Analyser des chaînes JSON</a></li>
+<li><a href="#yaml-config-files">Fichiers de configuration YAML</a></li>
+<li><a href="#http-get-requests">Requêtes HTTP GET</a></li>
+<li><a href="#http-post-with-json">HTTP POST avec du JSON</a></li>
+<li><a href="#complete-example-json-api-client">Exemple complet : client d'une API JSON</a></li>
+<li><a href="#serving-http">Servir du HTTP</a></li>
+<li><a href="#raw-tcp">TCP brut</a></li>
+<li><a href="#url-utilities">Utilitaires pour les URL</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></details>
+<p>Onion sait, sans ajout, analyser du JSON et du YAML, envoyer des requêtes HTTP et dériver des sérialiseurs pour les enregistrements.</p>
+<h2 id="deriving-json-for-records">Dériver du JSON pour les enregistrements<a class="anchor" href="#deriving-json-for-records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Utilisez <code>derive!(Json)</code> sur un enregistrement pour générer automatiquement les méthodes statiques <code>toJson</code> et <code>fromJson</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, name: <span class="t">String</span>, email: <span class="t">String</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
+
+<span class="k">val</span> user = <span class="k">new</span> <span class="t">User</span>(<span class="n">1</span>, <span class="s">"Alice"</span>, <span class="s">"alice@example.com"</span>)
+<span class="k">val</span> json = user.<span class="f">toJson</span>()
+<span class="f">println</span>(json)
+
+<span class="k">val</span> parsed: <span class="t">User</span>? = <span class="t">User</span>::<span class="f">fromJson</span>(json)
+<span class="k">if</span> parsed != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"name="</span> + parsed.<span class="f">name</span>())
+}
+</code></pre></div>
+<p>Sortie :</p>
+<div class="code"><pre tabindex="0"><code class="language-json">{<span class="s">"id"</span>:1,<span class="s">"name"</span>:<span class="s">"Alice"</span>,<span class="s">"email"</span>:<span class="s">"alice@example.com"</span>}
+</code></pre></div>
+<h2 id="parsing-json-strings">Analyser des chaînes JSON<a class="anchor" href="#parsing-json-strings" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Pour du JSON ponctuel, utilisez directement le module <code>Json</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> raw = <span class="s">"{</span><span class="e">\"</span><span class="s">count</span><span class="e">\"</span><span class="s">: 42, </span><span class="e">\"</span><span class="s">items</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">b</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">c</span><span class="e">\"</span><span class="s">]}"</span>
+<span class="k">val</span> map = <span class="t">Json</span>::<span class="f">parse</span>(raw) <span class="k">as</span> <span class="t">Map</span>
+<span class="f">println</span>(<span class="s">"count="</span> + map.<span class="f">get</span>(<span class="s">"count"</span>))
+</code></pre></div>
+<h2 id="yaml-config-files">Fichiers de configuration YAML<a class="anchor" href="#yaml-config-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Les enregistrements peuvent aussi dériver la prise en charge de YAML avec <code>derive!(Yaml)</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">ServerConfig</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Yaml</span>)
+
+<span class="k">val</span> yaml = <span class="s">"host: localhost</span><span class="e">\n</span><span class="s">port: 8080</span><span class="e">\n</span><span class="s">debug: false</span><span class="e">\n</span><span class="s">"</span>
+<span class="k">val</span> cfg: <span class="t">ServerConfig</span>? = <span class="t">ServerConfig</span>::<span class="f">fromYaml</span>(yaml)
+<span class="k">if</span> cfg != <span class="k">null</span> {
+  <span class="f">println</span>(cfg.<span class="f">host</span>() + <span class="s">":"</span> + cfg.<span class="f">port</span>())
+}
+</code></pre></div>
+<h2 id="http-get-requests">Requêtes HTTP GET<a class="anchor" href="#http-get-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Utilisez le module <code>Http</code> pour les appels HTTP simples.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">get</span>(<span class="s">"https://api.example.com/users"</span>)
+  <span class="f">println</span>(<span class="s">"length="</span> + response.<span class="f">length</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"request failed: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h2 id="http-post-with-json">HTTP POST avec du JSON<a class="anchor" href="#http-post-with-json" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Envoyer du JSON dans une requête POST :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> payload = <span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Alice</span><span class="e">\"</span><span class="s">,</span><span class="e">\"</span><span class="s">age</span><span class="e">\"</span><span class="s">:30}"</span>
+<span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">postJson</span>(<span class="s">"https://api.example.com/users"</span>, payload)
+  <span class="f">println</span>(response)
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"request failed"</span>)
+}
+</code></pre></div>
+<h2 id="complete-example-json-api-client">Exemple complet : client d'une API JSON<a class="anchor" href="#complete-example-json-api-client" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>JsonApiClient.on</code></strong> montre la sérialisation d'enregistrements, HTTP GET et une solution de repli propre quand le réseau n'est pas disponible.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">User</span>(id: <span class="t">Int</span>, name: <span class="t">String</span>, email: <span class="t">String</span>) <span class="k">derive</span>!(<span class="t">Json</span>)
+
+<span class="k">val</span> userJson = <span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">:1,</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">Alice</span><span class="e">\"</span><span class="s">,</span><span class="e">\"</span><span class="s">email</span><span class="e">\"</span><span class="s">:</span><span class="e">\"</span><span class="s">alice@example.com</span><span class="e">\"</span><span class="s">}"</span>
+<span class="k">val</span> user = <span class="t">User</span>::<span class="f">fromJson</span>(userJson)
+<span class="k">if</span> user != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"parsed "</span> + user.<span class="f">name</span>())
+}
+
+<span class="k">val</span> url = <span class="s">"https://httpbin.org/get"</span>
+<span class="k">try</span> {
+  <span class="k">val</span> response = <span class="t">Http</span>::<span class="f">get</span>(url)
+  <span class="f">println</span>(<span class="s">"http status length="</span> + response.<span class="f">length</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"network request skipped"</span>)
+}
+
+<span class="c">// Round-trip</span>
+<span class="k">val</span> bob = <span class="k">new</span> <span class="t">User</span>(<span class="n">42</span>, <span class="s">"Bob"</span>, <span class="s">"bob@example.com"</span>)
+<span class="k">val</span> back = <span class="t">User</span>::<span class="f">fromJson</span>(bob.<span class="f">toJson</span>())
+<span class="k">if</span> back != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"roundtrip="</span> + back.<span class="f">name</span>())
+}
+</code></pre></div>
+<h2 id="serving-http">Servir du HTTP<a class="anchor" href="#serving-http" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>MiniService.on</code></strong> répond à des requêtes au lieu d'en envoyer. Le routage est un <code>match</code> sur le chemin : un motif d'expression régulière lie donc le groupe capturé à une valeur.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+
+server.<span class="f">handleAll</span>((req) -&gt; req.<span class="f">path</span>() <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"/users/(\d+)"</span> (id) =&gt; <span class="t">Server</span>::<span class="f">json</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">id</span><span class="e">\"</span><span class="s">: "</span> + id + <span class="s">"}"</span>)
+  <span class="k">case</span> <span class="s">"/health"</span> =&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Server</span>::<span class="f">notFound</span>()
+})
+
+<span class="t">IO</span>::<span class="f">println</span>(<span class="s">"listening on "</span> + server.<span class="f">port</span>())
+server.<span class="f">await</span>()
+</code></pre></div>
+<p>Le port <code>0</code> demande au système d'exploitation un port libre, et <code>port()</code> indique celui qu'il a choisi. C'est ainsi qu'on démarre un serveur dans un test sans choisir un numéro au hasard. <code>run/MiniWebService.on</code> est une version complète qui répond à ses propres requêtes puis se termine.</p>
+<h2 id="raw-tcp">TCP brut<a class="anchor" href="#raw-tcp" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>TcpClient.on</code></strong> parle un protocole que <code>Http</code> ne connaît pas.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> conn = <span class="t">Net</span>::<span class="f">connect</span>(<span class="s">"example.com"</span>, <span class="n">80</span>, <span class="n">5000</span>)
+conn.<span class="f">writeLine</span>(<span class="s">"GET / HTTP/1.0"</span>)
+conn.<span class="f">writeLine</span>(<span class="s">"Host: example.com"</span>)
+conn.<span class="f">writeLine</span>(<span class="s">""</span>)
+<span class="t">IO</span>::<span class="f">println</span>(conn.<span class="f">readAll</span>())
+conn.<span class="f">close</span>()
+</code></pre></div>
+<p>Accepter des connexions en est l'image miroir :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> listener = <span class="t">Net</span>::<span class="f">listen</span>(<span class="s">"localhost"</span>, <span class="n">0</span>, <span class="n">4</span>)
+<span class="k">val</span> peer = listener.<span class="f">accept</span>()
+peer.<span class="f">writeLine</span>(<span class="s">"echo: "</span> + peer.<span class="f">readLine</span>())
+peer.<span class="f">close</span>()
+listener.<span class="f">close</span>()
+</code></pre></div>
+<h2 id="url-utilities">Utilitaires pour les URL<a class="anchor" href="#url-utilities" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Construire des chaînes de requête et encoder des valeurs :</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> query = <span class="t">Http</span>::<span class="f">buildQuery</span>([<span class="s">"q"</span>, <span class="s">"onion lang"</span>, <span class="s">"limit"</span>, <span class="s">"10"</span>])
+<span class="k">val</span> url = <span class="s">"https://api.example.com/search?"</span> + query
+<span class="f">println</span>(url)
+</code></pre></div>
+<h2 id="next-steps">Étapes suivantes<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../scripting/">Scripts et ligne de commande</a> - Arguments et exécution de processus</li>
+<li><a href="../async/">Asynchronisme et concurrence</a> - Faire des appels HTTP en parallèle</li>
+<li><a href="../../../reference/stdlib/">Bibliothèque standard</a> - API complète de Http/Json/Yaml</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/fr/examples/json-http.md">Modifier cette page</a></p>
+<nav class="turn" aria-label="Précédent / Suivant">
+<a class="previous" rel="prev" href="../scripting/"><span>Précédent</span>Scripts et ligne de commande</a>
+<a class="next" rel="next" href="../async/"><span>Suivant</span>Asynchronisme et concurrence</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Sur cette page"><p>Sur cette page</p><ul>
+<li><a href="#deriving-json-for-records">Dériver du JSON pour les enregistrements</a></li>
+<li><a href="#parsing-json-strings">Analyser des chaînes JSON</a></li>
+<li><a href="#yaml-config-files">Fichiers de configuration YAML</a></li>
+<li><a href="#http-get-requests">Requêtes HTTP GET</a></li>
+<li><a href="#http-post-with-json">HTTP POST avec du JSON</a></li>
+<li><a href="#complete-example-json-api-client">Exemple complet : client d'une API JSON</a></li>
+<li><a href="#serving-http">Servir du HTTP</a></li>
+<li><a href="#raw-tcp">TCP brut</a></li>
+<li><a href="#url-utilities">Utilitaires pour les URL</a></li>
+<li><a href="#next-steps">Étapes suivantes</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Rechercher">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Rechercher dans la documentation" aria-label="Rechercher dans la documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fermer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

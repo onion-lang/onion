@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: handoff - Onion Programming Language</title>
+<meta name="description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: handoff - Onion Programming Language">
+<meta property="og:description" content="Scripts that grow into programs: a statically typed language for the JVM">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-handoff/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="./" aria-current="page">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-handoff">Self-hosting: handoff<a class="anchor" href="#self-hosting-handoff" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#goal">Goal</a></li>
+<li><a href="#where-things-are">Where things are</a></li>
+<li><a href="#how-to-verify-a-change">How to verify a change</a></li>
+<li><a href="#gotchas-met-while-porting">Gotchas met while porting</a></li>
+<li><a href="#rules-from-the-owner-still-in-force">Rules from the owner (still in force)</a></li>
+</ul></details>
+<h2 id="goal">Goal<a class="anchor" href="#goal" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The owner (Kota, GitHub <code>kmizu</code>) wants all of Onion written in Onion.</p>
+<ul>
+<li><strong>Done:</strong> the compiler, the runtime library, the command-line tools, the build and the tests.
+Scala, Java, sbt and Python sources are gone from the repository.</li>
+</ul>
+<h2 id="where-things-are">Where things are<a class="anchor" href="#where-things-are" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="What / Where" tabindex="0"><table>
+<thead><tr><th>What</th><th>Where</th></tr>
+</thead>
+<tbody>
+<tr><td>Sources compiled first: runtime library, trees, scanner</td><td><code>src/main/onion</code></td></tr>
+<tr><td>Sources compiled against those: compiler phases, CLI</td><td><code>src/main/onion-late</code></td></tr>
+<tr><td>Tests and their helpers</td><td><code>src/test/onion/tests</code>, <code>src/test/onion/src</code></td></tr>
+<tr><td>Build</td><td><code>build.on</code>; the release script is <code>project/release.on</code></td></tr>
+<tr><td>Seed compiler (stage 0)</td><td><code>bootstrap/seed/onion-seed.jar</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><a href="../self-hosting-bootstrap/">self-hosting-bootstrap.md</a> explains the build order and the seed.</li>
+<li><a href="../self-hosting-endgame/">self-hosting-endgame.md</a> holds the status and the verification checklist.</li>
+<li><a href="../self-hosting/">self-hosting.md</a> and the <code>self-hosting-*.md</code> files beside it record each step.</li>
+</ul>
+<p>PRs on <code>evo/*</code> branches come from the evolution loop, not from this work.</p>
+<h2 id="how-to-verify-a-change">How to verify a change<a class="anchor" href="#how-to-verify-a-change" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Build with <code>./build.on build</code>. It needs only a JDK and takes about 15 seconds.</li>
+<li>Run the suites for the area while you work (<code>CLAUDE.md</code>, "Running one suite").</li>
+<li>Before a merge, run <code>./build.on test-bootstrap</code>. CI then runs <code>test</code> (en), <code>test-ja</code>,
+<code>gate-tests</code>, <code>risk-gate</code>, <code>dogfood</code> and <code>deploy</code>.</li>
+<li>Once <code>target/standalone/dependencies</code> is filled, <code>--offline</code> builds without Maven Central.</li>
+</ul>
+<h2 id="gotchas-met-while-porting">Gotchas met while porting<a class="anchor" href="#gotchas-met-while-porting" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>In Onion, <code>match</code>, <code>self</code>, <code>record</code>, <code>internal</code>, <code>protected</code>, <code>instance</code>, <code>and</code>, <code>or</code> and
+<code>const</code> are reserved. Do not use them as method or variable names.</li>
+<li>A new type in <code>onion.compiler.typing</code> must not share its name with an import alias in
+another late source. That breaks the bootstrap check ("preferring the classpath").</li>
+<li><code>ClassType</code>/<code>ObjectType</code> are not a <code>Type</code> to Onion. Pass them through a cast helper.</li>
+<li>Keep the walk order of a map or set when you replace it, or capped error lists differ.</li>
+</ul>
+<h2 id="rules-from-the-owner-still-in-force">Rules from the owner (still in force)<a class="anchor" href="#rules-from-the-owner-still-in-force" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Merge without asking.</strong> Merge every self-hosting PR yourself once CI is green, and do not
+ask the owner for decisions:
+<ul>
+<li>2026-12-19: 「以後、全部マージとかまかせたい」</li>
+<li>2026-12-20: 「任せる。走りきって。俺に許可を求めにこないで」</li>
+<li>2026-12-21: 「がんがんマージして削除して」, 「CI待ちのやつも片っ端からマージできるときはマージして」</li>
+</ul></li>
+<li><strong>How to merge</strong> (<code>docs/evolution/GUARDRAILS.md</code>, "The owner's merge"):
+<ol>
+<li>Mark the PR ready.</li>
+<li>Merge with method <code>merge</code>, pinned to the head <code>sha</code>.</li>
+<li>Comment on the PR: quote the standing order and its date, list the green checks, and
+say that the review panel has not reviewed it.</li>
+</ol>
+<ul>
+<li>A standing order never covers a red check, a PR that edits <code>GUARDRAILS.md</code>, or a push
+to <code>main</code>.</li>
+</ul></li>
+<li>Never push to <code>main</code>. Never skip, loosen or exclude a test to get green. Never cut a
+release by hand.</li>
+<li>Reply to the owner in short Japanese.</li>
+<li>Commits and PRs: English, in the format in <code>CLAUDE.md</code>.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-handoff.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-endgame/"><span>Previous</span>Self-hosting: the last Scala</a>
+<a class="next" rel="next" href="../self-hosting-cli-handoff/"><span>Next</span>Self-hosting: handoff, the command-line tools</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#goal">Goal</a></li>
+<li><a href="#where-things-are">Where things are</a></li>
+<li><a href="#how-to-verify-a-change">How to verify a change</a></li>
+<li><a href="#gotchas-met-while-porting">Gotchas met while porting</a></li>
+<li><a href="#rules-from-the-owner-still-in-force">Rules from the owner (still in force)</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

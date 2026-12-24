@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Управление потоком - Onion Programming Language</title>
+<meta name="description" content="В Onion есть несколько управляющих конструкций: условия, циклы и сопоставление с образцом.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Управление потоком - Onion Programming Language">
+<meta property="og:description" content="В Onion есть несколько управляющих конструкций: условия, циклы и сопоставление с образцом.">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/control-flow/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/" class="open">Руководство по языку</a></li>
+<li><a href="../testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li class="open"><a class="tab" href="../overview/">Руководство по языку</a><ul>
+<li><a href="../overview/">Обзор</a></li>
+<li><a href="../basic-syntax/">Базовый синтаксис</a></li>
+<li><a href="../variables-and-types/">Переменные и типы</a></li>
+<li><a href="./" aria-current="page">Управление потоком</a></li>
+<li><a href="../functions/">Функции</a></li>
+<li><a href="../classes-and-objects/">Классы и объекты</a></li>
+<li><a href="../inheritance/">Наследование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../lambda-expressions/">Лямбда-выражения</a></li>
+<li><a href="../collections/">Коллекции</a></li>
+<li><a href="../type-classes/">Классы типов</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Инструменты (tool) и права</a></li>
+<li><a href="../macros/">Макросы</a></li>
+<li><a href="../web-apps/">Веб-приложения</a></li>
+<li><a href="../../tools/ai-agents/">ИИ-агенты</a></li>
+<li><a href="../scripting/">Скрипты</a></li>
+<li><a href="../java-interop/">Взаимодействие с Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="control-flow">Управление потоком<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#conditional-statements">Условные инструкции</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Управляющие конструкции как выражения</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Присваивание в условии</a></li>
+<li><a href="#loops">Циклы</a></li>
+<li class="sub"><a href="#while-loop">Цикл while</a></li>
+<li class="sub"><a href="#for-loop">Цикл for</a></li>
+<li class="sub"><a href="#do-while-loop">Цикл do-while</a></li>
+<li class="sub"><a href="#foreach-loop">Цикл foreach</a></li>
+<li><a href="#pattern-matching">Сопоставление с образцом</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">Диапазоны</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Несколько значений в одной ветви</a></li>
+<li class="sub"><a href="#match-with-expressions">match с выражениями</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Образцы типов, деструктуризация и условия</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Сопоставление с вложенными типами Java</a></li>
+<li class="sub"><a href="#regex-patterns">Образцы с регулярными выражениями</a></li>
+<li><a href="#do-notation-monadic-composition">Нотация do (монадическая композиция)</a></li>
+<li class="sub"><a href="#basic-syntax">Базовый синтаксис</a></li>
+<li class="sub"><a href="#with-option">С Option</a></li>
+<li class="sub"><a href="#with-result">С Result</a></li>
+<li class="sub"><a href="#with-future">С Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">С List (генераторы списков)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Промежуточные значения и побочные эффекты</a></li>
+<li class="sub"><a href="#error-short-circuiting">Остановка при ошибке</a></li>
+<li><a href="#break-and-continue">break и continue</a></li>
+<li class="sub"><a href="#break-statement">Инструкция break</a></li>
+<li class="sub"><a href="#continue-statement">Инструкция continue</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">break и continue с меткой</a></li>
+<li><a href="#exception-handling">Обработка исключений</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Несколько блоков catch</a></li>
+<li class="sub"><a href="#multi-catch">Перехват нескольких типов сразу</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">Сведения об исключении</a></li>
+<li><a href="#control-flow-best-practices">Рекомендации</a></li>
+<li class="sub"><a href="#early-return">Ранний возврат</a></li>
+<li class="sub"><a href="#guard-clauses">Проверки в начале</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Избегайте глубокой вложенности</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p>В Onion есть несколько управляющих конструкций: условия, циклы и сопоставление с образцом.</p>
+<h2 id="conditional-statements">Условные инструкции<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="control-flow-as-expressions">Управляющие конструкции как выражения<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Управляющие конструкции — это выражения. Значение блока равно значению последнего выражения, а <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code> имеют нижний тип (они никогда не дают значения). Значение цикла — <code>void</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+
+<span class="k">val</span> word: <span class="t">String</span> = {
+  <span class="k">val</span> base = <span class="s">"a"</span>
+  base + <span class="s">"!"</span>
+}
+</code></pre></div>
+<h3 id="if-else">if-else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Простое условное выполнение:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
+
+<span class="k">if</span> age &gt;= <span class="n">18</span> {
+  <span class="f">println</span>(<span class="s">"Adult"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Minor"</span>)
+}
+</code></pre></div>
+<h3 id="if-else-if-else">if-else if-else<a class="anchor" href="#if-else-if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Несколько условий:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+<span class="k">if</span> score &gt;= <span class="n">90</span> {
+  <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">80</span> {
+  <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">70</span> {
+  <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">60</span> {
+  <span class="f">println</span>(<span class="s">"Grade: D"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h3 id="assignment-in-conditions">Присваивание в условии<a class="anchor" href="#assignment-in-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Присвоить и проверить можно в одном выражении:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">InputStreamReader</span>;
+}
+
+<span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+  <span class="k">new</span> <span class="t">InputStreamReader</span>(<span class="t">System</span>::in)
+)
+
+<span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"Read: "</span> + line)
+}
+</code></pre></div>
+<h2 id="loops">Циклы<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="while-loop">Цикл while<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Выполняется, пока условие истинно:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> count &lt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + count)
+  count = count + <span class="n">1</span>
+}
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Count: 0
+Count: 1
+Count: 2
+Count: 3
+Count: 4
+</code></pre></div>
+<h3 id="for-loop">Цикл for<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Традиционный цикл for в стиле C:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(i)
+}
+</code></pre></div>
+<p>Синтаксис: <code>for init; condition; update { body }</code></p>
+<h3 id="do-while-loop">Цикл do-while<a class="anchor" href="#do-while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Выполняет тело хотя бы один раз, а условие проверяет после. <code>continue</code> переходит к проверке, <code>break</code> завершает цикл:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i = <span class="n">0</span>
+<span class="k">do</span> {
+  i = i + <span class="n">1</span>
+} <span class="k">while</span> i &lt; <span class="n">3</span>
+</code></pre></div>
+<h3 id="foreach-loop">Цикл foreach<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Перебирает список, массив, символы строки или всё, у чего есть <code>iterator()</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
+  <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
+}
+</code></pre></div>
+<p>С коллекциями:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+
+<span class="k">foreach</span> item: <span class="t">Object</span> <span class="k">in</span> list {
+  <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
+}
+</code></pre></div>
+<p>Диапазоны перебираются без создания массива (<code>a..b</code> включает конец, <code>a..&lt;b</code> — нет), а словари разбираются на пары «ключ — значение»:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
+
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">foreach</span> (name, age) <span class="k">in</span> ages {
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+</code></pre></div>
+<p>Другие элементы тоже разбираются, если это записи, элементы словаря, списки или массивы:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
+<span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+</code></pre></div>
+<h2 id="pattern-matching">Сопоставление с образцом<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="match">match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Сопоставление в стиле switch, где в одной ветви может быть несколько значений:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> day: <span class="t">Int</span> = <span class="n">3</span>
+
+day <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Monday"</span>)
+  <span class="k">case</span> <span class="n">2</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Tuesday"</span>)
+  <span class="k">case</span> <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Wednesday"</span>)
+  <span class="k">case</span> <span class="n">4</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Thursday"</span>)
+  <span class="k">case</span> <span class="n">5</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Friday"</span>)
+  <span class="k">case</span> <span class="n">6</span> | <span class="n">7</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Weekend"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Invalid day"</span>)
+}
+</code></pre></div>
+<p><code>match</code> может и давать значение:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> grade: <span class="t">String</span> = score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="s">"B"</span>
+  <span class="k">case</span> _ =&gt;
+    <span class="s">"F"</span>
+}
+</code></pre></div>
+<h3 id="ranges">Диапазоны<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case 90..100 =&gt;</code> подходит для всех значений между границами, включая обе. <code>80..&lt;90</code> не включает конец.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">kind</span>(c: <span class="t">Char</span>): <span class="t">String</span> = c <span class="k">match</span> {
+  <span class="k">case</span> <span class="s">'a'</span>..<span class="s">'z'</span> | <span class="s">'A'</span>..<span class="s">'Z'</span> =&gt; <span class="s">"letter"</span>
+  <span class="k">case</span> <span class="s">'0'</span>..<span class="s">'9'</span> =&gt; <span class="s">"digit"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+
+<span class="k">def</span> <span class="f">level</span>(load: <span class="t">Double</span>): <span class="t">String</span> = load <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0.0</span>..&lt;<span class="n">0.5</span> =&gt; <span class="s">"low"</span>
+  <span class="k">case</span> <span class="n">0.5</span>..&lt;<span class="n">0.9</span> =&gt; <span class="s">"busy"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"full"</span>
+}
+</code></pre></div>
+<ul>
+<li>Границы сравниваются так же, как в <code>&lt;=</code> и <code>&lt;</code>, поэтому подходят и <code>String</code>, и <code>LocalDate</code>: <code>case start..end =&gt;</code>.</li>
+<li><code>null</code> не входит ни в один диапазон.</li>
+<li>Диапазоны не покрывают ни один тип целиком, поэтому <code>match</code>, который используется как значение, всё равно требует <code>case _ =&gt;</code>.</li>
+</ul>
+<h3 id="multiple-values-per-case">Несколько значений в одной ветви<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Объедините несколько значений в одной ветви:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+num <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Other"</span>)
+}
+</code></pre></div>
+<h3 id="match-with-expressions">match с выражениями<a class="anchor" href="#match-with-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+<span class="k">var</span> grade: <span class="t">String</span>? = <span class="k">null</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    grade = <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    grade = <span class="s">"B"</span>
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    grade = <span class="s">"C"</span>
+  <span class="k">case</span> _ =&gt;
+    grade = <span class="s">"F"</span>
+}
+
+<span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
+</code></pre></div>
+<h3 id="type-patterns-destructuring-and-guards">Образцы типов, деструктуризация и условия<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code> проверяет также типы и структуру записей. Образец типа вводит новое имя, которое в своей ветви имеет уточнённый тип:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
+  <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
+  <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
+}
+</code></pre></div>
+<p>Записи разбираются по порядку компонентов (<code>_</code> пропускает компонент), а <code>if</code> добавляет условие к любому образцу:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">12</span>)
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">10</span> =&gt; <span class="f">println</span>(<span class="s">"big circle"</span>)
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle "</span> + r)
+  <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
+}
+</code></pre></div>
+<p>Образцы, включая образцы типов, можно вкладывать, так что тип компонента уточняется прямо на месте и дальше используется уточнённым:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
+<span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Wrap</span>(x: <span class="t">Object</span>)
+
+e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Add</span>(l, n: <span class="t">Num</span>) =&gt; <span class="f">println</span>(<span class="s">"added "</span> + n.<span class="f">v</span>())  <span class="c">// n is a Num here</span>
+  <span class="k">case</span> <span class="t">Add</span>(l, r) =&gt; <span class="f">println</span>(<span class="s">"added something else"</span>)
+  <span class="k">case</span> n: <span class="t">Num</span> =&gt; <span class="f">println</span>(<span class="s">"just "</span> + n.<span class="f">v</span>())
+}
+
+<span class="c">// Works for a component whose declared type is not a record, which a</span>
+<span class="c">// nested constructor pattern cannot express:</span>
+w <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Wrap</span>(s: <span class="t">String</span>) =&gt; <span class="f">println</span>(s.<span class="f">toUpperCase</span>())
+  <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
+}
+</code></pre></div>
+<p>Компонентом может быть и значение, которое сравнивается через <code>==</code>: литерал, <code>null</code>, <code>Color::RED</code> или выражение вроде <code>limit + 1</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
+<span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+<span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+
+<span class="k">def</span> <span class="f">eval</span>(e: <span class="t">Expr</span>): <span class="t">Int</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Lit</span>(n) =&gt; n
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"+"</span>, l, r) =&gt; <span class="f">eval</span>(l) + <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"*"</span>, l, r) =&gt; <span class="f">eval</span>(l) * <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(op, _, _) =&gt; <span class="k">throw</span> <span class="k">new</span> <span class="t">Exception</span>(<span class="s">"unknown operator: "</span> + op)
+}
+</code></pre></div>
+<ul>
+<li>Такая ветвь не покрывает свою запись целиком: без последнего <code>case</code> этот <code>match</code> даёт E0042.</li>
+<li>Несколько ветвей могут покрыть запись вместе: <code>F(true, _)</code>, <code>F(false, true)</code> и <code>F(false, false)</code> обходятся без <code>case _</code>.</li>
+<li>Одиночное имя всегда создаёт переменную, поэтому константу пишите с именем класса: <code>Color::RED</code>.</li>
+</ul>
+<p>Если тип проверяемого значения — <code>sealed</code>-интерфейс, компилятор проверяет полноту (E0042) и перечисляет непокрытые подтипы. Когда обработаны все случаи, <code>case _</code> не нужен.</p>
+<h3 id="matching-nested-java-types">Сопоставление с вложенными типами Java<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>В образце типа вложенный класс Java записывается через точку, как в коде на Java: <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. Так разбираются по случаям и типы-суммы самой стандартной библиотеки: <code>onion.Result</code> (<code>Ok</code>/<code>Err</code>), <code>onion.Outcome</code> (<code>Ok</code>/<code>Bad</code>) и <code>onion.Option</code> (<code>Some</code>/<code>None</code>):</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
+  <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
+}
+</code></pre></div>
+<p>Переменная восстанавливает аргументы типа проверяемого значения, как и для <code>enum</code> в Onion, поэтому <code>o.value()</code> — это <code>Int</code>, а <code>e.error()</code> — <code>String</code>. Все три интерфейса — <code>sealed</code>-интерфейсы Java, и проверка полноты читает также список <code>permits</code> класса Java: уберите <code>Result.Err</code> из примера, и match даст E0042, а когда есть оба случая, <code>case _</code> не нужен. То же верно для sealed-иерархии в вашем собственном jar.</p>
+<p>Вложенный класс можно также импортировать по имени с точками, с псевдонимом или без него, и дальше использовать простое имя:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Result</span>.<span class="t">Ok</span>
+  onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
+}
+</code></pre></div>
+<p>Имя с точками читается так же, как в Java: выбирается самое длинное начало, которое называет класс верхнего уровня, а остальное — вложенные в него классы. Поэтому <code>a.b.C.D</code> — это прежде всего <code>D</code> внутри класса <code>a.b.C</code> и лишь затем <code>C.D</code> внутри класса <code>a.b</code>. Неизвестный член (<code>Result.Okk</code>) даёт E0003 с подсказкой из членов внешнего класса (<code>did you mean: Result.Ok</code>).</p>
+<p>Деструктуризация работает с любой записью, в том числе из скомпилированной библиотеки, по её имени с точками: <code>case Result.Ok(v) =&gt; v</code>.</p>
+<h3 id="regex-patterns">Образцы с регулярными выражениями<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Литерал регулярного выражения — полноценный образец: <code>case re"..." (g1, g2)</code> сопоставляет <code>String</code> с регулярным выражением <strong>целиком</strong> (должна совпасть вся строка) и связывает группы захвата с локальными переменными типа <code>String</code>. В условиях эти группы можно использовать:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"GET (\S+) HTTP/(\S+)"</span> (path, ver) =&gt; <span class="f">handleGet</span>(path, ver)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"POST (\S+)"</span> (path) =&gt; <span class="f">handlePost</span>(path)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (lo, hi) <span class="k">if</span> <span class="t">Integer</span>::<span class="f">parseInt</span>(lo) &lt; <span class="n">20</span> =&gt; <span class="f">low</span>(lo, hi)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"PING"</span> =&gt; <span class="f">pong</span>()   <span class="c">// exact-match test</span>
+  <span class="k">case</span> _ =&gt; <span class="f">bad</span>()
+}
+</code></pre></div>
+<p>Поскольку образец — литерал, он проверяется при компиляции: ошибка в регулярном выражении даёт E0059, а несовпадение числа групп и переменных — E0060. Содержимое берётся как есть: <code>\d</code> не нужно экранировать дважды.</p>
+<h2 id="do-notation-monadic-composition">Нотация do (монадическая композиция)<a class="anchor" href="#do-notation-monadic-composition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Нотация do — удобный способ соединять операции над монадическими типами, такими как <code>Option</code>, <code>Result</code> и <code>Future</code>. Она преобразуется в вызовы <code>flatMap</code>/<code>map</code>.</p>
+<h3 id="basic-syntax">Базовый синтаксис<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">MonadType</span>] {
+  x &lt;- expr1   <span class="c">// Bind: extract value from monad</span>
+  y &lt;- expr2   <span class="c">// Chain multiple bindings</span>
+  <span class="k">yield</span> result   <span class="c">// Return: wrap result in monad</span>
+}
+</code></pre></div>
+<h3 id="with-option">С Option<a class="anchor" href="#with-option" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Соединяйте операции, которые могут не удаться:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">getEmail</span>(user: <span class="t">User</span>): <span class="t">Option</span>[<span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> email: <span class="t">Option</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  user &lt;- <span class="f">findUser</span>(<span class="n">42</span>)
+  email &lt;- <span class="f">getEmail</span>(user)
+  <span class="k">yield</span> email
+}
+
+<span class="c">// Equivalent to:</span>
+<span class="c">// findUser(42).flatMap((user) -&gt; getEmail(user).map((email) -&gt; email))</span>
+</code></pre></div>
+<h3 id="with-result">С Result<a class="anchor" href="#with-result" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Аккуратно обрабатывайте ошибки:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> result: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"2"</span>)
+  z &lt;- <span class="f">divide</span>(x, y)
+  <span class="k">yield</span> z
+}
+</code></pre></div>
+<h3 id="with-future">С Future<a class="anchor" href="#with-future" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Соединяйте асинхронные операции:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">fetchPosts</span>(user: <span class="t">User</span>): <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> posts: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  posts &lt;- <span class="f">fetchPosts</span>(user)
+  <span class="k">yield</span> posts
+}
+</code></pre></div>
+<h3 id="with-list-comprehensions">С List (генераторы списков)<a class="anchor" href="#with-list-comprehensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>do[List]</code> перебирает все сочетания своих переменных, то есть работает как генератор списка:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> pairs = <span class="k">do</span>[<span class="t">List</span>] {
+  x &lt;- [<span class="n">1</span>, <span class="n">2</span>]
+  y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]
+  <span class="k">yield</span> x + y
+}
+<span class="c">// [1a, 1b, 2a, 2b]</span>
+</code></pre></div>
+<h3 id="intermediate-values-and-side-effects">Промежуточные значения и побочные эффекты<a class="anchor" href="#intermediate-values-and-side-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>В блоке do есть только связывания <code>x &lt;- expr</code> и завершающий <code>yield</code>. Ни <code>val</code>/<code>var</code>, ни отдельных инструкций в нём нет.</p>
+<ul>
+<li>Чтобы назвать промежуточное значение, свяжите его: <code>doubled &lt;- Option::some(x * 2)</code>.</li>
+<li>В <code>do[Result]</code> запись <code>y &lt;- Result::ok(e)</code> (или <code>Result::successful(e)</code>) равносильна <code>val y = e</code>; тип ошибки блока тогда определяют другие связывания. Это относится только к <code>onion.Result</code>, но не к вашему собственному классу с именем <code>Result</code>.</li>
+<li>Чтобы выполнить побочный эффект, поместите его в блок <code>yield</code> перед результатом.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s))
+<span class="k">def</span> <span class="f">validateRange</span>(n: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">if</span> n &lt; <span class="n">100</span> { <span class="t">Option</span>::<span class="f">some</span>(n) } <span class="k">else</span> { <span class="t">Option</span>::<span class="f">none</span>() }
+
+<span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"21"</span>)
+  doubled &lt;- <span class="t">Option</span>::<span class="f">some</span>(x * <span class="n">2</span>)   <span class="c">// an intermediate value</span>
+  y &lt;- <span class="f">validateRange</span>(doubled)
+  <span class="k">yield</span> {
+    <span class="f">println</span>(<span class="s">"Valid: "</span> + y)         <span class="c">// a side effect</span>
+    y
+  }
+}
+<span class="f">println</span>(result.<span class="f">get</span>())
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
+42
+</code></pre></div>
+<h3 id="error-short-circuiting">Остановка при ошибке<a class="anchor" href="#error-short-circuiting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Если какой-либо шаг не удался, весь блок do сразу завершается:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// Success</span>
+  y &lt;- <span class="t">Option</span>::<span class="f">none</span>()      <span class="c">// Fails here - short circuits</span>
+  z &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">30</span>)    <span class="c">// Never executed</span>
+  <span class="k">yield</span> x + y + z
+}
+<span class="c">// result is Option::none()</span>
+</code></pre></div>
+<h2 id="break-and-continue">break и continue<a class="anchor" href="#break-and-continue" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="break-statement">Инструкция break<a class="anchor" href="#break-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Досрочно завершает цикл:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> <span class="k">true</span> {
+  <span class="k">if</span> i &gt;= <span class="n">5</span> {
+    <span class="k">break</span>
+  }
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="continue-statement">Инструкция continue<a class="anchor" href="#continue-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Переходит к следующей итерации:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="k">if</span> i % <span class="n">2</span> == <span class="n">0</span> {
+    <span class="k">continue</span>  <span class="c">// Skip even numbers</span>
+  }
+  <span class="f">println</span>(i)  <span class="c">// Print odd numbers only</span>
+}
+</code></pre></div>
+<p>Вывод: <code>1 3 5 7 9</code></p>
+<h3 id="labeled-break-and-continue">break и continue с меткой<a class="anchor" href="#labeled-break-and-continue" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>У цикла может быть метка (<code>name: while ...</code>, <code>name: for ...</code>, <code>name: foreach ...</code> или <code>name: do { ... } while ...</code>), и тогда <code>break name</code> / <code>continue name</code> (метка должна стоять в одной строке с <code>break</code>/<code>continue</code>) относится к этому внешнему циклу, а не к самому внутреннему. Это единственный способ завершить или продолжить внешний цикл изнутри вложенного. Метка, которой нет ни у одного из внешних циклов, даёт <code>[E0058]</code>.</p>
+<p><code>break name</code> полностью завершает цикл с меткой:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> i == <span class="n">1</span> &amp;&amp; j == <span class="n">1</span> {
+      <span class="k">break</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+0,1
+0,2
+1,0
+</code></pre></div>
+<p><code>continue name</code> пропускает остаток обоих тел и сразу переходит к следующей итерации цикла с меткой:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> j == <span class="n">1</span> {
+      <span class="k">continue</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>Вывод:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+1,0
+2,0
+</code></pre></div>
+<p><code>break</code>/<code>continue</code> с меткой корректно выходит и из всех блоков <code>synchronized</code> и <code>try</code> (включая try-with-resources) между ним и помеченным циклом: мониторы освобождаются, а ресурсы закрываются точно так же, как при обычном выходе.</p>
+<h2 id="exception-handling">Обработка исключений<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="try-catch">try-catch<a class="anchor" href="#try-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Исключения обрабатываются в блоках try-catch:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">NumberFormatException</span>; }
+
+<span class="k">val</span> input: <span class="t">String</span> = <span class="s">"not a number"</span>
+
+<span class="k">try</span> {
+  <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(input)
+  <span class="f">println</span>(<span class="s">"Parsed: "</span> + number)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multiple-catch-blocks">Несколько блоков catch<a class="anchor" href="#multiple-catch-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">FileNotFoundException</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">try</span> {
+  <span class="k">val</span> reader: <span class="t">FileReader</span> = <span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>)
+  <span class="c">// Use reader...</span>
+} <span class="k">catch</span> e: <span class="t">FileNotFoundException</span> {
+  <span class="f">println</span>(<span class="s">"File not found: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multi-catch">Перехват нескольких типов сразу<a class="anchor" href="#multi-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Один обработчик для нескольких типов исключений:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> {
+  <span class="f">println</span>(<span class="s">"bad state or argument: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"anything else"</span>)
+}
+</code></pre></div>
+<h3 id="try-with-resources">try-with-resources<a class="anchor" href="#try-with-resources" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ресурсы, объявленные в скобках после <code>try</code>, закрываются автоматически при выходе из блока, обычном или из-за исключения. Несколько ресурсов закрываются в порядке, обратном объявлению; <code>catch</code>/<code>finally</code> сочетаются как обычно:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.* }
+
+<span class="k">try</span> (<span class="k">val</span> reader = <span class="k">new</span> <span class="t">BufferedReader</span>(<span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>))) {
+  <span class="f">println</span>(reader.<span class="f">readLine</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+
+<span class="k">try</span> (<span class="k">val</span> a = <span class="f">openA</span>(); <span class="k">val</span> b = <span class="f">openB</span>()) {
+  <span class="c">// b closes first, then a</span>
+}
+</code></pre></div>
+<p>Типу ресурса нужен метод <code>close(): void</code> (<code>AutoCloseable</code> / <code>Closeable</code> из Java работают напрямую).</p>
+<h3 id="accessing-exception-information">Сведения об исключении<a class="anchor" href="#accessing-exception-information" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> result: <span class="t">Int</span> = <span class="n">10</span> / <span class="n">0</span>
+} <span class="k">catch</span> e: <span class="t">ArithmeticException</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + e.<span class="f">getMessage</span>())
+  <span class="f">println</span>(<span class="s">"Type: "</span> + e.<span class="f">getClass</span>().<span class="f">getName</span>())
+}
+</code></pre></div>
+<h2 id="control-flow-best-practices">Рекомендации<a class="anchor" href="#control-flow-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="early-return">Ранний возврат<a class="anchor" href="#early-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ранний возврат уменьшает вложенность:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processData</span>(data: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> data == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> data.<span class="f">length</span>() == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="c">// Process data...</span>
+  <span class="k">return</span> data.<span class="f">length</span>()
+}
+</code></pre></div>
+<h3 id="guard-clauses">Проверки в начале<a class="anchor" href="#guard-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Проверяйте предусловия как можно раньше:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Error: Division by zero"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">return</span> a / b
+}
+</code></pre></div>
+<h3 id="avoid-deep-nesting">Избегайте глубокой вложенности<a class="anchor" href="#avoid-deep-nesting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Плоский код лучше глубоко вложенных условий:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Bad: Deep nesting</span>
+<span class="k">if</span> condition1 {
+  <span class="k">if</span> condition2 {
+    <span class="k">if</span> condition3 {
+      <span class="c">// Code here</span>
+    }
+  }
+}
+
+<span class="c">// Good: Early returns or guard clauses</span>
+<span class="k">if</span> !condition1 { <span class="k">return</span> }
+<span class="k">if</span> !condition2 { <span class="k">return</span> }
+<span class="k">if</span> !condition3 { <span class="k">return</span> }
+<span class="c">// Code here</span>
+</code></pre></div>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../functions/">Функции</a> - Определение функций и лямбды</li>
+<li><a href="../classes-and-objects/">Классы и объекты</a> - Объектно-ориентированное программирование в Onion</li>
+<li><a href="../../examples/basic/">Примеры</a> - Управление потоком на практике</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/control-flow.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../variables-and-types/"><span>Назад</span>Переменные и типы</a>
+<a class="next" rel="next" href="../functions/"><span>Далее</span>Функции</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#conditional-statements">Условные инструкции</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">Управляющие конструкции как выражения</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">Присваивание в условии</a></li>
+<li><a href="#loops">Циклы</a></li>
+<li class="sub"><a href="#while-loop">Цикл while</a></li>
+<li class="sub"><a href="#for-loop">Цикл for</a></li>
+<li class="sub"><a href="#do-while-loop">Цикл do-while</a></li>
+<li class="sub"><a href="#foreach-loop">Цикл foreach</a></li>
+<li><a href="#pattern-matching">Сопоставление с образцом</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">Диапазоны</a></li>
+<li class="sub"><a href="#multiple-values-per-case">Несколько значений в одной ветви</a></li>
+<li class="sub"><a href="#match-with-expressions">match с выражениями</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">Образцы типов, деструктуризация и условия</a></li>
+<li class="sub"><a href="#matching-nested-java-types">Сопоставление с вложенными типами Java</a></li>
+<li class="sub"><a href="#regex-patterns">Образцы с регулярными выражениями</a></li>
+<li><a href="#do-notation-monadic-composition">Нотация do (монадическая композиция)</a></li>
+<li class="sub"><a href="#basic-syntax">Базовый синтаксис</a></li>
+<li class="sub"><a href="#with-option">С Option</a></li>
+<li class="sub"><a href="#with-result">С Result</a></li>
+<li class="sub"><a href="#with-future">С Future</a></li>
+<li class="sub"><a href="#with-list-comprehensions">С List (генераторы списков)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">Промежуточные значения и побочные эффекты</a></li>
+<li class="sub"><a href="#error-short-circuiting">Остановка при ошибке</a></li>
+<li><a href="#break-and-continue">break и continue</a></li>
+<li class="sub"><a href="#break-statement">Инструкция break</a></li>
+<li class="sub"><a href="#continue-statement">Инструкция continue</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">break и continue с меткой</a></li>
+<li><a href="#exception-handling">Обработка исключений</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">Несколько блоков catch</a></li>
+<li class="sub"><a href="#multi-catch">Перехват нескольких типов сразу</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">Сведения об исключении</a></li>
+<li><a href="#control-flow-best-practices">Рекомендации</a></li>
+<li class="sub"><a href="#early-return">Ранний возврат</a></li>
+<li class="sub"><a href="#guard-clauses">Проверки в начале</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">Избегайте глубокой вложенности</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

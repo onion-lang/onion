@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the compiler's helpers - Onion Programming Language</title>
+<meta name="description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the compiler's helpers - Onion Programming Language">
+<meta property="og:description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-helpers/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-the-compilers-helpers">Self-hosting: the compiler's helpers<a class="anchor" href="#self-hosting-the-compilers-helpers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#imports-and-compiler-helper-apis">Imports and compiler helper APIs</a></li>
+<li><a href="#shape-and-scalar-conversion-tables">Shape and scalar conversion tables</a></li>
+<li><a href="#sources-diagnostics-and-typing-state">Sources, diagnostics and typing state</a></li>
+</ul></details>
+<blockquote>
+<p><strong>Historical.</strong> The Scala classes, stand-ins and <code>-Donion.standins</code> switches named below are
+gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+<a href="../self-hosting-endgame/">status and verification</a>.</p>
+</blockquote>
+<p>The compiler uses helpers in <code>src/main/onion/onion/compiler/</code> and
+<code>src/main/onion-late/onion/compiler/</code>. The seed builds the early helpers
+together with the typed trees. Their Scala stand-ins have been removed.</p>
+<div class="table" role="region" aria-label="Helper / Onion source / Scala stand-in / Forces the stand-in" tabindex="0"><table>
+<thead><tr><th>Helper</th><th>Onion source</th><th>Scala stand-in</th><th>Forces the stand-in</th></tr>
+</thead>
+<tbody>
+<tr><td>How a type or a method is named to the user (<code>Map[String, Int]</code>, <code>String -&gt; Int</code>, <code>Json::parse</code>)</td><td><code>OnionTypeForms.on</code></td><td>removed</td><td>(none)</td></tr>
+<tr><td>Boxing and unboxing a primitive value</td><td><code>OnionBoxingRules.on</code></td><td>removed</td><td>(none)</td></tr>
+<tr><td>Reading a JVM class or descriptor as an Onion type</td><td><code>OnionTypeConversions.on</code></td><td>removed</td><td>(none)</td></tr>
+<tr><td>The local names a subtree assigns (<code>x = e</code>, <code>x += e</code>, <code>x++</code>), which decide whether a parameter may be narrowed</td><td><code>AssignedVariableScanner.on</code></td><td>removed</td><td>(none)</td></tr>
+<tr><td>The text of a compile-time profile (<code>--profile-compile</code>, <code>--verbose</code>)</td><td><code>pipeline/CompileProfileReporter.on</code></td><td>removed</td><td>(none)</td></tr>
+<tr><td>The tag a boundary derivation reads a record component by (<code>Int</code>, <code>String?</code>, <code>List[Nested]</code>)</td><td><code>OnionComponentTags.on</code></td><td>removed</td><td>(none)</td></tr>
+</tbody></table></div>
+<p>The seed builds <code>OnionTypeForms</code> and <code>OnionBoxingRules</code> with <code>TypedAST</code>.
+Both Scala and Onion callers use them directly. Boxing needs only the class
+lookup in <code>TypedAST.ArrayLoader</code>. <code>Classes.on</code> collects inherited interface methods
+in the compiler's method order. <code>MethodInvoker.on</code> resolves reflective calls by
+argument class and retains the cause when invocation fails.</p>
+<p>The assignment and closure scanners live with the tree under
+<code>src/main/onion/onion/compiler/</code>. Typing calls them directly. The assigned-name
+memo uses node identity and lives in the typing context. A parsed block can
+supply its own recorded set, including an empty one. A block constructed
+without that information falls back to scanning its components.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+<tr><td>Same profile text in every format</td><td><code>ProfileTextParitySpec</code></td></tr>
+<tr><td>Test suite in English and Japanese locales</td><td><code>testFull</code> passes in both</td></tr>
+</tbody></table></div>
+<h2 id="imports-and-compiler-helper-apis">Imports and compiler helper APIs<a class="anchor" href="#imports-and-compiler-helper-apis" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>DefaultStaticImports.on</code> reads the classpath resource, falling back to
+<code>java.lang.Math</code> and <code>onion.IO</code> when the resource is missing or empty.
+<code>ImportItem.on</code> caches a qualified name or a wildcard prefix. A wildcard in
+the default package has an empty prefix. <code>resolve</code> returns the qualified
+name or null. <code>PrimitiveTypeNames</code> gets its names from the same list as
+the syntax hints.</p>
+<p>The following changes affect Scala code that embeds compiler internals.</p>
+<ul>
+<li>Instantiate <code>ImportItem</code> and the <code>GenericModel</code> records with <code>new</code>. Use
+Java lists for the name segments and type arguments. These types no longer
+have Scala case-class companions. <code>Symbol.apply(name)</code> still returns the
+canonical reference for a name.</li>
+<li>Extend <code>Processor[A, B, E]</code> with the environment type as the third argument.
+This replaces the Scala <code>type Environment</code> member. <code>andThen</code> runs each
+step's own environment setup and hooks.</li>
+<li><code>ClassTable</code> takes a nullable parent directly. Its cache methods take a
+<code>java.util.function.Supplier</code> in the same argument list as the lookup keys.
+<code>SemanticErrorReporter.dropProblemsSince</code> takes the start index and predicate
+together. The hint constants are static fields and the hints carrying
+additional information are records.</li>
+</ul>
+<h2 id="shape-and-scalar-conversion-tables">Shape and scalar conversion tables<a class="anchor" href="#shape-and-scalar-conversion-tables" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The seed builds <code>OnionComponentTags.on</code>, <code>ScalarConversions.on</code>,
+<code>JsonShapeComponents.on</code> and <code>ShapeFormats.on</code> with the syntax and typed trees.
+Rewriting and typing use the same tables for CLI parameters, regex captures and
+record shapes. A JSON component must have the same tag before and after name
+resolution. A missing tag means the format cannot read the component.
+<code>DeriveMarkers</code>, <code>ShapeFormats</code> and <code>ScalarConversions</code> expose their entries as
+immutable Java lists. Their lookups return nullable values directly.</p>
+<h2 id="sources-diagnostics-and-typing-state">Sources, diagnostics and typing state<a class="anchor" href="#sources-diagnostics-and-typing-state" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The seed builds the files under <code>src/main/onion/onion/compiler/</code> before
+Scala. The parser, the typing passes and the tools can use these directly.</p>
+<div class="table" role="region" aria-label="Area / Early Onion source" tabindex="0"><table>
+<thead><tr><th>Area</th><th>Early Onion source</th></tr>
+</thead>
+<tbody>
+<tr><td>Compiler options and contract modes</td><td><code>CompilerConfig.on</code></td></tr>
+<tr><td>Contract sample values, sample count and seed</td><td><code>verification/SampleValues.on</code></td></tr>
+<tr><td>File, string and reader-backed inputs</td><td><code>InputSource.on</code>, <code>source/Sources.on</code></td></tr>
+<tr><td>Source spans, diagnostic values and context</td><td><code>Location.on</code>, <code>DiagnosticValues.on</code>, <code>diagnostics/Diagnostic.on</code></td></tr>
+<tr><td>Phase diagnostics and failure types</td><td><code>diagnostics/DiagnosticBag.on</code>, <code>exceptions/Exceptions.on</code></td></tr>
+<tr><td>Error and warning codes, including <code>--Wno</code> aliases</td><td><code>SemanticError.on</code>, <code>Warning.on</code></td></tr>
+<tr><td>Warning collection and localized messages</td><td><code>WarningReporter.on</code>, <code>toolbox/MessageBundle.on</code></td></tr>
+<tr><td>Syntax error excerpts and expected tokens</td><td><code>parser/SourceContext.on</code>, <code>parser/ExpectedTokenFormatter.on</code></td></tr>
+</tbody></table></div>
+<p><code>CompilerConfig</code> keeps the five-argument constructor. For optional settings use
+<code>config.withWarningLevel(level)</code> or <code>config.withContracts(mode)</code>. Each call returns
+a new configuration and preserves other settings. <code>CompilerConfig.forEditor</code>
+disables contract execution so validation never runs a half-written predicate.</p>
+<p><code>DiagnosticBag</code> returns a new snapshot on each addition. <code>DiagnosticRenderer.on</code>
+prints warnings before errors and delegates source excerpts and typed class dumps
+to <code>OnionDiagnosticText.on</code>. Both are late sources because they use the tree types.</p>
+<p>The early <code>SemanticErrorReporter</code> in <code>OnionSemanticLog.on</code> declares the
+hint types and owns the list, cap and duplicate filtering. It calls the
+late <code>OnionSemanticMessages.on</code> through <code>SemanticMessageText</code> to render
+each message with access to the typing pass's built-in extensions.</p>
+<p>The seed compiles <code>LocalContext.on</code> and <code>VariableUsageTracker.on</code> alongside
+<code>LocalFrame.on</code>. A body owns its frames, variable usage, loop labels and
+narrowing facts. Saving a narrowing snapshot copies both fact maps so
+changes on one branch cannot affect the others.</p>
+<p>In <code>typing/session/</code>, <code>TypingSession.on</code> owns global and per-unit state. Units
+are keyed by identity. Each <code>OnionBodyContext</code> in <code>OnionTypingContexts.on</code>
+reads the active class and mapper and keeps its own assignment cache.
+<code>SessionTables.on</code> keeps extension methods and the links from syntax to typed
+nodes. The REPL and history checker share a read-only Java map that preserves
+identity lookup, even for structurally equal syntax trees.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-helpers.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-method-bodies/"><span>Previous</span>Self-hosting: typing method bodies</a>
+<a class="next" rel="next" href="../self-hosting-tools/"><span>Next</span>Self-hosting: the tools</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#imports-and-compiler-helper-apis">Imports and compiler helper APIs</a></li>
+<li><a href="#shape-and-scalar-conversion-tables">Shape and scalar conversion tables</a></li>
+<li><a href="#sources-diagnostics-and-typing-state">Sources, diagnostics and typing state</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

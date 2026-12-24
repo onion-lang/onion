@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the command-line tools - Onion Programming Language</title>
+<meta name="description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the command-line tools - Onion Programming Language">
+<meta property="og:description" content="Historical. The Scala classes, stand-ins and -Donion.standins switches named below are gone: the compiler is all Onion. The Onion files and the behaviour…">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-cli/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-onionc-onion-and-their-helpers">Self-hosting: onionc, onion and their helpers<a class="anchor" href="#self-hosting-onionc-onion-and-their-helpers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#bootstrap-source-sets">Bootstrap source sets</a></li>
+<li><a href="#stage-0-tools">Stage 0 tools</a></li>
+<li><a href="#late-sources">Late sources</a></li>
+<li><a href="#readiness-benchmark-ported-without-a-stand-in">Readiness benchmark, ported without a stand-in</a></li>
+<li><a href="#checks-before-the-final-entry-point-port">Checks before the final entry point port</a></li>
+</ul></details>
+<blockquote>
+<p><strong>Historical.</strong> The Scala classes, stand-ins and <code>-Donion.standins</code> switches named below are
+gone: the compiler is all Onion. The Onion files and the behaviour described are current. See
+<a href="../self-hosting-endgame/">status and verification</a>.</p>
+</blockquote>
+<p>The parts of <code>onionc</code>, <code>onion</code> and the REPL written in Onion. See also <a href="../self-hosting-tools/">self-hosting-tools.md</a> and
+<a href="../self-hosting/">self-hosting.md</a>.</p>
+<h2 id="bootstrap-source-sets">Bootstrap source sets<a class="anchor" href="#bootstrap-source-sets" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The <a href="../self-hosting-bootstrap/">seed compiler</a> compiles the stage 0 tools in
+<code>src/main/onion</code> before the late sources. Tools using the current
+compiler live in <code>src/main/onion-late</code>. The seed compiles these against the checkout's
+classes. This build's <code>CompilerFrontend</code> then compiles the stage 0 sources again.</p>
+<h2 id="stage-0-tools">Stage 0 tools<a class="anchor" href="#stage-0-tools" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Part / Onion source / What Scala sees" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Onion source</th><th>What Scala sees</th></tr>
+</thead>
+<tbody>
+<tr><td>Console encoding (<code>ONION_CONSOLE_ENCODING</code>)</td><td><code>onion/tools/ConsoleEncoding.on</code></td><td><code>ConsoleEncoding.install()</code>, <code>decide</code>, <code>decideStdin</code>, <code>parseMode</code>; <code>ConsoleDecision</code>, <code>ConsoleEncodingMode</code></td></tr>
+<tr><td>Command-line option parser</td><td><code>onion/tools/option/CommandLineParser.on</code></td><td><code>CommandLineParser</code>, <code>OptionConfig</code>, <code>ParseSuccess</code>/<code>ParseFailure</code> (Java collections), <code>ValuedParam</code>/<code>NoValuedParam</code></td></tr>
+<tr><td>Version string</td><td><code>onion/tools/OnionVersion.on</code></td><td><code>OnionVersion.value</code></td></tr>
+<tr><td>Runtime error report (<code>onion script.on</code>, <code>onion test</code>)</td><td><code>onion/tools/RuntimeErrorReporter.on</code></td><td><code>render</code>; <code>firstUserFrame</code> and <code>sourceLine</code> return null for "none"</td></tr>
+<tr><td>Compile daemon (<code>ONION_DAEMON=1</code>)</td><td><code>onion/tools/daemon/*.on</code></td><td><code>DaemonClient</code>, <code>OnionDaemon</code>, <code>DaemonProtocol</code>; the daemon runs requests through <code>CompilerWork</code> (late source, loaded by name)</td></tr>
+<tr><td>Markdown example extractor (readiness checks)</td><td><code>onion/tools/readiness/docs/MarkdownExampleExtractor.on</code></td><td><code>MarkdownExampleExtractor.extract</code>, <code>DocumentationDirectives.parse</code>; Java lists</td></tr>
+<tr><td><code>//&gt; using</code> directives: where they stand, how a line splits</td><td><code>onion/tools/ScriptDirectiveScanner.on</code></td><td><code>ScriptDirectiveScanner.scan</code> (directives up to the first problem, and that problem), <code>directiveLines</code>; what a value means is checked by the late source below</td></tr>
+<tr><td>Class file writer (<code>onionc -d</code>, <code>onion build</code>)</td><td><code>onion/tools/CompiledClassFiles.on</code></td><td><code>CompiledClassFiles.writeAll</code>, <code>relativePath</code>; <code>CompiledClassWriter</code> converts <code>CompiledClass</code> to <code>ClassFileEntry</code> in the late sources. Stage 0, so the build's own <code>onionc -d</code> runs it too</td></tr>
+<tr><td>Script classpath cache and cache directory</td><td><code>onion/tools/ScriptClasspathCache.on</code></td><td><code>key</code>, <code>file</code>, <code>read</code> (null for a miss), <code>write</code>, <code>directory</code> (null when unknown); resolving is the late source below</td></tr>
+<tr><td>Script entry point (<code>onion script.on</code>, the test shell)</td><td><code>onion/tools/ScriptEntryPoint.on</code></td><td><code>ScriptEntryPoint.find</code> (an <code>EntryPointSearch</code>), called by the late source <code>OnionShell</code> below</td></tr>
+<tr><td><code>onion</code> subcommand arguments and usage text</td><td><code>onion/tools/OnionCliArguments.on</code></td><td><code>usage</code>, <code>projectName</code>, <code>optionalVerbose</code>, <code>run</code>, <code>test</code> (null when not accepted), <code>usageError</code>; the dispatch is the late source <code>OnionCliDispatch</code> below</td></tr>
+</tbody></table></div>
+<p>Notes:</p>
+<ul>
+<li>The option records are Java records: Scala matches them by type
+(<code>case Some(p: ValuedParam) =&gt; p.value()</code>), not by destructuring.</li>
+<li>Example kinds are records (<code>CompileExample</code>, <code>RunExample</code>, <code>RejectExample(code)</code>,
+<code>FragmentExample(reason)</code>): the pinned release has no nested types in an interface.</li>
+<li>The daemon cannot name the compiler (stage 0 sees only the release), so <code>OnionDaemon</code> loads
+<code>onion.tools.daemon.CompilerWork</code> by name. That late source runs <code>onionc</code> or the compile
+half of <code>onion</code>, and converts classes to and from the wire records.</li>
+<li>The runtime error report reads the <code>errorMessage</code> bundle itself, as the compiler's messages do.</li>
+<li><code>parseMode</code> returns null for a value it does not know; <code>unknownModeWarning</code> gives the warning.</li>
+<li>Gotcha met: a function-typed parameter named like a static method of the same class
+(<code>consoleIsTerminal</code>) resolves the call <code>consoleIsTerminal()</code> to the method. Name them apart.</li>
+</ul>
+<h2 id="late-sources">Late sources<a class="anchor" href="#late-sources" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>These paths are relative to <code>src/main/onion-late/onion/tools/</code>.</p>
+<div class="table" role="region" aria-label="File / Entry points and responsibilities" tabindex="0"><table>
+<thead><tr><th>File</th><th>Entry points and responsibilities</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionShell.on</code></td><td><code>OnionCli</code> dispatches subcommands and scripts. <code>OnionShell</code> compiles a script in memory and runs it in its own class loader. The Scala <code>Shell</code> helper lives only in tests.</td></tr>
+<tr><td><code>OnionScriptRunner.on</code></td><td>Defines <code>CompilerFrontend</code> and <code>ScriptRunner</code>. Script preparation returns a <code>ScriptPreparation</code> with an exit code and an optional <code>ScriptRunner.Prepared</code>.</td></tr>
+<tr><td><code>OnionCompilerFrontend.on</code></td><td><code>onionc</code> option handling, <code>--print-classpath</code>, daemon prefetch and class writing</td></tr>
+<tr><td><code>OnionCompilerOptions.on</code></td><td>Shared option validation, compiler configuration, dumps, diagnostics, profiling and <code>--effects</code></td></tr>
+<tr><td><code>OnionScriptDirectives.on</code></td><td><code>ScriptDirectives</code> parses and merges declarations. <code>ScriptDependencies</code> resolves and caches jars. Both use Onion <code>Result</code> for errors.</td></tr>
+<tr><td><code>daemon/CompilerWork.on</code></td><td>Runs a compile request with the daemon's captured output and converts script classes to and from wire records</td></tr>
+<tr><td><code>Repl.on</code>, <code>ReplCompiling.on</code></td><td>Interactive session and compiler integration</td></tr>
+</tbody></table></div>
+<p>Usage, version lines and diagnostics use <code>System.out</code> and <code>System.err</code>, so the
+daemon can capture them directly. Embedders can pass a diagnostic stream to
+<code>OnionShell.run</code>. Compiler APIs still expose Scala collections and options. The tools
+convert these at the call sites. See <a href="../self-hosting-project/">project commands</a> for
+the project data model and dependency resolver.</p>
+<h2 id="readiness-benchmark-ported-without-a-stand-in">Readiness benchmark, ported without a stand-in<a class="anchor" href="#readiness-benchmark-ported-without-a-stand-in" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The benchmark (<code>onion.tools.BenchmarkRunner</code>) and its performance policy are stage 0 sources.
+They never run while the compiler builds, so they need no stand-in: the Scala versions are deleted.</p>
+<div class="table" role="region" aria-label="Part / Onion source / What Scala sees" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Onion source</th><th>What Scala sees</th></tr>
+</thead>
+<tbody>
+<tr><td>Runner (<code>onion.tools.BenchmarkRunner</code>)</td><td><code>onion/tools/BenchmarkRunner.on</code></td><td><code>BenchmarkRunner.main</code>, <code>buildReport</code>, <code>runScenarios</code>, <code>effectiveConfig</code>; Java lists</td></tr>
+<tr><td>Model, statistics, options, report</td><td><code>onion/tools/readiness/benchmark/Benchmark{Model,Statistics,Options,Report}.on</code></td><td>records, enums with <code>wireName()</code> (<code>ScenarioKind.PROCESS_COLD</code>), <code>BenchmarkRunConfig</code>; null for "none"</td></tr>
+<tr><td>Engine (timeouts, deferred session close)</td><td><code>onion/tools/readiness/benchmark/BenchmarkEngine.on</code></td><td><code>BenchmarkEngine</code>, <code>SystemNanoClock</code>, <code>BenchmarkExecutor</code>; interfaces <code>BenchmarkScenario</code>, <code>BenchmarkSession</code>, <code>NanoClock</code></td></tr>
+<tr><td>Environment and git metadata</td><td><code>onion/tools/readiness/benchmark/BenchmarkMetadata.on</code></td><td><code>EnvironmentMetadata.capture</code>, <code>parseOsRelease</code> (an <code>OsRelease</code>), <code>GitMetadata.capture</code> (a <code>GitCapture</code>)</td></tr>
+<tr><td>JSON and text rendering</td><td><code>onion/tools/readiness/benchmark/BenchmarkRender.on</code></td><td><code>BenchmarkRender.json</code>, <code>text</code></td></tr>
+<tr><td>Workloads, child JVM, processes, REPL client</td><td><code>onion/tools/readiness/benchmark/{CompileWorkload,JvmRuntime,ProcessSupport,ReplProcess}.on</code></td><td><code>CompileWorkload.fromFiles</code>, <code>JvmRuntime.current</code>, <code>SystemProcessLauncher</code>, <code>ProcessReplClient</code></td></tr>
+<tr><td>Process-cold and persistent-REPL scenarios</td><td><code>onion/tools/readiness/benchmark/{ProcessColdScenario,PersistentReplScenario}.on</code></td><td><code>ProcessColdScenario</code>, <code>PersistentReplScenario</code></td></tr>
+<tr><td>Absolute performance policy</td><td><code>onion/tools/readiness/policy/PerformancePolicy.on</code></td><td><code>AbsolutePerformancePolicy.evaluate</code>, <code>budgets()</code>; <code>PolicyCheckStatus</code>, <code>PolicyOverallStatus</code></td></tr>
+</tbody></table></div>
+<p>The compile scenarios use the compiler, so they are a late source:
+<code>onion-late/onion/tools/readiness/benchmark/FreshCompileScenario.on</code> (<code>FreshCompileScenario</code>,
+<code>CompileScenarioCatalog.of</code>, and <code>DefaultScenarioCatalog</code>, which <code>BenchmarkRunner</code> loads by name).
+<code>onion migrate</code>'s entry point (<code>MigrateCommand.run</code>) is a late source too
+(<code>onion-late/onion/tools/migrate/MigrateCommand.on</code>).</p>
+<p>Notes:</p>
+<ul>
+<li>The runner loads the catalog by name: <code>DefaultScenarioCatalog</code> (Onion, no-argument
+constructor) implements the Onion interface <code>ScenarioCatalog</code>.</li>
+<li><code>JvmRuntime</code> names the compiler, Scala, ASM and JLine classes (<code>Class.forName</code>) to find the
+child JVM's class path entries.</li>
+<li><code>BenchmarkRender.json</code> calls <code>onion.Json.stringifyPretty</code> by reflection: <code>onion.Json</code> is a Java
+class of this build, which a stage 0 source cannot see.</li>
+<li><code>Either</code> results became records with one null side: <code>SummaryOutcome</code>, <code>BenchmarkOptionsParse</code>,
+<code>GitCapture</code>. <code>BenchmarkRunConfig</code> is a class, so its constructor keeps rejecting bad counts.</li>
+<li>Gotcha met: the pinned release leaves a <code>static val</code> in a record body uninitialized (null).
+Put such constants in a class, or in a local.</li>
+</ul>
+<h2 id="checks-before-the-final-entry-point-port">Checks before the final entry point port<a class="anchor" href="#checks-before-the-final-entry-point-port" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>The CLI specs (options, console encoding, daemon, script runner, fixpoint)</td><td>pass</td></tr>
+<tr><td>The readiness benchmark and policy specs, and <code>onion.tools.BenchmarkRunner</code> with the same JSON fields as before</td><td>pass</td></tr>
+<tr><td><code>testFull</code> in <code>en</code> and <code>ja</code></td><td>pass</td></tr>
+</tbody></table></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-cli.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-tools/"><span>Previous</span>Self-hosting: the tools</a>
+<a class="next" rel="next" href="../self-hosting-project/"><span>Next</span>Self-hosting: the build tool</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#bootstrap-source-sets">Bootstrap source sets</a></li>
+<li><a href="#stage-0-tools">Stage 0 tools</a></li>
+<li><a href="#late-sources">Late sources</a></li>
+<li><a href="#readiness-benchmark-ported-without-a-stand-in">Readiness benchmark, ported without a stand-in</a></li>
+<li><a href="#checks-before-the-final-entry-point-port">Checks before the final entry point port</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

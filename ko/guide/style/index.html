@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>코딩 스타일 - Onion Programming Language</title>
+<meta name="description" content="다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 onion fmt가 맡고, 나머지는 여기에 있습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="코딩 스타일 - Onion Programming Language">
+<meta property="og:description" content="다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 onion fmt가 맡고, 나머지는 여기에 있습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/style/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/style/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/style/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/style/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/style/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/style/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/style/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/style/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/style/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/style/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/style/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/style/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/style/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/style/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/style/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/style/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/style/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/" class="open">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li class="open"><a class="tab" href="../testing/">실무에서 쓰기</a><ul>
+<li><a href="../testing/">테스트</a></li>
+<li><a href="../debugging/">디버깅</a></li>
+<li><a href="../database/">데이터베이스</a></li>
+<li><a href="../production/">운영 환경</a></li>
+<li><a href="./" aria-current="page">코딩 스타일</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="style-guide">코딩 스타일<a class="anchor" href="#style-guide" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#names">이름</a></li>
+<li><a href="#layout">레이아웃</a></li>
+<li><a href="#choose-the-simple-form">단순한 형태 고르기</a></li>
+<li><a href="#missing-values-and-errors">없는 값과 오류</a></li>
+<li><a href="#projects">프로젝트</a></li>
+<li><a href="#comments">주석</a></li>
+<li><a href="#let-the-tools-check">도구에 검사 맡기기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>다른 사람이 바로 읽을 수 있는 Onion 코드를 쓰는 방법입니다. 공백은 <code>onion fmt</code>가 맡고, 나머지는 여기에 있습니다.</p>
+<h2 id="names">이름<a class="anchor" href="#names" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="대상 / 쓰는 법 / 예" tabindex="0"><table>
+<thead><tr><th>대상</th><th>쓰는 법</th><th>예</th></tr>
+</thead>
+<tbody>
+<tr><td>클래스, 레코드, 인터페이스, 열거형, 트레이트</td><td><code>UpperCamelCase</code>, 명사</td><td><code>OrderStore</code></td></tr>
+<tr><td>함수, 메서드, 변수, 매개변수</td><td><code>lowerCamelCase</code></td><td><code>findOrder</code>, <code>lineCount</code></td></tr>
+<tr><td>상수(<code>static val</code>), 열거형 상수</td><td><code>UPPER_CASE</code></td><td><code>MAX_RETRIES</code></td></tr>
+<tr><td>타입 매개변수</td><td>대문자 한 글자</td><td><code>T</code>, <code>K</code>, <code>V</code></td></tr>
+<tr><td>모듈</td><td>소문자, 점으로 구분</td><td><code>shop.orders</code></td></tr>
+<tr><td>파일</td><td>소문자. 담긴 내용으로 이름을 짓고, 클래스마다 파일을 나누지 않습니다</td><td><code>orders.on</code></td></tr>
+<tr><td>테스트 파일</td><td>같은 이름에 <code>_test</code>를 붙입니다</td><td><code>orders_test.on</code></td></tr>
+</tbody></table></div>
+<ul>
+<li>예 또는 아니요로 답하는 함수는 질문처럼 읽히게 하세요: <code>isEmpty</code>, <code>hasNext</code>.</li>
+<li>패턴에서 소문자로 시작하면 새 이름을 만들고, 대문자로 시작하면 비교합니다. 그러니 이 규칙을 지키세요. 그러지 않으면 <code>case limit =&gt;</code>이 보이는 것과 다르게 동작합니다.</li>
+</ul>
+<h2 id="layout">레이아웃<a class="anchor" href="#layout" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>공백 2칸으로 들여씁니다. 한 줄은 120자까지입니다.</li>
+<li>세미콜론은 쓰지 않습니다.</li>
+<li><code>public:</code>과 <code>private:</code>은 클래스와 같은 깊이에 둡니다. 첫 표시보다 앞에 있는 멤버는 비공개입니다.</li>
+<li><code>=</code> 뒤에는 짧은 식 하나만 씁니다. 더 길면 중괄호를 쓰세요.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> shop.orders
+
+<span class="k">record</span> <span class="t">Line</span>(product: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = price * count
+}
+
+<span class="c">/** The orders of one day. */</span>
+<span class="k">class</span> <span class="t">Orders</span> {
+  <span class="k">val</span> lines: <span class="t">List</span>[<span class="t">Line</span>] = []
+
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(line: <span class="t">Line</span>): <span class="t">void</span> { lines &lt;&lt; line }
+
+  <span class="c">/** The sum over all lines, before tax. */</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = lines.map { l -&gt; l.<span class="f">total</span>() }.<span class="f">fold</span>(<span class="n">0</span>) { sum, n -&gt; sum + n }
+
+  <span class="k">def</span> <span class="f">largest</span>(): <span class="t">Line</span>? {
+    <span class="k">var</span> best: <span class="t">Line</span>? = <span class="k">null</span>
+    <span class="k">foreach</span> line <span class="k">in</span> lines {
+      <span class="k">if</span> best == <span class="k">null</span> || line.<span class="f">total</span>() &gt; best.<span class="f">total</span>() { best = line }
+    }
+    <span class="k">return</span> best
+  }
+}
+</code></pre></div>
+<h2 id="choose-the-simple-form">단순한 형태 고르기<a class="anchor" href="#choose-the-simple-form" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="상황 / 쓰는 법" tabindex="0"><table>
+<thead><tr><th>상황</th><th>쓰는 법</th></tr>
+</thead>
+<tbody>
+<tr><td>바뀌지 않는 값</td><td><code>val</code>. 다시 대입할 때만 <code>var</code>를 씁니다</td></tr>
+<tr><td>오른쪽을 보면 타입이 분명할 때</td><td>타입 없이 <code>val name = "ann"</code></td></tr>
+<tr><td>공개 함수</td><td>매개변수 타입과 반환 타입을 항상 씁니다</td></tr>
+<tr><td>데이터</td><td>필드가 있는 클래스가 아니라 <code>record</code></td></tr>
+<tr><td>여러 종류 중 하나</td><td><code>sealed interface</code> 또는 <code>case</code>가 있는 <code>enum</code>, 그리고 <code>match</code></td></tr>
+<tr><td>리스트를 다른 리스트로 바꾸기</td><td><code>map</code>, <code>filter</code>, <code>fold</code></td></tr>
+<tr><td>요소마다 무언가 하기</td><td><code>foreach</code></td></tr>
+<tr><td>상태가 필요 없는 보조 함수</td><td><code>static</code> 메서드만 모은 클래스가 아니라 최상위 함수</td></tr>
+<tr><td>값이 들어가는 텍스트</td><td><code>+</code>가 아니라 <code>"#{name}: #{count}"</code></td></tr>
+</tbody></table></div>
+<h2 id="missing-values-and-errors">없는 값과 오류<a class="anchor" href="#missing-values-and-errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="상황 / 쓰는 법" tabindex="0"><table>
+<thead><tr><th>상황</th><th>쓰는 법</th></tr>
+</thead>
+<tbody>
+<tr><td>값이 없을 수 있고, 호출하는 쪽이 이유를 알 때</td><td><code>T?</code>를 반환합니다</td></tr>
+<tr><td>무엇이 잘못됐는지 호출하는 쪽이 알아야 할 때</td><td><code>Result[T, E]</code>를 반환합니다</td></tr>
+<tr><td>외부에서 무언가를 읽을 때</td><td>Shape. 모든 이유가 담긴 <code>Outcome</code>을 반환합니다</td></tr>
+<tr><td>프로그램 자체가 잘못됐거나 계속할 수 없을 때</td><td><code>throw</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><code>!!</code>는 값이 왜 있는지 설명할 수 있는 곳에서만 쓰세요. 대부분은 <code>?:</code>, <code>?.</code>, <code>if x != null</code>이 더 낫습니다.</li>
+<li>처리할 수 있는 예외만 잡으세요. <code>catch e: Exception</code>은 로그를 남기는 프로그램의 가장자리에 두세요.</li>
+<li><code>catch</code>를 비워 두지 마세요.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parsePort</span>(text: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] {
+  <span class="k">val</span> port = text.<span class="f">toIntOrNull</span>()
+  <span class="k">if</span> port == <span class="k">null</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"not a number: "</span> + text) }
+  <span class="k">if</span> port &lt; <span class="n">1</span> || port &gt; <span class="n">65535</span> { <span class="k">return</span> <span class="t">Result</span>::<span class="f">err</span>(<span class="s">"out of range: "</span> + port) }
+  <span class="k">return</span> <span class="t">Result</span>::<span class="f">ok</span>(port)
+}
+
+<span class="k">foreach</span> text <span class="k">in</span> [<span class="s">"8080"</span>, <span class="s">"http"</span>, <span class="s">"99999"</span>] {
+  <span class="f">parsePort</span>(text) <span class="k">match</span> {
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Ok</span>(port) =&gt; <span class="f">println</span>(<span class="s">"port "</span> + port)
+    <span class="k">case</span> <span class="t">Result</span>.<span class="t">Err</span>(why) =&gt; <span class="f">println</span>(why)
+  }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">port 8080
+not a number: http
+out of range: 99999
+</code></pre></div>
+<h2 id="projects">프로젝트<a class="anchor" href="#projects" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>프로젝트의 파일이 몇 개를 넘으면 <strong>모든 파일을 <code>module</code>로 시작하세요.</strong> 그러면 두 파일에 같은 이름의 클래스가 있어도 충돌하지 않습니다.</li>
+<li><strong>주제로 나누세요:</strong> <code>shop.orders</code>, <code>shop.billing</code>. <code>models</code>나 <code>utils</code>처럼 종류로 나누지 마세요.</li>
+<li>데이터베이스나 시계처럼 <strong>클래스에 필요한 것은 생성자로 넘기세요.</strong> 그러면 테스트에서 <a href="../testing/#replace-what-a-test-cannot-use">바꿀 수 있습니다</a>.</li>
+<li><strong><code>src/main.on</code>은 짧게 유지하세요.</strong> 설정을 읽고, 부품을 조립하고, 시작하는 일만 합니다.</li>
+<li><strong><code>internal</code></strong> 은 멤버나 클래스를 다른 모듈에서 보이지 않게 합니다.</li>
+</ul>
+<h2 id="comments">주석<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>무엇이 아니라 왜를 쓰세요. 무엇은 코드가 말해 줍니다.</li>
+<li>공개 클래스나 함수 앞의 <code>/** ... */</code>는 그 문서입니다. <code>onion doc</code>과 편집기가 보여 줍니다. 첫 문장은 그것만으로 뜻이 통해야 합니다.</li>
+</ul>
+<h2 id="let-the-tools-check">도구에 검사 맡기기<a class="anchor" href="#let-the-tools-check" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion fmt                         <span class="c"># tidy the spacing of src/ and tests/</span>
+onion fmt --check                 <span class="c"># in CI: fail if something is not tidy</span>
+onion check --deny-warnings       <span class="c"># treat every warning as an error</span>
+</code></pre></div>
+<p>경고는 숨기지 말고 고치세요. 경고가 틀린 곳에서는 <code>--Wno</code>에 그 코드를 적어 그 종류만 끄세요.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../testing/">테스트</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/style.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../production/"><span>이전</span>운영 환경</a>
+<a class="next" rel="next" href="../../examples/overview/"><span>다음</span>개요</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#names">이름</a></li>
+<li><a href="#layout">레이아웃</a></li>
+<li><a href="#choose-the-simple-form">단순한 형태 고르기</a></li>
+<li><a href="#missing-values-and-errors">없는 값과 오류</a></li>
+<li><a href="#projects">프로젝트</a></li>
+<li><a href="#comments">주석</a></li>
+<li><a href="#let-the-tools-check">도구에 검사 맡기기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

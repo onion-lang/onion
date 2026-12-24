@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>웹 앱 - Onion Programming Language</title>
+<meta name="description" content="Onion은 표준 라이브러리만으로 단일 페이지 앱(SPA)과 그 뒤의 JSON API를 제공합니다. 화면은 브라우저가 그리고, 서버는 레코드를 다룹니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="웹 앱 - Onion Programming Language">
+<meta property="og:description" content="Onion은 표준 라이브러리만으로 단일 페이지 앱(SPA)과 그 뒤의 JSON API를 제공합니다. 화면은 브라우저가 그리고, 서버는 레코드를 다룹니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/web-apps/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/web-apps/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="./" aria-current="page">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web-apps">웹 앱<a class="anchor" href="#web-apps" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#start-one">시작하기</a></li>
+<li><a href="#a-complete-app">완전한 앱</a></li>
+<li><a href="#routes">라우트</a></li>
+<li><a href="#query-parameters">쿼리 매개변수</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#login">로그인</a></li>
+<li class="sub"><a href="#limit-the-attempts">시도 횟수 제한하기</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">재시작해도 세션 유지하기</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#serving-the-page">페이지 제공하기</a></li>
+<li><a href="#pushing-changes-to-the-page">변경을 페이지로 푸시하기</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">방, 그리고 누가 있는지</a></li>
+<li class="sub"><a href="#messages-from-the-page">페이지에서 보내는 메시지</a></li>
+<li><a href="#filters">필터</a></li>
+<li><a href="#cross-origin-requests">교차 출처 요청</a></li>
+</ul></details>
+<p>Onion은 표준 라이브러리만으로 단일 페이지 앱(SPA)과 그 뒤의 JSON API를 제공합니다. 화면은 브라우저가 그리고, 서버는 레코드를 다룹니다.</p>
+<p>HTML 템플릿 언어는 없습니다. <strong>레코드가 곧 계약입니다.</strong> 들어오는 것을 검증하고, 나가는 것의 형태를 정하며, 페이지를 검사하는 TypeScript 타입이 됩니다.</p>
+<h2 id="start-one">시작하기<a class="anchor" href="#start-one" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p><code>src/app.on</code>에 API를, <code>web/</code>에 페이지를, 그리고 테스트 하나를 만듭니다. <code>onion init --web</code>은 현재 디렉터리에서 같은 일을 합니다.</p>
+<h2 id="a-complete-app">완전한 앱<a class="anchor" href="#a-complete-app" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p>서버가 <code>/api/client.js</code>를 직접 만들므로 Node.js도 빌드 단계도 필요 없습니다. 실시간 갱신과 페이지 안의 라우팅까지 갖춘 더 큰 예제는 <a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a>입니다.</p>
+<h2 id="routes">라우트<a class="anchor" href="#routes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>라우트는 메서드와 경로로 시작하고, 이어서 무엇을 읽고 무엇으로 답하는지 적습니다.</p>
+<div class="table" role="region" aria-label="단계 / 의미" tabindex="0"><table>
+<thead><tr><th>단계</th><th>의미</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>본문이 이 레코드이며, 핸들러는 두 번째 매개변수로 받습니다</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>이 레코드를 담은 200. <code>null</code>이면 404</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>본문 없는 204</td></tr>
+</tbody></table></div>
+<ul>
+<li>shape은 레코드에 <code>shape doc = json</code>이라고 쓴 JSON shape입니다. <code>Todo::doc().list()</code>는 그 배열입니다.</li>
+<li><code>case</code>가 있는 열거형에도 쓸 수 있습니다. 클라이언트는 <code>type</code>으로 구별되는 유니언을 받습니다(<a href="../shapes/#one-of-several">shape</a>).</li>
+<li><code>req.longParam("id")</code>는 경로에서 id를 읽습니다. 숫자가 아닌 텍스트는 404입니다.</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code>은 응답에 쿠키를 설정합니다.</li>
+<li><code>server.get(...)</code>처럼 서버에 직접 추가한 라우트도 API와 함께 쓸 수 있습니다.</li>
+</ul>
+<h2 id="query-parameters">쿼리 매개변수<a class="anchor" href="#query-parameters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>본문을 읽을 때처럼 레코드로 읽습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>필드는 스칼라 또는 스칼라의 리스트입니다. 리스트는 같은 이름이 여러 번 나오는 것입니다: <code>?tags=a&amp;tags=b</code>.</li>
+<li><code>T?</code>와 기본값이 있는 필드는 생략할 수 있습니다. 생략한 리스트는 빈 리스트입니다.</li>
+<li>맞지 않는 것은 422이며, 잘못된 매개변수를 하나하나 알려 줍니다.</li>
+<li>다른 라우트에서는 <code>req.params(Search::doc())</code>가 같은 레코드를 읽습니다.</li>
+</ul>
+<h2 id="errors">오류<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="상태 / 언제" tabindex="0"><table>
+<thead><tr><th>상태</th><th>언제</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>본문이 JSON이 아니거나 객체가 아닐 때</td></tr>
+<tr><td>403</td><td>다른 출처의 페이지가 변경을 요청했을 때</td></tr>
+<tr><td>404</td><td>그런 라우트가 없거나 핸들러가 <code>null</code>을 반환했을 때</td></tr>
+<tr><td>415</td><td>본문을 <code>application/json</code>으로 보내지 않았을 때</td></tr>
+<tr><td>422</td><td>필드가 잘못되었을 때. 잘못된 필드를 모두 알려 줍니다</td></tr>
+<tr><td>임의</td><td>핸들러가 <code>Server::failure(status, message)</code>를 던졌을 때</td></tr>
+</tbody></table></div>
+<p>응답은 problem JSON(RFC 9457)입니다. 클라이언트는 이를 <code>status</code>, <code>message</code>, <code>errors</code>가 있는 <code>ApiError</code>로 바꿉니다.</p>
+<p>자신만의 규칙은 레코드에 넣습니다. 거기서 던진 <code>IllegalArgumentException</code>은 그 메시지를 담은 422가 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="login">로그인<a class="anchor" href="#login" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// a session holds the user's name</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code>는 세션에 든 값을 돌려주거나 401로 답합니다. <code>find(req)</code>는 대신 <code>null</code>을 돌려줍니다.</li>
+<li><code>Hash::password(text)</code>는 새 비밀번호를 위해 저장할 텍스트를 만듭니다. 일부러 느리게 만들었습니다.</li>
+<li>없는 이름이라면 <code>checkPassword</code>에 <code>null</code>을 넘기세요. 비밀번호가 틀렸을 때와 같은 시간이 걸리므로 어떤 이름이 존재하는지 아무도 알 수 없습니다.</li>
+<li>쿠키에는 무작위 토큰이 들어 있고 페이지 스크립트에서는 보이지 않습니다. HTTPS를 쓰면 <code>Secure</code>로 표시됩니다.</li>
+<li>세션은 마지막으로 사용한 때부터 2주 동안 유지됩니다. <code>lifetimeSeconds(n)</code>으로 바꿀 수 있습니다.</li>
+</ul>
+<h3 id="limit-the-attempts">시도 횟수 제한하기<a class="anchor" href="#limit-the-attempts" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code>는 시도를 한 번 셉니다. 한도를 넘으면 얼마나 기다려야 하는지 알려 주는 429가 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 10 times in 15 minutes</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>키에 주소가 들어가므로, 모르는 사람이 비밀번호를 추측해 사용자를 잠가 버릴 수 없습니다.</li>
+<li>프록시 뒤에서는 <code>server.behindProxy(true)</code>를 호출하세요. 그렇지 않으면 모든 클라이언트가 프록시의 주소를 갖게 됩니다.</li>
+<li>횟수는 메모리에 저장되며 서버마다 따로 셉니다.</li>
+</ul>
+<h3 id="keep-sessions-over-a-restart">재시작해도 세션 유지하기<a class="anchor" href="#keep-sessions-over-a-restart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>세션은 메모리에 있으므로 재시작하면 모두 로그아웃됩니다. 데이터베이스를 쓰면 유지됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li><code>onion_session</code> 테이블이 없으면 만듭니다. 만료된 세션은 삭제합니다.</li>
+<li><code>Db</code>를 쓸 때와 마찬가지로 데이터베이스 드라이버는 의존성으로 추가합니다.</li>
+<li><code>Sessions::database(db, User::doc())</code>는 텍스트 대신 레코드를 저장합니다.</li>
+</ul>
+<h2 id="typescript-react-vue-vite">TypeScript, React, Vue, Vite<a class="anchor" href="#typescript-react-vue-vite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code>는 클라이언트를 타입이 있는 모듈로 돌려줍니다. 앱의 소스에 써 넣으세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// checked against Draft</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// does not compile</span>
+</code></pre></div>
+<p>Onion 레코드의 필드 이름을 바꾸고 파일을 다시 쓰면, TypeScript 컴파일러가 페이지에서 고쳐야 할 곳을 모두 알려 줍니다.</p>
+<ul>
+<li><strong>개발할 때</strong>는 Vite가 페이지를 제공하고 API 호출을 넘기게 하세요. <code>vite.config.ts</code>에 <code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code>라고 씁니다.</li>
+<li><code>npm create vite@latest web -- --template react-ts</code>를 실행한 뒤 Vite에 필요한 변경은 이 프록시 줄뿐입니다. 쿠키와 푸시된 변경도 이를 통과합니다.</li>
+<li><strong>운영 환경에서</strong>는 빌드 결과를 제공하세요: <code>server.spa("web/dist")</code>.</li>
+<li><code>Long</code>은 페이지에서 <code>number</code>이며, 2^53까지 정확합니다.</li>
+</ul>
+<h2 id="serving-the-page">페이지 제공하기<a class="anchor" href="#serving-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code>는 앱의 파일을 제공하고, 페이지가 스스로 라우팅하는 주소에는 <code>index.html</code>을 보냅니다. <code>/todos/7</code>을 새로 고쳐도 동작합니다.</p>
+<ul>
+<li>페이지를 불러올 때에만 <code>index.html</code>을 받습니다. 없는 스크립트와 알 수 없는 API 경로는 그대로 404입니다.</li>
+<li><code>index.html</code>은 <code>Cache-Control: no-cache</code>와 함께 보내므로 새 릴리스가 바로 보입니다.</li>
+<li>스크립트와 스타일은 압축해 보내며, 이미 가지고 있는 브라우저에는 304로 답합니다.</li>
+</ul>
+<h2 id="pushing-changes-to-the-page">변경을 페이지로 푸시하기<a class="anchor" href="#pushing-changes-to-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// to every page listening</span>
+</code></pre></div>
+<p>누가 받을 수 있는지는 검사 함수로 정합니다: <code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code>. 쿼리가 있으면 검사 함수도 그것을 받습니다: <code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>WebSocket을 사용하므로 앱을 탭 여러 개에 얼마든지 열어 둘 수 있습니다. 끊기면 클라이언트가 다시 연결합니다.</li>
+<li>프록시가 WebSocket을 통과시키지 않으면 클라이언트는 대신 서버 전송 이벤트(SSE)를 사용합니다. 이때 일반 HTTP에서는 브라우저가 서버 하나에 모든 탭을 합쳐 최대 여섯 개의 연결만 엽니다. 프록시가 WebSocket을 통과시키게 하거나 HTTP/2를 쓰게 하세요.</li>
+<li>끊긴 동안 보낸 것은 다시 보내지 않습니다. <code>onOpen</code>에서 현재 상태를 불러오세요.</li>
+<li>너무 느려 따라오지 못하는 페이지는 연결을 끊으므로, 다른 페이지를 붙잡아 두는 일이 없습니다.</li>
+<li>연결이 끊기면 사용자에게 알릴 수 있도록 <code>onLost</code>가 호출됩니다.</li>
+</ul>
+<h3 id="rooms-and-who-is-there">방, 그리고 누가 있는지<a class="anchor" href="#rooms-and-who-is-there" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>피드 하나로 방 여러 개를 다룰 수 있습니다. 경로에 방을 적고 누가 값을 받을지 정하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// to this page only</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li><code>onOpen</code>은 끊겼다가 다시 연결될 때마다 실행되므로, 거기서 상태를 받는 페이지에는 다른 요청이 필요 없습니다.</li>
+<li>변경을 하나도 놓치지 않으려면 <code>onOpen</code>에서, 그리고 변경을 만들고 보내는 곳에서 같은 락을 잡으세요.</li>
+<li><code>page.request()</code>는 페이지가 수신을 시작한 요청이며, 쿠키나 쿼리를 읽을 때 사용합니다.</li>
+<li>닫힌 페이지는 바로 알 수 있습니다. 네트워크가 끊긴 페이지는 30초 안에 알 수 있습니다.</li>
+</ul>
+<p>여러 사람이 동시에 편집하는 스프레드시트 <a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a>가 이 위에 만들어졌습니다.</p>
+<h3 id="messages-from-the-page">페이지에서 보내는 메시지<a class="anchor" href="#messages-from-the-page" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>페이지는 <code>api.post</code>로 보내며, 내용은 검사를 거쳐 응답을 받습니다. 게임이나 기존 클라이언트의 것처럼 자신만의 프로토콜이 필요하면 WebSocket을 그대로 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p>자세한 내용은 <a href="../../../reference/stdlib/#server">표준 라이브러리</a>의 <code>Server</code>에 있습니다.</p>
+<h2 id="filters">필터<a class="anchor" href="#filters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>필터는 모든 요청을 감싸고 실행되며, 로그나 접근 규칙에 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>가장 먼저 추가한 필터가 가장 바깥쪽입니다.</p>
+<h2 id="cross-origin-requests">교차 출처 요청<a class="anchor" href="#cross-origin-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF:</strong> API는 다른 사이트의 페이지가 보내는 <code>POST</code>, <code>PUT</code>, <code>PATCH</code>, <code>DELETE</code>를 거부합니다. 요청이 어디서 왔는지는 브라우저가 알려 주므로 토큰이 필요 없습니다.</li>
+<li><strong>CORS:</strong> <code>api.allowOrigin("https://app.example.com")</code>은 다른 곳에서 제공되는 앱을 허용합니다. 페이지에서는 <code>createClient({ baseUrl: "https://api.example.com" })</code>을 사용하세요.</li>
+<li>이 규칙은 API 접두사 아래의 경로에 적용됩니다. 다른 곳의 라우트에는 적용되지 않습니다.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/web-apps.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../macros/"><span>이전</span>매크로</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>다음</span>AI 에이전트</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#start-one">시작하기</a></li>
+<li><a href="#a-complete-app">완전한 앱</a></li>
+<li><a href="#routes">라우트</a></li>
+<li><a href="#query-parameters">쿼리 매개변수</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#login">로그인</a></li>
+<li class="sub"><a href="#limit-the-attempts">시도 횟수 제한하기</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">재시작해도 세션 유지하기</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript, React, Vue, Vite</a></li>
+<li><a href="#serving-the-page">페이지 제공하기</a></li>
+<li><a href="#pushing-changes-to-the-page">변경을 페이지로 푸시하기</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">방, 그리고 누가 있는지</a></li>
+<li class="sub"><a href="#messages-from-the-page">페이지에서 보내는 메시지</a></li>
+<li><a href="#filters">필터</a></li>
+<li><a href="#cross-origin-requests">교차 출처 요청</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

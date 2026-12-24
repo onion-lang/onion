@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roadmap: daily work - Onion Programming Language</title>
+<meta name="description" content="Started 2026-12-22. This page lists what still stands between Onion and everyday use, in the order it is being done. Each item names the evidence behind it.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Roadmap: daily work - Onion Programming Language">
+<meta property="og:description" content="Started 2026-12-22. This page lists what still stands between Onion and everyday use, in the order it is being done. Each item names the evidence behind it.">
+<link rel="canonical" href="https://onion-lang.org/design/practical-roadmap/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="./" aria-current="page">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="roadmap-a-language-for-daily-work">Roadmap: a language for daily work<a class="anchor" href="#roadmap-a-language-for-daily-work" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#where-onion-stands">Where Onion stands</a></li>
+<li><a href="#the-items">The items</a></li>
+<li class="sub"><a href="#1-code-that-compiles-is-fast-and-runs">1. Code that compiles is fast and runs</a></li>
+<li class="sub"><a href="#2-a-service-on-a-database-without-surprises">2. A service on a database, without surprises</a></li>
+<li class="sub"><a href="#3-an-editor-that-knows-the-program">3. An editor that knows the program</a></li>
+<li class="sub"><a href="#4-programs-that-can-be-shipped-and-shared">4. Programs that can be shipped and shared</a></li>
+<li class="sub"><a href="#5-a-promise-people-can-build-on">5. A promise people can build on</a></li>
+<li><a href="#second-round">Second round</a></li>
+<li class="sub"><a href="#6-typed-errors-and-money">6. Typed errors and money</a></li>
+<li class="sub"><a href="#7-a-web-service-without-workarounds">7. A web service without workarounds</a></li>
+<li class="sub"><a href="#8-scripts-that-run-other-programs-and-read-large-files">8. Scripts that run other programs and read large files</a></li>
+<li class="sub"><a href="#9-knowing-what-a-program-did">9. Knowing what a program did</a></li>
+<li class="sub"><a href="#10-everyday-loops-and-lookups">10. Everyday loops and lookups</a></li>
+<li class="sub"><a href="#11-found-on-the-way-still-open">11. Found on the way, still open</a></li>
+<li class="sub"><a href="#12-an-app-that-many-people-use-at-once">12. An app that many people use at once</a></li>
+<li><a href="#third-round">Third round</a></li>
+<li class="sub"><a href="#13-checks-for-people-ci-and-agents">13. Checks for people, CI and agents</a></li>
+<li class="sub"><a href="#14-libraries-over-time">14. Libraries over time</a></li>
+<li class="sub"><a href="#15-tests-and-the-editor">15. Tests and the editor</a></li>
+<li class="sub"><a href="#16-pages-and-automation-for-teams">16. Pages and automation for teams</a></li>
+<li><a href="#fourth-round">Fourth round</a></li>
+<li class="sub"><a href="#17-compiled-code-keeps-onions-features">17. Compiled code keeps Onion's features</a></li>
+<li><a href="#fifth-round-what-a-billing-batch-ran-into">Fifth round: what a billing batch ran into</a></li>
+<li><a href="#sixth-round-what-a-long-running-service-ran-into">Sixth round: what a long-running service ran into</a></li>
+<li><a href="#seventh-round-what-a-command-line-tool-ran-into">Seventh round: what a command-line tool ran into</a></li>
+<li><a href="#eighth-round-what-a-data-sync-ran-into">Eighth round: what a data sync ran into</a></li>
+<li><a href="#ninth-round-types-that-had-to-be-written-twice">Ninth round: types that had to be written twice</a></li>
+<li><a href="#tenth-round-a-rule-engine-with-classes-of-its-own">Tenth round: a rule engine with classes of its own</a></li>
+<li><a href="#eleventh-round-algorithms-a-log-report-a-payment-flow-a-matrix-a-small-service">Eleventh round: algorithms, a log report, a payment flow, a matrix, a small service</a></li>
+<li><a href="#not-planned">Not planned</a></li>
+<li><a href="#how-an-item-gets-done">How an item gets done</a></li>
+</ul></details>
+<p>Started 2026-12-22. This page lists what still stands between Onion and everyday use, in the
+order it is being done. Each item names the evidence behind it.</p>
+<p>It complements the <a href="https://github.com/onion-lang/onion/issues/3525">evolution loop</a>, which finds
+small frictions one script at a time. This page covers the gaps a single script does not show.</p>
+<h2 id="where-onion-stands">Where Onion stands<a class="anchor" href="#where-onion-stands" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Measured on 2026-12-22 on a 4-core machine with JDK 21, at <code>3eb7471</code>.</p>
+<div class="table" role="region" aria-label="Question / Result / Verdict" tabindex="0"><table>
+<thead><tr><th>Question</th><th>Result</th><th>Verdict</th></tr>
+</thead>
+<tbody>
+<tr><td>How long does a small script take to start?</td><td>0.35 s; 0.14 s with <code>ONION_DAEMON=1</code></td><td>Good</td></tr>
+<tr><td>How long does a 300-file, 38,000-line project take to build?</td><td>6 to 9 s in full, 0.5 s when nothing changed</td><td>Good</td></tr>
+<tr><td>Is the generated code as fast as Java?</td><td>Recursion, arrays and maps: close. A matrix product with <code>foreach</code> over ranges: 4 times slower</td><td>Item 1</td></tr>
+<tr><td>Can one write a web service on a database?</td><td>Yes, after four wrong guesses about the library</td><td>Item 2</td></tr>
+<tr><td>Does the editor help?</td><td>Diagnostics yes. It did not list a type's members, find references or see other files</td><td>Item 3</td></tr>
+<tr><td>Can the result be handed to someone?</td><td>No. A project cannot produce a jar, and cannot use another project</td><td>Item 4</td></tr>
+</tbody></table></div>
+<h2 id="the-items">The items<a class="anchor" href="#the-items" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="1-code-that-compiles-is-fast-and-runs">1. Code that compiles is fast and runs<a class="anchor" href="#1-code-that-compiles-is-fast-and-runs" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <p><code>foreach i in a..b</code> counts in a local and boxes nothing. The matrix product went from 732 ms
+to 214 ms; Java takes 168 ms.</p></li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <p>A bare call no longer reaches a private helper of the standard library, which compiled and
+then failed with <code>IllegalAccessError</code>.</p></li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <p><code>benchmarks/runtime/Idioms.on</code> compares natural code with hand-written loops, so a slowdown
+can be measured.</p></li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <p>Everyday text and file work needs no Java class: <code>s[0]</code>, <code>foreach c in s</code>, <code>println()</code>,
+<code>Proc::run(list)</code>, <code>Files::createTempDir</code>, <code>Files::deleteDir</code>.</p></li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <p>A method can be passed where a function is expected: <code>xs.map(Json::parse)</code>,
+<code>xs.map(String::trim)</code>.</p></li>
+</ul>
+<h3 id="2-a-service-on-a-database-without-surprises">2. A service on a database, without surprises<a class="anchor" href="#2-a-service-on-a-database-without-surprises" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A row is read by column name in any case. H2 and Oracle report <code>ID</code> for <code>id</code>, so <code>row["id"]</code>
+was <code>null</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>insert</code> returns the generated key.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A row becomes a record without writing the conversion by hand.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Requests handled in parallel can share a database: a connection pool.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>;</code> after a block (<code>if c { ... };</code>) is accepted, as in Java, Kotlin and JavaScript.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> The service used for this survey is <code>dogfood/notes-service</code>, so CI keeps it working.</li>
+</ul>
+<h3 id="3-an-editor-that-knows-the-program">3. An editor that knows the program<a class="anchor" href="#3-an-editor-that-knows-the-program" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Completion after <code>.</code> and <code>::</code> lists the members of the type.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Diagnostics see the whole project, including files that are not saved.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Go to definition and hover work across files.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Find references, then a rename that follows scopes and files.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A documented way to set a breakpoint and step through a program.</li>
+</ul>
+<h3 id="4-programs-that-can-be-shipped-and-shared">4. Programs that can be shipped and shared<a class="anchor" href="#4-programs-that-can-be-shipped-and-shared" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion package</code> makes one runnable jar.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A project can depend on another project by path.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A project can depend on one in a git repository, by tag or commit.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion publish</code> puts a library on Maven Central.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion search</code> finds libraries in a public list.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion add group:artifact:version</code> edits <code>onion.toml</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion test &lt;name&gt;</code> runs the matching tests only.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion init</code> adopts an existing directory.</li>
+</ul>
+<h3 id="5-a-promise-people-can-build-on">5. A promise people can build on<a class="anchor" href="#5-a-promise-people-can-build-on" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> 1.0, when the evolution loop's exit criteria hold (RUNBOOK §5.4). The date is the loop's
+decision, and the release needs the owner's veto window.</li>
+</ul>
+<h2 id="second-round">Second round<a class="anchor" href="#second-round" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Planned 2026-12-22, from about twenty programs written the way a newcomer would write them: a log
+report, a REST service, a ledger, a site generator, a crawler, a deployment script. Each item is a
+place where one of them stopped.</p>
+<div class="table" role="region" aria-label="The program / Where it stopped" tabindex="0"><table>
+<thead><tr><th>The program</th><th>Where it stopped</th></tr>
+</thead>
+<tbody>
+<tr><td>A ledger with typed errors</td><td><code>return Result::err(new Insufficient(n))</code> was refused where the method returns <code>Result[Int, TxError]</code></td></tr>
+<tr><td>The same ledger, with money</td><td><code>+</code> and <code>*</code> did not work on <code>BigDecimal</code></td></tr>
+<tr><td>A REST service</td><td>No <code>GET /todos/:id</code>, no image or file response, no download</td></tr>
+<tr><td>A deployment script</td><td>A command could not be given its input, its environment or a time limit</td></tr>
+<tr><td>A report over a large log</td><td>The whole file had to fit in memory</td></tr>
+<tr><td>A site generator</td><td>A regex replacement could not be computed by a function; <code>s[1..3]</code> did not exist</td></tr>
+<tr><td>Any service</td><td>No log with levels and times</td></tr>
+<tr><td>Its tests</td><td>A failed multi-line comparison printed two blobs and a JVM trace</td></tr>
+</tbody></table></div>
+<h3 id="6-typed-errors-and-money">6. Typed errors and money<a class="anchor" href="#6-typed-errors-and-money" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Result::err(new Insufficient(n))</code> fits a <code>Result[Int, TxError]</code>, and so does any generic
+call whose expected type names a supertype.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>+ - * / %</code> and unary <code>-</code> work on <code>BigDecimal</code> and <code>BigInteger</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>s[1..3]</code> and <code>xs[1..&lt;3]</code> take a part of a <code>String</code> or a <code>List</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>val (key, value) = line.split("=", 2)</code> takes an array apart.</li>
+</ul>
+<h3 id="7-a-web-service-without-workarounds">7. A web service without workarounds<a class="anchor" href="#7-a-web-service-without-workarounds" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Routes by method, with path parameters.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Binary requests and responses, downloads to a file.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Static files, a body size limit, cookies.</li>
+</ul>
+<h3 id="8-scripts-that-run-other-programs-and-read-large-files">8. Scripts that run other programs and read large files<a class="anchor" href="#8-scripts-that-run-other-programs-and-read-large-files" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A command takes standard input, environment variables and a time limit.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A file is read line by line without loading it.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Regex::replace</code> takes a function of the match.</li>
+</ul>
+<h3 id="9-knowing-what-a-program-did">9. Knowing what a program did<a class="anchor" href="#9-knowing-what-a-program-did" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Log</code>: levels, times and exceptions, set from the environment.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A failed test says which lines differ, and where, without the JVM's own frames.</li>
+</ul>
+<h3 id="10-everyday-loops-and-lookups">10. Everyday loops and lookups<a class="anchor" href="#10-everyday-loops-and-lookups" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Found by a second set of programs: an inventory, an expression parser, a game of life, a CSV report.</p>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>foreach (x, y) in points</code> takes records, lists and arrays apart, not only Map entries.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A recursive memo works: <code>memo.getOrPut(n) { fib(n - 1) + fib(n - 2) }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>c.isDigit()</code>, <code>c.toUpperCase()</code> on a <code>Char</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>xs.zip(ys) { x, y -&gt; ... }</code> keeps the types of both lists.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>synchronized lock { ... }</code> works at the top level of a script, and with a plain name as the lock.</li>
+</ul>
+<h3 id="11-found-on-the-way-still-open">11. Found on the way, still open<a class="anchor" href="#11-found-on-the-way-still-open" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A standard library call that can return null says so in its type, such as <code>req.header("X")</code>
+on the server and <code>socket.readLine</code>. A breaking change.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A record from a compiled library keeps its default values and <code>copy(name = ...)</code>.</li>
+</ul>
+<h3 id="12-an-app-that-many-people-use-at-once">12. An app that many people use at once<a class="anchor" href="#12-an-app-that-many-people-use-at-once" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Found by <a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a>, a spreadsheet edited by many people at the same time.</p>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A feed serves many rooms, and says who comes and goes.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> The page learns that its connection broke, and gets it back after an error status.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>m[key] == x</code> does not throw when the key is absent, nor does <code>match m[key]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A JSON shape for "one of these": an enum with <code>case</code>s, as a TypeScript union.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A feed that does not use up a connection for each tab: it goes over a WebSocket. Before, the
+seventh tab of an app hung.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Query parameters with types, read and checked like a body.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> The error for <code>xs.sort { a, b -&gt; ... }</code>, Java's method that returns nothing, names <code>sortedBy</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A null check of a local no longer changes the type of a field of the same name.</li>
+</ul>
+<h2 id="third-round">Third round<a class="anchor" href="#third-round" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Planned 2026-12-22: what a professional programmer expects around a language before using it at
+work. The question for each item was "what would a team ask for in its first week?".</p>
+<div class="table" role="region" aria-label="The question / The answer before this round" tabindex="0"><table>
+<thead><tr><th>The question</th><th>The answer before this round</th></tr>
+</thead>
+<tbody>
+<tr><td>Can my AI agent write it?</td><td>It guesses from Java and Scala, and nothing tells it the errors or the library</td></tr>
+<tr><td>What do I run before a commit, or in CI?</td><td><code>onion build</code>, which skips the tests and runs contract predicates</td></tr>
+<tr><td>Which of my libraries are out of date?</td><td>Open each one's page on Maven Central</td></tr>
+<tr><td>How do I change a table that holds data?</td><td>By hand; nothing records what was run</td></tr>
+<tr><td>Which lines do my tests not reach?</td><td>No answer</td></tr>
+<tr><td>How do I deploy, monitor and debug it?</td><td>Spread over five pages, or missing</td></tr>
+</tbody></table></div>
+<h3 id="13-checks-for-people-ci-and-agents">13. Checks for people, CI and agents<a class="anchor" href="#13-checks-for-people-ci-and-agents" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion check</code> finds the errors of a project, tests included, and runs nothing. It also
+writes JSON and GitHub annotations.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion explain E0066</code> says what a code means, offline.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion mcp</code>: an MCP server, so that an AI agent can check code, run it and look things up.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion debug</code>: the variables at an exception, a line or each line of a function, in one report
+and without stepping; also a tool of <code>onion mcp</code>.</li>
+</ul>
+<h3 id="14-libraries-over-time">14. Libraries over time<a class="anchor" href="#14-libraries-over-time" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion outdated</code>, <code>onion update</code> and <code>onion remove</code>: see newer versions, take them, drop a library.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Schema migrations as in Rails: <code>db/migrate</code>, <code>onion generate migration</code>, <code>onion db:migrate</code>, <code>onion db:rollback</code>,
+with <code>db/schema.on</code> and <code>db/seeds.on</code> for a new database.</li>
+</ul>
+<h3 id="15-tests-and-the-editor">15. Tests and the editor<a class="anchor" href="#15-tests-and-the-editor" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>onion test --coverage</code>: line coverage, as a page for people and a file for CI.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Quick fixes and inlay hints in the editor, a debugger configuration for VS Code.</li>
+</ul>
+<h3 id="16-pages-and-automation-for-teams">16. Pages and automation for teams<a class="anchor" href="#16-pages-and-automation-for-teams" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Guides for Java, Kotlin and Python programmers; testing, databases, debugging, operation.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A GitHub Action that installs Onion.</li>
+</ul>
+<h2 id="fourth-round">Fourth round<a class="anchor" href="#fourth-round" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Started 2026-12-23: a program split into a library and an application, or tested from <code>tests/</code>,
+keeps what the language offers in one file.</p>
+<h3 id="17-compiled-code-keeps-onions-features">17. Compiled code keeps Onion's features<a class="anchor" href="#17-compiled-code-keeps-onions-features" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Defaults, named arguments, <code>copy</code> and inferred type arguments of compiled classes, records and functions.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Extension methods of a library, and of <code>src/</code> in a project's tests.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Type aliases, and bare enum constants in <code>match</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Top-level values: set before another file reads them, and read by name from it.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>import { geo.* }</code> brings the top-level functions and values of a compiled library.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A class of one's own module or library comes before <code>onion.*</code>'s class of the same name.</li>
+</ul>
+<h2 id="fifth-round-what-a-billing-batch-ran-into">Fifth round: what a billing batch ran into<a class="anchor" href="#fifth-round-what-a-billing-batch-ran-into" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A function passed by its name: <code>xs.map(parse)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A trailing lambda after arguments left to their defaults: <code>retry(3) { ... }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Dependencies that only the tests use: <code>[test-dependencies]</code>, <code>onion add --test</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>maxBy</code> and <code>minBy</code> of any ordered value, such as an amount or a date.</li>
+</ul>
+<h2 id="sixth-round-what-a-long-running-service-ran-into">Sixth round: what a long-running service ran into<a class="anchor" href="#sixth-round-what-a-long-running-service-ran-into" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A transaction with a result: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Work that repeats, <code>Concurrent::every(60000L) { ... }</code>, and goes on after a failure.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Closing the database after the last request: <code>server.onStop { db.close() }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Settings from the environment, read into a record, with every missing one named at once.</li>
+</ul>
+<h2 id="seventh-round-what-a-command-line-tool-ran-into">Seventh round: what a command-line tool ran into<a class="anchor" href="#seventh-round-what-a-command-line-tool-ran-into" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> An enum as a tool's parameter: <code>tool list(dir: String, order: Order = Order::SIZE)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A list plus a list of a subtype: <code>shapes + circles</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> When a file changed: <code>Files::lastModified(path)</code>, which a tool may call with <code>read</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> The call that performs an undeclared effect, however deep: <code>Scanner.files -&gt; onion.Files::walk</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A test file that never starts its suite: <code>onion test</code> names the line to add.</li>
+</ul>
+<h2 id="eighth-round-what-a-data-sync-ran-into">Eighth round: what a data sync ran into<a class="anchor" href="#eighth-round-what-a-data-sync-ran-into" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A lambda's list literal types the result: <code>xs.flatMap { x -&gt; [x] }</code> is a <code>List[Int]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>added + removed</code>, two lists of cases, as a list of what both are.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>[new Added(a), new Removed(b)]</code> as a list of what both are.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>mapNotNull</code>, and <code>+</code> and <code>-</code> on sets and maps.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> The exit code of a typed <code>main</code>: <code>def main(url: String): Int</code>.</li>
+</ul>
+<h2 id="ninth-round-types-that-had-to-be-written-twice">Ninth round: types that had to be written twice<a class="anchor" href="#ninth-round-types-that-had-to-be-written-twice" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A number inside a typed list, map or <code>Option</code>: <code>val xs: List[Double] = [1, 2.5]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Two arguments that share a type: <code>pick(new Circle(1), new Square(2))</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>xs.fold([]) { acc, x -&gt; acc + [x] }</code> without a declared type.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A fallback of another type: <code>circle ?: new Square(2)</code>, <code>option.getOrElse(new Square(2))</code>.</li>
+</ul>
+<h2 id="tenth-round-a-rule-engine-with-classes-of-its-own">Tenth round: a rule engine with classes of its own<a class="anchor" href="#tenth-round-a-rule-engine-with-classes-of-its-own" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>groupBy</code>, <code>sortedBy</code>, <code>maxBy</code> and the like on a range, a <code>Set</code> or an <code>Iterable</code> of one's own.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>new Lru(2, (k: String) -&gt; k.length())</code> without its type arguments.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A field's type from its value: <code>val lock = new ReentrantLock()</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A value inside a destructuring pattern: <code>case Bin("+", l, r)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A <code>match</code> that covers only some values of a component is an error, not a silent 0.</li>
+</ul>
+<h2 id="eleventh-round-algorithms-a-log-report-a-payment-flow-a-matrix-a-small-service">Eleventh round: algorithms, a log report, a payment flow, a matrix, a small service<a class="anchor" href="#eleventh-round-algorithms-a-log-report-a-payment-flow-a-matrix-a-small-service" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> An empty literal beside a value: <code>m[key] ?: []</code>, and <code>[]</code> as one <code>case</code> or <code>catch</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A range, a <code>Set</code> and an <code>Iterable</code> of one's own have what a <code>List</code> has: <code>reduce</code>, <code>take</code>, <code>zip</code>, <code>chunked</code>.</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <code>flatMap</code> with a function that returns an array: <code>lines.flatMap { l -&gt; l.split(" ") }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A range as a pattern: <code>case 1..3 =&gt;</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> An interface with several methods implemented on the spot: <code>new L { ... }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>zip</code> with a typed pair instead of <code>List[Object]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>find</code>, <code>first</code> and <code>last</code> on a list say in their type that they may give null.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A field that no constructor sets does not give a silent null.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Arithmetic as methods: <code>n.abs()</code>, <code>a.max(b)</code>, <code>2.pow(10)</code>, <code>d.round(2)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Text::table(header, rows)</code> with numbers on the right; <code>date.format("yyyy-MM-dd")</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>[["a", 1], ["b", null]]</code> is a list of lists, not a <code>List[Object]</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Yaml</code> reads and writes nested data: compose files, workflows, Kubernetes manifests.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>shape doc = yaml</code> reads lists and nested records, and a defect names its line.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Xml</code> reads and writes XML.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A lambda takes its parameter types from the other lambdas of the call: <code>chain(3, (x) -&gt; x + 1) { y -&gt; y &gt; 3 }</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Retry</code> tries again with growing waits; <code>Cache</code> keeps slow results, loaded once across threads.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Crypt</code> encrypts with a key; <code>Hash::hmacSha256</code> signs; <code>Rand::token()</code> makes a secret.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>Toml</code> reads and writes TOML; <code>shape doc = toml</code> reads it into records.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> A file with only imports or comments runs, and does nothing.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> <code>user.toJson()</code> on a <code>derive!(Json)</code> record; <code>pairs.toMap()</code>, <code>scan</code>, <code>"abc".take(2)</code>.</li>
+<li class="task"><input type="checkbox" disabled checked aria-label="done"> Every Onion example in the documentation compiles, and a test keeps it so.</li>
+</ul>
+<h2 id="not-planned">Not planned<a class="anchor" href="#not-planned" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Incremental compilation.</strong> A full build of 38,000 lines takes seconds. Revisit when a real
+project waits longer than ten.</li>
+<li><strong>A package registry of our own.</strong> Git and Maven Central serve Onion libraries, and a list makes
+them easy to find.</li>
+<li><strong>A second backend.</strong> The JVM is the platform.</li>
+</ul>
+<h2 id="how-an-item-gets-done">How an item gets done<a class="anchor" href="#how-an-item-gets-done" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>An item is done when a program that needed it works without the workaround, a test holds it, and
+both the English and the Japanese pages describe it. A new item needs the same kind of evidence as
+the ones above: a program someone tried to write.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/practical-roadmap.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../roadmap/"><span>Previous</span>Roadmap: v0.6-v0.8 (shipped)</a>
+<a class="next" rel="next" href="../web-server-roadmap/"><span>Next</span>Roadmap: web server</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#where-onion-stands">Where Onion stands</a></li>
+<li><a href="#the-items">The items</a></li>
+<li class="sub"><a href="#1-code-that-compiles-is-fast-and-runs">1. Code that compiles is fast and runs</a></li>
+<li class="sub"><a href="#2-a-service-on-a-database-without-surprises">2. A service on a database, without surprises</a></li>
+<li class="sub"><a href="#3-an-editor-that-knows-the-program">3. An editor that knows the program</a></li>
+<li class="sub"><a href="#4-programs-that-can-be-shipped-and-shared">4. Programs that can be shipped and shared</a></li>
+<li class="sub"><a href="#5-a-promise-people-can-build-on">5. A promise people can build on</a></li>
+<li><a href="#second-round">Second round</a></li>
+<li class="sub"><a href="#6-typed-errors-and-money">6. Typed errors and money</a></li>
+<li class="sub"><a href="#7-a-web-service-without-workarounds">7. A web service without workarounds</a></li>
+<li class="sub"><a href="#8-scripts-that-run-other-programs-and-read-large-files">8. Scripts that run other programs and read large files</a></li>
+<li class="sub"><a href="#9-knowing-what-a-program-did">9. Knowing what a program did</a></li>
+<li class="sub"><a href="#10-everyday-loops-and-lookups">10. Everyday loops and lookups</a></li>
+<li class="sub"><a href="#11-found-on-the-way-still-open">11. Found on the way, still open</a></li>
+<li class="sub"><a href="#12-an-app-that-many-people-use-at-once">12. An app that many people use at once</a></li>
+<li><a href="#third-round">Third round</a></li>
+<li class="sub"><a href="#13-checks-for-people-ci-and-agents">13. Checks for people, CI and agents</a></li>
+<li class="sub"><a href="#14-libraries-over-time">14. Libraries over time</a></li>
+<li class="sub"><a href="#15-tests-and-the-editor">15. Tests and the editor</a></li>
+<li class="sub"><a href="#16-pages-and-automation-for-teams">16. Pages and automation for teams</a></li>
+<li><a href="#fourth-round">Fourth round</a></li>
+<li class="sub"><a href="#17-compiled-code-keeps-onions-features">17. Compiled code keeps Onion's features</a></li>
+<li><a href="#fifth-round-what-a-billing-batch-ran-into">Fifth round: what a billing batch ran into</a></li>
+<li><a href="#sixth-round-what-a-long-running-service-ran-into">Sixth round: what a long-running service ran into</a></li>
+<li><a href="#seventh-round-what-a-command-line-tool-ran-into">Seventh round: what a command-line tool ran into</a></li>
+<li><a href="#eighth-round-what-a-data-sync-ran-into">Eighth round: what a data sync ran into</a></li>
+<li><a href="#ninth-round-types-that-had-to-be-written-twice">Ninth round: types that had to be written twice</a></li>
+<li><a href="#tenth-round-a-rule-engine-with-classes-of-its-own">Tenth round: a rule engine with classes of its own</a></li>
+<li><a href="#eleventh-round-algorithms-a-log-report-a-payment-flow-a-matrix-a-small-service">Eleventh round: algorithms, a log report, a payment flow, a matrix, a small service</a></li>
+<li><a href="#not-planned">Not planned</a></li>
+<li><a href="#how-an-item-gets-done">How an item gets done</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

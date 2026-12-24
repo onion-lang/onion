@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>本番運用 - Onion Programming Language</title>
+<meta name="description" content="Onion で書いたサービスは一つの jar になり、動かすには Java だけあれば足ります。この頁では、それをコンテナに入れ、設定、ログ、メトリクス、安全な停止までを整えます。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="本番運用 - Onion Programming Language">
+<meta property="og:description" content="Onion で書いたサービスは一つの jar になり、動かすには Java だけあれば足ります。この頁では、それをコンテナに入れ、設定、ログ、メトリクス、安全な停止までを整えます。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/production/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/production/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/production/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/production/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/production/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/production/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/production/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/production/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/production/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/production/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/production/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/production/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/production/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/production/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/production/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/production/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/production/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/production/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/">言語ガイド</a></li>
+<li><a href="../testing/" class="open">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li><a class="tab" href="../overview/">言語ガイド</a></li>
+<li class="open"><a class="tab" href="../testing/">実務で使う</a><ul>
+<li><a href="../testing/">テスト</a></li>
+<li><a href="../debugging/">デバッグ</a></li>
+<li><a href="../database/">データベース</a></li>
+<li><a href="./" aria-current="page">本番運用</a></li>
+<li><a href="../style/">コーディング規約</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="_1">本番運用<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_2">サービス</a></li>
+<li><a href="#_3">パッケージにする</a></li>
+<li><a href="#_4">設定</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#_5">ログ</a></li>
+<li><a href="#_6">メトリクス</a></li>
+<li><a href="#_7">死活監視</a></li>
+<li><a href="#_8">停止とデプロイ</a></li>
+<li><a href="#_9">裏で動く処理</a></li>
+<li><a href="#_10">コンテナを使わないとき</a></li>
+<li><a href="#_11">公開する前に</a></li>
+<li><a href="#_12">次のステップ</a></li>
+</ul></details>
+<p>Onion で書いたサービスは一つの jar になり、動かすには Java だけあれば足ります。この頁では、それをコンテナに入れ、設定、ログ、メトリクス、安全な停止までを整えます。</p>
+<h2 id="_2">サービス<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>以下では、次の <code>src/main.on</code> を使います。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(port: <span class="t">Int</span> = <span class="n">8080</span>, metricsPort: <span class="t">Int</span> = <span class="n">9100</span>): <span class="t">void</span> {
+  <span class="k">val</span> db = <span class="t">Db</span>::<span class="f">pool</span>(<span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:h2:mem:app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">""</span>),
+    <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>))
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(port)
+  server.<span class="f">accessLog</span>()
+  server.onStop { db.<span class="f">close</span>() }
+  server.<span class="f">get</span>(<span class="s">"/health"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>) }
+  server.<span class="f">get</span>(<span class="s">"/ready"</span>) { req -&gt;
+    db.<span class="f">queryValue</span>(<span class="s">"select 1"</span>)
+    <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"ok"</span>)
+  }
+
+  <span class="t">Server</span>::<span class="f">start</span>(metricsPort).<span class="f">get</span>(<span class="s">"/metrics"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(server.<span class="f">metrics</span>()) }
+  <span class="t">Log</span>::<span class="f">info</span>(<span class="s">"listening"</span>, [<span class="s">"port"</span>: server.<span class="f">port</span>()])
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<p><code>Server::start(port)</code> は、すべてのアドレスで待ち受けます。コンテナではこれが必要です。
+<code>Server::start("localhost", port)</code> には、同じマシンからしか届きません。</p>
+<h2 id="_3">パッケージにする<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion package
+Packaged /home/me/svc/target/svc-0.1.0.jar
+$ java -jar target/svc-0.1.0.jar --port 8080
+</code></pre></div>
+<p>jar には、自分のクラス、ライブラリ、Onion のランタイムが入ります。<code>web/</code> のページなど、<code>src/</code> の外のファイルは入りません。jar の隣に置いて配ってください。</p>
+<h2 id="_4">設定<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="種類 / 置き場所" tabindex="0"><table>
+<thead><tr><th>種類</th><th>置き場所</th></tr>
+</thead>
+<tbody>
+<tr><td>ポートなど、起動する人が選ぶもの</td><td><code>main</code> の引数。型と既定値があり、<code>--help</code> にも出ます</td></tr>
+<tr><td>アドレスなど、環境ごとに違うもの</td><td>環境変数: <code>Config::getEnv("DB_URL", "...")</code></td></tr>
+<tr><td>秘密の値</td><td>使える既定値を持たない環境変数。ソース、jar、フラグには書きません</td></tr>
+<tr><td>まとまった多くの設定</td><td>ファイル。レコードに読み込みます。<a href="../shapes/">Shape</a>を参照</td></tr>
+</tbody></table></div>
+<p>すべて <code>main</code> の最初に、レコードへ読み込みます。設定が足りなければ、それを使う最初のリクエストではなく、起動したときに止まります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Settings</span>(svcDbUrl: <span class="t">String</span>, svcApiKey: <span class="t">String</span>, svcWorkers: <span class="t">Int</span> = <span class="n">4</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">try</span> {
+  <span class="k">val</span> settings = <span class="t">Config</span>::<span class="f">env</span>(<span class="t">Settings</span>::<span class="f">doc</span>())     <span class="c">// SVC_DB_URL, SVC_API_KEY, SVC_WORKERS</span>
+  <span class="f">println</span>(settings.<span class="f">svcWorkers</span>())
+} <span class="k">catch</span> e: <span class="t">IllegalStateException</span> { <span class="f">println</span>(e.<span class="f">getMessage</span>()) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">the environment lacks settings, or has wrong ones:
+  SVC_DB_URL: not set (String)
+  SVC_API_KEY: not set (String)
+</code></pre></div>
+<ul>
+<li><code>svcDbUrl</code> は <code>SVC_DB_URL</code> を読みます。既定値のある項目と <code>T?</code> の項目は省略できます。</li>
+<li>空の環境変数は、設定されていないものとして扱います。</li>
+<li>テストでは、<code>Config::env(Settings::doc(), ["SVC_DB_URL": "jdbc:h2:mem:"])</code> のようにマップを渡します。</li>
+</ul>
+<h2 id="docker">Docker<a class="anchor" href="#docker" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>Dockerfile</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-dockerfile">FROM eclipse-temurin:21-jdk AS build
+RUN curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+ENV PATH=<span class="s">"/root/.local/bin:$PATH"</span>
+WORKDIR /app
+COPY onion.toml onion.lock* ./
+COPY src src
+COPY tests tests
+RUN onion test &amp;&amp; onion package -o app.jar
+
+FROM eclipse-temurin:21-jre
+RUN useradd --system app
+USER app
+WORKDIR /app
+COPY --from=build /app/app.jar .
+ENV ONION_LOG_FORMAT=json
+EXPOSE 8080
+ENTRYPOINT [<span class="s">"java"</span>, <span class="s">"-XX:MaxRAMPercentage=75"</span>, <span class="s">"-jar"</span>, <span class="s">"app.jar"</span>]
+</code></pre></div>
+<p><strong><code>.dockerignore</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-text">target
+.git
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-bash">docker build -t svc .
+docker run -p 8080:8080 -m 512m -e DB_URL=jdbc:postgresql://db/app svc --port 8080
+</code></pre></div>
+<ul>
+<li><strong>二つ目のイメージにコンパイラは入りません。</strong> Java のランタイムと jar だけです。</li>
+<li><strong><code>MaxRAMPercentage</code></strong> は、コンテナのメモリの四分の三をヒープに割り当てます。指定しなければ、Java が使うのは四分の一です。</li>
+<li><strong><code>ENTRYPOINT</code> の角括弧は残してください。</strong> 無いと間にシェルが入り、停止の合図がプログラムに届かないことがあります。</li>
+<li>Web アプリでは、二つ目のイメージに <code>COPY web web</code> を加えます。</li>
+</ul>
+<h2 id="_5">ログ<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Log</code> は標準エラー出力に書きます。Docker、systemd、Kubernetes はそこから集めます。</p>
+<div class="table" role="region" aria-label="変数 / 値" tabindex="0"><table>
+<thead><tr><th>変数</th><th>値</th></tr>
+</thead>
+<tbody>
+<tr><td><code>ONION_LOG_FORMAT</code></td><td><code>json</code>。一行が一つのオブジェクトになり、ログ収集に向きます</td></tr>
+<tr><td><code>ONION_LOG</code></td><td>ふだんは <code>info</code>、調べ物の間は <code>debug</code>、問題だけ見るなら <code>warn</code></td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-text">{"time":"2026-12-22T23:45:23.119+00:00","level":"info","message":"request","id":"e93a92977821b81a","method":"GET","path":"/health","status":200,"ms":31,"bytes":2,"client":"127.0.0.1"}
+</code></pre></div>
+<ul>
+<li><code>server.accessLog()</code> は、リクエストごとにこの行を書きます。例外の行にも同じ <code>id</code> が付きます。</li>
+<li>自分のログにも <code>id</code> を付けます: <code>Log::info("paid", ["id": req.id(), "order": order])</code>。</li>
+<li>文章ではなく項目で書くと、あとで探せます。パスワードやトークンは決して書かないでください。</li>
+</ul>
+<h2 id="_6">メトリクス<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.metrics()</code> は、Prometheus が読む形のテキストを返します。ルートと状態ごとのリクエスト数、かかった時間、開いている接続、メモリが入っています。上のサービスでは別のポートで出しているので、外から見えないようにできます。</p>
+<p>まず、次の三つに警報を付けます。</p>
+<div class="table" role="region" aria-label="見るもの / 分かること" tabindex="0"><table>
+<thead><tr><th>見るもの</th><th>分かること</th></tr>
+</thead>
+<tbody>
+<tr><td><code>http_requests_total</code> のうち、<code>status</code> が 500 以上の割合</td><td>何かが壊れている</td></tr>
+<tr><td><code>http_request_duration_seconds</code> の 95 パーセンタイル</td><td>何かが遅い</td></tr>
+<tr><td>数分にわたって 0 を超える <code>http_requests_waiting</code></td><td>すべてのハンドラがふさがっている</td></tr>
+</tbody></table></div>
+<h2 id="_7">死活監視<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="ルート / 尋ねること / 失敗したら" tabindex="0"><table>
+<thead><tr><th>ルート</th><th>尋ねること</th><th>失敗したら</th></tr>
+</thead>
+<tbody>
+<tr><td><code>/health</code></td><td>プロセスは生きているか。データベースには尋ねません</td><td>再起動する</td></tr>
+<tr><td><code>/ready</code></td><td>いま仕事ができるか</td><td>リクエストを送らない</td></tr>
+</tbody></table></div>
+<p><code>/health</code> でデータベースに尋ねると、データベースの不調一つで、サービス全体が再起動を繰り返します。</p>
+<p>Kubernetes では次のように書きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">containers:
+  - name: svc
+    image: svc
+    ports:
+      - containerPort: 8080
+    envFrom:
+      - secretRef:
+          name: svc
+    resources:
+      limits:
+        memory: 512Mi
+    livenessProbe:
+      httpGet: { path: /health, port: 8080 }
+      periodSeconds: 10
+    readinessProbe:
+      httpGet: { path: /ready, port: 8080 }
+      periodSeconds: 5
+</code></pre></div>
+<h2 id="_8">停止とデプロイ<a class="anchor" href="#_8" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>SIGTERM か Ctrl-C を受けると、<code>await()</code> 中のサーバーは新しい接続を断ち、受けたリクエストを終えてから終了します。デプロイの途中で切られる利用者はいません。</p>
+<ul>
+<li>待つのは 5 秒までです。<code>server.graceSeconds(20)</code> で延ばせます。システムの上限より短くしてください。
+Docker は 10 秒、Kubernetes は 30 秒です。</li>
+<li><code>server.onStop { db.close() }</code> は、最後のリクエストが終わった後に実行されます。自前のシャットダウンフックは使わないでください。リクエストの処理中に動いてしまいます。</li>
+<li>終了コード 143 は、SIGTERM による正常な終了です。</li>
+</ul>
+<h2 id="_9">裏で動く処理<a class="anchor" href="#_9" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Concurrent::every</code> は、サービスの中で処理を繰り返します。古くなったデータの削除などに使います。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> runs = <span class="t">Concurrent</span>::<span class="f">counter</span>()
+<span class="k">val</span> cleanup = <span class="t">Concurrent</span>::<span class="f">every</span>(<span class="n">20L</span>) { runs.<span class="f">increment</span>() }
+
+<span class="t">Timing</span>::<span class="f">sleep</span>(<span class="n">500L</span>)     <span class="c">// サービスが動いている間</span>
+cleanup.<span class="f">close</span>()
+<span class="f">println</span>(runs.<span class="f">get</span>() &gt; <span class="n">1L</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">true
+</code></pre></div>
+<ul>
+<li>すぐに1回実行します。その後は、前の回が終わってから指定の時間がたつたびに実行します。同時に2回は動きません。</li>
+<li>例外が出た回はエラーとしてログに残り、処理は続きます。</li>
+<li><code>close()</code> は、実行中の回が終わるのを待ちます。サーバーでは、データベースより先に止めます。
+<code>server.onStop { cleanup.close() }</code>、<code>server.onStop { db.close() }</code> の順に書いてください。</li>
+<li>サービスを複数動かすと、それぞれが実行します。どれが担当するかは、トランザクションの中の
+<code>select ... for update</code> でデータベースに決めさせてください。</li>
+</ul>
+<h2 id="_10">コンテナを使わないとき<a class="anchor" href="#_10" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>ふつうのマシンでは、systemd のユニットが同じ役目をします。</p>
+<div class="code"><pre tabindex="0"><code class="language-ini"><span class="k">[Service]</span>
+User=svc
+WorkingDirectory=/opt/svc
+Environment=ONION_LOG_FORMAT=json
+EnvironmentFile=/etc/svc.env
+ExecStart=/usr/bin/java -Xmx512m -jar app.jar --port 8080
+SuccessExitStatus=143
+Restart=on-failure
+
+<span class="k">[Install]</span>
+WantedBy=multi-user.target
+</code></pre></div>
+<h2 id="_11">公開する前に<a class="anchor" href="#_11" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>HTTPS:</strong> <code>Server::startHttps</code> でサーバー自身に証明書を持たせるか、前にプロキシを置いて
+<code>server.behindProxy(true)</code> とします。<a href="../../reference/stdlib/">標準ライブラリ</a>の Server を参照。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>制限:</strong> クライアントごとに <code>server.limitRequests(600, 60L)</code>、ログインには <code>RateLimit</code>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>時間の上限:</strong> ほかのサービスへの呼び出しすべてに
+<code>Http::request("GET", url).timeoutSeconds(5)</code>。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>プール:</strong> 大きさは<a href="../database/">データベース</a>のとおりに決めます。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong><code>onion.lock</code></strong> をコミットし、デプロイするものは <a href="../../tools/github-actions/">CI</a> で作ります。</li>
+<li class="task"><input type="checkbox" disabled aria-label="to do"> <strong>停止の試験:</strong> 遅いリクエストの途中で SIGTERM を送り、最後まで終わることを確かめます。</li>
+</ul>
+<h2 id="_12">次のステップ<a class="anchor" href="#_12" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../web-apps/">Webアプリ</a>と、<a href="../../reference/stdlib/">標準ライブラリ</a>の Server</li>
+<li><a href="../debugging/">デバッグ</a> - 止まったままのプログラム、本番でだけ起きる失敗</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/production.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../database/"><span>前へ</span>データベース</a>
+<a class="next" rel="next" href="../style/"><span>次へ</span>コーディング規約</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_2">サービス</a></li>
+<li><a href="#_3">パッケージにする</a></li>
+<li><a href="#_4">設定</a></li>
+<li><a href="#docker">Docker</a></li>
+<li><a href="#_5">ログ</a></li>
+<li><a href="#_6">メトリクス</a></li>
+<li><a href="#_7">死活監視</a></li>
+<li><a href="#_8">停止とデプロイ</a></li>
+<li><a href="#_9">裏で動く処理</a></li>
+<li><a href="#_10">コンテナを使わないとき</a></li>
+<li><a href="#_11">公開する前に</a></li>
+<li><a href="#_12">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

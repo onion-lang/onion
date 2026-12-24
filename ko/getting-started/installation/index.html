@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>설치 - Onion Programming Language</title>
+<meta name="description" content="이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="설치 - Onion Programming Language">
+<meta property="og:description" content="이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/getting-started/installation/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/getting-started/installation/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/getting-started/installation/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/getting-started/installation/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/getting-started/installation/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/getting-started/installation/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/getting-started/installation/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/getting-started/installation/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/getting-started/installation/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/getting-started/installation/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../getting-started/installation/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/getting-started/installation/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/getting-started/installation/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/getting-started/installation/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/getting-started/installation/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/getting-started/installation/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/getting-started/installation/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/getting-started/installation/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="./" class="open">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li class="open"><a class="tab" href="./">시작하기</a><ul>
+<li><a href="./" aria-current="page">설치</a></li>
+<li><a href="../hello-world/">Hello World</a></li>
+<li><a href="../quick-start/">빠른 시작</a></li>
+<li><a href="../../guide/from-java/">Java 프로그래머를 위한 안내</a></li>
+<li><a href="../../guide/from-kotlin/">Kotlin 프로그래머를 위한 안내</a></li>
+<li><a href="../../guide/from-python/">Python 프로그래머를 위한 안내</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="installation">설치<a class="anchor" href="#installation" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#install">설치하기</a></li>
+<li><a href="#other-ways-to-install">다른 설치 방법</a></li>
+<li class="sub"><a href="#download-the-zip">ZIP 내려받기</a></li>
+<li class="sub"><a href="#build-from-source">소스에서 빌드하기</a></li>
+<li><a href="#verify-installation">설치 확인</a></li>
+<li><a href="#startup-time-and-jvm-flags">시작 시간과 JVM 옵션</a></li>
+<li class="sub"><a href="#console-encoding-windows">콘솔 인코딩(Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">컴파일 데몬</a></li>
+<li><a href="#ide-setup">IDE 설정</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">다른 편집기</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>이 문서는 시스템에 Onion 프로그래밍 언어를 설치하고 설정하는 방법을 안내합니다.</p>
+<h2 id="install">설치하기<a class="anchor" href="#install" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>명령 하나면 됩니다. Java도 관리자 권한도 필요 없고, 아무것도 없는 컴퓨터에서도 동작합니다.</p>
+<p><strong>Linux와 macOS</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+</code></pre></div>
+<p><strong>Windows</strong>(PowerShell)</p>
+<div class="code"><pre tabindex="0"><code class="language-powershell">irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+</code></pre></div>
+<p>새 터미널을 열고 사용해 보세요:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion repl          <span class="c"># type Onion, see the result</span>
+onion new hello     <span class="c"># start a project</span>
+</code></pre></div>
+<p>설치 프로그램이 하는 일:</p>
+<ul>
+<li><strong>Onion:</strong> 최신 릴리스를 내려받아 릴리스의 체크섬과 대조합니다. <code>onion</code>, <code>onionc</code>, <code>onion-repl</code>, 그리고 편집기용 <code>onion-lsp</code>가 설치됩니다.</li>
+<li><strong>Java:</strong> 이미 있는 JDK 17 이상을 사용합니다. 없으면 Onion만 쓰는 JDK(<a href="https://adoptium.net/">Eclipse Temurin</a>)를 내려받습니다. 기존 Java는 그대로 둡니다.</li>
+<li><strong>PATH:</strong> 셸의 시작 파일이나 Windows 사용자 설정에서 명령을 <code>PATH</code>에 추가합니다.</li>
+</ul>
+<div class="table" role="region" aria-label="/ Linux와 macOS / Windows" tabindex="0"><table>
+<thead><tr><th></th><th>Linux와 macOS</th><th>Windows</th></tr>
+</thead>
+<tbody>
+<tr><td>설치 위치</td><td><code>~/.local</code></td><td><code>%LOCALAPPDATA%\Onion</code></td></tr>
+<tr><td>업데이트</td><td>명령을 다시 실행</td><td>명령을 다시 실행</td></tr>
+<tr><td>다른 위치</td><td><code>ONION_INSTALL_DIR</code></td><td><code>ONION_INSTALL_DIR</code></td></tr>
+<tr><td>특정 릴리스</td><td><code>--version=0.170.0</code></td><td><code>-Version 0.170.0</code></td></tr>
+<tr><td>JDK 내려받지 않기</td><td><code>--no-jdk</code></td><td><code>-NoJdk</code></td></tr>
+<tr><td>VS Code 확장 추가</td><td><code>--vscode</code></td><td><code>-VSCode</code></td></tr>
+<tr><td><code>PATH</code>를 바꾸지 않기</td><td><code>--no-modify-path</code></td><td><code>-NoModifyPath</code></td></tr>
+<tr><td>Onion 제거</td><td><code>--uninstall</code></td><td><code>-Uninstall</code></td></tr>
+</tbody></table></div>
+<p>옵션은 끝에 씁니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+</code></pre></div>
+<h2 id="other-ways-to-install">다른 설치 방법<a class="anchor" href="#other-ways-to-install" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="download-the-zip">ZIP 내려받기<a class="anchor" href="#download-the-zip" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>JDK 17 이상이 필요합니다.</p>
+<ol>
+<li><a href="https://github.com/onion-lang/onion/releases">릴리스 페이지</a>에서 <code>onion-dist-&lt;version&gt;.zip</code>을 내려받습니다.</li>
+<li>압축을 풉니다:
+<div class="code"><pre tabindex="0"><code class="language-bash">unzip onion-dist-*.zip -d onion-dist
+chmod +x onion-dist/bin/*    <span class="c"># Linux and macOS</span>
+</code></pre></div></li>
+<li>그 안의 <code>bin</code> 디렉터리를 <code>PATH</code>에 추가합니다.</li>
+</ol>
+<h3 id="build-from-source">소스에서 빌드하기<a class="anchor" href="#build-from-source" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>JDK 17 이상만 있으면 됩니다.</p>
+<ol>
+<li><p>저장소를 복제합니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">git clone https://github.com/onion-lang/onion.git
+cd onion
+</code></pre></div></li>
+<li><p>배포판을 빌드합니다. 처음 실행할 때 버전이 고정된 의존성을 내려받습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on dist
+</code></pre></div>
+<p>Windows에서는 대신 <code>java -jar bootstrap/seed/onion-seed.jar build.on dist</code>를 실행합니다.</p>
+<p>만들어지는 압축 파일은 <code>target/standalone/onion-dist.zip</code>입니다. <code>target/standalone/dist/bin</code>을 바로 PATH에 추가해도 됩니다.</p></li>
+<li><p>컴파일러와 의존성을 JAR 하나로 묶으려면 다음을 실행합니다</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./build.on assembly
+java -jar target/standalone/onion-assembly.jar --help
+</code></pre></div></li>
+<li><p><code>~/.local/bin</code>에 셸 명령을 두고 싶다면 로컬 설치 스크립트를 실행합니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">./install.sh --from-source
+</code></pre></div></li>
+</ol>
+<h2 id="verify-installation">설치 확인<a class="anchor" href="#verify-installation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion이 제대로 설치되었는지 확인합니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="c"># If using the distribution</span>
+onionc --help
+onion repl
+onion-repl
+
+<span class="c"># If using the JAR directly</span>
+java -jar onion.jar --help
+</code></pre></div>
+<h2 id="startup-time-and-jvm-flags">시작 시간과 JVM 옵션<a class="anchor" href="#startup-time-and-jvm-flags" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion은 실행할 때마다 JVM을 시작하며, 그 시간의 상당 부분을 컴파일러를 불러오는 데 씁니다. Onion은 이 클래스들을 시작용 아카이브에 보관합니다(<a href="https://docs.oracle.com/en/java/javase/21/vm/class-data-sharing.html">클래스 데이터 공유</a>). 덕분에 <code>run/Hello.on</code>의 실행 시간이 약 0.32초에서 0.15초로 줄어듭니다(JDK 21).</p>
+<p>따로 할 일은 없습니다.</p>
+<ul>
+<li>처음 실행할 때 백그라운드에서 아카이브를 만듭니다. 약 2초가 걸립니다.</li>
+<li>Onion이나 JDK를 업그레이드하면 다음 실행에서 새로 만듭니다.</li>
+<li>아카이브는 <code>onion.jar</code> 옆의 <code>lib/onion.jsa</code>(약 20 MB)입니다. 그곳에 쓸 수 없으면 Onion의 캐시 디렉터리(<code>$ONION_CACHE_DIR</code>, Linux에서는 <code>~/.cache/onion</code>)에 둡니다.</li>
+</ul>
+<p><code>ONION_CDS_ARCHIVE=&lt;path&gt;</code>로 아카이브를 다른 곳에 둘 수 있고, <code>ONION_CDS_ARCHIVE=off</code>로 끌 수 있습니다.</p>
+<p>그 밖의 JVM 옵션은 <code>ONION_JAVA_OPTS</code>에 넣습니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-Xmx4g"</span> onion big-job.on
+ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=5005"</span> onion script.on
+</code></pre></div>
+<p><code>ONION_DEBUG_STARTUP=1</code>을 설정하면 실행 스크립트가 클래스 공유에 관한 JVM 메시지를 숨기지 않습니다. 아카이브가 무시되는 이유를 이것으로 알아낼 수 있습니다.</p>
+<h3 id="console-encoding-windows">콘솔 인코딩(Windows)<a class="anchor" href="#console-encoding-windows" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Windows에서 <code>onion</code>, <code>onionc</code>, <code>onion repl</code>과 프로젝트 명령은 출력 대상이 Windows 콘솔이 아닐 때, 곧 파이프, 파일, Git Bash(mintty) 같은 터미널일 때 출력과 진단 메시지를 UTF-8로 씁니다. 실제 콘솔(cmd.exe, PowerShell, Windows Terminal, VS Code 터미널)은 자기 코드 페이지를 유지하며, 이미 올바르게 표시됩니다. stdout과 stderr는 따로 판단하므로 <code>onion script.on &gt; out.txt</code>는 파일에 UTF-8로 쓰고, 콘솔에 나오는 진단 메시지는 그대로 읽을 수 있습니다. 다른 플랫폼에서는 로캘이 없을 때만 달라집니다. 컨테이너나 cron에서는 Java가 출력, 인수, 파일 이름의 <code>é</code>를 모두 <code>?</code>로 바꿔 버립니다. 이때 Onion은 UTF-8을 사용합니다. 소스 파일은 <code>-encoding</code>으로 달리 지정하지 않는 한 UTF-8로 읽습니다.</p>
+<p>표준 입력도 같은 규칙을 따릅니다. <code>IO::readLine</code>을 비롯한 <code>IO</code>의 읽기 메서드는 JDK 17과 JDK 18+ 모두에서 파이프나 파일을 UTF-8로 해독하고(<code>echo 日本語 | onion script.on</code>), Windows 콘솔은 그 콘솔의 코드 페이지로 해독합니다. 다른 플랫폼은 JDK 18+가 원래 하던 대로 stdin을 UTF-8로 읽습니다. <code>onion.Files</code>와 <code>file"…"</code>은 플랫폼의 문자 집합과 상관없이 항상 텍스트를 UTF-8로 읽고 씁니다. 다른 인코딩이 필요하면 <code>Files::readText</code>/<code>writeText</code>에 <code>java.nio.charset.Charset</code>을 넘기세요.</p>
+<p><code>ONION_CONSOLE_ENCODING</code>으로 이 선택을 바꿀 수 있습니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_CONSOLE_ENCODING=utf-8 onion script.on   <span class="c"># always UTF-8, consoles included (any OS)</span>
+ONION_CONSOLE_ENCODING=native onion script.on  <span class="c"># leave it to the JVM, as before</span>
+</code></pre></div>
+<p>설정하지 않거나 <code>auto</code>로 두면 위에서 설명한 대로 동작합니다. 다른 인코딩으로 고정하려면 <code>native</code>와 함께 <code>ONION_JAVA_OPTS</code>에 JVM 자체의 옵션을 쓰세요. JDK 19+에서는 <code>-Dstdout.encoding=...</code>과 <code>-Dstderr.encoding=...</code>, JDK 17과 18에서는 <code>-Dsun.stdout.encoding=...</code>과 <code>-Dsun.stderr.encoding=...</code>입니다. 표준 입력은 <code>-Donion.stdin.encoding=...</code>으로 고정하며, 실행 스크립트는 이 값을 그대로 둡니다. <code>native</code>에서는 예전처럼 JVM의 기본 문자 집합으로 stdin을 해독합니다.</p>
+<h3 id="the-compile-daemon">컴파일 데몬<a class="anchor" href="#the-compile-daemon" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onionc</code>는 실행할 때마다 JVM을 시작하고 컴파일러를 불러와 JIT 컴파일한 다음에야 여러분의 파일을 처리합니다. <code>ONION_DAEMON=1</code>을 설정하면 <code>onionc</code>는 상주하는 컴파일러 프로세스에 명령줄을 넘기고, 그 출력과 종료 코드를 전달합니다. 이 프로세스는 처음 쓸 때 시작되며 사용자, JDK, Onion 설치마다 하나씩 있습니다. 데몬은 예열된 컴파일러를 실행 사이에 유지하므로, 파일 하나를 컴파일하는 시간이 보통 몇 분의 일로 줄어듭니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_DAEMON=1
+onionc Hello.on            <span class="c"># starts the daemon the first time, then reuses it</span>
+</code></pre></div>
+<p>데몬은 30분 동안 일이 없으면 스스로 멈춥니다. <code>java -cp onion.jar onion.tools.daemon.DaemonClient stop</code>(또는 <code>status</code>)으로 직접 제어할 수도 있습니다. 데몬은 본인만 읽을 수 있는 디렉터리(<code>$XDG_RUNTIME_DIR</code> 또는 임시 디렉터리, <code>ONION_DAEMON_SOCKET</code>으로 변경)의 유닉스 도메인 소켓에서 대기하며, 이를 위해 Java 16 이상이 필요합니다. 데몬에 연결하거나 데몬을 시작할 수 없으면 <code>onionc</code>는 예전처럼 자기 프로세스에서 컴파일합니다. <code>ONION_DAEMON_JAVA_OPTS</code>는 데몬 자체에 JVM 옵션을 추가합니다. <code>onion script.on</code>도 데몬을 씁니다. 데몬이 컴파일해서 클래스를 돌려주고, 프로그램은 늘 그렇듯 여러분의 프로세스에서 실행됩니다.</p>
+<h2 id="ide-setup">IDE 설정<a class="anchor" href="#ide-setup" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="visual-studio-code">Visual Studio Code<a class="anchor" href="#visual-studio-code" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>--vscode</code>를 붙이면 설치 프로그램이 Onion 확장도 추가합니다. Cursor, VSCodium, Windsurf에서도 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-powershell">&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -VSCode
+</code></pre></div>
+<p><code>.on</code> 파일을 열고 줄 번호 왼쪽을 클릭해 중단점을 설정한 다음 F5를 누르세요. 오류 표시, 자동 완성, 참조, 디버거를 쓸 수 있습니다(<a href="../../../tools/language-server/">언어 서버</a>).</p>
+<ul>
+<li><strong>확장만 있다면</strong> <code>.on</code> 파일을 열 때 Onion을 설치할지 물어봅니다.</li>
+<li><strong>Onion이 다른 곳에 있다면</strong> <code>ONION_HOME</code>을 <code>bin</code>이 있는 디렉터리로 설정하거나, VS Code의 <code>onion.serverPath</code>를 <code>onion-lsp</code>의 경로로 설정하세요.</li>
+<li><strong>확장을 직접 추가하려면</strong> 배포판에서 <code>editors/onion-lang.vsix</code>를 꺼내 <code>code --install-extension onion-lang.vsix</code>를 실행하세요. 0.171.0 릴리스부터 들어 있습니다.</li>
+</ul>
+<h3 id="other-editors">다른 편집기<a class="anchor" href="#other-editors" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Language Server Protocol을 지원하는 편집기라면 무엇이든 <code>onion-lsp</code>를 시작할 수 있습니다. 표준 입력과 출력으로 통신합니다. <a href="../../../tools/language-server/">언어 서버</a>를 참고하세요.</p>
+<h3 id="intellij-idea">IntelliJ IDEA<a class="anchor" href="#intellij-idea" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion 컴파일러 자체를 개발할 때 씁니다:</p>
+<p>저장소의 루트를 열고 JDK를 설정합니다. 터미널에서 <code>./build.on test</code>를 실행하면 의존성을 내려받고, 빌드하고, Onion 테스트를 실행합니다.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../hello-world/">Hello World 튜토리얼</a> - 첫 Onion 프로그램 작성하기</li>
+<li><a href="../quick-start/">빠른 시작</a> - 핵심 기능 배우기</li>
+<li><a href="../../guide/from-java/">Java</a>, <a href="../../guide/from-kotlin/">Kotlin</a>, <a href="../../guide/from-python/">Python</a>에서 오셨다면</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/getting-started/installation.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../../"><span>이전</span>홈</a>
+<a class="next" rel="next" href="../hello-world/"><span>다음</span>Hello World</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#install">설치하기</a></li>
+<li><a href="#other-ways-to-install">다른 설치 방법</a></li>
+<li class="sub"><a href="#download-the-zip">ZIP 내려받기</a></li>
+<li class="sub"><a href="#build-from-source">소스에서 빌드하기</a></li>
+<li><a href="#verify-installation">설치 확인</a></li>
+<li><a href="#startup-time-and-jvm-flags">시작 시간과 JVM 옵션</a></li>
+<li class="sub"><a href="#console-encoding-windows">콘솔 인코딩(Windows)</a></li>
+<li class="sub"><a href="#the-compile-daemon">컴파일 데몬</a></li>
+<li><a href="#ide-setup">IDE 설정</a></li>
+<li class="sub"><a href="#visual-studio-code">Visual Studio Code</a></li>
+<li class="sub"><a href="#other-editors">다른 편집기</a></li>
+<li class="sub"><a href="#intellij-idea">IntelliJ IDEA</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제어 흐름 - Onion Programming Language</title>
+<meta name="description" content="Onion은 조건, 반복, 패턴 매칭을 위한 여러 제어 구조를 제공합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="제어 흐름 - Onion Programming Language">
+<meta property="og:description" content="Onion은 조건, 반복, 패턴 매칭을 위한 여러 제어 구조를 제공합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/control-flow/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/control-flow/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/control-flow/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/control-flow/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/control-flow/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/control-flow/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/control-flow/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/control-flow/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/control-flow/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/control-flow/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/control-flow/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/control-flow/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/control-flow/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/control-flow/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/control-flow/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/control-flow/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/control-flow/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="./" aria-current="page">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="control-flow">제어 흐름<a class="anchor" href="#control-flow" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#conditional-statements">조건문</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">표현식으로서의 제어 구조</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">조건 안의 대입</a></li>
+<li><a href="#loops">반복문</a></li>
+<li class="sub"><a href="#while-loop">while 반복문</a></li>
+<li class="sub"><a href="#for-loop">for 반복문</a></li>
+<li class="sub"><a href="#do-while-loop">do-while 반복문</a></li>
+<li class="sub"><a href="#foreach-loop">foreach 반복문</a></li>
+<li><a href="#pattern-matching">패턴 매칭</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">범위</a></li>
+<li class="sub"><a href="#multiple-values-per-case">case 하나에 여러 값</a></li>
+<li class="sub"><a href="#match-with-expressions">표현식과 함께 쓰는 match</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">타입 패턴, 구조 분해, 가드</a></li>
+<li class="sub"><a href="#matching-nested-java-types">중첩된 Java 타입 매칭</a></li>
+<li class="sub"><a href="#regex-patterns">정규식 패턴</a></li>
+<li><a href="#do-notation-monadic-composition">do 표기법(모나드 합성)</a></li>
+<li class="sub"><a href="#basic-syntax">기본 문법</a></li>
+<li class="sub"><a href="#with-option">Option과 함께</a></li>
+<li class="sub"><a href="#with-result">Result와 함께</a></li>
+<li class="sub"><a href="#with-future">Future와 함께</a></li>
+<li class="sub"><a href="#with-list-comprehensions">List와 함께(리스트 컴프리헨션)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">중간 값과 부수 효과</a></li>
+<li class="sub"><a href="#error-short-circuiting">오류 시 단락</a></li>
+<li><a href="#break-and-continue">break와 continue</a></li>
+<li class="sub"><a href="#break-statement">break 문</a></li>
+<li class="sub"><a href="#continue-statement">continue 문</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">레이블이 있는 break와 continue</a></li>
+<li><a href="#exception-handling">예외 처리</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">여러 catch 블록</a></li>
+<li class="sub"><a href="#multi-catch">여러 예외를 한 번에 잡기</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">예외 정보 얻기</a></li>
+<li><a href="#control-flow-best-practices">제어 흐름의 모범 사례</a></li>
+<li class="sub"><a href="#early-return">일찍 반환하기</a></li>
+<li class="sub"><a href="#guard-clauses">가드 절</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">깊은 중첩 피하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion은 조건, 반복, 패턴 매칭을 위한 여러 제어 구조를 제공합니다.</p>
+<h2 id="conditional-statements">조건문<a class="anchor" href="#conditional-statements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="control-flow-as-expressions">표현식으로서의 제어 구조<a class="anchor" href="#control-flow-as-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>제어 구조는 모두 표현식입니다. 블록의 값은 마지막 표현식의 값이고, <code>return</code>/<code>throw</code>/<code>break</code>/<code>continue</code>는 바닥 타입입니다(값을 만들지 않습니다). 반복문의 값은 <code>void</code>입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> label: <span class="t">String</span> = <span class="k">if</span> age &gt;= <span class="n">18</span> { <span class="s">"Adult"</span> } <span class="k">else</span> { <span class="s">"Minor"</span> }
+
+<span class="k">val</span> word: <span class="t">String</span> = {
+  <span class="k">val</span> base = <span class="s">"a"</span>
+  base + <span class="s">"!"</span>
+}
+</code></pre></div>
+<h3 id="if-else">if-else<a class="anchor" href="#if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>기본적인 조건 실행입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> age: <span class="t">Int</span> = <span class="n">18</span>
+
+<span class="k">if</span> age &gt;= <span class="n">18</span> {
+  <span class="f">println</span>(<span class="s">"Adult"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Minor"</span>)
+}
+</code></pre></div>
+<h3 id="if-else-if-else">if-else if-else<a class="anchor" href="#if-else-if-else" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>여러 조건을 검사합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+
+<span class="k">if</span> score &gt;= <span class="n">90</span> {
+  <span class="f">println</span>(<span class="s">"Grade: A"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">80</span> {
+  <span class="f">println</span>(<span class="s">"Grade: B"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">70</span> {
+  <span class="f">println</span>(<span class="s">"Grade: C"</span>)
+} <span class="k">else</span> <span class="k">if</span> score &gt;= <span class="n">60</span> {
+  <span class="f">println</span>(<span class="s">"Grade: D"</span>)
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"Grade: F"</span>)
+}
+</code></pre></div>
+<h3 id="assignment-in-conditions">조건 안의 대입<a class="anchor" href="#assignment-in-conditions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>한 표현식 안에서 대입과 검사를 함께 할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">BufferedReader</span>;
+  java.io.<span class="t">InputStreamReader</span>;
+}
+
+<span class="k">val</span> reader: <span class="t">BufferedReader</span> = <span class="k">new</span> <span class="t">BufferedReader</span>(
+  <span class="k">new</span> <span class="t">InputStreamReader</span>(<span class="t">System</span>::in)
+)
+
+<span class="k">var</span> line: <span class="t">String</span>? = <span class="k">null</span>
+<span class="k">while</span> (line = reader.<span class="f">readLine</span>()) != <span class="k">null</span> {
+  <span class="f">println</span>(<span class="s">"Read: "</span> + line)
+}
+</code></pre></div>
+<h2 id="loops">반복문<a class="anchor" href="#loops" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="while-loop">while 반복문<a class="anchor" href="#while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>조건이 참인 동안 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> count &lt; <span class="n">5</span> {
+  <span class="f">println</span>(<span class="s">"Count: "</span> + count)
+  count = count + <span class="n">1</span>
+}
+</code></pre></div>
+<p>출력:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Count: 0
+Count: 1
+Count: 2
+Count: 3
+Count: 4
+</code></pre></div>
+<h3 id="for-loop">for 반복문<a class="anchor" href="#for-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>전통적인 C 스타일의 for 반복문입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(i)
+}
+</code></pre></div>
+<p>문법: <code>for init; condition; update { body }</code></p>
+<h3 id="do-while-loop">do-while 반복문<a class="anchor" href="#do-while-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>본문을 적어도 한 번 실행하고 나서 조건을 검사합니다. <code>continue</code>는 조건 검사로 건너뛰고, <code>break</code>는 반복문을 빠져나갑니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i = <span class="n">0</span>
+<span class="k">do</span> {
+  i = i + <span class="n">1</span>
+} <span class="k">while</span> i &lt; <span class="n">3</span>
+</code></pre></div>
+<h3 id="foreach-loop">foreach 반복문<a class="anchor" href="#foreach-loop" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>리스트, 배열, 문자열의 문자, 그리고 <code>iterator()</code>가 있는 모든 것을 차례로 처리합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fruits = [<span class="s">"apple"</span>, <span class="s">"banana"</span>, <span class="s">"cherry"</span>]
+
+<span class="k">foreach</span> fruit: <span class="t">String</span> <span class="k">in</span> fruits {
+  <span class="f">println</span>(<span class="s">"Fruit: "</span> + fruit)
+}
+</code></pre></div>
+<p>컬렉션과 함께 쓰는 예입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+
+<span class="k">foreach</span> item: <span class="t">Object</span> <span class="k">in</span> list {
+  <span class="f">println</span>((item <span class="k">as</span> <span class="t">String</span>))
+}
+</code></pre></div>
+<p>범위는 배열을 만들지 않고 반복합니다. <code>a..b</code>는 끝을 포함하고 <code>a..&lt;b</code>는 포함하지 않습니다. 맵은 키와 값의 쌍으로 분해됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;<span class="n">5</span> { <span class="f">println</span>(<span class="s">""</span> + i) }     <span class="c">// 0 1 2 3 4</span>
+
+<span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">foreach</span> (name, age) <span class="k">in</span> ages {
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+</code></pre></div>
+<p>다른 요소도 레코드, 맵 엔트리, 리스트, 배열이면 분해할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>, z: <span class="t">Int</span>)
+<span class="k">foreach</span> (x, y, z) <span class="k">in</span> [<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>)] { <span class="f">println</span>(x + y + z) }   <span class="c">// 6</span>
+<span class="k">foreach</span> (key, value) <span class="k">in</span> [<span class="s">"a=1"</span>, <span class="s">"b=2"</span>].map { s -&gt; s.<span class="f">split</span>(<span class="s">"="</span>) } { <span class="f">println</span>(key) }
+</code></pre></div>
+<h2 id="pattern-matching">패턴 매칭<a class="anchor" href="#pattern-matching" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="match">match<a class="anchor" href="#match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>switch와 비슷한 패턴 매칭으로, case 하나에 값을 여러 개 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> day: <span class="t">Int</span> = <span class="n">3</span>
+
+day <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Monday"</span>)
+  <span class="k">case</span> <span class="n">2</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Tuesday"</span>)
+  <span class="k">case</span> <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Wednesday"</span>)
+  <span class="k">case</span> <span class="n">4</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Thursday"</span>)
+  <span class="k">case</span> <span class="n">5</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Friday"</span>)
+  <span class="k">case</span> <span class="n">6</span> | <span class="n">7</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Weekend"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Invalid day"</span>)
+}
+</code></pre></div>
+<p><code>match</code>는 값을 만들 수도 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> grade: <span class="t">String</span> = score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    <span class="s">"B"</span>
+  <span class="k">case</span> _ =&gt;
+    <span class="s">"F"</span>
+}
+</code></pre></div>
+<h3 id="ranges">범위<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>case 90..100 =&gt;</code>는 양 끝을 포함해 그 사이의 모든 값과 일치합니다. <code>80..&lt;90</code>은 끝을 제외합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">kind</span>(c: <span class="t">Char</span>): <span class="t">String</span> = c <span class="k">match</span> {
+  <span class="k">case</span> <span class="s">'a'</span>..<span class="s">'z'</span> | <span class="s">'A'</span>..<span class="s">'Z'</span> =&gt; <span class="s">"letter"</span>
+  <span class="k">case</span> <span class="s">'0'</span>..<span class="s">'9'</span> =&gt; <span class="s">"digit"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+
+<span class="k">def</span> <span class="f">level</span>(load: <span class="t">Double</span>): <span class="t">String</span> = load <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0.0</span>..&lt;<span class="n">0.5</span> =&gt; <span class="s">"low"</span>
+  <span class="k">case</span> <span class="n">0.5</span>..&lt;<span class="n">0.9</span> =&gt; <span class="s">"busy"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"full"</span>
+}
+</code></pre></div>
+<ul>
+<li>경계는 <code>&lt;=</code>와 <code>&lt;</code>처럼 비교하므로 <code>String</code>이나 <code>LocalDate</code>도 쓸 수 있습니다: <code>case start..end =&gt;</code>.</li>
+<li><code>null</code>은 어떤 범위에도 속하지 않습니다.</li>
+<li>범위는 어떤 타입도 완전히 덮지 못하므로, 값으로 쓰는 <code>match</code>에는 여전히 <code>case _ =&gt;</code>가 필요합니다.</li>
+</ul>
+<h3 id="multiple-values-per-case">case 하나에 여러 값<a class="anchor" href="#multiple-values-per-case" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>여러 값을 하나의 case로 묶습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> num: <span class="t">Int</span> = (<span class="t">Math</span>::<span class="f">random</span>() * <span class="n">10</span>) <span class="k">as</span> <span class="t">Int</span>
+
+num <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">0</span> | <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Low"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> <span class="n">7</span> | <span class="n">8</span> | <span class="n">9</span> =&gt;
+    <span class="f">println</span>(<span class="s">"High"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Other"</span>)
+}
+</code></pre></div>
+<h3 id="match-with-expressions">표현식과 함께 쓰는 match<a class="anchor" href="#match-with-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> score: <span class="t">Int</span> = <span class="n">85</span>
+<span class="k">var</span> grade: <span class="t">String</span>? = <span class="k">null</span>
+
+score <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">90</span>..<span class="n">100</span> =&gt;
+    grade = <span class="s">"A"</span>
+  <span class="k">case</span> <span class="n">80</span>..&lt;<span class="n">90</span> =&gt;
+    grade = <span class="s">"B"</span>
+  <span class="k">case</span> <span class="n">70</span>..&lt;<span class="n">80</span> =&gt;
+    grade = <span class="s">"C"</span>
+  <span class="k">case</span> _ =&gt;
+    grade = <span class="s">"F"</span>
+}
+
+<span class="f">println</span>(<span class="s">"Grade: "</span> + grade)
+</code></pre></div>
+<h3 id="type-patterns-destructuring-and-guards">타입 패턴, 구조 분해, 가드<a class="anchor" href="#type-patterns-destructuring-and-guards" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>match</code>는 타입과 레코드의 구조로도 매칭합니다. 타입 패턴은 해당 분기 안에서 좁혀진 타입을 갖는 새 이름을 만듭니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; <span class="f">println</span>(<span class="s">"string of length "</span> + s.<span class="f">length</span>())
+  <span class="k">case</span> i: <span class="t">Integer</span> =&gt; <span class="f">println</span>(<span class="s">"int "</span> + i)
+  <span class="k">case</span> _ =&gt; <span class="f">println</span>(<span class="s">"something else"</span>)
+}
+</code></pre></div>
+<p>레코드는 위치 순서대로 분해됩니다(<code>_</code>는 구성 요소를 무시합니다). <code>if</code>로 어떤 패턴에든 가드를 붙일 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Rect</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">12</span>)
+shape <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) <span class="k">if</span> r &gt; <span class="n">10</span> =&gt; <span class="f">println</span>(<span class="s">"big circle"</span>)
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="f">println</span>(<span class="s">"circle "</span> + r)
+  <span class="k">case</span> <span class="t">Rect</span>(w, _) =&gt; <span class="f">println</span>(<span class="s">"rect of width "</span> + w)
+}
+</code></pre></div>
+<p>패턴은 타입 패턴을 포함해 중첩할 수 있습니다. 그래서 구성 요소를 그 자리에서 좁히고, 좁혀진 타입으로 사용할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">E</span> {}
+<span class="k">record</span> <span class="t">Num</span>(v: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Add</span>(l: <span class="t">E</span>, r: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">E</span>
+<span class="k">record</span> <span class="t">Wrap</span>(x: <span class="t">Object</span>)
+
+e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Add</span>(l, n: <span class="t">Num</span>) =&gt; <span class="f">println</span>(<span class="s">"added "</span> + n.<span class="f">v</span>())  <span class="c">// n is a Num here</span>
+  <span class="k">case</span> <span class="t">Add</span>(l, r) =&gt; <span class="f">println</span>(<span class="s">"added something else"</span>)
+  <span class="k">case</span> n: <span class="t">Num</span> =&gt; <span class="f">println</span>(<span class="s">"just "</span> + n.<span class="f">v</span>())
+}
+
+<span class="c">// Works for a component whose declared type is not a record, which a</span>
+<span class="c">// nested constructor pattern cannot express:</span>
+w <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Wrap</span>(s: <span class="t">String</span>) =&gt; <span class="f">println</span>(s.<span class="f">toUpperCase</span>())
+  <span class="k">case</span> <span class="t">Wrap</span>(o) =&gt; <span class="f">println</span>(<span class="s">"not a string"</span>)
+}
+</code></pre></div>
+<p>구성 요소 자리에는 <code>==</code>로 비교할 값도 쓸 수 있습니다. 리터럴, <code>null</code>, <code>Color::RED</code>, 또는 <code>limit + 1</code> 같은 표현식입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Expr</span> {}
+<span class="k">record</span> <span class="t">Lit</span>(n: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+<span class="k">record</span> <span class="t">Bin</span>(op: <span class="t">String</span>, l: <span class="t">Expr</span>, r: <span class="t">Expr</span>) <span class="k">conforms</span> <span class="t">Expr</span>
+
+<span class="k">def</span> <span class="f">eval</span>(e: <span class="t">Expr</span>): <span class="t">Int</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Lit</span>(n) =&gt; n
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"+"</span>, l, r) =&gt; <span class="f">eval</span>(l) + <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(<span class="s">"*"</span>, l, r) =&gt; <span class="f">eval</span>(l) * <span class="f">eval</span>(r)
+  <span class="k">case</span> <span class="t">Bin</span>(op, _, _) =&gt; <span class="k">throw</span> <span class="k">new</span> <span class="t">Exception</span>(<span class="s">"unknown operator: "</span> + op)
+}
+</code></pre></div>
+<ul>
+<li>이런 case는 레코드 전체를 덮지 않습니다. 마지막 <code>case</code>가 없으면 이 <code>match</code>는 E0042입니다.</li>
+<li>여러 case가 함께 레코드를 덮을 수 있습니다. <code>F(true, _)</code>, <code>F(false, true)</code>, <code>F(false, false)</code>가 있으면 <code>case _</code>가 필요 없습니다.</li>
+<li>이름만 쓰면 항상 변수로 묶이므로, 상수는 한정된 이름으로 쓰세요: <code>Color::RED</code>.</li>
+</ul>
+<p>매칭할 값의 타입이 <code>sealed</code> 인터페이스이면 컴파일러가 모든 경우를 다루었는지 검사하고(E0042) 빠진 하위 타입을 알려 줍니다. 모든 경우를 다루었다면 <code>case _</code>는 필요 없습니다.</p>
+<h3 id="matching-nested-java-types">중첩된 Java 타입 매칭<a class="anchor" href="#matching-nested-java-types" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>타입 패턴에서는 Java 소스처럼 점을 써서 중첩된 Java 클래스를 가리킬 수 있습니다: <code>Result.Ok</code>, <code>onion.Result.Ok</code>, <code>Map.Entry</code>. 표준 라이브러리의 합 타입도 이렇게 경우별로 매칭합니다. <code>onion.Result</code>(<code>Ok</code>/<code>Err</code>), <code>onion.Outcome</code>(<code>Ok</code>/<code>Bad</code>), <code>onion.Option</code>(<code>Some</code>/<code>None</code>)이 그렇습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">describe</span>(r: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>]): <span class="t">String</span> = r <span class="k">match</span> {
+  <span class="k">case</span> o: <span class="t">Result</span>.<span class="t">Ok</span> =&gt; <span class="s">"ok "</span> + (o.<span class="f">value</span>() + <span class="n">1</span>)    <span class="c">// o: Result.Ok[Int, String]</span>
+  <span class="k">case</span> e: <span class="t">Result</span>.<span class="t">Err</span> =&gt; <span class="s">"failed: "</span> + e.<span class="f">error</span>()
+}
+</code></pre></div>
+<p>묶인 변수는 Onion의 <code>enum</code>과 마찬가지로 매칭 대상의 타입 인자를 되찾습니다. 그래서 <code>o.value()</code>는 <code>Int</code>, <code>e.error()</code>는 <code>String</code>입니다. 세 인터페이스는 모두 <code>sealed</code> Java 인터페이스이며, 완전성 검사는 Java 클래스의 <code>permits</code> 목록도 읽습니다. 위에서 <code>Result.Err</code>를 빼면 E0042가 되고, 두 경우가 모두 있으면 <code>case _</code>는 필요 없습니다. 여러분의 jar에 있는 sealed 계층도 마찬가지입니다.</p>
+<p>중첩 클래스는 점이 있는 이름으로 임포트할 수도 있습니다. 별칭을 붙여도 되고 안 붙여도 되며, 그 뒤에는 짧은 이름으로 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Result</span>.<span class="t">Ok</span>
+  onion.<span class="t">Result</span>.<span class="t">Err</span> <span class="k">as</span> <span class="t">Failed</span>
+}
+</code></pre></div>
+<p>점이 있는 이름은 Java와 같은 방식으로 읽습니다. 최상위 클래스를 가리키는 가장 긴 앞부분을 고르고, 나머지는 그 안의 멤버 클래스로 봅니다. 그래서 <code>a.b.C.D</code>는 먼저 클래스 <code>a.b.C</code> 안의 <code>D</code>이고, 그다음이 클래스 <code>a.b</code> 안의 <code>C.D</code>입니다. 알 수 없는 멤버(<code>Result.Okk</code>)는 E0003이며, 바깥 클래스의 멤버 중에서 후보를 제안합니다(<code>did you mean: Result.Ok</code>).</p>
+<p>컴파일된 라이브러리의 것을 포함해 어떤 레코드든 점이 있는 이름으로 분해할 수 있습니다: <code>case Result.Ok(v) =&gt; v</code>.</p>
+<h3 id="regex-patterns">정규식 패턴<a class="anchor" href="#regex-patterns" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>정규식 리터럴은 그 자체로 패턴입니다. <code>case re"..." (g1, g2)</code>는 <code>String</code>을 <strong>전체가 일치해야 하는</strong> 정규식과 비교하고, 캡처 그룹을 <code>String</code> 지역 변수로 묶습니다. 가드에서 그 그룹을 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">request <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"GET (\S+) HTTP/(\S+)"</span> (path, ver) =&gt; <span class="f">handleGet</span>(path, ver)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"POST (\S+)"</span> (path) =&gt; <span class="f">handlePost</span>(path)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)-(\d+)"</span> (lo, hi) <span class="k">if</span> <span class="t">Integer</span>::<span class="f">parseInt</span>(lo) &lt; <span class="n">20</span> =&gt; <span class="f">low</span>(lo, hi)
+  <span class="k">case</span> <span class="f">re</span><span class="s">"PING"</span> =&gt; <span class="f">pong</span>()   <span class="c">// exact-match test</span>
+  <span class="k">case</span> _ =&gt; <span class="f">bad</span>()
+}
+</code></pre></div>
+<p>패턴이 리터럴이므로 컴파일 시점에 검사합니다. 잘못된 정규식은 E0059, 캡처 그룹과 변수의 개수가 다르면 E0060입니다. 본문은 원시 문자열이라 <code>\d</code>를 이중으로 이스케이프할 필요가 없습니다.</p>
+<h2 id="do-notation-monadic-composition">do 표기법(모나드 합성)<a class="anchor" href="#do-notation-monadic-composition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>do 표기법은 <code>Option</code>, <code>Result</code>, <code>Future</code> 같은 모나드 타입의 연산을 깔끔하게 이어 줍니다. <code>flatMap</code>/<code>map</code> 호출로 바뀝니다.</p>
+<h3 id="basic-syntax">기본 문법<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">do</span>[<span class="t">MonadType</span>] {
+  x &lt;- expr1   <span class="c">// Bind: extract value from monad</span>
+  y &lt;- expr2   <span class="c">// Chain multiple bindings</span>
+  <span class="k">yield</span> result   <span class="c">// Return: wrap result in monad</span>
+}
+</code></pre></div>
+<h3 id="with-option">Option과 함께<a class="anchor" href="#with-option" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>실패할 수 있는 연산을 잇습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">findUser</span>(id: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">getEmail</span>(user: <span class="t">User</span>): <span class="t">Option</span>[<span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> email: <span class="t">Option</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  user &lt;- <span class="f">findUser</span>(<span class="n">42</span>)
+  email &lt;- <span class="f">getEmail</span>(user)
+  <span class="k">yield</span> email
+}
+
+<span class="c">// Equivalent to:</span>
+<span class="c">// findUser(42).flatMap((user) -&gt; getEmail(user).map((email) -&gt; email))</span>
+</code></pre></div>
+<h3 id="with-result">Result와 함께<a class="anchor" href="#with-result" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>오류를 깔끔하게 처리합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> result: <span class="t">Result</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">do</span>[<span class="t">Result</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"10"</span>)
+  y &lt;- <span class="f">parseNumber</span>(<span class="s">"2"</span>)
+  z &lt;- <span class="f">divide</span>(x, y)
+  <span class="k">yield</span> z
+}
+</code></pre></div>
+<h3 id="with-future">Future와 함께<a class="anchor" href="#with-future" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>비동기 연산을 합성합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchUser</span>(id: <span class="t">Int</span>): <span class="t">Future</span>[<span class="t">User</span>] { <span class="c">/* ... */</span> }
+<span class="k">def</span> <span class="f">fetchPosts</span>(user: <span class="t">User</span>): <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] { <span class="c">/* ... */</span> }
+
+<span class="k">val</span> posts: <span class="t">Future</span>[<span class="t">List</span>[<span class="t">String</span>]] = <span class="k">do</span>[<span class="t">Future</span>] {
+  user &lt;- <span class="f">fetchUser</span>(<span class="n">42</span>)
+  posts &lt;- <span class="f">fetchPosts</span>(user)
+  <span class="k">yield</span> posts
+}
+</code></pre></div>
+<h3 id="with-list-comprehensions">List와 함께(리스트 컴프리헨션)<a class="anchor" href="#with-list-comprehensions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>do[List]</code>는 바인딩의 모든 조합을 차례로 처리합니다. 즉 리스트 컴프리헨션입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> pairs = <span class="k">do</span>[<span class="t">List</span>] {
+  x &lt;- [<span class="n">1</span>, <span class="n">2</span>]
+  y &lt;- [<span class="s">"a"</span>, <span class="s">"b"</span>]
+  <span class="k">yield</span> x + y
+}
+<span class="c">// [1a, 1b, 2a, 2b]</span>
+</code></pre></div>
+<h3 id="intermediate-values-and-side-effects">중간 값과 부수 효과<a class="anchor" href="#intermediate-values-and-side-effects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>do 블록에는 <code>x &lt;- expr</code> 바인딩과 마지막 <code>yield</code>만 들어갑니다. <code>val</code>/<code>var</code>도, 단독 문장도 쓸 수 없습니다.</p>
+<ul>
+<li>중간 값에 이름을 붙이려면 바인딩하세요: <code>doubled &lt;- Option::some(x * 2)</code>.</li>
+<li><code>do[Result]</code>에서 <code>y &lt;- Result::ok(e)</code>(또는 <code>Result::successful(e)</code>)는 <code>val y = e</code>와 같습니다. 이때 블록의 오류 타입은 다른 바인딩에서 정해집니다. 이것은 <code>onion.Result</code>에만 해당하며, 여러분이 만든 <code>Result</code>라는 이름의 클래스에는 적용되지 않습니다.</li>
+<li>부수 효과를 실행하려면 <code>yield</code> 블록에서 결과 앞에 두세요.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">parseNumber</span>(s: <span class="t">String</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="t">Option</span>::<span class="f">some</span>(<span class="t">JInteger</span>::<span class="f">parseInt</span>(s))
+<span class="k">def</span> <span class="f">validateRange</span>(n: <span class="t">Int</span>): <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">if</span> n &lt; <span class="n">100</span> { <span class="t">Option</span>::<span class="f">some</span>(n) } <span class="k">else</span> { <span class="t">Option</span>::<span class="f">none</span>() }
+
+<span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="f">parseNumber</span>(<span class="s">"21"</span>)
+  doubled &lt;- <span class="t">Option</span>::<span class="f">some</span>(x * <span class="n">2</span>)   <span class="c">// an intermediate value</span>
+  y &lt;- <span class="f">validateRange</span>(doubled)
+  <span class="k">yield</span> {
+    <span class="f">println</span>(<span class="s">"Valid: "</span> + y)         <span class="c">// a side effect</span>
+    y
+  }
+}
+<span class="f">println</span>(result.<span class="f">get</span>())
+</code></pre></div>
+<p>출력:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Valid: 42
+42
+</code></pre></div>
+<h3 id="error-short-circuiting">오류 시 단락<a class="anchor" href="#error-short-circuiting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>어느 단계든 실패하면 do 블록 전체가 바로 끝납니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Option</span>[<span class="t">Int</span>] = <span class="k">do</span>[<span class="t">Option</span>] {
+  x &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">10</span>)    <span class="c">// Success</span>
+  y &lt;- <span class="t">Option</span>::<span class="f">none</span>()      <span class="c">// Fails here - short circuits</span>
+  z &lt;- <span class="t">Option</span>::<span class="f">some</span>(<span class="n">30</span>)    <span class="c">// Never executed</span>
+  <span class="k">yield</span> x + y + z
+}
+<span class="c">// result is Option::none()</span>
+</code></pre></div>
+<h2 id="break-and-continue">break와 continue<a class="anchor" href="#break-and-continue" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="break-statement">break 문<a class="anchor" href="#break-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>반복문을 일찍 빠져나갑니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">while</span> <span class="k">true</span> {
+  <span class="k">if</span> i &gt;= <span class="n">5</span> {
+    <span class="k">break</span>
+  }
+  <span class="f">println</span>(i)
+  i = i + <span class="n">1</span>
+}
+</code></pre></div>
+<h3 id="continue-statement">continue 문<a class="anchor" href="#continue-statement" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>다음 반복으로 건너뜁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">10</span>; i = i + <span class="n">1</span> {
+  <span class="k">if</span> i % <span class="n">2</span> == <span class="n">0</span> {
+    <span class="k">continue</span>  <span class="c">// Skip even numbers</span>
+  }
+  <span class="f">println</span>(i)  <span class="c">// Print odd numbers only</span>
+}
+</code></pre></div>
+<p>출력: <code>1 3 5 7 9</code></p>
+<h3 id="labeled-break-and-continue">레이블이 있는 break와 continue<a class="anchor" href="#labeled-break-and-continue" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>반복문에는 레이블을 붙일 수 있습니다: <code>name: while ...</code>, <code>name: for ...</code>, <code>name: foreach ...</code>, <code>name: do { ... } while ...</code>. <code>break name</code> / <code>continue name</code>(레이블은 <code>break</code>/<code>continue</code>와 같은 줄에 있어야 합니다)은 가장 안쪽 반복문이 아니라 그 레이블의 반복문에 적용됩니다. 중첩된 반복문 안에서 바깥 반복문을 빠져나가거나 계속하는 방법은 이것뿐입니다. 바깥 반복문 어디에도 없는 레이블을 쓰면 <code>[E0058]</code>입니다.</p>
+<p><code>break name</code>은 레이블이 있는 반복문을 완전히 빠져나갑니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> i == <span class="n">1</span> &amp;&amp; j == <span class="n">1</span> {
+      <span class="k">break</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>출력:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+0,1
+0,2
+1,0
+</code></pre></div>
+<p><code>continue name</code>은 두 반복문 본문의 나머지를 건너뛰고 레이블이 있는 반복문의 다음 반복으로 바로 갑니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">outer: <span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i = i + <span class="n">1</span> {
+  <span class="k">for</span> <span class="k">var</span> j: <span class="t">Int</span> = <span class="n">0</span>; j &lt; <span class="n">3</span>; j = j + <span class="n">1</span> {
+    <span class="k">if</span> j == <span class="n">1</span> {
+      <span class="k">continue</span> outer
+    }
+    <span class="f">println</span>(i + <span class="s">","</span> + j)
+  }
+}
+</code></pre></div>
+<p>출력:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">0,0
+1,0
+2,0
+</code></pre></div>
+<p>레이블이 있는 <code>break</code>/<code>continue</code>는 그 반복문과의 사이에 있는 <code>synchronized</code> 블록과 <code>try</code>(try-with-resources 포함)도 올바르게 빠져나갑니다. 정상적으로 벗어난 것과 똑같이 모니터가 해제되고 리소스가 닫힙니다.</p>
+<h2 id="exception-handling">예외 처리<a class="anchor" href="#exception-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="try-catch">try-catch<a class="anchor" href="#try-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>try-catch 블록으로 예외를 처리합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">NumberFormatException</span>; }
+
+<span class="k">val</span> input: <span class="t">String</span> = <span class="s">"not a number"</span>
+
+<span class="k">try</span> {
+  <span class="k">val</span> number: <span class="t">Int</span> = <span class="t">JInteger</span>::<span class="f">parseInt</span>(input)
+  <span class="f">println</span>(<span class="s">"Parsed: "</span> + number)
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"Invalid number: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multiple-catch-blocks">여러 catch 블록<a class="anchor" href="#multiple-catch-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">FileReader</span>;
+  java.io.<span class="t">FileNotFoundException</span>;
+  java.io.<span class="t">IOException</span>;
+}
+
+<span class="k">try</span> {
+  <span class="k">val</span> reader: <span class="t">FileReader</span> = <span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>)
+  <span class="c">// Use reader...</span>
+} <span class="k">catch</span> e: <span class="t">FileNotFoundException</span> {
+  <span class="f">println</span>(<span class="s">"File not found: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+</code></pre></div>
+<h3 id="multi-catch">여러 예외를 한 번에 잡기<a class="anchor" href="#multi-catch" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>여러 예외 타입을 하나의 처리 블록으로 다룹니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="f">risky</span>()
+} <span class="k">catch</span> e: <span class="t">IllegalArgumentException</span> | <span class="t">IllegalStateException</span> {
+  <span class="f">println</span>(<span class="s">"bad state or argument: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">catch</span> e: <span class="t">Exception</span> {
+  <span class="f">println</span>(<span class="s">"anything else"</span>)
+}
+</code></pre></div>
+<h3 id="try-with-resources">try-with-resources<a class="anchor" href="#try-with-resources" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>try</code> 뒤의 괄호 안에서 선언한 리소스는 블록을 벗어날 때 자동으로 닫힙니다. 정상 종료든 예외든 같습니다. 리소스가 여러 개면 선언의 역순으로 닫히며, <code>catch</code>/<code>finally</code>도 평소처럼 함께 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.* }
+
+<span class="k">try</span> (<span class="k">val</span> reader = <span class="k">new</span> <span class="t">BufferedReader</span>(<span class="k">new</span> <span class="t">FileReader</span>(<span class="s">"file.txt"</span>))) {
+  <span class="f">println</span>(reader.<span class="f">readLine</span>())
+} <span class="k">catch</span> e: <span class="t">IOException</span> {
+  <span class="f">println</span>(<span class="s">"IO error: "</span> + e.<span class="f">getMessage</span>())
+}
+
+<span class="k">try</span> (<span class="k">val</span> a = <span class="f">openA</span>(); <span class="k">val</span> b = <span class="f">openB</span>()) {
+  <span class="c">// b closes first, then a</span>
+}
+</code></pre></div>
+<p>리소스의 타입에는 <code>close(): void</code> 메서드가 있어야 합니다(Java의 <code>AutoCloseable</code> / <code>Closeable</code>은 그대로 쓸 수 있습니다).</p>
+<h3 id="accessing-exception-information">예외 정보 얻기<a class="anchor" href="#accessing-exception-information" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">try</span> {
+  <span class="k">val</span> result: <span class="t">Int</span> = <span class="n">10</span> / <span class="n">0</span>
+} <span class="k">catch</span> e: <span class="t">ArithmeticException</span> {
+  <span class="f">println</span>(<span class="s">"Error: "</span> + e.<span class="f">getMessage</span>())
+  <span class="f">println</span>(<span class="s">"Type: "</span> + e.<span class="f">getClass</span>().<span class="f">getName</span>())
+}
+</code></pre></div>
+<h2 id="control-flow-best-practices">제어 흐름의 모범 사례<a class="anchor" href="#control-flow-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="early-return">일찍 반환하기<a class="anchor" href="#early-return" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>일찍 반환해서 중첩을 줄입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">processData</span>(data: <span class="t">String</span>): <span class="t">Int</span> {
+  <span class="k">if</span> data == <span class="k">null</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">if</span> data.<span class="f">length</span>() == <span class="n">0</span> {
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="c">// Process data...</span>
+  <span class="k">return</span> data.<span class="f">length</span>()
+}
+</code></pre></div>
+<h3 id="guard-clauses">가드 절<a class="anchor" href="#guard-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>전제 조건을 먼저 검사합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">divide</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> {
+  <span class="k">if</span> b == <span class="n">0</span> {
+    <span class="f">println</span>(<span class="s">"Error: Division by zero"</span>)
+    <span class="k">return</span> <span class="n">0</span>
+  }
+
+  <span class="k">return</span> a / b
+}
+</code></pre></div>
+<h3 id="avoid-deep-nesting">깊은 중첩 피하기<a class="anchor" href="#avoid-deep-nesting" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>깊게 중첩된 조건보다 평평한 코드를 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Bad: Deep nesting</span>
+<span class="k">if</span> condition1 {
+  <span class="k">if</span> condition2 {
+    <span class="k">if</span> condition3 {
+      <span class="c">// Code here</span>
+    }
+  }
+}
+
+<span class="c">// Good: Early returns or guard clauses</span>
+<span class="k">if</span> !condition1 { <span class="k">return</span> }
+<span class="k">if</span> !condition2 { <span class="k">return</span> }
+<span class="k">if</span> !condition3 { <span class="k">return</span> }
+<span class="c">// Code here</span>
+</code></pre></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../functions/">함수</a> - 함수 정의와 람다</li>
+<li><a href="../classes-and-objects/">클래스와 객체</a> - Onion의 객체 지향 프로그래밍</li>
+<li><a href="../../examples/basic/">예제</a> - 제어 흐름의 실제 사용 보기</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/control-flow.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../variables-and-types/"><span>이전</span>변수와 타입</a>
+<a class="next" rel="next" href="../functions/"><span>다음</span>함수</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#conditional-statements">조건문</a></li>
+<li class="sub"><a href="#control-flow-as-expressions">표현식으로서의 제어 구조</a></li>
+<li class="sub"><a href="#if-else">if-else</a></li>
+<li class="sub"><a href="#if-else-if-else">if-else if-else</a></li>
+<li class="sub"><a href="#assignment-in-conditions">조건 안의 대입</a></li>
+<li><a href="#loops">반복문</a></li>
+<li class="sub"><a href="#while-loop">while 반복문</a></li>
+<li class="sub"><a href="#for-loop">for 반복문</a></li>
+<li class="sub"><a href="#do-while-loop">do-while 반복문</a></li>
+<li class="sub"><a href="#foreach-loop">foreach 반복문</a></li>
+<li><a href="#pattern-matching">패턴 매칭</a></li>
+<li class="sub"><a href="#match">match</a></li>
+<li class="sub"><a href="#ranges">범위</a></li>
+<li class="sub"><a href="#multiple-values-per-case">case 하나에 여러 값</a></li>
+<li class="sub"><a href="#match-with-expressions">표현식과 함께 쓰는 match</a></li>
+<li class="sub"><a href="#type-patterns-destructuring-and-guards">타입 패턴, 구조 분해, 가드</a></li>
+<li class="sub"><a href="#matching-nested-java-types">중첩된 Java 타입 매칭</a></li>
+<li class="sub"><a href="#regex-patterns">정규식 패턴</a></li>
+<li><a href="#do-notation-monadic-composition">do 표기법(모나드 합성)</a></li>
+<li class="sub"><a href="#basic-syntax">기본 문법</a></li>
+<li class="sub"><a href="#with-option">Option과 함께</a></li>
+<li class="sub"><a href="#with-result">Result와 함께</a></li>
+<li class="sub"><a href="#with-future">Future와 함께</a></li>
+<li class="sub"><a href="#with-list-comprehensions">List와 함께(리스트 컴프리헨션)</a></li>
+<li class="sub"><a href="#intermediate-values-and-side-effects">중간 값과 부수 효과</a></li>
+<li class="sub"><a href="#error-short-circuiting">오류 시 단락</a></li>
+<li><a href="#break-and-continue">break와 continue</a></li>
+<li class="sub"><a href="#break-statement">break 문</a></li>
+<li class="sub"><a href="#continue-statement">continue 문</a></li>
+<li class="sub"><a href="#labeled-break-and-continue">레이블이 있는 break와 continue</a></li>
+<li><a href="#exception-handling">예외 처리</a></li>
+<li class="sub"><a href="#try-catch">try-catch</a></li>
+<li class="sub"><a href="#multiple-catch-blocks">여러 catch 블록</a></li>
+<li class="sub"><a href="#multi-catch">여러 예외를 한 번에 잡기</a></li>
+<li class="sub"><a href="#try-with-resources">try-with-resources</a></li>
+<li class="sub"><a href="#accessing-exception-information">예외 정보 얻기</a></li>
+<li><a href="#control-flow-best-practices">제어 흐름의 모범 사례</a></li>
+<li class="sub"><a href="#early-return">일찍 반환하기</a></li>
+<li class="sub"><a href="#guard-clauses">가드 절</a></li>
+<li class="sub"><a href="#avoid-deep-nesting">깊은 중첩 피하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

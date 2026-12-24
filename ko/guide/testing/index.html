@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>테스트 - Onion Programming Language</title>
+<meta name="description" content="onion test는 프로젝트의 모든 tests/**/*_test.on 파일을 실행합니다. 테스트 라이브러리는 Onion에 포함되어 있으므로 따로 추가할 것이 없습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="테스트 - Onion Programming Language">
+<meta property="og:description" content="onion test는 프로젝트의 모든 tests/**/*_test.on 파일을 실행합니다. 테스트 라이브러리는 Onion에 포함되어 있으므로 따로 추가할 것이 없습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/testing/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/testing/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/testing/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/testing/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/testing/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/testing/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/testing/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/testing/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/testing/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/testing/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/testing/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/testing/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/testing/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/testing/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/testing/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/testing/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/testing/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/testing/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="./" class="open">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li class="open"><a class="tab" href="./">실무에서 쓰기</a><ul>
+<li><a href="./" aria-current="page">테스트</a></li>
+<li><a href="../debugging/">디버깅</a></li>
+<li><a href="../database/">데이터베이스</a></li>
+<li><a href="../production/">운영 환경</a></li>
+<li><a href="../style/">코딩 스타일</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="testing">테스트<a class="anchor" href="#testing" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#a-first-test">첫 번째 테스트</a></li>
+<li><a href="#checks">검사</a></li>
+<li><a href="#one-test-for-each-case">경우마다 테스트 하나씩</a></li>
+<li><a href="#set-up-and-clean-up">준비와 정리</a></li>
+<li><a href="#replace-what-a-test-cannot-use">테스트에서 쓸 수 없는 것 바꾸기</a></li>
+<li><a href="#a-web-server">웹 서버</a></li>
+<li><a href="#rules-that-hold-for-every-value">모든 값에 대해 성립하는 규칙</a></li>
+<li><a href="#work-in-the-background">백그라운드 작업</a></li>
+<li><a href="#see-what-the-tests-miss">테스트가 놓친 것 보기</a></li>
+<li><a href="#on-every-push">푸시할 때마다</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p><code>onion test</code>는 프로젝트의 모든 <code>tests/**/*_test.on</code> 파일을 실행합니다. 테스트 라이브러리는 Onion에 포함되어 있으므로 따로 추가할 것이 없습니다.</p>
+<h2 id="a-first-test">첫 번째 테스트<a class="anchor" href="#a-first-test" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>src/cart.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Item</span>(name: <span class="t">String</span>, price: <span class="t">Int</span>, count: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">total</span>(items: <span class="t">List</span>[<span class="t">Item</span>]): <span class="t">Int</span> {
+  <span class="k">var</span> sum = <span class="n">0</span>
+  <span class="k">foreach</span> i <span class="k">in</span> items {
+    <span class="k">if</span> i.<span class="f">count</span>() &lt; <span class="n">0</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"negative count: "</span> + i.<span class="f">name</span>()) }
+    sum += i.<span class="f">price</span>() * i.<span class="f">count</span>()
+  }
+  <span class="k">return</span> sum
+}
+</code></pre></div>
+<p><strong><code>tests/cart_test.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">class</span> <span class="t">CartSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"adds price times count"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"pen"</span>, <span class="n">120</span>, <span class="n">2</span>), <span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, <span class="n">1</span>)]), <span class="n">1140</span>)
+    }
+
+    <span class="f">test</span>(<span class="s">"refuses a negative count"</span>) {
+      <span class="k">val</span> e = <span class="f">intercept</span>(<span class="t">IllegalArgumentException</span>::<span class="k">class</span>) { <span class="f">total</span>([<span class="k">new</span> <span class="t">Item</span>(<span class="s">"ink"</span>, <span class="n">900</span>, -<span class="n">1</span>)]) }
+      <span class="f">assertEquals</span>(e.<span class="f">getMessage</span>(), <span class="s">"negative count: ink"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">CartSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion test
+test tests/cart_test.on / CartSuite / adds price times count ... ok
+test tests/cart_test.on / CartSuite / refuses a negative count ... ok
+
+2 tests, 2 passed, 0 failed
+</code></pre></div>
+<ul>
+<li>테스트에서는 <code>src/</code>의 클래스와 함수를 이름으로 바로 쓸 수 있습니다.</li>
+<li>실패하면 해당 줄을 알려 주고 보여 주며, 다른 테스트를 멈추지 않습니다.</li>
+<li><code>onion test cart</code>는 이름에 <code>cart</code>가 들어 있는 테스트만 실행합니다.</li>
+<li>마지막 줄 <code>new CartSuite().run()</code>은 꼭 필요합니다. 없으면 그 파일은 오류로 보고됩니다.</li>
+</ul>
+<h2 id="checks">검사<a class="anchor" href="#checks" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="호출 / 통과하는 조건" tabindex="0"><table>
+<thead><tr><th>호출</th><th>통과하는 조건</th></tr>
+</thead>
+<tbody>
+<tr><td><code>assertEquals(actual, expected)</code></td><td>두 값이 같을 때. 리스트, 레코드, 배열은 내용으로 비교합니다</td></tr>
+<tr><td><code>assertNotEquals(actual, other)</code></td><td>두 값이 다를 때</td></tr>
+<tr><td><code>assert(condition)</code>, <code>assert(condition, "message")</code></td><td>조건이 참일 때</td></tr>
+<tr><td><code>intercept(SomeException::class) { ... }</code></td><td>블록이 그 예외를 던질 때. 예외를 반환합니다</td></tr>
+<tr><td><code>fail("message")</code></td><td>통과하지 않습니다</td></tr>
+</tbody></table></div>
+<p><code>assertEquals</code>는 실제 값을 먼저 받습니다. 스크립트용 <code>Assert::equals(expected, actual)</code>은 순서가 반대입니다.</p>
+<h2 id="one-test-for-each-case">경우마다 테스트 하나씩<a class="anchor" href="#one-test-for-each-case" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>test</code>는 평범한 호출이므로 반복문으로 여러 개를 만들 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">def</span> <span class="f">quantity</span>(text: <span class="t">String</span>): <span class="t">Int</span>? = text.<span class="f">trim</span>() <span class="k">match</span> {
+  <span class="k">case</span> <span class="f">re</span><span class="s">"(\d+)"</span> (n) =&gt; <span class="t">JInteger</span>::<span class="f">parseInt</span>(n)
+  <span class="k">case</span> _ =&gt; <span class="k">null</span>
+}
+
+<span class="k">class</span> <span class="t">QuantitySuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">foreach</span> (text, expected) <span class="k">in</span> [<span class="s">"7"</span>: <span class="n">7</span>, <span class="s">" 7 "</span>: <span class="n">7</span>, <span class="s">"x"</span>: <span class="k">null</span>] {
+      <span class="f">test</span>(<span class="s">"reads '</span><span class="i">#{</span>text<span class="i">}</span><span class="s">'"</span>) { <span class="f">assertEquals</span>(<span class="f">quantity</span>(text), expected) }
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">QuantitySuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>이름은 서로 달라야 합니다.</p>
+<h2 id="set-up-and-clean-up">준비와 정리<a class="anchor" href="#set-up-and-clean-up" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>다음 메서드를 재정의하세요. 테스트가 실패해도 정리는 실행됩니다.</p>
+<div class="table" role="region" aria-label="메서드 / 실행 시점" tabindex="0"><table>
+<thead><tr><th>메서드</th><th>실행 시점</th></tr>
+</thead>
+<tbody>
+<tr><td><code>beforeAll()</code>, <code>afterAll()</code></td><td>테스트 모음 전체에서 한 번</td></tr>
+<tr><td><code>beforeEach()</code>, <code>afterEach()</code></td><td>테스트마다 앞뒤로</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Files</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">ReportSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> dir: <span class="t">String</span> = <span class="s">""</span>
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> { dir = <span class="t">Files</span>::<span class="f">createTempDir</span>(<span class="s">"report"</span>) }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { <span class="t">Files</span>::<span class="f">deleteDir</span>(dir) }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"writes one line for each order"</span>) {
+      <span class="t">Files</span>::<span class="f">writeText</span>(dir + <span class="s">"/r.txt"</span>, <span class="s">"pen</span><span class="e">\n</span><span class="s">ink</span><span class="e">\n</span><span class="s">"</span>)
+      <span class="f">assertEquals</span>(<span class="f">file</span>(dir + <span class="s">"/r.txt"</span>).<span class="f">lines</span>(), [<span class="s">"pen"</span>, <span class="s">"ink"</span>])
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">ReportSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<h2 id="replace-what-a-test-cannot-use">테스트에서 쓸 수 없는 것 바꾸기<a class="anchor" href="#replace-what-a-test-cannot-use" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>시계, 네트워크, 유료 서비스는 인터페이스로 받으세요. 테스트는 자신의 구현을 넘깁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.test.<span class="t">FunSuite</span> }
+
+<span class="k">interface</span> <span class="t">Rates</span> {
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span>
+}
+
+<span class="k">def</span> <span class="f">price</span>(yen: <span class="t">Int</span>, currency: <span class="t">String</span>, rates: <span class="t">Rates</span>): <span class="t">Double</span> = yen / rates.<span class="f">of</span>(currency)
+
+<span class="k">class</span> <span class="t">FixedRates</span>(rate: <span class="t">Double</span>) <span class="k">conforms</span> <span class="t">Rates</span> {
+  <span class="k">val</span> rate: <span class="t">Double</span> = rate
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">of</span>(currency: <span class="t">String</span>): <span class="t">Double</span> = rate
+}
+
+<span class="k">class</span> <span class="t">PriceSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"converts at the given rate"</span>) {
+      <span class="f">assertEquals</span>(<span class="f">price</span>(<span class="n">300</span>, <span class="s">"USD"</span>, <span class="k">new</span> <span class="t">FixedRates</span>(<span class="n">150.0</span>)), <span class="n">2.0</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">PriceSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>메서드가 하나인 인터페이스에는 람다도 넘길 수 있습니다: <code>price(300, "USD", c -&gt; 150.0)</code>.</p>
+<h2 id="a-web-server">웹 서버<a class="anchor" href="#a-web-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>포트 0에서 시작하세요. 시스템이 빈 포트를 고르므로 테스트끼리 충돌하지 않습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Http</span>
+  onion.<span class="t">Server</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">HelloSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">val</span> server: <span class="t">Server</span>.<span class="t">Instance</span> = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">0</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeAll</span>(): <span class="t">void</span> {
+    server.<span class="f">get</span>(<span class="s">"/hello/:name"</span>) { req -&gt; <span class="t">Server</span>::<span class="f">text</span>(<span class="s">"hello "</span> + req.<span class="f">param</span>(<span class="s">"name"</span>)) }
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterAll</span>(): <span class="t">void</span> { server.<span class="f">stop</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"greets by name"</span>) {
+      <span class="k">val</span> answer = <span class="t">Http</span>::<span class="f">request</span>(<span class="s">"GET"</span>, <span class="s">"http://localhost:</span><span class="i">#{</span>server.<span class="f">port</span>()<span class="i">}</span><span class="s">/hello/ann"</span>).<span class="f">sendOrThrow</span>()
+      <span class="f">assertEquals</span>(answer.<span class="f">status</span>(), <span class="n">200</span>)
+      <span class="f">assertEquals</span>(answer.<span class="f">body</span>(), <span class="s">"hello ann"</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">HelloSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<p>라우트를 <code>def mount(server: Server.Instance)</code>처럼 서버를 받는 함수에 넣으세요. 그러면 프로그램과 테스트가 함께 쓸 수 있습니다. <code>onion new --web</code>은 이런 구조의 프로젝트를 만듭니다.</p>
+<h2 id="rules-that-hold-for-every-value">모든 값에 대해 성립하는 규칙<a class="anchor" href="#rules-that-hold-for-every-value" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Boolean</code>을 반환하고 <code>ensures result</code>라고 쓴 <code>static def</code>는 프로그램을 컴파일할 때, 컴파일러가 만들어 낸 값으로 검사합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pt</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) {
+  <span class="k">shape</span> text = <span class="f">re</span><span class="s">"(-?\d+),(-?\d+)"</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">roundtrip</span>(p: <span class="t">Pt</span>): <span class="t">Boolean</span> <span class="k">ensures</span> result =
+    <span class="t">Pt</span>::<span class="f">text</span>().<span class="f">parse</span>(<span class="t">Pt</span>::<span class="f">text</span>().<span class="f">print</span>(p)).<span class="f">get</span>() == p
+}
+</code></pre></div>
+<p>값 하나라도 규칙을 어기면 빌드가 실패하고 그 값을 보여 줍니다. <a href="../shapes/">Shape</a>에 예제가 더 있습니다.</p>
+<h2 id="work-in-the-background">백그라운드 작업<a class="anchor" href="#work-in-the-background" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>시간 제한을 두고 기다리세요. 그러면 실수가 있을 때 테스트가 멈춰 있지 않고 실패합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> answer = <span class="t">Future</span>::async { <span class="n">21</span> * <span class="n">2</span> }
+<span class="f">println</span>(answer.<span class="f">awaitTimeout</span>(<span class="n">1000L</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">42
+</code></pre></div>
+<h2 id="see-what-the-tests-miss">테스트가 놓친 것 보기<a class="anchor" href="#see-what-the-tests-miss" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion test --coverage
+</code></pre></div>
+<p><code>src/</code>에서 실행된 줄의 비율을 출력하고 <code>target/coverage/index.html</code>을 씁니다. 이 페이지에는 어떤 테스트도 도달하지 못한 줄이 표시됩니다. 빈틈을 찾는 데 쓰고, 숫자를 좇지는 마세요. 무엇을 세는지는 <a href="../../../tools/project-cli/#onion-test-coverage">프로젝트 CLI</a>에 있습니다.</p>
+<h2 id="on-every-push">푸시할 때마다<a class="anchor" href="#on-every-push" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion test --report-xml target/junit.xml</code>은 CI 서비스가 읽는 보고서를 씁니다. <a href="../../../tools/github-actions/">지속적 통합</a>에 복사해 쓸 수 있는 워크플로가 있습니다.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../debugging/">디버깅</a> - 테스트가 실패하는데 이유를 모를 때</li>
+<li><a href="../../../tools/project-cli/#testing">프로젝트 CLI</a> - <code>onion test</code>의 모든 규칙</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/testing.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../java-interop/"><span>이전</span>Java 상호 운용</a>
+<a class="next" rel="next" href="../debugging/"><span>다음</span>디버깅</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#a-first-test">첫 번째 테스트</a></li>
+<li><a href="#checks">검사</a></li>
+<li><a href="#one-test-for-each-case">경우마다 테스트 하나씩</a></li>
+<li><a href="#set-up-and-clean-up">준비와 정리</a></li>
+<li><a href="#replace-what-a-test-cannot-use">테스트에서 쓸 수 없는 것 바꾸기</a></li>
+<li><a href="#a-web-server">웹 서버</a></li>
+<li><a href="#rules-that-hold-for-every-value">모든 값에 대해 성립하는 규칙</a></li>
+<li><a href="#work-in-the-background">백그라운드 작업</a></li>
+<li><a href="#see-what-the-tests-miss">테스트가 놓친 것 보기</a></li>
+<li><a href="#on-every-push">푸시할 때마다</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Java経験者へ - Onion Programming Language</title>
+<meta name="description" content="Onion は Java と同じクラスファイルを作り、Java のライブラリを直接呼び出します。この頁では、書き方が違うところと、戸惑いやすいところを挙げます。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Java経験者へ - Onion Programming Language">
+<meta property="og:description" content="Onion は Java と同じクラスファイルを作り、Java のライブラリを直接呼び出します。この頁では、書き方が違うところと、戸惑いやすいところを挙げます。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/from-java/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-java/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-java/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-java/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-java/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-java/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-java/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-java/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-java/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-java/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-java/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-java/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-java/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-java/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-java/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-java/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-java/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-java/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/" class="open">はじめに</a></li>
+<li><a href="../overview/">言語ガイド</a></li>
+<li><a href="../testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">はじめに</a><ul>
+<li><a href="../../getting-started/installation/">インストール</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">クイックスタート</a></li>
+<li><a href="./" aria-current="page">Java経験者へ</a></li>
+<li><a href="../from-kotlin/">Kotlin経験者へ</a></li>
+<li><a href="../from-python/">Python経験者へ</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">言語ガイド</a></li>
+<li><a class="tab" href="../testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="java-onion">Java 経験者のための Onion<a class="anchor" href="#java-onion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_1">同じプログラムを書くと</a></li>
+<li><a href="#_2">書き方の対応</a></li>
+<li><a href="#_3">クラス</a></li>
+<li><a href="#_4">戸惑いやすいところ</a></li>
+<li><a href="#java">Java のライブラリを使う</a></li>
+<li><a href="#_5">道具の対応</a></li>
+<li><a href="#_6">次のステップ</a></li>
+</ul></details>
+<p>Onion は Java と同じクラスファイルを作り、Java のライブラリを直接呼び出します。この頁では、書き方が違うところと、戸惑いやすいところを挙げます。</p>
+<h2 id="_1">同じプログラムを書くと<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Order</span>(customer: <span class="t">String</span>, amount: <span class="t">Int</span>)
+
+<span class="k">def</span> <span class="f">totals</span>(orders: <span class="t">List</span>[<span class="t">Order</span>]): <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] {
+  <span class="k">val</span> result: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+  <span class="k">foreach</span> o <span class="k">in</span> orders {
+    result[o.<span class="f">customer</span>()] = result.<span class="f">getOrDefault</span>(o.<span class="f">customer</span>(), <span class="n">0</span>) + o.<span class="f">amount</span>()
+  }
+  <span class="k">return</span> result
+}
+
+<span class="k">val</span> orders = [<span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">30</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"bob"</span>, <span class="n">5</span>), <span class="k">new</span> <span class="t">Order</span>(<span class="s">"ann"</span>, <span class="n">12</span>)]
+<span class="k">foreach</span> (name, total) <span class="k">in</span> <span class="f">totals</span>(orders) { <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s">: </span><span class="i">#{</span>total<span class="i">}</span><span class="s">"</span>) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann: 42
+bob: 5
+</code></pre></div>
+<p><code>public static void main</code> も、セミコロンも、全体を包むクラスも要りません。<code>totals.on</code> に保存して
+<code>onion totals.on</code> で動かします。</p>
+<h2 id="_2">書き方の対応<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Java / Onion" tabindex="0"><table>
+<thead><tr><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>final int n = 1;</code> / <code>int n = 1;</code></td><td><code>val n = 1</code> / <code>var n = 1</code></td></tr>
+<tr><td><code>int</code>, <code>long</code>, <code>boolean</code></td><td><code>Int</code>, <code>Long</code>, <code>Boolean</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code></td><td><code>List[String]</code></td></tr>
+<tr><td><code>String[] a = new String[3]</code></td><td><code>val a: String[] = new String[3]</code></td></tr>
+<tr><td><code>int add(int a, int b) { return a + b; }</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td><code>if (x &gt; 0) { ... }</code></td><td><code>if x &gt; 0 { ... }</code></td></tr>
+<tr><td><code>for (var x : xs) { ... }</code></td><td><code>foreach x in xs { ... }</code></td></tr>
+<tr><td><code>switch (v) { case 1 -&gt; ...; default -&gt; ... }</code></td><td><code>v match { case 1 =&gt; ... case _ =&gt; ... }</code></td></tr>
+<tr><td><code>cond ? a : b</code></td><td><code>if cond { a } else { b }</code></td></tr>
+<tr><td><code>(Dog) animal</code></td><td><code>animal as Dog</code></td></tr>
+<tr><td><code>animal instanceof Dog</code></td><td><code>animal is Dog</code></td></tr>
+<tr><td><code>Math.max(1, 2)</code>, <code>System.out</code></td><td><code>Math::max(1, 2)</code>, <code>System::out</code></td></tr>
+<tr><td><code>String.class</code></td><td><code>String::class</code></td></tr>
+<tr><td>関数としての <code>String::trim</code></td><td><code>String::trim</code></td></tr>
+<tr><td><code>"a" + x + "b"</code></td><td>同じ。<code>"a#{x}b"</code> とも書けます</td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+<tr><td><code>catch (IOException e)</code></td><td><code>catch e: IOException</code></td></tr>
+<tr><td><code>try (var in = open()) { ... }</code></td><td><code>try (val in = open()) { ... }</code></td></tr>
+<tr><td><code>class A extends B implements C</code></td><td><code>class A extends B conforms C</code></td></tr>
+</tbody></table></div>
+<h2 id="_3">クラス<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span>
+}
+
+<span class="k">class</span> <span class="t">Polite</span>(title: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">val</span> prefix: <span class="t">String</span> = <span class="s">"Dear "</span> + title
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(name: <span class="t">String</span>): <span class="t">String</span> {
+    count += <span class="n">1</span>
+    <span class="k">return</span> <span class="s">"</span><span class="i">#{</span>prefix<span class="i">}</span><span class="s"> </span><span class="i">#{</span>name<span class="i">}</span><span class="s"> (</span><span class="i">#{</span>count<span class="i">}</span><span class="s">)"</span>
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">formal</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Dr."</span>)
+}
+
+<span class="k">val</span> g = <span class="t">Polite</span>::<span class="f">formal</span>()
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Ito"</span>))
+<span class="f">println</span>(g.<span class="f">greet</span>(<span class="s">"Sato"</span>))
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">Dear Dr. Ito (1)
+Dear Dr. Sato (2)
+</code></pre></div>
+<ul>
+<li><strong>公開範囲は、メンバごとではなく区画で決めます。</strong> <code>public:</code> より後ろはすべて公開です。最初の区画より前のメンバは非公開です。</li>
+<li><strong>クラス名の後ろの引数</strong>がコンストラクタです。別のコンストラクタは <code>def this(...) { ... }</code> と書きます。</li>
+<li><strong>getter を書く必要はありません。</strong> <code>class Point(val x: Int)</code> の <code>x</code> は公開フィールドになります。データを持つだけなら <code>record</code> を使います。</li>
+</ul>
+<h2 id="_4">戸惑いやすいところ<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Java では / Onion では" tabindex="0"><table>
+<thead><tr><th>Java では</th><th>Onion では</th></tr>
+</thead>
+<tbody>
+<tr><td><code>==</code> は参照を比べる</td><td><code>==</code> は値を比べます。<code>null</code> でも安全です。参照を比べるのは <code>===</code> です</td></tr>
+<tr><td>どの参照も <code>null</code> になりうる</td><td><code>null</code> になりうるのは <code>String?</code> だけです。使う前の確認をコンパイラが求めます</td></tr>
+<tr><td>検査例外は宣言が必要</td><td>どの例外も、宣言や捕捉を強制されません</td></tr>
+<tr><td><code>[1, 2]</code> という式はない</td><td>変更できる <code>List[Int]</code> です。<code>["a": 1]</code> は <code>Map</code> です</td></tr>
+<tr><td><code>list.get(0)</code>, <code>map.get("a")</code></td><td><code>list[0]</code>, <code>map["a"]</code></td></tr>
+<tr><td><code>list.stream().map(f).toList()</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>if</code> は処理を選ぶだけ</td><td><code>if</code>、<code>match</code>、<code>try</code> は値にもなります</td></tr>
+<tr><td>ラムダには <code>BiFunction</code> などのインタフェースが要る</td><td><code>(Int, Int) -&gt; Int</code> という型もあります</td></tr>
+<tr><td><code>? extends T</code></td><td>ワイルドカードはありません。<code>List[Dog]</code> は <code>List[Animal]</code> ではありません</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+
+<span class="k">val</span> name = <span class="f">lookup</span>(<span class="n">2</span>)
+<span class="f">println</span>(name ?: <span class="s">"nobody"</span>)            <span class="c">// a default</span>
+<span class="f">println</span>(name?.<span class="f">length</span>() ?: <span class="n">0</span>)         <span class="c">// a call only when it is there</span>
+
+<span class="k">val</span> found = <span class="f">lookup</span>(<span class="n">1</span>)
+<span class="k">if</span> found != <span class="k">null</span> { <span class="f">println</span>(found.<span class="f">toUpperCase</span>()) }   <span class="c">// found is a String in here</span>
+
+<span class="k">val</span> words = [<span class="s">"pear"</span>, <span class="s">"fig"</span>, <span class="s">"apple"</span>]
+<span class="f">println</span>(words.filter { w -&gt; w.length &gt; <span class="n">3</span> }.<span class="f">map</span>(<span class="t">String</span>::toUpperCase).<span class="f">sorted</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">nobody
+0
+ANN
+[APPLE, PEAR]
+</code></pre></div>
+<p><code>null</code> になりえないものとして <code>name</code> を使うと、コンパイルエラーです。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">lookup</span>(id: <span class="t">Int</span>): <span class="t">String</span>? = <span class="k">if</span> id == <span class="n">1</span> { <span class="s">"ann"</span> } <span class="k">else</span> { <span class="k">null</span> }
+<span class="k">val</span> name: <span class="t">String</span> = <span class="f">lookup</span>(<span class="n">2</span>)
+</code></pre></div>
+<h2 id="java">Java のライブラリを使う<a class="anchor" href="#java" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>ライブラリを指定し、クラスを import して呼び出します。ラッパーは要りません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">Executors</span>
+}
+
+<span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">31</span>).<span class="f">plusMonths</span>(<span class="n">1L</span>))
+
+<span class="k">val</span> pool = <span class="t">Executors</span>::<span class="f">newFixedThreadPool</span>(<span class="n">2</span>)
+<span class="k">val</span> answer = pool.<span class="f">submit</span>(() -&gt; <span class="n">6</span> * <span class="n">7</span>)     <span class="c">// a lambda is a Callable where Java wants one</span>
+<span class="f">println</span>(answer.<span class="f">get</span>())
+pool.<span class="f">shutdown</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">2026-02-28
+42
+</code></pre></div>
+<p>Java のメソッドの戻り値が <code>null</code> になるかどうかを、Onion は知りません。Java と同じように、そのまま使えます。
+<code>null</code> がありうると分かっているときは、<code>?</code> の付いた型を書いてください。</p>
+<h2 id="_5">道具の対応<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="使ってきたもの / Onion では" tabindex="0"><table>
+<thead><tr><th>使ってきたもの</th><th>Onion では</th></tr>
+</thead>
+<tbody>
+<tr><td><code>javac</code>, <code>java</code></td><td><code>onionc</code>, <code>onion</code></td></tr>
+<tr><td>Maven や Gradle</td><td><code>onion.toml</code> と <code>onion build</code>、<code>onion test</code>、<code>onion package</code></td></tr>
+<tr><td><code>mvn dependency:tree</code>、ロック用プラグイン</td><td><code>onion.lock</code>。ビルドが書きます</td></tr>
+<tr><td>JUnit</td><td><code>onion.test.FunSuite</code>。<a href="../testing/">テスト</a>を参照</td></tr>
+<tr><td>IDE</td><td><a href="../../tools/language-server/">言語サーバー</a></td></tr>
+<tr><td>デバッガ</td><td>JVM のデバッガ。<a href="../debugging/">デバッグ</a>を参照</td></tr>
+</tbody></table></div>
+<h2 id="_6">次のステップ<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">Null安全</a>と<a href="../classes-and-objects/">クラスとオブジェクト</a></li>
+<li><a href="../shapes/">Shape</a> - JSON、ログ、設定をレコードに読み込む</li>
+<li><a href="../java-interop/">Javaとの相互運用</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/from-java.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../../getting-started/quick-start/"><span>前へ</span>クイックスタート</a>
+<a class="next" rel="next" href="../from-kotlin/"><span>次へ</span>Kotlin経験者へ</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_1">同じプログラムを書くと</a></li>
+<li><a href="#_2">書き方の対応</a></li>
+<li><a href="#_3">クラス</a></li>
+<li><a href="#_4">戸惑いやすいところ</a></li>
+<li><a href="#java">Java のライブラリを使う</a></li>
+<li><a href="#_5">道具の対応</a></li>
+<li><a href="#_6">次のステップ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

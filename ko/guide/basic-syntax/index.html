@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>기본 문법 - Onion Programming Language</title>
+<meta name="description" content="이 가이드는 Onion 프로그래밍 언어의 기본 문법 요소를 다룹니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="기본 문법 - Onion Programming Language">
+<meta property="og:description" content="이 가이드는 Onion 프로그래밍 언어의 기본 문법 요소를 다룹니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/basic-syntax/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/basic-syntax/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/basic-syntax/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/basic-syntax/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/basic-syntax/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/basic-syntax/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/basic-syntax/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/basic-syntax/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/basic-syntax/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/basic-syntax/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/basic-syntax/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/basic-syntax/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/basic-syntax/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/basic-syntax/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/basic-syntax/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/basic-syntax/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/basic-syntax/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/basic-syntax/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="./" aria-current="page">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="basic-syntax">기본 문법<a class="anchor" href="#basic-syntax" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#comments">주석</a></li>
+<li><a href="#variables">변수</a></li>
+<li class="sub"><a href="#variable-declaration">변수 선언</a></li>
+<li class="sub"><a href="#naming-conventions">이름 짓기 관례</a></li>
+<li><a href="#primitive-types">기본 타입</a></li>
+<li><a href="#literals">리터럴</a></li>
+<li class="sub"><a href="#string-literals">문자열 리터럴</a></li>
+<li class="sub"><a href="#numeric-literals">숫자 리터럴</a></li>
+<li class="sub"><a href="#character-literals">문자 리터럴</a></li>
+<li class="sub"><a href="#boolean-literals">불리언 리터럴</a></li>
+<li class="sub"><a href="#null-literal">널 리터럴</a></li>
+<li><a href="#operators">연산자</a></li>
+<li class="sub"><a href="#arithmetic-operators">산술 연산자</a></li>
+<li class="sub"><a href="#comparison-operators">비교 연산자</a></li>
+<li class="sub"><a href="#logical-operators">논리 연산자</a></li>
+<li class="sub"><a href="#assignment-operators">대입 연산자</a></li>
+<li class="sub"><a href="#incrementdecrement">증가/감소</a></li>
+<li class="sub"><a href="#type-casting-operator">타입 변환 연산자</a></li>
+<li class="sub"><a href="#list-append-operator">리스트 추가 연산자</a></li>
+<li><a href="#lists-and-maps">리스트와 맵</a></li>
+<li class="sub"><a href="#arrays">배열</a></li>
+<li><a href="#expressions">표현식</a></li>
+<li class="sub"><a href="#arithmetic-expressions">산술 표현식</a></li>
+<li class="sub"><a href="#string-concatenation">문자열 연결</a></li>
+<li class="sub"><a href="#method-calls">메서드 호출</a></li>
+<li class="sub"><a href="#object-creation">객체 생성</a></li>
+<li><a href="#block-elements">블록의 요소</a></li>
+<li class="sub"><a href="#expressions-in-blocks">블록 안의 표현식</a></li>
+<li class="sub"><a href="#block-expressions">블록 표현식</a></li>
+<li><a href="#scope-and-visibility">스코프와 가시성</a></li>
+<li class="sub"><a href="#local-variables">지역 변수</a></li>
+<li class="sub"><a href="#fields">필드</a></li>
+<li class="sub"><a href="#access-modifiers">접근 제한자</a></li>
+<li><a href="#interfaces">인터페이스</a></li>
+<li><a href="#module-system">모듈 시스템</a></li>
+<li class="sub"><a href="#import-statements">import 문</a></li>
+<li class="sub"><a href="#fully-qualified-names">전체 한정 이름</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>이 가이드는 Onion 프로그래밍 언어의 기본 문법 요소를 다룹니다.</p>
+<h2 id="comments">주석<a class="anchor" href="#comments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>주석은 C나 Java와 같은 방식으로 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Single-line comment</span>
+
+<span class="c">/*
+ * Multi-line comment
+ * Spans multiple lines
+ */</span>
+</code></pre></div>
+<h2 id="variables">변수<a class="anchor" href="#variables" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="variable-declaration">변수 선언<a class="anchor" href="#variable-declaration" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>변수는 <code>val</code>(불변) 또는 <code>var</code>(가변)로 선언합니다. 지역 선언에 초깃값이 있으면 타입을 생략할 수 있고, 없으면 타입을 명시해야 합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> price: <span class="t">Double</span> = <span class="n">19.99</span>
+<span class="k">val</span> isActive: <span class="t">Boolean</span> = <span class="k">true</span>
+</code></pre></div>
+<p>대입은 이미 있는 변수의 값을 바꿀 뿐, 새 변수를 선언하지 않습니다.</p>
+<h3 id="naming-conventions">이름 짓기 관례<a class="anchor" href="#naming-conventions" aria-hidden="true" tabindex="-1">#</a></h3>
+<ul>
+<li>변수 이름은 camelCase를 씁니다: <code>firstName</code>, <code>totalCount</code></li>
+<li>클래스 이름은 PascalCase를 씁니다: <code>Person</code>, <code>Calculator</code></li>
+<li>필드는 <code>this.field</code>로 접근합니다</li>
+</ul>
+<h2 id="primitive-types">기본 타입<a class="anchor" href="#primitive-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion은 표준 JVM 기본 타입을 지원합니다.</p>
+<div class="table" role="region" aria-label="타입 / 설명 / 예" tabindex="0"><table>
+<thead><tr><th>타입</th><th>설명</th><th>예</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code></td><td>32비트 정수</td><td><code>42</code></td></tr>
+<tr><td><code>Long</code></td><td>64비트 정수</td><td><code>42L</code></td></tr>
+<tr><td><code>Double</code></td><td>64비트 부동소수점</td><td><code>3.14</code></td></tr>
+<tr><td><code>Float</code></td><td>32비트 부동소수점</td><td><code>3.14f</code></td></tr>
+<tr><td><code>Boolean</code></td><td>참 또는 거짓</td><td><code>true</code>, <code>false</code></td></tr>
+<tr><td><code>Char</code></td><td>문자 하나</td><td><code>'A'</code></td></tr>
+<tr><td><code>Byte</code></td><td>8비트 정수</td><td><code>127</code></td></tr>
+<tr><td><code>Short</code></td><td>16비트 정수</td><td><code>1000</code></td></tr>
+</tbody></table></div>
+<h2 id="literals">리터럴<a class="anchor" href="#literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="string-literals">문자열 리터럴<a class="anchor" href="#string-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> greeting: <span class="t">String</span> = <span class="s">"Hello, World!"</span>
+<span class="k">val</span> multiline: <span class="t">String</span> = <span class="s">"Line 1</span><span class="e">\n</span><span class="s">Line 2</span><span class="e">\n</span><span class="s">Line 3"</span>
+<span class="k">val</span> withQuotes: <span class="t">String</span> = <span class="s">"She said </span><span class="e">\"</span><span class="s">Hello</span><span class="e">\"</span><span class="s">"</span>
+</code></pre></div>
+<h3 id="numeric-literals">숫자 리터럴<a class="anchor" href="#numeric-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> decimal: <span class="t">Int</span> = <span class="n">42</span>
+<span class="k">val</span> hex: <span class="t">Int</span> = <span class="n">0xFF</span>
+<span class="k">val</span> binary: <span class="t">Int</span> = <span class="n">0b1010</span>
+<span class="k">val</span> octal: <span class="t">Int</span> = <span class="n">077</span>
+<span class="k">val</span> longValue: <span class="t">Long</span> = <span class="n">100L</span>
+<span class="k">val</span> byteValue: <span class="t">Byte</span> = <span class="n">5B</span>
+<span class="k">val</span> shortValue: <span class="t">Short</span> = <span class="n">5S</span>
+<span class="k">val</span> doubleValue: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> floatValue: <span class="t">Float</span> = <span class="n">3.14f</span>
+<span class="k">val</span> scientific: <span class="t">Double</span> = <span class="n">1.23e10</span>
+</code></pre></div>
+<p>모든 숫자 리터럴에서 밑줄로 자릿수를 묶을 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> million = <span class="n">1_000_000</span>
+<span class="k">val</span> mask = <span class="n">0xFF_FF</span>
+<span class="k">val</span> flags = <span class="n">0b1010_1010</span>
+<span class="k">val</span> precise = <span class="n">1_234.5</span>
+</code></pre></div>
+<h3 id="character-literals">문자 리터럴<a class="anchor" href="#character-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> letter: <span class="t">Char</span> = <span class="s">'A'</span>
+<span class="k">val</span> newline: <span class="t">Char</span> = <span class="s">'\n'</span>
+<span class="k">val</span> tab: <span class="t">Char</span> = <span class="s">'\t'</span>
+</code></pre></div>
+<h3 id="boolean-literals">불리언 리터럴<a class="anchor" href="#boolean-literals" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> isTrue: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> isFalse: <span class="t">Boolean</span> = <span class="k">false</span>
+</code></pre></div>
+<h3 id="null-literal">널 리터럴<a class="anchor" href="#null-literal" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nullable: <span class="t">String</span>? = <span class="k">null</span>   <span class="c">// null needs a nullable type (W0012 otherwise)</span>
+</code></pre></div>
+<h2 id="operators">연산자<a class="anchor" href="#operators" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-operators">산술 연산자<a class="anchor" href="#arithmetic-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Int</span> = <span class="n">10</span>
+<span class="k">val</span> b: <span class="t">Int</span> = <span class="n">3</span>
+
+<span class="k">val</span> sum: <span class="t">Int</span> = a + b        <span class="c">// 13</span>
+<span class="k">val</span> diff: <span class="t">Int</span> = a - b       <span class="c">// 7</span>
+<span class="k">val</span> product: <span class="t">Int</span> = a * b    <span class="c">// 30</span>
+<span class="k">val</span> quotient: <span class="t">Int</span> = a / b   <span class="c">// 3</span>
+<span class="k">val</span> remainder: <span class="t">Int</span> = a % b  <span class="c">// 1</span>
+</code></pre></div>
+<h3 id="comparison-operators">비교 연산자<a class="anchor" href="#comparison-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Int</span> = <span class="n">5</span>
+<span class="k">val</span> y: <span class="t">Int</span> = <span class="n">10</span>
+
+x == y  <span class="c">// false (equal)</span>
+x != y  <span class="c">// true  (not equal)</span>
+x &lt; y   <span class="c">// true  (less than)</span>
+x &gt; y   <span class="c">// false (greater than)</span>
+x &lt;= y  <span class="c">// true  (less than or equal)</span>
+x &gt;= y  <span class="c">// false (greater than or equal)</span>
+</code></pre></div>
+<h3 id="logical-operators">논리 연산자<a class="anchor" href="#logical-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> a: <span class="t">Boolean</span> = <span class="k">true</span>
+<span class="k">val</span> b: <span class="t">Boolean</span> = <span class="k">false</span>
+
+a &amp;&amp; b  <span class="c">// false (logical AND)</span>
+a || b  <span class="c">// true  (logical OR)</span>
+!a      <span class="c">// false (logical NOT)</span>
+</code></pre></div>
+<h3 id="assignment-operators">대입 연산자<a class="anchor" href="#assignment-operators" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+
+x = <span class="n">20</span>       <span class="c">// Simple assignment</span>
+x += <span class="n">5</span>       <span class="c">// Add and assign</span>
+x -= <span class="n">3</span>       <span class="c">// Subtract and assign</span>
+x *= <span class="n">2</span>       <span class="c">// Multiply and assign</span>
+</code></pre></div>
+<h3 id="incrementdecrement">증가/감소<a class="anchor" href="#incrementdecrement" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+count++      <span class="c">// 1</span>
+count--      <span class="c">// 0</span>
+</code></pre></div>
+<h3 id="type-casting-operator">타입 변환 연산자<a class="anchor" href="#type-casting-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>as</code> 키워드는 타입을 변환합니다. 이어서 메서드를 호출하려면 괄호를 쓰세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = x <span class="k">as</span> <span class="t">Int</span>  <span class="c">// Cast to Int (3)</span>
+
+<span class="k">val</span> random: <span class="t">Double</span> = <span class="t">Math</span>::<span class="f">random</span>()
+<span class="k">val</span> randomInt: <span class="t">Int</span> = (random * <span class="n">100</span>) <span class="k">as</span> <span class="t">Int</span>
+
+<span class="c">// When chaining method calls, parentheses are required</span>
+<span class="k">val</span> btn: <span class="t">Object</span> = <span class="f">getButton</span>()
+<span class="k">val</span> text: <span class="t">String</span> = (btn <span class="k">as</span> <span class="t">JButton</span>).<span class="f">getText</span>()
+</code></pre></div>
+<h3 id="list-append-operator">리스트 추가 연산자<a class="anchor" href="#list-append-operator" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>&lt;&lt;</code> 연산자는 리스트에 요소를 추가합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+list &lt;&lt; <span class="s">"First"</span>
+list &lt;&lt; <span class="s">"Second"</span>
+list &lt;&lt; <span class="s">"Third"</span>
+</code></pre></div>
+<h2 id="lists-and-maps">리스트와 맵<a class="anchor" href="#lists-and-maps" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>리스트는 대괄호 사이에 씁니다. 대부분의 경우 이것을 쓰게 됩니다. 표준 라이브러리는 배열이 아니라 언제나 리스트를 받고 돌려줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> colors = [<span class="s">"red"</span>, <span class="s">"green"</span>, <span class="s">"blue"</span>]
+<span class="k">val</span> scores = [<span class="n">95.5</span>, <span class="n">87.3</span>, <span class="n">91.0</span>]
+<span class="k">val</span> empty: <span class="t">List</span>[<span class="t">String</span>] = []          <span class="c">// annotate when there is nothing to infer from</span>
+</code></pre></div>
+<p>요소는 <code>[]</code>로 읽고 쓰며, 크기는 <code>.size</code>로 얻습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> first = colors[<span class="n">0</span>]      <span class="c">// "red"</span>
+<span class="k">val</span> n = colors.size        <span class="c">// 3</span>
+</code></pre></div>
+<p>맵 리터럴은 키와 값을 짝짓습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">30</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> lookup = ages[<span class="s">"alice"</span>]            <span class="c">// 30</span>
+<span class="k">val</span> nothing: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]   <span class="c">// the empty map</span>
+</code></pre></div>
+<p>리스트에는 파이프라인이 내장되어 있어 인덱스가 필요한 일이 거의 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> odds = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>].filter { n -&gt; n % <span class="n">2</span> == <span class="n">1</span> }   <span class="c">// [1, 3, 5]</span>
+<span class="k">val</span> tens = odds.map { n -&gt; n * <span class="n">10</span> }                     <span class="c">// [10, 30, 50]</span>
+</code></pre></div>
+<p>전체 내용은 <a href="../collections/">컬렉션</a>을 참고하세요.</p>
+<h3 id="arrays">배열<a class="anchor" href="#arrays" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>배열도 있지만 필요한 곳은 하나, Java와 주고받을 때입니다. <code>main(args: String[])</code>, 바이너리 I/O용 <code>byte[]</code>, 가변 인자가 흔한 경우입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> buffer: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">3</span>]
+buffer[<span class="n">0</span>] = <span class="s">"a"</span>
+<span class="k">val</span> length: <span class="t">Int</span> = buffer.length   <span class="c">// .length, not .size — arrays are the Java type</span>
+</code></pre></div>
+<p>다시 파이프라인을 쓰고 싶으면 <code>args.toList</code>로 배열을 리스트로 바꾸세요.</p>
+<h2 id="expressions">표현식<a class="anchor" href="#expressions" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="arithmetic-expressions">산술 표현식<a class="anchor" href="#arithmetic-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result: <span class="t">Int</span> = (<span class="n">10</span> + <span class="n">5</span>) * <span class="n">2</span> - <span class="n">3</span>  <span class="c">// 27</span>
+<span class="k">val</span> average: <span class="t">Double</span> = (<span class="n">10</span> + <span class="n">20</span> + <span class="n">30</span>) / <span class="n">3.0</span>
+</code></pre></div>
+<h3 id="string-concatenation">문자열 연결<a class="anchor" href="#string-concatenation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> firstName: <span class="t">String</span> = <span class="s">"Alice"</span>
+<span class="k">val</span> lastName: <span class="t">String</span> = <span class="s">"Smith"</span>
+<span class="k">val</span> fullName: <span class="t">String</span> = firstName + <span class="s">" "</span> + lastName
+
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> message: <span class="t">String</span> = <span class="s">"I am "</span> + age + <span class="s">" years old"</span>
+</code></pre></div>
+<h3 id="method-calls">메서드 호출<a class="anchor" href="#method-calls" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Static method call</span>
+<span class="f">println</span>(<span class="s">"Hello"</span>)
+
+<span class="c">// Instance method call</span>
+<span class="k">val</span> text: <span class="t">String</span> = <span class="s">"hello"</span>
+<span class="k">val</span> upper: <span class="t">String</span> = text.<span class="f">toUpperCase</span>()
+<span class="k">val</span> len: <span class="t">Int</span> = text.length
+</code></pre></div>
+<h3 id="object-creation">객체 생성<a class="anchor" href="#object-creation" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.util.<span class="t">ArrayList</span>; }
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> array: <span class="t">String</span>[] = <span class="k">new</span> <span class="t">String</span>[<span class="n">10</span>]
+<span class="k">val</span> grid: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">2</span>][<span class="n">3</span>]    <span class="c">// 2 rows of 3</span>
+<span class="k">val</span> rows: <span class="t">Int</span>[][] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">3</span>][]     <span class="c">// 3 rows, each null until assigned</span>
+rows[<span class="n">0</span>] = <span class="k">new</span> <span class="t">Int</span>[<span class="n">5</span>]
+</code></pre></div>
+<h2 id="block-elements">블록의 요소<a class="anchor" href="#block-elements" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="expressions-in-blocks">블록 안의 표현식<a class="anchor" href="#expressions-in-blocks" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>어떤 표현식이든 블록 안에 바로 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="k">var</span> x: <span class="t">Int</span> = <span class="n">10</span>
+x = x + <span class="n">1</span>
+</code></pre></div>
+<h3 id="block-expressions">블록 표현식<a class="anchor" href="#block-expressions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>블록은 중괄호로 감쌉니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">{
+  <span class="k">val</span> temp: <span class="t">Int</span> = <span class="n">5</span>
+  <span class="f">println</span>(temp)
+  <span class="c">// temp is only visible in this block</span>
+}
+</code></pre></div>
+<h2 id="scope-and-visibility">스코프와 가시성<a class="anchor" href="#scope-and-visibility" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="local-variables">지역 변수<a class="anchor" href="#local-variables" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>메서드나 블록 안에서 선언한 변수는 그 스코프에서만 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> method: <span class="t">void</span> {
+  <span class="k">val</span> local: <span class="t">Int</span> = <span class="n">10</span>
+  <span class="c">// local is only visible here</span>
+}
+</code></pre></div>
+<h3 id="fields">필드<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>필드는 <code>val</code> / <code>var</code>로 선언하고 <code>this.field</code>로 접근합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Example</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+  <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"default"</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="access-modifiers">접근 제한자<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>멤버는 기본적으로 비공개입니다. 공개 멤버에는 <code>public:</code>을 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> ssn: <span class="t">String</span> = <span class="s">"000-00-0000"</span>  <span class="c">// Private by default</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Alice"</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<h2 id="interfaces">인터페이스<a class="anchor" href="#interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>인터페이스는 본문 없는 메서드 시그니처를 선언합니다. 인터페이스 전체를 한 줄에 쓸 수 있고, 본문 없는 메서드 뒤에 닫는 <code>}</code>를 같은 줄에 써도 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Shape</span> { <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> }
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Object</span> <span class="k">conforms</span> <span class="t">Shape</span> {
+  <span class="k">val</span> r: <span class="t">Double</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) { <span class="k">this</span>.r = r }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="n">3.14</span> * <span class="k">this</span>.r * <span class="k">this</span>.r
+}
+
+<span class="k">val</span> s: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+<span class="f">println</span>(s.<span class="f">area</span>())   <span class="c">// 12.56</span>
+</code></pre></div>
+<h2 id="module-system">모듈 시스템<a class="anchor" href="#module-system" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="import-statements">import 문<a class="anchor" href="#import-statements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion 코드에서 쓸 Java 클래스를 임포트합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  java.io.<span class="t">File</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> file: <span class="t">File</span> = <span class="k">new</span> <span class="t">File</span>(<span class="s">"data.txt"</span>)
+</code></pre></div>
+<h3 id="fully-qualified-names">전체 한정 이름<a class="anchor" href="#fully-qualified-names" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>임포트하지 않고 전체 한정 이름을 쓸 수도 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> list: java.util.<span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> java.util.<span class="t">ArrayList</span>[<span class="t">String</span>]()
+</code></pre></div>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../variables-and-types/">변수와 타입</a> - 타입 시스템 자세히 알아보기</li>
+<li><a href="../control-flow/">제어 흐름</a> - 조건문과 반복문</li>
+<li><a href="../functions/">함수</a> - 함수 정의와 람다</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/basic-syntax.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../overview/"><span>이전</span>개요</a>
+<a class="next" rel="next" href="../variables-and-types/"><span>다음</span>변수와 타입</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#comments">주석</a></li>
+<li><a href="#variables">변수</a></li>
+<li class="sub"><a href="#variable-declaration">변수 선언</a></li>
+<li class="sub"><a href="#naming-conventions">이름 짓기 관례</a></li>
+<li><a href="#primitive-types">기본 타입</a></li>
+<li><a href="#literals">리터럴</a></li>
+<li class="sub"><a href="#string-literals">문자열 리터럴</a></li>
+<li class="sub"><a href="#numeric-literals">숫자 리터럴</a></li>
+<li class="sub"><a href="#character-literals">문자 리터럴</a></li>
+<li class="sub"><a href="#boolean-literals">불리언 리터럴</a></li>
+<li class="sub"><a href="#null-literal">널 리터럴</a></li>
+<li><a href="#operators">연산자</a></li>
+<li class="sub"><a href="#arithmetic-operators">산술 연산자</a></li>
+<li class="sub"><a href="#comparison-operators">비교 연산자</a></li>
+<li class="sub"><a href="#logical-operators">논리 연산자</a></li>
+<li class="sub"><a href="#assignment-operators">대입 연산자</a></li>
+<li class="sub"><a href="#incrementdecrement">증가/감소</a></li>
+<li class="sub"><a href="#type-casting-operator">타입 변환 연산자</a></li>
+<li class="sub"><a href="#list-append-operator">리스트 추가 연산자</a></li>
+<li><a href="#lists-and-maps">리스트와 맵</a></li>
+<li class="sub"><a href="#arrays">배열</a></li>
+<li><a href="#expressions">표현식</a></li>
+<li class="sub"><a href="#arithmetic-expressions">산술 표현식</a></li>
+<li class="sub"><a href="#string-concatenation">문자열 연결</a></li>
+<li class="sub"><a href="#method-calls">메서드 호출</a></li>
+<li class="sub"><a href="#object-creation">객체 생성</a></li>
+<li><a href="#block-elements">블록의 요소</a></li>
+<li class="sub"><a href="#expressions-in-blocks">블록 안의 표현식</a></li>
+<li class="sub"><a href="#block-expressions">블록 표현식</a></li>
+<li><a href="#scope-and-visibility">스코프와 가시성</a></li>
+<li class="sub"><a href="#local-variables">지역 변수</a></li>
+<li class="sub"><a href="#fields">필드</a></li>
+<li class="sub"><a href="#access-modifiers">접근 제한자</a></li>
+<li><a href="#interfaces">인터페이스</a></li>
+<li><a href="#module-system">모듈 시스템</a></li>
+<li class="sub"><a href="#import-statements">import 문</a></li>
+<li class="sub"><a href="#fully-qualified-names">전체 한정 이름</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

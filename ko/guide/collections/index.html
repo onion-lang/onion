@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>컬렉션 - Onion Programming Language</title>
+<meta name="description" content="Onion은 Java의 컬렉션 클래스를 그대로 쓰고, 그 위에 리터럴, 파이프라인, 범위 반복을 더합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="컬렉션 - Onion Programming Language">
+<meta property="og:description" content="Onion은 Java의 컬렉션 클래스를 그대로 쓰고, 그 위에 리터럴, 파이프라인, 범위 반복을 더합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/collections/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/collections/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/collections/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/collections/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/collections/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/collections/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/collections/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/collections/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/collections/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/collections/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/collections/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/collections/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/collections/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/collections/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/collections/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/collections/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/collections/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/collections/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="./" aria-current="page">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="collections">컬렉션<a class="anchor" href="#collections" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#list-literals">리스트 리터럴</a></li>
+<li><a href="#map-literals">맵 리터럴</a></li>
+<li><a href="#empty-literals">빈 리터럴</a></li>
+<li><a href="#pipelines">파이프라인</a></li>
+<li><a href="#ranges">범위</a></li>
+<li><a href="#sorting">정렬</a></li>
+<li><a href="#map-iteration">맵 반복</a></li>
+</ul></details>
+<p>Onion은 Java의 컬렉션 클래스를 그대로 쓰고, 그 위에 리터럴, 파이프라인, 범위 반복을 더합니다.</p>
+<h2 id="list-literals">리스트 리터럴<a class="anchor" href="#list-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]          <span class="c">// java.util.List (mutable ArrayList)</span>
+<span class="k">val</span> empty = []
+xs[<span class="n">0</span>]                        <span class="c">// indexed read</span>
+xs[<span class="n">1</span>] = <span class="n">42</span>                   <span class="c">// indexed write</span>
+xs[<span class="n">2</span>] += <span class="n">1</span>                   <span class="c">// compound assignment</span>
+xs + [<span class="n">4</span>, <span class="n">5</span>]                  <span class="c">// a new list; xs itself stays as it is</span>
+</code></pre></div>
+<p><code>+</code>에는 하위 타입의 리스트도 쓸 수 있습니다. <code>List[Shape]</code>와 <code>List[Circle]</code>을 더하면 <code>List[Shape]</code>가 됩니다. <code>List[Circle]</code>과 <code>List[Square]</code>를 더하면 둘의 공통 타입으로 된 리스트, 역시 <code>List[Shape]</code>가 됩니다.</p>
+<p>직접 선언한 여러 타입을 섞은 리터럴은 공통 타입을 담습니다. <code>[new Circle(1), new Square(2)]</code>는 <code>List[Shape]</code>입니다. <code>["a", 1]</code>처럼 공통점이 <code>Object</code>나 Java 타입뿐이면 <code>List[Object]</code>입니다.</p>
+<p>나란히 쓴 리터럴은 하나의 요소 타입을 공유합니다. <code>[["a", 1], ["b", null]]</code>은 <code>List[List[Object?]]</code>이므로 <code>xs[1].size</code>를 쓸 수 있습니다. 변수에 든 리스트는 자신의 타입을 유지합니다.</p>
+<p>타입을 선언하면 안의 숫자도 확대됩니다. <code>val xs: List[Double] = [1, 2.5]</code>에는 <code>1.0</code>과 <code>2.5</code>가 들어 있고, <code>xs.add(3)</code>은 <code>3.0</code>을 추가합니다. 선언이 없으면 <code>[1, 2.5]</code>는 <code>List[Object]</code>입니다.</p>
+<h2 id="map-literals">맵 리터럴<a class="anchor" href="#map-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">12</span>, <span class="s">"bob"</span>: <span class="n">34</span>]   <span class="c">// insertion-ordered LinkedHashMap</span>
+<span class="k">val</span> none = [:]                        <span class="c">// empty map</span>
+ages.<span class="f">get</span>(<span class="s">"alice"</span>)                     <span class="c">// 12</span>
+ages[<span class="s">"alice"</span>]                         <span class="c">// 12  — index read (same as get)</span>
+ages[<span class="s">"carol"</span>] = <span class="n">9</span>                     <span class="c">// index assignment (compiles to put)</span>
+ages[<span class="s">"alice"</span>] += <span class="n">1</span>                    <span class="c">// compound assignment through the index</span>
+<span class="k">foreach</span> k: <span class="t">String</span> <span class="k">in</span> ages.<span class="f">keySet</span>() { <span class="f">println</span>(k) }
+</code></pre></div>
+<h2 id="empty-literals">빈 리터럴<a class="anchor" href="#empty-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>[]</code>와 <code>[:]</code>에는 자체 요소 타입이 없으므로 컴파일러가 주변 문맥에서 타입을 가져옵니다. <code>val</code> 선언, 반환, 필드 초기화식, 그리고 기대되는 매개변수 타입이 요소 타입을 알려 주는 <strong>인자 위치</strong>가 그렇습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>
+  java.util.<span class="t">Map</span>
+}
+
+<span class="k">def</span> <span class="f">size</span>(xs: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">Int</span> = xs.<span class="f">size</span>()
+<span class="k">def</span> <span class="f">count</span>(m: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Integer</span>]): <span class="t">Int</span> = m.<span class="f">size</span>()
+
+<span class="f">size</span>([])      <span class="c">// 0  - [] takes the List[String] parameter type</span>
+<span class="f">count</span>([:])    <span class="c">// 0  - [:] takes the Map[String, Integer] parameter type</span>
+</code></pre></div>
+<p>기대 타입은 <strong>분기와 피연산자 위치</strong>에도 전달됩니다. 그래서 <code>if</code>/<code>else</code>나 <code>match</code>의 분기, <code>try</code>/<code>catch</code>의 분기, <code>?:</code>의 오른쪽 피연산자, <code>do</code> 블록의 <code>yield</code>에 쓴 빈 리터럴도 실패하지 않고 요소 타입이 추론됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(b: <span class="t">Boolean</span>): <span class="t">List</span>[<span class="t">Int</span>] = <span class="k">if</span> b { [] } <span class="k">else</span> { [<span class="n">1</span>] }   <span class="c">// [] is List[Int]</span>
+<span class="k">def</span> <span class="f">orEmpty</span>(o: <span class="t">List</span>[<span class="t">Int</span>]?): <span class="t">List</span>[<span class="t">Int</span>] = o ?: []              <span class="c">// [] is List[Int]</span>
+</code></pre></div>
+<p><code>fold</code>도 빈 리터럴에서 시작할 수 있습니다. 무엇을 담는지는 람다가 알려 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> doubled = [<span class="n">1</span>, <span class="n">2</span>].<span class="f">fold</span>([]) { acc, x -&gt; acc + [x * <span class="n">2</span>] }                 <span class="c">// List[Int]</span>
+<span class="k">val</span> sizes = [<span class="s">"a"</span>, <span class="s">"bc"</span>].<span class="f">fold</span>([:]) { acc, w -&gt; acc + [w: w.<span class="f">length</span>()] }    <span class="c">// Map[String, Int]</span>
+</code></pre></div>
+<p><code>acc.add(x)</code>처럼 <code>acc</code>의 메서드만 호출하는 람다로는 알 수 없습니다. 그럴 때는 타입을 선언하세요.</p>
+<h2 id="pipelines">파이프라인<a class="anchor" href="#pipelines" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>java.util.List</code>와 <code>java.lang.Iterable</code>에는 도우미 메서드가 확장되어 있습니다(내장이라 임포트가 필요 없습니다). 그래서 후행 람다로 변환을 이어 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lines = [<span class="s">"alpha beta"</span>, <span class="s">"gamma"</span>, <span class="s">"alpha delta"</span>]
+
+<span class="k">val</span> lengths = lines
+  .filter { s -&gt; s.<span class="f">contains</span>(<span class="s">"alpha"</span>) }
+  .map { s -&gt; s.<span class="f">length</span>() }       <span class="c">// [10, 11]</span>
+</code></pre></div>
+<p>묶음과 윈도 도우미도 같은 방식으로 이어 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nums = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>]
+nums.<span class="f">chunked</span>(<span class="n">3</span>)      <span class="c">// [[1,2,3], [4,5,6], [7]]  — fixed-size batches</span>
+nums.<span class="f">windowed</span>(<span class="n">3</span>)     <span class="c">// [[1,2,3], [2,3,4], ...]  — sliding windows</span>
+nums.<span class="f">slice</span>(<span class="n">1</span>, <span class="n">4</span>)     <span class="c">// [2, 3, 4]                — bounds-clamping sublist</span>
+</code></pre></div>
+<h2 id="ranges">범위<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>a..b</code>(끝 포함)와 <code>a..&lt;b</code>(끝 제외)는 반복할 수 있는 정수 범위를 만듭니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">1</span>..<span class="n">5</span> { <span class="f">println</span>(i) }          <span class="c">// 1 2 3 4 5</span>
+<span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;xs.<span class="f">size</span>() { <span class="f">use</span>(xs[i]) }     <span class="c">// index iteration</span>
+
+<span class="k">val</span> r = <span class="n">2</span>..<span class="n">4</span>
+r.<span class="f">size</span>()        <span class="c">// 3</span>
+r.<span class="f">contains</span>(<span class="n">3</span>)   <span class="c">// true</span>
+</code></pre></div>
+<p>범위를 인덱스로 쓰면 <code>String</code>이나 <code>List</code>의 일부를 꺼냅니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="s">"hello"</span>
+s[<span class="n">1</span>..<span class="n">3</span>]              <span class="c">// "ell"</span>
+s[<span class="n">0</span>..&lt;<span class="n">2</span>]             <span class="c">// "he"</span>
+[<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>][<span class="n">1</span>..<span class="n">2</span>]   <span class="c">// [20, 30], a new List</span>
+</code></pre></div>
+<p>바깥 위치를 쓰면 <code>s[9]</code>처럼 <code>IndexOutOfBoundsException</code>이 발생합니다. 경계에 맞춰 자르려면 <code>xs.slice(from, to)</code>나 <code>Strings::substring(s, from, to)</code>를 쓰세요.</p>
+<h2 id="sorting">정렬<a class="anchor" href="#sorting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Comparator</code>가 필요한 곳에 람다를 넘기세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
+<span class="t">Collections</span>::<span class="f">sort</span>(xs, (a, b) -&gt; (a <span class="k">as</span> <span class="t">Int</span>) - (b <span class="k">as</span> <span class="t">Int</span>))
+</code></pre></div>
+<h2 id="map-iteration">맵 반복<a class="anchor" href="#map-iteration" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>중첩 클래스의 이름을 타입 자리에 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> (name, age) <span class="k">in</span> ages {            <span class="c">// entry destructuring</span>
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+
+<span class="k">foreach</span> e: <span class="t">Map</span>.<span class="t">Entry</span>[<span class="t">String</span>, <span class="t">Integer</span>] <span class="k">in</span> ages.<span class="f">entrySet</span>() { <span class="c">// explicit entry form</span>
+  <span class="f">println</span>(e.<span class="f">getKey</span>() + <span class="s">" is "</span> + e.<span class="f">getValue</span>())
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/collections.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../lambda-expressions/"><span>이전</span>람다 표현식</a>
+<a class="next" rel="next" href="../type-classes/"><span>다음</span>타입 클래스</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#list-literals">리스트 리터럴</a></li>
+<li><a href="#map-literals">맵 리터럴</a></li>
+<li><a href="#empty-literals">빈 리터럴</a></li>
+<li><a href="#pipelines">파이프라인</a></li>
+<li><a href="#ranges">범위</a></li>
+<li><a href="#sorting">정렬</a></li>
+<li><a href="#map-iteration">맵 반복</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

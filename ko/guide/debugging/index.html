@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>디버깅 - Onion Programming Language</title>
+<meta name="description" content="먼저 오류 보고서를 읽으세요. 그다음에 출력해 보고, 디버거로 프로그램을 멈추는 것은 마지막입니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="디버깅 - Onion Programming Language">
+<meta property="og:description" content="먼저 오류 보고서를 읽으세요. 그다음에 출력해 보고, 디버거로 프로그램을 멈추는 것은 마지막입니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/debugging/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/debugging/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/debugging/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/debugging/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/debugging/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/debugging/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/debugging/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/debugging/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/debugging/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/debugging/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/debugging/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/debugging/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/debugging/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/" class="open">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li class="open"><a class="tab" href="../testing/">실무에서 쓰기</a><ul>
+<li><a href="../testing/">테스트</a></li>
+<li><a href="./" aria-current="page">디버깅</a></li>
+<li><a href="../database/">데이터베이스</a></li>
+<li><a href="../production/">운영 환경</a></li>
+<li><a href="../style/">코딩 스타일</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="debugging">디버깅<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#read-the-report">보고서 읽기</a></li>
+<li><a href="#print-and-log">출력과 로그</a></li>
+<li><a href="#ask-for-a-type">타입 물어보기</a></li>
+<li><a href="#see-the-variables-without-stepping">한 단계씩 실행하지 않고 변수 보기</a></li>
+<li><a href="#stop-at-a-line">특정 줄에서 멈추기</a></li>
+<li class="sub"><a href="#with-jdb">jdb 사용하기</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">멈춰 있거나 느린 프로그램</a></li>
+<li><a href="#only-in-production">운영 환경에서만 생기는 문제</a></li>
+<li><a href="#the-compiler-is-wrong">컴파일러가 틀렸을 때</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>먼저 오류 보고서를 읽으세요. 그다음에 출력해 보고, 디버거로 프로그램을 멈추는 것은 마지막입니다.</p>
+<h2 id="read-the-report">보고서 읽기<a class="anchor" href="#read-the-report" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>스크립트는 실패한 줄을 알려 주고 보여 줍니다. <code>onion run</code>도 마찬가지이며, 거기까지 이어진 호출도 함께 보여 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion cart.on
+cart.on:6: error: IllegalArgumentException: negative count: ink
+  6 |     <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+  (run with --stacktrace <span class="k">for</span> the full JVM trace)
+</code></pre></div>
+<div class="table" role="region" aria-label="실행한 명령 / 전체 스택 트레이스를 보려면" tabindex="0"><table>
+<thead><tr><th>실행한 명령</th><th>전체 스택 트레이스를 보려면</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion script.on</code></td><td><code>onion --stacktrace script.on</code></td></tr>
+<tr><td><code>onion run</code></td><td><code>onion run --verbose</code></td></tr>
+<tr><td><code>onion test</code></td><td>실패한 줄은 보고서에 있습니다. <code>--verbose</code>는 테스트가 출력한 내용도 보여 줍니다</td></tr>
+<tr><td><code>java -jar app.jar</code></td><td>항상 출력됩니다</td></tr>
+</tbody></table></div>
+<p>스택 트레이스에서는 자신의 파일을 찾으세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">    at cartMain.total(cart.on:6)
+    at mainMain.main(main.on:3)
+</code></pre></div>
+<p><code>cart.on</code>의 함수는 <code>cartMain</code> 클래스에 있습니다. 람다의 코드는 <code>cartMain$Closure1</code>처럼 별도의 클래스를 가집니다.</p>
+<h2 id="print-and-log">출력과 로그<a class="anchor" href="#print-and-log" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong><code>println(x)</code></strong> 가 가장 빠릅니다. 레코드, 리스트, 맵은 내용을 보여 줍니다.</li>
+<li><strong><code>Log::debug("cache", ["size": n])</code></strong> 는 프로그램에 남겨 두어도 됩니다. <code>ONION_LOG=debug</code>일 때만 출력합니다.</li>
+</ul>
+<h2 id="ask-for-a-type">타입 물어보기<a class="anchor" href="#ask-for-a-type" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>컴파일러와 타입에 대한 생각이 다르면 컴파일러에 물어보세요. REPL의 <code>:type</code>은 코드를 실행하지 않습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion repl
+onion&gt; val x = [1, 2]
+onion&gt; :type x.map { y -&gt; y * 2.0 }
+x.map { y -&gt; y * 2.0 }: List[Double]
+</code></pre></div>
+<p><a href="../../../tools/language-server/">언어 서버</a>를 쓰는 편집기에서는 이름을 가리키면 타입이 보입니다.</p>
+<h2 id="see-the-variables-without-stepping">한 단계씩 실행하지 않고 변수 보기<a class="anchor" href="#see-the-variables-without-stepping" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion debug</code>는 프로그램을 한 번 실행하고 보고서를 씁니다. 디버거 앞에 앉아 있을 필요가 없으므로 AI 에이전트, 로그, 급한 상황에 알맞습니다. 예외에는 모든 호출의 변수가 함께 나옵니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item(<span class="s">"pen"</span>, 120, 2), new Item(<span class="s">"ink"</span>, 80, -1)]))
+    args: String[] = []
+exit code: 1
+</code></pre></div>
+<p>값이 어떻게 만들어졌는지 보려면 함수를 따라가세요. 줄마다 무엇이 바뀌었는지 나옵니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    <span class="c"># sum = 0</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=pen, price=120, count=2)</span>
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    7 | sum += i.price() * i.count()    <span class="c"># sum: 0 -&gt; 240</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=ink, price=80, count=-1)</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="원하는 것 / 옵션" tabindex="0"><table>
+<thead><tr><th>원하는 것</th><th>옵션</th></tr>
+</thead>
+<tbody>
+<tr><td>특정 줄이나 함수에서의 변수</td><td><code>--at 7</code>, <code>--at cart.on:7</code>, <code>--at total</code>, <code>--at Cart.total</code></td></tr>
+<tr><td>관심 있는 순간만</td><td><code>--at "7 if sum &gt; 100"</code></td></tr>
+<tr><td>모든 변수 대신 몇 가지 식</td><td><code>--at 7 --show "i.name()" --show "sum / 2"</code></td></tr>
+<tr><td>함수의 모든 줄</td><td><code>--trace total</code></td></tr>
+<tr><td>프로그램이 잡는 예외도 포함</td><td><code>--caught</code></td></tr>
+<tr><td>같은 위치를 처음 5번보다 더 많이</td><td><code>--hits 50</code></td></tr>
+<tr><td>60초보다 빨리 결과 얻기</td><td><code>--timeout 5</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>쓸 수 있는 대상</strong>은 스크립트, 프로젝트(<code>onion debug run -- &lt;arguments&gt;</code>), 프로젝트의 테스트(<code>onion debug test &lt;name&gt;</code>)입니다. 옵션은 이 단어들보다 앞에 씁니다.</li>
+<li><strong>끝나지 않는 프로그램</strong>은 제한 시간이 되면 중지됩니다. 보고서는 각 스레드가 어디에 있는지와 그 변수를 알려 주고, 교착 상태라면 누가 잠금을 쥐고 있는지도 알려 줍니다.</li>
+<li><strong>프로그램의 출력</strong>은 멈춘 지점들 사이의 제자리에 <code>out|</code> 또는 <code>err|</code> 뒤에 나옵니다. 출력이 길면 처음과 마지막 줄들만 남깁니다.</li>
+<li><strong>값을 표시할 때</strong>는 그 값의 <code>toString()</code>이 실행됩니다. <code>--show</code>나 <code>if</code>에서도 프로그램의 메서드를 호출할 수 있습니다.</li>
+<li><strong>종료 코드</strong>는 프로그램을 실행할 수 있었다면 <code>0</code>입니다. 프로그램 자체의 종료 코드는 마지막 줄에 있습니다.</li>
+</ul>
+<h2 id="stop-at-a-line">특정 줄에서 멈추기<a class="anchor" href="#stop-at-a-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><a href="../../../tools/language-server/#vscode-integration">Onion 확장</a>을 설치한 VS Code에서 줄 옆의 여백을 클릭하고 F5를 누르세요. 프로그램이 그곳에서 멈추고 변수를 보여 줍니다.</p>
+<p>Neovim이나 Emacs처럼 Debug Adapter Protocol을 지원하는 다른 편집기에서도 할 수 있습니다. <code>onion-lsp --debug-adapter</code>로 <a href="../../../tools/language-server/#debugging">설정하세요</a>.</p>
+<h3 id="with-jdb">jdb 사용하기<a class="anchor" href="#with-jdb" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>모든 JVM 디버거는 Onion 프로그램을 멈추고 변수를 보여 줄 수 있습니다. 디버거를 기다리도록 프로그램을 시작하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span>
+onion run                 <span class="c"># or: onion script.on</span>
+</code></pre></div>
+<p>다른 터미널에서 연결하세요. <code>jdb</code>는 JDK에 들어 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at cartMain:7
+main[1] run
+Breakpoint hit: "thread=main", cartMain.total(), line=7 bci=83
+main[1] locals
+Method arguments:
+items = instance of java.util.ArrayList(id=1237)
+Local variables:
+sum = 0
+i = instance of Item(id=1238)
+main[1] print i
+ i = "Item(name=pen, price=120, count=2)"
+main[1] where
+  [1] cartMain.total (cart.on:7)
+  [2] mainMain.main (main.on:3)
+</code></pre></div>
+<div class="table" role="region" aria-label="명령 / 하는 일" tabindex="0"><table>
+<thead><tr><th>명령</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stop at cartMain:7</code>, <code>stop in Item.name</code></td><td>줄이나 메서드로 중단점을 설정합니다</td></tr>
+<tr><td><code>locals</code>, <code>print i</code></td><td>모든 변수 또는 값 하나를 보여 줍니다</td></tr>
+<tr><td><code>next</code>, <code>step</code>, <code>cont</code></td><td>다음 줄로 가거나, 호출 안으로 들어가거나, 계속 실행합니다</td></tr>
+<tr><td><code>catch java.lang.IllegalArgumentException</code></td><td>예외가 던져지는 곳에서 멈춥니다</td></tr>
+</tbody></table></div>
+<ul>
+<li>jar라면 같은 옵션을 Java에 넘기세요: <code>java -agentlib:jdwp=... -jar app.jar</code>.</li>
+<li>끝나면 <code>unset ONION_JAVA_OPTS</code>를 실행하세요. 그러지 않으면 모든 <code>onion</code> 명령이 디버거를 기다립니다.</li>
+<li><strong>주소는 <code>127.0.0.1</code>로 유지하세요.</strong> 이 포트에 접근할 수 있는 사람은 누구나 당신의 권한으로 코드를 실행할 수 있습니다.</li>
+</ul>
+<h2 id="a-program-that-hangs-or-is-slow">멈춰 있거나 느린 프로그램<a class="anchor" href="#a-program-that-hangs-or-is-slow" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>JDK의 도구는 실행 중인 Onion 프로그램에도 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jps -l                                   <span class="c"># the process id</span>
+jcmd &lt;pid&gt; Thread.print                  <span class="c"># what every thread is doing now</span>
+jcmd &lt;pid&gt; GC.class_histogram            <span class="c"># which objects fill the memory</span>
+</code></pre></div>
+<p><code>Thread.print</code>는 스택 트레이스처럼 함수와 줄을 알려 줍니다. 몇 초 간격으로 두 번 실행하세요. 두 번 모두 나오는 줄이 프로그램이 기다리는 곳입니다.</p>
+<p>시간이 어디에 쓰이는지 보려면 Flight Recorder로 기록하고 <a href="https://jdk.java.net/jmc/">JDK Mission Control</a>에서 파일을 여세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-XX:StartFlightRecording=filename=run.jfr"</span> onion report.on
+jfr summary run.jfr
+</code></pre></div>
+<p>한 부분의 시간만 재려면 <code>Timing::measure("load") { load() }</code>를 쓰세요.</p>
+<h2 id="only-in-production">운영 환경에서만 생기는 문제<a class="anchor" href="#only-in-production" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>검색할 수 있도록 필드와 함께 로그를 남기세요: <code>Log::error("could not save", ["id": id], e)</code>.</li>
+<li><code>server.accessLog()</code>는 모든 요청에 <code>id</code>를 붙입니다. 예외의 로그 줄에도 같은 id가 있습니다.</li>
+<li><a href="../production/">운영 환경</a>에서 로그, 메트릭, 상태 확인을 다룹니다.</li>
+</ul>
+<h2 id="the-compiler-is-wrong">컴파일러가 틀렸을 때<a class="anchor" href="#the-compiler-is-wrong" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>컴파일러가 비정상 종료하거나 프로그램이 소스와 다르게 동작하면 Onion의 버그입니다. 프로그램을 최대한 짧게 줄여서 <a href="https://github.com/onion-lang/onion/issues/new?template=friction.md">알려 주세요</a>.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../../tools/script-runner/">스크립트 실행기</a> - <code>onion</code>의 모든 옵션</li>
+<li><a href="../../../reference/error-codes/">오류 코드</a> - 컴파일 오류의 의미</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/debugging.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../testing/"><span>이전</span>테스트</a>
+<a class="next" rel="next" href="../database/"><span>다음</span>데이터베이스</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#read-the-report">보고서 읽기</a></li>
+<li><a href="#print-and-log">출력과 로그</a></li>
+<li><a href="#ask-for-a-type">타입 물어보기</a></li>
+<li><a href="#see-the-variables-without-stepping">한 단계씩 실행하지 않고 변수 보기</a></li>
+<li><a href="#stop-at-a-line">특정 줄에서 멈추기</a></li>
+<li class="sub"><a href="#with-jdb">jdb 사용하기</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">멈춰 있거나 느린 프로그램</a></li>
+<li><a href="#only-in-production">운영 환경에서만 생기는 문제</a></li>
+<li><a href="#the-compiler-is-wrong">컴파일러가 틀렸을 때</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

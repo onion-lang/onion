@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Классы и объекты - Onion Programming Language</title>
+<meta name="description" content="Onion — объектно-ориентированный язык с полной поддержкой классов, наследования и интерфейсов.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Классы и объекты - Onion Programming Language">
+<meta property="og:description" content="Onion — объектно-ориентированный язык с полной поддержкой классов, наследования и интерфейсов.">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/classes-and-objects/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/classes-and-objects/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/classes-and-objects/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/classes-and-objects/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/classes-and-objects/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/classes-and-objects/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/classes-and-objects/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/classes-and-objects/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/classes-and-objects/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/classes-and-objects/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/classes-and-objects/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/classes-and-objects/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/classes-and-objects/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/classes-and-objects/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/classes-and-objects/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/" class="open">Руководство по языку</a></li>
+<li><a href="../testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li class="open"><a class="tab" href="../overview/">Руководство по языку</a><ul>
+<li><a href="../overview/">Обзор</a></li>
+<li><a href="../basic-syntax/">Базовый синтаксис</a></li>
+<li><a href="../variables-and-types/">Переменные и типы</a></li>
+<li><a href="../control-flow/">Управление потоком</a></li>
+<li><a href="../functions/">Функции</a></li>
+<li><a href="./" aria-current="page">Классы и объекты</a></li>
+<li><a href="../inheritance/">Наследование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../lambda-expressions/">Лямбда-выражения</a></li>
+<li><a href="../collections/">Коллекции</a></li>
+<li><a href="../type-classes/">Классы типов</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Инструменты (tool) и права</a></li>
+<li><a href="../macros/">Макросы</a></li>
+<li><a href="../web-apps/">Веб-приложения</a></li>
+<li><a href="../../tools/ai-agents/">ИИ-агенты</a></li>
+<li><a href="../scripting/">Скрипты</a></li>
+<li><a href="../java-interop/">Взаимодействие с Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="classes-and-objects">Классы и объекты<a class="anchor" href="#classes-and-objects" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#class-definition">Определение классов</a></li>
+<li class="sub"><a href="#basic-class">Простой класс</a></li>
+<li class="sub"><a href="#creating-objects">Создание объектов</a></li>
+<li><a href="#primary-constructors">Первичные конструкторы</a></li>
+<li><a href="#fields">Поля</a></li>
+<li class="sub"><a href="#instance-fields">Поля экземпляра</a></li>
+<li class="sub"><a href="#access-modifiers">Модификаторы доступа</a></li>
+<li class="sub"><a href="#static-members">Статические члены</a></li>
+<li><a href="#constructors">Конструкторы</a></li>
+<li class="sub"><a href="#superclass-arguments">Аргументы суперкласса</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">Классы без первичного конструктора</a></li>
+<li class="sub"><a href="#field-initializers">Инициализаторы полей</a></li>
+<li class="sub"><a href="#checked-exceptions">Проверяемые исключения</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">Чего нельзя делать в аргументах конструктора</a></li>
+<li><a href="#methods">Методы</a></li>
+<li class="sub"><a href="#instance-methods">Методы экземпляра</a></li>
+<li class="sub"><a href="#method-overloading">Перегрузка методов</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Геттеры и сеттеры</a></li>
+<li><a href="#the-this-reference">Ссылка this</a></li>
+<li><a href="#records">Записи</a></li>
+<li><a href="#generic-classes">Обобщённые классы</a></li>
+<li><a href="#operator-overloading">Перегрузка операторов</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Деньги и большие числа</a></li>
+<li><a href="#enums">Перечисления</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Алгебраические типы данных (варианты с case)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">Вариант, которому нужны собственные части</a></li>
+<li><a href="#nested-types">Вложенные типы</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></details>
+<p>Onion — объектно-ориентированный язык с полной поддержкой классов, наследования и интерфейсов.</p>
+<h2 id="class-definition">Определение классов<a class="anchor" href="#class-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-class">Простой класс<a class="anchor" href="#basic-class" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Класс определяется с помощью ключевого слова <code>class</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> greet: <span class="t">String</span> = <span class="s">"Hello, I'm "</span> + <span class="k">this</span>.name
+}
+</code></pre></div>
+<h3 id="creating-objects">Создание объектов<a class="anchor" href="#creating-objects" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Объекты создаются с помощью ключевого слова <code>new</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> person: <span class="t">Person</span> = <span class="k">new</span> <span class="t">Person</span>(<span class="s">"Alice"</span>, <span class="n">30</span>)
+<span class="f">println</span>(person.<span class="f">greet</span>())  <span class="c">// "Hello, I'm Alice"</span>
+</code></pre></div>
+<h2 id="primary-constructors">Первичные конструкторы<a class="anchor" href="#primary-constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Краткий способ объявить класс: параметры после имени класса образуют первичный конструктор. Параметры <code>val</code>/<code>var</code> становятся открытыми полями (неизменяемыми или изменяемыми), которые заполняются автоматически. Обычные параметры существуют только в конструкторе: их могут читать аргументы суперкласса и инициализаторы полей, но не методы. Значения по умолчанию и именованные аргументы работают так же, как везде.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="k">this</span>.x * <span class="k">this</span>.x + <span class="k">this</span>.y * <span class="k">this</span>.y }
+}
+
+<span class="k">class</span> <span class="t">Conf</span>(<span class="k">val</span> host: <span class="t">String</span> = <span class="s">"localhost"</span>, <span class="k">var</span> port: <span class="t">Int</span> = <span class="n">8080</span>)
+
+<span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name)   <span class="c">// body-less is fine</span>
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)        <span class="c">// p.x, p.y readable; p.x = 9 is an error (val)</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Conf</span>(port = <span class="n">9090</span>)  <span class="c">// host defaults to "localhost"</span>
+</code></pre></div>
+<p>В классе с первичным конструктором можно объявить и другие конструкторы через <code>def this</code>; каждый из них <strong>передаёт работу первичному</strong> с помощью <code>: this(...)</code>. См. <a href="#constructors">Конструкторы</a> ниже.</p>
+<h2 id="fields">Поля<a class="anchor" href="#fields" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-fields">Поля экземпляра<a class="anchor" href="#instance-fields" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Объявляйте поля экземпляра с <code>val</code> (неизменяемые) или <code>var</code> (изменяемые) и обращайтесь к ним через <code>this.field</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="k">this</span>.count = <span class="n">0</span>
+    }
+
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+
+    <span class="k">def</span> getCount: <span class="t">Int</span> = <span class="k">this</span>.count
+}
+</code></pre></div>
+<h3 id="access-modifiers">Модификаторы доступа<a class="anchor" href="#access-modifiers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Члены <strong>по умолчанию закрыты</strong>. Открытые члены отмечаются с помощью <code>public:</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">BankAccount</span> {
+  <span class="k">var</span> balance: <span class="t">Double</span>  <span class="c">// Private (default)</span>
+  <span class="k">val</span> accountNumber: <span class="t">String</span>  <span class="c">// Private</span>
+
+  <span class="k">public</span>:
+    <span class="k">val</span> owner: <span class="t">String</span>  <span class="c">// Public</span>
+
+    <span class="k">def</span> <span class="k">this</span>(owner: <span class="t">String</span>, initial: <span class="t">Double</span>) {
+      <span class="k">this</span>.owner = owner
+      <span class="k">this</span>.balance = initial
+      <span class="k">this</span>.accountNumber = <span class="s">"UNKNOWN"</span>
+    }
+
+    <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Double</span>): <span class="t">void</span> {  <span class="c">// Public method</span>
+      <span class="k">this</span>.balance = <span class="k">this</span>.balance + amount
+    }
+
+    <span class="k">def</span> getBalance: <span class="t">Double</span> = <span class="k">this</span>.balance  <span class="c">// Public method</span>
+}
+</code></pre></div>
+<p>Член <code>internal</code> виден только в своём модуле, в каком бы разделе он ни был записан:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">module</span> app.core
+<span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">internal</span> <span class="k">var</span> hits: <span class="t">Int</span>                  <span class="c">// any class of app.core reads and writes it</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> { hits = <span class="n">0</span> }
+  <span class="k">internal</span> <span class="k">def</span> <span class="f">reset</span>(): <span class="t">void</span> { hits = <span class="n">0</span> } <span class="c">// not callable from another module: E0013</span>
+}
+</code></pre></div>
+<ul>
+<li>Он компилируется в член с доступом уровня пакета, поэтому его может использовать и код Java из того же пакета.</li>
+<li><code>internal class</code> можно назвать только в его модуле (в других местах — E0015).</li>
+<li>Член или класс Java без модификатора доступа подчиняется тому же правилу: он доступен из модуля, имя которого совпадает с именем пакета.</li>
+</ul>
+<h3 id="static-members">Статические члены<a class="anchor" href="#static-members" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Статические члены принадлежат классу, а не экземплярам:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">MathUtils</span> {
+  <span class="k">public</span>:
+    <span class="k">static</span> <span class="k">val</span> <span class="t">PI</span>: <span class="t">Double</span> = <span class="n">3.14159</span>
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">square</span>(x: <span class="t">Double</span>): <span class="t">Double</span> = x * x
+
+    <span class="k">static</span> <span class="k">def</span> <span class="f">circleArea</span>(radius: <span class="t">Double</span>): <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span> * radius * radius
+}
+
+<span class="c">// Access static members with ::</span>
+<span class="k">val</span> pi: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="t">PI</span>
+<span class="k">val</span> area: <span class="t">Double</span> = <span class="t">MathUtils</span>::<span class="f">circleArea</span>(<span class="n">5.0</span>)
+</code></pre></div>
+<h2 id="constructors">Конструкторы<a class="anchor" href="#constructors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>В Onion, как в Scala и Kotlin, есть первичный и вторичные конструкторы.</p>
+<ul>
+<li><strong>Первичный конструктор</strong> — это список параметров после имени класса вместе с аргументами в <code>extends</code>. Здесь вызывается конструктор суперкласса, и здесь каждый параметр <code>val</code>/<code>var</code> сохраняется в своё поле.</li>
+<li><strong>Вторичный конструктор</strong> — это <code>def this(...)</code> в теле класса. В классе с первичным конструктором каждый вторичный вызывает его через <code>: this(...)</code>, напрямую или через другой вторичный. Это правило гарантирует, что поле <code>val</code> первичного конструктора никогда не будет видно до инициализации, а суперкласс всегда создаётся так, как указано в <code>extends</code>.</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Point</span>(<span class="k">val</span> x: <span class="t">Int</span>, <span class="k">val</span> y: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>) : <span class="k">this</span>(x, <span class="n">0</span>) { }      <span class="c">// secondary: delegates to the primary</span>
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }                 <span class="c">// secondaries may chain</span>
+  <span class="k">def</span> <span class="f">dist</span>(): <span class="t">Int</span> { <span class="k">return</span> x * x + y * y }
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>, <span class="n">4</span>)
+<span class="k">val</span> b = <span class="k">new</span> <span class="t">Point</span>(<span class="n">3</span>)                     <span class="c">// y == 0</span>
+<span class="k">val</span> c = <span class="k">new</span> <span class="t">Point</span>()                      <span class="c">// x == 0, y == 0</span>
+</code></pre></div>
+<p>В классе с первичным конструктором <code>def this</code> без такого вызова — ошибка (<code>E0087</code>). До появления этого правила <code>class P(val x: Int) { def this { } }</code> компилировался, а <code>new P().x</code> был равен <code>0</code>.</p>
+<h3 id="superclass-arguments">Аргументы суперкласса<a class="anchor" href="#superclass-arguments" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Аргументы конструктора суперкласса пишутся в <code>extends</code>, и только там. Вторичный конструктор передаёт их через первичный:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span>(<span class="k">val</span> name: <span class="t">String</span>)
+
+<span class="k">class</span> <span class="t">Dog</span>(name: <span class="t">String</span>, <span class="k">val</span> breed: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(name) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(name: <span class="t">String</span>) : <span class="k">this</span>(name, <span class="s">"mixed"</span>) { }
+}
+</code></pre></div>
+<p>У класса без списка параметров, но с аргументами в <code>extends</code> есть первичный конструктор без параметров, который их передаёт, как в Kotlin и Scala:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rex</span> <span class="k">extends</span> <span class="t">Animal</span>(<span class="s">"Rex"</span>) { }      <span class="c">// new Rex().name == "Rex"</span>
+</code></pre></div>
+<h3 id="classes-without-a-primary-constructor">Классы без первичного конструктора<a class="anchor" href="#classes-without-a-primary-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>У класса без списка параметров и без аргументов в <code>extends</code> нет первичного конструктора. Его конструкторы <code>def this</code> неявно вызывают конструктор суперкласса без параметров и могут вызывать друг друга:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Rectangle</span> {
+  <span class="k">val</span> width: <span class="t">Int</span>
+  <span class="k">val</span> height: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(w: <span class="t">Int</span>, h: <span class="t">Int</span>) {
+    <span class="k">this</span>.width = w
+    <span class="k">this</span>.height = h
+  }
+  <span class="k">def</span> <span class="k">this</span>(size: <span class="t">Int</span>) : <span class="k">this</span>(size, size) { }
+  <span class="k">def</span> <span class="k">this</span> : <span class="k">this</span>(<span class="n">0</span>) { }
+}
+</code></pre></div>
+<p>Такой класс не может передать аргументы суперклассу; если это нужно, напишите первичный конструктор. (Раньше для этого была форма <code>def this(x) : (x) { }</code>, но её больше нет; встретив её, компилятор укажет на <code>extends</code>.)</p>
+<h3 id="field-initializers">Инициализаторы полей<a class="anchor" href="#field-initializers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Инициализаторы полей выполняются после того, как первичный конструктор сохранит свои параметры. Они могут читать все его параметры, с <code>val</code>/<code>var</code> или без них:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> opening: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">var</span> balance: <span class="t">Int</span> = opening        <span class="c">// reads the field the primary just stored</span>
+  <span class="k">var</span> history: <span class="t">List</span>[<span class="t">Int</span>] = [opening]
+}
+
+<span class="k">class</span> <span class="t">Timer</span>(seconds: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">val</span> millis: <span class="t">Long</span> = seconds * <span class="n">1000L</span>   <span class="c">// reads the constructor's parameter</span>
+}
+</code></pre></div>
+<p>Они выполняются один раз, в первичном конструкторе, через какой бы конструктор ни прошёл <code>new</code>. Обычный параметр (без <code>val</code>/<code>var</code>) всё равно не является полем:</p>
+<ul>
+<li>Если его читает метод или <code>static</code>-инициализатор, это ошибка (<code>E0002</code>). Чтобы использовать его там, объявите его как <code>val</code> или <code>var</code>.</li>
+<li>В инициализаторе он имеет приоритет над одноимённым полем.</li>
+<li>Лямбда в инициализаторе сохраняет его значение и после завершения конструктора.</li>
+</ul>
+<p>Тип поля можно опустить, если он назван в самом значении: <code>new T(...)</code>, литерал или <code>(e as T)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Cache</span> {
+  <span class="k">val</span> lock = <span class="k">new</span> java.util.concurrent.locks.<span class="t">ReentrantLock</span>()
+  <span class="k">val</span> seen = <span class="k">new</span> java.util.<span class="t">HashSet</span>[<span class="t">String</span>]()
+  <span class="k">var</span> hits = <span class="n">0</span>
+}
+</code></pre></div>
+<ul>
+<li>Для любого другого значения, например вызова или литерала списка, тип нужен: <code>val history: List[Int] = []</code>.</li>
+<li><code>new T(...)</code> даёт именно <code>T</code>. Чтобы сохранить более широкий тип, укажите его: <code>val seen: Set[String] = ...</code>.</li>
+</ul>
+<h3 id="checked-exceptions">Проверяемые исключения<a class="anchor" href="#checked-exceptions" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Конструктор объявляет проверяемые исключения так же, как метод: с помощью <code>throws</code> перед телом. Onion их не проверяет, но вызывающий код на Java должен их перехватить или объявить.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.io.<span class="t">IOException</span> }
+
+<span class="k">class</span> <span class="t">Source</span>(<span class="k">val</span> path: <span class="t">String</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(dir: <span class="t">String</span>, name: <span class="t">String</span>) : <span class="k">this</span>(dir + <span class="s">"/"</span> + name) <span class="k">throws</span> <span class="t">IOException</span> {
+    <span class="k">if</span> name == <span class="s">""</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IOException</span>(<span class="s">"no name"</span>) }
+  }
+}
+</code></pre></div>
+<h3 id="what-a-constructors-arguments-may-not-do">Чего нельзя делать в аргументах конструктора<a class="anchor" href="#what-a-constructors-arguments-may-not-do" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Пока вычисляются аргументы такого вызова, объекта ещё нет, поэтому внутри <code>: this(...)</code> или <code>extends B(...)</code> нельзя читать ни <code>this</code>, ни поля (<code>E0090</code>); передайте параметр или константу. Замыкание в этом месте допустимо: оно захватывает <code>this</code> и выполняется позже. Два конструктора, вызывающие друг друга по кругу, отвергаются (<code>E0088</code>), а не переполняют стек при <code>new</code>. У записей и перечислений есть канонический конструктор, и объявить другой нельзя (<code>E0089</code>).</p>
+<p>Запись может проверить свои компоненты в <code>def this</code> без параметров:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Interval</span>(lo: <span class="t">Int</span>, hi: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> lo &gt; hi { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"lo &gt; hi"</span>) }
+  }
+}
+</code></pre></div>
+<ul>
+<li>Он выполняется при каждом создании, включая <code>copy</code>, до сохранения компонентов.</li>
+<li>Компоненты в нём — это переменные. Присваивание меняет то, что будет сохранено.</li>
+<li>В нём нельзя писать <code>return</code>, и в записи он может быть только один (<code>E0089</code>).</li>
+</ul>
+<p>Первичный конструктор всегда открыт. Класс, которому нужен закрытый конструктор (шаблон «фабричный метод»), не объявляет первичный и использует <code>def this</code> в разделе по умолчанию (закрытом).</p>
+<h2 id="methods">Методы<a class="anchor" href="#methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="instance-methods">Методы экземпляра<a class="anchor" href="#instance-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Методы, которые работают с данными экземпляра:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Circle</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+
+    <span class="k">def</span> circumference: <span class="t">Double</span> = <span class="n">2.0</span> * <span class="n">3.14159</span> * <span class="k">this</span>.radius
+}
+
+<span class="k">val</span> circle: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">5.0</span>)
+<span class="f">println</span>(<span class="s">"Area: "</span> + circle.<span class="f">area</span>())
+</code></pre></div>
+<h3 id="method-overloading">Перегрузка методов<a class="anchor" href="#method-overloading" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Несколько методов с одним именем и разными параметрами:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Printer</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Int: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"String: "</span> + value)
+    }
+
+    <span class="k">def</span> <span class="f">print</span>(value: <span class="t">Double</span>): <span class="t">void</span> {
+      <span class="f">println</span>(<span class="s">"Double: "</span> + value)
+    }
+}
+
+<span class="k">val</span> printer: <span class="t">Printer</span> = <span class="k">new</span> <span class="t">Printer</span>
+printer.<span class="f">print</span>(<span class="n">42</span>)
+printer.<span class="f">print</span>(<span class="s">"Hello"</span>)
+printer.<span class="f">print</span>(<span class="n">3.14</span>)
+</code></pre></div>
+<h3 id="getter-and-setter-methods">Геттеры и сеттеры<a class="anchor" href="#getter-and-setter-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Person</span> {
+  <span class="k">var</span> name: <span class="t">String</span> = <span class="s">""</span>
+  <span class="k">var</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> getName: <span class="t">String</span> = <span class="k">this</span>.name
+
+    <span class="k">def</span> <span class="f">setName</span>(name: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.name = name
+    }
+
+    <span class="k">def</span> getAge: <span class="t">Int</span> = <span class="k">this</span>.age
+
+    <span class="k">def</span> <span class="f">setAge</span>(age: <span class="t">Int</span>): <span class="t">void</span> {
+      <span class="k">if</span> age &gt;= <span class="n">0</span> {
+        <span class="k">this</span>.age = age
+      }
+    }
+}
+</code></pre></div>
+<h2 id="the-this-reference">Ссылка <code>this</code><a class="anchor" href="#the-this-reference" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>На текущий экземпляр указывает <code>this</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JButton</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+}
+
+<span class="k">class</span> <span class="t">ButtonHandler</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="k">val</span> button: <span class="t">JButton</span> = event.<span class="f">getSource</span>() <span class="k">as</span> <span class="t">JButton</span>
+      button.<span class="f">addActionListener</span>(<span class="k">this</span>)  <span class="c">// Reference to this instance</span>
+    }
+}
+</code></pre></div>
+<p><code>this</code> доступен только в контексте экземпляра; статические методы и поля не могут на него ссылаться.</p>
+<p>Раньше Onion принимал <code>self</code> как другую запись <code>this</code>. Теперь она упразднена: <code>self</code> даёт ошибку E0117, а <code>onion migrate</code> её переписывает (см. <a href="../../../migration/pre-1.0/">руководство по миграции</a>).</p>
+<h2 id="records">Записи<a class="anchor" href="#records" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Записи (<code>record</code>) — это краткие неизменяемые классы данных, для которых создаются <code>equals</code>, <code>hashCode</code>, <code>toString</code> и <code>copy</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>)
+p.<span class="f">x</span>()                       <span class="c">// component access (methods)</span>
+p.<span class="f">copy</span>(y = <span class="n">9</span>)               <span class="c">// partial copy with named arguments</span>
+p.<span class="f">copy</span>()                    <span class="c">// full clone</span>
+p.<span class="f">copy</span>(<span class="n">5</span>, <span class="n">6</span>)                <span class="c">// positional copy</span>
+</code></pre></div>
+<p>Вместе с sealed-интерфейсами записи можно разбирать в <code>match</code>; у них могут быть параметры типа:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Pair</span>[<span class="t">A</span>, <span class="t">B</span>](first: <span class="t">A</span>, second: <span class="t">B</span>)
+
+<span class="k">val</span> p = <span class="k">new</span> <span class="t">Pair</span>[<span class="t">String</span>, <span class="t">Integer</span>](<span class="s">"gen"</span>, <span class="n">9</span>)
+<span class="k">val</span> (s, n) = p                 <span class="c">// destructuring declaration</span>
+p.<span class="f">copy</span>(second = <span class="n">42</span>)            <span class="c">// named-argument copy</span>
+</code></pre></div>
+<p>У записи, как у класса или перечисления, может быть тело <code>{ ... }</code> с методами: методами экземпляра, статическими фабриками, закрытыми вспомогательными методами и операторами. Методам доступны автоматически созданные методы чтения компонентов:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Fraction</span>(num: <span class="t">Int</span>, den: <span class="t">Int</span>) {
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">of</span>(n: <span class="t">Int</span>, d: <span class="t">Int</span>): <span class="t">Fraction</span> {
+    <span class="k">val</span> g = <span class="f">gcd</span>(<span class="t">Math</span>::<span class="f">abs</span>(n), d)
+    <span class="k">return</span> <span class="k">new</span> <span class="t">Fraction</span>(n / g, d / g)
+  }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Fraction</span>): <span class="t">Fraction</span> =         <span class="c">// backs the `+` operator</span>
+    <span class="t">Fraction</span>::<span class="f">of</span>(<span class="f">num</span>() * o.<span class="f">den</span>() + o.<span class="f">num</span>() * <span class="f">den</span>(), <span class="f">den</span>() * o.<span class="f">den</span>())
+  <span class="k">def</span> <span class="f">toDouble</span>(): <span class="t">Double</span> = (<span class="f">num</span>() <span class="k">as</span> <span class="t">Double</span>) / (<span class="f">den</span>() <span class="k">as</span> <span class="t">Double</span>)
+<span class="k">private</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">gcd</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span>): <span class="t">Int</span> { ... }
+}
+
+<span class="k">val</span> third = <span class="t">Fraction</span>::<span class="f">of</span>(<span class="n">1</span>, <span class="n">3</span>)
+<span class="k">val</span> one = third + third + third            <span class="c">// exactly 1/1</span>
+</code></pre></div>
+<p>В теле можно объявить и поля. <code>static val</code> — это константа типа записи, а поле экземпляра вычисляется из компонентов при создании записи:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>) {
+  <span class="k">val</span> squared: <span class="t">Double</span> = radius * radius      <span class="c">// private: before the first section</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">val</span> <span class="t">UNIT</span>: <span class="t">Circle</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = squared * <span class="n">3.14</span>
+}
+
+<span class="f">println</span>(<span class="t">Circle</span>::<span class="t">UNIT</span>.<span class="f">area</span>())   <span class="c">// 3.14</span>
+</code></pre></div>
+<p>В <code>==</code>, <code>toString</code>, <code>copy</code> и образцах участвуют только компоненты.</p>
+<p>Тело не может переопределить метод чтения компонента: <code>def num(): Int</code> в <code>Fraction</code> даёт E0010. Переименуйте метод; перегрузка с параметрами, например <code>num(scale: Int)</code>, допустима.</p>
+<h2 id="generic-classes">Обобщённые классы<a class="anchor" href="#generic-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>У класса могут быть параметры типа в <code>[]</code>. Во всём теле параметр используется как обычный тип:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Box</span>[<span class="t">T</span>] {
+  <span class="k">val</span> v: <span class="t">T</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">T</span>) { v = x }
+  <span class="k">def</span> <span class="f">get</span>(): <span class="t">T</span> = v
+}
+</code></pre></div>
+<p>Конструктор выводит свои аргументы типа, поэтому в <code>new Box(...)</code> не нужен <code>[T]</code> («ромб»). Они выводятся из ожидаемого типа, если он есть, а иначе — из аргументов конструктора, как и при вызове обобщённого метода. Явные аргументы типа тоже работают, и все формы равнозначны:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> b: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"x"</span>)           <span class="c">// T inferred from the expected type</span>
+<span class="k">val</span> n: <span class="t">Box</span>[<span class="t">Integer</span>] = <span class="k">new</span> <span class="t">Box</span>(<span class="n">9</span>)            <span class="c">// T inferred as Integer</span>
+<span class="k">val</span> b2: <span class="t">Box</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">Box</span>[<span class="t">String</span>](<span class="s">"y"</span>)  <span class="c">// explicit — same result</span>
+<span class="k">val</span> b3 = <span class="k">new</span> <span class="t">Box</span>(<span class="s">"z"</span>)                       <span class="c">// T inferred from the argument</span>
+</code></pre></div>
+<p>Если типы аргументов различаются, выбирается общий для них тип — и в функции, и в конструкторе:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Shape</span> {}
+<span class="k">record</span> <span class="t">Circle</span>(r: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+<span class="k">record</span> <span class="t">Square</span>(side: <span class="t">Int</span>) <span class="k">conforms</span> <span class="t">Shape</span>
+
+<span class="k">def</span> pick[<span class="t">T</span>](a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span> = a
+
+<span class="k">val</span> shape: <span class="t">Shape</span> = <span class="f">pick</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1</span>), <span class="k">new</span> <span class="t">Square</span>(<span class="n">2</span>))   <span class="c">// T is Shape</span>
+<span class="k">val</span> n: <span class="t">Double</span> = <span class="f">pick</span>(<span class="n">1</span>, <span class="n">2.5</span>)                            <span class="c">// T is Double</span>
+<span class="c">// pick("a", 1)                                         // ERROR E0000: nothing in common</span>
+</code></pre></div>
+<ul>
+<li>Литерал списка или словаря подстраивается под другие аргументы: рядом с <code>Shape</code> литерал <code>[new Square(2)]</code> становится <code>List[Shape]</code>.</li>
+<li>Список в переменной сохраняет свой тип, поэтому подходить к нему должен другой аргумент.</li>
+</ul>
+<p>Учитывается и лямбда, если типы её параметров указаны:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loader</span>[<span class="t">K</span>, <span class="t">V</span>](<span class="k">val</span> load: <span class="t">K</span> -&gt; <span class="t">V</span>) {}
+<span class="k">val</span> lengths = <span class="k">new</span> <span class="t">Loader</span>((k: <span class="t">String</span>) -&gt; k.<span class="f">length</span>())     <span class="c">// Loader[String, Int]</span>
+</code></pre></div>
+<p>Для вывода по аргументам каждый параметр типа должен определяться каким-нибудь аргументом. Если определить его нечем, обобщённый тип без аргументов отвергается; укажите ожидаемый тип или явные аргументы типа:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Empty</span>[<span class="t">T</span>] { <span class="k">public</span>: <span class="k">def</span> <span class="k">this</span> {} }
+
+<span class="c">// val bad = new Empty()    // ERROR E0066: raw generic type Empty — nothing to</span>
+                            <span class="c">// infer T from; write `new Empty[String]()` or</span>
+                            <span class="c">// annotate the target</span>
+</code></pre></div>
+<p>Аргументы типа инвариантны (<code>Box[Dog]</code> — это не <code>Box[Animal]</code>); см. <a href="../variables-and-types/#generic-types-java-generics">Переменные и типы</a>.</p>
+<h2 id="operator-overloading">Перегрузка операторов<a class="anchor" href="#operator-overloading" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Бинарные операторы вызывают методы с условленными именами у левого операнда (как в Kotlin): <code>a + b</code> вызывает <code>a.plus(b)</code>, и точно так же <code>-</code> → <code>minus</code>, <code>*</code> → <code>times</code>, <code>/</code> → <code>div</code>, <code>%</code> → <code>rem</code>. Составное присваивание (<code>a += b</code>) использует тот же метод. Если участвует <code>String</code>, <code>+</code> остаётся конкатенацией, а для чисел сохраняется обычная арифметика примитивных типов.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vec</span> {
+  <span class="k">val</span> x: <span class="t">Int</span>
+  <span class="k">val</span> y: <span class="t">Int</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>) { <span class="k">this</span>.x = x; <span class="k">this</span>.y = y }
+  <span class="k">def</span> <span class="f">plus</span>(o: <span class="t">Vec</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x + o.x, <span class="k">this</span>.y + o.y) }
+  <span class="k">def</span> <span class="f">times</span>(k: <span class="t">Int</span>): <span class="t">Vec</span> { <span class="k">return</span> <span class="k">new</span> <span class="t">Vec</span>(<span class="k">this</span>.x * k, <span class="k">this</span>.y * k) }
+}
+
+<span class="k">val</span> v = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) + <span class="k">new</span> <span class="t">Vec</span>(<span class="n">3</span>, <span class="n">4</span>)   <span class="c">// Vec(4, 6)</span>
+<span class="k">val</span> w = <span class="k">new</span> <span class="t">Vec</span>(<span class="n">1</span>, <span class="n">2</span>) * <span class="n">3</span>               <span class="c">// Vec(3, 6)</span>
+</code></pre></div>
+<p>Унарный <code>-a</code> вызывает <code>a.negate()</code>.</p>
+<h3 id="money-and-big-numbers">Деньги и большие числа<a class="anchor" href="#money-and-big-numbers" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>У <code>BigDecimal</code> и <code>BigInteger</code> эти операторы есть без отдельного импорта:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.math.<span class="t">BigDecimal</span> }
+
+<span class="k">val</span> price = <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"19.99"</span>)
+<span class="k">var</span> total = price * <span class="n">3</span> + <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"4.50"</span>)   <span class="c">// 64.47, exactly</span>
+total -= <span class="k">new</span> <span class="t">BigDecimal</span>(<span class="s">"0.47"</span>)
+<span class="f">println</span>(-total / <span class="n">7</span>)                              <span class="c">// -9.142857142857142857142857142857143</span>
+</code></pre></div>
+<ul>
+<li>Другой операнд — того же типа, <code>Int</code> или <code>Long</code>. <code>Double</code> даёт E0001: он не точен.</li>
+<li><code>/</code> для <code>BigDecimal</code> сохраняет 34 значащие цифры, а ровно половину округляет до чётной цифры. Чтобы выбрать самому, вызовите <code>a.divide(b, 2, RoundingMode::HALF_UP)</code>.</li>
+<li><code>==</code>, как и <code>equals</code>, сравнивает и число знаков после запятой: <code>1.0</code> не равно <code>1.00</code>. Используйте <code>a.compareTo(b) == 0</code>.</li>
+</ul>
+<h2 id="enums">Перечисления<a class="anchor" href="#enums" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Перечисления компилируются в обычные перечисления JVM. У констант есть <code>name()</code> / <code>ordinal()</code>; <code>values()</code> и <code>valueOf(String)</code> работают как в Java. С параметрами, как у записи, перечисление хранит данные: каждый параметр становится final-полем с методом чтения, а константы передают аргументы конструктора.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Color</span> { <span class="t">RED</span>, <span class="t">GREEN</span>, <span class="t">BLUE</span> }
+
+<span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+}
+
+<span class="f">println</span>(<span class="s">""</span> + <span class="t">Planet</span>::<span class="t">EARTH</span>.<span class="f">mass</span>())
+<span class="k">foreach</span> p: <span class="t">Planet</span> <span class="k">in</span> <span class="t">Planet</span>::<span class="f">values</span>() {
+  <span class="f">println</span>(p.<span class="f">name</span>() + <span class="s">" = "</span> + p.<span class="f">mass</span>())
+}
+<span class="t">Planet</span>::<span class="f">valueOf</span>(<span class="s">"EARTH"</span>)     <span class="c">// works with java.lang.Enum.valueOf</span>
+</code></pre></div>
+<p>После списка констант перечисление может объявить методы в разделах доступа: методам экземпляра доступны данные константы, статическим — <code>values()</code>. Там же работает <code>static val</code>; он получает значение после констант:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Planet</span>(mass: <span class="t">Double</span>) {
+  <span class="t">MERCURY</span>(<span class="n">3.3e23</span>),
+  <span class="t">EARTH</span>(<span class="n">5.97e24</span>)
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">heavierThan</span>(other: <span class="t">Planet</span>): <span class="t">Boolean</span> {
+    <span class="k">return</span> <span class="k">this</span>.<span class="f">mass</span>() &gt; other.<span class="f">mass</span>()
+  }
+}
+</code></pre></div>
+<h3 id="algebraic-data-types-case-cases">Алгебраические типы данных (варианты с <code>case</code>)<a class="anchor" href="#algebraic-data-types-case-cases" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>С ключевым словом <code>case</code> у каждого варианта могут быть <strong>собственные</strong> поля. Перечисление становится полноценной суммой произведений, и для алгебраического типа данных больше не нужно вручную писать <code>sealed interface</code> и набор <code>record</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Origin</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="k">this</span> <span class="k">match</span> {
+    <span class="k">case</span> c: <span class="t">Circle</span> =&gt; c.<span class="f">radius</span>() * c.<span class="f">radius</span>() * <span class="n">3.14</span>
+    <span class="k">case</span> s: <span class="t">Square</span> =&gt; s.<span class="f">side</span>() * s.<span class="f">side</span>()
+    <span class="k">case</span> o: <span class="t">Origin</span> =&gt; <span class="n">0.0</span>
+  }
+}
+
+<span class="k">val</span> c: <span class="t">Shape</span> = <span class="k">new</span> <span class="t">Circle</span>(<span class="n">2.0</span>)
+c.<span class="f">area</span>()                      <span class="c">// 12.56</span>
+</code></pre></div>
+<p>У варианта с данными (<code>case Circle(radius: Double)</code>) есть типизированные поля с методами чтения; одиночный вариант (<code>case Origin</code>) полей не имеет и записывается как <code>new Origin()</code>. Перечисление преобразуется в <code>sealed interface</code> с одним <code>record</code> на вариант, поэтому проверка полноты (<code>E0042</code>) и разбор в <code>match</code> достаются даром.</p>
+<p>Перечисление с <code>case</code> — это sealed-иерархия, а не <code>java.lang.Enum</code>, поэтому у него нет <code>values()</code>/<code>valueOf()</code>/<code>ordinal()</code>. Если они нужны, используйте форму с константами, описанную выше.</p>
+<p>Поскольку это sealed-иерархия, у перечисления с <code>case</code> могут быть параметры типа, и так можно выразить типы вроде <code>Option</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Opt</span>[<span class="t">T</span>] {
+  <span class="k">case</span> <span class="t">Some</span>(value: <span class="t">T</span>)
+  <span class="k">case</span> <span class="t">Nothing</span>
+}
+
+<span class="k">def</span> <span class="f">describe</span>(o: <span class="t">Opt</span>[<span class="t">String</span>]): <span class="t">String</span> = o <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">Some</span> =&gt; <span class="s">"some: "</span> + s.<span class="f">value</span>()   <span class="c">// s is a Some[String] here</span>
+  <span class="k">case</span> n: <span class="t">Nothing</span> =&gt; <span class="s">"none"</span>
+}
+</code></pre></div>
+<p>Параметры переходят к созданному интерфейсу и к записи каждого варианта, а образец типа восстанавливает аргумент типа проверяемого значения: <code>Some</code> из <code>Opt[String]</code> даёт <code>Some[String]</code>, поэтому <code>s.value()</code> — это <code>String</code>, а не просто <code>T</code>. У формы с константами параметров типа быть не может: она компилируется в <code>java.lang.Enum</code>, а JVM не позволяет ему быть обобщённым.</p>
+<h3 id="a-case-that-needs-its-own-clauses">Вариант, которому нужны собственные части<a class="anchor" href="#a-case-that-needs-its-own-clauses" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>В строке <code>case</code> не может быть ни тела, ни <code>derive!</code>, ни <code>from</code>. Если варианту нужен метод, предикат с проверкой при сборке, собственное кодирование в JSON или разбор регулярным выражением, уберите <code>case</code> и объявите рядом с перечислением <code>record</code>, связанный с ним через <code>conforms</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">enum</span> <span class="t">Msg</span> {
+  <span class="k">case</span> <span class="t">Ping</span>(id: <span class="t">Int</span>)
+  <span class="k">case</span> <span class="t">Pong</span>(id: <span class="t">Int</span>)
+}
+
+<span class="k">record</span> <span class="t">Pang</span>(id: <span class="t">Int</span>) <span class="k">derive</span>!(<span class="t">Json</span>) <span class="k">conforms</span> <span class="t">Msg</span> {   <span class="c">// derive!/from go before conforms</span>
+<span class="k">public</span>:
+  <span class="k">static</span> <span class="k">def</span> <span class="f">idIsKept</span>(): <span class="t">Boolean</span>
+    <span class="k">ensures</span> result
+    = <span class="k">new</span> <span class="t">Pang</span>(<span class="n">3</span>).<span class="f">id</span>() == <span class="n">3</span>
+  <span class="k">def</span> <span class="f">label</span>(): <span class="t">String</span> = <span class="s">"pang "</span> + <span class="f">id</span>()   <span class="c">// methods go under public:</span>
+}
+
+<span class="k">def</span> <span class="f">kind</span>(m: <span class="t">Msg</span>): <span class="t">String</span> = m <span class="k">match</span> {
+  <span class="k">case</span> p: <span class="t">Ping</span> =&gt; <span class="s">"ping"</span>
+  <span class="k">case</span> p: <span class="t">Pong</span> =&gt; <span class="s">"pong"</span>
+  <span class="k">case</span> p: <span class="t">Pang</span> =&gt; <span class="t">Pang</span>::<span class="f">toJson</span>(p)   <span class="c">// leave this out and match reports E0042</span>
+}
+</code></pre></div>
+<p>Запись входит в sealed-набор перечисления, поэтому <code>match</code> всё равно должен её учитывать. Для обобщённого перечисления повторите параметры типа с обеих сторон: <code>record Some[T](value: T) conforms Opt[T]</code>.</p>
+<h2 id="nested-types">Вложенные типы<a class="anchor" href="#nested-types" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>В теле класса, записи или перечисления можно объявлять типы: <code>class</code>, <code>record</code>, <code>interface</code> или <code>enum</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parser</span> {
+  <span class="k">record</span> <span class="t">Pending</span>(name: <span class="t">String</span>, at: <span class="t">Int</span>)      <span class="c">// before the first section: private</span>
+
+<span class="k">public</span>:
+  <span class="k">final</span> <span class="k">class</span> <span class="t">Result</span> {
+    <span class="k">val</span> count: <span class="t">Int</span>
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(count: <span class="t">Int</span>) { <span class="k">this</span>.count = count }
+  }
+  <span class="k">enum</span> <span class="t">Mode</span> { <span class="t">STRICT</span>, <span class="t">LOOSE</span> }
+
+  <span class="k">static</span> <span class="k">def</span> <span class="f">run</span>(mode: <span class="t">Mode</span>): <span class="t">Result</span> = <span class="k">new</span> <span class="t">Result</span>(<span class="k">new</span> <span class="t">Pending</span>(<span class="s">"x"</span>, <span class="n">1</span>).<span class="f">at</span>())
+}
+
+<span class="k">val</span> r: <span class="t">Parser</span>.<span class="t">Result</span> = <span class="t">Parser</span>::<span class="f">run</span>(<span class="t">Parser</span>.<span class="t">Mode</span>::<span class="t">STRICT</span>)
+</code></pre></div>
+<ul>
+<li><strong>Имя.</strong> Внутри внешнего типа используйте простое имя (<code>Result</code>). Снаружи — полное (<code>Parser.Result</code>).</li>
+<li><strong>Нет внешнего экземпляра.</strong> Вложенный тип похож на <code>static</code>-вложенный класс Java. Он не видит полей и параметров типа внешнего типа.</li>
+<li><strong>Доступ.</strong> Его определяет раздел. Вложенный тип в разделе <code>private:</code> или до первого раздела можно назвать только внутри самого внешнего типа, который его содержит (иначе E0015).</li>
+<li><strong>Члены внешнего типа.</strong> Его статические члены пишутся с именем типа (<code>Parser::run(...)</code>). Член <code>private</code> закрыт для всех, кроме собственного типа: внешний и вложенный типы не видят закрытых членов друг друга.</li>
+<li><strong>Глубина.</strong> Вложенные типы сами могут объявлять вложенные типы (<code>A.B.C</code>).</li>
+<li><strong>Перечисления с case.</strong> Варианты вложенного <code>case</code>-перечисления стоят рядом с ним: вместе с <code>Draw.Shape</code> есть <code>Draw.Circle</code>.</li>
+<li><strong>Java.</strong> Имя в JVM — <code>Parser$Result</code>; в коде на Java пишется <code>Parser.Result</code>.</li>
+</ul>
+<p>В теле интерфейса или трейта тоже можно объявлять типы. Они открыты и стоят между методами:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>] {
+  <span class="k">record</span> <span class="t">Ok</span>[<span class="t">T</span>, <span class="t">E</span>](value: <span class="t">T</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">record</span> <span class="t">Err</span>[<span class="t">T</span>, <span class="t">E</span>](error: <span class="t">E</span>) <span class="k">conforms</span> <span class="t">Res</span>[<span class="t">T</span>, <span class="t">E</span>]
+  <span class="k">def</span> <span class="f">isOk</span>(): <span class="t">Boolean</span> = <span class="k">this</span> <span class="k">is</span> <span class="t">Ok</span>
+}
+
+<span class="k">val</span> r: <span class="t">Res</span>[<span class="t">Int</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">Res</span>.<span class="t">Ok</span>[<span class="t">Int</span>, <span class="t">String</span>](<span class="n">3</span>)
+</code></pre></div>
+<h2 id="next-steps">Что дальше<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../inheritance/">Наследование</a> - Расширение классов и реализация интерфейсов</li>
+<li><a href="../java-interop/">Взаимодействие с Java</a> - Работа с классами Java</li>
+<li><a href="../../examples/oop/">Примеры</a> - Объектно-ориентированные примеры</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/classes-and-objects.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../functions/"><span>Назад</span>Функции</a>
+<a class="next" rel="next" href="../inheritance/"><span>Далее</span>Наследование</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#class-definition">Определение классов</a></li>
+<li class="sub"><a href="#basic-class">Простой класс</a></li>
+<li class="sub"><a href="#creating-objects">Создание объектов</a></li>
+<li><a href="#primary-constructors">Первичные конструкторы</a></li>
+<li><a href="#fields">Поля</a></li>
+<li class="sub"><a href="#instance-fields">Поля экземпляра</a></li>
+<li class="sub"><a href="#access-modifiers">Модификаторы доступа</a></li>
+<li class="sub"><a href="#static-members">Статические члены</a></li>
+<li><a href="#constructors">Конструкторы</a></li>
+<li class="sub"><a href="#superclass-arguments">Аргументы суперкласса</a></li>
+<li class="sub"><a href="#classes-without-a-primary-constructor">Классы без первичного конструктора</a></li>
+<li class="sub"><a href="#field-initializers">Инициализаторы полей</a></li>
+<li class="sub"><a href="#checked-exceptions">Проверяемые исключения</a></li>
+<li class="sub"><a href="#what-a-constructors-arguments-may-not-do">Чего нельзя делать в аргументах конструктора</a></li>
+<li><a href="#methods">Методы</a></li>
+<li class="sub"><a href="#instance-methods">Методы экземпляра</a></li>
+<li class="sub"><a href="#method-overloading">Перегрузка методов</a></li>
+<li class="sub"><a href="#getter-and-setter-methods">Геттеры и сеттеры</a></li>
+<li><a href="#the-this-reference">Ссылка this</a></li>
+<li><a href="#records">Записи</a></li>
+<li><a href="#generic-classes">Обобщённые классы</a></li>
+<li><a href="#operator-overloading">Перегрузка операторов</a></li>
+<li class="sub"><a href="#money-and-big-numbers">Деньги и большие числа</a></li>
+<li><a href="#enums">Перечисления</a></li>
+<li class="sub"><a href="#algebraic-data-types-case-cases">Алгебраические типы данных (варианты с case)</a></li>
+<li class="sub"><a href="#a-case-that-needs-its-own-clauses">Вариант, которому нужны собственные части</a></li>
+<li><a href="#nested-types">Вложенные типы</a></li>
+<li><a href="#next-steps">Что дальше</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

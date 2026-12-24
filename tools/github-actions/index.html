@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Continuous Integration - Onion Programming Language</title>
+<meta name="description" content="Check every push on GitHub with one step that installs Onion, then the commands you use yourself.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Continuous Integration - Onion Programming Language">
+<meta property="og:description" content="Check every push on GitHub with one step that installs Onion, then the commands you use yourself.">
+<link rel="canonical" href="https://onion-lang.org/tools/github-actions/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/github-actions/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/github-actions/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="./">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/tools/github-actions/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../compiler/" class="open">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../../design/typed-boundaries/">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li class="open"><a class="tab" href="../compiler/">Tools</a><ul>
+<li><a href="../compiler/">Compiler (onionc)</a></li>
+<li><a href="../script-runner/">Script Runner (onion)</a></li>
+<li><a href="../project-cli/">Project CLI</a></li>
+<li><a href="../repl/">REPL</a></li>
+<li><a href="./" aria-current="page">Continuous Integration</a></li>
+<li><a href="../language-server/">Language Server</a></li>
+</ul></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li><a class="tab" href="../../design/typed-boundaries/">Design Notes</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="continuous-integration">Continuous Integration<a class="anchor" href="#continuous-integration" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#a-workflow-for-a-project">A workflow for a project</a></li>
+<li><a href="#setup-onion">setup-onion</a></li>
+<li><a href="#several-systems-and-java-versions">Several systems and Java versions</a></li>
+<li><a href="#a-script-instead-of-a-project">A script instead of a project</a></li>
+<li><a href="#other-ci-services">Other CI services</a></li>
+<li><a href="#next-steps">Next Steps</a></li>
+</ul></details>
+<p>Check every push on GitHub with one step that installs Onion, then the commands you use yourself.</p>
+<h2 id="a-workflow-for-a-project">A workflow for a project<a class="anchor" href="#a-workflow-for-a-project" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Save this as <code>.github/workflows/ci.yml</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: onion-lang/onion/setup-onion@v0.171.0
+        with:
+          version: 0.171.0
+      - run: onion fmt --check
+      - run: onion check --format github
+      - run: onion test --report-xml target/test-reports/junit.xml
+      - run: onion package
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: build
+          path: |
+            target/test-reports/
+            target/*.jar
+</code></pre></div>
+<ul>
+<li><code>onion fmt --check</code> fails when a file is not formatted, and lists it.</li>
+<li><code>onion check --format github</code> shows each error and warning on its line of the pull request. Add
+<code>--deny-warnings</code> to fail on a warning too.</li>
+<li><code>onion test</code> fails when a test does. The report is JUnit XML, which most CI tools can show.</li>
+<li>Commit <code>onion.lock</code>. The build then uses the same libraries as yours, checked by SHA-256.</li>
+</ul>
+<h2 id="setup-onion"><code>setup-onion</code><a class="anchor" href="#setup-onion" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The step installs a JDK, downloads the release, checks it against the release's <code>checksums.txt</code>,
+and puts <code>onion</code>, <code>onionc</code>, <code>onionjar</code> and <code>onion-lsp</code> on the <code>PATH</code>. It runs on Linux, macOS and
+Windows.</p>
+<div class="table" role="region" aria-label="Input / Default / Meaning" tabindex="0"><table>
+<thead><tr><th>Input</th><th>Default</th><th>Meaning</th></tr>
+</thead>
+<tbody>
+<tr><td><code>version</code></td><td><code>latest</code></td><td>The Onion release. Name one, so that a new release cannot break your build</td></tr>
+<tr><td><code>java-version</code></td><td><code>21</code></td><td>The JDK to install (Temurin). <code>''</code> uses the Java 17 or later that is already there</td></tr>
+<tr><td><code>cache</code></td><td><code>true</code></td><td>Keep downloaded libraries between runs</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Output:</strong> <code>version</code> is the version it installed.</li>
+<li><strong>The part after <code>@</code></strong> is the version of the step itself. Releases have it from <code>v0.171.0</code> on. It can
+install older releases too.</li>
+<li><strong>On Windows,</strong> keep the default shell. In <code>shell: bash</code>, write <code>onion.bat</code>.</li>
+</ul>
+<h2 id="several-systems-and-java-versions">Several systems and Java versions<a class="anchor" href="#several-systems-and-java-versions" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-yaml">jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        java: [<span class="s">'17'</span>, <span class="s">'25'</span>]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: onion-lang/onion/setup-onion@v0.171.0
+        with:
+          version: 0.171.0
+          java-version: ${{ matrix.java }}
+      - run: onion test
+</code></pre></div>
+<h2 id="a-script-instead-of-a-project">A script instead of a project<a class="anchor" href="#a-script-instead-of-a-project" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A script needs no build. Run it, or only compile it to check its types:</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">      - run: onionc -d <span class="s">"$RUNNER_TEMP/out"</span> scripts/report.on
+      - run: onion scripts/report.on --dry-run
+</code></pre></div>
+<h2 id="other-ci-services">Other CI services<a class="anchor" href="#other-ci-services" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Use an image with Java 17 or later, and the installer. This is GitLab CI:</p>
+<div class="code"><pre tabindex="0"><code class="language-yaml">test:
+  image: eclipse-temurin:21
+  script:
+    - curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --version=v0.171.0
+    - export PATH=<span class="s">"$HOME/.local/bin:$PATH"</span>
+    - onion test --coverage --report-xml target/junit.xml
+  coverage: <span class="s">'/Line coverage: ([0-9.]+)%/'</span>
+  artifacts:
+    when: always
+    reports:
+      junit: target/junit.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: target/coverage/cobertura.xml
+</code></pre></div>
+<h2 id="next-steps">Next Steps<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../project-cli/">Project CLI</a> - What each command does</li>
+<li><a href="../compiler/">Compiler (onionc)</a> - Options such as <code>--warn error</code></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/tools/github-actions.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../repl/"><span>Previous</span>REPL</a>
+<a class="next" rel="next" href="../language-server/"><span>Next</span>Language Server</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#a-workflow-for-a-project">A workflow for a project</a></li>
+<li><a href="#setup-onion">setup-onion</a></li>
+<li><a href="#several-systems-and-java-versions">Several systems and Java versions</a></li>
+<li><a href="#a-script-instead-of-a-project">A script instead of a project</a></li>
+<li><a href="#other-ci-services">Other CI services</a></li>
+<li><a href="#next-steps">Next Steps</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

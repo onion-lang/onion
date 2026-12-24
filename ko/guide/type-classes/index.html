@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>타입 클래스 - Onion Programming Language</title>
+<meta name="description" content="타입 클래스는 Onion에 애드혹 다형성을 제공합니다. 타입이 지원해야 하는 연산으로 제네릭을 제약하면 컴파일러가 호출마다 알맞은 구현을 넣어 줍니다. 선언은 Rust의 트레이트와 비슷하며 trait, instance, 컨텍스트 바운드 [T: Trait]를 씁니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="타입 클래스 - Onion Programming Language">
+<meta property="og:description" content="타입 클래스는 Onion에 애드혹 다형성을 제공합니다. 타입이 지원해야 하는 연산으로 제네릭을 제약하면 컴파일러가 호출마다 알맞은 구현을 넣어 줍니다. 선언은 Rust의 트레이트와 비슷하며 trait, instance, 컨텍스트 바운드 [T: Trait]를 씁니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/type-classes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/type-classes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/type-classes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/type-classes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/type-classes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/type-classes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/type-classes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/type-classes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/type-classes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/type-classes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/type-classes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/type-classes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/type-classes/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/type-classes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/type-classes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/type-classes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/type-classes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/type-classes/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="./" aria-current="page">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="../macros/">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="type-classes">타입 클래스<a class="anchor" href="#type-classes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#declaring-a-trait">트레이트 선언하기</a></li>
+<li><a href="#providing-instances">인스턴스 제공하기</a></li>
+<li><a href="#constrained-generics">제약이 있는 제네릭</a></li>
+<li><a href="#ground-dictionary-access">구체적인 타입의 인스턴스에 직접 접근하기</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">제약 함수에서 제약 함수 호출하기</a></li>
+<li><a href="#the-built-in-numeric">내장 Numeric</a></li>
+<li><a href="#your-own-traits">직접 만드는 트레이트</a></li>
+<li><a href="#current-limitations">현재의 제한</a></li>
+</ul></details>
+<p>타입 클래스는 Onion에 <em>애드혹 다형성</em>을 제공합니다. 타입이 지원해야 하는 연산으로 제네릭을 제약하면 컴파일러가 호출마다 알맞은 구현을 넣어 줍니다. 선언은 Rust의 트레이트와 비슷하며 <code>trait</code>, <code>instance</code>, 컨텍스트 바운드 <code>[T: Trait]</code>를 씁니다.</p>
+<h2 id="declaring-a-trait">트레이트 선언하기<a class="anchor" href="#declaring-a-trait" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>trait</code>는 타입 매개변수에 대한 연산을 기술합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+</code></pre></div>
+<p>인터페이스처럼 트레이트에도 기본 메서드를 둘 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="s">"Hi "</span> + <span class="f">name</span>()
+}
+</code></pre></div>
+<h2 id="providing-instances">인스턴스 제공하기<a class="anchor" href="#providing-instances" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>instance</code>는 구체적인 타입에 대해 트레이트를 구현합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Long</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Long</span> = <span class="n">0L</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Long</span>, b: <span class="t">Long</span>): <span class="t">Long</span> = a + b
+}
+</code></pre></div>
+<p>인스턴스는 <strong><code>(trait, type)</code>마다 최대 하나</strong>입니다(일관성). 기본 타입과 박싱된 타입은 같은 타입이므로 <code>Numeric[Int]</code>와 <code>Numeric[Integer]</code>는 하나의 인스턴스이며, 둘 다 선언하면 오류입니다. 이 규칙은 프로그램 전체에 적용됩니다. 다른 <code>module</code>이나 다른 파일에 <code>instance Numeric[Int]</code>를 또 써도 같은 오류입니다(E0097).</p>
+<p>인스턴스는 그것이 필요한 코드의 모듈, 트레이트의 모듈, 타입의 모듈, 또는 <code>module</code> 줄이 없는 파일에 선언되어 있으면 찾을 수 있습니다.</p>
+<h2 id="constrained-generics">제약이 있는 제네릭<a class="anchor" href="#constrained-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>[T: Numeric]</code>라고 쓰면 <code>T</code>에 <code>Numeric</code> 인스턴스가 있어야 합니다. 본문에서는 <code>Numeric[T]::method(...)</code>로 트레이트의 메서드를 호출합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Double</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Double</span> = <span class="n">0.0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]))     <span class="c">// =&gt; 10</span>
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1.5</span>, <span class="n">2.5</span>, <span class="n">3.0</span>]))  <span class="c">// =&gt; 7.0</span>
+}
+</code></pre></div>
+<p>컴파일러가 호출마다 추론된 <code>T</code>의 인스턴스를 찾아 대신 넘겨 주므로 직접 쓸 일이 없습니다. 인스턴스가 없는 타입으로 제약 함수를 호출하면 실행 중 실패가 아니라 컴파일 오류입니다.</p>
+<p>컨텍스트 바운드는 <code>extends</code> 상한과 함께 쓸 수도, 여러 개 쓸 수도 있습니다: <code>[T extends Comparable[T]: Numeric]</code>, <code>[T: Numeric, U: Numeric]</code>.</p>
+<h2 id="ground-dictionary-access">구체적인 타입의 인스턴스에 직접 접근하기<a class="anchor" href="#ground-dictionary-access" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>제네릭 밖에서도 <code>Trait[ConcreteType]::method(...)</code>를 바로 쓸 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="t">Numeric</span>[<span class="t">Integer</span>]::<span class="f">plus</span>(<span class="n">3</span>, <span class="n">4</span>))  <span class="c">// =&gt; 7</span>
+}
+</code></pre></div>
+<h2 id="constrained-functions-calling-constrained-functions">제약 함수에서 제약 함수 호출하기<a class="anchor" href="#constrained-functions-calling-constrained-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>제약 함수는 같은 추상 타입 매개변수로 다른 제약 함수를 호출할 수 있으며, 인스턴스는 자동으로 전달됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+<span class="k">def</span> sumTwice[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(<span class="f">sum</span>(xs), <span class="f">sum</span>(xs))
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sumTwice</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))  <span class="c">// =&gt; 12</span>
+}
+</code></pre></div>
+<h2 id="the-built-in-numeric">내장 <code>Numeric</code><a class="anchor" href="#the-built-in-numeric" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion에는 <code>zero</code>, <code>one</code>, <code>plus</code>, <code>times</code>가 있는 트레이트 <code>onion.typeclass.Numeric[T]</code>가 하나 들어 있습니다. 임포트하면 아래 인스턴스를 <code>instance</code> 선언 없이 쓸 수 있습니다.</p>
+<div class="table" role="region" aria-label="타입 / 인스턴스 / 비고" tabindex="0"><table>
+<thead><tr><th>타입</th><th>인스턴스</th><th>비고</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code>, <code>Long</code></td><td>정확</td><td>오버플로가 나면 <code>ArithmeticException</code>이 발생</td></tr>
+<tr><td><code>Double</code>, <code>Float</code></td><td>부동 소수점</td><td><code>Float</code>는 float 정밀도로 더함</td></tr>
+<tr><td><code>BigInteger</code>, <code>BigDecimal</code></td><td>임의 정밀도</td><td><code>BigDecimal</code>은 반올림하지 않음</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.typeclass.<span class="t">Numeric</span> }
+
+<span class="k">def</span> total[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">3</span>, <span class="n">4</span>]))        <span class="c">// =&gt; 7, an Int</span>
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">1.5</span>, <span class="n">2.0</span>]))    <span class="c">// =&gt; 3.5</span>
+}
+</code></pre></div>
+<ul>
+<li>다른 타입에는 네 메서드를 모두 갖춘 <code>instance Numeric[Short] { ... }</code>를 직접 작성하세요.</li>
+<li>표에 있는 타입의 인스턴스를 또 선언하면(예: <code>instance Numeric[Int]</code>) E0097입니다.</li>
+<li>Java 코드는 <code>Numeric.forInt()</code>, <code>forLong()</code>, <code>forDouble()</code>, <code>forFloat()</code>, <code>forBigInteger()</code>, <code>forBigDecimal()</code>에서 인스턴스를 얻습니다.</li>
+<li><code>Stats::sum</code>은 아직 이를 쓰지 않습니다(RFC #2760).</li>
+</ul>
+<h2 id="your-own-traits">직접 만드는 트레이트<a class="anchor" href="#your-own-traits" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>타입 클래스는 숫자에만 쓰는 것이 아닙니다. 필요한 트레이트를 무엇이든 정의하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Eq</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">Boolean</span>
+}
+<span class="k">instance</span> <span class="t">Eq</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Boolean</span> = a == b
+}
+
+<span class="k">def</span> allSame[<span class="t">T</span>: <span class="t">Eq</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">Boolean</span> {
+  <span class="k">if</span> xs.<span class="f">size</span>() &lt; <span class="n">2</span> { <span class="k">return</span> <span class="k">true</span> }
+  <span class="k">val</span> head: <span class="t">T</span> = xs.<span class="f">get</span>(<span class="n">0</span>)
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs {
+    <span class="k">if</span> !<span class="t">Eq</span>[<span class="t">T</span>]::<span class="f">eq</span>(head, x) { <span class="k">return</span> <span class="k">false</span> }
+  }
+  <span class="k">return</span> <span class="k">true</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">7</span>, <span class="n">7</span>]))  <span class="c">// =&gt; true</span>
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">8</span>, <span class="n">7</span>]))  <span class="c">// =&gt; false</span>
+}
+</code></pre></div>
+<h2 id="current-limitations">현재의 제한<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>첫 버전은 흔한 경우에 집중합니다.</p>
+<ul>
+<li>매개변수가 하나인 트레이트(<code>trait C[T]</code>).</li>
+<li>함수와 메서드의 컨텍스트 바운드(<code>def f[T: C]</code>). 제네릭 <em>클래스</em>의 바운드(<code>class Box[T: C]</code>)는 구문으로 받아들이지만 아직 강제하지 않습니다.</li>
+<li>트레이트의 메서드는 <code>Trait[T]::method(...)</code>로 명시적으로 호출합니다. <code>value.method(...)</code> 형태의 UFCS는 아직 쓸 수 없습니다.</li>
+<li>인스턴스는 구체적인 타입용이며(<code>instance Numeric[Integer]</code>), 타입 매개변수를 가질 수 없습니다(<code>instance Numeric[List[T]]</code>).</li>
+<li><code>Numeric</code>이 유일한 내장 트레이트입니다. 내장 <code>Eq</code>/<code>Ord</code>는 아직 없습니다.</li>
+<li>내장 트레이트의 <code>Numeric[Int]::zero()</code>처럼 다른 패키지의 트레이트에 직접 접근하면 지금은 E0003입니다(#2962). 대신 제약 함수에서 호출하세요.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/type-classes.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../collections/"><span>이전</span>컬렉션</a>
+<a class="next" rel="next" href="../shapes/"><span>다음</span>Shape</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#declaring-a-trait">트레이트 선언하기</a></li>
+<li><a href="#providing-instances">인스턴스 제공하기</a></li>
+<li><a href="#constrained-generics">제약이 있는 제네릭</a></li>
+<li><a href="#ground-dictionary-access">구체적인 타입의 인스턴스에 직접 접근하기</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">제약 함수에서 제약 함수 호출하기</a></li>
+<li><a href="#the-built-in-numeric">내장 Numeric</a></li>
+<li><a href="#your-own-traits">직접 만드는 트레이트</a></li>
+<li><a href="#current-limitations">현재의 제한</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>스크립팅과 CLI - Onion Programming Language</title>
+<meta name="description" content="Onion은 명령줄 스크립트와 작은 자동화 작업에 잘 맞습니다. 이 페이지에서는 인수 해석, 프로세스 실행, 파일 입출력의 실용적인 패턴을 보여 줍니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="스크립팅과 CLI - Onion Programming Language">
+<meta property="og:description" content="Onion은 명령줄 스크립트와 작은 자동화 작업에 잘 맞습니다. 이 페이지에서는 인수 해석, 프로세스 실행, 파일 입출력의 실용적인 패턴을 보여 줍니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/examples/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/scripting/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/scripting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/scripting/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../../guide/overview/">언어 가이드</a></li>
+<li><a href="../../guide/testing/">실무에서 쓰기</a></li>
+<li><a href="../overview/" class="open">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../../guide/overview/">언어 가이드</a></li>
+<li><a class="tab" href="../../guide/testing/">실무에서 쓰기</a></li>
+<li class="open"><a class="tab" href="../overview/">예제</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic/">기본 프로그램</a></li>
+<li><a href="../oop/">객체 지향 예제</a></li>
+<li><a href="../tools/">도구</a></li>
+<li><a href="../functional/">함수형 프로그래밍</a></li>
+<li><a href="./" aria-current="page">스크립팅과 CLI</a></li>
+<li><a href="../json-http/">JSON과 HTTP</a></li>
+<li><a href="../async/">비동기와 동시성</a></li>
+<li><a href="../error-handling/">오류 처리</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting-cli-examples">스크립팅과 CLI 예제<a class="anchor" href="#scripting-cli-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#parsing-command-line-arguments">명령줄 인수 해석하기</a></li>
+<li><a href="#reading-and-writing-files">파일 읽고 쓰기</a></li>
+<li><a href="#running-shell-commands">셸 명령 실행하기</a></li>
+<li><a href="#static-imports-for-cleaner-scripts">정적 임포트로 스크립트 깔끔하게 쓰기</a></li>
+<li><a href="#complete-example-cli-config-file">완성 예제: CLI와 설정 파일</a></li>
+<li><a href="#process-pipeline-example">프로세스 파이프라인 예제</a></li>
+<li><a href="#unit-converter-with-extension-methods">확장 메서드로 만드는 단위 변환기</a></li>
+<li><a href="#reading-a-log-and-reporting-the-lines-that-would-not-read">로그를 읽고, 읽지 못한 줄 알리기</a></li>
+<li><a href="#editing-a-config-without-destroying-it">설정을 망가뜨리지 않고 편집하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>Onion은 명령줄 스크립트와 작은 자동화 작업에 잘 맞습니다. 이 페이지에서는 인수 해석, 프로세스 실행, 파일 입출력의 실용적인 패턴을 보여 줍니다.</p>
+<h2 id="parsing-command-line-arguments">명령줄 인수 해석하기<a class="anchor" href="#parsing-command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Args</code> 모듈로 플래그, 옵션, 위치 인수를 해석합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> parsed = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">val</span> name: <span class="t">String</span> = parsed.<span class="f">option</span>(<span class="s">"name"</span>, <span class="s">"World"</span>)
+<span class="k">val</span> count: <span class="t">Int</span> = parsed.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)
+<span class="k">val</span> verbose: <span class="t">Boolean</span> = parsed.<span class="f">flag</span>(<span class="s">"verbose"</span>)
+<span class="k">val</span> rest: <span class="t">List</span>[<span class="t">String</span>] = parsed.<span class="f">positional</span>()
+
+<span class="k">if</span> verbose {
+  <span class="f">println</span>(<span class="s">"name="</span> + name + <span class="s">" count="</span> + count)
+}
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; count; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+}
+</code></pre></div>
+<p>다음과 같이 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion greet.on --name Alice --count 3 --verbose
+</code></pre></div>
+<h2 id="reading-and-writing-files">파일 읽고 쓰기<a class="anchor" href="#reading-and-writing-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>file"..."</code> 리소스 리터럴을 쓰고, 경로가 동적이면 <code>file(...)</code> 함수를 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> content: <span class="t">String</span> = <span class="f">file</span>(<span class="s">"input.txt"</span>).<span class="f">text</span>()
+<span class="f">println</span>(<span class="s">"Read "</span> + content.<span class="f">length</span>() + <span class="s">" characters"</span>)
+
+<span class="f">file</span>(<span class="s">"output.txt"</span>).<span class="f">write</span>(<span class="s">"Hello from Onion</span><span class="e">\n</span><span class="s">"</span>)
+</code></pre></div>
+<p>CSV 파일도 지원합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> rows: <span class="t">List</span>[<span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>]] = <span class="f">file</span>(<span class="s">"data.csv"</span>).<span class="f">csvRows</span>()
+<span class="k">foreach</span> row: <span class="t">Object</span> <span class="k">in</span> rows {
+  <span class="k">val</span> m = row <span class="k">as</span> <span class="t">Map</span>
+  <span class="f">println</span>(<span class="s">"name="</span> + m.<span class="f">get</span>(<span class="s">"name"</span>) + <span class="s">" age="</span> + m.<span class="f">get</span>(<span class="s">"age"</span>))
+}
+</code></pre></div>
+<h2 id="running-shell-commands">셸 명령 실행하기<a class="anchor" href="#running-shell-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Proc</code> 모듈을 쓰면 외부 프로그램을 실행하고 출력을 캡처하기 쉽습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"git"</span>, <span class="s">"status"</span>)
+<span class="k">if</span> result.<span class="f">succeeded</span>() {
+  <span class="f">println</span>(result.<span class="f">stdout</span>())
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"failed: "</span> + result.<span class="f">stderr</span>())
+}
+</code></pre></div>
+<p>셸을 거쳐 파이프라인을 실행할 수도 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> sorted = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"cat words.txt | sort | uniq -c"</span>)
+<span class="f">println</span>(sorted.<span class="f">stdout</span>())
+</code></pre></div>
+<h2 id="static-imports-for-cleaner-scripts">정적 임포트로 스크립트 깔끔하게 쓰기<a class="anchor" href="#static-imports-for-cleaner-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>정적 메서드를 하나씩 임포트하면 클래스 이름을 되풀이하지 않아도 됩니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span>::max; java.lang.<span class="t">Math</span>::min; }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="f">min</span>(<span class="n">10</span>, <span class="n">20</span>))
+</code></pre></div>
+<p>클래스의 정적 멤버 전체를 임포트할 수도 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span> }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="t">Math</span>::<span class="t">PI</span>)
+</code></pre></div>
+<h2 id="complete-example-cli-config-file">완성 예제: CLI와 설정 파일<a class="anchor" href="#complete-example-cli-config-file" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>ConfigApp.on</code></strong> 은 인수 해석과 YAML 설정 파일을 결합합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">ServerConfig</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Yaml</span>)
+
+<span class="k">def</span> <span class="f">defaultConfig</span>(): <span class="t">ServerConfig</span> {
+  <span class="k">return</span> <span class="k">new</span> <span class="t">ServerConfig</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>, <span class="k">false</span>)
+}
+
+<span class="k">val</span> parsed = <span class="t">Args</span>::<span class="f">parse</span>(args)
+<span class="k">val</span> configPath: <span class="t">String</span> = parsed.<span class="f">option</span>(<span class="s">"config"</span>, <span class="s">""</span>)
+<span class="k">val</span> portOverride: <span class="t">Int</span> = parsed.<span class="f">intOption</span>(<span class="s">"port"</span>, -<span class="n">1</span>)
+<span class="k">val</span> debugFlag: <span class="t">Boolean</span> = parsed.<span class="f">flag</span>(<span class="s">"debug"</span>)
+
+<span class="k">val</span> base: <span class="t">ServerConfig</span> =
+  <span class="k">if</span> configPath.<span class="f">length</span>() &gt; <span class="n">0</span> {
+    <span class="k">val</span> loaded = <span class="t">ServerConfig</span>::<span class="f">fromYaml</span>(<span class="f">file</span>(configPath).<span class="f">text</span>())
+    <span class="k">if</span> loaded != <span class="k">null</span> { loaded } <span class="k">else</span> { <span class="f">defaultConfig</span>() }
+  } <span class="k">else</span> {
+    <span class="f">defaultConfig</span>()
+  }
+
+<span class="k">val</span> port = <span class="k">if</span> portOverride &gt;= <span class="n">0</span> { portOverride } <span class="k">else</span> { base.<span class="f">port</span>() }
+<span class="k">val</span> debug = <span class="k">if</span> debugFlag { <span class="k">true</span> } <span class="k">else</span> { base.<span class="f">debug</span>() }
+
+<span class="f">println</span>(<span class="s">"host="</span> + base.<span class="f">host</span>())
+<span class="f">println</span>(<span class="s">"port="</span> + port)
+<span class="f">println</span>(<span class="s">"debug="</span> + debug)
+</code></pre></div>
+<p>다음과 같이 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ConfigApp.on --config server.yaml --port 9000 --debug
+</code></pre></div>
+<h2 id="process-pipeline-example">프로세스 파이프라인 예제<a class="anchor" href="#process-pipeline-example" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>ShellPipeline.on</code></strong> 은 <code>wc</code>, <code>sort</code>, <code>head</code>를 파이프라인으로 실행합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> inputPath = <span class="s">"words.txt"</span>
+
+<span class="k">val</span> countResult = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"wc"</span>, <span class="s">"-l"</span>, inputPath)
+<span class="f">println</span>(<span class="s">"wc exit="</span> + countResult.<span class="f">status</span>() + <span class="s">" out="</span> + countResult.<span class="f">stdout</span>().<span class="f">trim</span>())
+
+<span class="k">val</span> pipelineResult = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"sort "</span> + inputPath + <span class="s">" | head -n 3"</span>)
+<span class="f">println</span>(pipelineResult.<span class="f">stdout</span>())
+</code></pre></div>
+<h2 id="unit-converter-with-extension-methods">확장 메서드로 만드는 단위 변환기<a class="anchor" href="#unit-converter-with-extension-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>UnitConverter.on</code></strong> 은 확장 메서드로 <code>Double</code>에 단위 변환을 추가합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">Double</span> {
+  <span class="k">def</span> <span class="f">celsiusToFahrenheit</span>(): <span class="t">Double</span> {
+    <span class="k">return</span> <span class="k">this</span> * <span class="n">9.0</span> / <span class="n">5.0</span> + <span class="n">32.0</span>
+  }
+  <span class="k">def</span> <span class="f">kilometersToMiles</span>(): <span class="t">Double</span> {
+    <span class="k">return</span> <span class="k">this</span> * <span class="n">0.621371</span>
+  }
+  <span class="k">def</span> <span class="f">rounded</span>(decimals: <span class="t">Int</span>): <span class="t">Double</span> {
+    <span class="k">val</span> factor = <span class="t">Math</span>::<span class="f">pow</span>(<span class="n">10.0</span>, decimals <span class="k">as</span> <span class="t">Double</span>)
+    <span class="k">return</span> (<span class="t">Math</span>::<span class="f">round</span>(<span class="k">this</span> * factor) <span class="k">as</span> <span class="t">Double</span>) / factor
+  }
+}
+
+<span class="k">val</span> celsius = <span class="n">25.0</span>
+<span class="f">println</span>(celsius + <span class="s">"C = "</span> + celsius.<span class="f">celsiusToFahrenheit</span>().<span class="f">rounded</span>(<span class="n">2</span>) + <span class="s">"F"</span>)
+</code></pre></div>
+<h2 id="reading-a-log-and-reporting-the-lines-that-would-not-read">로그를 읽고, 읽지 못한 줄 알리기<a class="anchor" href="#reading-a-log-and-reporting-the-lines-that-would-not-read" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parseAll</code>은 형식이 잘못된 줄을 흔적 없이 버립니다. shape는 줄마다 <code>Outcome</code>을 하나씩 반환하므로, 읽은 행과 나머지가 실패한 이유를 줄 번호와 함께 모두 얻습니다.</p>
+<p><strong><code>LogLines.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> log = <span class="s">"10.0.0.1 GET /a 200</span><span class="e">\n</span><span class="s">broken line</span><span class="e">\n</span><span class="s">10.0.0.2 GET /b 404"</span>
+  <span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(log, <span class="t">Origin</span>::<span class="f">atLine</span>(<span class="s">"access.log"</span>, <span class="n">1</span>))
+
+  <span class="k">val</span> rows = <span class="t">Outcome</span>::<span class="f">values</span>(each)
+  <span class="k">val</span> bad = <span class="t">Outcome</span>::<span class="f">defects</span>(each)
+
+  <span class="f">println</span>(rows.size + <span class="s">" read, "</span> + bad.size + <span class="s">" not read"</span>)
+  <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> bad {
+    <span class="f">println</span>(<span class="s">"  line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+  }
+
+  <span class="k">val</span> first = rows[<span class="n">0</span>] <span class="k">as</span> <span class="t">Access</span>
+  <span class="f">println</span>(<span class="t">Access</span>::<span class="f">common</span>().<span class="f">print</span>(first))
+}
+</code></pre></div>
+<h2 id="editing-a-config-without-destroying-it">설정을 망가뜨리지 않고 편집하기<a class="anchor" href="#editing-a-config-without-destroying-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>ConfigEdit.on</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+}
+
+<span class="k">tool</span> <span class="f">setport</span>(path: <span class="t">String</span>, port: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(path), <span class="f">write</span>(path), console }
+{
+  <span class="k">val</span> read = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>())
+  <span class="k">if</span> read.<span class="f">isBad</span>() { <span class="k">return</span> <span class="n">1</span> }
+  <span class="k">val</span> out = read.<span class="f">get</span>().edit { v -&gt; v.<span class="f">copy</span>(port = port) }.<span class="f">render</span>()
+  <span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"port -&gt; "</span> + port)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>주석, 빈 줄, 키 순서, 간격, 알 수 없는 키가 모두 그대로 남고, <code>diff</code>에는 한 줄만 나타납니다. <code>--plan</code>은 아무 일도 일어나기 전에 읽기와 쓰기를 보여 줍니다.</p>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../json-http/">JSON과 HTTP</a> - 네트워크와 데이터 형식 스크립팅</li>
+<li><a href="../error-handling/">오류 처리</a> - 입력을 검증하고 실패 처리하기</li>
+<li><a href="../../../tools/script-runner/">스크립트 실행기</a> - 스크립트 바로 실행하기</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/examples/scripting.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../functional/"><span>이전</span>함수형 프로그래밍</a>
+<a class="next" rel="next" href="../json-http/"><span>다음</span>JSON과 HTTP</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#parsing-command-line-arguments">명령줄 인수 해석하기</a></li>
+<li><a href="#reading-and-writing-files">파일 읽고 쓰기</a></li>
+<li><a href="#running-shell-commands">셸 명령 실행하기</a></li>
+<li><a href="#static-imports-for-cleaner-scripts">정적 임포트로 스크립트 깔끔하게 쓰기</a></li>
+<li><a href="#complete-example-cli-config-file">완성 예제: CLI와 설정 파일</a></li>
+<li><a href="#process-pipeline-example">프로세스 파이프라인 예제</a></li>
+<li><a href="#unit-converter-with-extension-methods">확장 메서드로 만드는 단위 변환기</a></li>
+<li><a href="#reading-a-log-and-reporting-the-lines-that-would-not-read">로그를 읽고, 읽지 못한 줄 알리기</a></li>
+<li><a href="#editing-a-config-without-destroying-it">설정을 망가뜨리지 않고 편집하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asynchronität und Nebenläufigkeit - Onion Programming Language</title>
+<meta name="description" content="Onion bietet den Typ Future und die Notation do[Future] für asynchrone Programmierung.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Asynchronität und Nebenläufigkeit - Onion Programming Language">
+<meta property="og:description" content="Onion bietet den Typ Future und die Notation do[Future] für asynchrone Programmierung.">
+<link rel="canonical" href="https://onion-lang.org/de/examples/async/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/async/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/async/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/async/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/async/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/async/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/async/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/async/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/async/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/async/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/async/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/async/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/examples/async/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/async/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/async/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/async/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/async/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/async/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a href="../../guide/overview/">Sprachführer</a></li>
+<li><a href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li><a href="../overview/" class="open">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Erste Schritte</a></li>
+<li><a class="tab" href="../../guide/overview/">Sprachführer</a></li>
+<li><a class="tab" href="../../guide/testing/">Arbeiten mit Onion</a></li>
+<li class="open"><a class="tab" href="../overview/">Beispiele</a><ul>
+<li><a href="../overview/">Überblick</a></li>
+<li><a href="../basic/">Einfache Programme</a></li>
+<li><a href="../oop/">Objektorientierte Beispiele</a></li>
+<li><a href="../tools/">Werkzeuge</a></li>
+<li><a href="../functional/">Funktionale Programmierung</a></li>
+<li><a href="../scripting/">Skripte und Kommandozeile</a></li>
+<li><a href="../json-http/">JSON und HTTP</a></li>
+<li><a href="./" aria-current="page">Asynchronität und Nebenläufigkeit</a></li>
+<li><a href="../error-handling/">Fehlerbehandlung</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="async-concurrency-examples">Beispiele zu Asynchronität und Nebenläufigkeit<a class="anchor" href="#async-concurrency-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#creating-futures">Futures erzeugen</a></li>
+<li><a href="#waiting-for-multiple-futures">Auf mehrere Futures warten</a></li>
+<li><a href="#do-notation">do-Notation</a></li>
+<li><a href="#error-handling">Fehlerbehandlung</a></li>
+<li><a href="#complete-example-async-downloader">Vollständiges Beispiel: asynchroner Downloader</a></li>
+<li><a href="#racing-futures">Wettlauf zwischen Futures</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p>Onion bietet den Typ <code>Future</code> und die Notation <code>do[Future]</code> für asynchrone Programmierung.</p>
+<h2 id="creating-futures">Futures erzeugen<a class="anchor" href="#creating-futures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mit <code>Future::async</code> führen Sie Arbeit im Hintergrund aus.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchPage</span>(url: <span class="t">String</span>, delayMs: <span class="t">Long</span>): <span class="t">Future</span>[<span class="t">String</span>] {
+  <span class="k">return</span> <span class="t">Future</span>::async {
+    <span class="t">Thread</span>::<span class="f">sleep</span>(delayMs)
+    <span class="s">"body of "</span> + url
+  }
+}
+
+<span class="k">val</span> f = <span class="f">fetchPage</span>(<span class="s">"https://example.com"</span>, <span class="n">100L</span>)
+<span class="f">println</span>(f.<span class="f">getOrElse</span>(<span class="s">"failed"</span>))
+</code></pre></div>
+<h2 id="waiting-for-multiple-futures">Auf mehrere Futures warten<a class="anchor" href="#waiting-for-multiple-futures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Starten Sie mehrere Futures und warten Sie auf alle.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> f1 = <span class="f">fetchPage</span>(<span class="s">"a"</span>, <span class="n">50L</span>)
+<span class="k">val</span> f2 = <span class="f">fetchPage</span>(<span class="s">"b"</span>, <span class="n">30L</span>)
+<span class="k">val</span> f3 = <span class="f">fetchPage</span>(<span class="s">"c"</span>, <span class="n">40L</span>)
+
+<span class="t">Future</span>::<span class="f">all</span>(f1, f2, f3).<span class="f">onSuccess</span>((results: <span class="t">List</span>[<span class="t">String</span>]) -&gt; {
+  <span class="f">println</span>(<span class="s">"Downloaded "</span> + results.size + <span class="s">" pages"</span>)
+  <span class="k">foreach</span> r: <span class="t">String</span> <span class="k">in</span> results {
+    <span class="f">println</span>(<span class="s">"  "</span> + r)
+  }
+})
+</code></pre></div>
+<h2 id="do-notation">do-Notation<a class="anchor" href="#do-notation" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Verketten Sie Futures mit <code>do[Future]</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> combined: <span class="t">Future</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Future</span>] {
+  a &lt;- <span class="f">fetchPage</span>(<span class="s">"page-a"</span>, <span class="n">20L</span>)
+  b &lt;- <span class="f">fetchPage</span>(<span class="s">"page-b"</span>, <span class="n">20L</span>)
+  <span class="k">yield</span> a.<span class="f">length</span>() + <span class="s">":"</span> + b.<span class="f">length</span>()
+}
+
+<span class="f">println</span>(combined.<span class="f">getOrElse</span>(<span class="s">"failed"</span>))
+</code></pre></div>
+<h2 id="error-handling">Fehlerbehandlung<a class="anchor" href="#error-handling" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Behandeln Sie Fehlschläge mit <code>onFailure</code>, <code>recover</code> oder <code>recoverWith</code>.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> risky: <span class="t">Future</span>[<span class="t">Int</span>] = <span class="t">Future</span>::<span class="f">failed</span>(<span class="k">new</span> <span class="t">Exception</span>(<span class="s">"simulated failure"</span>))
+
+risky.<span class="f">onFailure</span>((error: <span class="t">Throwable</span>) -&gt; {
+  <span class="f">println</span>(<span class="s">"caught: "</span> + error.<span class="f">getMessage</span>())
+})
+
+<span class="k">val</span> recovered = risky.<span class="f">recover</span>((error: <span class="t">Throwable</span>) -&gt; {
+  <span class="f">println</span>(<span class="s">"recovering from "</span> + error.<span class="f">getMessage</span>())
+  <span class="k">return</span> <span class="n">0</span>
+})
+
+<span class="f">println</span>(<span class="s">"value="</span> + recovered.<span class="f">getOrElse</span>(-<span class="n">1</span>))
+</code></pre></div>
+<h2 id="complete-example-async-downloader">Vollständiges Beispiel: asynchroner Downloader<a class="anchor" href="#complete-example-async-downloader" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>AsyncDownloader.on</code></strong> lädt mehrere simulierte Seiten gleichzeitig herunter und sammelt die Ergebnisse.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">fetchPage</span>(url: <span class="t">String</span>, delayMs: <span class="t">Long</span>): <span class="t">Future</span>[<span class="t">String</span>] {
+  <span class="k">return</span> <span class="t">Future</span>::async {
+    <span class="t">Thread</span>::<span class="f">sleep</span>(delayMs)
+    <span class="s">"body of "</span> + url
+  }
+}
+
+<span class="k">val</span> urls = [
+  <span class="s">"https://example.com/a"</span>,
+  <span class="s">"https://example.com/b"</span>,
+  <span class="s">"https://example.com/c"</span>
+]
+
+<span class="k">val</span> f1 = <span class="f">fetchPage</span>(urls[<span class="n">0</span>] <span class="k">as</span> <span class="t">String</span>, <span class="n">50L</span>)
+<span class="k">val</span> f2 = <span class="f">fetchPage</span>(urls[<span class="n">1</span>] <span class="k">as</span> <span class="t">String</span>, <span class="n">30L</span>)
+<span class="k">val</span> f3 = <span class="f">fetchPage</span>(urls[<span class="n">2</span>] <span class="k">as</span> <span class="t">String</span>, <span class="n">40L</span>)
+
+<span class="t">Future</span>::<span class="f">all</span>(f1, f2, f3).<span class="f">onSuccess</span>((results: <span class="t">List</span>[<span class="t">String</span>]) -&gt; {
+  <span class="f">println</span>(<span class="s">"Downloaded "</span> + results.size + <span class="s">" pages"</span>)
+})
+
+<span class="k">val</span> combined: <span class="t">Future</span>[<span class="t">String</span>] = <span class="k">do</span>[<span class="t">Future</span>] {
+  a &lt;- <span class="f">fetchPage</span>(<span class="s">"page-a"</span>, <span class="n">20L</span>)
+  b &lt;- <span class="f">fetchPage</span>(<span class="s">"page-b"</span>, <span class="n">20L</span>)
+  <span class="k">yield</span> a.<span class="f">length</span>() + <span class="s">":"</span> + b.<span class="f">length</span>()
+}
+
+<span class="f">println</span>(combined.<span class="f">getOrElse</span>(<span class="s">"failed"</span>))
+</code></pre></div>
+<h2 id="racing-futures">Wettlauf zwischen Futures<a class="anchor" href="#racing-futures" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Mit <code>race</code> erhalten Sie den Wert des Futures, das zuerst fertig wird.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> fast = <span class="f">fetchPage</span>(<span class="s">"fast"</span>, <span class="n">10L</span>)
+<span class="k">val</span> slow = <span class="f">fetchPage</span>(<span class="s">"slow"</span>, <span class="n">100L</span>)
+<span class="k">val</span> winner = fast.<span class="f">race</span>(slow)
+<span class="f">println</span>(<span class="s">"winner: "</span> + winner.<span class="f">getOrElse</span>(<span class="s">"none"</span>))
+</code></pre></div>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../json-http/">JSON und HTTP</a> - Futures mit HTTP-Anfragen kombinieren</li>
+<li><a href="../error-handling/">Fehlerbehandlung</a> - Asynchrone Fehlschläge behandeln</li>
+<li><a href="../../../reference/stdlib/">Standardbibliothek</a> - Vollständige API von Future</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/examples/async.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../json-http/"><span>Zurück</span>JSON und HTTP</a>
+<a class="next" rel="next" href="../error-handling/"><span>Weiter</span>Fehlerbehandlung</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#creating-futures">Futures erzeugen</a></li>
+<li><a href="#waiting-for-multiple-futures">Auf mehrere Futures warten</a></li>
+<li><a href="#do-notation">do-Notation</a></li>
+<li><a href="#error-handling">Fehlerbehandlung</a></li>
+<li><a href="#complete-example-async-downloader">Vollständiges Beispiel: asynchroner Downloader</a></li>
+<li><a href="#racing-futures">Wettlauf zwischen Futures</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

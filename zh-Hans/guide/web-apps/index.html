@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web 应用 - Onion Programming Language</title>
+<meta name="description" content="Onion 只用标准库，就能提供单页应用（SPA）以及它背后的 JSON API。页面由浏览器渲染，服务器只处理记录。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Web 应用 - Onion Programming Language">
+<meta property="og:description" content="Onion 只用标准库，就能提供单页应用（SPA）以及它背后的 JSON API。页面由浏览器渲染，服务器只处理记录。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/web-apps/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/web-apps/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/web-apps/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/web-apps/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/web-apps/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/web-apps/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/web-apps/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/web-apps/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/web-apps/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/web-apps/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/web-apps/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/web-apps/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/web-apps/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/web-apps/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/web-apps/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/web-apps/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/web-apps/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="../overview/">语言指南</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="../basic-syntax/">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="../control-flow/">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="../inheritance/">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="../macros/">宏</a></li>
+<li><a href="./" aria-current="page">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="web-apps">Web 应用<a class="anchor" href="#web-apps" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#start-one">创建一个应用</a></li>
+<li><a href="#a-complete-app">一个完整的应用</a></li>
+<li><a href="#routes">路由</a></li>
+<li><a href="#query-parameters">查询参数</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#login">登录</a></li>
+<li class="sub"><a href="#limit-the-attempts">限制尝试次数</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">重启后保留会话</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#serving-the-page">提供页面</a></li>
+<li><a href="#pushing-changes-to-the-page">把更改推送到页面</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">房间，以及谁在其中</a></li>
+<li class="sub"><a href="#messages-from-the-page">来自页面的消息</a></li>
+<li><a href="#filters">过滤器</a></li>
+<li><a href="#cross-origin-requests">跨源请求</a></li>
+</ul></details>
+<p>Onion 只用标准库，就能提供单页应用（SPA）以及它背后的 JSON API。页面由浏览器渲染，服务器只处理记录。</p>
+<p>没有 HTML 模板语言。<strong>记录就是契约：</strong>它校验输入，决定输出的形状，并成为用来检查页面的 TypeScript 类型。</p>
+<h2 id="start-one">创建一个应用<a class="anchor" href="#start-one" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion new --web shop
+cd shop
+onion run                  <span class="c"># http://localhost:8080/</span>
+onion test
+</code></pre></div>
+<p>这会在 <code>src/app.on</code> 中创建 API，在 <code>web/</code> 中创建页面，并创建一个测试。<code>onion init --web</code> 在当前目录中做同样的事。</p>
+<h2 id="a-complete-app">一个完整的应用<a class="anchor" href="#a-complete-app" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>todos.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Server</span>
+  java.util.concurrent.<span class="t">ConcurrentSkipListMap</span>
+  java.util.concurrent.atomic.<span class="t">AtomicLong</span>
+}
+
+<span class="k">record</span> <span class="t">Todo</span>(id: <span class="t">Long</span>, title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> todos = <span class="k">new</span> <span class="t">ConcurrentSkipListMap</span>[<span class="t">Long</span>, <span class="t">Todo</span>]()
+<span class="k">val</span> ids = <span class="k">new</span> <span class="t">AtomicLong</span>()
+
+<span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>)
+<span class="k">val</span> api = server.<span class="f">api</span>(<span class="s">"/api"</span>)
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req -&gt; todos.<span class="f">values</span>().toList }
+
+api.<span class="f">post</span>(<span class="s">"/todos"</span>).<span class="f">takes</span>(<span class="t">Draft</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>()) { req, draft -&gt;
+  <span class="k">val</span> todo = <span class="k">new</span> <span class="t">Todo</span>(ids.<span class="f">incrementAndGet</span>(), draft.<span class="f">title</span>())
+  todos.<span class="f">put</span>(todo.<span class="f">id</span>(), todo)
+  todo
+}
+
+api.<span class="f">delete</span>(<span class="s">"/todos/:id"</span>).runs { req -&gt;
+  <span class="k">if</span> todos.<span class="f">remove</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) == <span class="k">null</span> { <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">404</span>, <span class="s">"no such todo"</span>) }
+}
+
+server.<span class="f">spa</span>(<span class="s">"web"</span>)
+server.<span class="f">await</span>()
+</code></pre></div>
+<p><strong><code>web/index.html</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-html">&lt;!doctype html&gt;
+&lt;ul id="list"&gt;&lt;/ul&gt;
+&lt;script type="module"&gt;
+  import { api } from "/api/client.js";
+  await api.post("/todos", { body: { title: "milk" } });
+  const todos = await api.get("/todos");
+  document.querySelector("#list").append(...todos.map((todo) =&gt; {
+    const item = document.createElement("li");
+    item.textContent = todo.title;
+    return item;
+  }));
+&lt;/script&gt;
+</code></pre></div>
+<p>服务器自己生成 <code>/api/client.js</code>，所以不需要 Node.js，也没有构建步骤。更大的示例是 <a href="https://github.com/onion-lang/onion/tree/main/dogfood/todo-spa"><code>dogfood/todo-spa</code></a>，其中有实时更新和页面内的路由。</p>
+<h2 id="routes">路由<a class="anchor" href="#routes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>路由以方法和路径开头，然后说明它读取什么、回答什么：</p>
+<div class="table" role="region" aria-label="步骤 / 含义" tabindex="0"><table>
+<thead><tr><th>步骤</th><th>含义</th></tr>
+</thead>
+<tbody>
+<tr><td><code>.takes(shape)</code></td><td>请求体是这个记录，处理函数以第二个参数得到它</td></tr>
+<tr><td><code>.returns(shape) { ... }</code></td><td>200，内容为这个记录；<code>null</code> 则是 404</td></tr>
+<tr><td><code>.runs { ... }</code></td><td>204，没有响应体</td></tr>
+</tbody></table></div>
+<ul>
+<li>shape 都是 JSON shape，即记录中的 <code>shape doc = json</code>。<code>Todo::doc().list()</code> 是它们的数组。</li>
+<li>带有 <code>case</code> 的枚举也可以有 shape。客户端得到一个以 <code>type</code> 区分的联合类型（<a href="../shapes/#one-of-several">Shape</a>）。</li>
+<li><code>req.longParam("id")</code> 从路径中读取 id。不是数字的文本得到 404。</li>
+<li><code>req.setCookie(Server::cookie("sid", token))</code> 在响应中设置 cookie。</li>
+<li>直接添加到服务器的路由，例如 <code>server.get(...)</code>，可以与 API 并存。</li>
+</ul>
+<h2 id="query-parameters">查询参数<a class="anchor" href="#query-parameters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用记录读取它们，就像读取请求体一样：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Search</span>(text: <span class="t">String</span>, page: <span class="t">Int</span>?, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+
+api.<span class="f">get</span>(<span class="s">"/todos"</span>).<span class="f">query</span>(<span class="t">Search</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">Todo</span>::<span class="f">doc</span>().<span class="f">list</span>()) { req, search -&gt;
+  store.<span class="f">find</span>(search.<span class="f">text</span>(), search.<span class="f">page</span>() ?: <span class="n">1</span>, search.<span class="f">tags</span>())
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript">await api.get(<span class="s">"/todos"</span>, { query: { text: <span class="s">"milk"</span>, tags: [<span class="s">"home"</span>, <span class="s">"today"</span>] } });
+</code></pre></div>
+<ul>
+<li>字段是标量或标量的列表。列表就是出现多次的同一个名称：<code>?tags=a&amp;tags=b</code>。</li>
+<li><code>T?</code> 和有默认值的字段可以省略。省略的列表为空。</li>
+<li>不符合的内容得到 422，并指明每个错误的参数。</li>
+<li>在其他任何路由中，<code>req.params(Search::doc())</code> 读取同样的记录。</li>
+</ul>
+<h2 id="errors">错误<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="状态 / 何时出现" tabindex="0"><table>
+<thead><tr><th>状态</th><th>何时出现</th></tr>
+</thead>
+<tbody>
+<tr><td>400</td><td>请求体不是 JSON，或不是对象</td></tr>
+<tr><td>403</td><td>其他来源的页面请求进行更改</td></tr>
+<tr><td>404</td><td>没有这个路由，或处理函数返回了 <code>null</code></td></tr>
+<tr><td>415</td><td>请求体没有以 <code>application/json</code> 发送</td></tr>
+<tr><td>422</td><td>某个字段有误；会指明每个有误的字段</td></tr>
+<tr><td>任意</td><td>处理函数抛出了 <code>Server::failure(status, message)</code></td></tr>
+</tbody></table></div>
+<p>响应是 problem JSON（RFC 9457）。客户端把它转换成带有 <code>status</code>、<code>message</code> 和 <code>errors</code> 的 <code>ApiError</code>。</p>
+<p>你自己的规则写在记录里。它抛出的 <code>IllegalArgumentException</code> 会成为带有其消息的 422：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Draft</span>(title: <span class="t">String</span>) {
+  <span class="k">shape</span> doc = json
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="k">if</span> title.<span class="f">isBlank</span>() { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"a todo needs a title"</span>) }
+  }
+}
+</code></pre></div>
+<h2 id="login">登录<a class="anchor" href="#login" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Login</span>(name: <span class="t">String</span>, password: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>]()          <span class="c">// a session holds the user's name</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+api.<span class="f">get</span>(<span class="s">"/me"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; <span class="k">new</span> <span class="t">User</span>(logins.<span class="f">require</span>(req)) }
+api.<span class="f">post</span>(<span class="s">"/logout"</span>).runs { req -&gt; logins.<span class="f">end</span>(req) }
+</code></pre></div>
+<ul>
+<li><code>require(req)</code> 给出会话中保存的值，否则回答 401。<code>find(req)</code> 则返回 <code>null</code>。</li>
+<li><code>Hash::password(text)</code> 生成新密码要保存的文本。它是故意做得慢的。</li>
+<li>对于不存在的用户名，请把 <code>null</code> 传给 <code>checkPassword</code>。它耗费的时间与密码错误时相同，所以没有人能看出哪些用户名存在。</li>
+<li>cookie 中是一个随机令牌，页面脚本无法读取。使用 HTTPS 时会标记为 <code>Secure</code>。</li>
+<li>会话从最后一次使用起保留两周。用 <code>lifetimeSeconds(n)</code> 更改。</li>
+</ul>
+<h3 id="limit-the-attempts">限制尝试次数<a class="anchor" href="#limit-the-attempts" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>take</code> 记录一次尝试。超出次数时得到 429，并说明需要等待多久：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> tries = <span class="k">new</span> <span class="t">RateLimit</span>(<span class="n">10</span>, <span class="n">900L</span>)          <span class="c">// 10 times in 15 minutes</span>
+
+api.<span class="f">post</span>(<span class="s">"/login"</span>).<span class="f">takes</span>(<span class="t">Login</span>::<span class="f">doc</span>()).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req, login -&gt;
+  <span class="k">val</span> who = req.<span class="f">clientAddress</span>() + <span class="s">" "</span> + login.<span class="f">name</span>()
+  tries.<span class="f">take</span>(who)
+  <span class="k">if</span> !<span class="t">Hash</span>::<span class="f">checkPassword</span>(login.<span class="f">password</span>(), store.<span class="f">passwordOf</span>(login.<span class="f">name</span>())) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">401</span>, <span class="s">"wrong name or password"</span>)
+  }
+  tries.<span class="f">clear</span>(who)
+  logins.<span class="f">start</span>(req, login.<span class="f">name</span>())
+  <span class="k">new</span> <span class="t">User</span>(login.<span class="f">name</span>())
+}
+</code></pre></div>
+<ul>
+<li>地址是键的一部分，所以陌生人无法靠猜测把某个用户锁在外面。</li>
+<li>在代理后面时，请调用 <code>server.behindProxy(true)</code>。否则所有客户端的地址都是代理的地址。</li>
+<li>计数保存在内存中，每个服务器各自计数。</li>
+</ul>
+<h3 id="keep-sessions-over-a-restart">重启后保留会话<a class="anchor" href="#keep-sessions-over-a-restart" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>会话保存在内存中，所以重启会让所有人退出登录。数据库可以保留它们：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> logins = <span class="k">new</span> <span class="t">Sessions</span>[<span class="t">String</span>](<span class="t">Sessions</span>::<span class="f">database</span>(<span class="t">Db</span>::<span class="f">pool</span>(<span class="s">"jdbc:h2:./app"</span>)))
+</code></pre></div>
+<ul>
+<li>如果没有 <code>onion_session</code> 表，就会创建它。过期的会话会被删除。</li>
+<li>数据库的驱动程序是一个依赖，与使用 <code>Db</code> 的其他情况一样。</li>
+<li><code>Sessions::database(db, User::doc())</code> 保存的是记录，而不是文本。</li>
+</ul>
+<h2 id="typescript-react-vue-vite">TypeScript、React、Vue、Vite<a class="anchor" href="#typescript-react-vue-vite" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>api.typescript()</code> 以带类型的模块形式返回客户端。请把它写入应用的源代码：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="t">Files</span>::<span class="f">writeText</span>(<span class="s">"web/src/api.ts"</span>, api.<span class="f">typescript</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-javascript"><span class="k">import</span> { api } from <span class="s">"./api"</span>;
+
+const todos = await api.get(<span class="s">"/todos"</span>);                       <span class="c">// Todo[]</span>
+await api.post(<span class="s">"/todos"</span>, { body: { title: <span class="s">"milk"</span> } });       <span class="c">// checked against Draft</span>
+await api.delete(<span class="s">"/todos/:id"</span>, { params: { id: 3 } });
+await api.get(<span class="s">"/todo"</span>);                                      <span class="c">// does not compile</span>
+</code></pre></div>
+<p>在 Onion 的记录中重命名一个字段，重新写出文件，TypeScript 编译器就会列出页面中所有需要修改的地方。</p>
+<ul>
+<li><strong>在开发时</strong>，由 Vite 提供页面，并把 API 调用转发过去：在 <code>vite.config.ts</code> 中写 <code>server: { proxy: { "/api": { target: "http://localhost:8080", ws: true } } }</code>。</li>
+<li>执行 <code>npm create vite@latest web -- --template react-ts</code> 之后，Vite 只需要加上这行代理设置。cookie 和推送的更改都能通过它。</li>
+<li><strong>在生产环境中</strong>，提供它构建出的内容：<code>server.spa("web/dist")</code>。</li>
+<li><code>Long</code> 在页面中是 <code>number</code>，精确范围到 2^53 为止。</li>
+</ul>
+<h2 id="serving-the-page">提供页面<a class="anchor" href="#serving-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>server.spa(directory)</code> 提供应用的文件；对于由页面自己处理路由的地址，则返回 <code>index.html</code>。重新加载 <code>/todos/7</code> 也没有问题。</p>
+<ul>
+<li>只有加载页面时才会得到 <code>index.html</code>。不存在的脚本和未知的 API 路径仍然是 404。</li>
+<li><code>index.html</code> 带有 <code>Cache-Control: no-cache</code>，所以新版本会立刻被看到。</li>
+<li>脚本和样式会压缩后发送，已经拥有它们的浏览器得到 304。</li>
+</ul>
+<h2 id="pushing-changes-to-the-page">把更改推送到页面<a class="anchor" href="#pushing-changes-to-the-page" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/changes"</span>, <span class="t">Todo</span>::<span class="f">doc</span>())
+changes.<span class="f">send</span>(todo)               <span class="c">// to every page listening</span>
+</code></pre></div>
+<p>用一个检查决定谁可以接收：<code>api.events("/changes", Todo::doc()) { req -&gt; logins.require(req) }</code>。如果有查询，检查函数也会得到它：<code>api.events("/changes", Todo::doc(), Search::doc()) { req, search -&gt; ... }</code>。</p>
+<div class="code"><pre tabindex="0"><code class="language-javascript">const stop = api.subscribe(<span class="s">"/changes"</span>, (todo) =&gt; show(todo), {
+  onOpen: async () =&gt; showAll(await api.get(<span class="s">"/todos"</span>)),
+});
+</code></pre></div>
+<ul>
+<li>它使用 WebSocket，所以应用可以在任意多个标签页中打开。连接中断后客户端会重新连接。</li>
+<li>如果代理不允许 WebSocket 通过，客户端会改用服务器发送事件（SSE）。这时，在普通 HTTP 下，浏览器对一个服务器最多打开六个连接，所有标签页合计。请让代理放行 WebSocket，或让它使用 HTTP/2。</li>
+<li>中断期间发送的内容不会重新发送。请在 <code>onOpen</code> 中加载当前状态。</li>
+<li>跟不上速度的页面会被断开，绝不会拖慢其他页面。</li>
+<li>连接中断时会调用 <code>onLost</code>，以便告知用户。</li>
+</ul>
+<h3 id="rooms-and-who-is-there">房间，以及谁在其中<a class="anchor" href="#rooms-and-who-is-there" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>一个推送通道可以服务多个房间。在路径中写明房间，并指定谁能得到某个值：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> changes = api.<span class="f">events</span>(<span class="s">"/rooms/:id/changes"</span>, <span class="t">Change</span>::<span class="f">doc</span>())
+changes.onOpen { page -&gt; page.<span class="f">send</span>(<span class="f">stateOf</span>(page.<span class="f">param</span>(<span class="s">"id"</span>))) }      <span class="c">// to this page only</span>
+changes.onClose { page -&gt; <span class="f">println</span>(<span class="s">"left "</span> + page.<span class="f">param</span>(<span class="s">"id"</span>)) }
+changes.<span class="f">send</span>(change) { page -&gt; page.<span class="f">param</span>(<span class="s">"id"</span>) == room }
+</code></pre></div>
+<ul>
+<li>每次中断恢复后也会运行 <code>onOpen</code>，所以在那里接收状态的页面不需要其他请求。</li>
+<li>为了不丢失任何更改，请在 <code>onOpen</code> 中，以及进行并发送更改的地方，持有同一把锁。</li>
+<li><code>page.request()</code> 是页面用来监听的请求，可以从中取得 cookie 或查询。</li>
+<li>页面关闭会立即被发现。网络中断的页面会在半分钟之内被发现。</li>
+</ul>
+<p><a href="https://github.com/onion-lang/onion/tree/main/dogfood/sheet"><code>dogfood/sheet</code></a> 是一个可供多人同时编辑的电子表格，就是在此基础上构建的。</p>
+<h3 id="messages-from-the-page">来自页面的消息<a class="anchor" href="#messages-from-the-page" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>页面用 <code>api.post</code> 发送，内容会经过检查并得到回答。如果要用自己的协议，例如游戏的协议或现有客户端的协议，可以直接使用 WebSocket：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.<span class="f">webSocket</span>(<span class="s">"/rooms/:id"</span>) { socket -&gt;
+  <span class="k">val</span> room = rooms.<span class="f">find</span>(socket.<span class="f">param</span>(<span class="s">"id"</span>))
+  room.<span class="f">add</span>(socket)
+  socket.onText { text -&gt; room.<span class="f">tell</span>(text) }
+  socket.onClose { room.<span class="f">remove</span>(socket) }
+}
+</code></pre></div>
+<p>详细内容见<a href="../../../reference/stdlib/#server">标准库</a>中的 <code>Server</code>。</p>
+<h2 id="filters">过滤器<a class="anchor" href="#filters" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>过滤器包在每个请求的外面运行，用于日志或访问规则：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">server.use { req, next -&gt;
+  <span class="k">if</span> req.<span class="f">path</span>().<span class="f">startsWith</span>(<span class="s">"/api/admin"</span>) &amp;&amp; !<span class="f">isAdmin</span>(req) {
+    <span class="k">throw</span> <span class="t">Server</span>::<span class="f">failure</span>(<span class="n">403</span>, <span class="s">"admins only"</span>)
+  }
+  next.<span class="f">handle</span>(req)
+}
+</code></pre></div>
+<p>最先添加的过滤器在最外层。</p>
+<h2 id="cross-origin-requests">跨源请求<a class="anchor" href="#cross-origin-requests" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>CSRF：</strong>API 会拒绝其他网站的页面发出的 <code>POST</code>、<code>PUT</code>、<code>PATCH</code> 或 <code>DELETE</code>。浏览器会说明请求来自哪里，所以不需要令牌。</li>
+<li><strong>CORS：</strong><code>api.allowOrigin("https://app.example.com")</code> 允许在别处提供的应用访问。在页面中使用 <code>createClient({ baseUrl: "https://api.example.com" })</code>。</li>
+<li>这些规则适用于 API 前缀下的路径，不适用于其他地方的路由。</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/web-apps.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../macros/"><span>上一页</span>宏</a>
+<a class="next" rel="next" href="../../tools/ai-agents/"><span>下一页</span>AI 智能体</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#start-one">创建一个应用</a></li>
+<li><a href="#a-complete-app">一个完整的应用</a></li>
+<li><a href="#routes">路由</a></li>
+<li><a href="#query-parameters">查询参数</a></li>
+<li><a href="#errors">错误</a></li>
+<li><a href="#login">登录</a></li>
+<li class="sub"><a href="#limit-the-attempts">限制尝试次数</a></li>
+<li class="sub"><a href="#keep-sessions-over-a-restart">重启后保留会话</a></li>
+<li><a href="#typescript-react-vue-vite">TypeScript、React、Vue、Vite</a></li>
+<li><a href="#serving-the-page">提供页面</a></li>
+<li><a href="#pushing-changes-to-the-page">把更改推送到页面</a></li>
+<li class="sub"><a href="#rooms-and-who-is-there">房间，以及谁在其中</a></li>
+<li class="sub"><a href="#messages-from-the-page">来自页面的消息</a></li>
+<li><a href="#filters">过滤器</a></li>
+<li><a href="#cross-origin-requests">跨源请求</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

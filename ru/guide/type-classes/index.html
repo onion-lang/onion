@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Классы типов - Onion Programming Language</title>
+<meta name="description" content="Классы типов дают Onion ad hoc полиморфизм: обобщённый код можно ограничить операциями, которые должен поддерживать тип, а компилятор при каждом вызове…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Классы типов - Onion Programming Language">
+<meta property="og:description" content="Классы типов дают Onion ad hoc полиморфизм: обобщённый код можно ограничить операциями, которые должен поддерживать тип, а компилятор при каждом вызове…">
+<link rel="canonical" href="https://onion-lang.org/ru/guide/type-classes/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/type-classes/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/type-classes/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/type-classes/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/type-classes/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/type-classes/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/type-classes/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/type-classes/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/type-classes/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/type-classes/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Копировать" data-copied="Скопировано" data-none="Ничего не найдено" data-results="результатов" data-failed="Не удалось загрузить поисковый индекс" data-prefix="ru/">
+<a class="skip" href="#site-main">Перейти к содержанию</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Меню" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Поиск"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Поиск</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Язык: Русский"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Русский</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/type-classes/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/type-classes/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/type-classes/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/type-classes/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/type-classes/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/type-classes/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/type-classes/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/type-classes/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" aria-current="true" href="./">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Переключить светлую и тёмную тему"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Разделы"><ul>
+<li><a href="../../">Главная</a></li>
+<li><a href="../../getting-started/installation/">Начало работы</a></li>
+<li><a href="../overview/" class="open">Руководство по языку</a></li>
+<li><a href="../testing/">Работа с Onion</a></li>
+<li><a href="../../examples/overview/">Примеры</a></li>
+<li><a href="../../../tools/compiler/">Инструменты</a></li>
+<li><a href="../../../batteries/llm/">Батарейки</a></li>
+<li><a href="../../../reference/specification/">Справочник</a></li>
+<li><a href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Меню"><ul>
+<li><a class="tab" href="../../">Главная</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Начало работы</a></li>
+<li class="open"><a class="tab" href="../overview/">Руководство по языку</a><ul>
+<li><a href="../overview/">Обзор</a></li>
+<li><a href="../basic-syntax/">Базовый синтаксис</a></li>
+<li><a href="../variables-and-types/">Переменные и типы</a></li>
+<li><a href="../control-flow/">Управление потоком</a></li>
+<li><a href="../functions/">Функции</a></li>
+<li><a href="../classes-and-objects/">Классы и объекты</a></li>
+<li><a href="../inheritance/">Наследование</a></li>
+<li><a href="../null-safety/">Безопасность null</a></li>
+<li><a href="../lambda-expressions/">Лямбда-выражения</a></li>
+<li><a href="../collections/">Коллекции</a></li>
+<li><a href="./" aria-current="page">Классы типов</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">Инструменты (tool) и права</a></li>
+<li><a href="../macros/">Макросы</a></li>
+<li><a href="../web-apps/">Веб-приложения</a></li>
+<li><a href="../../tools/ai-agents/">ИИ-агенты</a></li>
+<li><a href="../scripting/">Скрипты</a></li>
+<li><a href="../java-interop/">Взаимодействие с Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Работа с Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Примеры</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Инструменты</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Батарейки</a></li>
+<li><a class="tab" href="../../../reference/specification/">Справочник</a></li>
+<li><a class="tab" href="../../../contributing/development/">Участие в проекте</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Заметки о дизайне</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="type-classes">Классы типов<a class="anchor" href="#type-classes" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>На этой странице</summary><ul>
+<li><a href="#declaring-a-trait">Объявление трейта</a></li>
+<li><a href="#providing-instances">Создание экземпляров</a></li>
+<li><a href="#constrained-generics">Обобщённые функции с ограничениями</a></li>
+<li><a href="#ground-dictionary-access">Прямое обращение к экземпляру конкретного типа</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Вызов одних функций с ограничениями из других</a></li>
+<li><a href="#the-built-in-numeric">Встроенный Numeric</a></li>
+<li><a href="#your-own-traits">Собственные трейты</a></li>
+<li><a href="#current-limitations">Текущие ограничения</a></li>
+</ul></details>
+<p>Классы типов дают Onion <em>ad hoc полиморфизм</em>: обобщённый код можно ограничить операциями, которые должен поддерживать тип, а компилятор при каждом вызове подставит нужную реализацию. Объявляются они в стиле трейтов Rust: <code>trait</code>, <code>instance</code> и контекстное ограничение <code>[T: Trait]</code>.</p>
+<h2 id="declaring-a-trait">Объявление трейта<a class="anchor" href="#declaring-a-trait" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>trait</code> описывает операции над параметром типа:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+</code></pre></div>
+<p>У трейта, как и у интерфейса, могут быть методы по умолчанию:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="s">"Hi "</span> + <span class="f">name</span>()
+}
+</code></pre></div>
+<h2 id="providing-instances">Создание экземпляров<a class="anchor" href="#providing-instances" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>instance</code> реализует трейт для конкретного типа:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Long</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Long</span> = <span class="n">0L</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Long</span>, b: <span class="t">Long</span>): <span class="t">Long</span> = a + b
+}
+</code></pre></div>
+<p>Для каждой пары <strong><code>(trait, type)</code> существует не более одного экземпляра</strong> (согласованность). Примитивная и упакованная формы — это один тип, поэтому <code>Numeric[Int]</code> и <code>Numeric[Integer]</code> — один экземпляр, и объявить оба нельзя. Правило действует во всей программе: второй <code>instance Numeric[Int]</code> в другом <code>module</code> или другом файле — та же ошибка (E0097).</p>
+<p>Экземпляр находится, если он объявлен в модуле кода, которому он нужен, в модуле трейта, в модуле типа или в файле без строки <code>module</code>.</p>
+<h2 id="constrained-generics">Обобщённые функции с ограничениями<a class="anchor" href="#constrained-generics" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Запись <code>[T: Numeric]</code> требует, чтобы у <code>T</code> был экземпляр <code>Numeric</code>. В теле методы трейта вызываются через <code>Numeric[T]::method(...)</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Double</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Double</span> = <span class="n">0.0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Double</span>, b: <span class="t">Double</span>): <span class="t">Double</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>]))     <span class="c">// =&gt; 10</span>
+  <span class="f">println</span>(<span class="f">sum</span>([<span class="n">1.5</span>, <span class="n">2.5</span>, <span class="n">3.0</span>]))  <span class="c">// =&gt; 7.0</span>
+}
+</code></pre></div>
+<p>При каждом вызове компилятор находит экземпляр для выведенного <code>T</code> и передаёт его за вас; упоминать его не нужно. Вызов функции с ограничением для типа без экземпляра — ошибка компиляции, а не сбой во время выполнения.</p>
+<p>Контекстное ограничение можно сочетать с верхней границей <code>extends</code> и использовать несколько ограничений: <code>[T extends Comparable[T]: Numeric]</code> или <code>[T: Numeric, U: Numeric]</code>.</p>
+<h2 id="ground-dictionary-access">Прямое обращение к экземпляру конкретного типа<a class="anchor" href="#ground-dictionary-access" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Trait[ConcreteType]::method(...)</code> работает напрямую, вне обобщённого кода:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="t">Numeric</span>[<span class="t">Integer</span>]::<span class="f">plus</span>(<span class="n">3</span>, <span class="n">4</span>))  <span class="c">// =&gt; 7</span>
+}
+</code></pre></div>
+<h2 id="constrained-functions-calling-constrained-functions">Вызов одних функций с ограничениями из других<a class="anchor" href="#constrained-functions-calling-constrained-functions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Функция с ограничением может вызвать другую с тем же абстрактным параметром типа; экземпляр передаётся автоматически:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Numeric</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">T</span>
+}
+<span class="k">instance</span> <span class="t">Numeric</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">zero</span>(): <span class="t">Integer</span> = <span class="n">0</span>
+  <span class="k">def</span> <span class="f">plus</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Integer</span> = a + b
+}
+
+<span class="k">def</span> sum[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc: <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+<span class="k">def</span> sumTwice[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(<span class="f">sum</span>(xs), <span class="f">sum</span>(xs))
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">sumTwice</span>([<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]))  <span class="c">// =&gt; 12</span>
+}
+</code></pre></div>
+<h2 id="the-built-in-numeric">Встроенный <code>Numeric</code><a class="anchor" href="#the-built-in-numeric" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>В Onion есть один готовый трейт, <code>onion.typeclass.Numeric[T]</code>, с методами <code>zero</code>, <code>one</code>, <code>plus</code> и <code>times</code>. Импортируйте его, и для перечисленных ниже экземпляров объявление <code>instance</code> не понадобится:</p>
+<div class="table" role="region" aria-label="Тип / Экземпляр / Примечание" tabindex="0"><table>
+<thead><tr><th>Тип</th><th>Экземпляр</th><th>Примечание</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Int</code>, <code>Long</code></td><td>точный</td><td>при переполнении выбрасывается <code>ArithmeticException</code></td></tr>
+<tr><td><code>Double</code>, <code>Float</code></td><td>с плавающей точкой</td><td><code>Float</code> складывается с точностью float</td></tr>
+<tr><td><code>BigInteger</code>, <code>BigDecimal</code></td><td>произвольная точность</td><td><code>BigDecimal</code> никогда не округляется</td></tr>
+</tbody></table></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.typeclass.<span class="t">Numeric</span> }
+
+<span class="k">def</span> total[<span class="t">T</span>: <span class="t">Numeric</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">T</span> {
+  <span class="k">var</span> acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">zero</span>()
+  <span class="k">foreach</span> x <span class="k">in</span> xs { acc = <span class="t">Numeric</span>[<span class="t">T</span>]::<span class="f">plus</span>(acc, x) }
+  <span class="k">return</span> acc
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">3</span>, <span class="n">4</span>]))        <span class="c">// =&gt; 7, an Int</span>
+  <span class="f">println</span>(<span class="f">total</span>([<span class="n">1.5</span>, <span class="n">2.0</span>]))    <span class="c">// =&gt; 3.5</span>
+}
+</code></pre></div>
+<ul>
+<li>Для другого типа напишите собственный <code>instance Numeric[Short] { ... }</code> со всеми четырьмя методами.</li>
+<li>Второй экземпляр для типа из таблицы, например <code>instance Numeric[Int]</code>, даёт E0097.</li>
+<li>Код Java получает экземпляр через <code>Numeric.forInt()</code>, <code>forLong()</code>, <code>forDouble()</code>, <code>forFloat()</code>, <code>forBigInteger()</code> или <code>forBigDecimal()</code>.</li>
+<li><code>Stats::sum</code> пока его не использует (RFC #2760).</li>
+</ul>
+<h2 id="your-own-traits">Собственные трейты<a class="anchor" href="#your-own-traits" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Классы типов не ограничены числами: определите любой нужный трейт:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">trait</span> <span class="t">Eq</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">T</span>, b: <span class="t">T</span>): <span class="t">Boolean</span>
+}
+<span class="k">instance</span> <span class="t">Eq</span>[<span class="t">Integer</span>] {
+  <span class="k">def</span> <span class="f">eq</span>(a: <span class="t">Integer</span>, b: <span class="t">Integer</span>): <span class="t">Boolean</span> = a == b
+}
+
+<span class="k">def</span> allSame[<span class="t">T</span>: <span class="t">Eq</span>](xs: <span class="t">List</span>[<span class="t">T</span>]): <span class="t">Boolean</span> {
+  <span class="k">if</span> xs.<span class="f">size</span>() &lt; <span class="n">2</span> { <span class="k">return</span> <span class="k">true</span> }
+  <span class="k">val</span> head: <span class="t">T</span> = xs.<span class="f">get</span>(<span class="n">0</span>)
+  <span class="k">foreach</span> x: <span class="t">T</span> <span class="k">in</span> xs {
+    <span class="k">if</span> !<span class="t">Eq</span>[<span class="t">T</span>]::<span class="f">eq</span>(head, x) { <span class="k">return</span> <span class="k">false</span> }
+  }
+  <span class="k">return</span> <span class="k">true</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">7</span>, <span class="n">7</span>]))  <span class="c">// =&gt; true</span>
+  <span class="f">println</span>(<span class="f">allSame</span>([<span class="n">7</span>, <span class="n">8</span>, <span class="n">7</span>]))  <span class="c">// =&gt; false</span>
+}
+</code></pre></div>
+<h2 id="current-limitations">Текущие ограничения<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Первая версия рассчитана на частые случаи:</p>
+<ul>
+<li>Трейты с одним параметром (<code>trait C[T]</code>).</li>
+<li>Контекстные ограничения у функций и методов (<code>def f[T: C]</code>); ограничение у обобщённого <em>класса</em> (<code>class Box[T: C]</code>) разбирается, но пока не проверяется.</li>
+<li>Методы трейта вызываются явно через <code>Trait[T]::method(...)</code>; форма UFCS <code>value.method(...)</code> пока недоступна.</li>
+<li>Экземпляры создаются для конкретных типов (<code>instance Numeric[Integer]</code>), а не для параметризованных (<code>instance Numeric[List[T]]</code>).</li>
+<li><code>Numeric</code> — единственный встроенный трейт; встроенных <code>Eq</code>/<code>Ord</code> пока нет.</li>
+<li>Прямое обращение к трейту из другого пакета, например <code>Numeric[Int]::zero()</code> для встроенного, пока даёт E0003 (#2962). Вызывайте его из функции с ограничением.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ru/guide/type-classes.md">Редактировать страницу</a></p>
+<nav class="turn" aria-label="Назад / Далее">
+<a class="previous" rel="prev" href="../collections/"><span>Назад</span>Коллекции</a>
+<a class="next" rel="next" href="../shapes/"><span>Далее</span>Shape</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="На этой странице"><p>На этой странице</p><ul>
+<li><a href="#declaring-a-trait">Объявление трейта</a></li>
+<li><a href="#providing-instances">Создание экземпляров</a></li>
+<li><a href="#constrained-generics">Обобщённые функции с ограничениями</a></li>
+<li><a href="#ground-dictionary-access">Прямое обращение к экземпляру конкретного типа</a></li>
+<li><a href="#constrained-functions-calling-constrained-functions">Вызов одних функций с ограничениями из других</a></li>
+<li><a href="#the-built-in-numeric">Встроенный Numeric</a></li>
+<li><a href="#your-own-traits">Собственные трейты</a></li>
+<li><a href="#current-limitations">Текущие ограничения</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Поиск">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Поиск по документации" aria-label="Поиск по документации" aria-controls="site-results"><button type="submit" class="icon" aria-label="Закрыть"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

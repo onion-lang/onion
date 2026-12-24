@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kotlin 프로그래머를 위한 안내 - Onion Programming Language</title>
+<meta name="description" content="널 안전성, val과 var, 후행 람다, 확장, 봉인된 타입은 알고 있는 그대로 동작합니다. 이 페이지는 다르게 쓰는 것과 없는 것을 정리합니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Kotlin 프로그래머를 위한 안내 - Onion Programming Language">
+<meta property="og:description" content="널 안전성, val과 var, 후행 람다, 확장, 봉인된 타입은 알고 있는 그대로 동작합니다. 이 페이지는 다르게 쓰는 것과 없는 것을 정리합니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/from-kotlin/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-kotlin/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-kotlin/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-kotlin/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-kotlin/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-kotlin/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-kotlin/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-kotlin/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-kotlin/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-kotlin/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-kotlin/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-kotlin/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-kotlin/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-kotlin/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-kotlin/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-kotlin/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/from-kotlin/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-kotlin/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/" class="open">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">시작하기</a><ul>
+<li><a href="../../getting-started/installation/">설치</a></li>
+<li><a href="../../getting-started/hello-world/">Hello World</a></li>
+<li><a href="../../getting-started/quick-start/">빠른 시작</a></li>
+<li><a href="../from-java/">Java 프로그래머를 위한 안내</a></li>
+<li><a href="./" aria-current="page">Kotlin 프로그래머를 위한 안내</a></li>
+<li><a href="../from-python/">Python 프로그래머를 위한 안내</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-kotlin-programmers">Kotlin 프로그래머를 위한 Onion<a class="anchor" href="#onion-for-kotlin-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#extensions">확장</a></li>
+<li><a href="#classes">클래스</a></li>
+<li><a href="#what-is-missing">없는 것</a></li>
+<li><a href="#what-kotlin-does-not-have">Kotlin에 없는 것</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p>널 안전성, <code>val</code>과 <code>var</code>, 후행 람다, 확장, 봉인된 타입은 알고 있는 그대로 동작합니다. 이 페이지는 다르게 쓰는 것과 없는 것을 정리합니다.</p>
+<h2 id="the-same-program">같은 프로그램<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Event</span> {}
+<span class="k">record</span> <span class="t">Joined</span>(name: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Event</span>
+<span class="k">record</span> <span class="t">Left</span>(name: <span class="t">String</span>, reason: <span class="t">String</span>?) <span class="k">conforms</span> <span class="t">Event</span>
+
+<span class="k">def</span> <span class="f">describe</span>(e: <span class="t">Event</span>): <span class="t">String</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Joined</span>(name) =&gt; <span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s"> joined"</span>
+  <span class="k">case</span> l: <span class="t">Left</span> =&gt; <span class="s">"</span><span class="i">#{</span>l.<span class="f">name</span>()<span class="i">}</span><span class="s"> left: </span><span class="i">#{</span>l.<span class="f">reason</span>() ?: <span class="s">"no reason"</span><span class="i">}</span><span class="s">"</span>
+}
+
+<span class="k">val</span> events: <span class="t">List</span>[<span class="t">Event</span>] = [<span class="k">new</span> <span class="t">Joined</span>(<span class="s">"ann"</span>), <span class="k">new</span> <span class="t">Left</span>(<span class="s">"bob"</span>, <span class="k">null</span>)]
+<span class="k">foreach</span> e <span class="k">in</span> events { <span class="f">println</span>(<span class="f">describe</span>(e)) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann joined
+bob left: no reason
+</code></pre></div>
+<h2 id="spelling">표기<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Kotlin / Onion" tabindex="0"><table>
+<thead><tr><th>Kotlin</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>fun add(a: Int, b: Int) = a + b</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td><code>fun f() { ... }</code></td><td><code>def f(): void { ... }</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code>, <code>Box&lt;Int&gt;(1)</code></td><td><code>List[String]</code>, <code>new Box[Int](1)</code></td></tr>
+<tr><td><code>Point(1, 2)</code></td><td><code>new Point(1, 2)</code></td></tr>
+<tr><td><code>data class Point(val x: Int, val y: Int)</code></td><td><code>record Point(x: Int, y: Int)</code></td></tr>
+<tr><td>데이터 클래스의 <code>p.x</code></td><td><code>p.x()</code></td></tr>
+<tr><td><code>p.copy(y = 9)</code></td><td>같음</td></tr>
+<tr><td><code>when (v) { 1 -&gt; a; else -&gt; b }</code></td><td><code>v match { case 1 =&gt; a case _ =&gt; b }</code></td></tr>
+<tr><td><code>when (v) { in 1..9 -&gt; a }</code></td><td><code>v match { case 1..9 =&gt; a }</code></td></tr>
+<tr><td><code>when (e) { is Joined -&gt; ... }</code></td><td><code>e match { case j: Joined =&gt; ... }</code></td></tr>
+<tr><td><code>x as Dog</code>, <code>x is Dog</code></td><td>같음. <code>x as Dog</code>는 해당 타입이 아니면 예외를 던집니다</td></tr>
+<tr><td><code>"$name ${a + b}"</code></td><td><code>"#{name} #{a + b}"</code></td></tr>
+<tr><td><code>for (x in xs)</code>, <code>for ((k, v) in map)</code></td><td><code>foreach x in xs</code>, <code>foreach (k, v) in map</code></td></tr>
+<tr><td><code>0..9</code>, <code>0 until 10</code></td><td><code>0..9</code>, <code>0..&lt;10</code></td></tr>
+<tr><td><code>listOf(1, 2)</code>, <code>mapOf("a" to 1)</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>. 둘 다 변경할 수 있습니다</td></tr>
+<tr><td><code>xs.map { it * 2 }</code></td><td><code>xs.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>pairs.map { (a, b) -&gt; a + b }</code></td><td>같습니다. 맵에서는 괄호 없이 <code>m.map { k, v -&gt; ... }</code>라고 씁니다</td></tr>
+<tr><td><code>val (a, b) = pair</code></td><td>같음. 레코드, 리스트, 맵 항목에 쓸 수 있습니다</td></tr>
+<tr><td><code>a?.b()</code>, <code>a ?: b</code>, <code>a!!</code></td><td>같음</td></tr>
+<tr><td><code>class A : B(), C</code></td><td><code>class A extends B conforms C</code></td></tr>
+<tr><td><code>companion object { fun of() ... }</code></td><td>클래스 안의 <code>static def of() ...</code></td></tr>
+<tr><td><code>object Registry { ... }</code></td><td><code>static</code> 멤버가 있는 클래스, 또는 최상위 함수</td></tr>
+<tr><td>값으로 쓰는 <code>throw</code>, <code>try</code>, <code>if</code></td><td>같음</td></tr>
+<tr><td><code>x.let { f(it) }</code></td><td><code>x |&gt; f</code></td></tr>
+<tr><td><code>import a.b.C as D</code></td><td><code>import { a.b.C as D }</code></td></tr>
+</tbody></table></div>
+<h2 id="extensions">확장<a class="anchor" href="#extensions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>한 타입의 확장은 한 블록에 모아 씁니다:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">String</span> {
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> = <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span>
+}
+
+<span class="k">extension</span>[<span class="t">T</span>] <span class="t">List</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">second</span>(): <span class="t">T</span> = <span class="k">this</span>[<span class="n">1</span>]
+}
+
+<span class="f">println</span>(<span class="s">"hello"</span>.<span class="f">shout</span>())
+<span class="f">println</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>].<span class="f">second</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">HELLO!
+b
+</code></pre></div>
+<h2 id="classes">클래스<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> owner: <span class="t">String</span>) {
+  <span class="k">var</span> balance: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Int</span>): <span class="t">void</span> {
+    <span class="k">if</span> amount &lt;= <span class="n">0</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"amount must be positive"</span>) }
+    balance += amount
+  }
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = balance
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Account</span>(<span class="s">"ann"</span>)
+a.<span class="f">deposit</span>(<span class="n">30</span>)
+<span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>a.owner<span class="i">}</span><span class="s">: </span><span class="i">#{</span>a.<span class="f">total</span>()<span class="i">}</span><span class="s">"</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann: 30
+</code></pre></div>
+<ul>
+<li><strong><code>public:</code> 전까지 멤버는 비공개입니다.</strong> Kotlin에서는 따로 적지 않으면 공개입니다.</li>
+<li><strong>클래스는 열려 있습니다.</strong> 닫으려면 <code>final class</code>라고 씁니다.</li>
+<li><strong>사용자 정의 <code>get()</code>이 있는 프로퍼티는 없습니다.</strong> 메서드를 쓰세요. 인수가 없는 호출은 괄호를 생략할 수 있습니다.</li>
+</ul>
+<h2 id="what-is-missing">없는 것<a class="anchor" href="#what-is-missing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Kotlin / 대신 쓰는 것" tabindex="0"><table>
+<thead><tr><th>Kotlin</th><th>대신 쓰는 것</th></tr>
+</thead>
+<tbody>
+<tr><td>값으로 쓰는 함수 이름, <code>::describe</code></td><td><code>describe</code>. 클래스의 메서드는 <code>String::trim</code></td></tr>
+<tr><td>코루틴, <code>suspend</code></td><td><code>Future</code>, <code>Concurrent::pool</code>, 또는 Java의 executor</td></tr>
+<tr><td><code>it</code></td><td>매개변수에 이름을 붙입니다</td></tr>
+<tr><td><code>out T</code>, <code>in T</code></td><td>제네릭은 불변입니다. <code>List[Dog]</code>는 <code>List[Animal]</code>이 아닙니다</td></tr>
+<tr><td><code>by lazy</code>, 위임</td><td>처음 쓸 때 채우는 필드</td></tr>
+<tr><td><code>inline</code>, <code>reified</code></td><td><code>db.queryAs(User::class, ...)</code>처럼 <code>Class[T]</code>를 넘깁니다</td></tr>
+<tr><td>멀티플랫폼</td><td>JVM 전용</td></tr>
+</tbody></table></div>
+<h2 id="what-kotlin-does-not-have">Kotlin에 없는 것<a class="anchor" href="#what-kotlin-does-not-have" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Shape</strong>는 JSON, 로그, 설정을 레코드로 읽고, 맞지 않은 이유를 하나도 빠짐없이 남깁니다. <a href="../shapes/">Shape</a>를 참고하세요.</li>
+<li><strong>타입이 있는 <code>main</code></strong>은 스크립트에 옵션과 <code>--help</code>를 만들어 줍니다:</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, times: <span class="t">Int</span> = <span class="n">1</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">val</span> text = <span class="k">if</span> loud { <span class="s">"HELLO "</span> + name } <span class="k">else</span> { <span class="s">"hello "</span> + name }
+  <span class="k">foreach</span> i <span class="k">in</span> <span class="n">1</span>..times { <span class="f">println</span>(text) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion hello.on ann --times 2
+hello ann
+hello ann
+</code></pre></div>
+<ul>
+<li><strong>명령 하나로 모두 해결합니다:</strong> <code>onion test</code>, <code>onion add</code>, <code>onion package</code>. Gradle 파일은 없습니다.</li>
+</ul>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">널 안전성</a> - Kotlin과 규칙이 다른 부분</li>
+<li><a href="../testing/">테스트</a>와 <a href="../debugging/">디버깅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/from-kotlin.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../from-java/"><span>이전</span>Java 프로그래머를 위한 안내</a>
+<a class="next" rel="next" href="../from-python/"><span>다음</span>Python 프로그래머를 위한 안내</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#the-same-program">같은 프로그램</a></li>
+<li><a href="#spelling">표기</a></li>
+<li><a href="#extensions">확장</a></li>
+<li><a href="#classes">클래스</a></li>
+<li><a href="#what-is-missing">없는 것</a></li>
+<li><a href="#what-kotlin-does-not-have">Kotlin에 없는 것</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

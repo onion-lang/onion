@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>调试 - Onion Programming Language</title>
+<meta name="description" content="先看错误报告说了什么，然后打印，最后才用调试器让程序停下来。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="调试 - Onion Programming Language">
+<meta property="og:description" content="先看错误报告说了什么，然后打印，最后才用调试器让程序停下来。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/debugging/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/debugging/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/debugging/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/debugging/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/debugging/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/debugging/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/debugging/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/debugging/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/debugging/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/debugging/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/debugging/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/debugging/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/debugging/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/debugging/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/debugging/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/debugging/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/debugging/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../overview/">语言指南</a></li>
+<li><a href="../testing/" class="open">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../overview/">语言指南</a></li>
+<li class="open"><a class="tab" href="../testing/">用 Onion 工作</a><ul>
+<li><a href="../testing/">测试</a></li>
+<li><a href="./" aria-current="page">调试</a></li>
+<li><a href="../database/">数据库</a></li>
+<li><a href="../production/">生产环境运行</a></li>
+<li><a href="../style/">代码风格</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="debugging">调试<a class="anchor" href="#debugging" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#read-the-report">阅读报告</a></li>
+<li><a href="#print-and-log">打印与日志</a></li>
+<li><a href="#ask-for-a-type">询问类型</a></li>
+<li><a href="#see-the-variables-without-stepping">不单步执行也能查看变量</a></li>
+<li><a href="#stop-at-a-line">在某一行停下</a></li>
+<li class="sub"><a href="#with-jdb">使用 jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">程序卡住或很慢</a></li>
+<li><a href="#only-in-production">只在生产环境出现</a></li>
+<li><a href="#the-compiler-is-wrong">是编译器错了</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>先看错误报告说了什么，然后打印，最后才用调试器让程序停下来。</p>
+<h2 id="read-the-report">阅读报告<a class="anchor" href="#read-the-report" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>脚本会指出并显示失败的那一行。<code>onion run</code> 也一样，还会列出到达那里的调用：</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion cart.on
+cart.on:6: error: IllegalArgumentException: negative count: ink
+  6 |     <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+  (run with --stacktrace <span class="k">for</span> the full JVM trace)
+</code></pre></div>
+<div class="table" role="region" aria-label="你运行的命令 / 查看完整的调用栈" tabindex="0"><table>
+<thead><tr><th>你运行的命令</th><th>查看完整的调用栈</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion script.on</code></td><td><code>onion --stacktrace script.on</code></td></tr>
+<tr><td><code>onion run</code></td><td><code>onion run --verbose</code></td></tr>
+<tr><td><code>onion test</code></td><td>失败的行就在报告中；<code>--verbose</code> 还会显示测试打印的内容</td></tr>
+<tr><td><code>java -jar app.jar</code></td><td>总是会打印</td></tr>
+</tbody></table></div>
+<p>在调用栈中寻找你自己的文件：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">    at cartMain.total(cart.on:6)
+    at mainMain.main(main.on:3)
+</code></pre></div>
+<p><code>cart.on</code> 中的函数位于类 <code>cartMain</code> 中。lambda 的代码有自己的类，例如 <code>cartMain$Closure1</code>。</p>
+<h2 id="print-and-log">打印与日志<a class="anchor" href="#print-and-log" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong><code>println(x)</code></strong> 最快。记录、列表和映射会显示其内容。</li>
+<li><strong><code>Log::debug("cache", ["size": n])</code></strong> 可以留在程序里。只有设置了 <code>ONION_LOG=debug</code> 时才会打印。</li>
+</ul>
+<h2 id="ask-for-a-type">询问类型<a class="anchor" href="#ask-for-a-type" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>当编译器对类型的看法与你不同时，就问它。REPL 中的 <code>:type</code> 不会运行代码：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ onion repl
+onion&gt; val x = [1, 2]
+onion&gt; :type x.map { y -&gt; y * 2.0 }
+x.map { y -&gt; y * 2.0 }: List[Double]
+</code></pre></div>
+<p>在接入了<a href="../../../tools/language-server/">语言服务器</a>的编辑器中，把鼠标指向名称就会显示类型。</p>
+<h2 id="see-the-variables-without-stepping">不单步执行也能查看变量<a class="anchor" href="#see-the-variables-without-stepping" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion debug</code> 把程序运行一次并写出报告。不需要有人守在调试器前，所以适合 AI 代理、日志和赶时间的场合。异常会附带每一层调用的变量：</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug cart.on
+[1] exception java.lang.IllegalArgumentException: negative count: ink  (not caught)
+  at cart.on:6 in cartMain.total
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    sum: Int = 240
+    i: Item = Item(name=ink, price=80, count=-1)
+  at cart.on:11 in cartMain.start
+    11 | println(total([new Item(<span class="s">"pen"</span>, 120, 2), new Item(<span class="s">"ink"</span>, 80, -1)]))
+    args: String[] = []
+exit code: 1
+</code></pre></div>
+<p>想知道一个值是怎么来的，就跟踪一个函数。每一行都会显示它改变了什么：</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion debug --trace total cart.on
+[1] trace of cartMain.total, called from cart.on:11
+    items: ArrayList = [Item(name=pen, price=120, count=2), Item(name=ink, price=80, count=-1)]
+    4 | var sum = 0    <span class="c"># sum = 0</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=pen, price=120, count=2)</span>
+    6 | <span class="k">if</span> i.count() &lt; 0 { throw new IllegalArgumentException(<span class="s">"negative count: "</span> + i.name()) }
+    7 | sum += i.price() * i.count()    <span class="c"># sum: 0 -&gt; 240</span>
+    5 | foreach i in items {    <span class="c"># i = Item(name=ink, price=80, count=-1)</span>
+</code></pre></div>
+<div class="table" role="region" aria-label="你想要 / 选项" tabindex="0"><table>
+<thead><tr><th>你想要</th><th>选项</th></tr>
+</thead>
+<tbody>
+<tr><td>某一行或某个函数处的变量</td><td><code>--at 7</code>, <code>--at cart.on:7</code>, <code>--at total</code>, <code>--at Cart.total</code></td></tr>
+<tr><td>只看感兴趣的那一次</td><td><code>--at "7 if sum &gt; 100"</code></td></tr>
+<tr><td>用几个表达式代替全部变量</td><td><code>--at 7 --show "i.name()" --show "sum / 2"</code></td></tr>
+<tr><td>函数的每一行</td><td><code>--trace total</code></td></tr>
+<tr><td>也包括程序捕获的异常</td><td><code>--caught</code></td></tr>
+<tr><td>同一位置查看超过最初 5 次</td><td><code>--hits 50</code></td></tr>
+<tr><td>不等 60 秒，更早得到结果</td><td><code>--timeout 5</code></td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>适用范围：</strong>脚本；用 <code>onion debug run -- &lt;arguments&gt;</code> 调试项目；用 <code>onion debug test &lt;name&gt;</code> 调试项目的测试。选项写在这些词之前。</li>
+<li><strong>不会结束的程序</strong>会在到达时限时被停止。报告会说明每个线程停在哪里以及它的变量；发生死锁时，还会说明谁持有锁。</li>
+<li><strong>程序打印的内容</strong>按顺序出现在各个停止点之间，前面带有 <code>out|</code> 或 <code>err|</code>。输出很长时，保留开头和结尾的几行。</li>
+<li><strong>显示一个值</strong>会运行它的 <code>toString()</code>。<code>--show</code> 或 <code>if</code> 也可以调用程序的方法。</li>
+<li><strong>退出代码</strong>在程序能够运行时为 <code>0</code>。程序自己的退出代码在最后一行。</li>
+</ul>
+<h2 id="stop-at-a-line">在某一行停下<a class="anchor" href="#stop-at-a-line" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>在装有 <a href="../../../tools/language-server/#vscode-integration">Onion 扩展</a>的 VS Code 中，点击行旁边的空白处，然后按 F5。程序会停在那里并显示变量。</p>
+<p>其他支持 Debug Adapter Protocol 的编辑器（例如 Neovim 或 Emacs）也能做到。请用 <code>onion-lsp --debug-adapter</code> 进行<a href="../../../tools/language-server/#debugging">设置</a>。</p>
+<h3 id="with-jdb">使用 jdb<a class="anchor" href="#with-jdb" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>任何 JVM 调试器都能让 Onion 程序停下并显示变量。启动程序时让它等待调试器：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash"><span class="k">export</span> ONION_JAVA_OPTS=<span class="s">"-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=127.0.0.1:5005"</span>
+onion run                 <span class="c"># or: onion script.on</span>
+</code></pre></div>
+<p>从另一个终端连接。<code>jdb</code> 随 JDK 提供：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">$ jdb -attach 127.0.0.1:5005
+main[1] stop at cartMain:7
+main[1] run
+Breakpoint hit: "thread=main", cartMain.total(), line=7 bci=83
+main[1] locals
+Method arguments:
+items = instance of java.util.ArrayList(id=1237)
+Local variables:
+sum = 0
+i = instance of Item(id=1238)
+main[1] print i
+ i = "Item(name=pen, price=120, count=2)"
+main[1] where
+  [1] cartMain.total (cart.on:7)
+  [2] mainMain.main (main.on:3)
+</code></pre></div>
+<div class="table" role="region" aria-label="命令 / 作用" tabindex="0"><table>
+<thead><tr><th>命令</th><th>作用</th></tr>
+</thead>
+<tbody>
+<tr><td><code>stop at cartMain:7</code>, <code>stop in Item.name</code></td><td>按行或按方法设置断点</td></tr>
+<tr><td><code>locals</code>, <code>print i</code></td><td>显示所有变量，或某一个值</td></tr>
+<tr><td><code>next</code>, <code>step</code>, <code>cont</code></td><td>前进到下一行、进入调用，或继续运行</td></tr>
+<tr><td><code>catch java.lang.IllegalArgumentException</code></td><td>在抛出该异常的地方停下</td></tr>
+</tbody></table></div>
+<ul>
+<li>对于 jar，把同样的选项传给 Java：<code>java -agentlib:jdwp=... -jar app.jar</code>。</li>
+<li>用完后请运行 <code>unset ONION_JAVA_OPTS</code>。否则每个 <code>onion</code> 命令都会等待调试器。</li>
+<li><strong>请保持地址为 <code>127.0.0.1</code>。</strong>能访问这个端口的人，都能以你的身份运行代码。</li>
+</ul>
+<h2 id="a-program-that-hangs-or-is-slow">程序卡住或很慢<a class="anchor" href="#a-program-that-hangs-or-is-slow" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>JDK 的工具可以用于正在运行的 Onion 程序：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">jps -l                                   <span class="c"># the process id</span>
+jcmd &lt;pid&gt; Thread.print                  <span class="c"># what every thread is doing now</span>
+jcmd &lt;pid&gt; GC.class_histogram            <span class="c"># which objects fill the memory</span>
+</code></pre></div>
+<p><code>Thread.print</code> 和调用栈一样，会列出你的函数和行号。隔几秒执行两次：两次都出现的那一行，就是程序在等待的地方。</p>
+<p>想知道时间花在哪里，就用 Flight Recorder 录制，再用 <a href="https://jdk.java.net/jmc/">JDK Mission Control</a> 打开文件：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">ONION_JAVA_OPTS=<span class="s">"-XX:StartFlightRecording=filename=run.jfr"</span> onion report.on
+jfr summary run.jfr
+</code></pre></div>
+<p>要测量某一部分的耗时，请使用 <code>Timing::measure("load") { load() }</code>。</p>
+<h2 id="only-in-production">只在生产环境出现<a class="anchor" href="#only-in-production" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>记录日志时带上字段，这样便于搜索：<code>Log::error("could not save", ["id": id], e)</code>。</li>
+<li><code>server.accessLog()</code> 给每个请求一个 <code>id</code>。异常的那一行日志带有相同的 id。</li>
+<li><a href="../production/">生产环境运行</a>介绍了日志、指标和健康检查。</li>
+</ul>
+<h2 id="the-compiler-is-wrong">是编译器错了<a class="anchor" href="#the-compiler-is-wrong" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>如果编译器崩溃，或者程序的行为与源代码不符，那就是 Onion 的 bug。请把程序尽量缩短，然后<a href="https://github.com/onion-lang/onion/issues/new?template=friction.md">报告</a>。</p>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../../tools/script-runner/">脚本运行器</a> - <code>onion</code> 的全部选项</li>
+<li><a href="../../../reference/error-codes/">错误代码</a> - 编译错误的含义</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/debugging.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../testing/"><span>上一页</span>测试</a>
+<a class="next" rel="next" href="../database/"><span>下一页</span>数据库</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#read-the-report">阅读报告</a></li>
+<li><a href="#print-and-log">打印与日志</a></li>
+<li><a href="#ask-for-a-type">询问类型</a></li>
+<li><a href="#see-the-variables-without-stepping">不单步执行也能查看变量</a></li>
+<li><a href="#stop-at-a-line">在某一行停下</a></li>
+<li class="sub"><a href="#with-jdb">使用 jdb</a></li>
+<li><a href="#a-program-that-hangs-or-is-slow">程序卡住或很慢</a></li>
+<li><a href="#only-in-production">只在生产环境出现</a></li>
+<li><a href="#the-compiler-is-wrong">是编译器错了</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

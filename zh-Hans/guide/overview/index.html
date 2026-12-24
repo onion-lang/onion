@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概览 - Onion Programming Language</title>
+<meta name="description" content="从脚本成长为程序。 Onion 是一门运行在 JVM 上、可以直接调用 Java 的静态类型语言。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="概览 - Onion Programming Language">
+<meta property="og:description" content="从脚本成长为程序。 Onion 是一门运行在 JVM 上、可以直接调用 Java 的静态类型语言。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/overview/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/overview/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/overview/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/overview/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/overview/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/overview/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/overview/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/overview/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/overview/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/overview/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/overview/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/overview/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/overview/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/overview/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/overview/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/overview/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/overview/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="./" class="open">语言指南</a></li>
+<li><a href="../testing/">用 Onion 工作</a></li>
+<li><a href="../../examples/overview/">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li class="open"><a class="tab" href="./">语言指南</a><ul>
+<li><a href="./" aria-current="page">概览</a></li>
+<li><a href="../basic-syntax/">基本语法</a></li>
+<li><a href="../variables-and-types/">变量与类型</a></li>
+<li><a href="../control-flow/">控制流</a></li>
+<li><a href="../functions/">函数</a></li>
+<li><a href="../classes-and-objects/">类与对象</a></li>
+<li><a href="../inheritance/">继承</a></li>
+<li><a href="../null-safety/">空安全</a></li>
+<li><a href="../lambda-expressions/">Lambda 表达式</a></li>
+<li><a href="../collections/">集合</a></li>
+<li><a href="../type-classes/">类型类</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool 与能力</a></li>
+<li><a href="../macros/">宏</a></li>
+<li><a href="../web-apps/">Web 应用</a></li>
+<li><a href="../../tools/ai-agents/">AI 智能体</a></li>
+<li><a href="../scripting/">脚本编程</a></li>
+<li><a href="../java-interop/">与 Java 互操作</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">用 Onion 工作</a></li>
+<li><a class="tab" href="../../examples/overview/">示例</a></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="language-overview">语言概览<a class="anchor" href="#language-overview" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#what-onion-is-for">Onion 适合做什么</a></li>
+<li><a href="#reading-external-data">读取外部数据</a></li>
+<li><a href="#design-goals">设计目标</a></li>
+<li><a href="#language-characteristics">语言特性</a></li>
+<li class="sub"><a href="#statically-typed">静态类型</a></li>
+<li class="sub"><a href="#object-oriented">面向对象</a></li>
+<li class="sub"><a href="#functional-elements">函数式特性</a></li>
+<li class="sub"><a href="#jvm-target">以 JVM 为目标</a></li>
+<li class="sub"><a href="#java-interoperability">与 Java 互操作</a></li>
+<li><a href="#compilation-model">编译模型</a></li>
+<li class="sub"><a href="#compilation-modes">编译方式</a></li>
+<li><a href="#syntax-highlights">语法要点</a></li>
+<li class="sub"><a href="#fields-with-val-var">用 val / var 声明字段</a></li>
+<li class="sub"><a href="#type-annotations-with">用 : 标注类型</a></li>
+<li class="sub"><a href="#static-access-with">用 :: 访问静态成员</a></li>
+<li class="sub"><a href="#type-casting-with-as">用 as 转换类型</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">用 match 进行模式匹配</a></li>
+<li><a href="#whats-different-from-java">与 Java 有什么不同？</a></li>
+<li><a href="#current-limitations">当前的限制</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p><strong>从脚本成长为程序。</strong> Onion 是一门运行在 JVM 上、可以直接调用 Java 的静态类型语言。</p>
+<p>如果你写过 Java、Kotlin 或 Scala，本页大部分内容都会很熟悉：类、接口、泛型、lambda 都和你预期的一样。本页会快速带过这些内容，好让你尽早看到不同之处。</p>
+<h2 id="what-onion-is-for">Onion 适合做什么<a class="anchor" href="#what-onion-is-for" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 适合那些从小处起步、将来可能变大的程序。无论程序多大，语言都是同一门：</p>
+<div class="table" role="region" aria-label="阶段 / 你要做的 / 你得到的" tabindex="0"><table>
+<thead><tr><th>阶段</th><th>你要做的</th><th>你得到的</th></tr>
+</thead>
+<tbody>
+<tr><td>脚本</td><td><code>onion report.on</code></td><td>一个经过类型检查的文件；带类型的 <code>main</code> 自动提供命令行选项和 <code>--help</code></td></tr>
+<tr><td>项目</td><td><code>onion init</code>, <code>onion test</code>, <code>onion add</code></td><td>多个文件、测试、Maven 库</td></tr>
+<tr><td>发布</td><td><code>onion package</code></td><td>一个只需 Java 即可运行的 jar</td></tr>
+</tbody></table></div>
+<p>第一个阶段见<a href="../scripting/">脚本编程</a>，另外两个阶段见<a href="../../../tools/project-cli/">项目命令行</a>。</p>
+<h2 id="reading-external-data">读取外部数据<a class="anchor" href="#reading-external-data" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>脚本和服务都要从外部读取文本。大多数语言在边界处只交给你一个 <code>String</code>（一行日志、一段 JSON、一个命令行参数），剩下的就靠你自己了。Onion 让你把这个边界描述一次，然后由这一份描述推导出读取、写出、错误报告和命令行界面。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+
+<span class="k">val</span> each = <span class="f">file</span><span class="s">"access.log"</span>.<span class="f">eachLine</span>(<span class="t">Access</span>::<span class="f">common</span>())
+<span class="k">val</span> rows = <span class="t">Outcome</span>::<span class="f">values</span>(each)      <span class="c">// the lines that read</span>
+<span class="k">val</span> bad  = <span class="t">Outcome</span>::<span class="f">defects</span>(each)     <span class="c">// the ones that didn't, with line numbers</span>
+</code></pre></div>
+<p>一份一千行的日志里有五行损坏，你会得到 995 行数据，<strong>以及</strong>那五行读不出来的内容。大多数工具只给你 995 行，完全不提另外五行的存在。</p>
+<p>这个思路在 <a href="../shapes/">Shape</a> 中介绍。下面讲的都是语言的常规部分。</p>
+<h2 id="design-goals">设计目标<a class="anchor" href="#design-goals" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>大小程序同一门语言</strong> - 脚本无需重写就能变成项目</li>
+<li><strong>静态类型安全</strong> - 在编译时发现错误，同时保持简洁</li>
+<li><strong>诚实的边界</strong> - 读取外部数据失败时，得到的是一个说明位置和原因的值</li>
+<li><strong>与 Java 互操作</strong> - 无需包装即可使用任何 Java 库</li>
+<li><strong>构建时检查</strong> - 标有 <code>ensures result</code> 的谓词会在编译期间运行</li>
+<li><strong>JVM 性能</strong> - 成熟的运行时，无需另外安装虚拟机</li>
+</ol>
+<h2 id="language-characteristics">语言特性<a class="anchor" href="#language-characteristics" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="statically-typed">静态类型<a class="anchor" href="#statically-typed" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>每个变量和表达式的类型在编译时都是已知的：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> name = <span class="s">"Alice"</span>          <span class="c">// inferred as String</span>
+<span class="k">val</span> age: <span class="t">Int</span> = <span class="n">30</span>
+<span class="k">val</span> scores = [<span class="n">95</span>, <span class="n">87</span>, <span class="n">91</span>]   <span class="c">// inferred as List[Int]</span>
+</code></pre></div>
+<p>类型系统包括：</p>
+<ul>
+<li>基本类型：<code>Int</code>、<code>Long</code>、<code>Double</code>、<code>Float</code>、<code>Boolean</code>、<code>Byte</code>、<code>Short</code>、<code>Char</code></li>
+<li>引用类型：类和接口</li>
+<li>数组类型：<code>Type[]</code></li>
+<li>空类型：对 <code>null</code> 值的专门处理</li>
+<li>底类型：<code>Nothing</code>，用于永不返回的表达式</li>
+</ul>
+<h3 id="object-oriented">面向对象<a class="anchor" href="#object-oriented" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion 完整支持面向对象编程：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Some sound"</span>
+    }
+}
+
+<span class="k">class</span> <span class="t">Dog</span>(n: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(n) {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> {
+      <span class="k">return</span> <span class="s">"Woof!"</span>
+    }
+}
+</code></pre></div>
+<p>特性：</p>
+<ul>
+<li><strong>类</strong> - 封装数据和行为</li>
+<li><strong>继承</strong> - 类单继承，接口可实现多个</li>
+<li><strong>多态</strong> - 方法的重写和重载</li>
+<li><strong>访问控制</strong> - 公有/私有可见性</li>
+<li><strong>接口</strong> - 抽象的契约</li>
+</ul>
+<h3 id="functional-elements">函数式特性<a class="anchor" href="#functional-elements" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion 以面向对象为主，同时也包含函数式编程的特性：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// Lambda expressions</span>
+<span class="k">val</span> filter: (<span class="t">Int</span>) -&gt; <span class="t">Boolean</span> = (x: <span class="t">Int</span>) -&gt; { <span class="k">return</span> x &gt; <span class="n">10</span>; }
+
+<span class="c">// Closures</span>
+<span class="k">def</span> <span class="f">makeCounter</span>(): () -&gt; <span class="t">Int</span> {
+  <span class="k">var</span> count: <span class="t">Int</span> = <span class="n">0</span>
+  <span class="k">return</span> () -&gt; {
+    count = count + <span class="n">1</span>;
+    <span class="k">return</span> count;
+  };
+}
+
+<span class="k">val</span> counter: () -&gt; <span class="t">Int</span> = <span class="f">makeCounter</span>()
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 1</span>
+<span class="f">println</span>(<span class="f">counter</span>())  <span class="c">// 2</span>
+</code></pre></div>
+<p>特性：</p>
+<ul>
+<li><strong>Lambda 表达式</strong> - 用 <code>(params) -&gt; { body }</code> 语法书写的匿名函数</li>
+<li><strong>闭包</strong> - 能捕获外层作用域变量的函数</li>
+<li><strong>一等函数</strong> - 函数通过 <code>Function0</code> 到 <code>Function10</code> 接口作为值使用</li>
+</ul>
+<h3 id="jvm-target">以 JVM 为目标<a class="anchor" href="#jvm-target" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Onion 直接编译为 JVM 字节码：</p>
+<ul>
+<li>编译出的 <code>.class</code> 文件就是标准的 JVM 类</li>
+<li>可以和 Java 类一起打包进 JAR</li>
+<li>继承 JVM 的性能特点</li>
+<li>可以使用整个 Java 生态系统</li>
+</ul>
+<h3 id="java-interoperability">与 Java 互操作<a class="anchor" href="#java-interoperability" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>可以直接、无缝地使用 Java：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">HashMap</span>;
+  javax.swing.<span class="t">JFrame</span>;
+}
+
+<span class="k">val</span> list: <span class="t">ArrayList</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+<span class="k">val</span> map: <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>] = <span class="k">new</span> <span class="t">HashMap</span>[<span class="t">String</span>, <span class="t">String</span>]()
+<span class="k">val</span> window: <span class="t">JFrame</span> = <span class="k">new</span> <span class="t">JFrame</span>(<span class="s">"Title"</span>)
+</code></pre></div>
+<p>要点：</p>
+<ul>
+<li>用 <code>import { }</code> 导入 Java 类</li>
+<li>用 <code>new</code> 创建 Java 对象</li>
+<li>像平常一样调用 Java 方法</li>
+<li>实现 Java 接口</li>
+<li>继承 Java 类</li>
+<li>用 <code>::</code> 访问静态方法</li>
+</ul>
+<h2 id="compilation-model">编译模型<a class="anchor" href="#compilation-model" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Onion 编译器采用多阶段架构：</p>
+<div class="code"><pre tabindex="0"><code class="language-text">Source Code (.on)
+    ↓
+[Parsing] - Tokens and grammar → Untyped AST
+    ↓
+[Rewriting] - Normalization → Transformed AST
+    ↓
+[Type Checking] - Type inference &amp; validation → Typed AST
+    ↓
+[Code Generation] - ASM bytecode generation → .class files
+</code></pre></div>
+<h3 id="compilation-modes">编译方式<a class="anchor" href="#compilation-modes" aria-hidden="true" tabindex="-1">#</a></h3>
+<ol>
+<li><strong>文件编译</strong>（<code>onionc</code>）- 生成 <code>.class</code> 文件</li>
+<li><strong>脚本执行</strong>（<code>onion</code>）- 编译到内存并立即运行</li>
+<li><strong>交互式 REPL</strong>（<code>onion repl</code>）- 以交互方式求值表达式</li>
+</ol>
+<h2 id="syntax-highlights">语法要点<a class="anchor" href="#syntax-highlights" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="fields-with-val-var">用 <code>val</code> / <code>var</code> 声明字段<a class="anchor" href="#fields-with-val-var" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>用 <code>val</code>（不可变）或 <code>var</code>（可变）声明字段，并通过 <code>this.field</code> 访问：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Counter</span> {
+  <span class="k">var</span> count: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> increment: <span class="t">void</span> {
+      <span class="k">this</span>.count = <span class="k">this</span>.count + <span class="n">1</span>
+    }
+}
+</code></pre></div>
+<h3 id="type-annotations-with">用 <code>:</code> 标注类型<a class="anchor" href="#type-annotations-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>类型写在冒号之后。局部声明如果有初始值，可以省略类型：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> variable: <span class="t">Type</span> = value
+<span class="k">val</span> inferred = value
+<span class="k">def</span> <span class="f">method</span>(param: <span class="t">Type</span>): <span class="t">ReturnType</span> { }
+</code></pre></div>
+<h3 id="static-access-with">用 <code>::</code> 访问静态成员<a class="anchor" href="#static-access-with" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>静态方法和静态字段使用 <code>::</code>：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="f">println</span>(<span class="s">"Hello"</span>)
+<span class="t">Math</span>::<span class="f">random</span>()
+<span class="t">System</span>::out.<span class="f">println</span>(<span class="s">"Java style"</span>)
+</code></pre></div>
+<p>默认的静态导入让一部分类成员不写 <code>::</code> 也能使用（例如来自 <code>onion.IO</code> 的 <code>println("Hello")</code>）。这个默认集合有意保持很小：只有纯粹的辅助函数，外加 <code>onion.IO</code> 这一个控制台例外。这样，有副作用的代码行一眼就能看出来：<code>Files::readText</code>、<code>Http::get</code>、<code>DateTime::now</code> 和 <code>System::exit</code> 必须写全限定形式，或者用 <code>import { onion.Files::* }</code>（整个类）或 <code>import { java.lang.System::exit }</code>（单个成员）显式导入。完整列表在 <code>src/main/resources/onion/default-static-imports.txt</code> 中。</p>
+<h3 id="type-casting-with-as">用 <code>as</code> 转换类型<a class="anchor" href="#type-casting-with-as" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>类型转换表达式使用 <code>as</code> 运算符：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> x: <span class="t">Double</span> = <span class="n">3.14</span>
+<span class="k">val</span> y: <span class="t">Int</span> = (x <span class="k">as</span> <span class="t">Int</span>)  <span class="c">// Cast to Int</span>
+
+<span class="k">val</span> obj: <span class="t">Object</span> = <span class="s">"string"</span>
+<span class="k">val</span> str: <span class="t">String</span> = (obj <span class="k">as</span> <span class="t">String</span>)  <span class="c">// Cast to String</span>
+</code></pre></div>
+<h3 id="pattern-matching-with-match">用 <code>match</code> 进行模式匹配<a class="anchor" href="#pattern-matching-with-match" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>类似 switch 的模式匹配：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion">value <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> | <span class="n">3</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Small"</span>)
+  <span class="k">case</span> <span class="n">4</span> | <span class="n">5</span> | <span class="n">6</span> =&gt;
+    <span class="f">println</span>(<span class="s">"Medium"</span>)
+  <span class="k">case</span> _ =&gt;
+    <span class="f">println</span>(<span class="s">"Large"</span>)
+}
+</code></pre></div>
+<h2 id="whats-different-from-java">与 Java 有什么不同？<a class="anchor" href="#whats-different-from-java" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="特性 / Java / Onion" tabindex="0"><table>
+<thead><tr><th>特性</th><th>Java</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td>字段声明</td><td><code>Type field</code></td><td><code>val/var field: Type</code></td></tr>
+<tr><td>变量声明</td><td><code>Type variable</code></td><td><code>val/var variable[: Type] = value</code></td></tr>
+<tr><td>静态访问</td><td><code>Class.method()</code></td><td><code>Class::method()</code></td></tr>
+<tr><td>类型转换</td><td><code>(Type) value</code></td><td><code>value as Type</code></td></tr>
+<tr><td>Lambda 语法</td><td><code>(x) -&gt; x + 1</code></td><td><code>x -&gt; x + 1</code></td></tr>
+<tr><td>模式匹配</td><td><code>switch</code>（Java 14+）</td><td><code>match</code></td></tr>
+<tr><td>向列表追加</td><td><code>list.add(x)</code></td><td><code>list &lt;&lt; x</code></td></tr>
+</tbody></table></div>
+<h2 id="current-limitations">当前的限制<a class="anchor" href="#current-limitations" aria-hidden="true" tabindex="-1">#</a></h2>
+<ol>
+<li><strong>健壮性</strong> - 编译器通过变异模糊测试、崩溃复现语料库和代码生成正确性测试来守住“不崩溃、不误编译”的底线；如果你确实遇到崩溃或误编译，请提交一个最小复现示例</li>
+<li><strong>泛型擦除</strong> - 运行时没有类型参数信息；类型实参是不变的（没有型变，也没有通配符）</li>
+<li><strong>尾调用优化</strong> - 覆盖直接自递归和互递归，不覆盖一般的续体传递风格</li>
+<li><strong>诊断信息</strong> - 有些错误在流水线中报告得比理想情况晚</li>
+</ol>
+<p><code>run/</code> 目录中的示例都经过验证，可以编译并正确运行。</p>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../basic-syntax/">基本语法</a> - 学习基础知识</li>
+<li><a href="../classes-and-objects/">类与对象</a> - 面向对象编程</li>
+<li><a href="../java-interop/">与 Java 互操作</a> - 使用 Java 库</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/guide/overview.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../from-python/"><span>上一页</span>致 Python 程序员</a>
+<a class="next" rel="next" href="../basic-syntax/"><span>下一页</span>基本语法</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#what-onion-is-for">Onion 适合做什么</a></li>
+<li><a href="#reading-external-data">读取外部数据</a></li>
+<li><a href="#design-goals">设计目标</a></li>
+<li><a href="#language-characteristics">语言特性</a></li>
+<li class="sub"><a href="#statically-typed">静态类型</a></li>
+<li class="sub"><a href="#object-oriented">面向对象</a></li>
+<li class="sub"><a href="#functional-elements">函数式特性</a></li>
+<li class="sub"><a href="#jvm-target">以 JVM 为目标</a></li>
+<li class="sub"><a href="#java-interoperability">与 Java 互操作</a></li>
+<li><a href="#compilation-model">编译模型</a></li>
+<li class="sub"><a href="#compilation-modes">编译方式</a></li>
+<li><a href="#syntax-highlights">语法要点</a></li>
+<li class="sub"><a href="#fields-with-val-var">用 val / var 声明字段</a></li>
+<li class="sub"><a href="#type-annotations-with">用 : 标注类型</a></li>
+<li class="sub"><a href="#static-access-with">用 :: 访问静态成员</a></li>
+<li class="sub"><a href="#type-casting-with-as">用 as 转换类型</a></li>
+<li class="sub"><a href="#pattern-matching-with-match">用 match 进行模式匹配</a></li>
+<li><a href="#whats-different-from-java">与 Java 有什么不同？</a></li>
+<li><a href="#current-limitations">当前的限制</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

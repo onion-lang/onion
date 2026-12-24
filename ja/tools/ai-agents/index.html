@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIエージェント - Onion Programming Language</title>
+<meta name="description" content="Claude Code や Codex のような AI エージェントは、Java・Scala・Kotlin から類推して Onion を書き、よく間違えます。onion mcp を使うと、類推の代わりに問い合わせができます。コードの検査、メソッドの検索、インストール済みのバージョンのドキュメントの閲覧ができます。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="AIエージェント - Onion Programming Language">
+<meta property="og:description" content="Claude Code や Codex のような AI エージェントは、Java・Scala・Kotlin から類推して Onion を書き、よく間違えます。onion mcp を使うと、類推の代わりに問い合わせができます。コードの検査、メソッドの検索、インストール済みのバージョンのドキュメントの閲覧ができます。">
+<link rel="canonical" href="https://onion-lang.org/ja/tools/ai-agents/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/tools/ai-agents/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/tools/ai-agents/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/tools/ai-agents/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/tools/ai-agents/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/tools/ai-agents/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/tools/ai-agents/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/tools/ai-agents/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/tools/ai-agents/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/tools/ai-agents/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../tools/ai-agents/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/tools/ai-agents/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/tools/ai-agents/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/tools/ai-agents/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/tools/ai-agents/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/tools/ai-agents/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/tools/ai-agents/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/tools/ai-agents/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../../guide/overview/" class="open">言語ガイド</a></li>
+<li><a href="../../guide/testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li class="open"><a class="tab" href="../../guide/overview/">言語ガイド</a><ul>
+<li><a href="../../guide/overview/">言語概要</a></li>
+<li><a href="../../guide/basic-syntax/">基本構文</a></li>
+<li><a href="../../guide/variables-and-types/">変数と型</a></li>
+<li><a href="../../guide/null-safety/">Null安全</a></li>
+<li><a href="../../guide/control-flow/">制御フロー</a></li>
+<li><a href="../../guide/functions/">関数</a></li>
+<li><a href="../../guide/lambda-expressions/">ラムダ式</a></li>
+<li><a href="../../guide/classes-and-objects/">クラスとオブジェクト</a></li>
+<li><a href="../../guide/inheritance/">継承</a></li>
+<li><a href="../../guide/collections/">コレクション</a></li>
+<li><a href="../../guide/type-classes/">型クラス</a></li>
+<li><a href="../../guide/java-interop/">Javaとの相互運用</a></li>
+<li><a href="../../guide/shapes/">Shape</a></li>
+<li><a href="../../guide/tools/">tool と capability</a></li>
+<li><a href="../../guide/macros/">マクロ</a></li>
+<li><a href="../../guide/web-apps/">Webアプリ</a></li>
+<li><a href="./" aria-current="page">AIエージェント</a></li>
+<li><a href="../../guide/scripting/">スクリプティング</a></li>
+</ul></li>
+<li><a class="tab" href="../../guide/testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="aionion">AIエージェントとOnion<a class="anchor" href="#aionion" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_1">設定</a></li>
+<li><a href="#_2">エージェントが使えるもの</a></li>
+<li><a href="#_3">プロジェクトに書く指示</a></li>
+<li><a href="#_4">プログラムの中を見る</a></li>
+<li><a href="#1">1 ページで見る言語</a></li>
+<li class="sub"><a href="#_5">よくある間違い</a></li>
+<li><a href="#_6">ほかのエージェントから検査する</a></li>
+<li><a href="#mcp">MCP を使わないとき</a></li>
+</ul></details>
+<p>Claude Code や Codex のような AI エージェントは、Java・Scala・Kotlin から類推して Onion を書き、よく間違えます。<code>onion mcp</code> を使うと、類推の代わりに問い合わせができます。コードの検査、メソッドの検索、インストール済みのバージョンのドキュメントの閲覧ができます。</p>
+<h2 id="_1">設定<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>まず 0.170.0 より新しい Onion をインストールし、次にエージェント用のプラグインを入れます。</p>
+<div class="table" role="region" aria-label="エージェント / すること" tabindex="0"><table>
+<thead><tr><th>エージェント</th><th>すること</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>claude plugin marketplace add onion-lang/onion</code>、続けて <code>claude plugin install onion@onion-lang</code></td></tr>
+<tr><td>Codex</td><td><code>codex plugin marketplace add onion-lang/onion</code>、続けて <code>codex plugin add onion@onion-lang</code></td></tr>
+<tr><td>Antigravity</td><td><code>git clone --depth 1 https://github.com/onion-lang/onion</code>、続けて <code>agy plugin install ./onion/plugins/onion</code></td></tr>
+<tr><td>そのほか</td><td>標準入出力で話すサーバーとして、<code>onion</code> を引数 <code>mcp</code> で起動する</td></tr>
+</tbody></table></div>
+<p>プラグインには次のものが入っています。</p>
+<div class="table" role="region" aria-label="部品 / すること / 使えるエージェント" tabindex="0"><table>
+<thead><tr><th>部品</th><th>すること</th><th>使えるエージェント</th></tr>
+</thead>
+<tbody>
+<tr><td>スキル</td><td>言語を 1 ページで教えます。読み込むのは Onion を書くときだけです</td><td>3 つすべて</td></tr>
+<tr><td>MCP サーバー</td><td>下の表のツール</td><td>3 つすべて</td></tr>
+<tr><td>編集のたびの検査</td><td>プロジェクトに <code>onion check</code> をかけ、エラーをエージェントに渡します。エージェントは聞き返さずに直せます</td><td>Claude Code、Codex</td></tr>
+<tr><td>言語サーバー</td><td>定義への移動、参照の検索</td><td>Claude Code</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>Codex は、検査を信頼するかを一度だけ確認します。</strong> 内容は <code>/hooks</code> で見られます。</li>
+<li><strong>エラーがなければ、検査は何も言いません。</strong> <code>.on</code> 以外のファイルでは何も起動しません。</li>
+<li><strong>プラグインを使わない場合は、</strong> <code>claude mcp add onion -- onion mcp</code> か <code>codex mcp add onion -- onion mcp</code> でツールだけを追加できます。</li>
+</ul>
+<p>ツールをプロジェクトの全員で使うには、最上位に <code>.mcp.json</code> を置いてコミットします。</p>
+<div class="code"><pre tabindex="0"><code class="language-json">{
+  <span class="s">"mcpServers"</span>: {
+    <span class="s">"onion"</span>: { <span class="s">"command"</span>: <span class="s">"onion"</span>, <span class="s">"args"</span>: [<span class="s">"mcp"</span>] }
+  }
+}
+</code></pre></div>
+<p><code>onion</code> に <code>PATH</code> が通っている必要があります。通っていなければ、フルパスで書いてください。</p>
+<h2 id="_2">エージェントが使えるもの<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="ツール / すること" tabindex="0"><table>
+<thead><tr><th>ツール</th><th>すること</th></tr>
+</thead>
+<tbody>
+<tr><td><code>check</code></td><td>断片・ファイル・プロジェクト全体のエラーと警告。何も実行しません</td></tr>
+<tr><td><code>run</code></td><td>断片・スクリプト・プロジェクトを実行し、終了コードと出力を返します</td></tr>
+<tr><td><code>test</code></td><td>プロジェクトのテストを、すべてまたは名前を指定して実行します</td></tr>
+<tr><td><code>debug</code></td><td>実行して変数を見せます。例外の時点、指定した行、または関数の各行のものです</td></tr>
+<tr><td><code>members</code></td><td><code>List[Int]</code> などの型のメソッドを、シグネチャ付きで返します</td></tr>
+<tr><td><code>docs</code></td><td>このドキュメントを検索し、答えになる部分を返します。ページや、その中の 1 節も返します</td></tr>
+<tr><td><code>explain</code></td><td>エラーコードの意味</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>相対パス</strong>は、サーバーを起動したディレクトリから始まります。</li>
+<li><strong><code>run</code>、<code>test</code>、<code>debug</code> は、あなたの権限でコードを実行します。</strong> ふつうエージェントは呼ぶ前に確認します。
+<code>onion mcp --read-only</code> なら、この 3 つを外せます。</li>
+<li><strong>自動で止まります。</strong> 既定は 60 秒で、エージェントが 10 分まで指定できます。出力は、標準出力と標準エラー出力のそれぞれで 30,000 バイトまでです。</li>
+<li><strong><code>check</code> はダウンロードすることがあります。</strong> プロジェクトや <code>//&gt; using dep</code> の行が指定するライブラリが対象です。</li>
+</ul>
+<h2 id="_3">プロジェクトに書く指示<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>エージェントは <code>AGENTS.md</code> や <code>CLAUDE.md</code> を最初に読みます。数行で足ります。</p>
+<div class="code"><pre tabindex="0"><code class="language-markdown">This project is written in Onion. Before writing it, load the onion skill, or read
+the page tools/ai-agents, section "The language on one page", with the `docs` tool of the onion MCP server.
+After each edit run `onion check`. Before you finish run `onion test`.
+When a result is wrong, look at the variables with `onion debug` instead of adding println.
+</code></pre></div>
+<h2 id="_4">プログラムの中を見る<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>エージェントは、デバッガをクリックして進めません。<code>debug</code> は、代わりに 1 回の呼び出しで答えます。プログラムを実行し、指定された場所で変数を書き留めて、そのまま先へ進めます。</p>
+<div class="table" role="region" aria-label="知りたいこと / 引数" tabindex="0"><table>
+<thead><tr><th>知りたいこと</th><th>引数</th></tr>
+</thead>
+<tbody>
+<tr><td>なぜ例外が出るのか</td><td><code>{"path": "cart.on"}</code></td></tr>
+<tr><td>ここで値はどうなっているか</td><td><code>{"path": "cart.on", "at": ["7 if sum &gt; 100"]}</code></td></tr>
+<tr><td>どの行で結果がおかしくなるか</td><td><code>{"path": "cart.on", "trace": ["total"]}</code></td></tr>
+<tr><td>なぜこのテストは失敗するのか</td><td><code>{"tests": ["empty cart"], "at": ["cart.on:7"]}</code></td></tr>
+<tr><td>どこで固まるのか</td><td><code>{"path": "cart.on", "timeoutSeconds": 5}</code></td></tr>
+</tbody></table></div>
+<p>コマンドラインでは <a href="../../guide/debugging/#_5"><code>onion debug</code></a> が同じことをします。</p>
+<h2 id="1">1 ページで見る言語<a class="anchor" href="#1" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>このプログラムはそのまま動きます。Java・Scala・Kotlin と特に違うところを集めました。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.time.<span class="t">LocalDate</span>
+  java.util.concurrent.<span class="t">ConcurrentHashMap</span> <span class="k">as</span> <span class="t">Table</span>
+}
+
+<span class="c">// 値。型は推論される。`var` は変更できる。</span>
+<span class="k">val</span> name: <span class="t">String</span> = <span class="s">"Onion"</span>
+<span class="k">var</span> count = <span class="n">0</span>
+<span class="k">val</span> big = <span class="n">42L</span>
+<span class="k">val</span> maybe: <span class="t">String</span>? = <span class="t">System</span>::<span class="f">getenv</span>(<span class="s">"HOME"</span>)       <span class="c">// `?`: null かもしれない</span>
+<span class="k">val</span> home = maybe ?: <span class="s">"/tmp"</span>                        <span class="c">// null の代わりの値</span>
+<span class="k">val</span> length = maybe?.<span class="f">length</span>()                      <span class="c">// maybe が null なら null</span>
+<span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s"> has </span><span class="i">#{</span>count + <span class="n">1</span><span class="i">}</span><span class="s"> user in </span><span class="i">#{</span>home<span class="i">}</span><span class="s">, </span><span class="i">#{</span>length<span class="i">}</span><span class="s">"</span>)
+
+<span class="c">// 制御構文。条件に括弧は付けない。`if` と `match` は式にもなる。</span>
+<span class="k">val</span> size = <span class="k">if</span> big &gt; <span class="n">10L</span> { <span class="s">"large"</span> } <span class="k">else</span> <span class="k">if</span> big &gt; <span class="n">5L</span> { <span class="s">"medium"</span> } <span class="k">else</span> { <span class="s">"small"</span> }
+<span class="k">foreach</span> i <span class="k">in</span> <span class="n">1</span>..<span class="n">3</span> { count += i }
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; <span class="n">3</span>; i++ { <span class="k">if</span> i == <span class="n">1</span> { <span class="k">continue</span> } }
+<span class="k">while</span> count &gt; <span class="n">0</span> { count -= <span class="n">1</span> }
+
+<span class="c">// コレクション。List も Map も [] で読み書きする。</span>
+<span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
+<span class="k">val</span> ages = [<span class="s">"ann"</span>: <span class="n">31</span>, <span class="s">"bob"</span>: <span class="n">25</span>]
+<span class="k">val</span> none: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Int</span>] = [:]
+<span class="f">println</span>(xs[<span class="n">0</span>] + xs.size)
+<span class="f">println</span>(xs.map { x -&gt; x * <span class="n">2</span> }.filter { x -&gt; x &gt; <span class="n">2</span> }.<span class="f">sorted</span>())
+<span class="k">foreach</span> (person, age) <span class="k">in</span> ages { <span class="f">println</span>(person + <span class="s">" "</span> + age) }
+<span class="k">val</span> table = <span class="k">new</span> <span class="t">Table</span>[<span class="t">String</span>, <span class="t">Int</span>]()
+
+<span class="c">// 関数。最後の式が返り値になるのは、式の本体とラムダだけ。</span>
+<span class="k">def</span> <span class="f">add</span>(a: <span class="t">Int</span>, b: <span class="t">Int</span> = <span class="n">1</span>): <span class="t">Int</span> = a + b
+<span class="k">def</span> <span class="f">sign</span>(n: <span class="t">Int</span>): <span class="t">String</span> {
+  <span class="k">if</span> n &lt; <span class="n">0</span> { <span class="k">return</span> <span class="s">"-"</span> }
+  <span class="k">return</span> <span class="s">"+"</span>
+}
+<span class="k">val</span> twice: <span class="t">Int</span> -&gt; <span class="t">Int</span> = x -&gt; x * <span class="n">2</span>
+<span class="f">println</span>(<span class="f">add</span>(b = <span class="n">5</span>, a = <span class="f">twice</span>(<span class="n">2</span>)) + <span class="f">sign</span>(-<span class="n">1</span>))
+
+<span class="c">// 型。メンバーは `public:` や `private:` で区切る。その前のメンバーは private。</span>
+<span class="k">interface</span> <span class="t">Greeter</span> { <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> }
+<span class="k">class</span> <span class="t">Polite</span>(<span class="k">val</span> prefix: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Greeter</span> {
+  <span class="k">var</span> used: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">greet</span>(who: <span class="t">String</span>): <span class="t">String</span> {
+    used += <span class="n">1</span>
+    <span class="k">return</span> prefix + <span class="s">", "</span> + who
+  }
+  <span class="k">static</span> <span class="k">def</span> <span class="f">standard</span>(): <span class="t">Polite</span> = <span class="k">new</span> <span class="t">Polite</span>(<span class="s">"Hello"</span>)
+}
+<span class="f">println</span>(<span class="t">Polite</span>::<span class="f">standard</span>().<span class="f">greet</span>(<span class="s">"Ann"</span>))
+
+<span class="c">// レコードの成分はメソッドで読む。`case` のある enum は、閉じたレコードの集まり。</span>
+<span class="k">record</span> <span class="t">Point</span>(x: <span class="t">Int</span>, y: <span class="t">Int</span>)
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Point</span>(<span class="n">1</span>, <span class="n">2</span>).<span class="f">copy</span>(y = <span class="n">9</span>).<span class="f">y</span>())
+<span class="k">enum</span> <span class="t">Shape</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(radius: <span class="t">Double</span>)
+  <span class="k">case</span> <span class="t">Square</span>(side: <span class="t">Double</span>)
+}
+<span class="k">def</span> <span class="f">area</span>(s: <span class="t">Shape</span>): <span class="t">Double</span> = s <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Circle</span>(r) =&gt; <span class="n">3.14</span> * r * r
+  <span class="k">case</span> q: <span class="t">Square</span> =&gt; q.<span class="f">side</span>() * q.<span class="f">side</span>()
+}
+<span class="k">def</span> <span class="f">word</span>(n: <span class="t">Int</span>): <span class="t">String</span> = n <span class="k">match</span> {
+  <span class="k">case</span> <span class="n">1</span> | <span class="n">2</span> =&gt; <span class="s">"few"</span>
+  <span class="k">case</span> _ =&gt; <span class="s">"many"</span>
+}
+<span class="k">def</span> <span class="f">kind</span>(v: <span class="t">Object</span>?): <span class="t">String</span> = v <span class="k">match</span> {
+  <span class="k">case</span> s: <span class="t">String</span> <span class="k">if</span> s.<span class="f">isEmpty</span>() =&gt; <span class="s">"empty"</span>
+  <span class="k">case</span> s: <span class="t">String</span> =&gt; s
+  <span class="k">case</span> _ =&gt; <span class="s">"other"</span>
+}
+<span class="f">println</span>(<span class="f">area</span>(<span class="k">new</span> <span class="t">Circle</span>(<span class="n">1.0</span>)) + <span class="f">kind</span>(<span class="s">"text"</span>) + <span class="f">word</span>(<span class="n">2</span>))
+
+<span class="c">// エラー。</span>
+<span class="k">try</span> {
+  <span class="f">println</span>(<span class="t">Integer</span>::<span class="f">parseInt</span>(<span class="s">"x"</span>))
+} <span class="k">catch</span> e: <span class="t">NumberFormatException</span> {
+  <span class="f">println</span>(<span class="s">"not a number: "</span> + e.<span class="f">getMessage</span>())
+} <span class="k">finally</span> { <span class="f">println</span>(<span class="t">LocalDate</span>::<span class="f">of</span>(<span class="n">2026</span>, <span class="n">1</span>, <span class="n">2</span>)) }
+
+<span class="c">// JSON を型のある値として読む。</span>
+<span class="k">record</span> <span class="t">User</span>(name: <span class="t">String</span>, tags: <span class="t">List</span>[<span class="t">String</span>]) { <span class="k">shape</span> doc = json }
+<span class="t">User</span>::<span class="f">doc</span>().<span class="f">parse</span>(<span class="s">"{</span><span class="e">\"</span><span class="s">name</span><span class="e">\"</span><span class="s">: </span><span class="e">\"</span><span class="s">ann</span><span class="e">\"</span><span class="s">, </span><span class="e">\"</span><span class="s">tags</span><span class="e">\"</span><span class="s">: [</span><span class="e">\"</span><span class="s">a</span><span class="e">\"</span><span class="s">]}"</span>) <span class="k">match</span> {
+  <span class="k">case</span> ok: <span class="t">Outcome</span>.<span class="t">Ok</span> =&gt; <span class="f">println</span>(ok.<span class="f">value</span>().<span class="f">name</span>())
+  <span class="k">case</span> bad: <span class="t">Outcome</span>.<span class="t">Bad</span> =&gt; <span class="f">println</span>(bad.<span class="f">defects</span>())
+}
+
+<span class="c">// ファイル。ほかのモジュールは reference/stdlib にある。</span>
+<span class="k">if</span> <span class="t">Files</span>::<span class="f">exists</span>(<span class="s">"data.csv"</span>) { <span class="f">println</span>(<span class="f">file</span><span class="s">"data.csv"</span>.<span class="f">csvRows</span>()) }
+</code></pre></div>
+<h3 id="_5">よくある間違い<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="table" role="region" aria-label="誤り / Onion" tabindex="0"><table>
+<thead><tr><th>誤り</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>if (x &gt; 0) { }</code>、<code>switch</code>、<code>x ? a : b</code></td><td><code>if x &gt; 0 { }</code>、<code>x match { case ... =&gt; ... }</code>、<code>if x { a } else { b }</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code>、<code>int</code>、<code>String | null</code></td><td><code>List[String]</code>、<code>Int</code>、<code>String?</code></td></tr>
+<tr><td><code>Files.readText(p)</code>、<code>System.out</code></td><td><code>Files::readText(p)</code>、<code>System::out</code></td></tr>
+<tr><td><code>(String) x</code>、<code>x as String.length()</code></td><td><code>(x as String).length()</code></td></tr>
+<tr><td>ラムダの <code>x =&gt; x * 2</code></td><td><code>x -&gt; x * 2</code>。<code>=&gt;</code> は <code>case</code> のもの</td></tr>
+<tr><td><code>list.stream().map(f).collect(...)</code></td><td><code>list.map(f)</code></td></tr>
+<tr><td><code>"$name"</code>、<code>"${name}"</code></td><td><code>"#{name}"</code></td></tr>
+<tr><td><code>class A : B</code>、<code>implements I</code></td><td><code>class A extends B conforms I</code></td></tr>
+<tr><td>コンストラクタの <code>A(int x) { }</code></td><td><code>def this(x: Int) { }</code></td></tr>
+<tr><td>レコードの <code>point.x</code></td><td><code>point.x()</code></td></tr>
+<tr><td><code>x ?? y</code></td><td><code>x ?: y</code></td></tr>
+<tr><td><code>import java.util.*;</code></td><td><code>import { java.util.* }</code></td></tr>
+</tbody></table></div>
+<h2 id="_6">ほかのエージェントから検査する<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>onion check --hook</code> は、エージェントが今したことを標準入力から JSON で読み、そこに書かれた <code>.on</code>
+ファイルを検査します。エラーがあれば標準エラー出力に表示し、終了コード <code>2</code> で終わります。</p>
+<div class="table" role="region" aria-label="エージェント / 読み取るイベント" tabindex="0"><table>
+<thead><tr><th>エージェント</th><th>読み取るイベント</th></tr>
+</thead>
+<tbody>
+<tr><td>Claude Code</td><td><code>{"tool_input": {"file_path": "/work/cart.on"}}</code></td></tr>
+<tr><td>Codex</td><td><code>{"cwd": "/work", "tool_input": {"command": "*** Update File: cart.on ..."}}</code></td></tr>
+</tbody></table></div>
+<h2 id="mcp">MCP を使わないとき<a class="anchor" href="#mcp" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>同じ答えはコマンドラインからも得られます。<a href="../project-cli/#onion-check"><code>onion check</code></a> の
+<code>--format json</code> 、<a href="../project-cli/#onion-explain"><code>onion explain</code></a>、
+<a href="../../guide/debugging/#_5"><code>onion debug</code></a> です。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/tools/ai-agents.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../../guide/web-apps/"><span>前へ</span>Webアプリ</a>
+<a class="next" rel="next" href="../../guide/scripting/"><span>次へ</span>スクリプティング</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_1">設定</a></li>
+<li><a href="#_2">エージェントが使えるもの</a></li>
+<li><a href="#_3">プロジェクトに書く指示</a></li>
+<li><a href="#_4">プログラムの中を見る</a></li>
+<li><a href="#1">1 ページで見る言語</a></li>
+<li class="sub"><a href="#_5">よくある間違い</a></li>
+<li><a href="#_6">ほかのエージェントから検査する</a></li>
+<li><a href="#mcp">MCP を使わないとき</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

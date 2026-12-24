@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the typing ports - Onion Programming Language</title>
+<meta name="description" content="The typing parts written in Onion after those in self-hosting.md.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the typing ports - Onion Programming Language">
+<meta property="og:description" content="The typing parts written in Onion after those in self-hosting.md.">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-typing/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-the-typing-ports">Self-hosting: the typing ports<a class="anchor" href="#self-hosting-the-typing-ports" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#typing-the-type-arguments-of-a-generic-call">Typing: the type arguments of a generic call</a></li>
+<li><a href="#typing-which-overload-a-call-takes">Typing: which overload a call takes</a></li>
+<li><a href="#typing-string-interpolation-and">Typing: string interpolation and +</a></li>
+<li><a href="#typing-try-synchronized-casts-is-and">Typing: try, synchronized, casts, is and !!</a></li>
+<li><a href="#typing-match">Typing: match</a></li>
+<li><a href="#typing-and-the-operators">Typing: ?: and the operators</a></li>
+<li><a href="#typing-assignments">Typing: assignments</a></li>
+<li><a href="#typing-list-and-map-literals">Typing: list and map literals</a></li>
+<li><a href="#typing-the-helpers-around-a-method-call">Typing: the helpers around a method call</a></li>
+<li><a href="#typing-names-this-and-string-literals">Typing: names, this and string literals</a></li>
+<li><a href="#typing-building-a-resolved-call">Typing: building a resolved call</a></li>
+<li><a href="#typing-reading-written-types-and-which-rule-an-expression-goes-to">Typing: reading written types, and which rule an expression goes to</a></li>
+<li><a href="#typing-unqualified-calls">Typing: unqualified calls</a></li>
+<li><a href="#typing-access-rules-a-calls-receiver-and-exprname">Typing: access rules, a call's receiver, and expr.name</a></li>
+<li><a href="#typing-declaration-bodies">Typing: declaration bodies</a></li>
+</ul></details>
+<p>The typing parts written in Onion after those in <a href="../self-hosting/">self-hosting.md</a>.</p>
+<p><strong>The stand-ins below are gone (2026-12-21).</strong> The seed compiles these parts before stage 1
+runs (see <a href="../self-hosting-bootstrap/">self-hosting-bootstrap.md</a>, "Removing the stand-ins"),
+so their Scala copies were deleted. These switches no longer exist: <code>operators</code> (typing),
+<code>assignments</code>, <code>literals</code>, <code>names</code>, <code>unqualified</code>, <code>typebodies</code>, <code>casts</code>, <code>elvis</code>,
+<code>tryexpressions</code>, <code>interpolation</code>, <code>addition</code>, <code>typingchecks</code>, <code>typeviews</code>,
+<code>typesubstitution</code>, <code>typerelations</code>, <code>typejoins</code>, <code>overloads</code>, <code>narrowings</code>,
+<code>assignability</code>, <code>typeinference</code>, <code>specificity</code>, <code>duplicationchecks</code>, <code>lowering</code>, <code>control</code>,
+<code>expressiondispatch</code>. A missing Onion class is now an internal error. The sections below
+still describe each port; read "stand-in" there as history.</p>
+<h2 id="typing-the-type-arguments-of-a-generic-call">Typing: the type arguments of a generic call<a class="anchor" href="#typing-the-type-arguments-of-a-generic-call" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Inferring a generic method's type arguments is Onion code:
+<code>src/main/onion-late/onion/compiler/typing/OnionMethodTypeInference.on</code>. It unifies each
+argument (and the expected return type) with the formals, collects bindings and wildcard
+limits, defaults the rest to their bounds, and checks every bound. <code>-Donion.typeinference=scala</code>
+forces the Scala stand-in, <code>GenericMethodTypeArguments</code>' <code>Constraints</code>. The Onion code reaches
+the typing through <code>InferenceHost</code>, a small Scala class.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-which-overload-a-call-takes">Typing: which overload a call takes<a class="anchor" href="#typing-which-overload-a-call-takes" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Choosing among applicable overloads is Onion code:
+<code>src/main/onion-late/onion/compiler/typing/OnionOverloadSpecificity.on</code>. It applies Java's
+phases (fixed arity first, <code>null</code> avoids primitive slots), ranks by the instantiated and
+then the declared parameter types, breaks a tie by boxing, and decides whether a static
+candidate applies at all. <code>-Donion.specificity=scala</code> forces the Scala stand-in, kept in
+<code>CallOverloadSupport</code>.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-string-interpolation-and">Typing: string interpolation and <code>+</code><a class="anchor" href="#typing-string-interpolation-and" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The first expression forms typed by Onion code:</p>
+<ul>
+<li><code>"a #{x} b"</code>: <code>OnionStringInterpolations.on</code> (<code>-Donion.interpolation=scala</code> forces the stand-in)</li>
+<li><code>a + b</code>, numeric, an operator method, or concatenation: <code>OnionAdditions.on</code> (<code>-Donion.addition=scala</code>)</li>
+</ul>
+<p>They reach the typing in progress through <code>BodyHost</code>, a small Scala class: typing a
+subexpression, loading a class, finding a method, reporting an error. The later expression
+ports share it. Each Onion part is created once per typing pass, like the Scala class it
+stands beside, so its caches (<code>append</code> by type, <code>String.concat</code>) last as long.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-try-synchronized-casts-is-and">Typing: <code>try</code>, <code>synchronized</code>, casts, <code>is</code> and <code>!!</code><a class="anchor" href="#typing-try-synchronized-casts-is-and" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>try</code> (resources, catch clauses, finally) and <code>synchronized</code>: <code>OnionTryExpressions.on</code>
+(<code>-Donion.tryexpressions=scala</code> forces the stand-in, <code>TryExpressionTyping</code>)</li>
+<li><code>x as T</code>, <code>x is T</code>, <code>x!!</code>, and whether a cast is valid at all: <code>OnionCasts.on</code>
+(<code>-Donion.casts=scala</code>; the stand-in stays in <code>ExpressionFormTyping</code>)</li>
+</ul>
+<p><code>BodyHost</code> grew what these reach: a scope of the local context, the control-flow helpers
+(block typing, branch joins, statements), the catch clauses of a <code>try</code>, and W0011.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-match">Typing: <code>match</code><a class="anchor" href="#typing-match" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>match</code> with every kind of <code>case</code> (values, type patterns, record destructuring with nested
+patterns, regex patterns, <code>if</code> guards), the exhaustiveness check (E0042) and bare enum
+constants: <code>OnionMatchExpressions.on</code>. <code>ControlExpressionTyping</code> creates it through the
+Scala trait <code>SelectExpressions</code>; the Scala stand-in and the Scala facade are deleted.</li>
+</ul>
+<p>It has no Scala host of its own. Its second class, <code>MatchReach</code>, reaches the typing state
+directly: the pattern nodes of the AST, scrutinee specialization, the guard's narrowing, the
+term builders a case becomes, and the error codes. It still shares <code>BodyHost</code> with the other
+expression parts.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-and-the-operators">Typing: <code>?:</code> and the operators<a class="anchor" href="#typing-and-the-operators" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>a ?: b</code>: <code>OnionElvis.on</code> (<code>-Donion.elvis=scala</code> forces the stand-in)</li>
+<li>the binary and unary operators (<code>==</code> <code>===</code> <code>+ - * / %</code> <code>&lt; &lt;= &gt; &gt;=</code> <code>&lt;&lt; &gt;&gt;</code> <code>&amp; | ^</code>
+<code>&amp;&amp; ||</code> <code>- + ~ !</code>), including operator methods, <code>compareTo</code> and the narrowing <code>&amp;&amp;</code> and
+<code>||</code> give their right operand: <code>OnionOperatorTyping.on</code> (<code>-Donion.operators=scala</code>)</li>
+</ul>
+<p><code>x++</code> and <code>x--</code> are typed in the same class: a local, a field, a static field, an array
+element, and a <code>List</code> or <code>Map</code> element (lowered like <code>xs[i] += 1</code>). The operator kinds cross into Onion as
+plain values that <code>BodyHost</code> turns back into terms, so the Onion code never names a Scala
+enum.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-assignments">Typing: assignments<a class="anchor" href="#typing-assignments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionAssignments.on</code> types every assignment: a local, a bare field name (through <code>this</code>,
+or the class for a static field or a top-level <code>var</code>), <code>a[i] = v</code> on an array or as the
+<code>set</code>/<code>put</code> call on a <code>List</code> or <code>Map</code>, <code>o.f = v</code> (or the setter <code>setF(v)</code>), and <code>C::f = v</code>.
+Compound assignment <code>x op= v</code> is there too: <code>x = x op v</code>, with Java's cast back for a
+<code>Byte</code>, <code>Short</code> or <code>Char</code> variable, and the receiver and index of <code>a[i] op= v</code> bound to
+temps so each runs once.
+<code>AssignmentTyping</code> stays as the stand-in; <code>-Donion.assignments=scala</code> forces it.</p>
+<p>The check that a <code>List[E]</code> variable given another <code>Iterable[E]</code> should be declared
+<code>Iterable[E]</code> stays in Scala for now, in the <code>AssignmentTyping</code> object, and the Onion code
+reaches it through <code>BodyHost</code>.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-list-and-map-literals">Typing: list and map literals<a class="anchor" href="#typing-list-and-map-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionCollectionLiterals.on</code> types <code>[a, b]</code> and <code>[k: v]</code>. The element (key, value) type is
+the expected one when every element fits it, else the elements' join; a <code>null</code> element
+makes it nullable. An empty <code>[]</code> or <code>[:]</code> is typed after its siblings, from theirs.
+<code>SimpleExpressionTypingSupport</code> stays as the stand-in; <code>-Donion.literals=scala</code> forces it.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-the-helpers-around-a-method-call">Typing: the helpers around a method call<a class="anchor" href="#typing-the-helpers-around-a-method-call" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>OnionArgumentHelpers.on</code>, <code>OnionCallArguments.on</code>, <code>OnionCallReporting.on</code>, <code>OnionRecordCopy.on</code> and <code>OnionCallFallback.on</code> (the Scala stand-ins are deleted; each Scala class below only delegates):
+<ul>
+<li>named arguments, defaults, untyped lambda arguments and the written order of named
+arguments (#2767): <code>OnionArgumentHelpers</code>, beside <code>ArgumentHelpers</code></li>
+<li>checking and packing a call's arguments (varargs, Java callees, named calls):
+<code>OnionCallArguments</code></li>
+<li>E0005 and the ambiguity errors with their hints: <code>OnionCallReporting</code></li>
+<li><code>p.copy()</code> and <code>p.copy(y = 9)</code> on a record: <code>OnionRecordCopy</code></li>
+<li>the overload for a call with untyped lambda arguments: <code>OnionCallFallback</code>, beside
+<code>MethodCallFallbackSupport</code></li>
+</ul></li>
+</ul>
+<p>They have no Scala host: three reach classes in the same file (<code>CallArgumentReach</code>,
+<code>CallReportingReach</code>, <code>CallReach</code>) reach the typing state directly. One overload choice made over
+Scala collections stays in <code>CallSupportGlue</code> (<code>CallSupports.scala</code>). <code>MethodCallTyping</code> holds
+the Onion parts through their traits; the Scala wrapper classes are deleted.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-names-this-and-string-literals">Typing: names, <code>this</code> and string literals<a class="anchor" href="#typing-names-this-and-string-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionNames.on</code> types a bare name (a local, smart-cast when narrowed; else a field of the
+current class, a zero-argument method of it, or a top-level val/var), <code>this</code> (and the
+retired <code>self</code>), <code>.name</code> written without a receiver, and a string literal with its W0026
+check. The E0003 hints (the qualified form, E0124 for a class name) are there too.
+<code>SimpleExpressionTypingSupport</code> stays as the stand-in; <code>-Donion.names=scala</code> forces it.</p>
+<h2 id="typing-building-a-resolved-call">Typing: building a resolved call<a class="anchor" href="#typing-building-a-resolved-call" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>OnionInvocationBuilder.on</code> (its Scala stand-in and wrapper are deleted;
+<code>MethodCallTyping</code> holds it through the <code>InvocationBuilder</code> trait): a call's method type arguments, the dictionaries a
+<code>[T: Trait]</code> method takes (an instance class, or the caller's own dictionary), and the cast
+of the result, which stays nullable after <code>?.</code>.</li>
+<li>Its Scala host is <code>InvocationBuilderHost.scala</code>.</li>
+<li>Overload applicability (<code>MethodResolutionSupport</code>) was already in Onion: <code>OverloadCheck</code> in
+<code>OnionOverloads.on</code> (<code>-Donion.overloads=scala</code>).</li>
+</ul>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-reading-written-types-and-which-rule-an-expression-goes-to">Typing: reading written types, and which rule an expression goes to<a class="anchor" href="#typing-reading-written-types-and-which-rule-an-expression-goes-to" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>Reading a written type (<code>List[String]</code>, <code>T?</code>, <code>(Int) -&gt; Int</code>) and declaring type parameters:
+<code>OnionTypeNodes.on</code> (its Scala stand-in is removed: the seed compiles the late sources, and
+a missing Onion class is an internal error). It covers E0003 with its hints, E0015 for a hidden nested class,
+arity and bound checks of a type application, W0033, raw types, and the type parameter
+order and placeholder links of <code>[A extends B, B]</code>.</li>
+<li>Handing an expression to its typing rule: <code>OnionExpressionDispatch.on</code>
+(<code>-Donion.expressiondispatch=scala</code>, stand-in <code>ExpressionDispatchSupport</code>). Operator kinds
+cross as opaque values the host names once, when the class is created.</li>
+</ul>
+<p>The written-type part has no Scala host any more: <code>Typing</code> calls it through the trait
+<code>TypeNodeResolution</code>, and <code>OnionTypeNodes.on</code> reaches the typing itself (its class
+<code>TypeNodeAccess</code>). What Onion cannot spell in Scala, such as a <code>case object</code> error, a Scala
+collection, a by-name or varargs argument, goes through <code>ScalaInterop</code>, one small Scala object
+shared by every folded part. The dispatch part keeps its host (<code>ExpressionDispatchHost</code>).</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-unqualified-calls">Typing: unqualified calls<a class="anchor" href="#typing-unqualified-calls" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionUnqualifiedCalls.on</code> types a call with no receiver, <code>f(a, b)</code>. It looks in this order:</p>
+<ol>
+<li><code>old(e)</code> in a contract.</li>
+<li>Named arguments, among the current class's methods.</li>
+<li>A lambda with untyped parameters, typed once the overload is known.</li>
+<li><code>copy()</code> on a record.</li>
+<li>A method of the current class, then a local holding a function, a statically
+imported function, and a top-level function of this file or another one.</li>
+</ol>
+<p>What it needs from the typing pass (argument retyping, the fallbacks, building the
+resolved call) comes through <code>UnqualifiedHost</code>. The Scala stand-in is deleted;
+<code>MethodCallTyping</code> reaches it through the <code>UnqualifiedCalls</code> trait.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<h2 id="typing-access-rules-a-calls-receiver-and-exprname">Typing: access rules, a call's receiver, and <code>expr.name</code><a class="anchor" href="#typing-access-rules-a-calls-receiver-and-exprname" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>OnionMemberAccess.on</code> (the Scala stand-ins are deleted; the classes named below only delegate):
+<ul>
+<li><code>OnionAccessRules</code>: which types and members a class may reach (<code>internal</code>, protected
+through a receiver, #2900, and protected constructors through <code>new</code>, #2918). Reached
+through <code>MemberAccess</code>.</li>
+<li><code>OnionMethodTargets</code>: the receiver a method is looked up on (a primitive boxed, <code>Int?</code>
+retyped, a wildcard's bound, E0057 for a bare <code>[T]</code>, a <code>do[M]</code> step of another monad).
+Reached through <code>MethodCallTyping</code>.</li>
+<li><code>OnionMemberSelectionTyping</code>: <code>expr.name</code> as a field, a getter, then a zero-argument
+extension. Reached through <code>MethodCallTyping</code>.</li>
+</ul></li>
+<li>Their Scala host is <code>MemberAccessHost.scala</code>.</li>
+</ul>
+<h2 id="typing-declaration-bodies">Typing: declaration bodies<a class="anchor" href="#typing-declaration-bodies" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionTypeBodies.on</code> walks the bodies of declarations:</p>
+<ul>
+<li>a method's body, contract clauses and parameter defaults (an <code>abstract</code> method with a
+body is an error);</li>
+<li>a record's synthesized and user methods, an interface's default methods;</li>
+<li>each enum constant, lowered to <code>A = new E("A", 0, ..)</code> in the static initializer, its
+arguments bound as <code>new R(..)</code> binds a record's;</li>
+<li>a script's top-level <code>var</code>/<code>val</code>, a public static field of the script class.</li>
+</ul>
+<p>It reaches the typing pass through <code>TypeBodyHost</code>. <code>TypingBodyPass</code> stays as the stand-in;
+<code>-Donion.typebodies=scala</code> forces it.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Same class files, errors and warnings as the stand-in</td><td>the whole suite with <code>-Donion.standins=check</code>: no difference</td></tr>
+</tbody></table></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-typing.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-method-calls/"><span>Previous</span>Self-hosting: typing method calls</a>
+<a class="next" rel="next" href="../self-hosting-members/"><span>Next</span>Self-hosting: member references</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#typing-the-type-arguments-of-a-generic-call">Typing: the type arguments of a generic call</a></li>
+<li><a href="#typing-which-overload-a-call-takes">Typing: which overload a call takes</a></li>
+<li><a href="#typing-string-interpolation-and">Typing: string interpolation and +</a></li>
+<li><a href="#typing-try-synchronized-casts-is-and">Typing: try, synchronized, casts, is and !!</a></li>
+<li><a href="#typing-match">Typing: match</a></li>
+<li><a href="#typing-and-the-operators">Typing: ?: and the operators</a></li>
+<li><a href="#typing-assignments">Typing: assignments</a></li>
+<li><a href="#typing-list-and-map-literals">Typing: list and map literals</a></li>
+<li><a href="#typing-the-helpers-around-a-method-call">Typing: the helpers around a method call</a></li>
+<li><a href="#typing-names-this-and-string-literals">Typing: names, this and string literals</a></li>
+<li><a href="#typing-building-a-resolved-call">Typing: building a resolved call</a></li>
+<li><a href="#typing-reading-written-types-and-which-rule-an-expression-goes-to">Typing: reading written types, and which rule an expression goes to</a></li>
+<li><a href="#typing-unqualified-calls">Typing: unqualified calls</a></li>
+<li><a href="#typing-access-rules-a-calls-receiver-and-exprname">Typing: access rules, a call's receiver, and expr.name</a></li>
+<li><a href="#typing-declaration-bodies">Typing: declaration bodies</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>マクロ - Onion Programming Language</title>
+<meta name="description" content="Onion のマクロは構文の定義です。使うときの見た目、各部品の型、意味を書きます。使う人は、何に展開されるかを知る必要がありません。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="マクロ - Onion Programming Language">
+<meta property="og:description" content="Onion のマクロは構文の定義です。使うときの見た目、各部品の型、意味を書きます。使う人は、何に展開されるかを知る必要がありません。">
+<link rel="canonical" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/noto-sans-jp-common.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="コピー" data-copied="コピーしました" data-none="見つかりませんでした" data-results="件" data-failed="検索データを読み込めませんでした">
+<a class="skip" href="#site-main">本文へ移動</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="メニュー" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="検索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>日本語</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" aria-current="true" href="./">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/macros/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="ライト／ダークを切り替え"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="セクション"><ul>
+<li><a href="../../">ホーム</a></li>
+<li><a href="../../getting-started/installation/">はじめに</a></li>
+<li><a href="../overview/" class="open">言語ガイド</a></li>
+<li><a href="../testing/">実務で使う</a></li>
+<li><a href="../../examples/">サンプル集</a></li>
+<li><a href="../../tools/compiler/">ツール</a></li>
+<li><a href="../../batteries/llm/">バッテリー</a></li>
+<li><a href="../../reference/specification/">リファレンス</a></li>
+<li><a href="../../contributing/development/">コントリビューション</a></li>
+<li><a href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="メニュー"><ul>
+<li><a class="tab" href="../../">ホーム</a></li>
+<li><a class="tab" href="../../getting-started/installation/">はじめに</a></li>
+<li class="open"><a class="tab" href="../overview/">言語ガイド</a><ul>
+<li><a href="../overview/">言語概要</a></li>
+<li><a href="../basic-syntax/">基本構文</a></li>
+<li><a href="../variables-and-types/">変数と型</a></li>
+<li><a href="../null-safety/">Null安全</a></li>
+<li><a href="../control-flow/">制御フロー</a></li>
+<li><a href="../functions/">関数</a></li>
+<li><a href="../lambda-expressions/">ラムダ式</a></li>
+<li><a href="../classes-and-objects/">クラスとオブジェクト</a></li>
+<li><a href="../inheritance/">継承</a></li>
+<li><a href="../collections/">コレクション</a></li>
+<li><a href="../type-classes/">型クラス</a></li>
+<li><a href="../java-interop/">Javaとの相互運用</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool と capability</a></li>
+<li><a href="./" aria-current="page">マクロ</a></li>
+<li><a href="../web-apps/">Webアプリ</a></li>
+<li><a href="../../tools/ai-agents/">AIエージェント</a></li>
+<li><a href="../scripting/">スクリプティング</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">実務で使う</a></li>
+<li><a class="tab" href="../../examples/">サンプル集</a></li>
+<li><a class="tab" href="../../tools/compiler/">ツール</a></li>
+<li><a class="tab" href="../../batteries/llm/">バッテリー</a></li>
+<li><a class="tab" href="../../reference/specification/">リファレンス</a></li>
+<li><a class="tab" href="../../contributing/development/">コントリビューション</a></li>
+<li><a class="tab" href="../../GENERICS_DESIGN/">デザインノート</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="_1">マクロ<a class="anchor" href="#_1" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>このページの内容</summary><ul>
+<li><a href="#_2">定義の読み方</a></li>
+<li><a href="#_3">ブロック</a></li>
+<li><a href="#_4">エラー</a></li>
+<li><a href="#_5">書かれたものを調べる</a></li>
+<li><a href="#import">import</a></li>
+<li><a href="#_6">定義の規則</a></li>
+<li><a href="#_7">エディタ</a></li>
+</ul></details>
+<p>Onion のマクロは<strong>構文の定義</strong>です。使うときの見た目、各部品の型、意味を書きます。使う人は、何に展開されるかを知る必要がありません。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p><code>onion main.on</code> で動きます。モジュール <code>timing</code> は、隣の <code>timing.on</code> から見つかります。</p>
+<h2 id="_2">定義の読み方<a class="anchor" href="#_2" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(名前)[T] パターン : 結果の型 = 雛形</code></p>
+<div class="table" role="region" aria-label="部分 / 意味" tabindex="0"><table>
+<thead><tr><th>部分</th><th>意味</th></tr>
+</thead>
+<tbody>
+<tr><td><code>名前</code></td><td>構文の名前。<code>import syntax</code> と、ほかのパターンで使う</td></tr>
+<tr><td><code>[T]</code></td><td>型パラメータ。使うたびに決まる</td></tr>
+<tr><td><code>パターン</code></td><td>使うときの見た目そのもの</td></tr>
+<tr><td><code>結果の型</code></td><td>使った式の型</td></tr>
+<tr><td><code>雛形</code></td><td>その構文が表す式</td></tr>
+</tbody></table></div>
+<p>パターンの中では、<code>名前:種類</code> が変数で、<code>"単語"</code> はそのまま書く文字です。この「種類」を構文の型と呼びます。</p>
+<div class="table" role="region" aria-label="構文の型 / 受け取るもの" tabindex="0"><table>
+<thead><tr><th>構文の型</th><th>受け取るもの</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>型 <code>T</code> の式。1 回だけ評価する</td></tr>
+<tr><td><code>Literal[T]</code></td><td>型 <code>T</code> のリテラル</td></tr>
+<tr><td><code>Type[T]</code></td><td>型。<code>Class[T]</code> として受け取る: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>新しい名前。<code>with</code> でブロックに渡す</td></tr>
+<tr><td><code>Block[T]</code></td><td>値の型が <code>T</code> の <code>{ ... }</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>雛形がループの中で実行する <code>{ ... }</code>。<code>break</code> と <code>continue</code> はそのループに効く</td></tr>
+<tr><td>構文の名前</td><td>その形だけ。<code>limit:seconds</code> は <code>1s</code> を受け取り、変数は受け取らない</td></tr>
+</tbody></table></div>
+<p>使い方の形は 2 つあります。</p>
+<ul>
+<li><strong>式と単語</strong>: <code>1s</code> や <code>500ms</code> です。普通の式で、<code>+</code> より強く結び付きます。同じ行に書きます。</li>
+<li><strong><code>名前!( ... )</code></strong>: パターンにブロックがあれば、その後ろにブロックを書きます。</li>
+</ul>
+<h2 id="_3">ブロック<a class="anchor" href="#_3" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>timing.on</code> に、もう1つ構文を足します。ブロックが例外を投げたら、もう一度実行する構文です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p>ブロックの中の <code>return</code>、<code>break</code>、<code>continue</code> は、雛形ではなく<strong>自分のコード</strong>に効きます。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code> は、使う人が選んだ名前の変数をブロックに渡します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>雛形の中の名前と、使う側の名前は、同じでもぶつかりません。</p>
+<h2 id="_4">エラー<a class="anchor" href="#_4" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>間違った使い方は、展開する前に、書いた場所でエラーになります。</p>
+<div class="table" role="region" aria-label="書いたもの / エラー" tabindex="0"><table>
+<thead><tr><th>書いたもの</th><th>エラー</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: Expr[Int] の場所に Literal[String] がある</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: "times" の場所に <code>time</code> がある</td></tr>
+<tr><td>import なしの <code>println(1s)</code></td><td>E0124。足す行も表示する</td></tr>
+</tbody></table></div>
+<p>定義には独自のメッセージを足せます。同じ名前の定義は、上から順に試します。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"単位が要ります。3s や 500ms のように書きます。"</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p><code>within!(3) { ... }</code> と書くと、このメッセージが出ます（E0127）。</p>
+<h2 id="_5">書かれたものを調べる<a class="anchor" href="#_5" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>雛形は、引数の構文の型で分岐できます。どの分岐になるかは、コンパイル時に決まります。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"秒は 0 以上で書きます。"</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>case には <code>Literal[T]</code>、<code>Name</code>、構文の名前を書けます。例: <code>case t: seconds =&gt;</code></li>
+<li><code>if</code> ガードはリテラルの値を比べます。自分の関数は呼べません。</li>
+<li><code>case _</code> は必須です。<code>error("...")</code> だけの分岐は、その使い方を拒否します（E0127）。</li>
+</ul>
+<p><code>x.text</code> は、引数の元の文字列です。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code> が失敗すると、"failed: xs.size == 3" と出ます。</p>
+<h2 id="import">import<a class="anchor" href="#import" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code> は 1 つだけ、<code>timing.*</code> はすべての構文を持ち込みます。</li>
+<li>この行は <code>import { ... }</code> の後ろに書きます。</li>
+<li>モジュール <code>a.b</code> は、次の順に探します。一緒にコンパイルするファイル、import するファイルの隣の <code>a/b.on</code> か <code>b.on</code>、クラスパス。</li>
+<li>コンパイル済みのモジュールは構文の定義も持っています。jar やプロジェクトの依存でも同じように使えます。</li>
+<li>定義したファイルの中では、その構文を使えません。</li>
+<li>2 つのモジュールが同じ形を持つときは、使った場所でエラーです（E0125）。名前を挙げた import は <code>.*</code> より優先されます。</li>
+</ul>
+<h2 id="_6">定義の規則<a class="anchor" href="#_6" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>コンパイラは、誰も使っていない定義も検査します（E0126、または通常の型エラー）。</p>
+<ul>
+<li>式の後ろの単語は識別子 1 つです。数値の接尾辞は使えません。<code>3d</code> は Double です。</li>
+<li>2 つの変数の間には、単語か記号を置きます。</li>
+<li>雛形では <code>return</code>、<code>this</code>、<code>super</code>、ループのラベルを使えません。</li>
+<li>雛形にブロックの名前を書けるのは 1 回です。繰り返すにはループに入れます。</li>
+<li>雛形が使えるのは public なメンバーだけです。<code>internal</code> なクラスも使えません。雛形はほかのモジュールの中で動くためです。</li>
+<li>雛形は、自分のファイルのトップレベルの <code>val</code> と <code>var</code> を読めません。関数は呼べます。</li>
+<li><code>Name</code> と <code>Type</code> は <code>名前!( ... )</code> の中でだけ使えます。</li>
+</ul>
+<h2 id="_7">エディタ<a class="anchor" href="#_7" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>言語サーバーは、ホバーでパターンを表示し、使った場所から定義へ移動できます。
+import した構文の形と、その中の単語も補完します。構文そのものの名前は変更できません。</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ja/guide/macros.md">このページを編集</a></p>
+<nav class="turn" aria-label="前へ / 次へ">
+<a class="previous" rel="prev" href="../tools/"><span>前へ</span>tool と capability</a>
+<a class="next" rel="next" href="../web-apps/"><span>次へ</span>Webアプリ</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="このページの内容"><p>このページの内容</p><ul>
+<li><a href="#_2">定義の読み方</a></li>
+<li><a href="#_3">ブロック</a></li>
+<li><a href="#_4">エラー</a></li>
+<li><a href="#_5">書かれたものを調べる</a></li>
+<li><a href="#import">import</a></li>
+<li><a href="#_6">定義の規則</a></li>
+<li><a href="#_7">エディタ</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="検索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="ドキュメントを検索" aria-label="ドキュメントを検索" aria-controls="site-results"><button type="submit" class="icon" aria-label="閉じる"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

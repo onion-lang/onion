@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Für Kotlin-Entwickler - Onion Programming Language</title>
+<meta name="description" content="Null-Sicherheit, val und var, nachgestellte Lambdas, Erweiterungen und versiegelte Typen funktionieren, wie Sie es kennen. Diese Seite zeigt, was man anders…">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Für Kotlin-Entwickler - Onion Programming Language">
+<meta property="og:description" content="Null-Sicherheit, val und var, nachgestellte Lambdas, Erweiterungen und versiegelte Typen funktionieren, wie Sie es kennen. Diese Seite zeigt, was man anders…">
+<link rel="canonical" href="https://onion-lang.org/de/guide/from-kotlin/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/from-kotlin/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/from-kotlin/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/from-kotlin/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/from-kotlin/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/from-kotlin/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/from-kotlin/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/from-kotlin/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/from-kotlin/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/from-kotlin/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Kopieren" data-copied="Kopiert" data-none="Nichts gefunden" data-results="Treffer" data-failed="Der Suchindex konnte nicht geladen werden" data-prefix="de/">
+<a class="skip" href="#site-main">Zum Inhalt springen</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menü" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Suchen"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Suchen</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Sprache: Deutsch"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Deutsch</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/from-kotlin/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/from-kotlin/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/from-kotlin/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/from-kotlin/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/from-kotlin/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/from-kotlin/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/from-kotlin/">Français</a></li>
+<li><a lang="de" hreflang="de" aria-current="true" href="./">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/from-kotlin/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Zwischen Hell und Dunkel wechseln"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Bereiche"><ul>
+<li><a href="../../">Startseite</a></li>
+<li><a href="../../getting-started/installation/" class="open">Erste Schritte</a></li>
+<li><a href="../overview/">Sprachführer</a></li>
+<li><a href="../testing/">Arbeiten mit Onion</a></li>
+<li><a href="../../examples/overview/">Beispiele</a></li>
+<li><a href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a href="../../../batteries/llm/">Batterien</a></li>
+<li><a href="../../../reference/specification/">Referenz</a></li>
+<li><a href="../../../contributing/development/">Mitwirken</a></li>
+<li><a href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menü"><ul>
+<li><a class="tab" href="../../">Startseite</a></li>
+<li class="open"><a class="tab" href="../../getting-started/installation/">Erste Schritte</a><ul>
+<li><a href="../../getting-started/installation/">Installation</a></li>
+<li><a href="../../getting-started/hello-world/">Hallo Welt</a></li>
+<li><a href="../../getting-started/quick-start/">Schnellstart</a></li>
+<li><a href="../from-java/">Für Java-Entwickler</a></li>
+<li><a href="./" aria-current="page">Für Kotlin-Entwickler</a></li>
+<li><a href="../from-python/">Für Python-Entwickler</a></li>
+</ul></li>
+<li><a class="tab" href="../overview/">Sprachführer</a></li>
+<li><a class="tab" href="../testing/">Arbeiten mit Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Beispiele</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Werkzeuge</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Batterien</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referenz</a></li>
+<li><a class="tab" href="../../../contributing/development/">Mitwirken</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Designnotizen</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="onion-for-kotlin-programmers">Onion für Kotlin-Entwickler<a class="anchor" href="#onion-for-kotlin-programmers" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Auf dieser Seite</summary><ul>
+<li><a href="#the-same-program">Dasselbe Programm</a></li>
+<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#extensions">Erweiterungen</a></li>
+<li><a href="#classes">Klassen</a></li>
+<li><a href="#what-is-missing">Was fehlt</a></li>
+<li><a href="#what-kotlin-does-not-have">Was Kotlin nicht hat</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></details>
+<p>Null-Sicherheit, <code>val</code> und <code>var</code>, nachgestellte Lambdas, Erweiterungen und versiegelte Typen funktionieren, wie Sie es kennen. Diese Seite zeigt, was man anders schreibt und was fehlt.</p>
+<h2 id="the-same-program">Dasselbe Programm<a class="anchor" href="#the-same-program" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">sealed</span> <span class="k">interface</span> <span class="t">Event</span> {}
+<span class="k">record</span> <span class="t">Joined</span>(name: <span class="t">String</span>) <span class="k">conforms</span> <span class="t">Event</span>
+<span class="k">record</span> <span class="t">Left</span>(name: <span class="t">String</span>, reason: <span class="t">String</span>?) <span class="k">conforms</span> <span class="t">Event</span>
+
+<span class="k">def</span> <span class="f">describe</span>(e: <span class="t">Event</span>): <span class="t">String</span> = e <span class="k">match</span> {
+  <span class="k">case</span> <span class="t">Joined</span>(name) =&gt; <span class="s">"</span><span class="i">#{</span>name<span class="i">}</span><span class="s"> joined"</span>
+  <span class="k">case</span> l: <span class="t">Left</span> =&gt; <span class="s">"</span><span class="i">#{</span>l.<span class="f">name</span>()<span class="i">}</span><span class="s"> left: </span><span class="i">#{</span>l.<span class="f">reason</span>() ?: <span class="s">"no reason"</span><span class="i">}</span><span class="s">"</span>
+}
+
+<span class="k">val</span> events: <span class="t">List</span>[<span class="t">Event</span>] = [<span class="k">new</span> <span class="t">Joined</span>(<span class="s">"ann"</span>), <span class="k">new</span> <span class="t">Left</span>(<span class="s">"bob"</span>, <span class="k">null</span>)]
+<span class="k">foreach</span> e <span class="k">in</span> events { <span class="f">println</span>(<span class="f">describe</span>(e)) }
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann joined
+bob left: no reason
+</code></pre></div>
+<h2 id="spelling">Schreibweise<a class="anchor" href="#spelling" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Kotlin / Onion" tabindex="0"><table>
+<thead><tr><th>Kotlin</th><th>Onion</th></tr>
+</thead>
+<tbody>
+<tr><td><code>fun add(a: Int, b: Int) = a + b</code></td><td><code>def add(a: Int, b: Int): Int = a + b</code></td></tr>
+<tr><td><code>fun f() { ... }</code></td><td><code>def f(): void { ... }</code></td></tr>
+<tr><td><code>List&lt;String&gt;</code>, <code>Box&lt;Int&gt;(1)</code></td><td><code>List[String]</code>, <code>new Box[Int](1)</code></td></tr>
+<tr><td><code>Point(1, 2)</code></td><td><code>new Point(1, 2)</code></td></tr>
+<tr><td><code>data class Point(val x: Int, val y: Int)</code></td><td><code>record Point(x: Int, y: Int)</code></td></tr>
+<tr><td><code>p.x</code> bei einer Data Class</td><td><code>p.x()</code></td></tr>
+<tr><td><code>p.copy(y = 9)</code></td><td>genauso</td></tr>
+<tr><td><code>when (v) { 1 -&gt; a; else -&gt; b }</code></td><td><code>v match { case 1 =&gt; a case _ =&gt; b }</code></td></tr>
+<tr><td><code>when (v) { in 1..9 -&gt; a }</code></td><td><code>v match { case 1..9 =&gt; a }</code></td></tr>
+<tr><td><code>when (e) { is Joined -&gt; ... }</code></td><td><code>e match { case j: Joined =&gt; ... }</code></td></tr>
+<tr><td><code>x as Dog</code>, <code>x is Dog</code></td><td>genauso. <code>x as Dog</code> wirft eine Ausnahme, wenn es keiner ist</td></tr>
+<tr><td><code>"$name ${a + b}"</code></td><td><code>"#{name} #{a + b}"</code></td></tr>
+<tr><td><code>for (x in xs)</code>, <code>for ((k, v) in map)</code></td><td><code>foreach x in xs</code>, <code>foreach (k, v) in map</code></td></tr>
+<tr><td><code>0..9</code>, <code>0 until 10</code></td><td><code>0..9</code>, <code>0..&lt;10</code></td></tr>
+<tr><td><code>listOf(1, 2)</code>, <code>mapOf("a" to 1)</code></td><td><code>[1, 2]</code>, <code>["a": 1]</code>. Beide sind veränderbar</td></tr>
+<tr><td><code>xs.map { it * 2 }</code></td><td><code>xs.map { x -&gt; x * 2 }</code></td></tr>
+<tr><td><code>pairs.map { (a, b) -&gt; a + b }</code></td><td>genauso. Bei einer Map <code>m.map { k, v -&gt; ... }</code>, ohne die Klammern</td></tr>
+<tr><td><code>val (a, b) = pair</code></td><td>genauso, für Records, Listen und Map-Einträge</td></tr>
+<tr><td><code>a?.b()</code>, <code>a ?: b</code>, <code>a!!</code></td><td>genauso</td></tr>
+<tr><td><code>class A : B(), C</code></td><td><code>class A extends B conforms C</code></td></tr>
+<tr><td><code>companion object { fun of() ... }</code></td><td><code>static def of() ...</code> in der Klasse</td></tr>
+<tr><td><code>object Registry { ... }</code></td><td>Eine Klasse mit <code>static</code>-Mitgliedern oder Funktionen auf oberster Ebene</td></tr>
+<tr><td><code>throw</code>, <code>try</code> und <code>if</code> als Werte</td><td>genauso</td></tr>
+<tr><td><code>x.let { f(it) }</code></td><td><code>x |&gt; f</code></td></tr>
+<tr><td><code>import a.b.C as D</code></td><td><code>import { a.b.C as D }</code></td></tr>
+</tbody></table></div>
+<h2 id="extensions">Erweiterungen<a class="anchor" href="#extensions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Die Erweiterungen eines Typs stehen zusammen in einem Block:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">String</span> {
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> = <span class="k">this</span>.<span class="f">toUpperCase</span>() + <span class="s">"!"</span>
+}
+
+<span class="k">extension</span>[<span class="t">T</span>] <span class="t">List</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">second</span>(): <span class="t">T</span> = <span class="k">this</span>[<span class="n">1</span>]
+}
+
+<span class="f">println</span>(<span class="s">"hello"</span>.<span class="f">shout</span>())
+<span class="f">println</span>([<span class="s">"a"</span>, <span class="s">"b"</span>, <span class="s">"c"</span>].<span class="f">second</span>())
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">HELLO!
+b
+</code></pre></div>
+<h2 id="classes">Klassen<a class="anchor" href="#classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Account</span>(<span class="k">val</span> owner: <span class="t">String</span>) {
+  <span class="k">var</span> balance: <span class="t">Int</span> = <span class="n">0</span>
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">deposit</span>(amount: <span class="t">Int</span>): <span class="t">void</span> {
+    <span class="k">if</span> amount &lt;= <span class="n">0</span> { <span class="k">throw</span> <span class="k">new</span> <span class="t">IllegalArgumentException</span>(<span class="s">"amount must be positive"</span>) }
+    balance += amount
+  }
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = balance
+}
+
+<span class="k">val</span> a = <span class="k">new</span> <span class="t">Account</span>(<span class="s">"ann"</span>)
+a.<span class="f">deposit</span>(<span class="n">30</span>)
+<span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>a.owner<span class="i">}</span><span class="s">: </span><span class="i">#{</span>a.<span class="f">total</span>()<span class="i">}</span><span class="s">"</span>)
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann: 30
+</code></pre></div>
+<ul>
+<li><strong>Mitglieder sind privat, bis <code>public:</code> kommt.</strong> In Kotlin sind sie öffentlich, solange Sie nichts anderes sagen.</li>
+<li><strong>Klassen sind offen.</strong> Mit <code>final class</code> schließen Sie eine.</li>
+<li><strong>Es gibt keine Properties</strong> mit eigenem <code>get()</code>. Schreiben Sie eine Methode; ein Aufruf ohne Argumente kommt ohne Klammern aus.</li>
+</ul>
+<h2 id="what-is-missing">Was fehlt<a class="anchor" href="#what-is-missing" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="table" role="region" aria-label="Kotlin / Stattdessen" tabindex="0"><table>
+<thead><tr><th>Kotlin</th><th>Stattdessen</th></tr>
+</thead>
+<tbody>
+<tr><td>Der Name einer Funktion als Wert, <code>::describe</code></td><td><code>describe</code>. Die Methode einer Klasse: <code>String::trim</code></td></tr>
+<tr><td>Coroutinen, <code>suspend</code></td><td><code>Future</code>, <code>Concurrent::pool</code> oder ein Java-Executor</td></tr>
+<tr><td><code>it</code></td><td>Geben Sie dem Parameter einen Namen</td></tr>
+<tr><td><code>out T</code>, <code>in T</code></td><td>Generics sind invariant: Eine <code>List[Dog]</code> ist keine <code>List[Animal]</code></td></tr>
+<tr><td><code>by lazy</code>, Delegates</td><td>Ein Feld, das Sie bei der ersten Verwendung füllen</td></tr>
+<tr><td><code>inline</code>, <code>reified</code></td><td>Übergeben Sie eine <code>Class[T]</code>, wie in <code>db.queryAs(User::class, ...)</code></td></tr>
+<tr><td>Multiplattform</td><td>Nur JVM</td></tr>
+</tbody></table></div>
+<h2 id="what-kotlin-does-not-have">Was Kotlin nicht hat<a class="anchor" href="#what-kotlin-does-not-have" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><strong>Shapes</strong> lesen JSON, Logs und Einstellungen in Records und bewahren jeden Grund auf, warum etwas nicht passte. Siehe <a href="../shapes/">Shapes</a>.</li>
+<li><strong>Ein typisiertes <code>main</code></strong> gibt einem Skript seine Optionen und <code>--help</code>:</li>
+</ul>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">main</span>(name: <span class="t">String</span>, times: <span class="t">Int</span> = <span class="n">1</span>, loud: <span class="t">Boolean</span> = <span class="k">false</span>): <span class="t">void</span> {
+  <span class="k">val</span> text = <span class="k">if</span> loud { <span class="s">"HELLO "</span> + name } <span class="k">else</span> { <span class="s">"hello "</span> + name }
+  <span class="k">foreach</span> i <span class="k">in</span> <span class="n">1</span>..times { <span class="f">println</span>(text) }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion hello.on ann --times 2
+hello ann
+hello ann
+</code></pre></div>
+<ul>
+<li><strong>Ein Befehl für alles:</strong> <code>onion test</code>, <code>onion add</code>, <code>onion package</code>. Eine Gradle-Datei gibt es nicht.</li>
+</ul>
+<h2 id="next-steps">Nächste Schritte<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../null-safety/">Null-Sicherheit</a> - Wo die Regeln von denen in Kotlin abweichen</li>
+<li><a href="../testing/">Testen</a> und <a href="../debugging/">Debuggen</a></li>
+<li><a href="../java-interop/">Zusammenspiel mit Java</a></li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/de/guide/from-kotlin.md">Diese Seite bearbeiten</a></p>
+<nav class="turn" aria-label="Zurück / Weiter">
+<a class="previous" rel="prev" href="../from-java/"><span>Zurück</span>Für Java-Entwickler</a>
+<a class="next" rel="next" href="../from-python/"><span>Weiter</span>Für Python-Entwickler</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Auf dieser Seite"><p>Auf dieser Seite</p><ul>
+<li><a href="#the-same-program">Dasselbe Programm</a></li>
+<li><a href="#spelling">Schreibweise</a></li>
+<li><a href="#extensions">Erweiterungen</a></li>
+<li><a href="#classes">Klassen</a></li>
+<li><a href="#what-is-missing">Was fehlt</a></li>
+<li><a href="#what-kotlin-does-not-have">Was Kotlin nicht hat</a></li>
+<li><a href="#next-steps">Nächste Schritte</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Suchen">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Dokumentation durchsuchen" aria-label="Dokumentation durchsuchen" aria-controls="site-results"><button type="submit" class="icon" aria-label="Schließen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

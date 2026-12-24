@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coleções - Onion Programming Language</title>
+<meta name="description" content="Onion usa diretamente as classes de coleções do Java e acrescenta literais, operações encadeáveis e iteração por intervalos.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Coleções - Onion Programming Language">
+<meta property="og:description" content="Onion usa diretamente as classes de coleções do Java e acrescenta literais, operações encadeáveis e iteração por intervalos.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/collections/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/collections/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/collections/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/collections/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/collections/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/collections/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/collections/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/collections/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/collections/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/collections/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/collections/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/collections/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/collections/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/collections/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/collections/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/collections/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/collections/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/collections/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="../inheritance/">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="./" aria-current="page">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="collections">Coleções<a class="anchor" href="#collections" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#list-literals">Literais de lista</a></li>
+<li><a href="#map-literals">Literais de mapa</a></li>
+<li><a href="#empty-literals">Literais vazios</a></li>
+<li><a href="#pipelines">Operações encadeáveis</a></li>
+<li><a href="#ranges">Intervalos</a></li>
+<li><a href="#sorting">Ordenação</a></li>
+<li><a href="#map-iteration">Percorrendo mapas</a></li>
+</ul></details>
+<p>Onion usa diretamente as classes de coleções do Java e acrescenta literais, operações encadeáveis e iteração por intervalos.</p>
+<h2 id="list-literals">Literais de lista<a class="anchor" href="#list-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>]          <span class="c">// java.util.List (mutable ArrayList)</span>
+<span class="k">val</span> empty = []
+xs[<span class="n">0</span>]                        <span class="c">// indexed read</span>
+xs[<span class="n">1</span>] = <span class="n">42</span>                   <span class="c">// indexed write</span>
+xs[<span class="n">2</span>] += <span class="n">1</span>                   <span class="c">// compound assignment</span>
+xs + [<span class="n">4</span>, <span class="n">5</span>]                  <span class="c">// a new list; xs itself stays as it is</span>
+</code></pre></div>
+<p><code>+</code> também aceita uma lista de um subtipo: uma <code>List[Shape]</code> e uma <code>List[Circle]</code> formam uma <code>List[Shape]</code>. Uma <code>List[Circle]</code> e uma <code>List[Square]</code> formam uma lista do que as duas são, de novo uma <code>List[Shape]</code>.</p>
+<p>Um literal que mistura tipos declarados por você contém o que eles compartilham: <code>[new Circle(1), new Square(2)]</code> é uma <code>List[Shape]</code>. Quando compartilham só <code>Object</code> ou um tipo do Java, como em <code>["a", 1]</code>, é uma <code>List[Object]</code>.</p>
+<p>Literais escritos lado a lado compartilham um mesmo tipo de elemento: <code>[["a", 1], ["b", null]]</code> é uma <code>List[List[Object?]]</code>, então <code>xs[1].size</code> funciona. Uma lista guardada em uma variável mantém o próprio tipo.</p>
+<p>Um tipo declarado também alarga os números ali dentro: <code>val xs: List[Double] = [1, 2.5]</code> guarda <code>1.0</code> e <code>2.5</code>, e <code>xs.add(3)</code> acrescenta <code>3.0</code>. Sem a declaração, <code>[1, 2.5]</code> é uma <code>List[Object]</code>.</p>
+<h2 id="map-literals">Literais de mapa<a class="anchor" href="#map-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> ages = [<span class="s">"alice"</span>: <span class="n">12</span>, <span class="s">"bob"</span>: <span class="n">34</span>]   <span class="c">// insertion-ordered LinkedHashMap</span>
+<span class="k">val</span> none = [:]                        <span class="c">// empty map</span>
+ages.<span class="f">get</span>(<span class="s">"alice"</span>)                     <span class="c">// 12</span>
+ages[<span class="s">"alice"</span>]                         <span class="c">// 12  — index read (same as get)</span>
+ages[<span class="s">"carol"</span>] = <span class="n">9</span>                     <span class="c">// index assignment (compiles to put)</span>
+ages[<span class="s">"alice"</span>] += <span class="n">1</span>                    <span class="c">// compound assignment through the index</span>
+<span class="k">foreach</span> k: <span class="t">String</span> <span class="k">in</span> ages.<span class="f">keySet</span>() { <span class="f">println</span>(k) }
+</code></pre></div>
+<h2 id="empty-literals">Literais vazios<a class="anchor" href="#empty-literals" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>[]</code> e <code>[:]</code> não têm tipos de elemento próprios, então o compilador obtém o tipo do contexto: declarações <code>val</code>, retornos, inicializadores de campos e a <strong>posição de argumento</strong>, onde o tipo esperado do parâmetro fornece os tipos dos elementos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>
+  java.util.<span class="t">Map</span>
+}
+
+<span class="k">def</span> <span class="f">size</span>(xs: <span class="t">List</span>[<span class="t">String</span>]): <span class="t">Int</span> = xs.<span class="f">size</span>()
+<span class="k">def</span> <span class="f">count</span>(m: <span class="t">Map</span>[<span class="t">String</span>, <span class="t">Integer</span>]): <span class="t">Int</span> = m.<span class="f">size</span>()
+
+<span class="f">size</span>([])      <span class="c">// 0  - [] takes the List[String] parameter type</span>
+<span class="f">count</span>([:])    <span class="c">// 0  - [:] takes the Map[String, Integer] parameter type</span>
+</code></pre></div>
+<p>O tipo esperado também chega aos <strong>ramos e operandos</strong>, de modo que um literal vazio em um ramo de <code>if</code>/<code>else</code> ou <code>match</code>, em um ramo de <code>try</code>/<code>catch</code>, no operando direito de <code>?:</code> ou no <code>yield</code> de um bloco <code>do</code> infere o tipo dos elementos em vez de falhar:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">def</span> <span class="f">pick</span>(b: <span class="t">Boolean</span>): <span class="t">List</span>[<span class="t">Int</span>] = <span class="k">if</span> b { [] } <span class="k">else</span> { [<span class="n">1</span>] }   <span class="c">// [] is List[Int]</span>
+<span class="k">def</span> <span class="f">orEmpty</span>(o: <span class="t">List</span>[<span class="t">Int</span>]?): <span class="t">List</span>[<span class="t">Int</span>] = o ?: []              <span class="c">// [] is List[Int]</span>
+</code></pre></div>
+<p>Um <code>fold</code> também pode começar de um literal vazio. A lambda diz o que ele contém:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> doubled = [<span class="n">1</span>, <span class="n">2</span>].<span class="f">fold</span>([]) { acc, x -&gt; acc + [x * <span class="n">2</span>] }                 <span class="c">// List[Int]</span>
+<span class="k">val</span> sizes = [<span class="s">"a"</span>, <span class="s">"bc"</span>].<span class="f">fold</span>([:]) { acc, w -&gt; acc + [w: w.<span class="f">length</span>()] }    <span class="c">// Map[String, Int]</span>
+</code></pre></div>
+<p>Uma lambda que só chama métodos de <code>acc</code>, como <code>acc.add(x)</code>, não diz isso: declare o tipo nesse caso.</p>
+<h2 id="pipelines">Operações encadeáveis<a class="anchor" href="#pipelines" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>java.util.List</code> e <code>java.lang.Iterable</code> são estendidos com métodos auxiliares (embutidos, sem importação), então as transformações se encadeiam com lambdas finais:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> lines = [<span class="s">"alpha beta"</span>, <span class="s">"gamma"</span>, <span class="s">"alpha delta"</span>]
+
+<span class="k">val</span> lengths = lines
+  .filter { s -&gt; s.<span class="f">contains</span>(<span class="s">"alpha"</span>) }
+  .map { s -&gt; s.<span class="f">length</span>() }       <span class="c">// [10, 11]</span>
+</code></pre></div>
+<p>Os métodos para dividir em lotes e janelas se encadeiam do mesmo jeito:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> nums = [<span class="n">1</span>, <span class="n">2</span>, <span class="n">3</span>, <span class="n">4</span>, <span class="n">5</span>, <span class="n">6</span>, <span class="n">7</span>]
+nums.<span class="f">chunked</span>(<span class="n">3</span>)      <span class="c">// [[1,2,3], [4,5,6], [7]]  — fixed-size batches</span>
+nums.<span class="f">windowed</span>(<span class="n">3</span>)     <span class="c">// [[1,2,3], [2,3,4], ...]  — sliding windows</span>
+nums.<span class="f">slice</span>(<span class="n">1</span>, <span class="n">4</span>)     <span class="c">// [2, 3, 4]                — bounds-clamping sublist</span>
+</code></pre></div>
+<h2 id="ranges">Intervalos<a class="anchor" href="#ranges" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>a..b</code> (com o final incluído) e <code>a..&lt;b</code> (sem ele) criam intervalos de inteiros que podem ser percorridos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">1</span>..<span class="n">5</span> { <span class="f">println</span>(i) }          <span class="c">// 1 2 3 4 5</span>
+<span class="k">foreach</span> i: <span class="t">Int</span> <span class="k">in</span> <span class="n">0</span>..&lt;xs.<span class="f">size</span>() { <span class="f">use</span>(xs[i]) }     <span class="c">// index iteration</span>
+
+<span class="k">val</span> r = <span class="n">2</span>..<span class="n">4</span>
+r.<span class="f">size</span>()        <span class="c">// 3</span>
+r.<span class="f">contains</span>(<span class="n">3</span>)   <span class="c">// true</span>
+</code></pre></div>
+<p>Um intervalo como índice pega uma parte de uma <code>String</code> ou de uma <code>List</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> s = <span class="s">"hello"</span>
+s[<span class="n">1</span>..<span class="n">3</span>]              <span class="c">// "ell"</span>
+s[<span class="n">0</span>..&lt;<span class="n">2</span>]             <span class="c">// "he"</span>
+[<span class="n">10</span>, <span class="n">20</span>, <span class="n">30</span>][<span class="n">1</span>..<span class="n">2</span>]   <span class="c">// [20, 30], a new List</span>
+</code></pre></div>
+<p>Uma posição fora dos limites lança <code>IndexOutOfBoundsException</code>, como <code>s[9]</code>. Para se ajustar aos limites, use <code>xs.slice(from, to)</code> ou <code>Strings::substring(s, from, to)</code>.</p>
+<h2 id="sorting">Ordenação<a class="anchor" href="#sorting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Passe uma lambda onde se espera um <code>Comparator</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> xs = [<span class="n">3</span>, <span class="n">1</span>, <span class="n">2</span>]
+<span class="t">Collections</span>::<span class="f">sort</span>(xs, (a, b) -&gt; (a <span class="k">as</span> <span class="t">Int</span>) - (b <span class="k">as</span> <span class="t">Int</span>))
+</code></pre></div>
+<h2 id="map-iteration">Percorrendo mapas<a class="anchor" href="#map-iteration" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Nomes de classes aninhadas funcionam como tipos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">foreach</span> (name, age) <span class="k">in</span> ages {            <span class="c">// entry destructuring</span>
+  <span class="f">println</span>(name + <span class="s">" is "</span> + age)
+}
+
+<span class="k">foreach</span> e: <span class="t">Map</span>.<span class="t">Entry</span>[<span class="t">String</span>, <span class="t">Integer</span>] <span class="k">in</span> ages.<span class="f">entrySet</span>() { <span class="c">// explicit entry form</span>
+  <span class="f">println</span>(e.<span class="f">getKey</span>() + <span class="s">" is "</span> + e.<span class="f">getValue</span>())
+}
+</code></pre></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/collections.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../lambda-expressions/"><span>Anterior</span>Expressões lambda</a>
+<a class="next" rel="next" href="../type-classes/"><span>Próxima</span>Classes de tipos</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#list-literals">Literais de lista</a></li>
+<li><a href="#map-literals">Literais de mapa</a></li>
+<li><a href="#empty-literals">Literais vazios</a></li>
+<li><a href="#pipelines">Operações encadeáveis</a></li>
+<li><a href="#ranges">Intervalos</a></li>
+<li><a href="#sorting">Ordenação</a></li>
+<li><a href="#map-iteration">Percorrendo mapas</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

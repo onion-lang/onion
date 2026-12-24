@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herança - Onion Programming Language</title>
+<meta name="description" content="Onion oferece tanto herança de classes quanto implementação de interfaces, o que permite construir hierarquias de tipos.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Herança - Onion Programming Language">
+<meta property="og:description" content="Onion oferece tanto herança de classes quanto implementação de interfaces, o que permite construir hierarquias de tipos.">
+<link rel="canonical" href="https://onion-lang.org/pt-BR/guide/inheritance/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/inheritance/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/inheritance/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/inheritance/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/inheritance/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/inheritance/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/inheritance/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/inheritance/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/inheritance/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/inheritance/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="Copiar" data-copied="Copiado" data-none="Nada encontrado" data-results="resultados" data-failed="Não foi possível carregar o índice de busca" data-prefix="pt-BR/">
+<a class="skip" href="#site-main">Ir para o conteúdo</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Buscar</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Idioma: Português (Brasil)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>Português (Brasil)</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/inheritance/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/inheritance/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/inheritance/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/inheritance/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" aria-current="true" href="./">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/guide/inheritance/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/inheritance/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/inheritance/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/inheritance/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Alternar entre claro e escuro"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Seções"><ul>
+<li><a href="../../">Início</a></li>
+<li><a href="../../getting-started/installation/">Primeiros passos</a></li>
+<li><a href="../overview/" class="open">Guia da linguagem</a></li>
+<li><a href="../testing/">Trabalhando com Onion</a></li>
+<li><a href="../../examples/overview/">Exemplos</a></li>
+<li><a href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a href="../../../batteries/llm/">Baterias</a></li>
+<li><a href="../../../reference/specification/">Referência</a></li>
+<li><a href="../../../contributing/development/">Como contribuir</a></li>
+<li><a href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Início</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Primeiros passos</a></li>
+<li class="open"><a class="tab" href="../overview/">Guia da linguagem</a><ul>
+<li><a href="../overview/">Visão geral</a></li>
+<li><a href="../basic-syntax/">Sintaxe básica</a></li>
+<li><a href="../variables-and-types/">Variáveis e tipos</a></li>
+<li><a href="../control-flow/">Controle de fluxo</a></li>
+<li><a href="../functions/">Funções</a></li>
+<li><a href="../classes-and-objects/">Classes e objetos</a></li>
+<li><a href="./" aria-current="page">Herança</a></li>
+<li><a href="../null-safety/">Segurança contra null</a></li>
+<li><a href="../lambda-expressions/">Expressões lambda</a></li>
+<li><a href="../collections/">Coleções</a></li>
+<li><a href="../type-classes/">Classes de tipos</a></li>
+<li><a href="../shapes/">Shapes</a></li>
+<li><a href="../tools/">Tools e capacidades</a></li>
+<li><a href="../macros/">Macros</a></li>
+<li><a href="../web-apps/">Aplicações web</a></li>
+<li><a href="../../tools/ai-agents/">Agentes de IA</a></li>
+<li><a href="../scripting/">Scripts</a></li>
+<li><a href="../java-interop/">Interoperabilidade com Java</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">Trabalhando com Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Exemplos</a></li>
+<li><a class="tab" href="../../../tools/compiler/">Ferramentas</a></li>
+<li><a class="tab" href="../../../batteries/llm/">Baterias</a></li>
+<li><a class="tab" href="../../../reference/specification/">Referência</a></li>
+<li><a class="tab" href="../../../contributing/development/">Como contribuir</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">Notas de projeto</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="inheritance">Herança<a class="anchor" href="#inheritance" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>Nesta página</summary><ul>
+<li><a href="#extending-classes">Estendendo classes</a></li>
+<li class="sub"><a href="#basic-inheritance">Herança básica</a></li>
+<li class="sub"><a href="#calling-parent-constructor">Chamando o construtor do pai</a></li>
+<li class="sub"><a href="#method-overriding">Sobrescrita de métodos</a></li>
+<li><a href="#implementing-interfaces">Implementando interfaces</a></li>
+<li class="sub"><a href="#single-interface">Uma interface</a></li>
+<li class="sub"><a href="#default-methods">Métodos padrão</a></li>
+<li class="sub"><a href="#multiple-interfaces">Várias interfaces</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">Implementando na hora</a></li>
+<li><a href="#combining-inheritance-and-interfaces">Combinando herança e interfaces</a></li>
+<li><a href="#delegation-pattern">Padrão de delegação</a></li>
+<li class="sub"><a href="#forward-directive">A diretiva forward</a></li>
+<li class="sub"><a href="#forwarding-a-generic-interface">Delegando uma interface genérica</a></li>
+<li><a href="#polymorphism">Polimorfismo</a></li>
+<li class="sub"><a href="#type-substitution">Substituição de tipos</a></li>
+<li class="sub"><a href="#interface-polymorphism">Polimorfismo com interfaces</a></li>
+<li><a href="#abstract-concepts">Conceitos abstratos</a></li>
+<li class="sub"><a href="#note-on-abstract-methods">Nota sobre métodos abstratos</a></li>
+<li><a href="#inheritance-best-practices">Boas práticas de herança</a></li>
+<li class="sub"><a href="#favor-composition-over-inheritance">Prefira composição a herança</a></li>
+<li class="sub"><a href="#keep-hierarchies-shallow">Mantenha hierarquias rasas</a></li>
+<li class="sub"><a href="#override-consistently">Sobrescreva com coerência</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></details>
+<p>Onion oferece tanto herança de classes quanto implementação de interfaces, o que permite construir hierarquias de tipos.</p>
+<h2 id="extending-classes">Estendendo classes<a class="anchor" href="#extending-classes" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="basic-inheritance">Herança básica<a class="anchor" href="#basic-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use <code>extends</code> para estender uma classe pai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+<span class="k">protected</span>:
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>) {
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Some sound"</span>
+}
+
+<span class="k">class</span> <span class="t">Dog</span>(n: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Animal</span>(n) {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Woof!"</span>
+}
+
+<span class="k">val</span> dog: <span class="t">Dog</span> = <span class="k">new</span> <span class="t">Dog</span>(<span class="s">"Buddy"</span>)
+<span class="f">println</span>(dog.<span class="f">speak</span>())  <span class="c">// "Woof!"</span>
+</code></pre></div>
+<h3 id="calling-parent-constructor">Chamando o construtor do pai<a class="anchor" href="#calling-parent-constructor" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Os argumentos do construtor do pai ficam na cláusula <code>extends</code>, onde você pode usar os parâmetros da própria classe:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Vehicle</span> {
+  <span class="k">val</span> brand: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(b: <span class="t">String</span>) {
+      <span class="k">this</span>.brand = b
+    }
+}
+
+<span class="k">class</span> <span class="t">Car</span>(b: <span class="t">String</span>, <span class="k">val</span> model: <span class="t">String</span>) <span class="k">extends</span> <span class="t">Vehicle</span>(b) { }
+</code></pre></div>
+<h3 id="method-overriding">Sobrescrita de métodos<a class="anchor" href="#method-overriding" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>As classes filhas podem sobrescrever os métodos do pai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Shape</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">0.0</span>
+
+    <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A shape"</span>
+}
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Shape</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> area: <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius  <span class="c">// Override</span>
+
+    <span class="k">def</span> describe: <span class="t">String</span> = <span class="s">"A circle with radius "</span> + <span class="k">this</span>.radius  <span class="c">// Override</span>
+}
+</code></pre></div>
+<h2 id="implementing-interfaces">Implementando interfaces<a class="anchor" href="#implementing-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="single-interface">Uma interface<a class="anchor" href="#single-interface" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use <code>conforms</code> para implementar uma interface:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Comparable</span>; }
+
+<span class="k">class</span> <span class="t">Person</span> <span class="k">conforms</span> <span class="t">Comparable</span>[<span class="t">Object</span>] {
+  <span class="k">val</span> name: <span class="t">String</span>
+  <span class="k">val</span> age: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(n: <span class="t">String</span>, a: <span class="t">Int</span>) {
+      <span class="k">this</span>.name = n
+      <span class="k">this</span>.age = a
+    }
+
+    <span class="k">def</span> <span class="f">compareTo</span>(other: <span class="t">Object</span>): <span class="t">Int</span> {
+      <span class="k">val</span> otherPerson: <span class="t">Person</span> = (other <span class="k">as</span> <span class="t">Person</span>)
+      <span class="k">return</span> <span class="k">this</span>.age - otherPerson.age
+    }
+}
+</code></pre></div>
+<h3 id="default-methods">Métodos padrão<a class="anchor" href="#default-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Um método de interface com corpo é compilado como método padrão da JVM: as classes que implementam a interface o herdam e podem sobrescrevê-lo, e a chamada pelo tipo da interface continua virtual. Corpos de expressão também funcionam.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Greeter</span> {
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span>
+  <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"Hello, "</span> + <span class="k">this</span>.<span class="f">name</span>() }
+  <span class="k">def</span> <span class="f">shout</span>(): <span class="t">String</span> = <span class="s">"HEY "</span> + <span class="k">this</span>.<span class="f">name</span>()
+}
+
+<span class="k">class</span> <span class="t">K</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"kota"</span> }
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">K</span>().<span class="f">greet</span>())   <span class="c">// Hello, kota — no override needed</span>
+</code></pre></div>
+<p>Uma sobrescrita pode chamar o método padrão que ela substitui com <code>super.m()</code> (em Java, <code>Greeter.super.greet()</code>). Um método da superclasse com o mesmo nome tem prioridade. Se duas interfaces dão métodos padrão diferentes, <code>super.m()</code> é ambíguo (E0006).</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Loud</span> <span class="k">conforms</span> <span class="t">Greeter</span> {
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="k">this</span> {}
+  <span class="k">def</span> <span class="f">name</span>(): <span class="t">String</span> { <span class="k">return</span> <span class="s">"kota"</span> }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">greet</span>(): <span class="t">String</span> = <span class="k">super</span>.<span class="f">greet</span>().<span class="f">toUpperCase</span>()
+}
+
+<span class="f">println</span>(<span class="k">new</span> <span class="t">Loud</span>().<span class="f">greet</span>())   <span class="c">// HELLO, KOTA</span>
+</code></pre></div>
+<h3 id="multiple-interfaces">Várias interfaces<a class="anchor" href="#multiple-interfaces" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Implemente várias interfaces com uma lista separada por vírgulas:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.io.<span class="t">Serializable</span>;
+  java.lang.<span class="t">Comparable</span>;
+}
+
+<span class="k">class</span> <span class="t">Student</span> <span class="k">conforms</span> <span class="t">Serializable</span>, <span class="t">Comparable</span>[<span class="t">Object</span>] {
+  <span class="k">val</span> id: <span class="t">Int</span>
+  <span class="k">val</span> name: <span class="t">String</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(i: <span class="t">Int</span>, n: <span class="t">String</span>) {
+      <span class="k">this</span>.id = i
+      <span class="k">this</span>.name = n
+    }
+
+    <span class="k">def</span> <span class="f">compareTo</span>(other: <span class="t">Object</span>): <span class="t">Int</span> {
+      <span class="k">val</span> otherStudent: <span class="t">Student</span> = (other <span class="k">as</span> <span class="t">Student</span>)
+      <span class="k">return</span> <span class="k">this</span>.id - otherStudent.id
+    }
+}
+</code></pre></div>
+<h3 id="implementing-on-the-spot">Implementando na hora<a class="anchor" href="#implementing-on-the-spot" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>new L { ... }</code> implementa uma interface, ou estende uma classe, no lugar em que o objeto é criado. Use quando a implementação é necessária uma única vez e uma lambda não basta: vários métodos, ou estado.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Counter</span> {
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span>
+}
+
+<span class="k">def</span> <span class="f">startingAt</span>(start: <span class="t">Int</span>): <span class="t">Counter</span> = <span class="k">new</span> <span class="t">Counter</span> {
+  <span class="k">var</span> sum: <span class="t">Int</span> = start
+  <span class="k">def</span> <span class="f">add</span>(n: <span class="t">Int</span>): <span class="t">void</span> { sum += n }
+  <span class="k">def</span> <span class="f">total</span>(): <span class="t">Int</span> = sum
+}
+
+<span class="k">val</span> c = <span class="f">startingAt</span>(<span class="n">10</span>)
+c.<span class="f">add</span>(<span class="n">5</span>)
+<span class="f">println</span>(c.<span class="f">total</span>())   <span class="c">// 15</span>
+</code></pre></div>
+<ul>
+<li>O corpo contém membros <code>def</code>, <code>override def</code>, <code>val</code> e <code>var</code>. Eles são públicos, e todo método tem corpo.</li>
+<li>O corpo lê e altera as variáveis locais ao redor e usa os membros privados da classe ao redor.</li>
+<li><code>this</code> é o objeto novo. Para alcançar o objeto ao redor, dê um nome a ele antes: <code>val outer = this</code>.</li>
+<li>Uma classe recebe os argumentos do construtor: <code>new Thread("worker") { override def run(): void { ... } }</code>.</li>
+<li>Os argumentos de tipo vêm do tipo esperado: <code>val it: Iterator[Int] = new Iterator { ... }</code>.</li>
+<li>O valor tem o tipo <code>L</code>, então um método que <code>L</code> não declara só é visível dentro do corpo.</li>
+<li>Depois de <code>if</code>, <code>while</code>, <code>foreach</code> ou <code>match</code>, coloque a expressão entre parênteses; caso contrário, o <code>{</code> dela inicia o bloco.</li>
+<li>Um campo não pode ter o nome de uma variável local ao redor (E0007). Um campo <code>protected</code> de uma classe de outro pacote fica fora de alcance (E0014).</li>
+</ul>
+<p>Para uma interface com um único método abstrato, uma lambda é mais curta.</p>
+<h2 id="combining-inheritance-and-interfaces">Combinando herança e interfaces<a class="anchor" href="#combining-inheritance-and-interfaces" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>Use <code>extends</code> (estender uma classe) e <code>conforms</code> (implementar uma interface) juntos:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  javax.swing.<span class="t">JFrame</span>;
+  java.awt.event.<span class="t">ActionListener</span>;
+  java.awt.event.<span class="t">ActionEvent</span>;
+}
+
+<span class="k">class</span> <span class="t">Calculator</span> <span class="k">extends</span> <span class="t">JFrame</span> <span class="k">conforms</span> <span class="t">ActionListener</span> {
+  <span class="k">var</span> result: <span class="t">Long</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {
+      <span class="c">// JFrame constructor</span>
+      <span class="k">this</span>.result = <span class="n">0L</span>
+    }
+
+    <span class="k">def</span> <span class="f">actionPerformed</span>(event: <span class="t">ActionEvent</span>): <span class="t">void</span> {
+      <span class="c">// Implement ActionListener interface</span>
+      <span class="f">println</span>(<span class="s">"Button clicked"</span>)
+    }
+}
+</code></pre></div>
+<p>Sintaxe:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Child</span> <span class="k">extends</span> <span class="t">ParentClass</span> <span class="k">conforms</span> <span class="t">Interface1</span>, <span class="t">Interface2</span> {
+  <span class="c">// ...</span>
+}
+</code></pre></div>
+<h2 id="delegation-pattern">Padrão de delegação<a class="anchor" href="#delegation-pattern" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="forward-directive">A diretiva forward<a class="anchor" href="#forward-directive" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use <code>forward</code> para delegar os métodos de uma interface a um membro:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Logger</span> {
+  <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="k">class</span> <span class="t">BasicLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">var</span> n: <span class="t">Int</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> { <span class="k">this</span>.n = <span class="n">0</span> }
+    <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span> {
+      <span class="k">this</span>.n = <span class="k">this</span>.n + <span class="n">1</span>
+      <span class="f">println</span>(message)
+    }
+    <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span> = n
+}
+
+<span class="k">class</span> <span class="t">PrefixLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">forward</span> <span class="k">val</span> delegate: <span class="t">Logger</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(delegate: <span class="t">Logger</span>) {
+      <span class="k">this</span>.delegate = delegate
+    }
+
+    <span class="c">// Custom method</span>
+    <span class="k">def</span> <span class="f">logAll</span>(items: <span class="t">String</span>[]): <span class="t">void</span> {
+      <span class="k">foreach</span> item: <span class="t">String</span> <span class="k">in</span> items {
+        <span class="k">this</span>.delegate.<span class="f">log</span>(<span class="s">"[app] "</span> + item)
+      }
+    }
+}
+
+<span class="k">val</span> logger: <span class="t">PrefixLogger</span> = <span class="k">new</span> <span class="t">PrefixLogger</span>(<span class="k">new</span> <span class="t">BasicLogger</span>())
+logger.<span class="f">logAll</span>(<span class="k">new</span> <span class="t">String</span>[]{<span class="s">"First"</span>, <span class="s">"Second"</span>})
+<span class="f">println</span>(logger.<span class="f">count</span>())   <span class="c">// count() is forwarded to BasicLogger -&gt; 2</span>
+</code></pre></div>
+<p>A diretiva <code>forward</code> implementa automaticamente os métodos da interface (<code>log</code>/<code>count</code>), repassando as chamadas ao membro <code>delegate</code>. Assim, <code>PrefixLogger</code> só precisa acrescentar o próprio comportamento.</p>
+<h3 id="forwarding-a-generic-interface">Delegando uma interface genérica<a class="anchor" href="#forwarding-a-generic-interface" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>forward</code> também funciona com uma <strong>interface genérica com argumentos de tipo</strong>, não só com as não genéricas. Delegue a um membro <code>List[String]</code> e a classe atende a <code>List[String]</code> sem mais nada:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>;
+  java.util.<span class="t">ArrayList</span>;
+}
+
+<span class="k">class</span> <span class="t">MyList</span> <span class="k">conforms</span> <span class="t">List</span>[<span class="t">String</span>] {
+  <span class="k">forward</span> <span class="k">val</span> backing: <span class="t">List</span>[<span class="t">String</span>]
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(xs: <span class="t">List</span>[<span class="t">String</span>]) { backing = xs }
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> base: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()
+  base.<span class="f">add</span>(<span class="s">"a"</span>)
+  base.<span class="f">add</span>(<span class="s">"b"</span>)
+
+  <span class="c">// MyList is usable anywhere a List[String] is expected</span>
+  <span class="k">val</span> list: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">MyList</span>(base)
+  list.<span class="f">add</span>(<span class="s">"c"</span>)
+  <span class="f">println</span>(<span class="s">"size="</span> + list.<span class="f">size</span>())   <span class="c">// size=3</span>
+  <span class="k">foreach</span> s: <span class="t">String</span> <span class="k">in</span> list {
+    <span class="f">println</span>(s)                      <span class="c">// a, b, c</span>
+  }
+}
+</code></pre></div>
+<p>O mesmo vale para uma <strong>interface genérica definida por você</strong>: delegue a um membro <code>Container[Int]</code> e a classe implementa <code>Container[Int]</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Container</span>[<span class="t">T</span>] {
+  <span class="k">def</span> <span class="f">first</span>(): <span class="t">T</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="k">class</span> <span class="t">IntBox</span> <span class="k">conforms</span> <span class="t">Container</span>[<span class="t">Int</span>] {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span> {}
+    <span class="k">def</span> <span class="f">first</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">42</span> }
+    <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span> { <span class="k">return</span> <span class="n">3</span> }
+}
+
+<span class="k">class</span> <span class="t">Wrapper</span> <span class="k">conforms</span> <span class="t">Container</span>[<span class="t">Int</span>] {
+  <span class="k">forward</span> <span class="k">val</span> inner: <span class="t">Container</span>[<span class="t">Int</span>]
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(c: <span class="t">Container</span>[<span class="t">Int</span>]) { inner = c }
+}
+
+<span class="k">def</span> <span class="f">main</span>(args: <span class="t">String</span>[]): <span class="t">void</span> {
+  <span class="k">val</span> w: <span class="t">Container</span>[<span class="t">Int</span>] = <span class="k">new</span> <span class="t">Wrapper</span>(<span class="k">new</span> <span class="t">IntBox</span>())
+  <span class="f">println</span>(<span class="s">"count="</span> + w.<span class="f">count</span>())   <span class="c">// count=3</span>
+  <span class="f">println</span>(<span class="s">"first="</span> + w.<span class="f">first</span>())   <span class="c">// first=42</span>
+}
+</code></pre></div>
+<h2 id="polymorphism">Polimorfismo<a class="anchor" href="#polymorphism" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="type-substitution">Substituição de tipos<a class="anchor" href="#type-substitution" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Objetos de uma classe filha podem ser atribuídos a variáveis do tipo pai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Generic sound"</span>
+}
+
+<span class="k">class</span> <span class="t">Dog</span> <span class="k">extends</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Woof!"</span>
+}
+
+<span class="k">class</span> <span class="t">Cat</span> <span class="k">extends</span> <span class="t">Animal</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> speak: <span class="t">String</span> = <span class="s">"Meow!"</span>
+}
+
+<span class="k">val</span> animals: <span class="t">Animal</span>[] = <span class="k">new</span> <span class="t">Animal</span>[<span class="n">3</span>]
+animals[<span class="n">0</span>] = <span class="k">new</span> <span class="t">Dog</span>
+animals[<span class="n">1</span>] = <span class="k">new</span> <span class="t">Cat</span>
+animals[<span class="n">2</span>] = <span class="k">new</span> <span class="t">Animal</span>
+
+<span class="k">foreach</span> animal: <span class="t">Animal</span> <span class="k">in</span> animals {
+  <span class="f">println</span>(animal.<span class="f">speak</span>())
+}
+<span class="c">// Output:</span>
+<span class="c">// Woof!</span>
+<span class="c">// Meow!</span>
+<span class="c">// Generic sound</span>
+</code></pre></div>
+<h3 id="interface-polymorphism">Polimorfismo com interfaces<a class="anchor" href="#interface-polymorphism" aria-hidden="true" tabindex="-1">#</a></h3>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  java.util.<span class="t">List</span>;
+  java.util.<span class="t">ArrayList</span>;
+  java.util.<span class="t">LinkedList</span>;
+}
+
+<span class="k">val</span> list1: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">ArrayList</span>[<span class="t">String</span>]()  <span class="c">// ArrayList implements List</span>
+<span class="k">val</span> list2: <span class="t">List</span>[<span class="t">String</span>] = <span class="k">new</span> <span class="t">LinkedList</span>[<span class="t">String</span>]()  <span class="c">// LinkedList implements List</span>
+
+<span class="k">val</span> lists: java.util.<span class="t">List</span>[<span class="t">List</span>[<span class="t">String</span>]] = [list1, list2]
+<span class="k">foreach</span> list: <span class="t">List</span>[<span class="t">String</span>] <span class="k">in</span> lists {
+  list.<span class="f">add</span>(<span class="s">"Item"</span>)
+  <span class="f">println</span>(<span class="s">"Size: "</span> + list.<span class="f">size</span>())
+}
+</code></pre></div>
+<h2 id="abstract-concepts">Conceitos abstratos<a class="anchor" href="#abstract-concepts" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="note-on-abstract-methods">Nota sobre métodos abstratos<a class="anchor" href="#note-on-abstract-methods" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>O compilador verifica, na compilação, se os métodos abstratos foram implementados. Subclasses concretas precisam implementar os membros abstratos ou ser declaradas <code>abstract</code>:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">abstract</span> <span class="k">class</span> <span class="t">Shape</span> {
+  <span class="k">public</span>:
+    <span class="k">abstract</span> <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span>;
+}
+
+<span class="k">class</span> <span class="t">Circle</span> <span class="k">extends</span> <span class="t">Shape</span> {
+  <span class="k">val</span> radius: <span class="t">Double</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(r: <span class="t">Double</span>) {
+      <span class="k">this</span>.radius = r
+    }
+
+    <span class="k">def</span> <span class="f">area</span>(): <span class="t">Double</span> = <span class="n">3.14159</span> * <span class="k">this</span>.radius * <span class="k">this</span>.radius
+}
+</code></pre></div>
+<h2 id="inheritance-best-practices">Boas práticas de herança<a class="anchor" href="#inheritance-best-practices" aria-hidden="true" tabindex="-1">#</a></h2>
+<h3 id="favor-composition-over-inheritance">Prefira composição a herança<a class="anchor" href="#favor-composition-over-inheritance" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Use delegação sempre que possível:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">interface</span> <span class="t">Logger</span> {
+  <span class="k">def</span> <span class="f">log</span>(message: <span class="t">String</span>): <span class="t">void</span>
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Int</span>
+}
+
+<span class="c">// Instead of inheriting from a concrete BasicLogger...</span>
+<span class="c">// class PrefixLogger extends BasicLogger { ... }</span>
+
+<span class="c">// ...prefer delegating to the Logger interface.</span>
+<span class="k">class</span> <span class="t">PrefixLogger</span> <span class="k">conforms</span> <span class="t">Logger</span> {
+  <span class="k">forward</span> <span class="k">val</span> delegate: <span class="t">Logger</span>
+
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="k">this</span>(delegate: <span class="t">Logger</span>) {
+      <span class="k">this</span>.delegate = delegate
+    }
+}
+</code></pre></div>
+<h3 id="keep-hierarchies-shallow">Mantenha hierarquias rasas<a class="anchor" href="#keep-hierarchies-shallow" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Evite cadeias de herança profundas:</p>
+<div class="code"><pre tabindex="0"><code class="language-text">// Good: Shallow hierarchy
+Animal
+  ├─ Dog
+  └─ Cat
+
+// Bad: Deep hierarchy
+Vehicle
+  └─ MotorVehicle
+      └─ Car
+          └─ Sedan
+              └─ LuxurySedan
+</code></pre></div>
+<h3 id="override-consistently">Sobrescreva com coerência<a class="anchor" href="#override-consistently" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>Ao sobrescrever métodos, respeite o contrato do pai:</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">Parent</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">process</span>(value: <span class="t">Int</span>): <span class="t">Int</span> {
+      <span class="k">if</span> value &lt; <span class="n">0</span> {
+        <span class="k">return</span> <span class="n">0</span>
+      }
+      <span class="k">return</span> value * <span class="n">2</span>
+    }
+}
+
+<span class="k">class</span> <span class="t">Child</span> <span class="k">extends</span> <span class="t">Parent</span> {
+  <span class="k">public</span>:
+    <span class="k">def</span> <span class="f">process</span>(value: <span class="t">Int</span>): <span class="t">Int</span> {
+      <span class="c">// Maintain parent's behavior</span>
+      <span class="k">if</span> value &lt; <span class="n">0</span> {
+        <span class="k">return</span> <span class="n">0</span>
+      }
+      <span class="k">return</span> value * <span class="n">3</span>  <span class="c">// Different implementation, same contract</span>
+    }
+}
+</code></pre></div>
+<h2 id="next-steps">Próximos passos<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../java-interop/">Interoperabilidade com Java</a> - Trabalhando com classes Java</li>
+<li><a href="../lambda-expressions/">Expressões lambda</a> - Programação funcional</li>
+<li><a href="../../examples/oop/">Exemplos</a> - Exemplos orientados a objetos</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/pt-BR/guide/inheritance.md">Editar esta página</a></p>
+<nav class="turn" aria-label="Anterior / Próxima">
+<a class="previous" rel="prev" href="../classes-and-objects/"><span>Anterior</span>Classes e objetos</a>
+<a class="next" rel="next" href="../null-safety/"><span>Próxima</span>Segurança contra null</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="Nesta página"><p>Nesta página</p><ul>
+<li><a href="#extending-classes">Estendendo classes</a></li>
+<li class="sub"><a href="#basic-inheritance">Herança básica</a></li>
+<li class="sub"><a href="#calling-parent-constructor">Chamando o construtor do pai</a></li>
+<li class="sub"><a href="#method-overriding">Sobrescrita de métodos</a></li>
+<li><a href="#implementing-interfaces">Implementando interfaces</a></li>
+<li class="sub"><a href="#single-interface">Uma interface</a></li>
+<li class="sub"><a href="#default-methods">Métodos padrão</a></li>
+<li class="sub"><a href="#multiple-interfaces">Várias interfaces</a></li>
+<li class="sub"><a href="#implementing-on-the-spot">Implementando na hora</a></li>
+<li><a href="#combining-inheritance-and-interfaces">Combinando herança e interfaces</a></li>
+<li><a href="#delegation-pattern">Padrão de delegação</a></li>
+<li class="sub"><a href="#forward-directive">A diretiva forward</a></li>
+<li class="sub"><a href="#forwarding-a-generic-interface">Delegando uma interface genérica</a></li>
+<li><a href="#polymorphism">Polimorfismo</a></li>
+<li class="sub"><a href="#type-substitution">Substituição de tipos</a></li>
+<li class="sub"><a href="#interface-polymorphism">Polimorfismo com interfaces</a></li>
+<li><a href="#abstract-concepts">Conceitos abstratos</a></li>
+<li class="sub"><a href="#note-on-abstract-methods">Nota sobre métodos abstratos</a></li>
+<li><a href="#inheritance-best-practices">Boas práticas de herança</a></li>
+<li class="sub"><a href="#favor-composition-over-inheritance">Prefira composição a herança</a></li>
+<li class="sub"><a href="#keep-hierarchies-shallow">Mantenha hierarquias rasas</a></li>
+<li class="sub"><a href="#override-consistently">Sobrescreva com coerência</a></li>
+<li><a href="#next-steps">Próximos passos</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Buscar">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Buscar na documentação" aria-label="Buscar na documentação" aria-controls="site-results"><button type="submit" class="icon" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

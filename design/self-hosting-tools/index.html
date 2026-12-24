@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the tools - Onion Programming Language</title>
+<meta name="description" content="The tools written in Onion, besides the compiler parts in self-hosting.md.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the tools - Onion Programming Language">
+<meta property="og:description" content="The tools written in Onion, besides the compiler parts in self-hosting.md.">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-tools/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="../self-hosting-pipeline/">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-the-tools">Self-hosting: the tools<a class="anchor" href="#self-hosting-the-tools" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#oniondoc-the-documentation-generator">oniondoc: the documentation generator</a></li>
+<li><a href="#formatting">Formatting</a></li>
+<li><a href="#the-language-server">The language server</a></li>
+</ul></details>
+<p>The tools written in Onion, besides the compiler parts in <a href="../self-hosting/">self-hosting.md</a>.</p>
+<p>The tools use the <a href="../self-hosting-bootstrap/">two bootstrap source sets</a>.
+The launchers and tests can call the compiled Onion classes directly.</p>
+<h2 id="oniondoc-the-documentation-generator"><code>oniondoc</code>: the documentation generator<a class="anchor" href="#oniondoc-the-documentation-generator" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>src/main/onion-late/onion/tools/doc/OnionDocGeneration.on</code> parses doc comments
+into summaries, descriptions and tags. It builds a model of the file's types, members,
+signatures and comments, then renders Markdown, <code>index.html</code> and one page per type.</p>
+<p><code>OnionDoc.on</code> contains the CLI, records for files, types, members and comments, and
+<code>HtmlWriter</code>, which writes the rendered pages to the output directory.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Model and pages of every <code>.on</code> file in the repository, against the Scala code (#3693)</td><td>identical</td></tr>
+<tr><td>The <code>oniondoc</code> specs (<code>OnionDocSpec</code>, <code>MarkdownSpec</code>, <code>DocCommentSpec</code>, <code>ProjectDocSpec</code>)</td><td>pass</td></tr>
+</tbody></table></div>
+<h2 id="formatting">Formatting<a class="anchor" href="#formatting" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>format/FormatCommand.on</code> contains <code>onion fmt</code> and the <code>OnionFormatter</code> API used by
+the language server. <code>OnionSourceFormatting.on</code> computes whitespace changes and the
+token and comment signatures used to verify every edit. <code>onion migrate</code> shares the
+directory walk through <code>FormatCommand.expand</code>.</p>
+<h2 id="the-language-server">The language server<a class="anchor" href="#the-language-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>The whole language server is written in Onion, in <code>src/main/onion-late/onion/tools/lsp/</code>:</p>
+<div class="table" role="region" aria-label="File / What it does" tabindex="0"><table>
+<thead><tr><th>File</th><th>What it does</th></tr>
+</thead>
+<tbody>
+<tr><td><code>OnionLanguageServer.on</code></td><td><code>main</code>, the JSON-RPC wiring, the capabilities, the workspace service</td></tr>
+<tr><td><code>OnionTextDocumentService.on</code></td><td>open documents, validation through the compiler, every request handler</td></tr>
+<tr><td><code>OnionLspAnalysis.on</code></td><td>symbols, outline, completion, hover, signature help, rename, semantic tokens, diagnostic ranges</td></tr>
+<tr><td><code>LspSymbols.on</code></td><td>the symbol table, the semantic token legend, code regions</td></tr>
+<tr><td><code>LspClasspaths.on</code></td><td>the classpath of a project document (<code>onion.toml</code>) and of a script (<code>//&gt; using dep</code>), resolved in the background</td></tr>
+</tbody></table></div>
+<p><code>CompilerConfig.forEditor</code> builds the editor's compiler settings. The <code>onion-lsp</code> launcher still starts <code>onion.tools.lsp.OnionLanguageServer</code>.</p>
+<p>The compiler shares <code>org.eclipse.lsp4j.</code> between its own classes and the program it compiles,
+as it does ASM, so an LSP4J type named on both sides is one type.</p>
+<div class="table" role="region" aria-label="Check / Result" tabindex="0"><table>
+<thead><tr><th>Check</th><th>Result</th></tr>
+</thead>
+<tbody>
+<tr><td>Every question the server asks, over every <code>.on</code> file in the repository and edge cases, against the Scala code (#3701)</td><td>identical</td></tr>
+<tr><td>The language server specs</td><td>pass</td></tr>
+</tbody></table></div>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-tools.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-helpers/"><span>Previous</span>Self-hosting: the compiler's helpers</a>
+<a class="next" rel="next" href="../self-hosting-cli/"><span>Next</span>Self-hosting: the command-line tools</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#oniondoc-the-documentation-generator">oniondoc: the documentation generator</a></li>
+<li><a href="#formatting">Formatting</a></li>
+<li><a href="#the-language-server">The language server</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

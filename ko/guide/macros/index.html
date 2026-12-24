@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>매크로 - Onion Programming Language</title>
+<meta name="description" content="Onion의 매크로는 구문 정의입니다. 사용하는 모습, 각 부분의 타입, 그리고 그 의미를 적습니다. 무엇으로 전개되는지 몰라도 사용할 수 있습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="매크로 - Onion Programming Language">
+<meta property="og:description" content="Onion의 매크로는 구문 정의입니다. 사용하는 모습, 각 부분의 타입, 그리고 그 의미를 적습니다. 무엇으로 전개되는지 몰라도 사용할 수 있습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/macros/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/macros/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/macros/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/macros/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/macros/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/macros/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/macros/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/macros/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/macros/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/macros/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/macros/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/macros/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/macros/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/macros/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/macros/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/macros/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/macros/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/" class="open">언어 가이드</a></li>
+<li><a href="../testing/">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li class="open"><a class="tab" href="../overview/">언어 가이드</a><ul>
+<li><a href="../overview/">개요</a></li>
+<li><a href="../basic-syntax/">기본 문법</a></li>
+<li><a href="../variables-and-types/">변수와 타입</a></li>
+<li><a href="../control-flow/">제어 흐름</a></li>
+<li><a href="../functions/">함수</a></li>
+<li><a href="../classes-and-objects/">클래스와 객체</a></li>
+<li><a href="../inheritance/">상속</a></li>
+<li><a href="../null-safety/">널 안전성</a></li>
+<li><a href="../lambda-expressions/">람다 표현식</a></li>
+<li><a href="../collections/">컬렉션</a></li>
+<li><a href="../type-classes/">타입 클래스</a></li>
+<li><a href="../shapes/">Shape</a></li>
+<li><a href="../tools/">tool과 권한</a></li>
+<li><a href="./" aria-current="page">매크로</a></li>
+<li><a href="../web-apps/">웹 앱</a></li>
+<li><a href="../../tools/ai-agents/">AI 에이전트</a></li>
+<li><a href="../scripting/">스크립팅</a></li>
+<li><a href="../java-interop/">Java 상호 운용</a></li>
+</ul></li>
+<li><a class="tab" href="../testing/">실무에서 쓰기</a></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="macros">매크로<a class="anchor" href="#macros" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#reading-a-definition">정의 읽는 법</a></li>
+<li><a href="#blocks">블록</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#looking-at-what-was-written">작성된 내용 살펴보기</a></li>
+<li><a href="#importing">가져오기</a></li>
+<li><a href="#rules-for-a-definition">정의의 규칙</a></li>
+<li><a href="#in-the-editor">편집기에서</a></li>
+</ul></details>
+<p>Onion의 매크로는 <strong>구문 정의</strong>입니다. 사용하는 모습, 각 부분의 타입, 그리고 그 의미를 적습니다. 무엇으로 전개되는지 몰라도 사용할 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// timing.on</span>
+<span class="k">module</span> timing
+<span class="k">import</span> { java.time.<span class="t">Duration</span> }
+
+<span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">val</span> start = <span class="t">System</span>::<span class="f">nanoTime</span>()
+  <span class="k">val</span> result: <span class="t">T</span> = body
+  <span class="k">if</span> <span class="t">System</span>::<span class="f">nanoTime</span>() - start &gt; limit.<span class="f">toNanos</span>() { <span class="f">println</span>(<span class="s">"too slow"</span>) }
+  result
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">// main.on</span>
+<span class="k">import</span> <span class="k">syntax</span> { timing.* }
+
+<span class="k">val</span> t = <span class="n">1</span>s
+within!(t.<span class="f">plus</span>(<span class="n">2</span>s)) { <span class="f">println</span>(<span class="s">"working"</span>) }
+</code></pre></div>
+<p><code>onion main.on</code>으로 실행하세요. 모듈 <code>timing</code>은 옆에 있는 <code>timing.on</code>에서 찾습니다.</p>
+<h2 id="reading-a-definition">정의 읽는 법<a class="anchor" href="#reading-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>syntax(NAME)[T] PATTERN : RESULT = TEMPLATE</code></p>
+<div class="table" role="region" aria-label="부분 / 의미" tabindex="0"><table>
+<thead><tr><th>부분</th><th>의미</th></tr>
+</thead>
+<tbody>
+<tr><td><code>NAME</code></td><td>구문의 이름. <code>import syntax</code>와 다른 패턴에서 사용합니다</td></tr>
+<tr><td><code>[T]</code></td><td>타입 매개변수. 사용할 때마다 추론합니다</td></tr>
+<tr><td><code>PATTERN</code></td><td>사용하는 모습 그대로</td></tr>
+<tr><td><code>RESULT</code></td><td>사용한 식의 타입</td></tr>
+<tr><td><code>TEMPLATE</code></td><td>그것이 나타내는 식</td></tr>
+</tbody></table></div>
+<p>패턴에서 <code>name:Kind</code>는 변수이고, <code>"word"</code>는 그대로 적는 단어입니다.</p>
+<div class="table" role="region" aria-label="종류 / 받는 것" tabindex="0"><table>
+<thead><tr><th>종류</th><th>받는 것</th></tr>
+</thead>
+<tbody>
+<tr><td><code>Expr[T]</code></td><td>타입이 <code>T</code>인 식. 한 번만 평가합니다</td></tr>
+<tr><td><code>Literal[T]</code></td><td>타입이 <code>T</code>인 리터럴</td></tr>
+<tr><td><code>Type[T]</code></td><td>타입. <code>Class[T]</code>로 전달됩니다: <code>make!(User)</code></td></tr>
+<tr><td><code>Name</code></td><td>새 이름. <code>with</code>를 통해 블록에 주어집니다</td></tr>
+<tr><td><code>Block[T]</code></td><td>값의 타입이 <code>T</code>인 <code>{ ... }</code></td></tr>
+<tr><td><code>Loop[T]</code></td><td>템플릿이 반복문에서 실행하는 <code>{ ... }</code>: <code>break</code>와 <code>continue</code>는 그 반복문에 작용합니다</td></tr>
+<tr><td>구문의 이름</td><td>그 형태만: <code>limit:seconds</code>는 <code>1s</code>를 받고 변수는 받지 않습니다</td></tr>
+</tbody></table></div>
+<p>사용하는 형태는 두 가지입니다.</p>
+<ul>
+<li><strong>식과 단어</strong>, 예를 들어 <code>1s</code>나 <code>500ms</code>. 평범한 식이며 <code>+</code>보다 강하게 결합합니다. 둘은 한 줄에 있어야 합니다.</li>
+<li><strong><code>name!( ... )</code></strong>, 패턴에 블록이 있으면 뒤에 블록이 옵니다.</li>
+</ul>
+<h2 id="blocks">블록<a class="anchor" href="#blocks" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>timing.on</code>에 두 번째 구문을 추가합니다. 블록이 예외를 던지면 블록을 다시 실행하는 구문입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(retry)[<span class="t">T</span>] retry!(n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"times"</span>) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = {
+  <span class="k">var</span> result: <span class="t">T</span> = <span class="k">null</span>
+  <span class="k">var</span> done = <span class="k">false</span>
+  <span class="k">var</span> left = n
+  <span class="k">while</span> !done {
+    left -= <span class="n">1</span>
+    <span class="k">try</span> {
+      result = body
+      done = <span class="k">true</span>
+    } <span class="k">catch</span> e: <span class="t">Exception</span> {
+      <span class="k">if</span> left &lt;= <span class="n">0</span> { <span class="k">throw</span> e }
+    }
+  }
+  result
+}
+</code></pre></div>
+<p>블록 안의 <code>return</code>, <code>break</code>, <code>continue</code>는 템플릿이 아니라 <strong>여러분의</strong> 코드에 작용합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> <span class="k">syntax</span> { timing.retry }
+
+<span class="k">def</span> <span class="f">load</span>(path: <span class="t">String</span>): <span class="t">String</span> {
+  retry!(<span class="n">3</span> times) { <span class="k">return</span> <span class="t">Files</span>::<span class="f">readText</span>(path) }
+  <span class="k">return</span> <span class="s">""</span>
+}
+</code></pre></div>
+<p><code>with</code>는 사용하는 사람이 고른 이름으로 블록에 변수를 줍니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(eachLine) eachLine!(line:<span class="t">Name</span> <span class="s">"in"</span> text:<span class="t">Expr</span>[<span class="t">String</span>]) body:<span class="t">Loop</span>[<span class="t">void</span>] <span class="k">with</span> line:<span class="t">String</span> : <span class="t">void</span> = {
+  <span class="k">foreach</span> line <span class="k">in</span> text.<span class="f">split</span>(<span class="s">"</span><span class="e">\n</span><span class="s">"</span>) { body }
+}
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion">eachLine!(row <span class="k">in</span> <span class="s">"a</span><span class="e">\n</span><span class="s">b"</span>) { <span class="f">println</span>(row) }
+</code></pre></div>
+<p>템플릿 안의 이름과 사용하는 쪽의 이름은 같더라도 절대 충돌하지 않습니다.</p>
+<h2 id="errors">오류<a class="anchor" href="#errors" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>잘못 사용하면 전개되기 전에, 여러분이 쓴 바로 그 자리에서 오류가 납니다.</p>
+<div class="table" role="region" aria-label="작성한 코드 / 오류" tabindex="0"><table>
+<thead><tr><th>작성한 코드</th><th>오류</th></tr>
+</thead>
+<tbody>
+<tr><td><code>"3"s</code></td><td>E0123: Expr[Int]가 필요한데 Literal[String]입니다</td></tr>
+<tr><td><code>retry!(3 time) { }</code></td><td>E0123: "times"가 필요한데 <code>time</code>입니다</td></tr>
+<tr><td>import 없이 쓴 <code>println(1s)</code></td><td>E0124. 추가할 줄도 알려 줍니다</td></tr>
+</tbody></table></div>
+<p>정의에 자신만의 메시지를 넣을 수 있습니다. 이름이 같은 정의는 위에서부터 차례로 시도합니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Literal</span>[<span class="t">Int</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = <span class="k">error</span>(<span class="s">"Write a unit: 3s or 500ms."</span>)
+<span class="k">syntax</span>(within)[<span class="t">T</span>] within!(limit:<span class="t">Expr</span>[<span class="t">Duration</span>]) body:<span class="t">Block</span>[<span class="t">T</span>] : <span class="t">T</span> = body
+</code></pre></div>
+<p>이제 <code>within!(3) { ... }</code>는 “Write a unit: 3s or 500ms.”라고 알려 줍니다(E0127).</p>
+<h2 id="looking-at-what-was-written">작성된 내용 살펴보기<a class="anchor" href="#looking-at-what-was-written" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>템플릿은 인수의 구문 타입에 따라 선택할 수 있습니다. 선택은 컴파일할 때 이루어집니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(seconds) n:<span class="t">Expr</span>[<span class="t">Int</span>] <span class="s">"s"</span> : <span class="t">Duration</span> = n <span class="k">match</span> {
+  <span class="k">case</span> k: <span class="t">Literal</span>[<span class="t">Int</span>] <span class="k">if</span> k.value &lt; <span class="n">0</span> =&gt; <span class="f">error</span>(<span class="s">"Write 0 or more seconds."</span>)
+  <span class="k">case</span> _ =&gt; <span class="t">Duration</span>::<span class="f">ofSeconds</span>(n <span class="k">as</span> <span class="t">Long</span>)
+}
+</code></pre></div>
+<ul>
+<li>case에는 <code>Literal[T]</code>, <code>Name</code> 또는 구문 이름을 씁니다: <code>case t: seconds =&gt;</code>.</li>
+<li><code>if</code> 가드는 리터럴의 값을 비교합니다. 여러분의 함수는 호출할 수 없습니다.</li>
+<li><code>case _</code>는 필수입니다. <code>error("...")</code>인 분기는 그 사용을 거부합니다(E0127).</li>
+</ul>
+<p><code>x.text</code>는 인수의 소스 텍스트입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">syntax</span>(expect) expect!(cond:<span class="t">Expr</span>[<span class="t">Boolean</span>]) : <span class="t">void</span> =
+  <span class="k">if</span> !cond { <span class="k">throw</span> <span class="k">new</span> <span class="t">AssertionError</span>(<span class="s">"failed: "</span> + cond.text) }
+</code></pre></div>
+<p><code>expect!(xs.size == 3)</code>가 실패하면 “failed: xs.size == 3”이라고 표시됩니다.</p>
+<h2 id="importing">가져오기<a class="anchor" href="#importing" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><code>import syntax { timing.seconds }</code>는 구문 하나를, <code>timing.*</code>는 전부를 가져옵니다.</li>
+<li>이 줄은 <code>import { ... }</code> 뒤에 둡니다.</li>
+<li>모듈 <code>a.b</code>는 먼저 컴파일하는 파일들에서, 다음으로 가져오는 파일 옆의 <code>a/b.on</code> 또는 <code>b.on</code>에서, 그다음 클래스패스에서 찾습니다.</li>
+<li>컴파일된 모듈은 자신의 구문을 담고 있으므로 jar나 프로젝트 의존성도 똑같이 동작합니다.</li>
+<li>구문을 정의한 파일 안에서는 그 구문을 사용할 수 없습니다.</li>
+<li>두 모듈이 같은 형태를 제공하면 사용할 때 오류(E0125)가 납니다. 이름을 지정한 import가 <code>.*</code>보다 우선합니다.</li>
+</ul>
+<h2 id="rules-for-a-definition">정의의 규칙<a class="anchor" href="#rules-for-a-definition" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>아무도 사용하지 않아도 컴파일러는 정의를 검사합니다(E0126 또는 일반적인 타입 오류).</p>
+<ul>
+<li>식을 끝내는 단어는 식별자 하나입니다. 숫자 접미사는 쓸 수 없습니다. <code>3d</code>는 Double입니다.</li>
+<li>두 변수 사이에는 단어나 쉼표가 있어야 합니다.</li>
+<li>템플릿에서는 <code>return</code>, <code>this</code>, <code>super</code>, 반복문 레이블을 쓸 수 없습니다.</li>
+<li>템플릿에는 블록을 한 번만 적습니다. 다시 실행하려면 반복문 안에 넣으세요.</li>
+<li>템플릿은 public 멤버만 사용할 수 있고 <code>internal</code> 클래스는 쓸 수 없습니다. 다른 모듈 안에서 실행되기 때문입니다.</li>
+<li>템플릿은 자기 파일의 최상위 <code>val</code>이나 <code>var</code>를 읽을 수 없습니다. 함수는 괜찮습니다.</li>
+<li><code>Name</code>과 <code>Type</code>은 <code>name!( ... )</code> 안에서만 쓸 수 있습니다.</li>
+</ul>
+<h2 id="in-the-editor">편집기에서<a class="anchor" href="#in-the-editor" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>언어 서버는 마우스를 올리면 패턴을 보여 주고, 사용한 곳에서 정의로 이동하며, 가져온 형태와 그 단어를 자동 완성합니다. 구문 자체의 이름은 거기서 바꿀 수 없습니다.</p>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/macros.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../tools/"><span>이전</span>tool과 권한</a>
+<a class="next" rel="next" href="../web-apps/"><span>다음</span>웹 앱</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#reading-a-definition">정의 읽는 법</a></li>
+<li><a href="#blocks">블록</a></li>
+<li><a href="#errors">오류</a></li>
+<li><a href="#looking-at-what-was-written">작성된 내용 살펴보기</a></li>
+<li><a href="#importing">가져오기</a></li>
+<li><a href="#rules-for-a-definition">정의의 규칙</a></li>
+<li><a href="#in-the-editor">편집기에서</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

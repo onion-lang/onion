@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>데이터베이스 - Onion Programming Language</title>
+<meta name="description" content="Db는 JDBC 드라이버가 있는 모든 데이터베이스에서 SQL을 실행하고, 행을 레코드로 읽습니다. SQL은 직접 씁니다. 따로 배울 매핑 규칙은 없습니다.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="데이터베이스 - Onion Programming Language">
+<meta property="og:description" content="Db는 JDBC 드라이버가 있는 모든 데이터베이스에서 SQL을 실행하고, 행을 레코드로 읽습니다. SQL은 직접 씁니다. 따로 배울 매핑 규칙은 없습니다.">
+<link rel="canonical" href="https://onion-lang.org/ko/guide/database/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/guide/database/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/guide/database/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/guide/database/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/guide/database/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/guide/database/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/guide/database/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/guide/database/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/guide/database/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/guide/database/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="복사" data-copied="복사했습니다" data-none="찾은 결과가 없습니다" data-results="건" data-failed="검색 색인을 불러오지 못했습니다" data-prefix="ko/">
+<a class="skip" href="#site-main">본문으로 이동</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="메뉴" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="검색"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>검색</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="언어: 한국어"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>한국어</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../guide/database/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/guide/database/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../../zh-Hans/guide/database/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/guide/database/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/guide/database/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" aria-current="true" href="./">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/guide/database/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/guide/database/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/guide/database/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="밝은 화면/어두운 화면 전환"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="섹션"><ul>
+<li><a href="../../">홈</a></li>
+<li><a href="../../getting-started/installation/">시작하기</a></li>
+<li><a href="../overview/">언어 가이드</a></li>
+<li><a href="../testing/" class="open">실무에서 쓰기</a></li>
+<li><a href="../../examples/overview/">예제</a></li>
+<li><a href="../../../tools/compiler/">도구</a></li>
+<li><a href="../../../batteries/llm/">배터리</a></li>
+<li><a href="../../../reference/specification/">레퍼런스</a></li>
+<li><a href="../../../contributing/development/">기여하기</a></li>
+<li><a href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="메뉴"><ul>
+<li><a class="tab" href="../../">홈</a></li>
+<li><a class="tab" href="../../getting-started/installation/">시작하기</a></li>
+<li><a class="tab" href="../overview/">언어 가이드</a></li>
+<li class="open"><a class="tab" href="../testing/">실무에서 쓰기</a><ul>
+<li><a href="../testing/">테스트</a></li>
+<li><a href="../debugging/">디버깅</a></li>
+<li><a href="./" aria-current="page">데이터베이스</a></li>
+<li><a href="../production/">운영 환경</a></li>
+<li><a href="../style/">코딩 스타일</a></li>
+</ul></li>
+<li><a class="tab" href="../../examples/overview/">예제</a></li>
+<li><a class="tab" href="../../../tools/compiler/">도구</a></li>
+<li><a class="tab" href="../../../batteries/llm/">배터리</a></li>
+<li><a class="tab" href="../../../reference/specification/">레퍼런스</a></li>
+<li><a class="tab" href="../../../contributing/development/">기여하기</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">설계 노트</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="databases">데이터베이스<a class="anchor" href="#databases" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>이 페이지의 내용</summary><ul>
+<li><a href="#connect">연결하기</a></li>
+<li><a href="#read-and-write">읽고 쓰기</a></li>
+<li><a href="#never-build-sql-from-values">값으로 SQL을 만들지 마세요</a></li>
+<li><a href="#transactions">트랜잭션</a></li>
+<li><a href="#change-the-schema">스키마 바꾸기</a></li>
+<li class="sub"><a href="#start-a-new-database">새 데이터베이스 시작하기</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">반대 동작이 없는 변경</a></li>
+<li><a href="#in-a-server">서버에서 쓰기</a></li>
+<li><a href="#test-it">테스트하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></details>
+<p><code>Db</code>는 JDBC 드라이버가 있는 모든 데이터베이스에서 SQL을 실행하고, 행을 레코드로 읽습니다. SQL은 직접 씁니다. 따로 배울 매핑 규칙은 없습니다.</p>
+<h2 id="connect">연결하기<a class="anchor" href="#connect" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>사용하는 데이터베이스의 드라이버를 프로젝트에 추가하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion add org.postgresql:postgresql
+</code></pre></div>
+<p>스크립트에서는 첫머리에 드라이버를 적습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="c">//&gt; using dep "org.postgresql:postgresql:42.7.15"</span>
+
+<span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:postgresql://localhost/app"</span>, <span class="s">"app"</span>, <span class="s">"secret"</span>)
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="table" role="region" aria-label="데이터베이스 / 드라이버 / 주소" tabindex="0"><table>
+<thead><tr><th>데이터베이스</th><th>드라이버</th><th>주소</th></tr>
+</thead>
+<tbody>
+<tr><td>PostgreSQL</td><td><code>org.postgresql:postgresql</code></td><td><code>jdbc:postgresql://host/database</code></td></tr>
+<tr><td>MySQL</td><td><code>com.mysql:mysql-connector-j</code></td><td><code>jdbc:mysql://host/database</code></td></tr>
+<tr><td>SQLite</td><td><code>org.xerial:sqlite-jdbc</code></td><td><code>jdbc:sqlite:file.db</code></td></tr>
+<tr><td>H2(테스트용)</td><td><code>com.h2database:h2</code></td><td><code>jdbc:h2:mem:name</code></td></tr>
+</tbody></table></div>
+<h2 id="read-and-write">읽고 쓰기<a class="anchor" href="#read-and-write" aria-hidden="true" tabindex="-1">#</a></h2>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>, age: <span class="t">Int</span>?)
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null, age int)"</span>)
+
+<span class="k">val</span> id = db.<span class="f">insert</span>(<span class="s">"insert into users(name, age) values (?, ?)"</span>, <span class="s">"ann"</span>, <span class="n">31</span>)
+db.<span class="f">update</span>(<span class="s">"insert into users(name) values (?)"</span>, <span class="s">"bob"</span>)
+
+<span class="k">val</span> ann: <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users where id = ?"</span>, id)
+<span class="f">println</span>(ann?.<span class="f">name</span>() ?: <span class="s">"nobody"</span>)
+
+<span class="k">foreach</span> u <span class="k">in</span> db.<span class="f">queryAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select * from users order by id"</span>) {
+  <span class="f">println</span>(<span class="s">"</span><span class="i">#{</span>u.<span class="f">name</span>()<span class="i">}</span><span class="s">: </span><span class="i">#{</span>u.<span class="f">age</span>()?.<span class="f">toString</span>() ?: <span class="s">"age unknown"</span><span class="i">}</span><span class="s">"</span>)
+}
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">ann
+ann: 31
+bob: age unknown
+</code></pre></div>
+<div class="table" role="region" aria-label="호출 / 반환값" tabindex="0"><table>
+<thead><tr><th>호출</th><th>반환값</th></tr>
+</thead>
+<tbody>
+<tr><td><code>queryAs(User::class, sql, ...)</code></td><td>a <code>List[User]</code></td></tr>
+<tr><td><code>queryOneAs(User::class, sql, ...)</code></td><td>첫 번째 행 또는 null</td></tr>
+<tr><td><code>query(sql, ...)</code>, <code>queryOne(sql, ...)</code></td><td><code>Map</code>으로 된 행. 내용을 미리 알 수 없는 SQL에 씁니다</td></tr>
+<tr><td><code>queryValue(sql, ...)</code></td><td>첫 번째 행의 첫 번째 열</td></tr>
+<tr><td><code>update(sql, ...)</code></td><td>바뀐 행의 수</td></tr>
+<tr><td><code>insert(sql, ...)</code></td><td>생성된 키</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>열은 같은 이름의 구성 요소에 들어갑니다.</strong> <code>created_at</code>은 <code>createdAt</code>에 들어갑니다.</li>
+<li><strong>NULL일 수 있는 열</strong>에는 <code>?</code>가 붙은 구성 요소가 필요합니다. 그 밖의 곳에 NULL이 오면 오류가 나고, 오류가 열 이름을 알려 줍니다.</li>
+</ul>
+<h2 id="never-build-sql-from-values">값으로 SQL을 만들지 마세요<a class="anchor" href="#never-build-sql-from-values" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>?</code>를 쓰고 값을 넘기세요. 드라이버가 값을 SQL과 따로 보내므로 어떤 값도 문장을 바꿀 수 없습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table users(name varchar)"</span>)
+
+<span class="k">val</span> name = <span class="s">"x'); drop table users; --"</span>
+db.<span class="f">update</span>(<span class="s">"insert into users values (?)"</span>, name)       <span class="c">// right</span>
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>))
+<span class="c">// db.update("insert into users values ('#{name}')")  // wrong: the value becomes SQL</span>
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">1
+</code></pre></div>
+<p>테이블이나 열의 이름은 <code>?</code>로 쓸 수 없습니다. 사용자가 이름을 고른다면 직접 만든 목록에서 찾으세요.</p>
+<h2 id="transactions">트랜잭션<a class="anchor" href="#transactions" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>블록 안의 일은 모두 일어나거나 하나도 일어나지 않습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+db.<span class="f">update</span>(<span class="s">"create table account(id int primary key, balance int check (balance &gt;= 0))"</span>)
+db.<span class="f">update</span>(<span class="s">"insert into account values (1, 50), (2, 0)"</span>)
+
+<span class="k">def</span> <span class="f">move</span>(db: <span class="t">Db</span>.<span class="t">Session</span>, amount: <span class="t">Int</span>): <span class="t">void</span> {
+  db.transaction { t -&gt;
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance + ? where id = 2"</span>, amount)
+    t.<span class="f">update</span>(<span class="s">"update account set balance = balance - ? where id = 1"</span>, amount)
+  }
+}
+
+<span class="f">move</span>(db, <span class="n">30</span>)
+<span class="k">try</span> { <span class="f">move</span>(db, <span class="n">30</span>) } <span class="k">catch</span> e: <span class="t">RuntimeException</span> { <span class="f">println</span>(<span class="s">"refused"</span>) }
+<span class="f">println</span>(db.<span class="f">query</span>(<span class="s">"select balance from account order by id"</span>).map { row -&gt; row[<span class="s">"balance"</span>] })
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">refused
+[20, 30]
+</code></pre></div>
+<ul>
+<li>블록이 끝나면 커밋하고, 예외를 던지면 롤백합니다.</li>
+<li>호출은 블록이 반환한 값을 반환합니다: <code>val id = db.transaction { t -&gt; t.insert("...") }</code>.</li>
+<li>블록 안의 모든 문장에는 블록이 받은 연결(여기서는 <code>t</code>)을 쓰세요.</li>
+<li>짧게 유지하세요. 트랜잭션이 열려 있는 동안 다른 서비스를 호출하지 마세요.</li>
+</ul>
+<h2 id="change-the-schema">스키마 바꾸기<a class="anchor" href="#change-the-schema" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>마이그레이션은 테이블에 대한 변경 하나이며 Onion으로 씁니다. 프로젝트는 이것을 <code>db/migrate</code>에 두고, 데이터베이스마다 각각 한 번씩 실행합니다. Rails를 안다면 이미 아는 내용입니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ onion generate migration CreateUsers name:string! email:string:uniq
+Created db/migrate/20261223093000_create_users.on
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt;
+      t.<span class="f">string</span>(<span class="s">"name"</span>, nullable = <span class="k">false</span>)
+      t.<span class="f">string</span>(<span class="s">"email"</span>, unique = <span class="k">true</span>)
+      t.<span class="f">timestamps</span>()
+    }
+  }
+}
+</code></pre></div>
+<p>데이터베이스를 지정한 다음, 아직 실행하지 않은 것을 실행하세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-console">$ <span class="k">export</span> DATABASE_URL=postgres://app:secret@localhost/app
+$ onion db:migrate
+== 20261223093000 CreateUsers: migrating ==
+-- createTable(<span class="s">"users"</span>)
+   -&gt; 0.0060s
+== 20261223093000 CreateUsers: migrated (0.0121s) ==
+</code></pre></div>
+<div class="table" role="region" aria-label="명령 / 하는 일" tabindex="0"><table>
+<thead><tr><th>명령</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion generate migration AddAgeToUsers age:integer</code></td><td>새 마이그레이션을 씁니다</td></tr>
+<tr><td><code>onion db:migrate</code></td><td>이 데이터베이스에서 아직 실행하지 않은 것을 실행합니다</td></tr>
+<tr><td><code>onion db:rollback</code></td><td>마지막 것을 되돌립니다. <code>--steps 3</code>은 세 개를 되돌립니다</td></tr>
+<tr><td><code>onion db:migrate:redo</code></td><td>마지막 것을 되돌리고 다시 실행합니다</td></tr>
+<tr><td><code>onion db:migrate:status</code></td><td><code>up</code> 또는 <code>down</code>과 함께 목록을 보여 줍니다</td></tr>
+</tbody></table></div>
+<ul>
+<li><strong>앞으로 가는 방향만 쓰면 됩니다.</strong> 롤백은 <code>change</code>에 있는 각 호출의 반대 동작을 마지막 것부터 실행합니다.</li>
+<li><strong>다른 사람이 이미 실행한 마이그레이션은 그대로 두세요.</strong> 새로운 변경에는 새 마이그레이션을 쓰세요.</li>
+<li><strong>운영 환경에서는</strong> 프로그램이 시작할 때 <code>db.migrate()</code>를 호출하거나, 배포할 때 <code>onion db:migrate</code>를 실행하세요. <code>onion package</code>로 만든 jar에는 마이그레이션이 들어 있습니다. PostgreSQL, MySQL, MariaDB, SQLite에서는 여러 서버가 동시에 시작해도 됩니다.</li>
+</ul>
+<h3 id="start-a-new-database">새 데이터베이스 시작하기<a class="anchor" href="#start-a-new-database" aria-hidden="true" tabindex="-1">#</a></h3>
+<p><code>onion db:migrate</code>는 <code>db/schema.on</code>도 씁니다. 모든 테이블의 현재 모습이 담긴 파일입니다. 커밋해 두세요. 새 데이터베이스는 예전 마이그레이션을 모두 실행하지 않고 이 파일 하나로 시작합니다.</p>
+<p>필요한 행은 <code>db/seeds.on</code>에 넣습니다. 이 파일은 <code>onion generate seeds</code>가 만듭니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">class</span> <span class="t">DbSeeds</span> <span class="k">extends</span> <span class="t">Seeds</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">run</span>(): <span class="t">void</span> {
+    <span class="f">insertOnce</span>(<span class="s">"roles"</span>, [<span class="s">"name"</span>: <span class="s">"admin"</span>])
+    <span class="f">insertOnce</span>(<span class="s">"users"</span>, [<span class="s">"email"</span>: <span class="s">"admin@example.com"</span>], [<span class="s">"name"</span>: <span class="s">"Admin"</span>])
+  }
+}
+</code></pre></div>
+<p><code>insertOnce</code>는 앞에 적은 열로 행을 찾고, 없을 때만 추가합니다. 그래서 시드는 다시 실행해도 됩니다.</p>
+<div class="table" role="region" aria-label="명령 / 하는 일" tabindex="0"><table>
+<thead><tr><th>명령</th><th>하는 일</th></tr>
+</thead>
+<tbody>
+<tr><td><code>onion db:setup</code></td><td>테이블을 만든 다음 시드를 실행합니다</td></tr>
+<tr><td><code>onion db:schema:load</code></td><td>테이블만 만듭니다</td></tr>
+<tr><td><code>onion db:seed</code></td><td>시드만 실행합니다</td></tr>
+</tbody></table></div>
+<p>테스트에서는 <code>db.loadSchema()</code>와 <code>db.seed()</code>로 같은 일을 합니다.</p>
+<h3 id="changes-without-an-opposite">반대 동작이 없는 변경<a class="anchor" href="#changes-without-an-opposite" aria-hidden="true" tabindex="-1">#</a></h3>
+<p>직접 쓴 SQL처럼 반대 동작이 없는 변경도 있습니다. <code>reversible</code>로 양쪽 방향을 모두 적으세요.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { onion.<span class="t">Db</span> }
+
+<span class="k">class</span> <span class="t">CreateUsers</span> <span class="k">extends</span> <span class="t">Migration</span> {
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">change</span>(): <span class="t">void</span> {
+    <span class="f">createTable</span>(<span class="s">"users"</span>) { t -&gt; t.<span class="f">string</span>(<span class="s">"name"</span>) }
+    reversible { dir -&gt;
+      dir.up { <span class="f">execute</span>(<span class="s">"insert into users(name) values ('admin')"</span>) }
+      dir.down { <span class="f">execute</span>(<span class="s">"delete from users"</span>) }
+    }
+  }
+}
+
+<span class="k">val</span> db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">val</span> migrations = <span class="k">new</span> <span class="t">Migrations</span>(db, [<span class="s">"20261223093000_create_users"</span>: <span class="k">new</span> <span class="t">CreateUsers</span>()])
+<span class="f">println</span>(migrations.<span class="f">migrate</span>())
+<span class="f">println</span>(db.<span class="f">queryValue</span>(<span class="s">"select name from users"</span>))
+<span class="f">println</span>(migrations.<span class="f">rollback</span>())
+db.<span class="f">close</span>()
+</code></pre></div>
+<div class="code"><pre tabindex="0"><code class="language-text">[20261223093000_create_users]
+admin
+[20261223093000_create_users]
+</code></pre></div>
+<p>이 예제는 <code>db/migrate</code>가 없는 스크립트가 마이그레이션을 직접 담는 방법도 보여 줍니다. <a href="../../../reference/stdlib/#schema-migrations">레퍼런스</a>에 모든 호출이 있습니다.</p>
+<h2 id="in-a-server">서버에서 쓰기<a class="anchor" href="#in-a-server" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>연결 하나는 스레드 하나에 속합니다. 서버는 호출마다 연결을 빌려주는 풀을 씁니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.<span class="t">Server</span>
+}
+
+<span class="k">record</span> <span class="t">User</span>(id: <span class="t">Long</span>, name: <span class="t">String</span>) { <span class="k">shape</span> doc = json }
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">find</span>(id: <span class="t">Long</span>): <span class="t">User</span>? = db.<span class="f">queryOneAs</span>(<span class="t">User</span>::<span class="k">class</span>, <span class="s">"select id, name from users where id = ?"</span>, id)
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> url = <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_URL"</span>, <span class="s">"jdbc:postgresql://localhost/app"</span>)
+  <span class="k">val</span> pool = <span class="t">Db</span>::<span class="f">pool</span>(url, <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_USER"</span>, <span class="s">"app"</span>), <span class="t">Config</span>::<span class="f">getEnv</span>(<span class="s">"DB_PASSWORD"</span>, <span class="s">""</span>), <span class="n">20</span>)
+  <span class="k">val</span> users = <span class="k">new</span> <span class="t">UserStore</span>(pool)
+
+  <span class="k">val</span> server = <span class="t">Server</span>::<span class="f">start</span>(<span class="n">8080</span>)
+  server.<span class="f">api</span>(<span class="s">"/api"</span>).<span class="f">get</span>(<span class="s">"/users/:id"</span>).<span class="f">returns</span>(<span class="t">User</span>::<span class="f">doc</span>()) { req -&gt; users.<span class="f">find</span>(req.<span class="f">longParam</span>(<span class="s">"id"</span>)) }
+  server.<span class="f">await</span>()
+}
+</code></pre></div>
+<ul>
+<li><strong>크기</strong>(여기서는 20)는 동시에 쓸 수 있는 연결의 최대 수입니다. 실행 중인 모든 프로그램의 연결을 합쳐도 데이터베이스가 허용하는 수보다 적어야 합니다.</li>
+<li><strong>모든 연결이 사용 중인 상태로</strong> 30초가 지나면 호출이 실패합니다. 느린 쿼리가 있거나, 트랜잭션이 다른 무언가를 기다리고 있다는 신호입니다.</li>
+<li><strong>비밀번호</strong>는 소스가 아니라 환경 변수에서 가져옵니다.</li>
+</ul>
+<h2 id="test-it">테스트하기<a class="anchor" href="#test-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>UserStore</code>처럼 <code>Db.Session</code>을 받으세요. 연결과 풀은 모두 <code>Db.Session</code>이므로 테스트에서 메모리 데이터베이스를 넘길 수 있습니다.</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> {
+  onion.<span class="t">Db</span>
+  onion.test.<span class="t">FunSuite</span>
+}
+
+<span class="k">class</span> <span class="t">UserStore</span>(session: <span class="t">Db</span>.<span class="t">Session</span>) {
+  <span class="k">val</span> db: <span class="t">Db</span>.<span class="t">Session</span> = session
+<span class="k">public</span>:
+  <span class="k">def</span> <span class="f">add</span>(name: <span class="t">String</span>): <span class="t">Long</span> = db.<span class="f">insert</span>(<span class="s">"insert into users(name) values (?)"</span>, name)
+  <span class="k">def</span> <span class="f">count</span>(): <span class="t">Long</span> = db.<span class="f">queryValue</span>(<span class="s">"select count(*) from users"</span>) <span class="k">as</span> <span class="t">JLong</span>
+}
+
+<span class="k">class</span> <span class="t">UserStoreSuite</span> <span class="k">extends</span> <span class="t">FunSuite</span> {
+  <span class="k">var</span> db: <span class="t">Db</span>.<span class="t">Conn</span> = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+<span class="k">public</span>:
+  <span class="k">override</span> <span class="k">def</span> <span class="f">beforeEach</span>(): <span class="t">void</span> {
+    db = <span class="t">Db</span>::<span class="f">connect</span>(<span class="s">"jdbc:h2:mem:"</span>)
+    db.<span class="f">update</span>(<span class="s">"create table users(id identity primary key, name varchar not null)"</span>)
+  }
+  <span class="k">override</span> <span class="k">def</span> <span class="f">afterEach</span>(): <span class="t">void</span> { db.<span class="f">close</span>() }
+
+  <span class="k">def</span> <span class="k">this</span> {
+    <span class="f">test</span>(<span class="s">"counts what was added"</span>) {
+      <span class="k">val</span> store = <span class="k">new</span> <span class="t">UserStore</span>(db)
+      store.<span class="f">add</span>(<span class="s">"ann"</span>)
+      <span class="f">assertEquals</span>(store.<span class="f">count</span>(), <span class="n">1L</span>)
+    }
+  }
+}
+
+<span class="k">new</span> <span class="t">UserStoreSuite</span>().<span class="f">run</span>()
+</code></pre></div>
+<ul>
+<li>이름 없는 <code>jdbc:h2:mem:</code>은 연결마다 비어 있는 새 데이터베이스입니다.</li>
+<li>H2는 <code>jdbc:h2:mem:;MODE=PostgreSQL</code>로 PostgreSQL의 SQL을 대부분 받아들이지만 전부는 아닙니다. CI에서는 실제 데이터베이스로도 테스트를 실행하고, 그 주소는 환경 변수에 두세요.</li>
+</ul>
+<h2 id="next-steps">다음 단계<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../../../reference/stdlib/#db">표준 라이브러리: Db</a> - 모든 메서드와 구성 요소에 쓸 수 있는 타입</li>
+<li><a href="../web-apps/">웹 앱</a> - 재시작해도 유지되는 세션과 타입이 있는 API</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/ko/guide/database.md">이 페이지 편집</a></p>
+<nav class="turn" aria-label="이전 / 다음">
+<a class="previous" rel="prev" href="../debugging/"><span>이전</span>디버깅</a>
+<a class="next" rel="next" href="../production/"><span>다음</span>운영 환경</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="이 페이지의 내용"><p>이 페이지의 내용</p><ul>
+<li><a href="#connect">연결하기</a></li>
+<li><a href="#read-and-write">읽고 쓰기</a></li>
+<li><a href="#never-build-sql-from-values">값으로 SQL을 만들지 마세요</a></li>
+<li><a href="#transactions">트랜잭션</a></li>
+<li><a href="#change-the-schema">스키마 바꾸기</a></li>
+<li class="sub"><a href="#start-a-new-database">새 데이터베이스 시작하기</a></li>
+<li class="sub"><a href="#changes-without-an-opposite">반대 동작이 없는 변경</a></li>
+<li><a href="#in-a-server">서버에서 쓰기</a></li>
+<li><a href="#test-it">테스트하기</a></li>
+<li><a href="#next-steps">다음 단계</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="검색">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="문서 검색" aria-label="문서 검색" aria-controls="site-results"><button type="submit" class="icon" aria-label="닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

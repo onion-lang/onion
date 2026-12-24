@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Self-hosting: the phase runner - Onion Programming Language</title>
+<meta name="description" content="The compiler's pipeline is written in Onion (src/main/onion-late/onion/compiler/). It has no Scala copy.">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="Self-hosting: the phase runner - Onion Programming Language">
+<meta property="og:description" content="The compiler's pipeline is written in Onion (src/main/onion-late/onion/compiler/). It has no Scala copy.">
+<link rel="canonical" href="https://onion-lang.org/design/self-hosting-pipeline/">
+<link rel="icon" href="../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../assets/site.css">
+<script defer src="../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../" data-copy="Copy" data-copied="Copied" data-none="Nothing found" data-results="results" data-failed="The search index could not be loaded">
+<a class="skip" href="#site-main">Skip to content</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="Language: English"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>English</span></summary><ul>
+<li><a lang="en" hreflang="en" aria-current="true" href="../../">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../ja/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" href="../../zh-Hans/">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../es/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../pt-BR/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../ko/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../fr/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../de/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../ru/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="Switch between light and dark"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="Sections"><ul>
+<li><a href="../../">Home</a></li>
+<li><a href="../../getting-started/installation/">Getting Started</a></li>
+<li><a href="../../guide/overview/">Language Guide</a></li>
+<li><a href="../../guide/testing/">Working in Onion</a></li>
+<li><a href="../../examples/overview/">Examples</a></li>
+<li><a href="../../tools/compiler/">Tools</a></li>
+<li><a href="../../batteries/llm/">Batteries</a></li>
+<li><a href="../../reference/specification/">Reference</a></li>
+<li><a href="../../contributing/development/">Contributing</a></li>
+<li><a href="../typed-boundaries/" class="open">Design Notes</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="Menu"><ul>
+<li><a class="tab" href="../../">Home</a></li>
+<li><a class="tab" href="../../getting-started/installation/">Getting Started</a></li>
+<li><a class="tab" href="../../guide/overview/">Language Guide</a></li>
+<li><a class="tab" href="../../guide/testing/">Working in Onion</a></li>
+<li><a class="tab" href="../../examples/overview/">Examples</a></li>
+<li><a class="tab" href="../../tools/compiler/">Tools</a></li>
+<li><a class="tab" href="../../batteries/llm/">Batteries</a></li>
+<li><a class="tab" href="../../reference/specification/">Reference</a></li>
+<li><a class="tab" href="../../contributing/development/">Contributing</a></li>
+<li class="open"><a class="tab" href="../typed-boundaries/">Design Notes</a><ul>
+<li><a href="../typed-boundaries/">Typed Boundaries (thesis)</a></li>
+<li><a href="../contracts/">Contracts (proposal)</a></li>
+<li><a href="../onion-v0.5-audit/">v0.5 Audit</a></li>
+<li><a href="../roadmap/">Roadmap: v0.6-v0.8 (shipped)</a></li>
+<li><a href="../practical-roadmap/">Roadmap: daily work</a></li>
+<li><a href="../web-server-roadmap/">Roadmap: web server</a></li>
+<li><a href="../readme-rewrite-proposal/">README Rewrite Proposal</a></li>
+<li><a href="../type-classes/">Type Classes</a></li>
+<li><a href="../self-hosting/">Self-hosting (plan)</a></li>
+<li><a href="../self-hosting-bootstrap/">Self-hosting: the bootstrap</a></li>
+<li><a href="../self-hosting-endgame/">Self-hosting: the last Scala</a></li>
+<li><a href="../self-hosting-handoff/">Self-hosting: handoff</a></li>
+<li><a href="../self-hosting-cli-handoff/">Self-hosting: handoff, the command-line tools</a></li>
+<li><a href="../self-hosting-contracts/">Self-hosting: the contract passes</a></li>
+<li><a href="../self-hosting-method-calls/">Self-hosting: typing method calls</a></li>
+<li><a href="../self-hosting-typing/">Self-hosting: the typing ports</a></li>
+<li><a href="../self-hosting-members/">Self-hosting: member references</a></li>
+<li><a href="../self-hosting-lambdas/">Self-hosting: typing lambdas</a></li>
+<li><a href="../self-hosting-parsing/">Self-hosting: the parsing glue</a></li>
+<li><a href="./" aria-current="page">Self-hosting: the phase runner</a></li>
+<li><a href="../self-hosting-backend/">Self-hosting: the code generator's bookkeeping</a></li>
+<li><a href="../self-hosting-declarations/">Self-hosting: typing the declarations</a></li>
+<li><a href="../self-hosting-control/">Self-hosting: typing blocks and control flow</a></li>
+<li><a href="../self-hosting-construction/">Self-hosting: typing new, arrays and indexing</a></li>
+<li><a href="../self-hosting-method-bodies/">Self-hosting: typing method bodies</a></li>
+<li><a href="../self-hosting-helpers/">Self-hosting: the compiler's helpers</a></li>
+<li><a href="../self-hosting-tools/">Self-hosting: the tools</a></li>
+<li><a href="../self-hosting-cli/">Self-hosting: the command-line tools</a></li>
+<li><a href="../self-hosting-project/">Self-hosting: the build tool</a></li>
+<li><a href="../../GENERICS_DESIGN/">Generics Design</a></li>
+<li><a href="../../quality-bar/">Quality Bar</a></li>
+</ul></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="self-hosting-the-pipeline">Self-hosting: the pipeline<a class="anchor" href="#self-hosting-the-pipeline" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>On this page</summary><ul>
+<li><a href="#embedding-the-compiler">Embedding the compiler</a></li>
+<li><a href="#a-trap-for-specs">A trap for specs</a></li>
+<li><a href="#history">History</a></li>
+</ul></details>
+<p>The compiler's pipeline is written in Onion (<code>src/main/onion-late/onion/compiler/</code>). It has no
+Scala copy.</p>
+<div class="code"><pre tabindex="0"><code class="language-text">parsing -&gt; rewriting -&gt; typing -&gt; tail calls -&gt; mutual recursion -&gt; bytecode -&gt; contract checks
+</code></pre></div>
+<div class="table" role="region" aria-label="Part / Onion source" tabindex="0"><table>
+<thead><tr><th>Part</th><th>Onion source</th></tr>
+</thead>
+<tbody>
+<tr><td>The phase loop, the phase list, the request</td><td><code>pipeline/PipelineRunner.on</code></td></tr>
+<tr><td>Public entry point for files and in-memory sources</td><td><code>OnionCompiler.on</code></td></tr>
+<tr><td>Per-run diagnostics, intermediate trees and timers</td><td><code>pipeline/PhaseContext.on</code></td></tr>
+<tr><td>Result and profile construction</td><td><code>pipeline/CompilationResult.on</code></td></tr>
+<tr><td>Profile settings and records</td><td><code>src/main/onion/onion/compiler/pipeline/CompileProfile.on</code> (stage 0)</td></tr>
+<tr><td>Rewriting phase</td><td><code>rewrite/RewritingPhase.on</code></td></tr>
+<tr><td>Parsing phase and the per-file parse loop</td><td><code>parser/ParsingPhase.on</code>, <code>Parsing.on</code></td></tr>
+<tr><td>Typing phase (runs <code>Typing</code>)</td><td><code>typing/TypingPhase.on</code></td></tr>
+<tr><td>Bytecode phase</td><td><code>backend/BytecodeGenerationPhase.on</code></td></tr>
+<tr><td>Build-time contract checks</td><td><code>verification/OnionContractChecks.on</code>, <code>verification/OnionBuildRunning.on</code></td></tr>
+<tr><td>Error printing, compile profile output</td><td><code>CompilationReporter.on</code>, <code>pipeline/CompileProfileReporter.on</code></td></tr>
+</tbody></table></div>
+<p>What the loop does:</p>
+<ul>
+<li>runs each phase on the previous one's output, and stops at the first that fails;</li>
+<li>turns a <code>CompilationException</code> into that phase's errors;</li>
+<li>turns any other failure into an internal error, I0000, naming the phase. Bytecode the JVM
+rejects (<code>VerifyError</code>, <code>ClassFormatError</code>) counts too. Fatal JVM errors still propagate;</li>
+<li>with <code>--warn error</code>, turns warnings into errors after typing, after the optimizations and
+after the contract checks;</li>
+<li>records each phase's time and input/output sizes for <code>--profile-compile</code>.</li>
+</ul>
+<h2 id="embedding-the-compiler">Embedding the compiler<a class="anchor" href="#embedding-the-compiler" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>OnionCompiler</code> accepts file names or a <code>java.util.List[InputSource]</code>. The compiler
+configuration takes a JVM list for the classpath and a JVM set for suppressed warnings.
+Phases use JVM lists for source handles, units and classes. A compilation result
+exposes classes, diagnostics and timings directly. <code>CompilationOutcome.Success</code>
+and <code>CompilationOutcome.Failure</code> are records with <code>classes()</code> and <code>errors()</code>.</p>
+<p>For an optional diagnostic value or intermediate artifact, use its <code>OrNull</code> accessor.
+For example, <code>error.errorCodeOrNull()</code> returns the code when assigned, and
+<code>result.debugArtifacts().parsedUnitsOrNull()</code> returns the units after parsing.
+Locations expose <code>endLineOrNone()</code> and <code>endColumnOrNone()</code> with -1 for a missing end.
+Use <code>hasSpan()</code> to check whether both positions are present.</p>
+<p>Scala callers can pass <code>sources.asJava</code> and read <code>result.classes().asScala</code> with
+<code>scala.jdk.CollectionConverters.*</code>. The test suite has its own extractors and
+conversions in <code>CompilerTestApi.scala</code>. They do not ship with the compiler.</p>
+<h2 id="a-trap-for-specs">A trap for specs<a class="anchor" href="#a-trap-for-specs" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>A class compiled by Onion names a member of a Scala object by its JVM name
+(<code>AST$CompilationUnit</code>) in its generic signature, and Scala cannot resolve it. A spec that
+receives such a type casts it (<code>.asInstanceOf[Seq[AST.CompilationUnit]]</code>) or builds the value
+reflectively (<code>PipelineRunnerSpec</code>). The tests also use <code>ScalaAstInterop</code> to supply the
+missing inner-class metadata for the rewriting and effect checks.</p>
+<h2 id="history">History<a class="anchor" href="#history" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li>#3782 moved the phase loop to Onion and deleted the unused <code>CompilerPipeline</code> wrapper.</li>
+<li>#3787 moved the error and profile reporters, then the phases, <code>Parsing</code> and the rest of the
+loop; <code>OnionCompiler</code> became a facade.</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/design/self-hosting-pipeline.md">Edit this page</a></p>
+<nav class="turn" aria-label="Previous / Next">
+<a class="previous" rel="prev" href="../self-hosting-parsing/"><span>Previous</span>Self-hosting: the parsing glue</a>
+<a class="next" rel="next" href="../self-hosting-backend/"><span>Next</span>Self-hosting: the code generator's bookkeeping</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page"><p>On this page</p><ul>
+<li><a href="#embedding-the-compiler">Embedding the compiler</a></li>
+<li><a href="#a-trap-for-specs">A trap for specs</a></li>
+<li><a href="#history">History</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="Search">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="site-results"><button type="submit" class="icon" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

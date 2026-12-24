@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>脚本与命令行 - Onion Programming Language</title>
+<meta name="description" content="Onion 很适合编写命令行脚本和小型自动化任务。本页展示解析参数、执行进程和读写文件的实用写法。">
+<meta name="author" content="Onion Language Team">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Onion Programming Language">
+<meta property="og:title" content="脚本与命令行 - Onion Programming Language">
+<meta property="og:description" content="Onion 很适合编写命令行脚本和小型自动化任务。本页展示解析参数、执行进程和读写文件的实用写法。">
+<link rel="canonical" href="https://onion-lang.org/zh-Hans/examples/scripting/">
+<link rel="alternate" hreflang="en" href="https://onion-lang.org/examples/scripting/">
+<link rel="alternate" hreflang="ja" href="https://onion-lang.org/ja/examples/scripting/">
+<link rel="alternate" hreflang="zh-Hans" href="https://onion-lang.org/zh-Hans/examples/scripting/">
+<link rel="alternate" hreflang="es" href="https://onion-lang.org/es/examples/scripting/">
+<link rel="alternate" hreflang="pt-BR" href="https://onion-lang.org/pt-BR/examples/scripting/">
+<link rel="alternate" hreflang="ko" href="https://onion-lang.org/ko/examples/scripting/">
+<link rel="alternate" hreflang="fr" href="https://onion-lang.org/fr/examples/scripting/">
+<link rel="alternate" hreflang="de" href="https://onion-lang.org/de/examples/scripting/">
+<link rel="alternate" hreflang="ru" href="https://onion-lang.org/ru/examples/scripting/">
+<link rel="icon" href="../../../assets/favicon.svg">
+<script>try{var t=localStorage.getItem("theme");if(t=="light"||t=="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="preload" as="font" type="font/woff2" crossorigin href="../../../assets/fonts/inter-latin.woff2">
+<link rel="stylesheet" href="../../../assets/site.css">
+<script defer src="../../../assets/site.js"></script>
+</head>
+<body class="inner" data-root="../../../" data-copy="复制" data-copied="已复制" data-none="没有找到结果" data-results="条结果" data-failed="无法加载搜索索引" data-prefix="zh-Hans/">
+<a class="skip" href="#site-main">跳到正文</a>
+<header class="top">
+<div class="bar">
+<button class="icon" id="site-menu" type="button" aria-label="菜单" aria-expanded="false" aria-controls="site-side"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+<a class="brand" href="../../"><img src="../../../assets/onion-logo.svg" alt="" width="32" height="32"><span>Onion</span></a>
+<button class="find" id="site-find" type="button" aria-haspopup="dialog" aria-label="搜索"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><span>搜索</span><kbd>/</kbd></button>
+<details class="languages" id="site-languages"><summary aria-label="语言: 简体中文"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.500 6 3.500 9s-.500 6-3.500 9c-3-3-3.500-6-3.500-9s.500-6 3.500-9Z"/></svg><span>简体中文</span></summary><ul>
+<li><a lang="en" hreflang="en" href="../../../examples/scripting/">English</a></li>
+<li><a lang="ja" hreflang="ja" href="../../../ja/examples/scripting/">日本語</a></li>
+<li><a lang="zh-Hans" hreflang="zh-Hans" aria-current="true" href="./">简体中文</a></li>
+<li><a lang="es" hreflang="es" href="../../../es/examples/scripting/">Español</a></li>
+<li><a lang="pt-BR" hreflang="pt-BR" href="../../../pt-BR/examples/scripting/">Português (Brasil)</a></li>
+<li><a lang="ko" hreflang="ko" href="../../../ko/examples/scripting/">한국어</a></li>
+<li><a lang="fr" hreflang="fr" href="../../../fr/examples/scripting/">Français</a></li>
+<li><a lang="de" hreflang="de" href="../../../de/examples/scripting/">Deutsch</a></li>
+<li><a lang="ru" hreflang="ru" href="../../../ru/examples/scripting/">Русский</a></li>
+</ul></details>
+<button class="icon" id="site-theme" type="button" aria-label="切换浅色／深色"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.900 19.100 7 17M17 7l2.100-2.100"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500Z"/></svg></button>
+<a class="source" href="https://github.com/onion-lang/onion">GitHub</a>
+</div>
+<nav class="tabs" aria-label="栏目"><ul>
+<li><a href="../../">首页</a></li>
+<li><a href="../../getting-started/installation/">快速入门</a></li>
+<li><a href="../../guide/overview/">语言指南</a></li>
+<li><a href="../../guide/testing/">用 Onion 工作</a></li>
+<li><a href="../overview/" class="open">示例</a></li>
+<li><a href="../../../tools/compiler/">工具</a></li>
+<li><a href="../../../batteries/llm/">扩展库</a></li>
+<li><a href="../../../reference/specification/">参考</a></li>
+<li><a href="../../../contributing/development/">参与贡献</a></li>
+<li><a href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+</header>
+<div class="layout">
+<nav class="side" id="site-side" aria-label="菜单"><ul>
+<li><a class="tab" href="../../">首页</a></li>
+<li><a class="tab" href="../../getting-started/installation/">快速入门</a></li>
+<li><a class="tab" href="../../guide/overview/">语言指南</a></li>
+<li><a class="tab" href="../../guide/testing/">用 Onion 工作</a></li>
+<li class="open"><a class="tab" href="../overview/">示例</a><ul>
+<li><a href="../overview/">概览</a></li>
+<li><a href="../basic/">基础程序</a></li>
+<li><a href="../oop/">面向对象示例</a></li>
+<li><a href="../tools/">工具</a></li>
+<li><a href="../functional/">函数式编程</a></li>
+<li><a href="./" aria-current="page">脚本与命令行</a></li>
+<li><a href="../json-http/">JSON 与 HTTP</a></li>
+<li><a href="../async/">异步与并发</a></li>
+<li><a href="../error-handling/">错误处理</a></li>
+</ul></li>
+<li><a class="tab" href="../../../tools/compiler/">工具</a></li>
+<li><a class="tab" href="../../../batteries/llm/">扩展库</a></li>
+<li><a class="tab" href="../../../reference/specification/">参考</a></li>
+<li><a class="tab" href="../../../contributing/development/">参与贡献</a></li>
+<li><a class="tab" href="../../../design/typed-boundaries/">设计笔记</a></li>
+</ul></nav>
+<main id="site-main" tabindex="-1">
+<h1 id="scripting-cli-examples">脚本与命令行示例<a class="anchor" href="#scripting-cli-examples" aria-hidden="true" tabindex="-1">#</a></h1>
+<details class="contents-small"><summary>本页内容</summary><ul>
+<li><a href="#parsing-command-line-arguments">解析命令行参数</a></li>
+<li><a href="#reading-and-writing-files">读写文件</a></li>
+<li><a href="#running-shell-commands">运行 shell 命令</a></li>
+<li><a href="#static-imports-for-cleaner-scripts">用静态导入让脚本更简洁</a></li>
+<li><a href="#complete-example-cli-config-file">完整示例：命令行加配置文件</a></li>
+<li><a href="#process-pipeline-example">进程管道示例</a></li>
+<li><a href="#unit-converter-with-extension-methods">用扩展方法做单位换算</a></li>
+<li><a href="#reading-a-log-and-reporting-the-lines-that-would-not-read">读取日志，并报告读不出来的行</a></li>
+<li><a href="#editing-a-config-without-destroying-it">编辑配置而不破坏它</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></details>
+<p>Onion 很适合编写命令行脚本和小型自动化任务。本页展示解析参数、执行进程和读写文件的实用写法。</p>
+<h2 id="parsing-command-line-arguments">解析命令行参数<a class="anchor" href="#parsing-command-line-arguments" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>用 <code>Args</code> 模块解析标志、选项和位置参数。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> parsed = <span class="t">Args</span>::<span class="f">parse</span>(args)
+
+<span class="k">val</span> name: <span class="t">String</span> = parsed.<span class="f">option</span>(<span class="s">"name"</span>, <span class="s">"World"</span>)
+<span class="k">val</span> count: <span class="t">Int</span> = parsed.<span class="f">intOption</span>(<span class="s">"count"</span>, <span class="n">1</span>)
+<span class="k">val</span> verbose: <span class="t">Boolean</span> = parsed.<span class="f">flag</span>(<span class="s">"verbose"</span>)
+<span class="k">val</span> rest: <span class="t">List</span>[<span class="t">String</span>] = parsed.<span class="f">positional</span>()
+
+<span class="k">if</span> verbose {
+  <span class="f">println</span>(<span class="s">"name="</span> + name + <span class="s">" count="</span> + count)
+}
+
+<span class="k">for</span> <span class="k">var</span> i: <span class="t">Int</span> = <span class="n">0</span>; i &lt; count; i = i + <span class="n">1</span> {
+  <span class="f">println</span>(<span class="s">"Hello, "</span> + name + <span class="s">"!"</span>)
+}
+</code></pre></div>
+<p>运行方式：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion greet.on --name Alice --count 3 --verbose
+</code></pre></div>
+<h2 id="reading-and-writing-files">读写文件<a class="anchor" href="#reading-and-writing-files" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>使用 <code>file"..."</code> 资源字面量；路径是动态的时候，使用 <code>file(...)</code> 函数。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> content: <span class="t">String</span> = <span class="f">file</span>(<span class="s">"input.txt"</span>).<span class="f">text</span>()
+<span class="f">println</span>(<span class="s">"Read "</span> + content.<span class="f">length</span>() + <span class="s">" characters"</span>)
+
+<span class="f">file</span>(<span class="s">"output.txt"</span>).<span class="f">write</span>(<span class="s">"Hello from Onion</span><span class="e">\n</span><span class="s">"</span>)
+</code></pre></div>
+<p>也支持 CSV 文件：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> rows: <span class="t">List</span>[<span class="t">Map</span>[<span class="t">String</span>, <span class="t">String</span>]] = <span class="f">file</span>(<span class="s">"data.csv"</span>).<span class="f">csvRows</span>()
+<span class="k">foreach</span> row: <span class="t">Object</span> <span class="k">in</span> rows {
+  <span class="k">val</span> m = row <span class="k">as</span> <span class="t">Map</span>
+  <span class="f">println</span>(<span class="s">"name="</span> + m.<span class="f">get</span>(<span class="s">"name"</span>) + <span class="s">" age="</span> + m.<span class="f">get</span>(<span class="s">"age"</span>))
+}
+</code></pre></div>
+<h2 id="running-shell-commands">运行 shell 命令<a class="anchor" href="#running-shell-commands" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>Proc</code> 模块可以方便地运行外部程序并捕获输出。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> result = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"git"</span>, <span class="s">"status"</span>)
+<span class="k">if</span> result.<span class="f">succeeded</span>() {
+  <span class="f">println</span>(result.<span class="f">stdout</span>())
+} <span class="k">else</span> {
+  <span class="f">println</span>(<span class="s">"failed: "</span> + result.<span class="f">stderr</span>())
+}
+</code></pre></div>
+<p>也可以通过 shell 运行管道：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> sorted = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"cat words.txt | sort | uniq -c"</span>)
+<span class="f">println</span>(sorted.<span class="f">stdout</span>())
+</code></pre></div>
+<h2 id="static-imports-for-cleaner-scripts">用静态导入让脚本更简洁<a class="anchor" href="#static-imports-for-cleaner-scripts" aria-hidden="true" tabindex="-1">#</a></h2>
+<p>导入单个静态方法，避免重复写类名：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span>::max; java.lang.<span class="t">Math</span>::min; }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="f">min</span>(<span class="n">10</span>, <span class="n">20</span>))
+</code></pre></div>
+<p>也可以导入整个类的静态成员：</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">import</span> { java.lang.<span class="t">Math</span> }
+
+<span class="f">println</span>(<span class="f">max</span>(<span class="n">10</span>, <span class="n">20</span>))
+<span class="f">println</span>(<span class="t">Math</span>::<span class="t">PI</span>)
+</code></pre></div>
+<h2 id="complete-example-cli-config-file">完整示例：命令行加配置文件<a class="anchor" href="#complete-example-cli-config-file" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>ConfigApp.on</code></strong> 把参数解析和 YAML 配置文件结合起来。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">ServerConfig</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) <span class="k">derive</span>!(<span class="t">Yaml</span>)
+
+<span class="k">def</span> <span class="f">defaultConfig</span>(): <span class="t">ServerConfig</span> {
+  <span class="k">return</span> <span class="k">new</span> <span class="t">ServerConfig</span>(<span class="s">"localhost"</span>, <span class="n">8080</span>, <span class="k">false</span>)
+}
+
+<span class="k">val</span> parsed = <span class="t">Args</span>::<span class="f">parse</span>(args)
+<span class="k">val</span> configPath: <span class="t">String</span> = parsed.<span class="f">option</span>(<span class="s">"config"</span>, <span class="s">""</span>)
+<span class="k">val</span> portOverride: <span class="t">Int</span> = parsed.<span class="f">intOption</span>(<span class="s">"port"</span>, -<span class="n">1</span>)
+<span class="k">val</span> debugFlag: <span class="t">Boolean</span> = parsed.<span class="f">flag</span>(<span class="s">"debug"</span>)
+
+<span class="k">val</span> base: <span class="t">ServerConfig</span> =
+  <span class="k">if</span> configPath.<span class="f">length</span>() &gt; <span class="n">0</span> {
+    <span class="k">val</span> loaded = <span class="t">ServerConfig</span>::<span class="f">fromYaml</span>(<span class="f">file</span>(configPath).<span class="f">text</span>())
+    <span class="k">if</span> loaded != <span class="k">null</span> { loaded } <span class="k">else</span> { <span class="f">defaultConfig</span>() }
+  } <span class="k">else</span> {
+    <span class="f">defaultConfig</span>()
+  }
+
+<span class="k">val</span> port = <span class="k">if</span> portOverride &gt;= <span class="n">0</span> { portOverride } <span class="k">else</span> { base.<span class="f">port</span>() }
+<span class="k">val</span> debug = <span class="k">if</span> debugFlag { <span class="k">true</span> } <span class="k">else</span> { base.<span class="f">debug</span>() }
+
+<span class="f">println</span>(<span class="s">"host="</span> + base.<span class="f">host</span>())
+<span class="f">println</span>(<span class="s">"port="</span> + port)
+<span class="f">println</span>(<span class="s">"debug="</span> + debug)
+</code></pre></div>
+<p>运行方式：</p>
+<div class="code"><pre tabindex="0"><code class="language-bash">onion ConfigApp.on --config server.yaml --port 9000 --debug
+</code></pre></div>
+<h2 id="process-pipeline-example">进程管道示例<a class="anchor" href="#process-pipeline-example" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>ShellPipeline.on</code></strong> 把 <code>wc</code>、<code>sort</code> 和 <code>head</code> 作为管道运行。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">val</span> inputPath = <span class="s">"words.txt"</span>
+
+<span class="k">val</span> countResult = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"wc"</span>, <span class="s">"-l"</span>, inputPath)
+<span class="f">println</span>(<span class="s">"wc exit="</span> + countResult.<span class="f">status</span>() + <span class="s">" out="</span> + countResult.<span class="f">stdout</span>().<span class="f">trim</span>())
+
+<span class="k">val</span> pipelineResult = <span class="t">Proc</span>::<span class="f">capture</span>(<span class="s">"sh"</span>, <span class="s">"-c"</span>, <span class="s">"sort "</span> + inputPath + <span class="s">" | head -n 3"</span>)
+<span class="f">println</span>(pipelineResult.<span class="f">stdout</span>())
+</code></pre></div>
+<h2 id="unit-converter-with-extension-methods">用扩展方法做单位换算<a class="anchor" href="#unit-converter-with-extension-methods" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong><code>UnitConverter.on</code></strong> 用扩展方法为 <code>Double</code> 添加单位换算。</p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">extension</span> <span class="t">Double</span> {
+  <span class="k">def</span> <span class="f">celsiusToFahrenheit</span>(): <span class="t">Double</span> {
+    <span class="k">return</span> <span class="k">this</span> * <span class="n">9.0</span> / <span class="n">5.0</span> + <span class="n">32.0</span>
+  }
+  <span class="k">def</span> <span class="f">kilometersToMiles</span>(): <span class="t">Double</span> {
+    <span class="k">return</span> <span class="k">this</span> * <span class="n">0.621371</span>
+  }
+  <span class="k">def</span> <span class="f">rounded</span>(decimals: <span class="t">Int</span>): <span class="t">Double</span> {
+    <span class="k">val</span> factor = <span class="t">Math</span>::<span class="f">pow</span>(<span class="n">10.0</span>, decimals <span class="k">as</span> <span class="t">Double</span>)
+    <span class="k">return</span> (<span class="t">Math</span>::<span class="f">round</span>(<span class="k">this</span> * factor) <span class="k">as</span> <span class="t">Double</span>) / factor
+  }
+}
+
+<span class="k">val</span> celsius = <span class="n">25.0</span>
+<span class="f">println</span>(celsius + <span class="s">"C = "</span> + celsius.<span class="f">celsiusToFahrenheit</span>().<span class="f">rounded</span>(<span class="n">2</span>) + <span class="s">"F"</span>)
+</code></pre></div>
+<h2 id="reading-a-log-and-reporting-the-lines-that-would-not-read">读取日志，并报告读不出来的行<a class="anchor" href="#reading-a-log-and-reporting-the-lines-that-would-not-read" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><code>parseAll</code> 会不留痕迹地丢掉格式不对的行。shape 则为每一行返回一个 <code>Outcome</code>，这样读出的行和其余行失败的原因都在手中，并带有行号。</p>
+<p><strong><code>LogLines.on</code></strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Access</span>(ip: <span class="t">String</span>, method: <span class="t">String</span>, path: <span class="t">String</span>, status: <span class="t">Int</span>) {
+  <span class="k">shape</span> common = <span class="f">re</span><span class="s">"(\S+) (\w+) (\S+) (\d+)"</span>
+}
+
+<span class="k">def</span> <span class="f">main</span>(): <span class="t">void</span> {
+  <span class="k">val</span> log = <span class="s">"10.0.0.1 GET /a 200</span><span class="e">\n</span><span class="s">broken line</span><span class="e">\n</span><span class="s">10.0.0.2 GET /b 404"</span>
+  <span class="k">val</span> each = <span class="t">Access</span>::<span class="f">common</span>().<span class="f">eachLine</span>(log, <span class="t">Origin</span>::<span class="f">atLine</span>(<span class="s">"access.log"</span>, <span class="n">1</span>))
+
+  <span class="k">val</span> rows = <span class="t">Outcome</span>::<span class="f">values</span>(each)
+  <span class="k">val</span> bad = <span class="t">Outcome</span>::<span class="f">defects</span>(each)
+
+  <span class="f">println</span>(rows.size + <span class="s">" read, "</span> + bad.size + <span class="s">" not read"</span>)
+  <span class="k">foreach</span> d: <span class="t">Defect</span> <span class="k">in</span> bad {
+    <span class="f">println</span>(<span class="s">"  line "</span> + d.<span class="f">origin</span>().<span class="f">line</span>() + <span class="s">": "</span> + d.<span class="f">expected</span>())
+  }
+
+  <span class="k">val</span> first = rows[<span class="n">0</span>] <span class="k">as</span> <span class="t">Access</span>
+  <span class="f">println</span>(<span class="t">Access</span>::<span class="f">common</span>().<span class="f">print</span>(first))
+}
+</code></pre></div>
+<h2 id="editing-a-config-without-destroying-it">编辑配置而不破坏它<a class="anchor" href="#editing-a-config-without-destroying-it" aria-hidden="true" tabindex="-1">#</a></h2>
+<p><strong>ConfigEdit.on</strong></p>
+<div class="code"><pre tabindex="0"><code class="language-onion"><span class="k">record</span> <span class="t">Server</span>(host: <span class="t">String</span>, port: <span class="t">Int</span>, debug: <span class="t">Boolean</span>) {
+  <span class="k">shape</span> cfg = config
+}
+
+<span class="k">tool</span> <span class="f">setport</span>(path: <span class="t">String</span>, port: <span class="t">Int</span>): <span class="t">Int</span>
+  <span class="k">requires</span> { <span class="f">read</span>(path), <span class="f">write</span>(path), console }
+{
+  <span class="k">val</span> read = <span class="f">file</span>(path).<span class="f">readLossless</span>(<span class="t">Server</span>::<span class="f">cfg</span>())
+  <span class="k">if</span> read.<span class="f">isBad</span>() { <span class="k">return</span> <span class="n">1</span> }
+  <span class="k">val</span> out = read.<span class="f">get</span>().edit { v -&gt; v.<span class="f">copy</span>(port = port) }.<span class="f">render</span>()
+  <span class="t">Files</span>::<span class="f">writeText</span>(path, out)
+  <span class="t">IO</span>::<span class="f">println</span>(<span class="s">"port -&gt; "</span> + port)
+  <span class="k">return</span> <span class="n">0</span>
+}
+</code></pre></div>
+<p>注释、空行、键的顺序、空格和未知的键都会保留，<code>diff</code> 只显示一行。<code>--plan</code> 会在任何事情发生之前显示要读什么、写什么。</p>
+<h2 id="next-steps">下一步<a class="anchor" href="#next-steps" aria-hidden="true" tabindex="-1">#</a></h2>
+<ul>
+<li><a href="../json-http/">JSON 与 HTTP</a> - 处理网络和数据格式的脚本</li>
+<li><a href="../error-handling/">错误处理</a> - 验证输入并处理失败</li>
+<li><a href="../../../tools/script-runner/">脚本运行器</a> - 直接运行脚本</li>
+</ul>
+<footer class="page-end">
+<p><a class="edit" href="https://github.com/onion-lang/onion/edit/main/docs/zh-Hans/examples/scripting.md">编辑此页</a></p>
+<nav class="turn" aria-label="上一页 / 下一页">
+<a class="previous" rel="prev" href="../functional/"><span>上一页</span>函数式编程</a>
+<a class="next" rel="next" href="../json-http/"><span>下一页</span>JSON 与 HTTP</a>
+</nav>
+</footer>
+</main>
+<nav class="contents" aria-label="本页内容"><p>本页内容</p><ul>
+<li><a href="#parsing-command-line-arguments">解析命令行参数</a></li>
+<li><a href="#reading-and-writing-files">读写文件</a></li>
+<li><a href="#running-shell-commands">运行 shell 命令</a></li>
+<li><a href="#static-imports-for-cleaner-scripts">用静态导入让脚本更简洁</a></li>
+<li><a href="#complete-example-cli-config-file">完整示例：命令行加配置文件</a></li>
+<li><a href="#process-pipeline-example">进程管道示例</a></li>
+<li><a href="#unit-converter-with-extension-methods">用扩展方法做单位换算</a></li>
+<li><a href="#reading-a-log-and-reporting-the-lines-that-would-not-read">读取日志，并报告读不出来的行</a></li>
+<li><a href="#editing-a-config-without-destroying-it">编辑配置而不破坏它</a></li>
+<li><a href="#next-steps">下一步</a></li>
+</ul></nav>
+</div>
+<dialog id="site-search" aria-label="搜索">
+<form method="dialog" role="search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="m16 16 5 5"/></svg><input type="search" id="site-query" autocomplete="off" spellcheck="false" placeholder="搜索文档" aria-label="搜索文档" aria-controls="site-results"><button type="submit" class="icon" aria-label="关闭"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+<p id="site-count" role="status"></p>
+<ol id="site-results"></ol>
+</dialog>
+</body>
+</html>

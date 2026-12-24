@@ -19,8 +19,9 @@ fail() {
 
 usage() {
   cat <<'USAGE'
-usage: install.sh [--version=X.Y.Z] [--no-jdk] [--no-modify-path] [--from-source] [--uninstall]
+usage: install.sh [--vscode] [--version=X.Y.Z] [--no-jdk] [--no-modify-path] [--from-source] [--uninstall]
 
+  --vscode            add the extension to VS Code, and to the editors built on it
   --version=X.Y.Z     a release other than the latest
   --no-jdk            never download a JDK
   --no-modify-path    leave the shell's startup file alone
@@ -103,6 +104,8 @@ install_jdk() {
   for root in "$work"/jdk/*/Contents/Home "$work"/jdk/*; do   # the first one is macOS
     if [ -x "$root/bin/java" ]; then
       echo "$sum" > "$root/onion-checksum"
+      # The JDK for macOS comes without its own class archive, which Onion's builds on.
+      [ -f "$root/lib/server/classes.jsa" ] || "$root/bin/java" -Xshare:dump >/dev/null 2>&1 || true
       rm -rf "${JDK_DIR:?}"
       mv "$root" "$JDK_DIR"
       return
@@ -222,6 +225,36 @@ modify_path() {
   printf '\nOpen a new terminal, or run this in the current one:\n\n  %s\n' "$line"
 }
 
+# ---- Editors ----
+
+# The command lines of VS Code and the editors built on it. On macOS they are often not on the PATH.
+editors() {
+  for name in code code-insiders codium cursor windsurf; do command -v "$name" || true; done
+  for app in "/Applications" "$HOME/Applications"; do
+    for file in "$app"/*.app/Contents/Resources/app/bin/code; do
+      if [ -x "$file" ] && ! command -v code >/dev/null 2>&1; then echo "$file"; fi
+    done
+  done
+}
+
+add_extension() {
+  extension="$HOME_DIR/editors/onion-lang.vsix"
+  editors > "$work/editors"
+  if [ "$VSCODE" = 0 ]; then
+    if [ -s "$work/editors" ] && [ -f "$extension" ]; then
+      printf '\nFor VS Code: run this installer with --vscode, or\n\n  code --install-extension %s\n' "$(quoted "$extension")"
+    fi
+    return
+  fi
+  [ -f "$extension" ] || fail "Onion is installed, but this release has no VS Code extension. The first one is 0.171.0."
+  [ -s "$work/editors" ] || fail "Onion is installed, but VS Code was not found. Start it, run \"Shell Command: Install 'code' command in PATH\", then run this again."
+  while IFS= read -r editor; do
+    "$editor" --install-extension "$extension" --force </dev/null >"$work/log" 2>&1 ||
+      { cat "$work/log" >&2; fail "Onion is installed, but $editor did not take the extension."; }
+    echo "Added the Onion extension to $editor."
+  done < "$work/editors"
+}
+
 uninstall() {
   [ -f "$HOME_DIR/onion.jar" ] || fail "There is no Onion in $HOME_DIR."
   for file in "$BIN_DIR"/onion*; do
@@ -241,12 +274,14 @@ main() {
   VERSION="${ONION_VERSION:-latest}"
   FROM_SOURCE=0
   JDK=1
+  VSCODE=0
   MODIFY_PATH=1
   UNINSTALL=0
   for arg in "$@"; do
     case "$arg" in
       --version=*) VERSION="${arg#--version=}" ;;
       --no-jdk) JDK=0 ;;
+      --vscode) VSCODE=1 ;;
       --no-modify-path) MODIFY_PATH=0 ;;
       --from-source) FROM_SOURCE=1 ;;
       --uninstall) UNINSTALL=1 ;;
@@ -281,6 +316,7 @@ main() {
   version=$("$BIN_DIR/onion" --version 2>/dev/null | sed -n 's/.*version //p')
   echo "Installed Onion $version in $HOME_DIR"
   modify_path
+  add_extension
   printf '\nThen try it:\n\n  onion repl          # type Onion, see the result\n  onion new hello     # start a project\n'
 }
 

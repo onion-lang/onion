@@ -111,7 +111,23 @@ final class TypeRules {
     if isTypeVariable(expected) { return isSuperType(expected, actual) }
     if actual is TypedAST.WildcardType { return false }
     if isApplied(expected) && isApplied(actual) { return isSuperType(expected, actual) }
-    return expected === actual
+    return expected === actual || sameNullable(expected, actual)
+  }
+
+  /** `Int?` and the `T?` of a `T` bound to `java.lang.Integer` are one type: a nullable primitive is kept in its box. */
+  static def sameNullable(a: TypedAST.Type, b: TypedAST.Type): Boolean {
+    if !(a is TypedAST.NullableType) || !(b is TypedAST.NullableType) { return false }
+    val x = (a as TypedAST.NullableType).innerType()
+    val y = (b as TypedAST.NullableType).innerType()
+    if x.isBasicType() == y.isBasicType() { return x === y }
+    return if x.isBasicType() { boxName(x as TypedAST.BasicType) == y.name() } else { boxName(y as TypedAST.BasicType) == x.name() }
+  }
+
+  static def boxName(t: TypedAST.BasicType): String {
+    if t === TypedAST.BasicType::INT { return "java.lang.Integer" }
+    if t === TypedAST.BasicType::CHAR { return "java.lang.Character" }
+    val name = t.name().toLowerCase()
+    return "java.lang." + name.substring(0, 1).toUpperCase() + name.substring(1)
   }
 
   // Char widens to Int, but neither Byte nor Short widens to Char.

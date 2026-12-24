@@ -117,6 +117,22 @@ public:
     return bytes
   }
 
+  /** `text` as HTML shows it, also inside a quoted attribute: `<b>` is `&lt;b&gt;`. Use it for whatever a user wrote. */
+  static def htmlEscape(text: String?): String {
+    if text == null { return "" }
+    val sb = new StringBuilder(text.length() + 16)
+    for var i: Int = 0; i < text.length(); i++ {
+      val c = text.charAt(i)
+      if c == '&' { sb.append("&amp;") }
+      else if c == '<' { sb.append("&lt;") }
+      else if c == '>' { sb.append("&gt;") }
+      else if c == '"' { sb.append("&quot;") }
+      else if c == '\'' { sb.append("&#39;") }
+      else { sb.append(c) }
+    }
+    return sb.toString()
+  }
+
   /** URL/percent-encodes `text` (application/x-www-form-urlencoded, UTF-8). */
   static def urlEncode(text: String?): String {
     if text == null { return "" }

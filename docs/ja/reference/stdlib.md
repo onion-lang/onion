@@ -226,7 +226,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10。min もあります
 120.clamp(0, 100)       // 100。範囲の中で最も近い値
 2.pow(10)               // 1024。Int のまま
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"。逆は "ff".toInt(16)
+12.gcd(18)              // 6。最大公約数
 2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
@@ -922,6 +923,13 @@ val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 重複しない3枚
 ```
 
+`choice`、`shuffle`、`sample` は、最後の引数に `java.util.Random` を取れます。種が同じなら、毎回同じ選び方になります。
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
+```
+
 ### Rand::uuid
 
 ランダムなUUID文字列を生成：
@@ -1251,7 +1259,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // 同じ結果。実行時に組み立てた List[Future[T]] も渡せる
 
 // 最初に完了したもの
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // List[Future[T]] も渡せます
 ```
 
 ### 変換
@@ -1690,7 +1698,7 @@ Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 
 文字にも判定用のメソッドがあります。`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、
 `c.isWhitespace()`、`c.isUpperCase()`、`c.isLowerCase()`、`c.toUpperCase()`、`c.toLowerCase()` です。
-`c.digit()` は `'7'` の値を `Int` で返します（数字でなければ -1）。
+`c.digit()` は `'7'` の値を `Int` で返します（数字でなければ -1）。`'a'.code()` は 97 です。
 
 `toDoubleOrNull` が受け付けるのは通常の小数・指数表記(`3.14`、`-2.5e10`)だけです。`1d`、`0x1p3`、`NaN`、`Infinity` のような Java リテラル形式は `null` になります。
 
@@ -1768,6 +1776,7 @@ xs.addFirst(item)                       // この4つは xs 自身を変更し�
 xs.addLast(item)
 xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
 xs.removeLast()
+xs.getOrNull(9)                         // リストの外では null。xs[9] は例外になります
 ```
 
 キーは最初に現れた順に並びます。どちらも配列に対して使えます。
@@ -1839,6 +1848,7 @@ a.forEach((x: Int) -> println(x))      // java.lang.Iterable 自身のメソッ�
 Hash::sha256("password")   // 64文字 hex
 Hash::sha512(text)         // 128文字 hex
 Hash::md5(text) / Hash::sha1(text)   // チェックサム・互換用（衝突耐性なし）
+Hash::crc32("123456789")   // "cbf43926"。ZIP と同じチェックサムです。改ざんの検出には使えません
 ```
 
 ファイルの中身などのバイト列をそのままハッシュ化するには `...Bytes` 版を使います。
@@ -1846,6 +1856,7 @@ UTF-8 テキストでないファイルでも、ダイジェストは `sha256sum
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64文字 hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8桁の hex
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -1887,6 +1898,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"。利用者が書いた文字列をページに出すときに使います
 Codec::base64UrlEncode("a?b>")            // "YT9iPg"。JWT と同じ形式で、Codec::base64UrlDecode で戻します
 ```
 
@@ -1968,6 +1980,9 @@ xs.sum()             // 100   （Int: Stats::sum(xs) も同じ呼び出し）
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5。95 % の値がこれ以下です。50.0 なら中央値です
+Stats::mode(["a", "b", "b"])         // "b"。最も多い値です。空のリストでは null です
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0。片方が増えるともう片方が減るときは -1.0 です
 ```
 
 `sum` が使えるのは `Int`・`Long`・`Double`・`Float`・`BigInteger`・`BigDecimal` のリストです（`onion.typeclass.Numeric` を使います）。`Int` と `Long` はオーバーフローで `ArithmeticException` を投げます。`BigDecimal` は正確で、`null` の要素は読み飛ばします。ほかの要素型（`Short`、`Number`）は E0119 です。`xs.sumBy { x -> x.doubleValue() }` と書いてください。`Int` のリストを `Double` で受け取るには `(xs.sum() as Double)` と書きます。
@@ -1991,7 +2006,7 @@ locale 非依存の人間可読フォーマット（`onion.Format`）——桁�
 Format::integer(1234567)          // "1,234,567"（桁区切り / thousands separator）
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"。percent(0.756) は "76%"
 Format::bytes(1536)               // "1.5 KB"（1024基準）
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -2208,6 +2223,13 @@ r.reversed()                                        // 同じ結果。Java 17 �
 r.filterIsInstance(Circle::class)                   // Circle である要素を List[Circle] で返します
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]。キーごとに最初の要素
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]。map と同じ結果を、同時に計算します
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]。false になる所で新しいリストを始めます
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]。2個の選び方のすべてで、10通りです
+r.permutations()                                    // 要素の並べ方のすべて。n! 個になるので、要素が少ないときに使います
+r.maxOf(x -> x * 2)                                 // 10。要素ではなく値を返します（要素は maxBy）
+r.minOf(x -> x * 2)                                 // 2。maxOf と同じく、要素がなければ null
 r.toSet()                                           // 要素の Set
 r.any(x -> x > 4)                                   // true; exists と同じ
 r.all(x -> x > 4)                                   // false; forAll と同じ
@@ -2233,7 +2255,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true。次の要素より大きい要素があれば false
 r.average()             // 3.0
+```
+
+null になり得る要素と、表の行には次のメソッドがあります。
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]。行の長さが違うと例外になります
 ```
 
 ### List と Set での `map`、`filter`、`toList`
@@ -3489,6 +3520,18 @@ val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 
 プールは決まった数の通常のスレッドを持ちます。同時に動く処理の数を制限するときに使います。待ち時間が
 中心の処理をたくさん動かすには、[`Future::async`](#future)を使います。
+
+### 複数の要素を同時に処理する
+
+`parallelMap` は、複数の要素を同時に処理する `map` です。
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // プロセッサの数だけ同時に動きます
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // 最大16個。待ち時間の多い処理に向きます
+```
+
+- 結果は、リストと同じ順序になります。
+- 関数が例外を投げると、新しい要素の処理は始まりません。その例外は呼び出し元に届きます。
 
 ### Pool
 

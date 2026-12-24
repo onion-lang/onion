@@ -1,0 +1,126 @@
+import { regression.ShellSuite }
+
+/** Choices, orders, runs and columns of a list, and a list without its nulls. */
+class ListToolsSpec extends ShellSuite {
+  def lines(source: String): List[String] {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    return captured.output().trim().split("\\R").toList
+  }
+
+public:
+  def this {
+    test("combinations and permutations keep the order of the list") {
+      assertEquals(lines("""println([1, 2, 3].combinations(2))
+println([1, 2].combinations(0))
+println([1].combinations(2))
+println((1..20).combinations(3).size)
+println(["a", "b", "a"].permutations())
+println((1..<1).permutations())"""), ["[[1, 2], [1, 3], [2, 3]]", "[[]]", "[]", "1140",
+        "[[a, b, a], [a, a, b], [b, a, a], [b, a, a], [a, a, b], [a, b, a]]", "[[]]"])
+    }
+
+    test("runs of neighbours, and what a predicate refuses") {
+      assertEquals(lines("""println([1, 2, 4, 5, 9].chunkWhile { a, b -> b == a + 1 })
+println((1..<1).chunkWhile { a, b -> true })
+println([1, 2, 3].filterNot { x -> x > 1 })
+println([1, 2, 2].isSorted() && !["b", "a"].isSorted() && (1..<1).isSorted())"""), ["[[1, 2], [4, 5], [9]]", "[]", "[1]", "true"])
+    }
+
+    test("the greatest and the smallest value of a function") {
+      assertEquals(lines("""val none: List[String] = []
+println(["a", "bbb"].maxOf { s -> s.length } ?: 0)
+println(["a", "bbb"].minOf { s -> s } ?: "")
+println(none.maxOf { s -> s.length })"""), ["3", "a", "null"])
+    }
+
+    test("filterNotNull gives a list whose type has no null") {
+      assertEquals(lines("""val ns: List[Int?] = [1, null, 3]
+val known: List[Int] = ns.filterNotNull()
+println(known.sum())
+println(["a", null].filterNotNull().map { s -> s.length() })
+println([1, 2].filterNotNull())"""), ["4", "[1]", "[1, 2]"])
+    }
+
+    test("a function of an Iterable[T?] takes a List[Int?]") {
+      assertEquals(lines("""def known[T extends Object](xs: Iterable[T?]): List[T] {
+  val out: List[T] = []
+  foreach x in xs { if x != null { out << x } }
+  return out
+}
+val ns: List[Int?] = [1, null]
+val cs: List[Char?] = ['a', null]
+val total: Int = known(ns).sum()
+println("" + total + known(cs))"""), ["1[a]"])
+    }
+
+    test("an extension of Iterable[Int?] stands beside one of Iterable[String?]") {
+      assertEquals(lines("""extension Iterable[Int?] { def kind(): String = "ints" }
+extension Iterable[String?] { def kind(): String = "strings" }
+val a: List[Int?] = [1, null]
+val b: List[String?] = ["x", null]
+println(a.kind() + b.kind())"""), ["intsstrings"])
+    }
+
+    test("the columns of a table, and an element that may be missing") {
+      assertEquals(lines("""val t: List[List[Int]] = [[1, 2, 3], [4, 5, 6]].transpose()
+println(t)
+println([1, 2].getOrNull(5) ?: -1)
+println([1, 2].getOrNull(-1))
+try { println([[1], [2, 3]].transpose()) } catch e: IllegalArgumentException { println("uneven") }"""), ["[[1, 4], [2, 5], [3, 6]]", "-1", "null", "uneven"])
+    }
+
+    test("parallelMap keeps the order, and gives the caller the exception") {
+      assertEquals(lines("""println((1..50).parallelMap(20) { x -> Thread::sleep((x % 3) as Long); x * x }.sum())
+println(["a", null].parallelMap { s -> s })
+println((1..<1).parallelMap { x -> x })
+val started = Concurrent::counter()
+try {
+  (1..1000).parallelMap(2) { x -> started.increment(); if x == 3 { throw new java.io.IOException("three") }; Thread::sleep(1L); x }
+} catch e: java.io.IOException { println(e.message) }
+println(started.get() < 1000L)
+try { [1].parallelMap(0) { x -> x } } catch e: IllegalArgumentException { println("no threads") }"""), ["42925", "[a, null]", "[]", "three", "true", "no threads"])
+    }
+
+    test("as many run at once as asked for") {
+      // Four elements that wait for each other finish only when four threads take one each.
+      assertEquals(lines("""val gate = new java.util.concurrent.CyclicBarrier(4)
+println((1..4).parallelMap(4) { x -> gate.await(20L, java.util.concurrent.TimeUnit::SECONDS); x })"""), ["[1, 2, 3, 4]"])
+    }
+
+    test("percentiles, the most frequent value and correlation") {
+      assertEquals(lines("""println(Stats::percentile([40, 10, 30, 20], 95.0))
+println(Stats::percentile([1, 2], 0.0) + Stats::percentile([1, 2], 100.0))
+println(Stats::percentile([] as List[Int], 50.0))
+println(Stats::mode(["a", "b", "b", "a"]))
+println(Stats::mode([] as List[Int]))
+println("" + Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0]) + " " + Stats::correlation([1, 2], [2, 1]) + " " + Stats::correlation([1, 1], [2, 1]))"""),
+        ["38.5", "3.0", "0.0", "a", "null", "1.0 -1.0 0.0"])
+    }
+
+    test("a seed makes choices repeat") {
+      assertEquals(lines("""import { java.util.Random }
+def draw(): String {
+  val r = new Random(7L)
+  return "" + Rand::shuffle((1..9).toList, r) + Rand::choice((1..9).toList, r) + Rand::sample((1..9).toList, 3, r)
+}
+println(draw() == draw())
+println(Rand::sample([1], 5, new Random(1L)))"""), ["true", "[1]"])
+    }
+
+    test("a page's text, a checksum, a percentage and the first Future of a list") {
+      assertEquals(lines("""println(Codec::htmlEscape("<a href=\"x\">T&J's</a>"))
+println(Hash::crc32("123456789") + " " + Hash::crc32(""))
+println(Format::percent(0.756))
+println(Future::first([Future::async { 1 }]).await())"""), ["&lt;a href=&quot;x&quot;&gt;T&amp;J&#39;s&lt;/a&gt;", "cbf43926 00000000", "76%", "1"])
+    }
+
+    test("gcd, a character's code and a number in another base") {
+      assertEquals(lines("""println("" + 12.gcd(18) + " " + 12L.gcd(-18L) + " " + 0.gcd(0))
+println('a'.code())
+println("ff".toInt(16))"""), ["6 6 0", "97", "255"])
+    }
+  }
+}
+
+new ListToolsSpec().run()

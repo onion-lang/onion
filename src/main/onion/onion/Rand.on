@@ -100,6 +100,28 @@ public:
     return list.get(nextInt(list.size()))
   }
 
+  /** The same from `random`: `new java.util.Random(42L)` chooses alike in each run, as a test needs. */
+  static def choice[T](list: List[T]?, random: java.util.Random): T {
+    if list == null || list.isEmpty() {
+      throw new IllegalArgumentException("Rand::choice: cannot choose from an empty or null list")
+    }
+    return list.get(random.nextInt(list.size()))
+  }
+
+  /** The list in an order drawn from `random`. */
+  static def shuffle[T](list: List[T]?, random: java.util.Random): ArrayList[T] {
+    val copy: ArrayList[T] = new ArrayList[T]()
+    if list != null { copy.addAll(list) }
+    Collections::shuffle(copy, random)
+    return copy
+  }
+
+  /** `n` distinct elements drawn from `random`. */
+  static def sample[T](list: List[T]?, n: Int, random: java.util.Random): ArrayList[T] {
+    val shuffled: ArrayList[T] = shuffle(list, random)
+    return new ArrayList[T](shuffled.subList(0, Math::max(0, Math::min(n, shuffled.size()))))
+  }
+
   /** Returns a new shuffled ArrayList from the list. */
   static def shuffle[T](list: List[T]?): ArrayList[T] {
     val copy: ArrayList[T] = new ArrayList[T]()

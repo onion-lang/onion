@@ -196,7 +196,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Archive` - Zip/gzipの作成と展開
 - `Retry` - `new Retry(3).run { download(url) }`。待ち時間を延ばしながらやり直します。`onlyIf { e -> }`、`runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`。`get(key) { load }` は、複数のスレッドからでも1つのキーを1度だけ読み込みます。`find`、`put`、`remove`
-- `Concurrent` - スレッドプール、カウンタ、ロック、チャネル
+- `Concurrent` - スレッドプール、カウンタ、ロック、チャネル。`xs.parallelMap(16) { x -> }` は複数の要素を同時に処理します
 - `Net` - TCPソケット (connect, listen)
 - `Server` - HTTPサーバー (ルーティング、リクエスト/レスポンス、`webSocket(path) { socket -> }`、`req.params(shape)`でクエリをrecordとして読む)
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
@@ -210,7 +210,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
 - `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
-- `Stats` - 数値集計 (sum、average、median、stddev)
+- `Stats` - 数値集計 (sum、average、median、percentile、mode、stddev、correlation)
 - `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長、`parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ
 - `Xml` - `Xml::parse(text)` が `Xml.Element`（`child`、`children`、`all`、`attribute`、`text`、`textOf`）を返す。`stringify`、`pretty`。テキストが指すファイルやアドレスは開かない

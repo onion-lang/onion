@@ -283,7 +283,8 @@ val e: Double = Math::E         // 2.71828...
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int
-255.toRadix(16)         // "ff"
+255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
+12.gcd(18)              // 6, the greatest common divisor
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -1013,6 +1014,13 @@ r.reversed()                                        // the same; works on Java 1
 r.filterIsInstance(Circle::class)                   // the elements that are a Circle, as a List[Circle]
 r.distinct()                                        // [1, 2, 3, 4, 5]
 r.distinctBy(x -> x % 2)                            // [1, 2]; the first element for each key
+r.parallelMap(x -> x * x)                           // [1, 4, 9, 16, 25]; as map, several at a time
+r.filterNot(x -> x > 3)                             // [1, 2, 3]
+r.chunkWhile((a, b) -> b % 3 != 0)                  // [[1, 2], [3, 4, 5]]; a new list starts where it is false
+r.combinations(2)                                   // [[1, 2], [1, 3], ...]; each way to choose 2, 10 in all
+r.permutations()                                    // each order of the elements; n! lists, so for a few elements only
+r.maxOf(x -> x * 2)                                 // 10; the value, where maxBy gives the element
+r.minOf(x -> x * 2)                                 // 2; null when there are no elements, as for maxOf
 r.toSet()                                           // the elements as a Set
 r.any(x -> x > 4)                                   // true; the same as exists
 r.all(x -> x > 4)                                   // false; the same as forAll
@@ -1038,7 +1046,16 @@ r.min()                 // 1
 r.max()                 // 5
 r.minOrNull()           // 1
 r.maxOrNull()           // 5
+r.isSorted()            // true; false when an element is greater than the next
 r.average()             // 3.0
+```
+
+Elements that may be null, and rows of a table:
+
+```onion
+val found: List[Int?] = [1, null, 3]
+val known: List[Int] = found.filterNotNull()    // [1, 3]
+[[1, 2], [3, 4]].transpose()                    // [[1, 3], [2, 4]]; rows of different lengths throw
 ```
 
 ### `map`, `filter` and `toList` on a List or a Set
@@ -1261,7 +1278,7 @@ Future::all(f1, f2, f3)  // Future[List[Int]] = [1, 2, 3]
 Future::all([f1, f2, f3])  // same, but takes a List[Future[T]] built at runtime
 
 // First to complete
-Future::first(f1, f2, f3)
+Future::first(f1, f2, f3)  // or a List[Future[T]]
 ```
 
 ### Conversions
@@ -1360,6 +1377,13 @@ Pick `n` distinct random elements from a list, without replacement:
 ```onion
 val deck: List[String] = ["A", "B", "C", "D", "E"]
 val hand: List[String] = Rand::sample(deck, 3)   // 3 distinct cards
+```
+
+`choice`, `shuffle` and `sample` take a `java.util.Random` as a last argument. With the same seed, they choose alike in every run:
+
+```onion
+val random = new java.util.Random(42L)
+val order = Rand::shuffle(["A", "B", "C"], random)
 ```
 
 ### Rand::uuid
@@ -1582,7 +1606,7 @@ Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
 
 Characters have their own checks: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`,
 `c.isWhitespace()`, `c.isUpperCase()`, `c.isLowerCase()`, `c.toUpperCase()`, `c.toLowerCase()`, and
-`c.digit()`, the value of `'7'` as an `Int` (-1 when it is no digit).
+`c.digit()`, the value of `'7'` as an `Int` (-1 when it is no digit). `'a'.code()` is 97.
 
 Shaping and decomposition:
 
@@ -2149,6 +2173,7 @@ bytes and returns a lowercase hex digest.
 Hash::sha256("password")   // 64-char hex
 Hash::sha512(text)         // 128-char hex
 Hash::md5(text) / Hash::sha1(text)   // checksums / interop (not collision-safe)
+Hash::crc32("123456789")   // "cbf43926", the checksum in a ZIP; it finds accidents, not forgeries
 ```
 
 To hash bytes as they are, such as a file's, use the `...Bytes` variants. Their digest
@@ -2156,6 +2181,7 @@ matches `sha256sum`, even for a file that is not UTF-8 text:
 
 ```onion
 Hash::sha256Bytes(Files::readBytes("photo.jpg"))   // 64-char hex
+Hash::crc32Bytes(Files::readBytes("photo.jpg"))    // 8 hex digits
 Hash::md5Bytes(bytes) / Hash::sha1Bytes(bytes) / Hash::sha512Bytes(bytes)
 ```
 
@@ -2197,6 +2223,7 @@ Codec::hexEncode("Hi")
 Codec::hexDecode("4869")
 Codec::urlEncode("a b&c")
 Codec::urlDecode(s)
+Codec::htmlEscape("<b>T&J</b>")           // "&lt;b&gt;T&amp;J&lt;/b&gt;"; for what a user wrote, shown in a page
 Codec::base64UrlEncode("a?b>")            // "YT9iPg", as in a JWT; Codec::base64UrlDecode reads it
 ```
 
@@ -2280,6 +2307,9 @@ xs.sum()             // 100   (an Int; Stats::sum(xs) is the same call)
 Stats::average(xs)   // 25.0       Stats::median(xs)   // 25.0
 Stats::min(xs) / Stats::max(xs)    // 10.0 / 40.0
 Stats::variance(xs) / Stats::stddev(xs)
+Stats::percentile(xs, 95.0)          // 38.5, which 95 % of the numbers do not exceed; 50.0 is the median
+Stats::mode(["a", "b", "b"])         // "b", the most frequent value; null for an empty list
+Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0])   // 1.0; -1.0 when one falls as the other grows
 ```
 
 `sum` works on lists of `Int`, `Long`, `Double`, `Float`, `BigInteger` and `BigDecimal`
@@ -2308,7 +2338,7 @@ sizes and durations. For a thousands separator (digit grouping) on a whole numbe
 Format::integer(1234567)          // "1,234,567"  (thousands separator / digit grouping)
 Format::number(1234.5678, 2)      // "1,234.57"
 Format::fixed(3.14159, 2)         // "3.14"
-Format::percent(0.756, 1)         // "75.6%"
+Format::percent(0.756, 1)         // "75.6%"; percent(0.756) is "76%"
 Format::bytes(1536)               // "1.5 KB"  (1024-based)
 Format::duration(3661)            // "1h 1m 1s"
 Format::duration(java.time.Duration::ofMillis(2500))   // "2s 500ms"
@@ -3405,6 +3435,18 @@ Threads, and what they need to share work safely (`onion.Concurrent`).
 A pool has a fixed number of ordinary threads: use it to limit how much runs at once. For many tasks that
 mostly wait, use [`Future::async`](#future-module).
 
+### Several elements at a time
+
+`parallelMap` is `map` with several elements in work at once:
+
+```onion
+val thumbs = files.parallelMap { f -> resize(f) }          // one for each processor
+val pages = urls.parallelMap(16) { u -> Http::get(u) }     // at most 16; good for work that waits
+```
+
+- The results are in the order of the list.
+- When the function throws, no further element is started, and that exception reaches the caller.
+
 ### Pool
 
 ```onion
@@ -3915,6 +3957,7 @@ xs.addFirst(item)                       // these four change xs itself
 xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
+xs.getOrNull(9)                         // null outside the list, where xs[9] throws
 ```
 
 Keys appear in the order they are first seen. Both also work on an array.

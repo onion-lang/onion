@@ -446,6 +446,9 @@ public:
     return v.intValue()
   }
 
+  /** Parses an int written in base `radix`, 2 to 36: `"ff".toInt(16)` is 255. The other way is `n.toRadix(16)`. */
+  static def toInt(str: String, radix: Int): Int = JInteger::parseInt(str, radix)
+
   /** Parses a long by the rules of `toLongOrNull`, throwing like `toInt`. */
   static def toLong(str: String?): Long {
     val v = toLongOrNull(str)

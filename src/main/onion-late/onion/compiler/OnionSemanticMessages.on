@@ -838,6 +838,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "findIndex" | "indexWhere" => return "indexOfFirst"
       case "findLastIndex" | "lastIndexWhere" => return "indexOfLast"
       case "uniqBy" | "uniqueBy" => return "distinctBy"
+      case "groupConsecutive" | "sliceWhen" | "splitWhen" => return "chunkWhile"
+      case "reject" => return "filterNot"
+      case "compact" => return "filterNotNull"
+      case "random" => return "Rand::choice(xs)"
       case "shuffled" => return "Rand::shuffle(xs)"
       case _ => return null
     }
@@ -858,7 +862,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "len" => return "length"
       case "find" => return "indexOf"
       case "includes" => return "contains"
-      case "title" => return "capitalizeWords"
+      case "title" | "titleCase" => return "capitalizeWords"
+      case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
+      case "gsub" => return "replaceAll"
       case _ => return null
     }
   }
@@ -881,7 +887,29 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if ["run", "supplyAsync", "runAsync", "submit", "start", "spawn", "launch"].contains(name) { return "async" }
       if name == "completed" || name == "completedFuture" || name == "resolve" { return "successful" }
       if name == "sequence" || name == "allOf" { return "all" }
+      if name == "race" || name == "any" || name == "anyOf" { return "first" }
     }
+    if owner == "onion.Json" {
+      if name == "pretty" || name == "prettyPrint" { return "stringifyPretty" }
+      if name == "encode" || name == "dumps" || name == "serialize" || name == "toJson" { return "stringify" }
+      if name == "decode" || name == "loads" || name == "deserialize" || name == "fromJson" { return "parse" }
+    }
+    if owner == "onion.Codec" {
+      if name == "base64" || name == "toBase64" { return "base64Encode" }
+      if name == "hex" || name == "toHex" { return "hexEncode" }
+    }
+    if owner == "onion.Files" {
+      if name == "read" || name == "readString" || name == "readAllText" || name == "readFile" { return "readText" }
+      if name == "write" || name == "writeString" || name == "writeAllText" || name == "writeFile" { return "writeText" }
+      if name == "join" || name == "path" { return "joinPath" }
+      if name == "baseName" || name == "nameWithoutExtension" { return "stem" }
+      if name == "tempDir" || name == "createTempDirectory" || name == "tempDirectory" { return "createTempDir" }
+      if name == "mkdir" || name == "createDirectories" || name == "createDirectory" { return "mkdirs" }
+      if name == "remove" || name == "unlink" { return "delete" }
+      if name == "rename" { return "move" }
+    }
+    if owner == "onion.Rand" && ["pick", "element", "choose"].contains(name) { return "choice" }
+    if owner == "onion.Stats" && (name == "mean" || name == "avg") { return "average" }
     return null
   }
 

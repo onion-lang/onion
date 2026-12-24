@@ -215,7 +215,7 @@ Source Files (.on)
 - `Archive` - Zip/gzip creation and extraction
 - `Retry` - `new Retry(3).run { download(url) }`: tries again with growing waits; `onlyIf { e -> }`, `runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`: `get(key) { load }` loads a key once, also across threads; `find`, `put`, `remove`
-- `Concurrent` - Thread pools, counters, locks, channels
+- `Concurrent` - Thread pools, counters, locks, channels; `xs.parallelMap(16) { x -> }` works on several elements at once
 - `Net` - TCP sockets (connect, listen)
 - `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)
 - `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
@@ -227,7 +227,7 @@ Source Files (.on)
 - `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`
 - `Text` - Console text layout (wrap, indent, aligned tables)
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
-- `Stats` - Numeric aggregation (sum, average, median, stddev)
+- `Stats` - Numeric aggregation (sum, average, median, percentile, mode, stddev, correlation)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations; `parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
 - `Xml` - `Xml::parse(text)` gives an `Xml.Element` (`child`, `children`, `all`, `attribute`, `text`, `textOf`); `stringify`, `pretty`; never opens what the text names

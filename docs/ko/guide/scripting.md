@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 `null` 대신 어떤 줄이 왜 실패했는지 알고 싶다면 `shape` 절을 쓰세요. Shape 가이드에 [무엇을 쓸지](shapes.md#from-re-or-shape) 정리한 표가 있습니다.
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## `derive!`로 직렬화 파생하기
 
 `derive!(Json)` / `derive!(Yaml)`은 레코드의 형태에서 한 형식의 양방향 변환을 모두 만들어 줍니다. 직렬화 코드를 손으로 쓸 필요가 없습니다. `derive!`는 타입 클래스가 아니라 매크로입니다(`!`는 사용하는 자리에서 전개된다는 표시입니다). 쓸 때는 `u.toJson()`, 읽을 때는 `User::fromJson(s)`를 사용합니다.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-모든 형식이 하나의 `toMap` / `fromMap` 핵심을 공유합니다. 그래서 형식을 추가하려면 공유하는 `Map`에 대해 `parse` / `stringify`를 갖춘 표준 라이브러리 타입만 있으면 되고, 매크로는 바뀌지 않습니다. 한 레코드에 `derive!(...)`와 `from re"..."` 절을 함께 쓸 수 있습니다. 지원하는 구성 요소 타입은 스칼라 String / Int / Long / Double / Float / Boolean / Short / Byte와 그 `T?`이며, 나머지는 컴파일 오류(E0062)입니다. 알 수 없는 마커는 E0063입니다.
+모든 형식이 하나의 `toMap` / `fromMap` 핵심을 공유합니다. 그래서 형식을 추가하려면 공유하는 `Map`에 대해 `parse` / `stringify`를 갖춘 표준 라이브러리 타입만 있으면 되고, 매크로는 바뀌지 않습니다. 한 레코드에 `derive!(...)`와 `from re"..."` 절을 함께 쓸 수 있습니다. 지원하는 구성 요소 타입은 스칼라 String / Int / Long / Double / Float / Boolean / Short / Byte, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`와 그 `T?`이며, 리스트나 중첩된 레코드는 컴파일 오류(E0062)입니다. 알 수 없는 마커는 E0063입니다.
 
 <!-- en: 57c99ab3eb -->
 ## 빌드가 실행하는 검사

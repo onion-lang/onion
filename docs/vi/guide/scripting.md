@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 Để biết vì sao một dòng thất bại thay vì chỉ nhận `null`, hãy dùng mệnh đề `shape`. Hướng dẫn về shape có bảng cho biết [nên dùng cách nào](shapes.md#from-re-or-shape).
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## Sinh mã tuần tự hóa bằng `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` sinh cả hai chiều của một định dạng từ hình dạng của record, không cần viết tay bộ tuần tự hóa. `derive!` là macro (dấu `!` cho biết nó được khai triển tại nơi dùng), không phải type class. Ghi bằng `u.toJson()` và đọc bằng `User::fromJson(s)`.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Mọi định dạng dùng chung một lõi `toMap` / `fromMap`, nên để thêm định dạng chỉ cần một kiểu trong thư viện chuẩn có `parse` / `stringify` trên `Map` chung; macro không đổi. `derive!(...)` và mệnh đề `from re"..."` có thể cùng có trên một record. Các kiểu thành phần được hỗ trợ là các kiểu vô hướng String / Int / Long / Double / Float / Boolean / Short / Byte, và `T?` của chúng; mọi kiểu khác là lỗi biên dịch (E0062). Dấu hiệu không nhận ra là E0063.
+Mọi định dạng dùng chung một lõi `toMap` / `fromMap`, nên để thêm định dạng chỉ cần một kiểu trong thư viện chuẩn có `parse` / `stringify` trên `Map` chung; macro không đổi. `derive!(...)` và mệnh đề `from re"..."` có thể cùng có trên một record. Các kiểu thành phần được hỗ trợ là các kiểu vô hướng String / Int / Long / Double / Float / Boolean / Short / Byte, enum, giá trị `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, và `T?` của chúng; danh sách hoặc record lồng nhau là lỗi biên dịch (E0062). Dấu hiệu không nhận ra là E0063.
 
 <!-- en: 57c99ab3eb -->
 ## Kiểm tra chạy khi build

@@ -633,7 +633,7 @@ public:
 
 Lösung: Schließen Sie zuerst `null` aus (`if b != null { ... }`, `b ?: default` oder `b?.method()`/`b?[...]`), damit der Empfänger einen festen Typ hat, der nicht nullable ist.
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061`: Komponententyp wird von `from re"..."` oder einer `shape`-Klausel nicht unterstützt
 
 Eine Klausel, die Text liest und einen Record erzeugt, traf auf eine Komponente, deren Typ sie nicht lesen kann.
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | Klausel | Komponententypen, die sie liest |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` und deren Form `T?` |
-| `shape name = json`, `yaml`, `toml` | dieselben; ein Enum; ein Wert aus `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; ein Record mit einem eigenen Shape dieser Art; `List[T]` und `Map[String, T]` von all diesen; und `T?` von jedem davon |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`; ein Enum; ein Wert aus `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; und `T?` von jedem davon |
+| `shape name = json`, `yaml`, `toml` | dieselben; ein Record mit einem eigenen Shape dieser Art; `List[T]` und `Map[String, T]` von all diesen; und `T?` von jedem davon |
 
 Eine fehlende `T?`-Komponente ist `null`. Folgendes ist in jeder Klausel E0061: eine `Map` mit anderen Schlüsseln, ein Array, `List[List[S]]`, `List[S?]` und ein Record ohne Shape:
 
@@ -659,10 +659,10 @@ Alle Shapes eines Records lesen dieselben Komponenten. Ein Record mit einer `Lis
 
 Lösung: Verwenden Sie einen Typ aus der Tabelle, oder geben Sie dem verschachtelten Record ein eigenes `shape doc = json`.
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062`: Komponententyp wird von `derive!` nicht unterstützt
 
-`derive!(Json)` und `derive!(Yaml)` lesen und schreiben nur skalare Komponenten: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` und deren Form `T?`.
+`derive!(Json)` und `derive!(Yaml)` lesen und schreiben Komponenten, die aus einem einzigen Wert bestehen: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, ein Enum, ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI` und `T?` von jedem davon.
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-Lösung: Verwenden Sie einen skalaren Typ. Für Listen und verschachtelte Records verwenden Sie `shape doc = json` statt `derive!`.
+Lösung: Verwenden Sie einen Typ aus der Liste oben. Für Listen und verschachtelte Records verwenden Sie `shape doc = json` statt `derive!`.
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063`: Unbekannter `derive!`-Marker

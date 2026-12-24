@@ -16,20 +16,20 @@ Beide leiten aus einem regulären Ausdruck einen Parser für einen Record ab. Si
 
 Kurz gesagt: `from`, wenn Sie nur die Treffer interessieren; `shape`, wenn auch der Rest zählt.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` oder `shape doc = json`? {#derive-or-json-shape}
 
 Beide wandeln einen Record in JSON um und zurück. Sie unterscheiden sich im Umfang und darin, was Sie bei einem Fehlschlag erhalten.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Komponenten | Skalare und `T?` eines Skalars | Skalare, Datumswerte, Enums, `T?`, `List`, `Map`, verschachtelte Records |
+| Komponenten | Skalare, Datumswerte, Enums, `T?` | Skalare, Datumswerte, Enums, `T?`, `List`, `Map`, verschachtelte Records |
 | Fehlschlag | `null` | `Outcome` mit jedem Defekt und seinem Pfad |
 | Formate | JSON und YAML | JSON; auch `= yaml`, `= toml` |
 | Aufruf | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, Gesetze |
 
-- **`derive!(Json, Yaml)`:** Der Record ist flach und besteht aus Skalaren, Sie wollen den einzeiligen Aufruf oder brauchen YAML.
+- **`derive!(Json, Yaml)`:** Der Record ist flach, Sie wollen den einzeiligen Aufruf oder brauchen YAML.
 - **`shape doc = json`:** Der Record enthält Listen oder verschachtelte Records, Sie müssen angeben, *warum* eine Eingabe scheiterte, oder Sie brauchen ein JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` schreibt jede Komponente. `parseLossless` und `printLossless` eines `config`-Shapes fügen für einen verwendeten Vorgabewert keine Zeile hinzu. Ein `config`-Shape kann für eine Komponente mit Vorgabewert kein `null` schreiben und wirft `IllegalArgumentException`.
 - Ein Regex-Shape und `derive!` verwenden keine Vorgabewerte.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Was jedes Format liest
 
-Nur `json`, `yaml` und `toml` reichen so weit. Ein Regex- oder `config`-Shape bleibt bei Skalaren. Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
+Nur `json`, `yaml` und `toml` lesen Listen, Maps und verschachtelte Records. Ein Regex- oder `config`-Shape liest einen Wert pro Komponente: einen Skalar, ein Datum, ein Enum, ein `BigDecimal`, eine `UUID`:
 
-`T?` eines Skalars nimmt ein Regex- oder `config`-Shape ebenso an wie die anderen: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Da alle Shapes eines Records dieselben Komponenten lesen, gilt das auch für einen Record, der sie mischt. E0061 nennt die Klausel, die die Komponente nicht lesen kann.
+
+`T?` nimmt ein Regex- oder `config`-Shape ebenso an wie die anderen: Ein fehlender Schlüssel oder eine Fanggruppe, die am Treffer nicht beteiligt war, wird als `null` gelesen und nicht als der Ersatzwert, den eine fehlende nicht nullbare Komponente erhält (`""` bei einem `String`). Auch `derive!(Json, Yaml)` nimmt `T?` an: Ein fehlender Schlüssel oder ein JSON-null wird als `null` gelesen, und eine `null`-Komponente wird als echtes JSON-/YAML-`null` geschrieben, ohne den Schlüssel wegzulassen. In beiden Fällen lässt ein vorhandener Schlüssel mit falschem Typ den ganzen Record scheitern.
 
 <!-- en: c74b8c01ce -->
 ### Eines von mehreren {#one-of-several}

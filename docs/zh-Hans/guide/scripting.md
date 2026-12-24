@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 如果想知道某一行为什么失败，而不只是得到 `null`，请使用 `shape` 子句。Shape 页面有一张表，说明[该用哪一个](shapes.md#from-re-or-shape)。
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## 用 `derive!` 派生序列化
 
 `derive!(Json)` / `derive!(Yaml)` 根据记录的结构生成某种格式的双向转换，不必手写序列化代码。`derive!` 是宏（`!` 表示在使用处展开），不是类型类。写出用 `u.toJson()`，读入用 `User::fromJson(s)`。
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-所有格式共用同一个 `toMap` / `fromMap` 核心，所以增加一种格式，只需要标准库中有一个对共用的 `Map` 提供 `parse` / `stringify` 的类型，宏本身不用改。同一个记录可以同时有 `derive!(...)` 和 `from re"..."` 子句。支持的分量类型是标量 String / Int / Long / Double / Float / Boolean / Short / Byte 以及它们的 `T?`；其他类型是编译错误（E0062）。未知的标记是 E0063。
+所有格式共用同一个 `toMap` / `fromMap` 核心，所以增加一种格式，只需要标准库中有一个对共用的 `Map` 提供 `parse` / `stringify` 的类型，宏本身不用改。同一个记录可以同时有 `derive!(...)` 和 `from re"..."` 子句。支持的分量类型是标量 String / Int / Long / Double / Float / Boolean / Short / Byte、枚举、`java.time` 的值、`BigDecimal`、`BigInteger`、`UUID`、`URI`，以及它们的 `T?`；列表或嵌套记录是编译错误（E0062）。未知的标记是 E0063。
 
 <!-- en: 57c99ab3eb -->
 ## 构建时运行的检查

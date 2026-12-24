@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 Wenn Sie wissen möchten, warum eine Zeile scheiterte, statt `null` zu erhalten, verwenden Sie eine `shape`-Klausel. Die Seite über Shapes enthält eine Tabelle, [was wann passt](shapes.md#from-re-or-shape).
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## Serialisierung ableiten mit `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` erzeugen beide Richtungen eines Formats aus der Form des Records, ohne handgeschriebenen Serialisierer. `derive!` ist ein Makro (das `!` markiert die Expansion an der Verwendungsstelle) und keine Typklasse. Schreiben Sie mit `u.toJson()` und lesen Sie mit `User::fromJson(s)`.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Alle Formate teilen sich einen Kern aus `toMap` / `fromMap`. Für ein weiteres Format genügt daher ein Typ der Standardbibliothek mit `parse` / `stringify` über der gemeinsamen `Map`; das Makro bleibt unverändert. `derive!(...)` und eine Klausel `from re"..."` dürfen an einem Record nebeneinanderstehen. Unterstützte Komponententypen sind die Skalare String / Int / Long / Double / Float / Boolean / Short / Byte und jeweils `T?`; alles andere ist ein Kompilierfehler (E0062). Eine unbekannte Markierung ist E0063.
+Alle Formate teilen sich einen Kern aus `toMap` / `fromMap`. Für ein weiteres Format genügt daher ein Typ der Standardbibliothek mit `parse` / `stringify` über der gemeinsamen `Map`; das Makro bleibt unverändert. `derive!(...)` und eine Klausel `from re"..."` dürfen an einem Record nebeneinanderstehen. Unterstützte Komponententypen sind die Skalare String / Int / Long / Double / Float / Boolean / Short / Byte, ein Enum, ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI` und jeweils `T?`; eine Liste oder ein verschachtelter Record ist ein Kompilierfehler (E0062). Eine unbekannte Markierung ist E0063.
 
 <!-- en: 57c99ab3eb -->
 ## Prüfungen, die der Build ausführt

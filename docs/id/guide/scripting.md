@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 Untuk mengetahui mengapa sebuah baris gagal, alih-alih hanya mendapat `null`, gunakan klausa `shape`. Panduan shape memiliki tabel tentang [mana yang sebaiknya dipakai](shapes.md#from-re-or-shape).
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## Menurunkan Serialisasi dengan `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` menghasilkan kedua arah sebuah format dari bentuk record, tanpa serializer yang ditulis tangan. `derive!` adalah makro (`!` menandai ekspansi di tempat pemakaian), bukan type class. Tulis dengan `u.toJson()`, dan baca dengan `User::fromJson(s)`.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Semua format berbagi satu inti `toMap` / `fromMap`, jadi menambah format hanya memerlukan tipe pustaka standar dengan `parse` / `stringify` atas `Map` bersama itu; makronya tidak berubah. `derive!(...)` dan klausa `from re"..."` boleh ada pada satu record. Tipe komponen yang didukung adalah skalar String / Int / Long / Double / Float / Boolean / Short / Byte, dan `T?`-nya; selain itu adalah kesalahan kompilasi (E0062). Penanda yang tidak dikenal adalah E0063.
+Semua format berbagi satu inti `toMap` / `fromMap`, jadi menambah format hanya memerlukan tipe pustaka standar dengan `parse` / `stringify` atas `Map` bersama itu; makronya tidak berubah. `derive!(...)` dan klausa `from re"..."` boleh ada pada satu record. Tipe komponen yang didukung adalah skalar String / Int / Long / Double / Float / Boolean / Short / Byte, enum, nilai `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, dan `T?`-nya; daftar atau record bersarang adalah kesalahan kompilasi (E0062). Penanda yang tidak dikenal adalah E0063.
 
 <!-- en: 57c99ab3eb -->
 ## Pemeriksaan yang Dijalankan Build

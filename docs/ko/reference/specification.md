@@ -247,7 +247,7 @@ public:
 
 본문에는 필드도 선언할 수 있습니다. `static val`은 레코드 타입의 상수입니다(`Fraction::ZERO`). 인스턴스 필드는 구성 요소가 저장된 뒤 초기화되며, `copy`를 포함해 만들 때마다 실행됩니다. 이것은 구성 요소가 아니므로 `equals`, `hashCode`, `toString`, `copy`, 패턴은 이를 무시하고, 구성 요소와 이름이 같은 필드는 E0009입니다.
 
-<!-- en: 819eb2fc21 -->
+<!-- en: 6a7068fd9d -->
 #### 패턴이 붙은 레코드(`from re"..."`)
 
 구성 요소 목록 바로 뒤(`conforms` 상위 타입 앞)에 정규식 리터럴을 붙이면, 레코드가 그 모양에서 타입이 있는 파서를 얻습니다. `from`은 소프트 키워드이며 바로 뒤에 정규식 리터럴이 올 때만 인식되므로, 평소에는 일반 식별자로 쓸 수 있습니다.
@@ -262,9 +262,9 @@ record Access(time: String, method: String, path: String, status: Int)
 - `Access::parse(s: String): Access?`: 문자열 전체에 대한 고정 매치. 각 캡처 그룹은 해당 구성 요소에 선언된 타입으로 변환되고, 성공하면 레코드를 돌려줍니다. 매치하지 않거나 **또는** 변환에 실패하면(예: 숫자가 아닌 `status`) `null`을 돌려주며, 이는 스마트 캐스트나 엘비스 연산자와 잘 어울립니다.
 - `Access::parseAll(text: String): List[Access]`: `text`를 줄로 나누어 각각 파싱하고, `null`을 버린 뒤 매치한 결과를 돌려줍니다.
 
-지원하는 구성 요소 타입은 `String`(그대로)과, 텍스트에서 읽을 수 있는 기본 타입 `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`입니다. 캡처 그룹의 수는 구성 요소의 수와 같아야 하고 정규식은 유효해야 합니다. 둘 다 컴파일할 때 검사합니다(수가 다르면 **E0060**, 정규식이 잘못되면 **E0059**). 지원하지 않는 구성 요소 타입은 **E0061**입니다.
+지원하는 구성 요소 타입은 스칼라 `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 그리고 어느 것이든 그 `T?`입니다. 캡처 그룹의 수는 구성 요소의 수와 같아야 하고 정규식은 유효해야 합니다. 둘 다 컴파일할 때 검사합니다(수가 다르면 **E0060**, 정규식이 잘못되면 **E0059**). 지원하지 않는 구성 요소 타입은 **E0061**입니다.
 
-<!-- en: a9ad69a772 -->
+<!-- en: ec0302bea4 -->
 #### `shape`: 레코드의 이름 붙은 경계
 
 레코드의 중괄호 본문 안에 적은 `shape name = re"..."` 절은 `Shape[R]`을 돌려주는 정적 메서드를 만듭니다. `Shape[R]`은 텍스트와 레코드 사이의 대응이며, 그 자체가 값이고 양방향일 수 있습니다. `shape`는 이 위치에서만 인식되는 소프트 키워드이므로, 평소에는 일반 식별자로 쓸 수 있습니다.
@@ -289,7 +289,7 @@ record Person(name: String, age: Int) {
 
 여기서는 구성 요소의 이름이 문서의 키입니다. 빠진 키와 타입이 틀린 값은 결함이며, 형식이 잘못된 문서는 실패한 줄을 알려 줍니다. 알 수 없는 형식 이름은 **E0076**입니다.
 
-`json`, `yaml`, `toml` shape의 구성 요소는 스칼라에 그치지 않습니다. enum, `java.time`의 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 스스로 이런 shape를 선언한 레코드나 `case` enum(첫 번째 json shape로, 없으면 첫 번째 yaml이나 toml shape로 읽습니다), 그것들의 `List[T]`와 `Map[String, T]`, 그리고 이 모든 것의 `T?`(키가 없거나 `null`이어도 됨)를 쓸 수 있습니다. 키가 없으면 구성 요소의 기본값이 있을 때 그것을 쓰며, `config`도 같습니다. 구조 안쪽의 결함에는 경로가 붙고(`actions[2].owner`), `jsonSchema()`는 `json` shape가 읽는 문서를 JSON Schema로 기술합니다. 다른 형식과 정규식 shape는 스칼라만 다룹니다(절의 이름을 알려 주는 **E0061**).
+`json`, `yaml`, `toml` shape의 구성 요소는 스칼라에 그치지 않습니다. enum, `java.time`의 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 스스로 이런 shape를 선언한 레코드나 `case` enum(첫 번째 json shape로, 없으면 첫 번째 yaml이나 toml shape로 읽습니다), 그것들의 `List[T]`와 `Map[String, T]`, 그리고 이 모든 것의 `T?`(키가 없거나 `null`이어도 됨)를 쓸 수 있습니다. 키가 없으면 구성 요소의 기본값이 있을 때 그것을 쓰며, `config`도 같습니다. 구조 안쪽의 결함에는 경로가 붙고(`actions[2].owner`), `jsonSchema()`는 `json` shape가 읽는 문서를 JSON Schema로 기술합니다. `config`와 정규식 shape에는 리스트, 맵, 중첩된 레코드를 쓸 수 없습니다(절의 이름을 알려 주는 **E0061**).
 
 레코드 하나에 **여러** shape를 둘 수 있고 형식은 무엇이든 됩니다. 정규식 shape에서는 구성 요소의 타입, 그룹 수(**E0060**), 정규식(**E0059**)을 `from`과 똑같이 검사합니다.
 
@@ -302,7 +302,7 @@ shape에는 있고 `from`에는 없는 것:
 
 shape는 호출할 때마다 다시 만들어지므로, 입력을 많이 읽을 때는 `val`에 담아 두세요. 직접 선언하지 않은 타입에 대한 shape는 일반 API인 `onion.Shapes::regex`로 똑같이 만들 수 있습니다.
 
-<!-- en: aed411e6ba -->
+<!-- en: be44eff58f -->
 #### `derive!`: 레코드의 직렬화 파생
 
 레코드의 구성 요소 목록 뒤에 `derive!(Format, ...)`를 적으면 컴파일러가 직렬화 메서드를 작성합니다. `from re"..."` 절 뒤, `conforms` 앞에 옵니다.
@@ -329,7 +329,7 @@ record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json, Yaml)
 - 구성 요소가 NaN이나 무한대이면 `toYaml`은 `IllegalArgumentException`을 던집니다. YAML로는 다시 읽을 수 없기 때문입니다. `toJson`은 그 자리에 `null`을 쓰고, 그 결과를 `fromJson`으로 읽으면 `null`이 돌아옵니다.
 - 유한한 값이라면 갔다가 돌아와도 같은 값입니다: `fromJson(toJson(v)) == v`.
 
-지원하는 구성 요소 타입은 스칼라 기본 타입 여덟 가지입니다: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. 다른 타입의 구성 요소는 **E0062**입니다. `derive!`는 같은 레코드에서 `from re"..."`와 함께 쓸 수 있으며, 두 기능은 서로 독립적입니다.
+지원하는 구성 요소 타입은 스칼라 `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, `java.time` 값, `BigDecimal`, `BigInteger`, `UUID`, `URI`, 그리고 어느 것이든 그 `T?`입니다. 날짜와 enum은 문자열로, `BigDecimal`은 모든 자릿수를 갖춘 수로 씁니다. 다른 타입의 구성 요소는 **E0062**입니다. `derive!`는 같은 레코드에서 `from re"..."`와 함께 쓸 수 있으며, 두 기능은 서로 독립적입니다.
 
 <!-- en: 2869c2b6ee -->
 #### 계약 술어: 컴파일할 때의 명세 검사

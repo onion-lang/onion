@@ -633,7 +633,7 @@ public:
 
 Решение: сначала исключите `null` (`if b != null { ... }`, `b ?: default` либо `b?.method()`/`b?[...]`), чтобы у получателя был определённый тип, не допускающий null.
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061`: тип компонента не поддерживается `from re"..."` или предложением `shape`
 
 Предложение, которое читает текст и создаёт запись, встретило компонент такого типа, который оно не умеет читать.
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | Предложение | Типы компонентов, которые оно читает |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` и их вид `T?` |
-| `shape name = json`, `yaml`, `toml` | те же; enum; значение из `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; запись с собственным shape этого вида; `List[T]` и `Map[String, T]` из всего перечисленного; и `T?` для любого из них |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`; enum; значение из `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; и `T?` для любого из них |
+| `shape name = json`, `yaml`, `toml` | те же; запись с собственным shape этого вида; `List[T]` и `Map[String, T]` из всего перечисленного; и `T?` для любого из них |
 
 Отсутствующий компонент `T?` равен `null`. Вот что даёт E0061 в любом предложении: `Map` с другими ключами, массив, `List[List[S]]`, `List[S?]` и запись без shape:
 
@@ -659,10 +659,10 @@ record R(a: String, b: Inner) { shape doc = json }     // E0061: shape doc = jso
 
 Решение: используйте тип из таблицы или дайте вложенной записи собственный `shape doc = json`.
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062`: тип компонента не поддерживается `derive!`
 
-`derive!(Json)` и `derive!(Yaml)` читают и пишут только скалярные компоненты: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` и их вид `T?`.
+`derive!(Json)` и `derive!(Yaml)` читают и пишут компоненты из одного значения: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, значение из `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI` и `T?` для любого из них.
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-Решение: используйте скалярный тип. Для списков и вложенных записей вместо `derive!` используйте `shape doc = json`.
+Исправление: используйте тип из списка выше. Для списков и вложенных записей используйте `shape doc = json` вместо `derive!`.
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063`: неизвестный маркер `derive!`

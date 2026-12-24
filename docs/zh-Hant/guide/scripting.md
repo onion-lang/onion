@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 若想知道某一行為何失敗，而不只是得到 `null`，請使用 `shape` 子句。shape 指南中有一張表說明[該用哪一種](shapes.md#from-re-or-shape)。
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## 以 `derive!` 產生序列化
 
 `derive!(Json)` / `derive!(Yaml)` 會依記錄的形狀產生格式的雙向轉換，不必手寫序列化程式。`derive!` 是巨集（`!` 表示在使用處展開），不是型別類別。以 `u.toJson()` 寫出，以 `User::fromJson(s)` 讀入。
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-所有格式共用同一個 `toMap` / `fromMap` 核心，因此新增格式只需要一個在共用 `Map` 上提供 `parse` / `stringify` 的標準函式庫型別，巨集不必更動。同一個記錄可以同時有 `derive!(...)` 與 `from re"..."` 子句。支援的組成部分型別是純量 String / Int / Long / Double / Float / Boolean / Short / Byte，以及它們的 `T?`；其他型別都是編譯錯誤（E0062）。未知的標記是 E0063。
+所有格式共用同一個 `toMap` / `fromMap` 核心，因此新增格式只需要一個在共用 `Map` 上提供 `parse` / `stringify` 的標準函式庫型別，巨集不必更動。同一個記錄可以同時有 `derive!(...)` 與 `from re"..."` 子句。支援的組成部分型別是純量 String / Int / Long / Double / Float / Boolean / Short / Byte、enum、`java.time` 的值、`BigDecimal`、`BigInteger`、`UUID`、`URI`，以及它們的 `T?`；清單或巢狀記錄是編譯錯誤（E0062）。未知的標記是 E0063。
 
 <!-- en: 57c99ab3eb -->
 ## 建置時執行的檢查

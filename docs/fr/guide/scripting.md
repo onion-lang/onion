@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 Pour savoir pourquoi une ligne a échoué au lieu de recevoir `null`, utilisez une clause `shape`. Le guide des shapes contient un tableau indiquant [laquelle utiliser](shapes.md#from-re-or-shape).
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## Dériver la sérialisation avec `derive!`
 
 `derive!(Json)` / `derive!(Yaml)` produisent les deux sens d'un format à partir de la forme de l'enregistrement, sans sérialiseur écrit à la main. `derive!` est une macro (le `!` marque l'expansion au point d'utilisation), et non une classe de types. Écrivez avec `u.toJson()` et lisez avec `User::fromJson(s)`.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Tous les formats partagent un même noyau `toMap` / `fromMap` ; pour ajouter un format, il suffit donc d'un type de la bibliothèque standard avec `parse` / `stringify` sur la `Map` commune, et la macro ne change pas. `derive!(...)` et une clause `from re"..."` peuvent coexister sur un enregistrement. Les types de composant pris en charge sont les scalaires String / Int / Long / Double / Float / Boolean / Short / Byte et le `T?` de chacun ; tout le reste est une erreur de compilation (E0062). Un marqueur inconnu est E0063.
+Tous les formats partagent un même noyau `toMap` / `fromMap` ; pour ajouter un format, il suffit donc d'un type de la bibliothèque standard avec `parse` / `stringify` sur la `Map` commune, et la macro ne change pas. `derive!(...)` et une clause `from re"..."` peuvent coexister sur un enregistrement. Les types de composant pris en charge sont les scalaires String / Int / Long / Double / Float / Boolean / Short / Byte, un enum, une valeur de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, et le `T?` de chacun ; une liste ou un enregistrement imbriqué est une erreur de compilation (E0062). Un marqueur inconnu est E0063.
 
 <!-- en: 57c99ab3eb -->
 ## Vérifications exécutées à la compilation

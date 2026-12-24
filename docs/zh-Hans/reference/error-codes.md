@@ -633,7 +633,7 @@ public:
 
 修正：先排除 `null`（`if b != null { ... }`、`b ?: default`，或 `b?.method()`/`b?[...]`），让接收者具有确定的非空类型。
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061`：`from re"..."` 或 `shape` 子句不支持的记录组件类型
 
 把文本读成记录的子句遇到了它无法读取的组件类型。
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | 子句 | 它能读取的组件类型 |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`，以及它们的 `T?` |
-| `shape name = json`, `yaml`, `toml` | 与上面相同；枚举；`java.time` 的值；`BigDecimal`、`BigInteger`、`UUID`、`URI`；自己带有这种 shape 的记录；以上类型的 `List[T]` 和 `Map[String, T]`；以及以上任何类型的 `T?` |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`；枚举；`java.time` 的值；`BigDecimal`、`BigInteger`、`UUID`、`URI`；以及以上任何类型的 `T?` |
+| `shape name = json`, `yaml`, `toml` | 与上面相同；自己带有这种 shape 的记录；以上类型的 `List[T]` 和 `Map[String, T]`；以及以上任何类型的 `T?` |
 
 缺失的 `T?` 组件是 `null`。下面这些在任何子句中都是 E0061：键不是字符串的 `Map`、数组、`List[List[S]]`、`List[S?]`，以及没有 shape 的记录：
 
@@ -659,10 +659,10 @@ record R(a: String, b: Inner) { shape doc = json }     // E0061: shape doc = jso
 
 修正：使用表中的类型，或者给嵌套的记录加上它自己的 `shape doc = json`。
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062`：`derive!` 不支持的记录组件类型
 
-`derive!(Json)` 和 `derive!(Yaml)` 只读写标量组件：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`，以及它们的 `T?`。
+`derive!(Json)` 和 `derive!(Yaml)` 读写只有一个值的组件：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`、枚举、`java.time` 的值、`BigDecimal`、`BigInteger`、`UUID`、`URI`，以及以上任何类型的 `T?`。
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-修正：使用标量类型。对于列表和嵌套的记录，用 `shape doc = json` 代替 `derive!`。
+修正：使用上面列出的类型。对于列表和嵌套的记录，用 `shape doc = json` 代替 `derive!`。
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063`：未知的 `derive!` 标记

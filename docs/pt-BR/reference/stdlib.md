@@ -1939,10 +1939,10 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 -->
+<!-- en: 0e54a302f9 -->
 ## Módulo Yaml
 
-Lê e escreve YAML 1.2 como os arquivos de configuração o usam (`onion.Yaml`). Os valores são os de `Json`: um mapa é um `LinkedHashMap`, uma sequência um `ArrayList`, e os escalares correspondem aos mesmos tipos do Java.
+Lê e escreve YAML 1.2 como os arquivos de configuração o usam (`onion.Yaml`). Os valores são os de `Json`: um mapa é um `LinkedHashMap`, uma sequência um `ArrayList`, e os escalares correspondem aos mesmos tipos do Java. Um inteiro maior que `Long` é um `BigInteger`.
 
 | Lê | Exemplo |
 |---|---|
@@ -2015,10 +2015,10 @@ Uma chave ou um texto que seria lido como outra coisa vai entre aspas: com um `:
 
 `Yaml::parse(Yaml::stringify(m))` é igual a `m` para todo `Map` ou `List` que `Yaml::parse` deu. Para um registro com `derive!(Yaml)`, `fromYaml(toYaml(v)) == v`.
 
-<!-- en: df43e02663 -->
+<!-- en: 420b91fc2a -->
 ### Uso com `derive!(Yaml)`
 
-`derive!(Yaml)` dá a um registro de componentes escalares `toYaml` e `fromYaml`, que é `null` para um texto que não serve. Veja [Registros — derive!](specification.md#derive-record-serde-derivation).
+`derive!(Yaml)` dá a um registro plano `toYaml` e `fromYaml`, que é `null` para um texto que não serve. Veja [Registros — derive!](specification.md#derive-record-serde-derivation).
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -2122,7 +2122,7 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` escapa um texto para um XML que o próprio programa monta.
 - Comentários e instruções de processamento ficam de fora.
 
-<!-- en: 3820af7481 -->
+<!-- en: 522157c278 -->
 ## Módulo Config
 
 Lê configurações em JSON por caminhos com pontos, que variáveis de ambiente podem substituir (`onion.Config`). Para YAML ou TOML, use [`Yaml`](#yaml-module) ou [`Toml`](#toml-module):
@@ -2169,7 +2169,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- Os campos do registro são escalares. Só pode faltar um campo `T?` ou com valor padrão, e uma variável vazia conta como não definida.
+- Um campo é um escalar, uma data, um enum ou um `BigDecimal`, não uma lista nem um registro. Só pode faltar um campo `T?` ou com valor padrão, e uma variável vazia conta como não definida.
 - Uma `IllegalStateException` cita todas as variáveis que faltam ou não servem.
 - `Config::env(shape, variables)` lê um mapa em vez disso, para testes.
 
@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Esquece uma chave, ou todas |
 | `cache.size` | Quantas entradas ele contém |
 
-<!-- en: 3f6595362e -->
+<!-- en: 01a17a5ecd -->
 ## Db
 
 SQL sobre JDBC. O driver não vem incluído: é o que o projeto declarar:
@@ -3581,7 +3581,7 @@ Os valores são sempre **vinculados**, nunca colados no SQL, então `WHERE name 
 - Uma List preenche `in (?)`: `db.query("... WHERE id IN (?)", ids)` vira `IN (?, ?, ?)`. Uma List vazia não corresponde a nenhuma linha. Uma List vazia para `not in (?)`, e uma List em qualquer outro lugar, é um erro.
 - Uma constante de enum é gravada pelo nome, como `queryAs` a lê de volta.
 
-Uma transação é confirmada quando o bloco retorna, e desfeita quando ele lança uma exceção, que é relançada. Ela devolve o que o bloco devolve: `val id = db.transaction { t -> t.insert("...") }`. Não há um par `begin`/`commit` para esquecer: se o código entre os dois lança uma exceção, a conexão fica com uma transação aberta, e a próxima instrução, sem relação nenhuma, entra nela.
+Uma transação é confirmada quando o bloco retorna, e desfeita quando ele lança uma exceção, que é relançada. Ela devolve o que o bloco devolve: `val id = db.transaction { t -> t.insert("...") }`. Um bloco que devolve um `Result.Err` também é desfeito, e a chamada devolve esse `Err`. Não há um par `begin`/`commit` para esquecer: se o código entre os dois lança uma exceção, a conexão fica com uma transação aberta, e a próxima instrução, sem relação nenhuma, entra nela.
 
 Uma linha é um `Map` do rótulo da coluna para o valor, na ordem da consulta. É o rótulo, então `SELECT x AS y` dá `y`. Duas colunas com o mesmo rótulo são um erro, em vez de uma se perder em silêncio; dê um alias a uma com `AS`. Uma coluna é encontrada sem distinguir maiúsculas: o H2 informa `ID` para `select id`, e `row["id"]` a lê mesmo assim.
 

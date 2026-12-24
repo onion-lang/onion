@@ -247,7 +247,7 @@ public:
 
 Der Rumpf darf auch Felder deklarieren. Ein `static val` ist eine Konstante des Record-Typs (`Fraction::ZERO`). Ein Instanzfeld wird initialisiert, nachdem die Komponenten gespeichert sind, und zwar bei jeder Erzeugung, auch durch `copy`. Es ist keine Komponente: `equals`, `hashCode`, `toString`, `copy` und Muster ignorieren es, und ein Feld mit dem Namen einer Komponente ist E0009.
 
-<!-- en: 819eb2fc21 -->
+<!-- en: 6a7068fd9d -->
 #### Records mit Muster (`from re"..."`)
 
 Ein Record erhält einen typisierten Parser, wenn direkt nach der Komponentenliste (vor den Obertypen bei `conforms`) ein Regex-Literal steht. `from` ist ein weiches Schlüsselwort: Es wird nur erkannt, wenn unmittelbar ein Regex-Literal folgt, und bleibt sonst ein gewöhnlicher Bezeichner:
@@ -262,9 +262,9 @@ Zwei statische Methoden werden erzeugt:
 - `Access::parse(s: String): Access?`: VERANKERTER Vergleich mit dem ganzen String. Jede Fanggruppe wird in den deklarierten Typ ihrer Komponente umgewandelt; bei Erfolg kommt der Record zurück. Passt der Text nicht **oder** scheitert eine Umwandlung (etwa bei einem nicht numerischen `status`), ist das Ergebnis `null`, was gut mit Smart Casts und dem Elvis-Operator zusammenspielt.
 - `Access::parseAll(text: String): List[Access]`: zerlegt `text` in Zeilen, parst jede, lässt die `null`-Werte weg und liefert die Treffer.
 
-Erlaubte Komponententypen sind `String` (unverändert) und die aus Text lesbaren primitiven Typen `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. Es muss so viele Fanggruppen wie Komponenten geben, und der Regex muss gültig sein. Beides wird beim Kompilieren geprüft (eine falsche Anzahl ist **E0060**, ein fehlerhafter Regex **E0059**); ein nicht unterstützter Komponententyp ist **E0061**.
+Erlaubte Komponententypen sind die Skalare `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, ein Enum, ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI` und `T?` von jedem davon. Es muss so viele Fanggruppen wie Komponenten geben, und der Regex muss gültig sein. Beides wird beim Kompilieren geprüft (eine falsche Anzahl ist **E0060**, ein fehlerhafter Regex **E0059**); ein nicht unterstützter Komponententyp ist **E0061**.
 
-<!-- en: a9ad69a772 -->
+<!-- en: ec0302bea4 -->
 #### `shape`: eine benannte Grenze für einen Record
 
 Eine Klausel `shape name = re"..."` im geschweiften Rumpf eines Records erzeugt eine statische Methode, die ein `Shape[R]` liefert: eine Entsprechung zwischen Text und Record, die selbst ein Wert ist und in beide Richtungen gehen kann. `shape` ist ein weiches Schlüsselwort, das nur an dieser Stelle erkannt wird, und bleibt sonst ein gewöhnlicher Bezeichner.
@@ -289,7 +289,7 @@ record Person(name: String, age: Int) {
 
 Hier sind die Komponentennamen die Schlüssel des Dokuments. Ein fehlender Schlüssel und ein Wert vom falschen Typ sind Defekte, und ein fehlerhaftes Dokument meldet die Zeile, an der es scheiterte. Ein unbekannter Formatname ist **E0076**.
 
-Bei einem `json`-, `yaml`- oder `toml`-Shape sind mehr als Skalare erlaubt: ein Enum; ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID` oder `URI`; ein Record oder `case`-Enum, der selbst ein solches Shape deklariert (gelesen über sein erstes json-Shape, sonst über sein erstes yaml- oder toml-Shape); `List[T]` und `Map[String, T]` davon; und `T?` von alledem, was heißt, dass der Schlüssel fehlen oder `null` sein darf. Ein fehlender Schlüssel nimmt den Standardwert der Komponente an, falls es einen gibt, auch bei `config`. Ein Defekt innerhalb einer Struktur trägt seinen Pfad (`actions[2].owner`), und `jsonSchema()` beschreibt die Dokumente, die ein `json`-Shape liest, als JSON Schema. Andere Formate und Regex-Shapes bleiben bei Skalaren (**E0061**, mit dem Namen der Klausel).
+Bei einem `json`-, `yaml`- oder `toml`-Shape sind mehr als Skalare erlaubt: ein Enum; ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID` oder `URI`; ein Record oder `case`-Enum, der selbst ein solches Shape deklariert (gelesen über sein erstes json-Shape, sonst über sein erstes yaml- oder toml-Shape); `List[T]` und `Map[String, T]` davon; und `T?` von alledem, was heißt, dass der Schlüssel fehlen oder `null` sein darf. Ein fehlender Schlüssel nimmt den Standardwert der Komponente an, falls es einen gibt, auch bei `config`. Ein Defekt innerhalb einer Struktur trägt seinen Pfad (`actions[2].owner`), und `jsonSchema()` beschreibt die Dokumente, die ein `json`-Shape liest, als JSON Schema. Ein `config`- oder Regex-Shape kennt keine Listen, Maps oder verschachtelten Records (**E0061**, mit dem Namen der Klausel).
 
 Ein Record kann **mehrere** Shapes in beliebigen Formaten haben. Bei einem Regex-Shape werden Komponententypen, Gruppenzahl (**E0060**) und Regex (**E0059**) wie bei `from` geprüft.
 
@@ -302,7 +302,7 @@ Was ein Shape bietet und `from` nicht:
 
 Das Shape wird bei jedem Aufruf neu gebaut; binden Sie es an ein `val`, wenn Sie viele Eingaben lesen. `onion.Shapes::regex` ist dieselbe Konstruktion als gewöhnliche API, für ein Shape über einen Typ, den Sie nicht selbst deklariert haben.
 
-<!-- en: aed411e6ba -->
+<!-- en: be44eff58f -->
 #### `derive!`: abgeleitete Serialisierung für Records
 
 `derive!(Format, ...)` nach der Komponentenliste eines Records lässt den Compiler die Serialisierungsmethoden schreiben. Es steht nach einer Klausel `from re"..."` und vor `conforms`.
@@ -329,7 +329,7 @@ Die abgeleiteten Methoden sind statisch. Ein Aufruf am Wert, `v.toJson()`, führ
 - Bei einer Komponente, die NaN oder unendlich ist, wirft `toYaml` eine `IllegalArgumentException`, weil YAML sie nicht zurücklesen kann. `toJson` schreibt dort `null`, und `fromJson` liefert für das Ergebnis `null`.
 - Bei endlichen Werten ergibt Hin und Zurück denselben Wert: `fromJson(toJson(v)) == v`.
 
-Unterstützt werden die acht skalaren primitiven Komponententypen: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. Eine Komponente mit einem anderen Typ ist **E0062**. `derive!` darf neben `from re"..."` am selben Record stehen; beide sind voneinander unabhängig.
+Erlaubte Komponententypen sind die Skalare `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, ein Enum, ein Wert aus `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI` und `T?` von jedem davon. Ein Datum oder ein Enum wird als String geschrieben, ein `BigDecimal` als Zahl mit allen Ziffern. Eine Komponente mit einem anderen Typ ist **E0062**. `derive!` darf neben `from re"..."` am selben Record stehen; beide sind voneinander unabhängig.
 
 <!-- en: 2869c2b6ee -->
 #### Vertragsprädikate: Prüfung der Spezifikation beim Kompilieren

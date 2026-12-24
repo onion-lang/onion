@@ -247,7 +247,7 @@ public:
 
 主体中也可以声明字段。`static val` 是记录类型的常量（`Fraction::ZERO`）。实例字段在组成部分保存之后初始化，每次构造都会执行，`copy` 也包括在内。它不是组成部分：`equals`、`hashCode`、`toString`、`copy` 和模式都会忽略它，与组成部分同名的字段是 E0009。
 
-<!-- en: 819eb2fc21 -->
+<!-- en: 6a7068fd9d -->
 #### 附带模式的记录（`from re"..."`）
 
 在组成部分列表之后（任何 `conforms` 父类型之前）直接附上正则字面量，记录就能由此得到一个带类型的解析器。`from` 是软关键字，只有紧跟正则字面量时才会被识别，所以仍可用作普通标识符：
@@ -262,9 +262,9 @@ record Access(time: String, method: String, path: String, status: Int)
 - `Access::parse(s: String): Access?`：对整个字符串进行锚定匹配。每个捕获组转换为相应组成部分声明的类型，成功时返回记录。不匹配**或**转换失败（例如 `status` 不是数字）时返回 `null`，可以与智能转换和 Elvis 运算符配合使用。
 - `Access::parseAll(text: String): List[Access]`：把 `text` 拆成行，逐行解析，去掉 `null`，返回匹配的结果。
 
-支持的组成部分类型是 `String`（原样使用），以及可以解析的基本类型 `Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。捕获组的数量必须等于组成部分的数量，正则也必须有效。两者都在编译时检查（数量不符是 **E0060**，正则有误是 **E0059**），不支持的组成部分类型是 **E0061**。
+支持的组成部分类型是标量 `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`、枚举、`java.time` 的值、`BigDecimal`、`BigInteger`、`UUID`、`URI`，以及以上任何类型的 `T?`。捕获组的数量必须等于组成部分的数量，正则也必须有效。两者都在编译时检查（数量不符是 **E0060**，正则有误是 **E0059**），不支持的组成部分类型是 **E0061**。
 
-<!-- en: a9ad69a772 -->
+<!-- en: ec0302bea4 -->
 #### `shape`：记录的命名边界
 
 写在记录花括号主体中的 `shape name = re"..."` 子句，会生成一个返回 `Shape[R]` 的静态方法。`Shape[R]` 是文本与记录之间的对应关系，本身是一个值，并且可以是双向的。`shape` 是软关键字，只在这个位置被识别，所以仍可用作普通标识符。
@@ -289,7 +289,7 @@ record Person(name: String, age: Int) {
 
 这里组成部分的名称就是文档的键。缺少键、值的类型不对都是缺陷；格式错误的文档会报告出错的行。未知的格式名是 **E0076**。
 
-`json`、`yaml` 或 `toml` shape 的组成部分可以不限于标量：枚举，`java.time` 的值，`BigDecimal`、`BigInteger`、`UUID` 或 `URI`，自己声明了这种 shape 的记录或 `case` 枚举（通过它的第一个 json shape 读取，没有时用第一个 yaml 或 toml shape），这些类型的 `List[T]` 和 `Map[String, T]`，以及以上任何类型的 `T?`（键可以缺失或为 `null`）。缺失的键会取组成部分的默认值（如果有），`config` 也是如此。结构内部的缺陷带有路径（`actions[2].owner`），`jsonSchema()` 用 JSON Schema 描述 `json` shape 读取的文档。其他格式和正则 shape 只支持标量（**E0061**，会指出是哪个子句）。
+`json`、`yaml` 或 `toml` shape 的组成部分可以不限于标量：枚举，`java.time` 的值，`BigDecimal`、`BigInteger`、`UUID` 或 `URI`，自己声明了这种 shape 的记录或 `case` 枚举（通过它的第一个 json shape 读取，没有时用第一个 yaml 或 toml shape），这些类型的 `List[T]` 和 `Map[String, T]`，以及以上任何类型的 `T?`（键可以缺失或为 `null`）。缺失的键会取组成部分的默认值（如果有），`config` 也是如此。结构内部的缺陷带有路径（`actions[2].owner`），`jsonSchema()` 用 JSON Schema 描述 `json` shape 读取的文档。`config` 和正则 shape 不支持列表、映射和嵌套记录（**E0061**，会指出是哪个子句）。
 
 一个记录可以带有**多个** shape，格式不限。对于正则 shape，组成部分的类型、组的数量（**E0060**）和正则本身（**E0059**）的检查与 `from` 相同。
 
@@ -302,7 +302,7 @@ shape 提供而 `from` 没有的：
 
 每次调用都会重新构建 shape，所以要读取很多输入时，请把它绑定到 `val`。对于不是你声明的类型，可以用普通 API `onion.Shapes::regex` 构建同样的 shape。
 
-<!-- en: aed411e6ba -->
+<!-- en: be44eff58f -->
 #### `derive!`：记录的序列化派生
 
 在记录的组成部分列表之后写上 `derive!(Format, ...)`，编译器就会写出它的序列化方法。它位于 `from re"..."` 子句之后、`conforms` 之前。
@@ -329,7 +329,7 @@ record Point(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json, Yaml)
 - 组成部分是 NaN 或无穷大时，`toYaml` 会抛出 `IllegalArgumentException`，因为 YAML 无法把它读回来。`toJson` 会在那里写入 `null`，而对结果调用 `fromJson` 会返回 `null`。
 - 对于有限的值，往返之后得到相同的值：`fromJson(toJson(v)) == v`。
 
-支持的组成部分类型是八种标量基本类型：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`。其他类型的组成部分是 **E0062**。`derive!` 可以与 `from re"..."` 用在同一个记录上，两者互不影响。
+支持的组成部分类型是标量 `String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`、枚举、`java.time` 的值、`BigDecimal`、`BigInteger`、`UUID`、`URI`，以及以上任何类型的 `T?`。日期和枚举写成字符串，`BigDecimal` 写成保留全部数字的数。其他类型的组成部分是 **E0062**。`derive!` 可以与 `from re"..."` 用在同一个记录上，两者互不影响。
 
 <!-- en: 2869c2b6ee -->
 #### 契约谓词：编译时的规范检查

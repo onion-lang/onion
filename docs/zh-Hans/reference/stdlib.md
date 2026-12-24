@@ -1939,10 +1939,10 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 -->
+<!-- en: 0e54a302f9 -->
 ## Yaml 模块
 
-按照配置文件的用法读写 YAML 1.2（`onion.Yaml`）。得到的值与 `Json` 相同：映射是 `LinkedHashMap`，序列是 `ArrayList`，标量对应同样的 Java 类型。
+按照配置文件的用法读写 YAML 1.2（`onion.Yaml`）。得到的值与 `Json` 相同：映射是 `LinkedHashMap`，序列是 `ArrayList`，标量对应同样的 Java 类型。超出 `Long` 的整数是 `BigInteger`。
 
 | 能读取的内容 | 示例 |
 |---|---|
@@ -2015,10 +2015,10 @@ println(Yaml::stringify(service))
 
 对于 `Yaml::parse` 返回的每个 `Map` 或 `List`，`Yaml::parse(Yaml::stringify(m))` 都等于 `m`。对于带有 `derive!(Yaml)` 的记录，`fromYaml(toYaml(v)) == v`。
 
-<!-- en: df43e02663 -->
+<!-- en: 420b91fc2a -->
 ### 与 `derive!(Yaml)` 一起使用
 
-`derive!(Yaml)` 为组件都是标量的记录加上 `toYaml` 和 `fromYaml`；文本不符合时，`fromYaml` 返回 `null`。见[记录 — derive!](specification.md#derive-record-serde-derivation)。
+`derive!(Yaml)` 为扁平的记录加上 `toYaml` 和 `fromYaml`；文本不符合时，`fromYaml` 返回 `null`。见[记录 — derive!](specification.md#derive-record-serde-derivation)。
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -2122,7 +2122,7 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` 为程序自行拼接的 XML 转义文本。
 - 注释和处理指令会被略去。
 
-<!-- en: 3820af7481 -->
+<!-- en: 522157c278 -->
 ## Config 模块
 
 用点号分隔的路径读取 JSON 设置，并可用环境变量覆盖（`onion.Config`）。YAML 或 TOML 请使用 [`Yaml`](#yaml-module) 或 [`Toml`](#toml-module)：
@@ -2169,7 +2169,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- 记录的字段只能是标量。只有 `T?` 或带默认值的字段可以省略，空的环境变量视为未设置。
+- 字段可以是标量、日期、枚举或 `BigDecimal`，不能是列表或记录。只有 `T?` 或带默认值的字段可以省略，空的环境变量视为未设置。
 - `IllegalStateException` 会列出所有缺少或类型不符的变量。
 - `Config::env(shape, variables)` 则从映射读取，用于测试。
 
@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | 忘记一个键，或全部 |
 | `cache.size` | 其中有多少条目 |
 
-<!-- en: 3f6595362e -->
+<!-- en: 01a17a5ecd -->
 ## Db
 
 通过 JDBC 使用 SQL。驱动不随附，由项目自己声明：
@@ -3581,7 +3581,7 @@ db.close()
 - List 可以填充 `in (?)`：`db.query("... WHERE id IN (?)", ids)` 会变成 `IN (?, ?, ?)`。空 List 不匹配任何行。对 `not in (?)` 使用空 List，或在其他任何位置使用 List，都是错误。
 - 枚举常量按其名称写入，`queryAs` 也按名称读回。
 
-代码块返回时事务提交，抛出异常时事务回滚并重新抛出。它返回代码块的返回值：`val id = db.transaction { t -> t.insert("...") }`。没有可能忘记配对的 `begin`/`commit`：如果手动配对之间的代码抛出异常，连接会留着未结束的事务，之后无关的语句就会加入其中。
+代码块返回时事务提交，抛出异常时事务回滚并重新抛出。它返回代码块的返回值：`val id = db.transaction { t -> t.insert("...") }`。返回 `Result.Err` 的代码块也会回滚，调用返回该 `Err`。没有可能忘记配对的 `begin`/`commit`：如果手动配对之间的代码抛出异常，连接会留着未结束的事务，之后无关的语句就会加入其中。
 
 一行是从列标签到值的 `Map`，按查询的顺序排列。用的是标签，因此 `SELECT x AS y` 得到 `y`。两列标签相同会报错，而不是悄悄丢掉一列；请用 `AS` 为其中一列取别名。列名不区分大小写：H2 对 `select id` 报告 `ID`，`row["id"]` 仍能读取。
 

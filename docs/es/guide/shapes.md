@@ -16,20 +16,20 @@ Ambos derivan de una expresión regular un analizador para un registro. Se difer
 
 En resumen: `from` cuando solo te importan las coincidencias; `shape` cuando también te importa el resto.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## ¿`derive!(Json, Yaml)` o `shape doc = json`? {#derive-or-json-shape}
 
 Ambos convierten un registro en JSON y viceversa. Se diferencian en el alcance y en lo que te da un fallo.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Componentes | escalares y `T?` de un escalar | escalares, fechas, enums, `T?`, `List`, `Map`, registros anidados |
+| Componentes | escalares, fechas, enums, `T?` | escalares, fechas, enums, `T?`, `List`, `Map`, registros anidados |
 | Fallo | `null` | `Outcome` con todos los defectos y su ruta |
 | Formatos | JSON y YAML | JSON; también `= yaml`, `= toml` |
 | Llamada | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Extras | `toMap` / `fromMap` | `jsonSchema()`, leyes |
 
-- **`derive!(Json, Yaml)`:** un registro plano de escalares, quieres la llamada de una línea o necesitas YAML.
+- **`derive!(Json, Yaml)`:** un registro plano, quieres la llamada de una línea o necesitas YAML.
 - **`shape doc = json`:** el registro tiene listas o registros anidados, debes decir *por qué* falló una entrada o necesitas un JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` escribe todos los componentes. `parseLossless` y `printLossless` de un shape `config` no añaden ninguna línea por un valor por defecto usado. Un shape `config` no puede escribir `null` en un componente con valor por defecto, y lanza `IllegalArgumentException`.
 - Los shapes de expresión regular y `derive!` no usan los valores por defecto.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Qué lee cada formato
 
-Solo `json`, `yaml` y `toml` llegan tan lejos. Un shape de expresión regular o `config` se limita a los escalares y, como todos los shapes de un registro leen los mismos componentes, también un registro que los mezcla. E0061 nombra la cláusula que no puede leer el componente.
+Solo `json`, `yaml` y `toml` leen listas, mapas y registros anidados. Un shape de expresión regular o `config` lee un valor por componente: un escalar, una fecha, un enum, un `BigDecimal`, un `UUID`:
 
-Un shape de expresión regular o `config` sí acepta `T?` de un escalar, igual que los demás: una clave ausente, o un grupo de captura que no participó en la coincidencia, se lee como `null` y no como el valor sustituto no nulo que recibe un componente no anulable que falta (`""` para un `String`). `derive!(Json, Yaml)` también acepta `T?`: una clave ausente o un null de JSON se lee como `null`, y un componente `null` se escribe como un `null` real de JSON/YAML, sin omitir la clave. En ambos casos, una clave presente con el tipo incorrecto hace fallar todo el registro.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Como todos los shapes de un registro leen los mismos componentes, un registro que los mezcla tiene el mismo límite. E0061 nombra la cláusula que no puede leer el componente.
+
+Un shape de expresión regular o `config` sí acepta `T?`, igual que los demás: una clave ausente, o un grupo de captura que no participó en la coincidencia, se lee como `null` y no como el valor sustituto no nulo que recibe un componente no anulable que falta (`""` para un `String`). `derive!(Json, Yaml)` también acepta `T?`: una clave ausente o un null de JSON se lee como `null`, y un componente `null` se escribe como un `null` real de JSON/YAML, sin omitir la clave. En ambos casos, una clave presente con el tipo incorrecto hace fallar todo el registro.
 
 <!-- en: c74b8c01ce -->
 ### Uno de varios {#one-of-several}

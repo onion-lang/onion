@@ -16,20 +16,20 @@ Keduanya menurunkan pengurai untuk record dari sebuah regex. Bedanya terletak pa
 
 Singkatnya: `from` jika Anda hanya peduli pada yang cocok; `shape` jika Anda juga peduli pada sisanya.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` atau `shape doc = json`? {#derive-or-json-shape}
 
 Keduanya mengubah record menjadi JSON dan sebaliknya. Bedanya terletak pada jangkauan dan apa yang Anda peroleh saat gagal.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Komponen | skalar dan `T?` dari skalar | skalar, tanggal, enum, `T?`, `List`, `Map`, record bersarang |
+| Komponen | skalar, tanggal, enum, `T?` | skalar, tanggal, enum, `T?`, `List`, `Map`, record bersarang |
 | Kegagalan | `null` | `Outcome` dengan setiap cacat dan jalurnya |
 | Format | JSON dan YAML | JSON; juga `= yaml`, `= toml` |
 | Panggilan | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Tambahan | `toMap` / `fromMap` | `jsonSchema()`, hukum |
 
-- **`derive!(Json, Yaml)`:** record datar berisi skalar, Anda menginginkan panggilan satu baris, atau memerlukan YAML.
+- **`derive!(Json, Yaml)`:** record datar, Anda menginginkan panggilan satu baris, atau memerlukan YAML.
 - **`shape doc = json`:** record memiliki list atau record bersarang, Anda harus menyatakan *mengapa* masukan gagal, atau memerlukan JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` menulis setiap komponen. `parseLossless` dan `printLossless` dari shape `config` tidak menambah baris untuk nilai bawaan yang dipakai. Shape `config` tidak dapat menulis `null` untuk komponen yang memiliki nilai bawaan, dan melempar `IllegalArgumentException`.
 - Shape regex dan `derive!` tidak memakai nilai bawaan.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Yang dibaca setiap format
 
-Hanya `json`, `yaml`, dan `toml` yang menjangkau sejauh ini. Shape regex atau `config` terbatas pada skalar, dan karena semua shape sebuah record membaca komponen yang sama, record yang mencampurnya pun demikian. E0061 menyebut klausa yang tidak dapat membaca komponen itu.
+Hanya `json`, `yaml`, dan `toml` yang membaca daftar, map, dan record bersarang. Shape regex atau `config` membaca satu nilai per komponen: skalar, tanggal, enum, `BigDecimal`, `UUID`:
 
-Shape regex atau `config` juga menerima `T?` dari skalar, sama seperti yang lain: kunci yang tidak ada, atau grup tangkapan yang tidak ikut dalam pencocokan, dibaca sebagai `null`, bukan nilai pengganti bukan-null yang diperoleh komponen non-nullable yang hilang (`""` untuk `String`). `derive!(Json, Yaml)` juga menerima `T?`: kunci yang hilang atau null JSON dibaca sebagai `null`, dan komponen `null` ditulis sebagai `null` JSON/YAML yang sesungguhnya, bukan kunci yang dihilangkan. Pada keduanya, kunci yang ada tetapi tipenya salah tetap menggagalkan seluruh record.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Karena semua shape sebuah record membaca komponen yang sama, record yang mencampurnya pun demikian. E0061 menyebut klausa yang tidak dapat membaca komponen itu.
+
+Shape regex atau `config` juga menerima `T?`, sama seperti yang lain: kunci yang tidak ada, atau grup tangkapan yang tidak ikut dalam pencocokan, dibaca sebagai `null`, bukan nilai pengganti bukan-null yang diperoleh komponen non-nullable yang hilang (`""` untuk `String`). `derive!(Json, Yaml)` juga menerima `T?`: kunci yang hilang atau null JSON dibaca sebagai `null`, dan komponen `null` ditulis sebagai `null` JSON/YAML yang sesungguhnya, bukan kunci yang dihilangkan. Pada keduanya, kunci yang ada tetapi tipenya salah tetap menggagalkan seluruh record.
 
 <!-- en: c74b8c01ce -->
 ### Salah satu dari beberapa {#one-of-several}

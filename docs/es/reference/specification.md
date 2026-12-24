@@ -247,7 +247,7 @@ public:
 
 El cuerpo también puede declarar campos. Un `static val` es una constante del tipo del registro (`Fraction::ZERO`). Un campo de instancia se inicializa después de guardar los componentes, en cada construcción, incluida `copy`. No es un componente: `equals`, `hashCode`, `toString`, `copy` y los patrones lo ignoran, y un campo con el nombre de un componente es E0009.
 
-<!-- en: 819eb2fc21 -->
+<!-- en: 6a7068fd9d -->
 #### Registros con patrón (`from re"..."`)
 
 Un registro puede obtener un analizador con tipos si se le añade un literal de expresión regular justo después de la lista de componentes (antes de los supertipos de `conforms`). `from` es una palabra clave contextual: solo se reconoce cuando le sigue inmediatamente un literal de expresión regular, así que sirve también como identificador corriente:
@@ -262,9 +262,9 @@ Se generan dos métodos estáticos:
 - `Access::parse(s: String): Access?`: coincidencia ANCLADA de toda la cadena. Cada grupo de captura se convierte al tipo declarado de su componente, y si todo va bien se devuelve el registro. Si no hay coincidencia **o** falla una conversión (por ejemplo, un `status` no numérico), devuelve `null`, que se combina bien con las conversiones inteligentes y el operador Elvis.
 - `Access::parseAll(text: String): List[Access]`: divide `text` en líneas, analiza cada una, descarta los `null` y devuelve las coincidencias.
 
-Los tipos de componente admitidos son `String` (sin cambios) y los primitivos que se pueden leer de un texto: `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. El número de grupos de captura debe ser igual al de componentes y la expresión regular debe ser válida. Ambas cosas se comprueban al compilar (un número distinto es **E0060** y una expresión mal formada, **E0059**), y un tipo de componente no admitido es **E0061**.
+Los tipos de componente admitidos son los escalares `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum, un valor de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, y `T?` de cualquiera de ellos. El número de grupos de captura debe ser igual al de componentes y la expresión regular debe ser válida. Ambas cosas se comprueban al compilar (un número distinto es **E0060** y una expresión mal formada, **E0059**), y un tipo de componente no admitido es **E0061**.
 
-<!-- en: a9ad69a772 -->
+<!-- en: ec0302bea4 -->
 #### `shape`: una frontera con nombre para un registro
 
 Una cláusula `shape name = re"..."`, escrita dentro del cuerpo entre llaves de un registro, genera un método estático que devuelve un `Shape[R]`: una correspondencia entre texto y registro que es un valor más y puede funcionar en los dos sentidos. `shape` es una palabra clave contextual, reconocida solo en esta posición, así que sirve también como identificador corriente.
@@ -289,7 +289,7 @@ record Person(name: String, age: Int) {
 
 Aquí los nombres de los componentes son las claves del documento. Una clave que falta y un valor de tipo incorrecto son defectos, y un documento mal formado indica la línea en la que falló. Un nombre de formato desconocido es **E0076**.
 
-Los componentes de un shape `json`, `yaml` o `toml` pueden ir más allá de los escalares: un enum; un valor de `java.time`, `BigDecimal`, `BigInteger`, `UUID` o `URI`; un registro o enum con `case` que declare un shape así (se lee con su primer shape json o, si no tiene, con el primero yaml o toml); `List[T]` y `Map[String, T]` de todos ellos; y `T?` de cualquiera, lo que significa que la clave puede faltar o ser `null`. Una clave ausente toma el valor por defecto del componente, si lo tiene, también en `config`. Un defecto dentro de una estructura lleva su ruta (`actions[2].owner`), y `jsonSchema()` describe como JSON Schema los documentos que lee un shape `json`. Los demás formatos y los shapes de expresión regular se limitan a los escalares (**E0061**, que nombra la cláusula).
+Los componentes de un shape `json`, `yaml` o `toml` pueden ir más allá de los escalares: un enum; un valor de `java.time`, `BigDecimal`, `BigInteger`, `UUID` o `URI`; un registro o enum con `case` que declare un shape así (se lee con su primer shape json o, si no tiene, con el primero yaml o toml); `List[T]` y `Map[String, T]` de todos ellos; y `T?` de cualquiera, lo que significa que la clave puede faltar o ser `null`. Una clave ausente toma el valor por defecto del componente, si lo tiene, también en `config`. Un defecto dentro de una estructura lleva su ruta (`actions[2].owner`), y `jsonSchema()` describe como JSON Schema los documentos que lee un shape `json`. Un shape `config` o de expresión regular no admite listas, mapas ni registros anidados (**E0061**, que nombra la cláusula).
 
 Un registro puede llevar **varios** shapes, de cualquier formato. En un shape de expresión regular, los tipos de los componentes, el número de grupos (**E0060**) y la expresión (**E0059**) se comprueban como en `from`.
 
@@ -302,7 +302,7 @@ Lo que da un shape y no da `from`:
 
 El shape se reconstruye en cada llamada, así que guárdalo en un `val` cuando leas muchas entradas. `onion.Shapes::regex` es la misma construcción como API corriente, para un shape sobre un tipo que no has declarado tú.
 
-<!-- en: aed411e6ba -->
+<!-- en: be44eff58f -->
 #### `derive!`: serialización derivada para registros
 
 `derive!(Format, ...)`, después de la lista de componentes de un registro, hace que el compilador escriba sus métodos de serialización. Va después de una cláusula `from re"..."` y antes de `conforms`.
@@ -329,7 +329,7 @@ Los métodos derivados son estáticos. Una llamada sobre el valor, `v.toJson()`,
 - Con un componente NaN o infinito, `toYaml` lanza `IllegalArgumentException`, porque YAML no puede volver a leerlo. `toJson` escribe `null` en su lugar, y `fromJson` del resultado devuelve `null`.
 - Con valores finitos, la ida y vuelta da el mismo valor: `fromJson(toJson(v)) == v`.
 
-Los tipos de componente admitidos son los ocho primitivos escalares: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`. Un componente de otro tipo es **E0062**. `derive!` puede convivir con `from re"..."` en el mismo registro; las dos funciones son independientes.
+Los tipos de componente admitidos son los escalares `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum, un valor de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, y `T?` de cualquiera de ellos. Una fecha o un enum se escribe como texto, y un `BigDecimal` como un número con todos sus dígitos. Un componente de otro tipo es **E0062**. `derive!` puede convivir con `from re"..."` en el mismo registro; las dos funciones son independientes.
 
 <!-- en: 2869c2b6ee -->
 #### Predicados de contrato: comprobaciones de la especificación al compilar

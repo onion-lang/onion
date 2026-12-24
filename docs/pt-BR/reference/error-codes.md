@@ -633,7 +633,7 @@ public:
 
 Correção: descarte antes o `null` (`if b != null { ... }`, `b ?: default`, ou `b?.method()`/`b?[...]`) para que o receptor tenha um tipo definido e não nulo.
 
-<!-- en: 8b13cb77c7 -->
+<!-- en: 87d02d73c4 -->
 ### `E0061`: tipo de componente não aceito por `from re"..."` ou uma cláusula `shape`
 
 Uma cláusula que lê texto e cria um registro encontrou um componente de um tipo que não consegue ler.
@@ -645,8 +645,8 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 
 | Cláusula | Tipos de componente que ela lê |
 |---|---|
-| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, e `T?` deles |
-| `shape name = json`, `yaml`, `toml` | os mesmos; um enum; um valor de `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; um registro com um shape próprio deste tipo; `List[T]` e `Map[String, T]` de todos eles; e `T?` de qualquer um |
+| `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`; um enum; um valor de `java.time`; `BigDecimal`, `BigInteger`, `UUID`, `URI`; e `T?` de qualquer um |
+| `shape name = json`, `yaml`, `toml` | os mesmos; um registro com um shape próprio deste tipo; `List[T]` e `Map[String, T]` de todos eles; e `T?` de qualquer um |
 
 Um componente `T?` ausente é `null`. Isto é E0061 em qualquer cláusula: um `Map` com outras chaves, um array, `List[List[S]]`, `List[S?]` e um registro sem shape:
 
@@ -659,10 +659,10 @@ Todos os shapes de um registro leem os mesmos componentes. Por isso, um registro
 
 Correção: use um tipo da tabela, ou dê ao registro aninhado o seu próprio `shape doc = json`.
 
-<!-- en: cbccf6134d -->
+<!-- en: 060bb28f85 -->
 ### `E0062`: tipo de componente não aceito por `derive!`
 
-`derive!(Json)` e `derive!(Yaml)` só leem e escrevem componentes escalares: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, e `T?` deles.
+`derive!(Json)` e `derive!(Yaml)` leem e escrevem componentes que são um único valor: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, um enum, um valor de `java.time`, `BigDecimal`, `BigInteger`, `UUID`, `URI`, e `T?` de qualquer um deles.
 
 ```onion
 record Inner(z: Int)
@@ -677,7 +677,7 @@ Person::fromJson("{\"name\": \"Ko\"}")                 // ok: nickname() is null
 Person::fromJson("{\"name\": \"Ko\", \"nickname\": 5}") // null: nickname present as a number
 ```
 
-Correção: use um tipo escalar. Para listas e registros aninhados, use `shape doc = json` no lugar de `derive!`.
+Correção: use um tipo da lista acima. Para listas e registros aninhados, use `shape doc = json` no lugar de `derive!`.
 
 <!-- en: 9f1941d6d1 -->
 ### `E0063`: marcador de `derive!` desconhecido

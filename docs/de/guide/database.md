@@ -115,7 +115,7 @@ db.close()
 
 Ein Tabellen- oder Spaltenname kann kein `?` sein. Wenn ein Benutzer ihn wählt, schlagen Sie ihn in einer eigenen Liste nach.
 
-<!-- en: 3dbfa9c83d -->
+<!-- en: a2d6a1594e -->
 ## Transaktionen
 
 Alles im Block geschieht, oder nichts davon:
@@ -146,6 +146,7 @@ refused
 
 - Am Ende des Blocks wird bestätigt (Commit), bei einer Exception zurückgerollt.
 - Der Aufruf liefert, was der Block liefert: `val id = db.transaction { t -> t.insert("...") }`.
+- Ein Block, der ein `Result.Err` zurückgibt, wird ebenfalls zurückgerollt, und der Aufruf gibt dieses `Err` zurück.
 - Verwenden Sie für jede Anweisung im Block die übergebene Verbindung, hier `t`.
 - Halten Sie ihn kurz. Rufen Sie keinen anderen Dienst auf, solange eine Transaktion offen ist.
 

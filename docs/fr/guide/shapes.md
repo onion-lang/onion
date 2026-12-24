@@ -16,20 +16,20 @@ Les deux dérivent d'une expression régulière un analyseur pour un enregistrem
 
 En bref : `from` quand seules les correspondances vous intéressent ; `shape` quand le reste compte aussi.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` ou `shape doc = json` ? {#derive-or-json-shape}
 
 Les deux transforment un enregistrement en JSON et inversement. Ils diffèrent par leur portée et par ce qu'un échec vous donne.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Composants | scalaires et `T?` d'un scalaire | scalaires, dates, enums, `T?`, `List`, `Map`, enregistrements imbriqués |
+| Composants | scalaires, dates, enums, `T?` | scalaires, dates, enums, `T?`, `List`, `Map`, enregistrements imbriqués |
 | Échec | `null` | `Outcome` avec chaque défaut et son chemin |
 | Formats | JSON et YAML | JSON ; aussi `= yaml`, `= toml` |
 | Appel | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | En plus | `toMap` / `fromMap` | `jsonSchema()`, lois |
 
-- **`derive!(Json, Yaml)` :** un enregistrement plat de scalaires, vous voulez l'appel en une ligne, ou il vous faut du YAML.
+- **`derive!(Json, Yaml)` :** un enregistrement plat, vous voulez l'appel en une ligne, ou il vous faut du YAML.
 - **`shape doc = json` :** l'enregistrement contient des listes ou des enregistrements imbriqués, vous devez dire *pourquoi* une entrée a échoué, ou il vous faut un JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` écrit tous les composants. `parseLossless` et `printLossless` d'un shape `config` n'ajoutent aucune ligne pour une valeur par défaut utilisée. Un shape `config` ne peut pas écrire `null` pour un composant à valeur par défaut, et lève `IllegalArgumentException`.
 - Un shape à expression régulière et `derive!` n'utilisent pas les valeurs par défaut.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Ce que lit chaque format
 
-Seuls `json`, `yaml` et `toml` vont aussi loin. Un shape à expression régulière ou `config` s'en tient aux scalaires et, comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange aussi. E0061 nomme la clause qui ne peut pas lire le composant.
+Seuls `json`, `yaml` et `toml` lisent des listes, des maps et des enregistrements imbriqués. Un shape à expression régulière ou `config` lit une valeur par composant : un scalaire, une date, un enum, un `BigDecimal`, un `UUID` :
 
-Un shape à expression régulière ou `config` accepte néanmoins `T?` d'un scalaire, comme les autres : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Comme tous les shapes d'un enregistrement lisent les mêmes composants, un enregistrement qui les mélange a la même limite. E0061 nomme la clause qui ne peut pas lire le composant.
+
+Un shape à expression régulière ou `config` accepte néanmoins `T?`, comme les autres : une clé absente, ou un groupe de capture qui n'a pas participé à la correspondance, se lit `null`, et non comme la valeur de substitution non nulle que reçoit un composant non nullable absent (`""` pour une `String`). `derive!(Json, Yaml)` accepte aussi `T?` : une clé absente ou un null JSON se lit `null`, et un composant `null` s'écrit comme un vrai `null` JSON/YAML, sans omettre la clé. Dans les deux cas, une clé présente du mauvais type fait échouer tout l'enregistrement.
 
 <!-- en: c74b8c01ce -->
 ### Un parmi plusieurs {#one-of-several}

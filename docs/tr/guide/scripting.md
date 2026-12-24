@@ -114,7 +114,7 @@ val one  = Access::parse(line)                          // Access? (null on no m
 
 `null` almak yerine bir satırın neden başarısız olduğunu öğrenmek için `shape` bölümü kullanın. Shape kılavuzunda [hangisinin kullanılacağını](shapes.md#from-re-or-shape) gösteren bir tablo vardır.
 
-<!-- en: d4532a9144 -->
+<!-- en: 6014fea5de -->
 ## `derive!` ile Serileştirme Türetme
 
 `derive!(Json)` / `derive!(Yaml)`, bir biçimin iki yönünü de record'un biçiminden üretir; elle serileştirici yazılmaz. `derive!` bir tip sınıfı değil, makrodur (`!`, kullanıldığı yerde açıldığını belirtir). `u.toJson()` ile yazın, `User::fromJson(s)` ile okuyun.
@@ -128,7 +128,7 @@ u.toYaml()                   // name: ko\nage: 3
 val b = User::fromYaml(s)    // User?
 ```
 
-Tüm biçimler tek bir `toMap` / `fromMap` çekirdeğini paylaşır; bu yüzden biçim eklemek için ortak `Map` üzerinde `parse` / `stringify` sunan bir standart kütüphane tipi yeter, makro değişmez. `derive!(...)` ile `from re"..."` bölümü aynı record'da bulunabilir. Desteklenen bileşen tipleri String / Int / Long / Double / Float / Boolean / Short / Byte skalerleri ve bunların `T?` biçimidir; başka her şey derleme hatasıdır (E0062). Bilinmeyen bir işaretleyici E0063'tür.
+Tüm biçimler tek bir `toMap` / `fromMap` çekirdeğini paylaşır; bu yüzden biçim eklemek için ortak `Map` üzerinde `parse` / `stringify` sunan bir standart kütüphane tipi yeter, makro değişmez. `derive!(...)` ile `from re"..."` bölümü aynı record'da bulunabilir. Desteklenen bileşen tipleri String / Int / Long / Double / Float / Boolean / Short / Byte skalerleri, enum, `java.time` değeri, `BigDecimal`, `BigInteger`, `UUID`, `URI` ve bunların `T?` biçimidir; liste veya iç içe record derleme hatasıdır (E0062). Bilinmeyen bir işaretleyici E0063'tür.
 
 <!-- en: 57c99ab3eb -->
 ## Derlemenin Çalıştırdığı Denetimler

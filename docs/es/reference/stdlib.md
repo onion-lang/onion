@@ -1939,10 +1939,10 @@ val obj = Json::parse("{\"tags\": [\"a\", \"b\"]}")
 val tags = Json::asArray(Json::get(obj, "tags"))   // List, or null if "tags" wasn't an array
 ```
 
-<!-- en: 136aa54834 -->
+<!-- en: 0e54a302f9 -->
 ## Módulo Yaml
 
-Lee y escribe YAML 1.2 tal como lo usan los archivos de configuración (`onion.Yaml`). Los valores son los de `Json`: un mapa es un `LinkedHashMap`, una secuencia un `ArrayList`, y los escalares corresponden a los mismos tipos de Java.
+Lee y escribe YAML 1.2 tal como lo usan los archivos de configuración (`onion.Yaml`). Los valores son los de `Json`: un mapa es un `LinkedHashMap`, una secuencia un `ArrayList`, y los escalares corresponden a los mismos tipos de Java. Un entero mayor que `Long` es un `BigInteger`.
 
 | Lee | Ejemplo |
 |---|---|
@@ -2015,10 +2015,10 @@ Se entrecomilla una clave o un texto que se leería como otra cosa: con un `:` o
 
 `Yaml::parse(Yaml::stringify(m))` es igual a `m` para todo `Map` o `List` que haya dado `Yaml::parse`. Para un registro con `derive!(Yaml)`, `fromYaml(toYaml(v)) == v`.
 
-<!-- en: df43e02663 -->
+<!-- en: 420b91fc2a -->
 ### Uso con `derive!(Yaml)`
 
-`derive!(Yaml)` da a un registro de componentes escalares `toYaml` y `fromYaml`, que es `null` para un texto que no encaja. Consulta [Registros — derive!](specification.md#derive-record-serde-derivation).
+`derive!(Yaml)` da a un registro plano `toYaml` y `fromYaml`, que es `null` para un texto que no encaja. Consulta [Registros — derive!](specification.md#derive-record-serde-derivation).
 
 ```onion
 record ServerConfig(host: String, port: Int, debug: Boolean) derive!(Yaml)
@@ -2122,7 +2122,7 @@ println(Xml::pretty(order))         // the same over several lines
 - `Xml::escape(text)` escapa un texto para un XML que el propio programa compone.
 - Los comentarios y las instrucciones de procesamiento se omiten.
 
-<!-- en: 3820af7481 -->
+<!-- en: 522157c278 -->
 ## Módulo Config
 
 Lee ajustes en JSON mediante rutas con puntos, y las variables de entorno pueden sustituirlos (`onion.Config`). Para YAML o TOML, usa [`Yaml`](#yaml-module) o [`Toml`](#toml-module):
@@ -2169,7 +2169,7 @@ record Settings(databaseUrl: String, workers: Int = 4) { shape doc = json }
 val settings = Config::env(Settings::doc())   // DATABASE_URL and WORKERS
 ```
 
-- Los campos del registro son escalares. Solo se puede omitir uno de tipo `T?` o con valor por defecto, y una variable vacía cuenta como no definida.
+- Un campo es un escalar, una fecha, un enum o un `BigDecimal`, no una lista ni un registro. Solo se puede omitir uno de tipo `T?` o con valor por defecto, y una variable vacía cuenta como no definida.
 - Una `IllegalStateException` nombra todas las variables que faltan o no encajan.
 - `Config::env(shape, variables)` lee en cambio un mapa, para las pruebas.
 
@@ -3546,7 +3546,7 @@ val name = users.get(42L) { loadName(42L) }          // loads it only when it is
 | `cache.remove(key)`, `cache.clear()` | Olvida una clave, o todas |
 | `cache.size` | Cuántas entradas contiene |
 
-<!-- en: 3f6595362e -->
+<!-- en: 01a17a5ecd -->
 ## Db
 
 SQL sobre JDBC. El controlador no viene incluido: es el que declare el proyecto:
@@ -3581,7 +3581,7 @@ Los valores siempre van **enlazados**, nunca pegados en el SQL, así que `WHERE 
 - Una List rellena `in (?)`: `db.query("... WHERE id IN (?)", ids)` se convierte en `IN (?, ?, ?)`. Una List vacía no coincide con ninguna fila. Una List vacía para `not in (?)`, y una List en cualquier otro lugar, es un error.
 - Una constante de enum se escribe con su nombre, tal como `queryAs` la vuelve a leer.
 
-Una transacción se confirma cuando el bloque retorna, y se deshace cuando lanza una excepción, que se vuelve a lanzar. Devuelve lo que devuelve el bloque: `val id = db.transaction { t -> t.insert("...") }`. No hay un par `begin`/`commit` que olvidar: si el código entre los dos lanza una excepción, la conexión se queda con una transacción abierta y la siguiente sentencia, sin relación alguna, se une a ella.
+Una transacción se confirma cuando el bloque retorna, y se deshace cuando lanza una excepción, que se vuelve a lanzar. Devuelve lo que devuelve el bloque: `val id = db.transaction { t -> t.insert("...") }`. Un bloque que devuelve un `Result.Err` también se deshace, y la llamada devuelve ese `Err`. No hay un par `begin`/`commit` que olvidar: si el código entre los dos lanza una excepción, la conexión se queda con una transacción abierta y la siguiente sentencia, sin relación alguna, se une a ella.
 
 Una fila es un `Map` de etiqueta de columna a valor, en el orden de la consulta. Es la etiqueta, así que `SELECT x AS y` da `y`. Dos columnas con la misma etiqueta son un error, en vez de perder una en silencio; pon un alias a una con `AS`. Una columna se encuentra sin distinguir mayúsculas: H2 da `ID` para `select id`, y `row["id"]` la lee igual.
 

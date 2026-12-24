@@ -16,20 +16,20 @@ Cả hai đều sinh bộ phân tích cho record từ biểu thức chính quy. 
 
 Tóm lại: dùng `from` khi chỉ quan tâm đến phần khớp; dùng `shape` khi quan tâm cả phần còn lại.
 
-<!-- en: d902db8ff1 -->
+<!-- en: a750fa35e5 -->
 ## `derive!(Json, Yaml)` hay `shape doc = json`? {#derive-or-json-shape}
 
 Cả hai đều chuyển record thành JSON và ngược lại. Chúng khác nhau ở phạm vi và những gì bạn nhận được khi thất bại.
 
 |  | `derive!(Json, Yaml)` | `shape doc = json` |
 |---|---|---|
-| Thành phần | kiểu vô hướng và `T?` của kiểu vô hướng | kiểu vô hướng, ngày tháng, enum, `T?`, `List`, `Map`, record lồng nhau |
+| Thành phần | kiểu vô hướng, ngày tháng, enum, `T?` | kiểu vô hướng, ngày tháng, enum, `T?`, `List`, `Map`, record lồng nhau |
 | Thất bại | `null` | `Outcome` với mọi khiếm khuyết và đường dẫn của chúng |
 | Định dạng | JSON và YAML | JSON; cả `= yaml`, `= toml` |
 | Lời gọi | `u.toJson()`, `User::fromJson(s)` | `Doc::doc().print(d)`, `Doc::doc().parse(s)` |
 | Thêm | `toMap` / `fromMap` | `jsonSchema()`, các luật |
 
-- **`derive!(Json, Yaml)`:** record phẳng gồm các kiểu vô hướng, bạn muốn lời gọi một dòng, hoặc cần YAML.
+- **`derive!(Json, Yaml)`:** record phẳng, bạn muốn lời gọi một dòng, hoặc cần YAML.
 - **`shape doc = json`:** record có list hoặc record lồng nhau, bạn phải nói rõ *vì sao* đầu vào thất bại, hoặc cần JSON Schema.
 
 <!-- en: 8a2247b95e -->
@@ -263,12 +263,25 @@ println(Service::doc().parse("{\"host\": \"a\", \"note\": null}").get())
 - `print` ghi mọi thành phần. `parseLossless` và `printLossless` của shape `config` không thêm dòng cho giá trị mặc định đã dùng. Shape `config` không ghi được `null` cho thành phần có giá trị mặc định, và ném `IllegalArgumentException`.
 - Shape biểu thức chính quy và `derive!` không dùng giá trị mặc định.
 
-<!-- en: 9693a76422 -->
+<!-- en: c64a14effd -->
 ### Mỗi định dạng đọc được gì
 
-Chỉ `json`, `yaml` và `toml` đi xa đến vậy. Shape biểu thức chính quy hoặc `config` chỉ dùng kiểu vô hướng; và vì mọi shape của một record đọc cùng các thành phần, record trộn chúng cũng vậy. E0061 nêu tên mệnh đề không đọc được thành phần đó.
+Chỉ `json`, `yaml` và `toml` đọc danh sách, map và record lồng nhau. Shape biểu thức chính quy hoặc `config` đọc một giá trị cho mỗi thành phần: kiểu vô hướng, ngày tháng, enum, `BigDecimal`, `UUID`:
 
-Shape biểu thức chính quy hoặc `config` cũng nhận `T?` của kiểu vô hướng như các shape khác: khóa vắng mặt, hoặc nhóm bắt giữ không tham gia vào lần khớp, được đọc là `null` thay vì giá trị thế chỗ khác null mà một thành phần không cho phép null nhận khi bị thiếu (`""` với `String`). `derive!(Json, Yaml)` cũng nhận `T?`: khóa thiếu hoặc null của JSON được đọc là `null`, và thành phần `null` được ghi thành `null` thật của JSON/YAML, không phải bỏ khóa. Dù cách nào, khóa có mặt nhưng sai kiểu vẫn làm cả record thất bại.
+```onion
+import { java.time.Instant }
+
+enum Level { INFO, WARN, ERROR }
+record Line(at: Instant, level: Level, text: String) from re"(\S+) (\w+) (.*)"
+
+val line = Line::parse("2026-12-24T10:00:00Z WARN disk is full")
+println(line?.level())                                        // WARN
+println(Line::parse("2026-12-24T10:00:00Z LOUD disk"))        // null: no such Level
+```
+
+Vì mọi shape của một record đọc cùng các thành phần, record trộn chúng cũng vậy. E0061 nêu tên mệnh đề không đọc được thành phần đó.
+
+Shape biểu thức chính quy hoặc `config` cũng nhận `T?` như các shape khác: khóa vắng mặt, hoặc nhóm bắt giữ không tham gia vào lần khớp, được đọc là `null` thay vì giá trị thế chỗ khác null mà một thành phần không cho phép null nhận khi bị thiếu (`""` với `String`). `derive!(Json, Yaml)` cũng nhận `T?`: khóa thiếu hoặc null của JSON được đọc là `null`, và thành phần `null` được ghi thành `null` thật của JSON/YAML, không phải bỏ khóa. Dù cách nào, khóa có mặt nhưng sai kiểu vẫn làm cả record thất bại.
 
 <!-- en: c74b8c01ce -->
 ### Một trong nhiều loại {#one-of-several}

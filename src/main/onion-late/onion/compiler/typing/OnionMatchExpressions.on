@@ -972,6 +972,18 @@ public:
     }
     if elseTerm == null { return Absent::noTerm() }
 
+    if branchExpected == null {
+      val blocks: List[AST.BlockExpression] = new ArrayList[AST.BlockExpression](caseNodes)
+      val terms: List[TypedAST.Term] = new ArrayList[TypedAST.Term](caseTerms)
+      if elseBlock != null {
+        blocks.add(elseBlock as AST.BlockExpression)
+        terms.add(elseTerm as TypedAST.Term)
+      }
+      sel.pinEmptyBranches(blocks, terms, context)
+      for var i: Int = 0; i < caseTerms.size(); i++ { caseTerms[i] = terms[i] }
+      if elseBlock != null { elseTerm = terms[caseTerms.size()] }
+    }
+
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
       // A value with no default has nothing to yield when no case matches (#3945). A match

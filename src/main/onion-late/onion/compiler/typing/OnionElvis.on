@@ -57,9 +57,14 @@ public:
     val right00: TypedAST.Term? = host.typed(node.rhs(), context, rightExpected as TypedAST.Type)
     if right00 == null { return Absent::noTerm() }
     val left = left0 as TypedAST.Term
-    val right0 = right00 as TypedAST.Term
     val leftT = left.`type`()
     val leftNonNull = nonNullOf(leftT)
+    var right0 = right00 as TypedAST.Term
+    // `m[k] ?: []`: the literal takes the left's type when it does not fit as it is.
+    if !leftNonNull.isBasicType() && !leftNonNull.isBottomType() && !TypedAST.TypeRules::isAssignable(leftNonNull, nonNullOf(right0.`type`())) {
+      val fitted = host.typedFor(node.rhs(), leftNonNull, context)
+      if fitted != null { right0 = fitted as TypedAST.Term }
+    }
     // Both branches must leave the same stack type: a primitive fallback is boxed for the left's slot.
     val right = if right0.isBasicType() && !leftNonNull.isBasicType() { host.boxForSlot(right0, leftT) } else { right0 }
     val rightNonNull = nonNullOf(right.`type`())

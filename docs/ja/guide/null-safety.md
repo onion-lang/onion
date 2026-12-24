@@ -98,6 +98,7 @@ val other: Shape = found.getOrElse(new Square(2))
 ```
 
 - `orElse`、`orElseGet`、`recover`、`recoverWith` も同じです。`Option`、`Result`、`Outcome`、`Future` で使えます。
+- 空のリテラルは値の型になります。`Map[String, List[Int]]` に対する `m[key] ?: []` は `List[Int]` です。
 - 共通の型が `Object` しかないときはエラーです。`?:` では E0001、メソッドでは E0005 になります。
 
 ### 右辺に制御式を書けるElvis

@@ -76,7 +76,7 @@ val list: List[String] = new ArrayList[String]()  // Interface type
 <!-- en: 24f58be676 -->
 ### Listen- und Map-Typen
 
-Am häufigsten brauchst du `List[T]` und `Map[K, V]`. Für beide gibt es eine Literalform, daher schreibst du den Typ nur selten aus:
+Am häufigsten brauchen Sie `List[T]` und `Map[K, V]`. Für beide gibt es eine Literalform, daher schreiben Sie den Typ nur selten aus:
 
 ```onion
 val names = ["ann", "bo"]              // List[String], inferred
@@ -86,7 +86,7 @@ val empty: List[String] = []           // annotate when there is nothing to infe
 val blank: Map[String, Int] = [:]
 ```
 
-Die Standardbibliothek nimmt und liefert Listen, also sind das die Typen, die durch dein Programm fließen.
+Die Standardbibliothek nimmt und liefert Listen, also sind das die Typen, die durch Ihr Programm fließen.
 
 <!-- en: f0536133f2 -->
 ### Array-Typen
@@ -99,7 +99,7 @@ buffer[0] = "a"
 val n = buffer.length     // .length for an array, .size for a list
 ```
 
-`args.toList` macht aus einem Array eine Liste, wenn du die verkettbaren Operationen wieder nutzen willst.
+`args.toList` macht aus einem Array eine Liste, wenn Sie die verkettbaren Operationen wieder nutzen möchten.
 
 <!-- en: ca815a5208 -->
 ### Null-Typ und Nullable-Typen
@@ -130,7 +130,7 @@ Einzelheiten zu Nullable-Typen und zum sicheren Aufruf (`?.`) stehen unter [Null
 <!-- en: 7a55f9b963 -->
 ### Der Operator `as`
 
-Mit dem Operator `as` wandelst du Typen ineinander um:
+Mit dem Operator `as` wandeln Sie Typen ineinander um:
 
 ```onion
 // Numeric casting
@@ -217,7 +217,7 @@ def method: void {
 <!-- en: a39d4e674d -->
 ### Felder
 
-Deklariere Felder mit `val` / `var` und greife mit `this.field` darauf zu:
+Deklarieren Sie Felder mit `val` / `var` und greifen Sie mit `this.field` darauf zu:
 
 ```onion
 class Counter {
@@ -275,7 +275,7 @@ println(size())     // 2
 - **Jede andere Datei** belegt alle ihre Werte auf einmal, kurz bevor eine Funktion, Methode oder Klasse benutzt wird, die einen davon liest. Ihre anderen Anweisungen laufen nicht, und `args` ist dort leer.
 - Die eigenen Namen einer Datei haben Vorrang. Ein Name, den zwei andere Dateien deklarieren, ist E0002.
 - Ein `var` lässt sich aus einer anderen Datei in `src/` ändern. Ein Test in `tests/` kann ihn nur lesen.
-- Brauchen zwei Werte in verschiedenen Dateien jeweils den Typ des anderen, gib bei einem den Typ an: `val limit: Int = ...`.
+- Brauchen zwei Werte in verschiedenen Dateien jeweils den Typ des anderen, geben Sie bei einem den Typ an: `val limit: Int = ...`.
 
 Die Funktionen und Werte einer kompilierten Bibliothek kommen mit ihrem Modul. Ihre `var`s sind nur lesbar:
 
@@ -286,8 +286,8 @@ println(area(3, 2))       // a top-level function of geo
 println(names.size)       // a top-level value of geo
 ```
 
-- Die eigenen Namen deines Projekts haben Vorrang, statische Importe ebenso. `max(1, 2)` bleibt `Math::max`, das jede Datei importiert; für das der Bibliothek schreibst du `geoMain::max(1, 2)`.
-- Ein Name, den zwei importierte Bibliotheken haben, wird nicht gefunden. Schreib die Klasse dazu: `geoMain::area(3, 2)` für `area` aus `geo.on`.
+- Die eigenen Namen Ihres Projekts haben Vorrang, statische Importe ebenso. `max(1, 2)` bleibt `Math::max`, das jede Datei importiert; für das der Bibliothek schreiben Sie `geoMain::max(1, 2)`.
+- Ein Name, den zwei importierte Bibliotheken haben, wird nicht gefunden. Schreiben Sie die Klasse dazu: `geoMain::area(3, 2)` für `area` aus `geo.on`.
 - `internal def` hält eine Funktion innerhalb ihres Moduls.
 
 <!-- en: f8eeaf8ef6 -->

@@ -3,14 +3,14 @@
 
 **Skripte, die zu Programmen heranwachsen.** Onion ist eine statisch typisierte Sprache, die auf der JVM läuft und Java direkt aufruft.
 
-Wer schon Java, Kotlin oder Scala geschrieben hat, wird das meiste auf dieser Seite wiedererkennen: Klassen, Interfaces, Generics und Lambdas funktionieren wie erwartet. Diese Seite geht das zügig durch, damit du schnell zu dem kommst, was anders ist.
+Wer schon Java, Kotlin oder Scala geschrieben hat, wird das meiste auf dieser Seite wiedererkennen: Klassen, Interfaces, Generics und Lambdas funktionieren wie erwartet. Diese Seite geht das zügig durch, damit Sie schnell zu dem kommen, was anders ist.
 
 <!-- en: a4292f086d -->
 ## Wofür Onion gedacht ist
 
 Onion ist für Programme gedacht, die klein anfangen und vielleicht nicht klein bleiben. Die Sprache ist in jeder Größe dieselbe:
 
-| Stufe | Was du tust | Was du hast |
+| Stufe | Was Sie tun | Was Sie haben |
 |---|---|---|
 | Skript | `onion report.on` | Eine typgeprüfte Datei; ein typisiertes `main` gibt ihr Optionen und `--help` |
 | Projekt | `onion init`, `onion test`, `onion add` | Mehrere Dateien, Tests, Maven-Bibliotheken |
@@ -21,7 +21,7 @@ Zur ersten Stufe siehe [Skripte](scripting.md), zu den beiden anderen die [Proje
 <!-- en: 161115a6e2 -->
 ## Externe Daten lesen
 
-Skripte wie Dienste lesen Text von außen. Die meisten Sprachen geben dir an der Grenze einen `String` (eine Logzeile, einen JSON-Body, ein Kommandozeilenargument) und überlassen dir den Rest. Bei Onion beschreibst du diese Grenze einmal. Aus dieser einen Beschreibung entstehen das Lesen, das Schreiben, die Fehlermeldungen und die CLI.
+Skripte wie Dienste lesen Text von außen. Die meisten Sprachen geben Ihnen an der Grenze einen `String` (eine Logzeile, einen JSON-Body, ein Kommandozeilenargument) und überlassen Ihnen den Rest. Bei Onion beschreiben Sie diese Grenze einmal. Aus dieser einen Beschreibung entstehen das Lesen, das Schreiben, die Fehlermeldungen und die CLI.
 
 ```onion
 record Access(ip: String, method: String, path: String, status: Int) {
@@ -33,7 +33,7 @@ val rows = Outcome::values(each)      // the lines that read
 val bad  = Outcome::defects(each)     // the ones that didn't, with line numbers
 ```
 
-Ein Log mit tausend Zeilen, von denen fünf beschädigt sind, liefert dir 995 Datensätze **und** die fünf, die sich nicht lesen ließen. Die meisten Werkzeuge liefern dir 995 Datensätze und keinen Hinweis darauf, dass es die anderen fünf gab.
+Ein Log mit tausend Zeilen, von denen fünf beschädigt sind, liefert Ihnen 995 Datensätze **und** die fünf, die sich nicht lesen ließen. Die meisten Werkzeuge liefern Ihnen 995 Datensätze und keinen Hinweis darauf, dass es die anderen fünf gab.
 
 Diese Idee wird unter [Shapes](shapes.md) erklärt. Alles Folgende ist die gewöhnliche Sprache.
 
@@ -195,7 +195,7 @@ Source Code (.on)
 <!-- en: 9ef152a93b -->
 ### Felder mit `val` / `var`
 
-Deklariere Felder mit `val` (unveränderlich) oder `var` (veränderlich) und greife mit `this.field` darauf zu:
+Deklarieren Sie Felder mit `val` (unveränderlich) oder `var` (veränderlich) und greifen Sie mit `this.field` darauf zu:
 
 ```onion
 class Counter {
@@ -277,7 +277,7 @@ value match {
 <!-- en: f479f095ff -->
 ## Aktuelle Einschränkungen
 
-1. **Robustheit** - Der Compiler soll weder abstürzen noch falsch übersetzen. Dafür sorgen ein Mutations-Fuzzer, eine Sammlung nachgestellter Abstürze und Tests zur Korrektheit der Codeerzeugung. Falls du doch auf einen Absturz oder eine falsche Übersetzung stößt, melde bitte ein minimales Beispiel
+1. **Robustheit** - Der Compiler soll weder abstürzen noch falsch übersetzen. Dafür sorgen ein Mutations-Fuzzer, eine Sammlung nachgestellter Abstürze und Tests zur Korrektheit der Codeerzeugung. Falls Sie doch auf einen Absturz oder eine falsche Übersetzung stoßen, melden Sie bitte ein minimales Beispiel
 2. **Generics mit Type Erasure** - Keine Typinformationen zur Laufzeit; Typargumente sind invariant (keine Varianz, keine Wildcards)
 3. **Optimierung von Endaufrufen** - Deckt direkte und wechselseitige Selbstrekursion ab, nicht den allgemeinen Continuation-Passing-Stil
 4. **Fehlermeldungen** - Manche Fehler werden in einer späteren Phase gemeldet als ideal

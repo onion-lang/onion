@@ -218,7 +218,7 @@ list << "Third"
 <!-- en: 370d505098 -->
 ## Listen und Maps
 
-Eine Liste schreibt man in eckigen Klammern. Das ist es, was du meistens verwendest: Die Standardbibliothek nimmt und liefert Listen, niemals Arrays.
+Eine Liste schreibt man in eckigen Klammern. Das ist es, was Sie meistens verwenden: Die Standardbibliothek nimmt und liefert Listen, niemals Arrays.
 
 ```onion
 val colors = ["red", "green", "blue"]
@@ -241,7 +241,7 @@ val lookup = ages["alice"]            // 30
 val nothing: Map[String, Int] = [:]   // the empty map
 ```
 
-Listen bringen verkettbare Operationen mit, daher brauchst du selten einen Index:
+Listen bringen verkettbare Operationen mit, daher brauchen Sie selten einen Index:
 
 ```onion
 val odds = [1, 2, 3, 4, 5].filter { n -> n % 2 == 1 }   // [1, 3, 5]
@@ -253,7 +253,7 @@ Alles Weitere steht unter [Collections](collections.md).
 <!-- en: 38e2caa951 -->
 ### Arrays
 
-Arrays gibt es, aber du brauchst sie nur an einer Stelle: im Umgang mit Java. Übliche Fälle sind `main(args: String[])`, `byte[]` für binäre Ein- und Ausgabe sowie variable Argumente.
+Arrays gibt es, aber Sie brauchen sie nur an einer Stelle: im Umgang mit Java. Übliche Fälle sind `main(args: String[])`, `byte[]` für binäre Ein- und Ausgabe sowie variable Argumente.
 
 ```onion
 val buffer: String[] = new String[3]
@@ -261,7 +261,7 @@ buffer[0] = "a"
 val length: Int = buffer.length   // .length, not .size — arrays are the Java type
 ```
 
-`args.toList` macht aus einem Array eine Liste, wenn du die verkettbaren Operationen wieder nutzen willst.
+`args.toList` macht aus einem Array eine Liste, wenn Sie die verkettbaren Operationen wieder nutzen möchten.
 
 <!-- en: 0c077656c3 -->
 ## Ausdrücke
@@ -412,7 +412,7 @@ println(s.area())   // 12.56
 <!-- en: ad86c77e93 -->
 ### Import-Anweisungen
 
-Importiere Java-Klassen, um sie in deinem Onion-Code zu verwenden:
+Importieren Sie Java-Klassen, um sie in Ihrem Onion-Code zu verwenden:
 
 ```onion
 import {
@@ -429,7 +429,7 @@ val file: File = new File("data.txt")
 <!-- en: ccc8759435 -->
 ### Voll qualifizierte Namen
 
-Du kannst auch ohne Import voll qualifizierte Namen verwenden:
+Sie können auch ohne Import voll qualifizierte Namen verwenden:
 
 ```onion
 val list: java.util.ArrayList[String] = new java.util.ArrayList[String]()

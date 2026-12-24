@@ -3,35 +3,76 @@
 
 Это руководство поможет установить и настроить язык программирования Onion на вашей системе.
 
-<!-- en: e5609ab74b -->
-## Что потребуется
+<!-- en: 6dfa0e0906 -->
+## Установить
 
-Onion работает на JVM, и ему нужен:
+Достаточно одной команды. Ей не нужны ни Java, ни права администратора, и она работает даже на чистой машине.
 
-- **Java Development Kit (JDK) 17 или новее**
+**Linux и macOS**
 
-Для сборки из исходников больше ничего не требуется.
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh
+```
 
-<!-- en: 6973cad77b -->
-## Способы установки
+**Windows** (PowerShell)
 
-<!-- en: 78980b4e37 -->
-### Способ 1: скачать готовую сборку (рекомендуется)
+```powershell
+irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1 | iex
+```
 
-1. Скачайте последнюю версию со [страницы выпусков на GitHub](https://github.com/onion-lang/onion/releases)
+Откройте новый терминал и попробуйте:
+
+```bash
+onion repl          # type Onion, see the result
+onion new hello     # start a project
+```
+
+Что делает установщик:
+
+- **Onion:** скачивает последний выпуск и сверяет его с контрольными суммами. Вы получаете `onion`, `onionc`, `onion-repl` и `onion-lsp` для редакторов.
+- **Java:** использует ваш JDK 17 или новее. Если его нет, скачивает JDK ([Eclipse Temurin](https://adoptium.net/)), которым пользуется только Onion. Ваша собственная Java остаётся без изменений.
+- **PATH:** добавляет команды в `PATH` — в файле запуска оболочки или в пользовательских настройках Windows.
+
+|  | Linux и macOS | Windows |
+|---|---|---|
+| Куда устанавливается | `~/.local` | `%LOCALAPPDATA%\Onion` |
+| Обновить | Запустите команду ещё раз | Запустите команду ещё раз |
+| Другое место | `ONION_INSTALL_DIR` | `ONION_INSTALL_DIR` |
+| Определённый выпуск | `--version=0.170.0` | `-Version 0.170.0` |
+| Не скачивать JDK | `--no-jdk` | `-NoJdk` |
+| Не менять `PATH` | `--no-modify-path` | `-NoModifyPath` |
+| Удалить Onion | `--uninstall` | `-Uninstall` |
+
+Параметры пишутся в конце:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --uninstall
+```
+
+```powershell
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/onion-lang/onion/main/install.ps1))) -Uninstall
+```
+
+<!-- en: 87d4071324 -->
+## Другие способы установки
+
+<!-- en: 8dae5e9d9c -->
+### Скачать ZIP
+
+Нужен JDK 17 или новее.
+
+1. Скачайте `onion-dist-<version>.zip` со [страницы выпусков](https://github.com/onion-lang/onion/releases).
 2. Распакуйте архив:
    ```bash
    unzip onion-dist-*.zip -d onion-dist
-   cd onion-dist
-   chmod +x bin/*    # Linux and macOS
+   chmod +x onion-dist/bin/*    # Linux and macOS
    ```
-3. Добавьте каталог `bin` в PATH:
-   ```bash
-   export PATH=$PATH:/path/to/onion-dist/bin
-   ```
+3. Добавьте его каталог `bin` в `PATH`.
 
-<!-- en: f890ea157c -->
-### Способ 2: собрать из исходников
+<!-- en: d096ce56f4 -->
+### Сборка из исходников
+
+Нужен JDK 17 или новее, и больше ничего.
 
 1. Клонируйте репозиторий:
    ```bash
@@ -74,12 +115,12 @@ onion-repl
 java -jar onion.jar --help
 ```
 
-<!-- en: 158625f527 -->
+<!-- en: e7fd8331bd -->
 ## Время запуска и параметры JVM
 
 При каждом запуске Onion стартует JVM, и большая часть времени уходит на загрузку компилятора. Если сделать эти классы общими с помощью архива [AppCDS](https://openjdk.org/jeps/350), время сокращается примерно вдвое: на JDK 25 `onion run/Hello.on` выполняется за 0,38 с вместо 0,73 с.
 
-Установщик `curl | sh` создаёт архив сам. Если вы ставили Onion из zip-дистрибутива, создайте архив один раз после распаковки:
+Установщики создают архив за вас. Если вы устанавливали из ZIP-дистрибутива, создайте его один раз после распаковки:
 
 ```bash
 ONION_GENERATE_CDS=1 onion run/Hello.on
@@ -127,7 +168,7 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## Настройка среды разработки
 
-<!-- en: 2698772572 -->
+<!-- en: 30a7a1d37e -->
 ### Visual Studio Code
 
 Расширение Onion подсвечивает файлы `.on` и через [языковой сервер](../tools/language-server.md) показывает ошибки, автодополнение и ссылки. В Marketplace его нет. Соберите его один раз; для этого нужен [Node.js](https://nodejs.org/) 20 или новее:
@@ -140,8 +181,8 @@ npm run package                                     # writes onion-lang-<version
 code --install-extension onion-lang-*.vsix
 ```
 
-- **Языковой сервер** — это `bin/onion-lsp` из ZIP-дистрибутива или из сборки из исходников. Установщик `curl | sh` его не содержит. Без него будет только подсветка.
-- **Чтобы расширение его нашло**, задайте в `ONION_HOME` каталог, в котором лежит `bin`, или укажите в VS Code в параметре `onion.serverPath` путь к `onion-lsp`.
+- **Языковой сервер** — это `onion-lsp`; он есть при любом способе установки Onion. Расширение находит его через `PATH`. Без него будет только подсветка.
+- **Если Onion находится в другом месте**, задайте в `ONION_HOME` каталог, в котором лежит `bin`, или укажите в VS Code в параметре `onion.serverPath` путь к `onion-lsp`.
 
 <!-- en: 2d5c74c8b5 -->
 ### Другие редакторы

@@ -242,7 +242,7 @@ def level(load: Double): String = load match {
 <!-- en: 2ed8f76c66 -->
 ### Mehrere Werte je Fall
 
-Fasse mehrere Werte in einem Fall zusammen:
+Fassen Sie mehrere Werte in einem Fall zusammen:
 
 ```onion
 val num: Int = (Math::random() * 10) as Int
@@ -347,7 +347,7 @@ def eval(e: Expr): Int = e match {
 
 - Ein solcher Fall deckt seinen Record nicht ab: Ohne den letzten `case` ist dieses `match` E0042.
 - Fälle können einen Record gemeinsam abdecken: `F(true, _)`, `F(false, true)` und `F(false, false)` brauchen kein `case _`.
-- Ein Name allein bindet immer eine Variable. Schreib Konstanten daher mit ihrer Klasse: `Color::RED`.
+- Ein Name allein bindet immer eine Variable. Schreiben Sie Konstanten daher mit ihrer Klasse: `Color::RED`.
 
 Ist der Typ des geprüften Werts ein `sealed` Interface, prüft der Compiler die Vollständigkeit (E0042) und nennt die fehlenden Untertypen. Sind alle Fälle behandelt, ist `case _` unnötig.
 
@@ -363,7 +363,7 @@ def describe(r: Result[Int, String]): String = r match {
 }
 ```
 
-Die Variable erhält die Typargumente des geprüften Werts zurück, wie bei einem `enum` in Onion. `o.value()` ist also ein `Int` und `e.error()` ein `String`. Die drei sind `sealed` Java-Interfaces, und die Prüfung liest auch die `permits`-Liste einer Java-Klasse: Ohne das `Result.Err` oben ist das match E0042; stehen beide Fälle da, ist kein `case _` nötig. Dasselbe gilt für eine sealed-Hierarchie in deinem eigenen jar.
+Die Variable erhält die Typargumente des geprüften Werts zurück, wie bei einem `enum` in Onion. `o.value()` ist also ein `Int` und `e.error()` ein `String`. Die drei sind `sealed` Java-Interfaces, und die Prüfung liest auch die `permits`-Liste einer Java-Klasse: Ohne das `Result.Err` oben ist das match E0042; stehen beide Fälle da, ist kein `case _` nötig. Dasselbe gilt für eine sealed-Hierarchie in Ihrem eigenen jar.
 
 Eine verschachtelte Klasse lässt sich auch mit ihrem Punktnamen importieren, mit oder ohne Alias, und danach mit dem einfachen Namen verwenden:
 
@@ -482,7 +482,7 @@ val pairs = do[List] {
 
 Ein do-Block enthält nur Bindungen der Form `x <- expr` und ein abschließendes `yield`. `val`/`var` und einzelne Anweisungen gibt es darin nicht.
 
-- Um einen Zwischenwert zu benennen, binde ihn: `doubled <- Option::some(x * 2)`.
+- Um einen Zwischenwert zu benennen, binden Sie ihn: `doubled <- Option::some(x * 2)`.
 - In `do[Result]` bedeutet `y <- Result::ok(e)` (oder `Result::successful(e)`) dasselbe wie `val y = e`; der Fehlertyp des Blocks ergibt sich dann aus den anderen Bindungen. Das gilt nur für `onion.Result`, nicht für eine eigene Klasse namens `Result`.
 - Eine Nebenwirkung gehört in den `yield`-Block, vor das Ergebnis.
 
@@ -612,7 +612,7 @@ Ein `break`/`continue` mit Label verlässt auch alle dazwischenliegenden `synchr
 <!-- en: db5b2636c7 -->
 ### try-catch
 
-Exceptions behandelst du mit try-catch-Blöcken:
+Exceptions behandeln Sie mit try-catch-Blöcken:
 
 ```onion
 import { java.lang.NumberFormatException; }
@@ -721,7 +721,7 @@ def processData(data: String): Int {
 <!-- en: 26721a7557 -->
 ### Guard-Klauseln
 
-Prüfe Vorbedingungen gleich am Anfang:
+Prüfen Sie Vorbedingungen gleich am Anfang:
 
 ```onion
 def divide(a: Int, b: Int): Int {

@@ -39,14 +39,14 @@ function_type         ::= '(' [type (',' type)*] ')' '->' type
 grouped_type          ::= '(' type '->' type ')'      -- `(Int -> Int)` is `Int -> Int`
 raw_or_param_type     ::= raw_type [type_arguments]
 raw_type              ::= primitive | id | fqcn
-type_arguments         ::= '[' type (',' type)* ']'
+type_arguments         ::= '[' type (',' type)* ','? ']'
 array_suffix          ::= '[]'
 
-type_params           ::= '[' type_param (',' type_param)* ']'
+type_params           ::= '[' type_param (',' type_param)* ','? ']'
 type_param            ::= id ['extends' type]
 
 class_decl            ::= modifiers 'class' id type_params?
-                         ['(' primary_param (',' primary_param)* ')']
+                         ['(' primary_param (',' primary_param)* ','? ')']
                          ['extends' type ['(' terms? ')']]
                          ['conforms' type (',' type)*]
                          ('{' default_section? access_section* '}' | ';' | )
@@ -93,7 +93,7 @@ local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eo
 local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)
                           -- in a block only; a top-level 'def' is a fun_decl
 
-args                  ::= argument (',' argument)*    -- line breaks allowed after '(' and ',' and before ')'
+args                  ::= argument (',' argument)* ','?    -- line breaks allowed after '(' and ',' and before ')'
 argument              ::= id ':' type
 return_type           ::= 'Void' | type
 
@@ -110,7 +110,7 @@ match_expr            ::= logical_or ('match' '{' match_case+ '}')+             
 match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_elements
 pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
-                       | fqcn_or_id '(' [pattern (',' pattern)*] ')'                (* a record's components *)
+                       | fqcn_or_id '(' [pattern (',' pattern)* ','?] ')'                (* a record's components *)
                        | regex_literal ['(' id (',' id)* ')']
                        | term ('..' | '..<') term                                   (* a value between the two *)
                        | term                                                       (* compared with ==; parenthesize a '|' *)
@@ -163,7 +163,7 @@ trailing_param        ::= id [':' type_no_arrow]
                        | '(' id (',' id)+ ')'
 
 list_literal          ::= '[' terms? ']'
-terms                 ::= term (',' term)*
+terms                 ::= term (',' term)* ','?
 eos                   ::= ';' | NEWLINE+
 id                    ::= ([a-z] | [A-Z] | '_') ([a-z] | [A-Z] | [0-9] | '_')*
 fqcn                  ::= id ('.' id)+

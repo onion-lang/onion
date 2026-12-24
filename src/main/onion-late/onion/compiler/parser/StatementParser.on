@@ -388,11 +388,13 @@ protected:
   /** The `(...)` of a record pattern. */
   def componentPatterns(): JList[AST.Pattern] {
     expect(K::LPAREN)
+    eols()
     val patterns = new ArrayList[AST.Pattern]()
     if kind(1) != K::RPAREN {
       patterns.add(componentPattern())
-      while accept(K::COMMA) { patterns.add(componentPattern()) }
+      while another(K::RPAREN) { patterns.add(componentPattern()) }
     }
+    eols()
     expect(K::RPAREN)
     return patterns
   }

@@ -1,0 +1,76 @@
+import { regression.ShellSuite }
+
+/** A comma after the last item of a list in brackets or parentheses. */
+class TrailingComma extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("literals, over several lines and on one") {
+      assertEquals(out("""
+val xs = [
+  1,
+  2,
+]
+val m = [
+  "a": 1,
+  "b": [1, 2,],
+]
+println(xs + [3,])
+println(m)
+"""), "[1, 2, 3]\n{a=1, b=[1, 2]}\n")
+    }
+
+    test("parameters and arguments") {
+      assertEquals(out("""
+def f(
+  a: Int,
+  b: Int = 5,
+): Int = a * 10 + b
+class P(
+  val x: Int,
+  val y: Int,
+) { }
+record R(
+  a: Int,
+  b: String,
+)
+println(f(
+  1,
+  b = 2,
+))
+println(new P(3, 4,).y)
+println(new R(1, "x",))
+"""), "12\n4\nR(a=1, b=x)\n")
+    }
+
+    test("type parameters, type arguments and record patterns") {
+      assertEquals(out("""
+class Box[
+  A,
+  B,
+](val a: A, val b: B) { }
+record R(a: Int, b: String)
+val b: Box[Int, String,] = new Box[
+  Int,
+  String,
+](1, "b")
+println(b.b)
+println(new R(7, "x") match {
+  case R(
+    a,
+    _,
+  ) => a
+})
+"""), "b\n7\n")
+    }
+
+    test("a comma alone, or two in a row, is still an error") {
+      foreach source in ["println([,])", "println([1,,2])", "println(,)", "def f(,): void { }"] {
+        assert(!errors(source, "Test.on", 10).isEmpty(), source)
+      }
+    }
+  }
+}
+
+new TrailingComma().run()

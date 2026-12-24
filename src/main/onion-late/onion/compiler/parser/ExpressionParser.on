@@ -1076,10 +1076,7 @@ protected:
       eols()
       val newTas = new ArrayList[AST.TypeDescriptor]()
       newTas.add(typ().desc())
-      while accept(K::COMMA) {
-        eols()
-        newTas.add(typ().desc())
-      }
+      while another(K::RBRACKET) { newTas.add(typ().desc()) }
       eols()
       expect(K::RBRACKET)
       ty = new AST.TypeNode(ty.location(), new AST.ParameterizedType(ty.desc(), newTas), ty.isRelaxed())
@@ -1131,10 +1128,7 @@ protected:
       if kind(1) == K::RPAREN { return NO_EXPRS }
       val args = new ArrayList[AST.Expression]()
       args.add(argumentExpr())
-      while accept(K::COMMA) {
-        eols()
-        args.add(argumentExpr())
-      }
+      while another(K::RPAREN) { args.add(argumentExpr()) }
       eols()
       return args
     } finally {
@@ -1159,8 +1153,7 @@ protected:
       eols()
       val entries = new ArrayList[AST.Pair[AST.Expression, AST.Expression]]()
       entries.add(AST::pair(first, term()))
-      while accept(K::COMMA) {
-        eols()
+      while another(K::RBRACKET) {
         val k = term()
         expect(K::COLON)
         eols()
@@ -1176,10 +1169,7 @@ protected:
     recordExpected(K::COLON)
     val elems = new ArrayList[AST.Expression]()
     elems.add(first)
-    while accept(K::COMMA) {
-      eols()
-      elems.add(argumentExpr())
-    }
+    while another(K::RBRACKET) { elems.add(argumentExpr()) }
     eols()
     expect(K::RBRACKET)
     return new AST.ListLiteral(p(t), elems)

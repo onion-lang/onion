@@ -104,7 +104,7 @@ protected:
     expect(K::LBRACKET)
     val params = new ArrayList[AST.TypeParameter]()
     params.add(typeParam())
-    while accept(K::COMMA) { params.add(typeParam()) }
+    while another(K::RBRACKET) { params.add(typeParam()) }
     expect(K::RBRACKET)
     return params
   }
@@ -114,10 +114,7 @@ protected:
     eols()
     val args = new ArrayList[AST.TypeNode]()
     args.add(typ())
-    while accept(K::COMMA) {
-      eols()
-      args.add(typ())
-    }
+    while another(K::RBRACKET) { args.add(typ()) }
     eols()
     expect(K::RBRACKET)
     return args
@@ -189,7 +186,7 @@ protected:
         next()
         val args = new ArrayList[AST.TypeDescriptor]()
         args.add(typ().desc())
-        while accept(K::COMMA) { args.add(typ().desc()) }
+        while another(K::RBRACKET) { args.add(typ().desc()) }
         expect(K::RBRACKET)
         core = new AST.ParameterizedType(cty.desc(), args)
       } else {
@@ -259,8 +256,7 @@ protected:
     val args = new ArrayList[AST.Argument]()
     args.add(argument())
     eols()
-    while accept(K::COMMA) {
-      eols()
+    while another(K::RPAREN) {
       args.add(argument())
       eols()
     }

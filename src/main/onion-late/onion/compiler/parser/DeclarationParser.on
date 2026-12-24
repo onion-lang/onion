@@ -149,8 +149,7 @@ protected:
       expect(K::LBRACE)
       eols()
       anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
-      while accept(K::COMMA) {
-        eols()
+      while another(K::RBRACE) {
         anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
       }
       eols()
@@ -365,7 +364,7 @@ protected:
       primaryParams = params
       if kind(1) != K::RPAREN {
         primaryParam(params, primaryKinds)
-        while accept(K::COMMA) { primaryParam(params, primaryKinds) }
+        while another(K::RPAREN) { primaryParam(params, primaryKinds) }
       }
       expect(K::RPAREN)
     }

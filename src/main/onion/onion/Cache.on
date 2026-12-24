@@ -1,0 +1,143 @@
+module onion
+
+import {
+  java.util.LinkedHashMap
+  java.util.concurrent.CompletableFuture
+  java.util.concurrent.CompletionException
+}
+
+/**
+ * Keeps results that are slow to get, up to a number of entries and for a limited time:
+ *
+ *   val users = new Cache[Long, User](1000, 60000L)      // 1000 users, each for a minute
+ *   val user = users.get(id) { loadUser(id) }            // loads it only when it is not there
+ *
+ * Threads may share it. When several ask for a missing key at once, one loads and the others wait
+ * for its result. When it is full, the entry not used for the longest time goes.
+ */
+final class Cache[K, V] {
+  val maxSize: Int
+  val ttlNanos: Long
+  // Least recently used first.
+  val entries: LinkedHashMap[K, Entry] = new LinkedHashMap[K, Entry](16, 0.75f, true)
+
+public:
+  /** At most `maxSize` entries, kept until they are pushed out. */
+  def this(maxSize: Int) : this(maxSize, 0L, false) { }
+
+  /** At most `maxSize` entries, each for `ttlMillis` after it was loaded or put. */
+  def this(maxSize: Int, ttlMillis: Long) : this(maxSize, ttlMillis, true) { }
+
+  /**
+   * The value of a key, from `load` when it is missing or too old. What `load` throws is thrown
+   * here, and nothing is kept, so the next call tries again.
+   */
+  def get(key: K, load: () -> V): V {
+    val fresh = new Entry(Thread::currentThread())
+    val entry = claim(key, fresh)
+    if entry !== fresh { return entry.await() as V }
+    try {
+      val value = load.call()
+      entry.fill(value, expiry())
+      return value
+    } catch e: Throwable {
+      drop(key, entry)
+      entry.fail(e)
+      throw e
+    }
+  }
+
+  /** The value of a key, or null when it is missing, too old or still loading. */
+  synchronized def find(key: K): V? {
+    val entry = live(key)
+    return if entry == null || !entry.isReady() { null } else { entry.await() as V? }
+  }
+
+  /** Keeps a value, in place of the one the key had. */
+  synchronized def put(key: K, value: V): void {
+    val entry = new Entry(Thread::currentThread())
+    entry.fill(value, expiry())
+    entries.put(key, entry)
+    trim()
+  }
+
+  /** Forgets one key, so that the next `get` loads it again. */
+  synchronized def remove(key: K): void { entries.remove(key) }
+
+  /** Forgets everything. */
+  synchronized def clear(): void { entries.clear() }
+
+  /** How many entries are kept. One whose time is up counts until its key is asked for or it is pushed out. */
+  synchronized def size(): Int = entries.size()
+
+  internal final class Entry {
+    internal val loader: Thread
+    internal val result: CompletableFuture[Object] = new CompletableFuture[Object]()
+    internal var limited: Boolean = false
+    internal var expiresAt: Long = 0L
+
+  public:
+    def this(loader: Thread) { this.loader = loader }
+
+    internal def isReady(): Boolean = result.isDone()
+
+    internal def fill(value: Object?, expiresAt: Long?): void {
+      if expiresAt != null {
+        this.limited = true
+        this.expiresAt = expiresAt as Long
+      }
+      result.complete(value)
+    }
+
+    internal def fail(error: Throwable): void { result.completeExceptionally(error) }
+
+    internal def isExpired(): Boolean = result.isDone() && limited && System::nanoTime() - expiresAt >= 0L
+
+    internal def await(): Object? {
+      if !result.isDone() && loader === Thread::currentThread() {
+        throw new IllegalStateException("Cache: loading a key asked for the same key")
+      }
+      try { return result.join() } catch e: CompletionException { throw e.getCause() ?: e }
+    }
+  }
+
+private:
+  def this(maxSize: Int, ttlMillis: Long, limited: Boolean) {
+    if maxSize < 1 { throw new IllegalArgumentException("Cache: room for at least one entry is needed, got " + maxSize) }
+    if limited && ttlMillis < 1L {
+      throw new IllegalArgumentException("Cache: an entry must live at least 1 ms, got " + ttlMillis)
+    }
+    this.maxSize = maxSize
+    this.ttlNanos = if limited { Math::min(ttlMillis, Long::MAX_VALUE / 4000000L) * 1000000L } else { 0L }
+  }
+
+  def expiry(): Long? = if ttlNanos == 0L { null } else { System::nanoTime() + ttlNanos }
+
+  synchronized def live(key: K): Entry? {
+    val entry = entries.get(key)
+    if entry == null || !entry.isExpired() { return entry }
+    entries.remove(key)
+    return null
+  }
+
+  /** The entry to wait for, or `fresh`, which the caller must then fill. */
+  synchronized def claim(key: K, fresh: Entry): Entry {
+    val entry = live(key)
+    if entry != null { return entry }
+    entries.put(key, fresh)
+    trim()
+    return fresh
+  }
+
+  synchronized def drop(key: K, entry: Entry): void {
+    if entries.get(key) === entry { entries.remove(key) }
+  }
+
+  def trim(): void {
+    val oldest = entries.entrySet().iterator()
+    while entries.size() > maxSize && oldest.hasNext() {
+      oldest.next()
+      oldest.remove()
+    }
+  }
+}

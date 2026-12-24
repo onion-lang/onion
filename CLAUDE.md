@@ -213,6 +213,8 @@ Source Files (.on)
 - `Db` - JDBC access (connect, query, update, transactions)
 - `Migration` - Schema changes in a project's `db/migrate`, as in Rails (`createTable`, `addColumn`; `change` runs backward too); `onion generate migration`, `onion db:migrate`, `db.migrate()`. `Schema` / `Seeds` - `db/schema.on` (written from the database) and `db/seeds.on` (`insertOnce`); `onion db:setup`
 - `Archive` - Zip/gzip creation and extraction
+- `Retry` - `new Retry(3).run { download(url) }`: tries again with growing waits; `onlyIf { e -> }`, `runUntil(() -> call()) { r -> r.isOk() }`
+- `Cache` - `new Cache[Long, User](1000, 60000L)`: `get(key) { load }` loads a key once, also across threads; `find`, `put`, `remove`
 - `Concurrent` - Thread pools, counters, locks, channels
 - `Net` - TCP sockets (connect, listen)
 - `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)

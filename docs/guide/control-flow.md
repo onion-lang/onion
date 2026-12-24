@@ -381,7 +381,7 @@ An unknown member (`Result.Okk`) is E0003 with a suggestion from the outer
 class's members (`did you mean: Result.Ok`).
 
 Destructuring takes any record, including one from a compiled library, written with its
-dotted name: `case Result.Ok(v): v`.
+dotted name: `case Result.Ok(v) => v`.
 
 ### Regex Patterns
 

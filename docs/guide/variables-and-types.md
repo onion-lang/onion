@@ -4,7 +4,7 @@ Onion is a statically-typed language, meaning every variable has a type determin
 
 ## Type Annotations
 
-Local `val` / `var` declarations can omit the type when an initializer is present. Use explicit type annotations for fields, top-level declarations, or when no initializer is provided:
+Local and top-level `val` / `var` declarations can omit the type when they have an initializer. The fields of a class always need one, and so does a declaration without an initializer:
 
 ```onion
 val name = "Alice"
@@ -277,7 +277,7 @@ println(names.size)       // a top-level value of geo
 
 ## Type Inference
 
-Onion can infer the type of **local** `val` / `var` declarations when an initializer is present (fields and top-level declarations still require explicit types):
+Onion infers the type of a local or top-level `val` / `var` from its initializer. The fields of a class need an explicit type:
 
 ```onion
 // With explicit type

@@ -41,7 +41,7 @@ public:
    * number is an `IllegalArgumentException`. `","` alone groups the digits and keeps the decimals there are.
    */
   static def number(value: Number?, spec: String): String {
-    if spec == "," { return grouped(value) }
+    if spec == "," { return withCommas(value) }
     val parts = NUMBER_SPEC.matcher(spec)
     if !parts.matches() { throw new IllegalArgumentException("not a number format: \"" + spec + "\" (such as \".2f\", \",d\", \"05d\", \"x\", \".1%\")") }
     val width = parts.group(2) ?: ""
@@ -174,7 +174,7 @@ public:
   }
 
 private:
-  static def grouped(value: Number?): String {
+  static def withCommas(value: Number?): String {
     if value == null { return "null" }
     val special = (value is JDouble || value is JFloat) && !JDouble::isFinite(value.doubleValue())
     if special { return value.toString() }

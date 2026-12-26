@@ -35,6 +35,9 @@ final class ClosureHost(val typing: Typing, bodyContext: BodyTypingContext, body
   def closureFrame(context: LocalContext, block: java.util.function.Supplier[Object]): Object {
     val wasInClosure = context.isClosure()
     val saved = context.saveMethodContext()
+    // What an early `return` settles about a parameter ends with the lambda, and is not there
+    // yet when the body is typed again.
+    val facts = context.saveNarrowings()
     val collecting = context.hasReturnTypeCollector()
     if collecting { context.pushReturnTypeCollectionDepth() }
     try {
@@ -44,6 +47,7 @@ final class ClosureHost(val typing: Typing, bodyContext: BodyTypingContext, body
     } finally {
       if collecting { context.popReturnTypeCollectionDepth() }
       context.setClosure(wasInClosure)
+      context.restoreNarrowings(facts)
       context.restoreMethodContext(saved)
     }
   }

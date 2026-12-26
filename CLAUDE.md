@@ -199,6 +199,7 @@ Source Files (.on)
 
 **Standard Library** (`src/main/onion/onion/*.on`, `module onion`):
 - `IO` - Console I/O (println, readLine)
+- `Terminal` - `Terminal::ask("Port?") { s -> s.toIntOrNull() }`, `confirm(q, false)`, `choose(q, xs)`, `password(q)`, colours (`Terminal::green("ok")`, off for a pipe and `NO_COLOR`), `Terminal::progress("Copying", files) { f -> ... }`
 - `Strings` - String utilities
 - `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid, `token()` for secrets)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)

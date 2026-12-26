@@ -1,0 +1,299 @@
+module onion
+
+import {
+  java.io.Console
+  java.io.IOException
+  java.io.UncheckedIOException
+  java.util.ArrayList
+  java.util.List
+}
+
+/**
+ * A command that talks with the person at the terminal: questions, colours and progress.
+ *
+ *   val name = Terminal::ask("Project name?", "demo")
+ *   if Terminal::confirm("Delete 3 files?", false) { ... }
+ *   println(Terminal::green("done"))
+ *   Terminal::progress("Copying", files) { f -> copy(f) }
+ *
+ * Questions and progress go to standard error, so `tool > out.txt` keeps only the results.
+ */
+final class Terminal {
+  static val ESCAPE: String = "\u001b"
+  // What `useColor` was told; null: decide by the environment.
+  static var colorChoice: JBoolean? = null
+  static var terminal: JBoolean? = null
+
+  static def paint(on: String, off: String, value: Object?): String {
+    val text = String::valueOf(value)
+    if !usesColor() { return text }
+    return ESCAPE + "[" + on + "m" + text + ESCAPE + "[" + off + "m"
+  }
+
+  static def detectTerminal(): Boolean {
+    val console: Console? = System::console()
+    if console == null { return false }
+    // JDK 22 and later give a Console for a pipe too, and say so in isTerminal().
+    try {
+      val answer: Object? = Class::forName("java.io.Console").getMethod("isTerminal").invoke(console)
+      return answer == JBoolean::TRUE
+    } catch e: Exception {
+      return true
+    }
+  }
+
+  static def isSet(name: String): Boolean {
+    val value: String? = System::getenv(name)
+    return value != null && !value.isEmpty()
+  }
+
+  static def prompt(text: String): void {
+    System::out.flush()
+    System::err.print(text + " ")
+    System::err.flush()
+  }
+
+  static def note(text: String): void { System::err.println(text) }
+
+  // The next answer without surrounding blanks; null at the end of the input.
+  static def answer(): String? {
+    val line: String? = IO::readLine()
+    return if line == null { null } else { line.trim() }
+  }
+
+  static def ended(): UncheckedIOException =
+    new UncheckedIOException(new IOException("End of input: the question has no answer"))
+
+  // JTRUE, JFALSE, or null for an answer that is neither.
+  static def yesOrNo(text: String): JBoolean? {
+    val word = text.toLowerCase()
+    if word == "y" || word == "yes" { return JBoolean::TRUE }
+    if word == "n" || word == "no" { return JBoolean::FALSE }
+    return null
+  }
+
+public:
+  /** Whether a person is at the terminal: neither the input nor the output is a pipe or a file. */
+  static synchronized def isInteractive(): Boolean {
+    if terminal == null { terminal = JBoolean::valueOf(detectTerminal()) }
+    return terminal == JBoolean::TRUE
+  }
+
+  // ========== Colours ==========
+
+  /**
+   * Whether the colour functions colour. They do at a terminal, unless `NO_COLOR` is set or `TERM`
+   * is `dumb`; `FORCE_COLOR` turns them on for a pipe as well. `useColor` comes before all of these.
+   */
+  static def usesColor(): Boolean {
+    val choice = colorChoice
+    if choice != null { return choice.booleanValue() }
+    if isSet("NO_COLOR") { return false }
+    if isSet("FORCE_COLOR") { return System::getenv("FORCE_COLOR") != "0" }
+    return isInteractive() && System::getenv("TERM") != "dumb"
+  }
+
+  /** Turns colours on or off for this program, as for a `--no-color` flag; null decides by the environment. */
+  static def useColor(on: Boolean?): void { colorChoice = on }
+
+  static def red(value: Object?): String = paint("31", "39", value)
+  static def green(value: Object?): String = paint("32", "39", value)
+  static def yellow(value: Object?): String = paint("33", "39", value)
+  static def blue(value: Object?): String = paint("34", "39", value)
+  static def magenta(value: Object?): String = paint("35", "39", value)
+  static def cyan(value: Object?): String = paint("36", "39", value)
+  static def gray(value: Object?): String = paint("90", "39", value)
+  static def bold(value: Object?): String = paint("1", "22", value)
+  static def dim(value: Object?): String = paint("2", "22", value)
+  static def underline(value: Object?): String = paint("4", "24", value)
+
+  /** The text without its colours and other escape codes. */
+  static def plain(text: String): String =
+    if text.indexOf(ESCAPE) < 0 { text } else { text.replaceAll(ESCAPE + "\\[[0-9;?]*[A-Za-z]", "") }
+
+  // ========== Questions ==========
+
+  /** Asks until there is an answer that is not empty. */
+  static def ask(question: String): String {
+    while true {
+      prompt(question)
+      val text = answer()
+      if text == null { throw ended() }
+      if !text.isEmpty() { return text }
+    }
+    throw ended()
+  }
+
+  /** Asks once; an empty answer, or no input left, is `preset`. */
+  static def ask(question: String, preset: String): String {
+    prompt(question + " [" + preset + "]")
+    val text = answer()
+    return if text == null || text.isEmpty() { preset } else { text }
+  }
+
+  /**
+   * Asks until `read` accepts the answer: `Terminal::ask("Port?") { s -> s.toIntOrNull() }`.
+   * It refuses with null, or with an IllegalArgumentException whose message is shown.
+   */
+  static def ask[T extends Object](question: String, read: String -> T?): T {
+    while true {
+      val text = ask(question)
+      var problem = "\"" + text + "\" is not a valid answer."
+      try {
+        val value: T? = read.call(text)
+        if value != null { return value!! }
+      } catch e: IllegalArgumentException {
+        val message: String? = e.getMessage()
+        if message != null { problem = message!! }
+      }
+      note(problem)
+    }
+    throw ended()
+  }
+
+  /** Asks for `y` or `n` until it gets one. */
+  static def confirm(question: String): Boolean {
+    while true {
+      prompt(question + " [y/n]")
+      val text = answer()
+      if text == null { throw ended() }
+      val said = yesOrNo(text)
+      if said != null { return said.booleanValue() }
+    }
+    throw ended()
+  }
+
+  /** Asks for `y` or `n`; an empty answer, or no input left, is `preset`. */
+  static def confirm(question: String, preset: Boolean): Boolean {
+    while true {
+      prompt(question + (if preset { " [Y/n]" } else { " [y/N]" }))
+      val text = answer()
+      if text == null || text.isEmpty() { return preset }
+      val said = yesOrNo(text)
+      if said != null { return said.booleanValue() }
+    }
+    throw ended()
+  }
+
+  /** Shows the choices with numbers and asks for one, by its number or its text. */
+  static def choose[T](question: String, choices: List[T]): T =
+    choose(question, choices, (choice: T) -> String::valueOf(choice))
+
+  /** The same, with the text to show for each choice. */
+  static def choose[T](question: String, choices: List[T], label: T -> String): T {
+    if choices.isEmpty() { throw new IllegalArgumentException("There is nothing to choose from") }
+    note(question)
+    for var i = 0; i < choices.size(); i++ { note("  " + (i + 1) + ") " + label.call(choices.get(i))) }
+    while true {
+      val text = ask("1-" + choices.size() + ":")
+      for var i = 0; i < choices.size(); i++ {
+        if text == String::valueOf(i + 1) || text.equalsIgnoreCase(label.call(choices.get(i))) { return choices.get(i) }
+      }
+      note("\"" + text + "\" is not one of the choices.")
+    }
+    throw ended()
+  }
+
+  /** Asks for a password, which the terminal does not show. From a pipe it is the next line. */
+  static def password(question: String): String {
+    val console: Console? = System::console()
+    if console == null || !isInteractive() {
+      prompt(question)
+      val line: String? = IO::readLine()
+      if line == null { throw ended() }
+      return line
+    }
+    prompt(question)
+    val typed: Char[]? = console.readPassword()
+    if typed == null { throw ended() }
+    return new String(typed)
+  }
+
+  // ========== Progress ==========
+
+  /**
+   * Runs `body` for each element and shows how many are done. Shows nothing without a terminal.
+   * The elements are counted first, so an `Iterable` without an end does not fit here.
+   */
+  static def progress[T](label: String, items: Iterable[T], body: T -> ?): void {
+    val all: List[T] = new ArrayList[T]()
+    foreach item in items { all.add(item) }
+    val bar = progress(label, all.size() as Long)
+    try {
+      foreach item in all {
+        body.call(item)
+        bar.step()
+      }
+    } finally {
+      bar.close()
+    }
+  }
+
+  /** A progress bar to move by hand, up to `total`: `bar.step()`, `bar.step(n)`, then `bar.close()`. */
+  static def progress(label: String, total: Long): Terminal.Progress = new Progress(label, total, isInteractive())
+
+  /** A progress bar. Several threads may move it. */
+  final class Progress(label: String, total: Long, shown: Boolean) conforms AutoCloseable {
+    val label: String = label
+    val total: Long = total
+    val shown: Boolean = shown
+    val started: Long = System::nanoTime()
+    var count: Long = 0L
+    var drawn: Long = 0L
+    var closed: Boolean = false
+
+    def erase(): void { System::err.print("\r\u001b[K") }
+
+    def draw(): void {
+      erase()
+      System::err.print(toString())
+      System::err.flush()
+      drawn = System::nanoTime()
+    }
+
+    def remaining(): String {
+      if count <= 0L || count >= total { return "" }
+      val seconds = ((System::nanoTime() - started) as Double) / 1.0e9 / (count as Double) * ((total - count) as Double)
+      if seconds < 1.0 { return "" }
+      val left = Math::round(seconds)
+      return "  " + (left / 60L) + ":" + String::format("%02d", left % 60L) + " left"
+    }
+
+  public:
+    /** How many are done. */
+    synchronized def done(): Long = count
+
+    def step(): void { step(1L) }
+
+    synchronized def step(n: Long): void {
+      count = count + n
+      // Ten times a second is enough for the eye, and costs a fast loop nothing.
+      if shown && !closed && (count >= total || System::nanoTime() - drawn >= 100000000L) { draw() }
+    }
+
+    /** Prints a line above the bar. */
+    synchronized def println(text: Object?): void {
+      if !shown || closed { System::err.println(text); return }
+      erase()
+      System::err.println(text)
+      draw()
+    }
+
+    /** Leaves the bar as it is and goes to the next line. */
+    override synchronized def close(): void {
+      if closed { return }
+      if shown {
+        draw()
+        System::err.println()
+      }
+      closed = true
+    }
+
+    override synchronized def toString(): String {
+      val part = if total <= 0L { 1.0 } else { Math::min(1.0, (count as Double) / (total as Double)) }
+      val filled = (part * 24.0) as Int
+      return label + " [" + "#".repeat(filled) + "-".repeat(24 - filled) + "] " + ((part * 100.0) as Int) + "%  " +
+        count + "/" + total + remaining()
+    }
+  }
+}

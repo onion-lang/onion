@@ -181,6 +181,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 
 **標準ライブラリ** (`src/main/onion/onion/*.on`、`module onion`):
 - `IO` - コンソールI/O (println, readLine)
+- `Terminal` - `Terminal::ask("Port?") { s -> s.toIntOrNull() }`、`confirm(q, false)`、`choose(q, xs)`、`password(q)`、色（`Terminal::green("ok")`。パイプと `NO_COLOR` では付かない）、`Terminal::progress("Copying", files) { f -> ... }`
 - `Strings` - 文字列ユーティリティ
 - `Rand` - 乱数生成 (int, long, double, boolean, nextInt, shuffle)
 - `Assert` - テストアサーション (assertTrue, assertEquals, assertNotNull, fail)

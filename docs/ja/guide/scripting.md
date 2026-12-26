@@ -52,6 +52,17 @@ val code = Proc::exec("make", "build")                     // コンソールを
 は出力を届くたびに渡し、`Proc::command("node", "api.js").start()` はコマンドを
 [スクリプトと並べて](../reference/stdlib.md#proc-モジュール) 動かします。
 
+## 質問、色、進み具合
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+パイプやCIでは、色もバーも出ません。`preset` のある質問は、その値になります。
+詳しくは[Terminal モジュール](../reference/stdlib.md)を見てください。
+
 ## ファイルと glob
 
 ```onion

@@ -6,7 +6,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 
 | 領域 | モジュール |
 |------|-----------|
-| **I/O・システム** | `IO`（コンソール）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
+| **I/O・システム** | `IO`（コンソール）, `Terminal`（質問・色・進み具合）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
 | **ネットワーク** | `Http`（HTTPクライアント）, `Url`（アドレスの部品）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
@@ -142,6 +142,61 @@ IO::flush()    // 標準出力をフラッシュ
 IO::newline()  // 空行を出力
 IO::clear()    // ターミナル画面をクリア（ANSIエスケープコード）
 ```
+
+## Terminal モジュール
+
+実行した人とやり取りするコマンドのためのモジュールです。質問、色、進み具合の表示があります（`onion.Terminal`）。
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // 何も入力しなければ "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int。整数になるまで聞き直す
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // 番号でも文字でも選べる
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // 入力は画面に出ない
+```
+
+| 質問 | 返るもの |
+|---|---|
+| `Terminal::ask(q)` | 空でない文字列 |
+| `Terminal::ask(q, preset)` | 入力した文字列。なければ `preset` |
+| `Terminal::ask(q) { s -> ... }` | ブロックが返した値。`null` か `IllegalArgumentException` なら聞き直します |
+| `Terminal::confirm(q)`、`Terminal::confirm(q, preset)` | `Boolean`。`y`/`yes`/`n`/`no` で答えます |
+| `Terminal::choose(q, choices)`、`Terminal::choose(q, choices) { c -> label }` | 選択肢の1つ |
+| `Terminal::password(q)` | 入力したままの文字列 |
+
+- 質問と進み具合は標準エラーに出ます。`tool > out.txt` で残るのは結果だけです。
+- パイプからも答えられます（`yes | tool`）。入力が終わったとき、`preset` のある質問は `preset` になります。
+  ほかの質問は `UncheckedIOException` を投げます。
+- `Terminal::isInteractive()` は、入力か出力がパイプやファイルなら false です。
+
+### 色
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // 色が付いても列はそろう
+```
+
+- `Terminal::red`、`Terminal::green`、`Terminal::yellow`、`Terminal::blue`、`Terminal::magenta`、`Terminal::cyan`、
+  `Terminal::gray`、`Terminal::bold`、`Terminal::dim`、`Terminal::underline` は、どんな値も受け取り、`String` を返します。
+- 色が付くのは端末だけです。`NO_COLOR=1` で消え、`FORCE_COLOR=1` でパイプにも付きます。
+- `Terminal::useColor(false)` は、自作の `--no-color` のようなフラグに使います。`Terminal::useColor(null)` で、環境に
+  従う動作に戻ります。今の状態は `Terminal::usesColor()` で分かります。
+- `Terminal::plain(text)` は、文字列から色を取り除きます。
+
+### 進み具合
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // バーの上に1行出す
+}
+```
+
+`Terminal::progress` は、残り時間の付いたバーを表示します。CIのように端末がなければ、何も表示しません。`step()` と
+`step(n)` は、複数のスレッドから呼べます。`done()` は、ここまでの件数です。
 
 ## Math モジュール
 

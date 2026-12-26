@@ -1423,6 +1423,13 @@ public:
     if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
     if typeRefOrNull == null {
       if reportsArgumentError(node, context) { return Absent::noTerm() }
+      val bare: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
+      if isBareGeneric(bare) {
+        val names = new java.util.ArrayList[String]()
+        foreach tp in (bare as TypedAST.ClassType).typeParameters() { names.add(tp.name()) }
+        host.report(SemanticError::RAW_TYPE_NOT_ALLOWED, node.typeRef(), Items::of(node.typeRef().desc().toString(), String::join(", ", names)))
+        return Absent::noTerm()
+      }
       val declared: TypedAST.Type? = host.mapFromDeclaredInUnit(node.typeRef())
       if declared == null { return Absent::noTerm() }
       if declared is TypedAST.ClassType {

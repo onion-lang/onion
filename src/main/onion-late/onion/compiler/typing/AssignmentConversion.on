@@ -55,7 +55,8 @@ final class AssignmentConversion(val host: BodyHost) {
     val name = call.method().name()
     val count = call.method().arguments().length
     val get = name == "get" && count == 0 || name == "getOrElse" && count == 1
-    if (get || name == "orElseThrow" && count == 0) && receiverIs(call, "onion.Option") { return true }
+    if (get || (name == "orElseThrow" || name == "getOrThrow") && count == 0) && receiverIs(call, "onion.Option") { return true }
+    if (get || name == "getOrThrow") && receiverIs(call, "onion.Outcome") { return true }
     if (name == "await" && count == 0 || name == "awaitTimeout") && receiverIs(call, "onion.Future") { return true }
     if (get || (name == "getOrThrow" || name == "getError") && count == 0) && receiverIs(call, "onion.Result") { return true }
     if (name == "get" && count == 1 || (name == "getFirst" || name == "getLast") && count == 0) &&

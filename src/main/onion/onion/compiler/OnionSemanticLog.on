@@ -158,7 +158,8 @@ public:
 
   /**
    * The problems to show. A call that failed for a reason already told is not also "not found",
-   * and one mismatch at a place is enough: the last one, which names the whole types.
+   * and one mismatch at a place is enough: the last one, which names the whole types. So is one
+   * raw type, whose later report at a `new` says how to go on.
    */
   def withoutEchoes(): ArrayList[CompileError] {
     val failed = new HashSet[Site]()
@@ -169,10 +170,10 @@ public:
       if at != null {
         val echo = !failed.add(new Site(e.sourceFile(), at!!))
         if echo && (code == "E0004" || code == "E0005") { continue }
-        if echo && code == "E0000" {
+        if echo && (code == "E0000" || code == "E0066") {
           for var i: Int = 0; i < shown.size(); i++ {
             val earlier = shown[i]
-            if earlier.errorCodeOrNull() == "E0000" && earlier.location() == at && earlier.sourceFile() == e.sourceFile() { shown[i] = e }
+            if earlier.errorCodeOrNull() == code && earlier.location() == at && earlier.sourceFile() == e.sourceFile() { shown[i] = e }
           }
           continue
         }

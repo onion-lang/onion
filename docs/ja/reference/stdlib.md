@@ -2479,6 +2479,8 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を
 Files::readText("path.txt")            // ファイル全体を String として
 Files::readLines("path.txt")           // List[String]
 Files::eachLine("big.log") { line -> count(line) }   // 大きなファイル向け。メモリに置くのは1行ずつ
+Files::withLines("big.log") { lines -> lines.filter { l -> "ERROR" in l }.take(10).toList }
+                                       // 行を Lazy で渡す。10件目で読むのをやめ、ファイルを閉じる
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] を1行ずつ書き込む
 Files::appendText("out.txt", content)  // 追記。ファイルが無ければ新規作成
@@ -2633,6 +2635,18 @@ Csv::columnByName(recs, "age")                // ヘッダー名で1列取得
 val out  = Csv::stringify(rows)               // rows -> CSV テキスト
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeader の逆）
 ```
+
+メモリに収まらない大きなファイルは、1行ずつ読みます：
+
+```onion
+val paid = Csv::withRecords("orders.csv") { orders ->
+  orders.filter { o -> o["state"] == "paid" }.sumBy { o -> o["amount"].toDouble() }
+}
+val wide = Csv::withRows("orders.csv") { rows -> rows.count { r -> r.size > 10 } }
+```
+
+- ブロックは [`Lazy`](#lazy) を受け取ります。ブロックの結果が、呼び出しの結果になります。
+- ファイルは、ブロックが終わると閉じます。行を取っておくには、`Lazy` そのものではなく `toList` を使います。
 
 ## Proc モジュール
 

@@ -175,6 +175,25 @@ public:
 """ + """val out = Csv::stringifyWithHeader(recs)
 """ + "return Csv::parseWithHeader(out).get(0).get(\"a\")", "x,y")
     }
+
+    test("withRows reads the rows that parse gives, wherever a buffer ends") {
+      assertSuccess("true,true,3", runScript("""
+def main(args: String[]): String {
+  val random = new java.util.Random(7L)
+  val parts = ["a", ",", "\"\"", "\"x,y\"", "\"q\"\"q\"", "\"l1\r\nl2\"", "\r\n", "\n", "\r", " ", "é"]
+  val sb = new StringBuilder("\uFEFF")
+  foreach i in 1..40000 { sb << parts[random.nextInt(parts.size)] }
+  sb << "\n\"end\""
+  val path = Files::createTempDir() + "/r.csv"
+  Files::writeText(path, sb.toString())
+  val same = Csv::withRows(path) { rows -> rows.toList } == Csv::parse(sb.toString())
+  val text = "id,name\n1,Ann\n2,\"B,C\"\n3\n"
+  Files::writeText(path, text)
+  val records = Csv::withRecords(path) { rs -> rs.toList }
+  return same + "," + (records == Csv::parseWithHeader(text)) + "," + Csv::withRecords(path) { rs -> rs.count { r -> true } }
+}
+""", "None"))
+    }
   }
 }
 

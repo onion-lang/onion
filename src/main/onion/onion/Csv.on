@@ -1,6 +1,11 @@
 module onion
 
 import {
+  java.io.FileInputStream
+  java.io.IOException
+  java.io.InputStreamReader
+  java.io.Reader
+  java.nio.charset.StandardCharsets
   java.util.ArrayList
   java.util.HashMap
   java.util.LinkedHashMap
@@ -36,62 +41,11 @@ public:
   static def parse(text: String?): List[List[String]] {
     val rows: List[List[String]] = new ArrayList[List[String]]()
     if text == null || text.isEmpty() { return rows }
-    var row: List[String] = new ArrayList[String]()
-    val field = new StringBuilder()
-    var inQuotes = false
-    var fieldStarted = false
-    var line = 1
-    var quoteStartLine = -1
-    var i = 0
-    if text.charAt(0) == '\uFEFF' { i = 1 }
-    val n = text.length()
-    while i < n {
-      val c = text.charAt(i)
-      if inQuotes {
-        if c == '"' {
-          if i + 1 < n && text.charAt(i + 1) == '"' {
-            field.append('"')
-            i += 2
-          } else {
-            inQuotes = false
-            i += 1
-          }
-        } else {
-          if c == '\n' { line += 1 }
-          field.append(c)
-          i += 1
-        }
-      } else if c == '"' && field.length() == 0 {
-        inQuotes = true
-        fieldStarted = true
-        quoteStartLine = line
-        i += 1
-      } else if c == ',' {
-        row.add(field.toString())
-        field.setLength(0)
-        fieldStarted = false
-        i += 1
-      } else if c == '\r' || c == '\n' {
-        // End of record. Swallow a CRLF pair as one terminator.
-        if c == '\r' && i + 1 < n && text.charAt(i + 1) == '\n' { i += 1 }
-        i += 1
-        line += 1
-        row.add(field.toString())
-        field.setLength(0)
-        fieldStarted = false
-        rows.add(row)
-        row = new ArrayList[String]()
-      } else {
-        field.append(c)
-        i += 1
-      }
-    }
-    if inQuotes {
-      throw new IllegalArgumentException("Csv: unterminated quoted field starting at line " + quoteStartLine)
-    }
-    if field.length() > 0 || fieldStarted || !row.isEmpty() {
-      row.add(field.toString())
-      rows.add(row)
+    val source = new CsvSource(null, text.toCharArray())
+    var row: List[String]? = source.next()
+    while row != null {
+      rows.add(row as List[String])
+      row = source.next()
     }
     return rows
   }
@@ -112,41 +66,41 @@ public:
     val rows = parse(text)
     val result: List[Map[String, String]] = new ArrayList[Map[String, String]]()
     if rows.isEmpty() { return result }
-    val header = rows[0]
-    // A repeated header keeps the value of its last column. Each earlier column
-    // with that name is shadowed; it is an error only when it holds a value
-    // that differs from the kept one ("" when the row is too short to reach it).
-    val keptAt = new Int[header.size]
-    val last = new HashMap[String, Int]()
-    for var c = header.size - 1; c >= 0; c -= 1 {
-      if !last.containsKey(header[c]) { last.put(header[c], c) }
-      val k = last.get(header[c]).intValue()
-      keptAt[c] = if k == c { -1 } else { k }
-    }
-    for var r = 1; r < rows.size; r += 1 {
-      val row = rows[r]
-      for var c = 0; c < header.size && c < row.size; c += 1 {
-        if keptAt[c] < 0 || row[c].isEmpty() { continue }
-        val kept = if keptAt[c] < row.size { row[keptAt[c]] } else { "" }
-        if row[c] != kept {
-          val name = if header[c].isEmpty() { "a blank header" } else { "header \"" + header[c] + "\"" }
-          throw new IllegalArgumentException("Csv: " + name +
-            " appears in column " + (c + 1) + " and column " + (keptAt[c] + 1) +
-            " (the one kept), so data row " + r + " would lose its value in column " + (c + 1) +
-            "; rename one, or read the rows positionally with Csv::parse")
-        }
-      }
-    }
-    for var r = 1; r < rows.size; r += 1 {
-      val row = rows[r]
-      val rec: Map[String, String] = new LinkedHashMap[String, String]()
-      for var c = 0; c < header.size; c += 1 {
-        rec.put(header[c], if c < row.size { row[c] } else { "" })
-      }
-      result.add(rec)
-    }
+    val header = new CsvHeader(rows[0])
+    for var r = 1; r < rows.size; r += 1 { result.add(header.read(rows[r], r)) }
     return result
   }
+
+  /**
+   * The rows of a file, read one at a time while `body` asks for them, for a file too large to hold:
+   * `Csv::withRows(path) { rows -> rows.count { r -> r[2] == "paid" } }`. Gives what `body` returns,
+   * and closes the file then. The rows can be read again inside `body`, not after it.
+   */
+  static def withRows[T](path: String, body: Lazy[List[String]] -> T): T throws IOException {
+    val opened: List[Reader] = new ArrayList[Reader]()
+    try {
+      return body(new Lazy[List[String]](() -> {
+        val reader: Reader = new InputStreamReader(new FileInputStream(path), StandardCharsets::UTF_8)
+        opened.add(reader)
+        val source = new CsvSource(reader, new Char[8192])
+        new Lazy.Flow[List[String]]((out) -> {
+          val row: List[String]? = source.next()
+          if row == null { false } else { out.give(row as List[String]) }
+        })
+      }))
+    } finally {
+      foreach reader in opened { reader.close() }
+    }
+  }
+
+  /** `withRows` for a file whose first row is a header: each row is a map, as `parseWithHeader` makes it. */
+  static def withRecords[T](path: String, body: Lazy[Map[String, String]] -> T): T throws IOException =
+    withRows(path, (rows: Lazy[List[String]]) -> body(new Lazy[Map[String, String]](() -> {
+      val from = rows.iterator()
+      val header = new CsvHeader(if from.hasNext() { from.next() } else { new ArrayList[String]() })
+      new Lazy.Flow[Map[String, String]]((out) ->
+        if from.hasNext() { out.give(header.read(from.next(), out.given() + 1)) } else { false })
+    })))
 
   /**
    * Serializes rows to CSV text. Fields containing a comma, quote or
@@ -230,5 +184,120 @@ private:
       field.indexOf('\n') >= 0 || field.indexOf('\r') >= 0
     if !needs { return field }
     return "\"" + field.replace("\"", "\"\"") + "\""
+  }
+}
+
+/** The rows of CSV text, one after the other: from `buffer`, which `reader` fills again, or from a whole text. */
+internal final class CsvSource(reader: Reader?, buffer: Char[]) {
+  val from: Reader? = reader
+  val chars: Char[] = buffer
+  var limit: Int = if reader == null { buffer.length } else { 0 }
+  var at: Int = 0
+  var begun: Boolean = false
+  var line: Int = 1
+
+  /** The next character, left where it is; -1 at the end. */
+  def peek(): Int {
+    if at < limit { return chars[at] as Int }
+    if from == null { return -1 }
+    limit = from.read(chars)
+    at = 0
+    return if limit <= 0 { -1 } else { chars[0] as Int }
+  }
+
+public:
+  /** The next row; null after the last. */
+  def next(): List[String]? {
+    if !begun {
+      begun = true
+      if peek() == 0xFEFF { at += 1 }
+    }
+    val row: List[String] = new ArrayList[String]()
+    val field = new StringBuilder()
+    var inQuotes = false
+    var fieldStarted = false
+    var quoteStartLine = -1
+    while true {
+      val code = peek()
+      if code < 0 { break }
+      val c = code as Char
+      at += 1
+      if inQuotes {
+        if c == '"' {
+          if peek() == 34 {
+            field.append('"')
+            at += 1
+          } else {
+            inQuotes = false
+          }
+        } else {
+          if c == '\n' { line += 1 }
+          field.append(c)
+        }
+      } else if c == '"' && field.length() == 0 {
+        inQuotes = true
+        fieldStarted = true
+        quoteStartLine = line
+      } else if c == ',' {
+        row.add(field.toString())
+        field.setLength(0)
+        fieldStarted = false
+      } else if c == '\r' || c == '\n' {
+        // End of record. Swallow a CRLF pair as one terminator.
+        if c == '\r' && peek() == 10 { at += 1 }
+        line += 1
+        row.add(field.toString())
+        return row
+      } else {
+        field.append(c)
+      }
+    }
+    if inQuotes {
+      throw new IllegalArgumentException("Csv: unterminated quoted field starting at line " + quoteStartLine)
+    }
+    if field.length() > 0 || fieldStarted || !row.isEmpty() {
+      row.add(field.toString())
+      return row
+    }
+    return null
+  }
+}
+
+/** The first row of a CSV text, which names the fields of the others. */
+internal final class CsvHeader(names: List[String]) {
+  val header: List[String] = names
+  // A repeated header keeps the value of its last column. Each earlier column
+  // with that name is shadowed; it is an error only when it holds a value
+  // that differs from the kept one ("" when the row is too short to reach it).
+  val keptAt: Int[] = lastColumns(names)
+
+  static def lastColumns(header: List[String]): Int[] {
+    val keptAt = new Int[header.size]
+    val last = new HashMap[String, Int]()
+    for var c = header.size - 1; c >= 0; c -= 1 {
+      if !last.containsKey(header[c]) { last.put(header[c], c) }
+      val k = last.get(header[c]).intValue()
+      keptAt[c] = if k == c { -1 } else { k }
+    }
+    return keptAt
+  }
+
+public:
+  /** `row`, the `number`th one after the header, by the names of its fields. */
+  def read(row: List[String], number: Int): Map[String, String] {
+    val rec: Map[String, String] = new LinkedHashMap[String, String]()
+    for var c = 0; c < header.size; c += 1 {
+      rec.put(header[c], if c < row.size { row[c] } else { "" })
+      if keptAt[c] < 0 || c >= row.size || row[c].isEmpty() { continue }
+      val kept = if keptAt[c] < row.size { row[keptAt[c]] } else { "" }
+      if row[c] != kept {
+        val name = if header[c].isEmpty() { "a blank header" } else { "header \"" + header[c] + "\"" }
+        throw new IllegalArgumentException("Csv: " + name +
+          " appears in column " + (c + 1) + " and column " + (keptAt[c] + 1) +
+          " (the one kept), so data row " + number + " would lose its value in column " + (c + 1) +
+          "; rename one, or read the rows positionally with Csv::parse")
+      }
+    }
+    return rec
   }
 }

@@ -591,6 +591,9 @@ receiver type and every method, and are inferred from the receiver at a call:
 extension[T extends Comparable[T]] List[T] {
   def biggest(): T { ... }
 }
+extension[T extends Object] List[T?] {     // a list whose elements may be null
+  def gaps(): Int = this.count { x -> x == null }
+}
 ```
 
 The files compiled together see each other's extensions. Those of a compiled library reach a file

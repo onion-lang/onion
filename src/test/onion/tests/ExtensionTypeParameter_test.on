@@ -179,6 +179,20 @@ public:
 }""")
       assertSuccess("[3]", result)
     }
+
+    test("a block for a list whose elements may be null takes one, with and without parentheses") {
+      assertSuccess("1 2 [a] [1, 3]", runScript("""
+extension[T extends Object] List[T?] {
+  def gaps(): Int = this.count { x -> x == null }
+  def known(): List[T] = this.filterNotNull
+}
+def main(args: String[]): String {
+  val xs: List[Int?] = [1, null, 3]
+  val names: List[String?] = [null, "a", null]
+  return xs.gaps + " " + names.gaps() + " " + names.known + " " + xs.known()
+}
+""", "None"))
+    }
   }
 }
 

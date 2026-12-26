@@ -67,7 +67,7 @@ and: 2
 |---|---|
 | `Path(p).read_text()` | `file(p).text()` |
 | `for line in open(p):` | `Files::eachLine(p) { line -> ... }` |
-| `csv.DictReader(open(p))` | `file(p).csvRows()` |
+| `csv.DictReader(open(p))` | `file(p).csvRows()`。大きなファイルは `Csv::withRecords(p) { rows -> ... }` |
 | `json.loads(s)` | `Json::parse(s)`、または `shape doc = json` を持つレコード |
 | `requests.get(url).text` | `Http::get(url)` |
 | `subprocess.run([...])` | `Proc::run("git", "status")` |

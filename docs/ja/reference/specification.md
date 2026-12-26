@@ -561,6 +561,9 @@ extension String {
 extension[T extends Comparable[T]] List[T] {
   def biggest(): T { ... }
 }
+extension[T extends Object] List[T?] {     // null があり得る要素のリスト
+  def gaps(): Int = this.count { x -> x == null }
+}
 ```
 
 一緒にコンパイルするファイルは、互いの拡張を使えます。コンパイル済みライブラリの拡張は、そのモジュールを

@@ -36,6 +36,22 @@ public:
       Files::eachLine(write("")) { line -> seen = seen + 1 }
       assertEquals(seen, 0)
     }
+
+    test("withLines gives the lines as a Lazy, which can be read again and stops early") {
+      val path = write("\uFEFFa\nb\nc\n")
+      val seen: List[String] = []
+      val first = Files::withLines(path) { lines -> lines.onEach { l -> seen << l }.find { l -> l == "b" } }
+      assertEquals(first, "b")
+      assertEquals(seen, ["a", "b"])
+      assertEquals(Files::withLines(path) { lines -> lines.toList + lines.toList }, ["a", "b", "c", "a", "b", "c"])
+      assertEquals(Files::withLines(write("")) { lines -> lines.toList.size }, 0)
+      intercept(java.io.IOException::class) { Files::withLines(path + ".missing") { lines -> lines.toList } }
+    }
+
+    test("the file is closed when the block ends") {
+      val kept = Files::withLines(write("a\nb\n")) { lines -> lines.iterator() }
+      intercept(java.io.IOException::class) { kept.next() }
+    }
   }
 
   def write(text: String): String {

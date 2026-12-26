@@ -1784,6 +1784,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if ["findAll", "matches", "replaceAll"].contains(name) && !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.util.regex.Pattern") {
       // The text is the receiver, the pattern the argument.
       suggestion = format1(message("suggestion.writeInstead"), "s." + name + "(re\"...\"" + (if name == "replaceAll" { ", \"...\"" } else { "" }) + ")")
+    } else if ["findAllIn", "findall", "scan", "exec", "test"].contains(name) && !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.util.regex.Pattern") {
+      suggestion = format1(message("suggestion.writeInstead"), "s.findAll(re\"...\")` / `Regex::groupsAll(s, re\"...\")")
     } else if name == "removeAt" && !calledStatically && !isUnqualifiedCall && argTypes.length == 1 {
       suggestion = format1(message("suggestion.writeInstead"), "xs.remove(i)")
     } else if (name == "until" || name == "upto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {

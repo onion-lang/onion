@@ -487,6 +487,15 @@ public:
       target, null)
   }
 
+  /** The static behind `xs.m` without parentheses: the one `xs.m()` calls. */
+  def ownStatics(ext: TypedAST.ExtensionMethodDefinition, name: String, staticArgs: TypedAST.Term[]): TypedAST.Method[] {
+    val backing: TypedAST.Method? = candidates.backingStaticMethod(ext)
+    if backing == null { return ext.containerClass().findMethod(name, staticArgs) }
+    val only = new TypedAST.Method[1]
+    only[0] = backing as TypedAST.Method
+    return only
+  }
+
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType,
                                           context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val chosen = selection(targetType, name, new TypedAST.Term[0], target)
@@ -504,7 +513,7 @@ public:
     staticArgs[0] = staticReceiver(nonNullableReceiverForLookup(target), ext)
     // `xs.sum`: what the caller leaves out (a default, a `Numeric` instance) is filled as for `xs.sum()`.
     val filled = ext.arguments().length > 0
-    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ext.containerClass().findMethod(name, staticArgs) }
+    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ownStatics(ext, name, staticArgs) }
     if statics.length != 1 { return Absent::noTerm() }
     return host.buildSafeStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, filled,
       target, receiverBasicType(ext))
@@ -531,7 +540,7 @@ public:
     staticArgs[0] = staticReceiver(target, ext)
     // `xs.sum`: what the caller leaves out (a default, a `Numeric` instance) is filled as for `xs.sum()`.
     val filled = ext.arguments().length > 0
-    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ext.containerClass().findMethod(name, staticArgs) }
+    val statics = if filled { candidates.findStaticMethods(ext, name, staticArgs) } else { ownStatics(ext, name, staticArgs) }
     if statics.length != 1 { return Absent::noTerm() }
     return host.buildStaticCall(node, statics[0], staticArgs, host.noTypeArguments(), expected, context, filled)
   }

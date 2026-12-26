@@ -29,6 +29,16 @@ println("x")
       assert(!msg.contains("from re"), msg)
     }
 
+    test("a nested record without the clause: the message names it") {
+      val add = "`record Line(...) { shape doc = json }`"
+      assert(e0061("record Line(a: Int)\nrecord R(l: Line) { shape doc = json }").contains(add))
+      assert(e0061("record Line(a: Int)\nrecord R(l: List[Line]?) { shape doc = json }").contains(add))
+      assert(e0061("record Line(a: Int)\nrecord R(l: Map[String, Line]) { shape doc = json }").contains(add))
+      assert(e0061("record Line(a: Int)\nenum E { shape doc = json; case A(l: Line); case B }").contains(add))
+      assert(!e0061("class P { }\nrecord R(p: P) { shape doc = json }").contains("(...)"))
+      assert(!e0061("record Line(a: Int)\nrecord R(l: Line) { shape doc = config }").contains("(...)"))
+    }
+
     test("names the shape clause for a regex shape") {
       val msg = e0061("""record Inner(x: Int)
 record R(a: String, b: Inner) {

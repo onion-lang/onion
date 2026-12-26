@@ -678,6 +678,19 @@ val b2: Box[String] = new Box[String]("y")  // 明示指定 — 同じ結果
 val b3 = new Box("z")                       // 引数から T を推論
 ```
 
+Javaのクラスも、引数から型引数が決まります：
+
+```onion
+import { java.util.* }
+
+record Job(id: Int, priority: Int)
+
+val ages = ["bob": 27, "ann": 41]
+val sorted = new TreeMap(ages)                                        // TreeMap[String, Int]
+val copy = new ArrayList([1, 2, 3])                                   // ArrayList[Int]
+val queue = new PriorityQueue((a: Job, b: Job) -> b.priority() - a.priority())   // PriorityQueue[Job]
+```
+
 引数の型が違うときは、共通の型に決まります。関数でもコンストラクタでも同じです：
 
 ```onion

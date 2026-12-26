@@ -2599,6 +2599,10 @@ public:
         return ambiguousMethod(items)
       case "INCOMPATIBLE_TYPE" =>
         return incompatibleType(items)
+      case "RECORD_FROM_COMPONENT_UNSUPPORTED" =>
+        if items.length > 4 && !java.util.Objects::isNull(items[4]) {
+          return appendSuggestion(fromTable(name, items), format(message("suggestion.nestedRecordShape"), [str(items[4]), str(items[3])]))
+        }
       case "INCOMPATIBLE_OPERAND_TYPE" =>
         val operands = typeArray(items[1])
         if str(items[0]) == "?:" && operands.length > 0 && (operands[0] as TypedAST.Type).isBasicType() {

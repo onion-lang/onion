@@ -51,6 +51,18 @@ public:
       assert(captureScript(source, "None", []).output().contains("{x=1}{x=2, y=3}{x=1}"))
     }
 
+    test("flatMap, mapNotNull and fold") {
+      assertSuccess("[b, 2, a, 1, c, 3]", eval("return \"\" + m.flatMap { k, v -> [k, \"\" + v] }"))
+      assertSuccess("[b, c]", eval("return \"\" + m.mapNotNull { k, v -> if v > 1 { k } else { null } }"))
+      assertSuccess("b2a1c3", eval("return m.fold(\"\") { acc, k, v -> acc + k + v }"))
+    }
+
+    test("find and partition") {
+      assertSuccess("b null", eval("return \"\" + m.find { k, v -> v > 1 }?.key + \" \" + m.find { k, v -> v > 9 }"))
+      assertSuccess("{b=2, c=3} {a=1}", eval("val (big, small) = m.partition { k, v -> v > 1 }\nreturn \"\" + big + \" \" + small"))
+      assertSuccess("mutable", eval(mutability("m.partition { k, v -> v > 1 }[0].put(\"z\", 1)")))
+    }
+
     test("getOrElse: the value, or the supplier's result when the key is absent") {
       assertSuccess("1 7", eval("return \"\" + m.getOrElse(\"a\") { 7 } + \" \" + m.getOrElse(\"z\") { 7 }"))
     }

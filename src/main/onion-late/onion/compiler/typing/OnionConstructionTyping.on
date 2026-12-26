@@ -458,7 +458,8 @@ final class OnionConstructionTyping {
     val shapedArgs = new java.util.ArrayList[AST.Expression[]]()
     if !host.hasNamedArguments(node) {
       foreach c in raw.constructors() {
-        if host.isOnionConstructor(c) {
+        // `new ArrayList(xs)`, `new AtomicReference("a")`: a Java class's public constructors count too.
+        if host.isOnionConstructor(c) || onion.compiler.Modifier::isPublic(c.modifier()) {
           val withDefaults: TypedAST.MethodArgument[]? = host.argumentsWithDefaults(c)
           val n = nodeArgs.length
           if c.getArgs().length == n || (c.isVararg() && n >= c.getArgs().length - 1) ||

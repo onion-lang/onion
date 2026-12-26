@@ -53,7 +53,8 @@ val b = true + 1   // E0001
 ### `E0066` — Raw generic type not allowed
 
 A generic type was used without type arguments.  Onion forbids raw generic
-types; supply the type arguments explicitly.
+types; supply the type arguments explicitly.  `new` may leave them out when the
+expected type or an argument gives them, as in `new ArrayList(xs)`.
 
 ```onion
 val xs: List = [1]        // E0066: raw List

@@ -56,6 +56,8 @@ final class OnionConstraints {
   // error is then kept with the call's term (#2538).
   var finalInference: Boolean
   var conflict: Boolean
+  /** Whether a lambda settles the type variables of a Java interface it is passed as; for `new` only. */
+  var functionsAsInterfaces: Boolean
 
   static def argumentsOf(a: TypedAST.AppliedClassType): TypedAST.Type[] = a.typeArguments()
 
@@ -381,9 +383,28 @@ final class OnionConstraints {
     }
   }
 
+  /**
+   * `(a: Job, b: Job) -> ..` for a `Comparator[? super E]`: the lambda's types against those of the
+   * interface's one method. Whether it was one, with that many parameters.
+   */
+  def unifyFunctionWithInterface(apf: TypedAST.AppliedClassType, function: TypedAST.AppliedClassType, position: AST.Node): Boolean {
+    val only = TypeRelations::onlyAbstractMethod(apf.raw())
+    if only == null { return false }
+    val given = argumentsOf(function)
+    val wanted = only.arguments()
+    if given.length != wanted.length + 1 { return false }
+    val own = new HashMap[String, TypedAST.Type]()
+    val parameters = apf.raw().typeParameters()
+    for var i: Int = 0; i < parameters.length; i++ { own.put(parameters[i].name(), argumentsOf(apf)[i]) }
+    for var i: Int = 0; i < wanted.length; i++ { unify(host.substituteWith(wanted[i], own, false), given[i], position, false, false) }
+    unify(host.substituteWith(only.returnType(), own, false), given[wanted.length], position, false, false)
+    return true
+  }
+
   def unifyApplied(apf: TypedAST.AppliedClassType, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean): void {
     if isApplied(actual) {
       val apa = asApplied(actual)
+      if functionsAsInterfaces && isFunctionType(apa.raw()) && !isFunctionType(apf.raw()) && unifyFunctionWithInterface(apf, apa, position) { return }
       if sameRawClass(apf.raw(), apa.raw()) {
         unifyWithApplied(apf, apa, position, returnContext, false)
         return
@@ -601,6 +622,7 @@ public:
     this.nesting = 0
     this.finalInference = false
     this.conflict = false
+    this.functionsAsInterfaces = false
     foreach tp in typeParams {
       paramNames.add(tp.name())
       val upper0: TypedAST.Type? = host.upperBound(tp)
@@ -618,6 +640,20 @@ public:
     foreach tp in typeParams {
       val t = fixedOf(tp.name())
       if t != null { result.put(tp.name(), t as TypedAST.Type) }
+    }
+    return result
+  }
+
+  /**
+   * What `new C(..)` settles: also the type a `? super E` alone names, so a queue made with a
+   * `Comparator[Job]` holds `Job`s, as Java's `new PriorityQueue<>(cmp)` does.
+   */
+  def constrainedOrLimited(): Map[String, TypedAST.Type] {
+    functionsAsInterfaces = true
+    val result = constrainedOnly()
+    foreach tp in typeParams {
+      val limit: TypedAST.Type? = upperConstraints.get(tp.name())
+      if limit != null && !result.containsKey(tp.name()) { result.put(tp.name(), limit as TypedAST.Type) }
     }
     return result
   }

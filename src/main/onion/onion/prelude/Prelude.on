@@ -44,6 +44,47 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The lists `f` makes of the entries, one after the other.
+  def flatMap[R](f: (K, V) -> Iterable[R]): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach e in this.entrySet() { foreach x in f(e.getKey(), e.getValue()) { out.add(x) } }
+    return out
+  }
+
+  // What `f` makes of each entry, without the nulls.
+  def mapNotNull[R extends Object](f: (K, V) -> R?): List[R] {
+    val out: List[R] = new ArrayList[R]()
+    foreach e in this.entrySet() {
+      val made = f(e.getKey(), e.getValue())
+      if made != null { out.add(made) }
+    }
+    return out
+  }
+
+  // The first entry `p` accepts, or null.
+  def find(p: (K, V) -> Boolean): Map.Entry[K, V]? {
+    foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { return e } }
+    return null
+  }
+
+  // The accepted entries and the others, as two maps.
+  def partition(p: (K, V) -> Boolean): List[Map[K, V]] {
+    val yes: Map[K, V] = new LinkedHashMap[K, V]()
+    val no: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { yes.put(e.getKey(), e.getValue()) } else { no.put(e.getKey(), e.getValue()) } }
+    val out: List[Map[K, V]] = new ArrayList[Map[K, V]]()
+    out.add(yes)
+    out.add(no)
+    return out
+  }
+
+  // Folds over the entries in order, starting with `init`.
+  def fold[R](init: R, f: (R, K, V) -> R): R {
+    var acc: R = init
+    foreach e in this.entrySet() { acc = f(acc, e.getKey(), e.getValue()) }
+    return acc
+  }
+
   // The value at `key`, or what `supplier` returns when the key is absent.
   def getOrElse(key: K, supplier: () -> V): V {
     if this.containsKey(key) { return this.get(key) }

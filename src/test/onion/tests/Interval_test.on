@@ -1,0 +1,80 @@
+import {
+  regression.CompilerSuite
+  java.time.LocalDate
+  java.time.LocalTime
+  java.math.BigDecimal
+}
+
+/** `a..b` with bounds that are not `Int`: Long, Double, Char, dates and any other Comparable. */
+class IntervalSpec extends CompilerSuite {
+  static val FROM: LocalDate = LocalDate::of(2026, 1, 30)
+
+public:
+  def this {
+    test("Long bounds give Longs, up to the largest one") {
+      assertEquals((1L..4L).toList, [1L, 2L, 3L, 4L])
+      assertEquals((1L..<4L).toList, [1L, 2L, 3L])
+      assertEquals((3L..1L).toList, [])
+      assertEquals((1L..<1L).toList, [])
+      assertEquals((Long::MIN_VALUE..<Long::MIN_VALUE).size, 0)
+      assertEquals((Long::MAX_VALUE - 1L..Long::MAX_VALUE).toList, [Long::MAX_VALUE - 1L, Long::MAX_VALUE])
+      assertEquals((Long::MIN_VALUE..Long::MAX_VALUE).size, Int::MAX_VALUE)
+    }
+
+    test("an Int beside a Long or a Double widens") {
+      val end = 3L
+      var sum = 0L
+      foreach i in 1..end { sum += i }
+      assertEquals(sum, 6L)
+      assert(2.5 in 1..3.0)
+      assert(2 in 1L..3L)
+    }
+
+    test("a Double range only tells what lies in it") {
+      assert(0.0 in 0.0..<1.0 && !(1.0 in 0.0..<1.0) && 1.0 in 0.0..1.0)
+      assert(!(Double::NaN in 0.0..1.0))
+      assertEquals(errorCodes("foreach x in 0.0..1.0 { println(x) }", "Test.on", 10).size, 1)
+    }
+
+    test("characters and days come in order") {
+      assertEquals(('a'..'e').toList.join(""), "abcde")
+      assertEquals(('a'..'i').step(4).join(""), "aei")
+      val days: List[Int] = []
+      foreach d in FROM..FROM.plusDays(2) { days << d.getDayOfMonth() }
+      assertEquals(days, [30, 31, 1])
+      assertEquals((FROM..<FROM.plusDays(15)).step(7).map { d -> d.getDayOfMonth() }, [30, 6, 13])
+      assertEquals((FROM..<FROM.plusDays(15)).size, 15)
+      assert(FROM in FROM..FROM && !(FROM in FROM..<FROM))
+    }
+
+    test("any other Comparable has contains") {
+      val open = LocalTime::of(9, 0)..<LocalTime::of(17, 0)
+      assert(LocalTime::of(9, 0) in open && !(LocalTime::of(17, 0) in open))
+      assert("m" in "a".."n")
+      assert(new BigDecimal("1.50") in new BigDecimal("1.5")..new BigDecimal(2))
+      val typed: Interval[LocalTime] = open
+      assertEquals(typed.end(), LocalTime::of(17, 0))
+      assert(!open.isInclusive() && !open.isEmpty() && (LocalTime::NOON..LocalTime::MIN).isEmpty())
+    }
+
+    test("equal bounds make equal ranges") {
+      assertEquals(FROM..FROM.plusDays(1), FROM..FROM.plusDays(1))
+      assertNotEquals(1L..3L, 1L..<4L)
+      assertEquals((1L..3L).hashCode(), (1L..3L).hashCode())
+      assertEquals("" + ("a".."b") + (1L..<3L), "a..b1..<3")
+    }
+
+    test("bounds without a shared order are E0000") {
+      foreach bad in ["1..\"x\"", "\"x\"..1", "new Object()..new Object()", "[1]..[2]", "true..false", "java.time.LocalDate::MIN..java.time.LocalTime::MIN"] {
+        assertEquals(errorCodes("val r = " + bad, "Test.on", 10), ["E0000"])
+      }
+    }
+
+    test("two Ints are still a Range") {
+      val r: Range = 1..3
+      assertEquals(r.size, 3)
+    }
+  }
+}
+
+new IntervalSpec().run()

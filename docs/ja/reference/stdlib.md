@@ -2178,6 +2178,34 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // List[Int]: [2, 4, 6, 8, 10]
 evens.size                   // 5
 ```
 
+### ほかの値の範囲
+
+両端が `Int` でなければ、`onion.Interval` のクラスになります。
+
+| 書き方 | 型 | `foreach` |
+|---|---|---|
+| `1L..n`（`Long` と並ぶ `Int` は広がる） | `Interval.Longs` | 使える |
+| `'a'..'z'` | `Interval.Chars` | 使える |
+| `from..to`（2つの `LocalDate`） | `Interval.Days` | 使える。1日ずつ進む |
+| `0.0..<1.0` | `Interval.Doubles` | 使えない |
+| ほかの `Comparable` の2つの値 | `Interval[T]` | 使えない |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // 週に1度: 01-30, 02-06, 02-13 の List
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: Comparable なら何でもよい
+```
+
+- どれにも `start()`、`end()`、`isInclusive()`、`isEmpty()`、`contains(x)` があります。`in` は
+  `contains` を呼びます。
+- `foreach` で使えるものには、`size`、`step(n)` と、次の節のメソッドもあります。
+- `1.."x"` のように、大小を比べられない両端は E0000 です。
+- コンパイラは、これらに `Interval::longs`、`Interval::doubles`、`Interval::chars`、`Interval::days`、
+  `Interval::of` を呼びます。`Interval::of(a, b, true)` は `a..b` です。`false` なら終わりを含みません。
+
 ## Iterable のメソッド
 
 すべての `Iterable` が持つメソッドです。範囲、`Deque`、`m.values()`、`List`、`Set` で使えます。

@@ -26,6 +26,15 @@ foreach (k, v) in map { ... }            // Map のエントリ分解
 foreach (x, y, z) in points { ... }      // レコードなどの要素の分解
 ```
 
+日付、`Long`、文字にも範囲があります。値が範囲に入っているかは `in` で調べます。
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
+```
+
 要素がレコード、エントリ、リスト、配列なら、要素をその場で分解できます。
 
 ```onion

@@ -242,6 +242,7 @@ Source Files (.on)
 - `Shape`, `Shapes` - Bidirectional correspondence between external text and a typed value
 - `Scalars` - Strict scalar parsing for boundary derivations
 - `Range` - The runtime type behind `a..b`/`a..<b` range literals, `Iterable[Int]`
+- `Interval` - `a..b` of other bounds: `foreach day in from..to` (LocalDate), `1L..n`, `'a'..'z'`; `x in 0.0..<1.0` or any `Comparable`
 - `FileResource`, `HttpResource` - The objects behind the `file"…"`/`http"…"` literals: bundle a path/URL with its read/write or request operations
 - `Resources` - The default-imported factory functions (`file`, `http`, `re`, `duration`) backing the `file"…"`/`http"…"`/`re"…"`/`duration"1h30m"` literals; the literal and the bare function call are exactly equivalent
 - `Lossless`, `Residue` - Round-trip-preserving lens pair for lossless shape parsing (`parseLossless`/`printLossless`)

@@ -939,6 +939,33 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+### Ranges of other values
+
+Bounds that are not both `Int` give a class of `onion.Interval`:
+
+| Written | Type | In `foreach` |
+|---|---|---|
+| `1L..n` (an `Int` beside a `Long` widens) | `Interval.Longs` | yes |
+| `'a'..'z'` | `Interval.Chars` | yes |
+| `from..to`, two `LocalDate`s | `Interval.Days` | yes, one day at a time |
+| `0.0..<1.0` | `Interval.Doubles` | no |
+| two values of any other `Comparable` | `Interval[T]` | no |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- All have `start()`, `end()`, `isInclusive()`, `isEmpty()` and `contains(x)`, which `in` calls.
+- Those that `foreach` takes also have `size`, `step(n)` and the methods below.
+- Bounds that have no order between them, such as `1.."x"`, are E0000.
+- The compiler calls `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` and
+  `Interval::of` for these. `Interval::of(a, b, true)` is `a..b`, and `false` leaves the end out.
+
 ## Iterable Methods
 
 The methods every `Iterable` has: a range, a `Deque`, `m.values()`, a `List`, a `Set`.

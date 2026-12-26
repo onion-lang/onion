@@ -157,6 +157,15 @@ foreach (name, age) in ages {
 }
 ```
 
+Dates, `Long`s and characters have ranges as well, and `in` asks whether a value lies in one:
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
+```
+
 Other elements are taken apart too, when they are records, entries, lists or arrays:
 
 ```onion

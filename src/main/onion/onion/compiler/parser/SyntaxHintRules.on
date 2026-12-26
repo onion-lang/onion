@@ -93,6 +93,10 @@ final class SyntaxHintRules {
   // three-clause counting loop and would suggest adding semicolons that don't belong
   // here), so this must be tried first.
   static val JsStyleForOfLoop: Pattern = re"^\s*for\s*\(\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s+of\s+(.+?)\s*\)\s*\{?\s*$"
+  static val LaterParameterWithoutType: Pattern = re"\b(?:def|record|class|tool)\b.*[(,]\s*(?:va[lr]\s+)?([A-Za-z_]\w*)\s*$"
+  static val MethodHeadOnly: Pattern = re"^\s*(?:\w+\s+)*def\s+\w+\s*(?:\[[^\]]*\])?\s*\(.*\)\s*$"
+  static val DeclarationWithoutTypeName: Pattern = re"\b(va[lr])\s+([A-Za-z_]\w*)\s*:\s*$"
+  static val LambdaWithOldArrow: Pattern = re"\(\s*\w+\s*(?::\s*\w+\s*)?(?:,\s*\w+\s*(?::\s*\w+\s*)?)+\)\s*=>"
   static val InterfaceExtends: Pattern = re"^\s*(?:sealed\s+|internal\s+)*interface\s+([A-Za-z_]\w*)\s*(?:\[.*\])?\s*extends\s+([^{]+?)\s*(?:\{.*)?$"
   static val NotInOperator: Pattern = re"\bnot\s+in\b"
   static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
@@ -406,6 +410,8 @@ public:
     }
     val otherForm = OtherLanguageForms::classify(found, expected, before, sourceLine)
     if otherForm != null { return otherForm }
+    // `(a, b) => a + b`: a lambda with the arrow of another language.
+    if found == "," && has(LambdaWithOldArrow, sourceLine) { return ["error.parsing.hint.old_lambda_arrow"] }
     // `(1, "a")`: a call lists its arguments elsewhere, so only a parenthesized value stops here.
     if found == "," && expected.trim() == "\")\"" && !before.trim().startsWith("for") { return ["error.parsing.hint.tuple"] }
     if found == "for" && expected.contains("\"]\"") { return ["error.parsing.hint.list_comprehension"] }
@@ -514,6 +520,11 @@ public:
       val modified = find(ModifierBeforeMember, sourceLine)
       if modified != null { return ["error.parsing.hint.modifier_before_member", modified.group(1), modified.group(2)] }
     }
+    // `def f(x: Int, y)`: the one the error stands at, after others with a type.
+    if (found == ")" || found == "," || found == "=") && expected == "\":\"" {
+      val lastUntyped = find(LaterParameterWithoutType, before)
+      if lastUntyped != null { return ["error.parsing.hint.missing_parameter_type", lastUntyped.group(1)] }
+    }
     val memberExpected = expected == "\":\"" || expected.contains("\"def\"")
     if memberExpected && has(JavaStyleMethodDeclaration, sourceLine) { return ["error.parsing.hint.java_style_method"] }
     if found == "constructor" && expected.contains("\"def\"") && has(JsStyleConstructorDeclaration, sourceLine) {
@@ -523,6 +534,13 @@ public:
     if (found == ")" || found == ",") && expected == "\":\"" {
       val untyped = find(MissingParameterType, sourceLine)
       if untyped != null { return ["error.parsing.hint.missing_parameter_type", untyped.group(1)] }
+    }
+    if before.indexOf("def") >= 0 && found.matches("[A-Za-z_]\\w*") && has(MethodHeadOnly, before) && !found.matches("throws|where|requires|ensures") {
+      return ["error.parsing.hint.missing_return_colon", found]
+    }
+    if found == "=" {
+      val colonOnly = find(DeclarationWithoutTypeName, before)
+      if colonOnly != null { return ["error.parsing.hint.type_name_after_colon", colonOnly.group(1), colonOnly.group(2)] }
     }
     val finalLocal = find(JavaStyleFinalLocalDeclaration, sourceLine)
     if finalLocal != null { return ["error.parsing.hint.java_style_final_local", finalLocal.group(1), finalLocal.group(2)] }

@@ -36,7 +36,7 @@ public:
 
   def createImportClause(location: Location, mapping: List[AST.Pair[String, String]],
                          staticImports: List[AST.Pair[String, String]]): AST.ImportClause =
-    new AST.ImportClause(location, mapping, staticImports)
+    new AST.ImportClause(location, mapping, staticImports, java.util.Collections::emptyMap())
 
   def createClassDeclaration(location: Location, modifiers: Int, name: String, superClass: AST.TypeNode, interfaces: List[AST.TypeNode],
                              defaultSection: AST.AccessSection, sections: List[AST.AccessSection],

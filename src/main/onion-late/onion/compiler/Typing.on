@@ -83,6 +83,7 @@ class Typing {
   val lowered: HashSet[String] = new HashSet[String]()
   val owners: HashMap[String, AST.CompilationUnit] = new HashMap[String, AST.CompilationUnit]()
   val files: HashMap[String, String] = new HashMap[String, String]()
+  val unknownTypes: java.util.HashSet[String] = new java.util.HashSet[String]()
   val origins: IdentityHashMap[TypedAST.ClassDefinition, String] = new IdentityHashMap[TypedAST.ClassDefinition, String]()
   val scripts: HashSet[String] = new HashSet[String]()
   val duplicates: Set[AST.CompilationUnit] = Collections::newSetFromMap(new IdentityHashMap[AST.CompilationUnit, JBoolean]())
@@ -142,6 +143,42 @@ class Typing {
 
   /** Suppress only errors attributable to the cut hierarchy. Unrelated bad
    *  arguments must still be reported on a class with a cyclic parent. */
+  /** Whether the error only follows from one already reported at a declaration. */
+  def cascades(error: SemanticError, items: Object[]): Boolean = cascadesFromCycle(error, items) || namesLeftOut(error, items) || repeatsUnknownType(error, items)
+
+  /** A type written several times in a file is reported missing once: one import mends them all. `T` is each time a parameter to declare. */
+  def repeatsUnknownType(error: SemanticError, items: Object[]): Boolean {
+    if error != SemanticError::CLASS_NOT_FOUND || items.length != 2 || !(items[0] is String) || (items[0] as String).length() == 1 { return false }
+    return !unknownTypes.add(unit_().sourceFile() + ":" + items[0])
+  }
+
+  /** The member looked for is declared, but its declaration has an error of its own (an unknown type, no return type). */
+  def namesLeftOut(error: SemanticError, items: Object[]): Boolean {
+    if items.length < 2 { return false }
+    if error == SemanticError::VARIABLE_NOT_FOUND && items[0] is String {
+      return leavesOut(currentDefinition(), items[0] as String) || leavesOut(load(topClass()), items[0] as String)
+    }
+    if error == SemanticError::CONSTRUCTOR_NOT_FOUND { return leavesOut(items[0], "this") }
+    if !(error == SemanticError::METHOD_NOT_FOUND || error == SemanticError::FIELD_NOT_FOUND) || !(items[1] is String) { return false }
+    val name = items[1] as String
+    if leavesOut(items[0], name) { return true }
+    // A bare call in a class may mean a function of the file.
+    val unqualified = items.length > 3 && JBoolean::TRUE.equals(items[3])
+    return unqualified && leavesOut(load(topClass()), name)
+  }
+
+  def leavesOut(owner: Object?, name: String): Boolean {
+    var at: Object? = owner
+    while at != null {
+      val c: Object? = if at is TypedAST.AppliedClassType { (at as TypedAST.AppliedClassType).raw() } else { at }
+      if !(c is TypedAST.ClassDefinition) { return false }
+      if (c as TypedAST.ClassDefinition).leavesOut(name) { return true }
+      if name == "this" { return false }
+      at = (c as TypedAST.ClassDefinition).superClass()
+    }
+    return false
+  }
+
   def cascadesFromCycle(error: SemanticError, items: Object[]): Boolean {
     if cycles.isEmpty() { return false }
     if error == SemanticError::INCOMPATIBLE_TYPE {
@@ -361,15 +398,17 @@ public:
   def deferBoundCheck(check: Runnable): void { current().deferredBoundChecks.add(check) }
 
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
-    if !cascadesFromCycle(error, items) { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items)) }
+    if diagnostics.enabled() && cascades(error, items) { diagnostics.noteAccounted() }
+    else { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items)) }
   }
   def report(error: SemanticError, location: Location, items: Object[]): void {
-    if !cascadesFromCycle(error, items) { diagnostics.report(error, location, items) }
+    if diagnostics.enabled() && cascades(error, items) { diagnostics.noteAccounted() }
+    else { diagnostics.report(error, location, items) }
   }
   def recordOrigin(cls: TypedAST.ClassDefinition): void { origins.put(cls, unit_().sourceFile()) }
   /** A check that runs after every unit is typed names the file its class was written in. */
   def reportFrom(cls: TypedAST.ClassDefinition, error: SemanticError, location: Location, items: Object[]): void {
-    if !cascadesFromCycle(error, items) { diagnostics.reportIn(origins.get(cls), error, location, items) }
+    if !cascades(error, items) { diagnostics.reportIn(origins.get(cls), error, location, items) }
   }
   def reportIn(file: String, error: SemanticError, node: AST.Node, items: Object[]): void =
     diagnostics.reportIn(file, error, node.location(), items)

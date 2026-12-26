@@ -28,9 +28,9 @@ public:
       assertEquals(format(images, [1, 2, 3]), "a, b or c")
     }
 
-    test("keeps the existing four-token boundary and truncates after four") {
+    test("lists up to four tokens in full and truncates after four") {
       val images = ["<EOF>", "a", "b", "c", "d", "e", "f"]
-      assertEquals(format(images, [1, 2, 3, 4]), "a, b, c, d, ... (0 more)")
+      assertEquals(format(images, [1, 2, 3, 4]), "a, b, c or d")
       assertEquals(format(images, [1, 2, 3, 4, 5, 6]), "a, b, c, d, ... (2 more)")
     }
 

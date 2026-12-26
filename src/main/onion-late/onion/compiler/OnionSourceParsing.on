@@ -6,6 +6,7 @@ import {
   java.util.List
   onion.compiler.parser.ExpectedTokenFormatter
   onion.compiler.parser.OnionParser
+  onion.compiler.parser.OpenBrackets
   onion.compiler.parser.SourceContext
   onion.compiler.parser.SyntaxHintRules
   onion.compiler.parser.TokenKinds
@@ -73,11 +74,20 @@ final class OnionSourceParsing {
       units.add(unit)
       return
     }
+    var reported = false
     foreach error in parser.getCollectedErrors() {
+      // After an error, a bracket that closes nothing is left over from it.
+      if reported && OpenBrackets::isClosing(error.found()) { continue }
+      reported = true
       val context = SourceContext::at(sourceText, error.line(), error.column())
       val kinds = error.expectedKinds()
-      val message = syntaxErrorMessage(error.found(), ExpectedTokenFormatter::formatKinds(kinds, TokenKinds::IMAGES), context.context(), context.sourceLine(),
-        context.precedingText(), context.followingText(), ExpectedTokenFormatter::formatAllKinds(kinds, TokenKinds::IMAGES))
+      val expectedAll = ExpectedTokenFormatter::formatAllKinds(kinds, TokenKinds::IMAGES)
+      var message = syntaxErrorMessage(error.found(), ExpectedTokenFormatter::formatKinds(kinds, TokenKinds::IMAGES), context.context(), context.sourceLine(),
+        context.precedingText(), context.followingText(), expectedAll)
+      val found: String? = error.found()
+      val hinted = found != null &&
+        !syntaxHint(found as String, expectedAll, context.context(), context.sourceLine(), context.precedingText(), context.followingText()).isEmpty()
+      if !hinted { message = message + bracketHint(sourceText, error.line(), error.column(), error.found(), expectedAll) }
       problems.add(error(name, new Location(error.line(), error.column()), message))
     }
   }
@@ -132,11 +142,24 @@ final class OnionSourceParsing {
     return base + " " + hint
   }
 
+  /** The bracket that was not closed, or that nothing opened, after a space; "" when the error is about something else. */
+  def bracketHint(source: String, line: Int, column: Int, found: String?, expected: String): String {
+    val atEnd = found == null || (found as String).isEmpty()
+    // A lone quote, or one of the parser's own errors, has its own message.
+    if !atEnd && ((found as String).startsWith("\"") || (found as String).startsWith("'") || (found as String).startsWith("#") || (found as String).startsWith("\\<")) { return "" }
+    val parts: List[String]? = OpenBrackets::hintAt(source, line, column, atEnd, expected)
+    if parts == null { return "" }
+    return " " + hintText(parts as List[String])
+  }
+
   /** The hint for a common foreign-syntax mistake (`if (x)`, `elif`, `switch`); "" for none. */
   def syntaxHint(found: String, expected: String, context: String, sourceLine: String, precedingText: String, followingText: String): String {
     val parts: List[String]? = SyntaxHintRules::classify(found, expected, context, sourceLine, precedingText, followingText)
     if parts == null { return "" }
-    val ps = parts as List[String]
+    return hintText(parts as List[String])
+  }
+
+  def hintText(ps: List[String]): String {
     val key = ps.get(0)
     if ps.size() == 1 { return message(key) }
     val args = new Object[ps.size() - 1]

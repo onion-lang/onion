@@ -154,7 +154,7 @@ final class SyntaxLibraries {
     if written != null { statics.addAll(written.staticImportsList()) }
     statics.add(AST::pair("*", container))
     val classesNamed = if written == null { new ArrayList[AST.Pair[String, String]]() } else { written.mappingList() }
-    return new AST.CompilationUnit(unit.location(), unit.sourceFile(), unit.`module`(), new AST.ImportClause(unit.location(), classesNamed, statics),
+    return new AST.CompilationUnit(unit.location(), unit.sourceFile(), unit.`module`(), new AST.ImportClause(unit.location(), classesNamed, statics, java.util.Collections::emptyMap()),
       unit.toplevelsList(), unit.needsBodyRewrite(), unit.topLevelAssignedNamesSet())
   }
 

@@ -1,0 +1,39 @@
+import { regression.CompilerSuite }
+
+/** An error in a declaration is told once, not again at each use of what it declares. */
+class DeclarationErrorCascadeSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "Cascade.on", 20)
+
+public:
+  def this {
+    test("a record with a component of an unknown type is not told again where it is used") {
+      assertEquals(["E0003"], codes("record P(id: Int, total: Missing)\nval p = new P(1, 2)\nprintln(p.id())\nprintln(p.total().foo())\nprintln(p.copy(id = 2))\n"))
+    }
+    test("a function or method without a usable signature is not reported missing") {
+      assertEquals(["E0003"], codes("def make(n: Int): Missing = null\nprintln(make(1).bar())\nclass A { public: def f(): Int = make(2) }\n"))
+      assertEquals(["E0051"], codes("def twice(x: Int) = x * 2\nprintln(twice(2))\n"))
+      assertEquals(["E0003"], codes("class Base { public: def f(x: Missing): Int = 1 }\nclass D extends Base { public: def g(): Int = f(1) + this.f(2) }\n"))
+    }
+    test("a constructor, a field and a top-level value likewise") {
+      assertEquals(["E0003"], codes("class A {\npublic:\n  def this(x: Missing) { }\n}\nprintln(new A(1))\n"))
+      assertEquals(["E0003"], codes("class A {\n  val f: Missing = null\npublic:\n  def g(): Int = f.size() + this.f.size()\n}\n"))
+      assertEquals(["E0003"], codes("static val top: Missing = null\nprintln(top)\n"))
+    }
+    test("an implementation with an error of its own is not reported unimplemented") {
+      assertEquals(["E0003"], codes("interface Named { def name(): String }\nclass A conforms Named { public: def name(): Strin = \"a\" }\n"))
+    }
+    test("a value that could not be typed can be called without a second error") {
+      assertEquals(["E0005"], codes("val stop = nothing(3)\nstop()\n"))
+    }
+    test("a type that lacks its import is reported once in a file") {
+      assertEquals(["E0003"], codes("val a: BigDecimal = new BigDecimal(\"1\")\nval b = new BigDecimal(\"2\")\n"))
+    }
+    test("errors that do not follow from another are all told") {
+      assertEquals(["E0003", "E0003"], codes("def f(x: T): Int = 1\ndef g(x: T): Int = 1\n"))
+      assertEquals(["E0003", "E0003"], codes("val a: Missing1 = null\nval b: Missing2 = null\n"))
+      assertEquals(["E0003", "E0005"], codes("class A { public: def f(x: Missing): Int = 1 }\nnew A().other()\n"))
+    }
+  }
+}
+
+new DeclarationErrorCascadeSpec().run()

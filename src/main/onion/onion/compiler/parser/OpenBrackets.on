@@ -1,0 +1,120 @@
+module onion.compiler.parser
+
+import {
+  java.util.ArrayList
+}
+
+/**
+ * Which bracket a syntax error is about: one opened earlier and not closed, or a closing one
+ * that nothing opened.
+ *
+ * A `}` that stands further left than the line its `{` is on was meant for an outer block, so
+ * that `{` is the one without an end.
+ */
+final class OpenBrackets {
+  val lines: String[]
+  val open: ArrayList[Token] = new ArrayList[Token]()
+  var early: Token? = null
+
+  static def closerOf(kind: Int): Int {
+    if kind == TokenKinds::LPAREN { return TokenKinds::RPAREN }
+    if kind == TokenKinds::LBRACKET { return TokenKinds::RBRACKET }
+    if kind == TokenKinds::LBRACE { return TokenKinds::RBRACE }
+    return -1
+  }
+
+  static def isCloser(kind: Int): Boolean =
+    kind == TokenKinds::RPAREN || kind == TokenKinds::RBRACKET || kind == TokenKinds::RBRACE
+
+  static def imageOf(kind: Int): String =
+    if kind == TokenKinds::RPAREN { ")" } else if kind == TokenKinds::RBRACKET { "]" } else { "}" }
+
+  def indentOf(line: Int): Int {
+    if line < 1 || line > lines.length { return 0 }
+    val text = lines[line - 1]
+    var i = 0
+    while i < text.length() && (text.charAt(i) == ' ' || text.charAt(i) == '\t') { i++ }
+    return i
+  }
+
+  /** Whether the closing token is the first one on its line. */
+  def startsLine(t: Token): Boolean {
+    if t.beginLine < 1 || t.beginLine > lines.length { return false }
+    return lines[t.beginLine - 1].trim().startsWith(t.image)
+  }
+
+  def last(): Token? = if open.isEmpty() { null } else { open.get(open.size() - 1) }
+
+  def opens(closer: Int): Boolean {
+    foreach t: Token in open { if closerOf(t.kind) == closer { return true } }
+    return false
+  }
+
+  def close(t: Token): void {
+    val top = last()
+    if top == null || closerOf(top.kind) != t.kind { return }
+    open.remove(open.size() - 1)
+    if early == null && t.kind == TokenKinds::RBRACE && startsLine(t) && indentOf(t.beginLine) < indentOf(top.beginLine) { early = top }
+  }
+
+  static def unclosed(t: Token): List[String] =
+    ["error.parsing.hint.unclosed_bracket", t.image, String::valueOf(t.beginLine), String::valueOf(t.beginColumn)]
+
+  /** The token at the position of the error, with the brackets before it read; null when the source cannot be read. */
+  def readTo(source: String, line: Int, column: Int): Token? {
+    try {
+      val lexer = new OnionLexer(source)
+      while true {
+        val t = lexer.getNextToken()
+        if t.kind == TokenKinds::EOF || t.beginLine > line || (t.beginLine == line && t.beginColumn >= column) { return t }
+        if closerOf(t.kind) >= 0 { open.add(t) } else if isCloser(t.kind) { close(t) }
+      }
+    } catch e: Error {
+      if e is java.lang.VirtualMachineError { throw e }
+    }
+    return null
+  }
+
+  def this(source: String) {
+    this.lines = source.split("\n", -1)
+  }
+
+public:
+  /** The hint for an error at a position where the kinds in `expected` could follow; null when no bracket explains it. */
+  static def hintAt(source: String, line: Int, column: Int, atEnd: Boolean, expected: String): List[String]? {
+    val brackets = new OpenBrackets(source)
+    val found = brackets.readTo(source, line, column)
+    if found == null { return null }
+    val top = brackets.last()
+    val early = brackets.early
+    if atEnd {
+      if early != null { return unclosed(early) }
+      if top != null { return unclosed(top) }
+      return null
+    }
+    if isCloser(found.kind) {
+      if !brackets.opens(found.kind) {
+        // The one that would have matched was closed too early, or there never was one.
+        if early != null { return null }
+        return ["error.parsing.hint.unopened_bracket", found.image]
+      }
+      if top != null && closerOf(top.kind) != found.kind { return unclosed(top) }
+      return null
+    }
+    if top != null && top.beginLine < found.beginLine && top.kind != TokenKinds::LBRACE && expected.contains("\"" + imageOf(closerOf(top.kind)) + "\"") {
+      return unclosed(top)
+    }
+    if top != null && top.kind == TokenKinds::LBRACE {
+      if early != null { return unclosed(early) }
+      // A line as far left as the one that opened the block, where the block cannot go on.
+      if top.beginLine < found.beginLine && brackets.startsLine(found) && brackets.indentOf(found.beginLine) <= brackets.indentOf(top.beginLine) &&
+          expected.contains("\"}\"") {
+        return unclosed(top)
+      }
+    }
+    return null
+  }
+
+  /** Whether `found` only closes a bracket, so that after an earlier error it says nothing new. */
+  static def isClosing(found: String?): Boolean = found == ")" || found == "]" || found == "}"
+}

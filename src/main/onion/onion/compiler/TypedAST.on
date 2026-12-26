@@ -676,6 +676,7 @@ public:
     var _extensionReceiverName: Optional[String] = Optional::empty()
     var _ownTypeVariables: TypeVariableType[] = new TypeVariableType[0]
     var _isResolutionComplete: Boolean = false
+    val _leftOut: HashSet[String] = new HashSet[String]()
     var _annotation: AST.AnnotationSpec? = null
   public:
     def this(location: Location?, isInterface: Boolean, modifier: Int, name: String?, superClass: ClassType?,
@@ -690,6 +691,9 @@ public:
     def typeParameters(): TypeParameter[] = _typeParameters
     def primaryParameterNames(): Set[String] = _primaryParameterNames
     def setPrimaryParameterNames(x: Set[String]): void { _primaryParameterNames = x }
+    /** A member whose declaration has an error of its own, so the class goes without it. A constructor is `this`. */
+    def leaveOut(member: String): void { _leftOut.add(member) }
+    def leavesOut(member: String): Boolean = _leftOut.contains(member)
     def clashedGeneratedMethodNames(): Set[String] = _clashedGeneratedMethodNames
     def setClashedGeneratedMethodNames(x: Set[String]): void { _clashedGeneratedMethodNames = x }
     def invariants(): List[Term] = _invariants

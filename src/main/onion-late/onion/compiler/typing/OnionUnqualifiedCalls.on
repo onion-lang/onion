@@ -103,6 +103,8 @@ final class OnionUnqualifiedCalls {
   }
 
   def notFound(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
+    // `val stop = ...` had an error of its own; calling `stop()` says nothing new.
+    if context.isFailedDeclaration(node.name()) { return Absent::noTerm() }
     val hint: TypedAST.ObjectType? = extensionReceiverHintType(context)
     host.reportMethodNotFound(node, host.definition(), node.name(), params, hint as TypedAST.ObjectType)
     return Absent::noTerm()

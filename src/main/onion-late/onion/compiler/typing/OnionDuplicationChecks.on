@@ -744,7 +744,8 @@ public:
               }
             }
           }
-          if !implemented {
+          // An implementation whose own declaration has an error is not missing.
+          if !implemented && !(clazz is TypedAST.ClassDefinition && (clazz as TypedAST.ClassDefinition).leavesOut(contract.name())) {
             if nearMiss != null {
               val near = nearMiss as Implementation
               host.report(SemanticError::UNIMPLEMENTED_ABSTRACT_METHOD, fallback, Items::of(nameOf(clazz), contract.name(), namesOf(specializedArgs),

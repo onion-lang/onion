@@ -355,9 +355,22 @@ final class OnionMatchExpressions {
     val typedLabel = typed(expr, context)
     if typedLabel == null { return null }
     val label = typedLabel as TypedAST.Term
+    if !label.isBasicType() || !isNullable(conditionType) { return labelPattern(expr, label, conditionType, subject) }
+    // `case 1` on a `Long?`: the value is there, and it is the Long 1.
+    val inner = (conditionType as TypedAST.NullableType).innerType()
+    val held = if inner.isBasicType() { asType(host.boxedType(inner as TypedAST.BasicType)) } else { inner }
+    val matches = labelPattern(expr, label, held, new TypedAST.AsInstanceOf(subject, held))
+    if matches == null { return null }
+    val bool = TypedAST.BasicType::BOOLEAN
+    val there = new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::NOT_EQUAL, bool, subject, new TypedAST.NullValue())
+    return new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, bool, there, matches)
+  }
+
+  /** `subject` against a typed value; null when the value does not fit `conditionType` (reported). */
+  def labelPattern(expr: AST.Expression, label: TypedAST.Term, conditionType: TypedAST.Type, subject: TypedAST.Term): TypedAST.Term? {
     // A primitive label against a boxed scrutinee compares by value, as `==` does (#2933).
     var unboxedScrutinee: TypedAST.BasicType? = null
-    if label.isBasicType() && !isNullable(conditionType) { unboxedScrutinee = host.unboxedType(conditionType) }
+    if label.isBasicType() { unboxedScrutinee = host.unboxedType(conditionType) }
     val labelTarget: TypedAST.Type = if unboxedScrutinee != null { asType(unboxedScrutinee) } else { conditionType }
     val labelType = label.`type`()
     // A primitive label against a reference scrutinee that is not a box (`Object`, `Number`,

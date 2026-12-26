@@ -16,6 +16,15 @@ class OtherLanguageHintsSpec extends HintSuite {
 
 public:
   def this {
+    test("an enum constant without its enum, and `val ... else`") {
+      assert(text("enum Level { LOW, OK }\nval l: Level = LOW\nprintln(l)\n").contains("Level::LOW"))
+      assert(!text("enum A { LOW }\nenum B { LOW }\nprintln(LOW)\n").contains("A::LOW"))
+      assert(hinted("val x = [1].first else { return }\n", "error.parsing.hint.declaration_else"))
+      assert(text("val n = readLine(\"name? \")\nprintln(n)\n").contains("IO::input(prompt)"))
+      assert(text("println([1].average ?: 0.0)\n").contains("`Double`"))
+      assert(text("println(System::env(\"HOME\"))\n").contains("getenv"))
+    }
+
     test("a class called like a function asks for `new`") {
       assert(text("record P(x: Int, y: Int)\nval p = P(1, 2)\n").contains("new P(...)"))
       assert(text("val a = ArrayList()\n").contains("new ArrayList(...)"))

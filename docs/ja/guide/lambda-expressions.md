@@ -222,11 +222,12 @@ val f: Int -> Int = twice
 ```onion
 val nums = ["1", "2"].map(Json::parse)       // s -> Json::parse(s)
 val names = [" a ", "b "].map(String::trim)  // (s: String) -> s.trim()
+val ages = ["31", "7"].map(String::toInt)    // 組み込みや自作の拡張メソッドも使えます
 ["x", "y"].forEach(IO::println)
 val larger: (Int, Int) -> Int = Math::max
 ```
 
-- static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドは、最初の引数をレシーバ(呼び出す対象)にします。
+- static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドと拡張メソッドは、最初の引数をレシーバ(呼び出す対象)にします。
 - 同じ名前のメソッドが両方にあるときは、static メソッドを選びます。
 - 呼び出しの引数では、引数の数が最も少ないオーバーロードを使います。ほかのものを使うときはラムダを書きます。
 - static フィールドと、引数なしで値を返す関数は、これまでどおりその値になります。

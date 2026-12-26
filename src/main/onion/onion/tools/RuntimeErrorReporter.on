@@ -240,6 +240,7 @@ private:
     if t is NullPointerException && message != null && message.contains("the return value of \"java.util.Map.get(Object)\" is null") {
       return bundleText("runtime.missingKeyNote")
     }
+    if t is IndexOutOfBoundsException && message != null && message.contains("Index -") { return bundleText("runtime.negativeIndexNote") }
     if t is NullPointerException { return bundleText("runtime.nullReferenceNote") }
     return null
   }

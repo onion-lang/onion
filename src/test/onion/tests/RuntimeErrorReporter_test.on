@@ -43,6 +43,13 @@ public:
       assert(out.contains(message("runtime.missingKeyNote")), out)
     }
 
+    test("a negative index says how to count from the end") {
+      val out = RuntimeErrorReporter::render(withTrace(new IndexOutOfBoundsException("Index -1 out of bounds for length 3"), scriptFrames), "a.on")
+      assert(out.contains(message("runtime.negativeIndexNote")), out)
+      val past = RuntimeErrorReporter::render(withTrace(new IndexOutOfBoundsException("Index 3 out of bounds for length 3"), scriptFrames), "a.on")
+      assert(!past.contains(message("runtime.negativeIndexNote")), past)
+    }
+
     test("names the failure in the language's vocabulary, not the JVM class") {
       val out = RuntimeErrorReporter::render(
         withTrace(new ArithmeticException("/ by zero"), scriptFrames), "a.on")

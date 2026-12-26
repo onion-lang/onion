@@ -55,6 +55,21 @@ public:
     }
     return false
   }
+  def enumConstantNamed(name: String): String? {
+    var found: String? = null
+    foreach top in ctx.unit.toplevelsList() {
+      if top is AST.EnumDeclaration {
+        val declared = top as AST.EnumDeclaration
+        foreach constant in declared.constantsList() {
+          if constant.name() == name {
+            if found != null { return null }
+            found = declared.name() + "::" + name
+          }
+        }
+      }
+    }
+    return found
+  }
   def unitCount(): Int = typing.unitCount()
   def topLevelClassesFor(name: String): List[TypedAST.ClassType] = typing.topLevelClassesFor(name)
   def warningReporter(): WarningReporter = typing.warningReporter_()

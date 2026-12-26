@@ -1,362 +1,173 @@
 # コンパイラアーキテクチャ
 
-Onion コンパイラは、ソースコードを JVM バイトコードに変換するマルチフェーズパイプラインコンパイラです。
+Onion コンパイラは、`.on` ファイルを7つのフェーズで JVM バイトコードに変換します。コンパイラ自身も Onion で書いてあります。
 
 ## 概要
 
 ```
-ソースコード (.on ファイル)
+.on ファイル
     ↓
-[1] パース（再帰下降パーサー）→ 型なし AST
+[1] Parsing                      → 型なし構文木
     ↓
-[2] 書き換え → 正規化された型なし AST
+[2] Rewriting                    → より単純な型なし構文木
     ↓
-[3] 型付け → Typed AST
+[3] Typing                       → 型付き構文木
     ↓
-[4] TailCallOptimization → Typed AST
+[4] TailCallOptimization         → 型付き構文木
     ↓
-[5] MutualRecursionOptimization → Typed AST
+[5] MutualRecursionOptimization  → 型付き構文木
     ↓
-[6] BytecodeGenerationPhase (ASM) → JVM バイトコード
+[6] BytecodeGeneration           → クラスファイル
     ↓
-[7] 契約の検査
+[7] ContractChecks
 ```
 
-## 実装
+`pipeline/PipelineRunner.on` がフェーズを順に実行します。フェーズがエラーを見つけると、コンパイルはそこで
+止まります。フェーズが異常終了したときは、そのフェーズの名前を付けた `I0000` として報告します。
 
-- **実装言語**: Onion。ランタイムの一部は Java で実装
-- **パーサー**: 手書きの再帰下降パーサー
-- **バイトコードライブラリ**: ASM 9.8
-- **ビルド**: `build.on`。リポジトリに入っているシードコンパイラが実行する Onion スクリプト
-- **JVM ターゲット**: Java 17+
+各フェーズにかかる時間は、`--profile-compile` を付けてコンパイルすると分かります。
+
+## ソースの場所
+
+コンパイラのソースは2つのツリーに分かれています。[ビルド](../contributing/building.md#how-the-build-works)が
+片方を先にコンパイルするためです。
+
+| ツリー | 内容 |
+|---|---|
+| `src/main/onion/onion/compiler/` | スキャナー、2種類の構文木、クラスの検索、エラーの値 |
+| `src/main/onion-late/onion/compiler/` | フェーズ本体 |
+
+以下のパスは、どちらかのツリーの `onion/compiler/` から始まります。
 
 ## フェーズ 1: パース
 
-**ファイル**: `src/main/onion-late/onion/compiler/Parsing.on`
+パーサーは手書きの再帰下降パーサーです。`parser/OnionScanner.on` のトークンを読み、`AST.on` で定義した
+型なし構文木を作ります。
 
-### 文法
+文法は `parser/` のファイルに分かれています。
 
-通常は `parser/OnionFastParser.on` の再帰下降パーサーを使用します。
-失敗すると、`OnionSourceParsing.on` が同じパーサーをエラー回復モードで実行し、複数の構文エラーを収集します。
+| ファイル | 読み取るもの |
+|---|---|
+| `TypeParser.on` | 型と仮引数 |
+| `LiteralParser.on` | 数値と文字列 |
+| `ExpressionParser.on` | 演算子、呼び出し、ラムダ |
+| `StatementParser.on` | ブロック、制御構文、パターン |
+| `DeclarationParser.on` | 関数、型、メンバー |
+| `OnionFastParser.on` | ファイル全体とインポート |
 
-スキャナーは `OnionScanner.on` です。
-
-### 出力
-
-`src/main/onion/onion/compiler/AST.on` で定義される型なし AST:
-
-- `ClassDeclaration` - クラス定義
-- `MethodDeclaration` - メソッド定義
-- `LocalVariableDeclaration` - 変数宣言
-- 式: `MethodCall`、`IntegerLiteral` など
+パーサーが失敗すると、`OnionSourceParsing.on` が回復モードでもう一度実行します。この2回目で、最初の1件だけでなく
+複数の構文エラーを集めます。
 
 ## フェーズ 2: 書き換え
 
-**ファイル**: `src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`
+`rewrite/OnionRewriting.on` は、便利な構文をより単純な構文に変えます。型はまだ分かっていません。
 
-### 目的
-
-型なし AST を変換・正規化します。
-
-- 複雑な構文を脱糖
-- 式を正規化
-- 型チェックの準備
-
-### 例
-
-- 高レベル構文をより単純な形に変換
-- 構文糖衣を展開
-- 演算子の優先順位を正規化
+| 書いたもの | 変換するファイル |
+|---|---|
+| 引数のある `main`、`tool` | `CommandLineRewriting.on` |
+| `from re"..."`、`derive!`、`shape` | `RecordRewriting.on` |
+| `do[M] { ... }` | `DoRewriting.on` |
+| トレイトのインスタンス | `TraitRewriting.on` |
+| `case` のある `enum` | `AdtEnumLowering.on` |
 
 ## フェーズ 3: 型付け
 
-**ファサード**: `src/main/onion-late/onion/compiler/Typing.on`
+`typing/TypingRun.on` は、全ファイルに対して4つのパスを順に実行します。
 
-### 責務
+1. `OnionHeaderPass.on` は、クラス、インターフェース、レコード、列挙型、エイリアスを登録します。
+2. `OnionOutlinePass.on` は、メンバー、スーパータイプ、型パラメータを解決します。
+3. `TypingBodyPass.on` は、メソッドとコンストラクタの本体を検査し、型を推論します。
+4. `OnionDuplicationPass.on` は、重複したメンバーと、型消去で同じになるメソッドを見つけます。
 
-1. **型推論**: 式の型を決定
-2. **型検証**: 型の互換性を確認
-3. **名前解決**: 変数名やメソッド名を解決
-4. **シンボルテーブル**: シンボル情報を構築・管理
+その後、効果と契約を検査します。結果は `TypedAST.on` で定義した型付き構文木です。すべての式に型が付き、
+すべての名前が、指すものに結び付いています。
 
-### 内部構造
+`typing/` の主なファイルは次のとおりです。
 
-`typing/TypingRun.on` は、4つのパスのオーケストレーション層です。
+| ファイル | 役割 |
+|---|---|
+| `OnionExpressionDispatch.on` | 式の種類ごとに、型を付けるコードへ渡します |
+| `OnionNameResolution.on` | 名前が指す型を見つけます |
+| `MethodResolution.on` | オーバーロードから1つを選びます |
+| `GenericMethodTypeArguments.on` | 呼び出しの型引数を推論します |
+| `OnionMethodCalls.on` | メソッド呼び出しに型を付けます |
 
-1. `OnionHeaderPass` - クラス、インポート、トップレベルコンテナを登録
-2. `OnionOutlinePass` - メンバー、スーパータイプ、エイリアスのアウトラインを解決
-3. `TypingBodyPass` - 実行可能な本体と式を型チェック
-4. `OnionDuplicationPass` - 重複メンバーと消去後のシグネチャを検証
-
-両方のソースツリーの `onion/compiler/typing/` に、以下の実装があります。
-
-- `OnionNameResolution.on` - 型パラメータ、型エイリアス、インポート名の解決
-- `MethodResolution.on` - オーバーロードとジェネリックメソッドの選択
-- `TypeSubstitution.on` と `GenericMethodTypeArguments.on` - ジェネリック特殊化
-- `OnionControlExpressions.on`、`OnionMethodCalls.on` - 制御式とメソッド呼び出しの型付け
-
-### サポートコンポーネント
-
-**シンボルテーブル** (`src/main/onion/onion/compiler/`):
-- `ClassTable.on` - クラスのシンボルテーブル
-- `LocalContext.on` - ローカル変数環境
-- `Symbol.on` - シンボル定義
-
-**エラー報告**:
-- `SemanticError.on` - 型エラー定義
-- `OnionSemanticLog.on` - エラー収集
-
-**型システム**:
-- `BasicType` - プリミティブ型（Int、Long、Double など）
-- `ClassType` - 参照型
-- `ArrayType` - 配列型
-- `NullType` - null リテラル型
-
-### 処理
-
-1. クラス定義からクラステーブルを構築
-2. インポートを処理し外部型を解決
-3. メソッド本体を型チェック
-4. 代入とメソッド呼び出しを検証
-5. 可能な場所で型を推論
-6. 型エラーを報告
-
-### 出力
-
-`src/main/onion/onion/compiler/TypedAST.on` で定義される Typed AST:
-
-- 各ノードに型情報が付く
-- 名前はシンボルに解決済み
-- コード生成の準備完了
+クラスは `ClassTable.on`、ローカル変数は `LocalContext.on` で検索します。
 
 ## フェーズ 4: 末尾呼び出し最適化
 
-**ファイル**: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
-
-このフェーズは、自己末尾再帰の private メソッドを Typed AST 内の明示的なループに書き換えます。
+`optimization/OnionTailCallOptimization.on` は、末尾の位置で自分自身を呼ぶメソッドをループに変えます。
+対象は、オーバーライドされることのないメソッドです。private、static、final のメソッドと、継承できないクラスの
+メソッドが当てはまります。
 
 ## フェーズ 5: 相互再帰最適化
 
-**ファイル**: `src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on`
-
-このフェーズは、`@TailRecursive` 相互再帰グループをステートマシンスタイルのメソッドに低減します。
+`optimization/OnionMutualRecursionOptimization.on` は、互いに呼び合う `@TailRecursive` メソッドの集まりを、
+1つのループに変えます。条件を満たさない集まりには `W0016` の警告を出します。
 
 ## フェーズ 6: コード生成
 
-`src/main/onion-late/onion/compiler/backend/BytecodeGenerationPhase.on` が `asm/OnionCodeGeneration.on` を呼び出します。
+`backend/asm/OnionCodeGeneration.on` は、[ASM](https://asm.ow2.io/) ライブラリでクラスファイルを書き出します。
+クラスファイルは Java 17 以降で動きます。
 
-### ASM ライブラリ
-
-バイトコード生成に ASM ライブラリを使用します。
-- 型安全なバイトコード出力
-- スタックフレーム管理
-- ローカル変数の追跡
-
-### サポートコンポーネント
-
-両方のソースツリーの `onion/compiler/backend/asm/` に生成処理があります。
-
-- `OnionCodeVisitor.on` は型付き AST をたどって各ノードの生成処理を呼び出します。
-- `MethodEmitter.on` が JVM メソッドを生成し、`OnionLocalSlots.on` がローカル変数のスロットを管理します。
-- `AsmUtil.on` が型を ASM の表現に変換します。
-
-### 出力
-
-`CompiledClass` オブジェクトを含む:
-- クラス名
-- JVM バイトコード（バイト配列）
-- `.class` ファイルに書き出し可能、またはメモリ内にロード可能
+| `backend/asm/` のファイル | 役割 |
+|---|---|
+| `OnionCodeVisitor.on` | 型付き構文木の各ノードを、それを出力するコードに渡します |
+| `MethodEmitter.on` | メソッドを書き出します |
+| `OnionLocalSlots.on` | ローカル変数にスロットを割り当てます |
+| `AsmUtil.on` | Onion の型を JVM の型に対応付けます |
 
 ## フェーズ 7: 契約の検査
 
-`verification/OnionContractChecks.on` は生成したクラスを使って、履歴の反例を再現したり、述語をサンプル入力で実行したりします。
+`verification/OnionContractChecks.on` は、いまコンパイルしたプログラムの一部を実行します。
 
-## コンパイラのオーケストレーション
+- `history` 節への反例
+- `ensures result` のある述語（サンプルの値で実行）
+- 各 `Shape`（出力したものを読み戻すと、同じ値になる必要があります）
 
-- `src/main/onion-late/onion/compiler/OnionCompiler.on`
-- `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
+実行するのは、外部に影響しないコードだけです。
 
-`OnionCompiler` は意図的に薄くなっています。フェーズ実行を `PipelineRunner` に委譲し、例外マッピングを処理し、タイミング、診断、デバッグ成果物が必要なツール向けに `compileDetailed` を公開します。
+## 結果とエラー
 
-### プロファイリング
+ツールは `OnionCompiler.on` からコンパイラを使います。`compile` は `CompilationOutcome` を返します。
 
-コンパイルプロファイリングは以下で制御されます。
+- `Success(classes)`: メモリ上のクラスファイル
+- `Failure(errors)`: `CompileError` のリスト
 
-- `--verbose` - 人間が読めるフェーズタイミング
-- `--profile-compile` - 構造化プロファイルの出力
-- `--profile-format text|json`
-- `--profile-output stderr|stdout|<path>`
+`compileDetailed` は、警告、時間、構文木も返します。
 
-プロファイルには以下が含まれます。
-
-- 総 wall-clock 時間
-- フェーズごとの wall-clock 時間
-- ソース数
-- クラスパスエントリ数
-- 生成クラス数
-
-### コンパイル結果
-
-`CompilationOutcome` を返します。
-- `Success(classes: java.util.List[CompiledClass])` - コンパイル成功
-- `Failure(errors: java.util.List[CompileError])` - コンパイル失敗
-
-## エントリーポイント
-
-### CompilerFrontend
-
-**ファイル**: `src/main/onion-late/onion/tools/OnionCompilerFrontend.on`
-
-`onionc` のコマンドラインインターフェース:
-- コマンドライン引数をパース
-- コンパイラを呼び出す
-- `.class` ファイルをディスクに書き出す
-
-### OnionCli / ScriptRunner
-
-**ファイル**: `src/main/onion-late/onion/tools/OnionScriptRunner.on`
-
-`OnionShell.on` の `OnionCli` がスクリプト実行を `ScriptRunner` に渡します。
-- ソースファイルをメモリにコンパイル
-- カスタムクラスローダーでクラスをロード
-- main メソッドまたはトップレベルコードを実行
-
-### REPL
-
-**ファイル**: `src/main/onion-late/onion/tools/Repl.on`
-
-推奨される REPL エントリーポイントは `onion repl` と `onion-repl` です。
-
-## クラスローディング
-
-**ファイル**: `src/main/onion/onion/compiler/OnionClassLoader.on`
-
-メモリ内コンパイル用のカスタムクラスローダー:
-- バイトコードを直接受け取る
-- 実行時にクラスを定義
-- スクリプト実行をサポート
-
-## エラー処理
-
-### コンパイルエラー
-
-**型**:
-- `OnionSourceParsing.on` は構文エラーを `CompileError` に変換します。
-- `SemanticError` - 型エラー
-- `CompileError` - 一般的なコンパイルエラー
-
-**報告**:
-- `CompilationReporter` - エラーの整形と表示
-- ソース位置（ファイル、行、列）を含む
-- エラー周辺のコンテキストを表示
-
-### エラーの例
+`CompilationReporter.on` は、エラーをコードと場所付きで表示します。多くの場合、ヒントも付きます。
 
 ```
-Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:15
-    val x: Int = "hello"
-                 ^^^^^^^
+Wrong.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "hello"
+    |              ~~~~~~~
+1 error to fix.
 ```
 
-## ユーティリティ
+すべてのコードは[エラーコード](error-codes.md)で説明しています。
 
-### Toolbox
+## ツール
 
-**場所**: `src/main/onion/onion/compiler/toolbox/`
+どのコマンドも同じコンパイラを使います。入口は `src/main/onion-late/onion/tools/` にあります。
 
-ヘルパーユーティリティ:
-- `Classes.on` - クラス操作
-- `Paths.on` - パス処理
-- `SymbolGenerator.on` - 一意なシンボル生成
-- `MethodInvoker.on` - リフレクションベースの呼び出し
-- `OnionBoxingRules.on` - プリミティブ/オブジェクトのボックス化
+| コマンド | ファイル |
+|---|---|
+| `onionc` | `OnionCompilerFrontend.on` |
+| `onion` | `OnionShell.on`。スクリプトは `OnionScriptRunner.on` で実行します |
+| `onion repl` | `Repl.on` |
 
-### Environment
+`onion` は、スクリプトのクラスをメモリに置き、`OnionClassLoader.on` で読み込みます。
 
-`src/main/onion/onion/compiler/environment/`, `src/main/onion-late/onion/compiler/environment/`
+## セルフホスティング
 
-型解決:
-- `ClassFileTable.on` - ロード済みクラスのキャッシュ
-- `AsmRefs.on` - ASM 型参照
-- `ReflectionRefs.on` - リフレクションベースの型
-
-## ビルドプロセス
-
-ビルドスクリプトは `build.on` です。必要なのは JDK だけで、`target/standalone` に出力します。
-タスクの一覧は[ソースからビルド](../contributing/building.md)にあります。
-
-### セルフホスティング
-
-シード `bootstrap/seed/onion-seed.jar` が先に `src/main/onion` をコンパイルします。
-Java ランタイムのビルド後、シードはそれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-新しいコンパイラで両方のツリーを再コンパイルします。
-`./build.on test-bootstrap` で両方のツリーの再コンパイル結果をバイト単位で比較できます。
-
-### アセンブリ
-
-スタンドアロン JAR を作成:
-
-```bash
-./build.on assembly
-# target/standalone/onion-assembly.jar
-```
-
-### ディストリビューション
-
-配布用 ZIP を作成:
-
-```bash
-./build.on dist
-# target/standalone/onion-dist.zip
-#   - onion.jar
-#   - lib/ (依存関係)
-#   - bin/ (スクリプト)
-#   - run/ (サンプル)
-```
-
-## テスト
-
-**フレームワーク**: 標準ライブラリの `onion.test.FunSuite`
-
-**場所**: `src/test/onion/tests/`。共通のヘルパーは `src/test/onion/src/`
-
-**基底クラス**: `ShellSuite`
-- Onion コードを実行
-- 出力をキャプチャ
-- 結果を検証
-
-**テスト例**:
-- `HelloWorld_test.on` - 基本的な出力
-- `Factorial_test.on` - 再帰
-- `StringInterpolation_test.on` - 文字列機能
-
-## 開発ワークフロー
-
-1. **構文を変更**: `OnionFastParser.on` を更新
-2. **コンパイル**: `./build.on build` を実行
-3. **テスト**: `./build.on test` を実行
-4. **繰り返し**
-
-## パフォーマンス特性
-
-- **パース**: O(n)、n = ソースサイズ
-- **型チェック**: O(n × m)、n = ノード数、m = シンボル数
-- **コード生成**: O(n)、n = Typed AST ノード数
-
-## 今後の強化
-
-潜在的な改善:
-- インクリメンタルコンパイル
-- より良いエラーメッセージ
-- 型推論の改善
-- 最適化パス
-- デバッグサポート
+自分自身の言語で書いたコンパイラを動かし始めるには、古い版のコンパイラが必要です。それがシード
+`bootstrap/seed/onion-seed.jar` です。`./build.on test-bootstrap` は、新しいコンパイラが自分のクラスファイルを
+バイト単位で再現することを確かめます。
 
 ## 次のステップ
 
 - [言語仕様](specification.md) - 言語の詳細
-- [ソースからビルド](../contributing/building.md) - 開発者ガイド
-- [貢献](../contributing/development.md) - 貢献方法
+- [ソースからビルド](../contributing/building.md) - コンパイラのビルド
+- [開発ガイド](../contributing/development.md) - コンパイラの変更

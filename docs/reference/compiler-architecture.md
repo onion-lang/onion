@@ -1,361 +1,174 @@
 # Compiler Architecture
 
-The Onion compiler is a multi-phase pipeline compiler that transforms source code into JVM bytecode.
+The Onion compiler turns `.on` files into JVM bytecode in seven phases. It is written in Onion.
 
 ## Overview
 
 ```
-Source Code (.on files)
+.on files
     ↓
-[1] Parsing (recursive-descent parser) → Untyped AST
+[1] Parsing                      → untyped AST
     ↓
-[2] Rewriting → Normalized Untyped AST
+[2] Rewriting                    → simpler untyped AST
     ↓
-[3] Typing → Typed AST
+[3] Typing                       → typed AST
     ↓
-[4] TailCallOptimization → Typed AST
+[4] TailCallOptimization         → typed AST
     ↓
-[5] MutualRecursionOptimization → Typed AST
+[5] MutualRecursionOptimization  → typed AST
     ↓
-[6] BytecodeGenerationPhase (ASM) → JVM bytecode
+[6] BytecodeGeneration           → class files
     ↓
-[7] Contract checks
+[7] ContractChecks
 ```
 
-## Implementation
+`pipeline/PipelineRunner.on` runs the phases in order. A phase that finds errors stops the
+compilation. A phase that crashes is reported as `I0000`, with the name of the phase.
 
-- **Implementation**: Onion, the runtime library included
-- **Parser**: handwritten recursive descent
-- **Bytecode Library**: ASM 9.8
-- **Build**: `build.on`, an Onion script that the checked-in seed compiler runs
-- **JVM Target**: Java 17+
+To see the time each phase takes, compile with `--profile-compile`.
+
+## Where the Source Is
+
+The compiler is in two trees, because the [build](../contributing/building.md#how-the-build-works)
+compiles one before the other:
+
+| Tree | What it holds |
+|---|---|
+| `src/main/onion/onion/compiler/` | The scanner, both syntax trees, class lookup, error values |
+| `src/main/onion-late/onion/compiler/` | The phases themselves |
+
+The paths below start from `onion/compiler/` in one of the two.
 
 ## Phase 1: Parsing
 
-**File**: `src/main/onion-late/onion/compiler/Parsing.on`
+The parser is handwritten recursive descent. It reads the tokens of `parser/OnionScanner.on` and
+builds the untyped AST, defined in `AST.on`.
 
-### Grammar
+The grammar is split over the files in `parser/`:
 
-The handwritten recursive-descent parser in `parser/OnionFastParser.on` reads the tokens of `OnionScanner.on`.
-If parsing fails, `OnionSourceParsing.on` runs it again in recovery mode to collect multiple syntax errors.
+| File | What it parses |
+|---|---|
+| `TypeParser.on` | Types and parameters |
+| `LiteralParser.on` | Numbers and strings |
+| `ExpressionParser.on` | Operators, calls, lambdas |
+| `StatementParser.on` | Blocks, control flow, patterns |
+| `DeclarationParser.on` | Functions, types, members |
+| `OnionFastParser.on` | The whole file and its imports |
 
-### Output
-
-Untyped AST defined in `src/main/onion/onion/compiler/AST.on`:
-
-- `ClassDeclaration` - Class definitions
-- `MethodDeclaration` - Method definitions
-- `LocalVariableDeclaration` - Variable declarations
-- Expressions: `MethodCall`, `IntegerLiteral`, etc.
+When the parser fails, `OnionSourceParsing.on` runs it again in recovery mode. That run collects
+several syntax errors instead of the first one only.
 
 ## Phase 2: Rewriting
 
-**File**: `src/main/onion-late/onion/compiler/rewrite/OnionRewriting.on`
+`rewrite/OnionRewriting.on` turns convenient syntax into simpler syntax, before any types are known:
 
-### Purpose
-
-Transform and normalize the untyped AST:
-
-- Desugar complex constructs
-- Normalize expressions
-- Prepare for type checking
-
-### Examples
-
-- Convert high-level constructs to simpler forms
-- Expand syntactic sugar
-- Normalize operator precedence
+| Written | Lowered in |
+|---|---|
+| `main` with parameters, `tool` | `CommandLineRewriting.on` |
+| `from re"..."`, `derive!`, `shape` | `RecordRewriting.on` |
+| `do[M] { ... }` | `DoRewriting.on` |
+| Trait instances | `TraitRewriting.on` |
+| An `enum` with `case` | `AdtEnumLowering.on` |
 
 ## Phase 3: Typing
 
-**Facade**: `src/main/onion-late/onion/compiler/Typing.on`
+`typing/TypingRun.on` runs four passes over all the files:
 
-### Responsibilities
+1. `OnionHeaderPass.on` registers the classes, interfaces, records, enums and aliases.
+2. `OnionOutlinePass.on` resolves members, supertypes and type parameters.
+3. `TypingBodyPass.on` checks the bodies of methods and constructors, and infers types.
+4. `OnionDuplicationPass.on` finds duplicate members, and methods that erasure makes equal.
 
-1. **Type Inference**: Determine types of expressions
-2. **Type Validation**: Ensure type compatibility
-3. **Name Resolution**: Resolve variable and method names
-4. **Symbol Tables**: Build and maintain symbol information
+It then checks effects and contracts. The result is the typed AST, defined in `TypedAST.on`: every
+expression has a type, and every name points to what it means.
 
-### Internal Structure
+Files to know in `typing/`:
 
-`typing/TypingRun.on` is the orchestration layer for four passes:
+| File | What it does |
+|---|---|
+| `OnionExpressionDispatch.on` | Sends each kind of expression to the code that types it |
+| `OnionNameResolution.on` | Finds the type a name means |
+| `MethodResolution.on` | Chooses between overloads |
+| `GenericMethodTypeArguments.on` | Infers the type arguments of a call |
+| `OnionMethodCalls.on` | Types method calls |
 
-1. `OnionHeaderPass` - register classes, imports, and top-level containers
-2. `OnionOutlinePass` - resolve members, super types, and alias outlines
-3. `TypingBodyPass` - type-check executable bodies and expressions
-4. `OnionDuplicationPass` - validate duplicate members and erased signatures
-
-Both Onion trees contain helpers under `onion/compiler/typing/`.
-
-- `OnionNameResolution.on` - type parameters, type aliases, and imported name resolution
-- `MethodResolution.on` - overload and generic method selection
-- `TypeSubstitution.on` and `GenericMethodTypeArguments.on` - generic specialization
-- `OnionControlExpressions.on` and `OnionMethodCalls.on` handle control expressions and method calls.
-
-### Supporting Components
-
-**Symbol Tables** (`src/main/onion/onion/compiler/`):
-- `ClassTable.on` - Class symbol table
-- `LocalContext.on` - Local variable environments
-- `Symbol.on` - Symbol definitions
-
-**Error Reporting**:
-- `SemanticError.on` - Type error definitions
-- `OnionSemanticLog.on` - Error collection
-
-**Type System**:
-- `BasicType` - Primitive types (Int, Long, Double, etc.)
-- `ClassType` - Reference types
-- `ArrayType` - Array types
-- `NullType` - Null literal type
-
-### Process
-
-1. Build class table from class definitions
-2. Process imports and resolve external types
-3. Type check method bodies
-4. Validate assignments and method calls
-5. Infer types where possible
-6. Report type errors
-
-### Output
-
-Typed AST defined in `src/main/onion/onion/compiler/TypedAST.on`:
-
-- Each node has type information
-- Names are resolved to symbols
-- Ready for code generation
+Classes are looked up through `ClassTable.on`, local variables through `LocalContext.on`.
 
 ## Phase 4: Tail Call Optimization
 
-**File**: `src/main/onion-late/onion/compiler/optimization/OnionTailCallOptimization.on`
-
-This phase rewrites self-tail-recursive private methods into explicit loops in the typed AST.
+`optimization/OnionTailCallOptimization.on` turns a method that calls itself in tail position into a
+loop. The method must be one that nothing can override: private, static, final, or in a class that
+nothing can extend.
 
 ## Phase 5: Mutual Recursion Optimization
 
-**File**: `src/main/onion-late/onion/compiler/optimization/OnionMutualRecursionOptimization.on`
-
-This phase lowers `@TailRecursive` mutually recursive groups into state-machine style methods.
+`optimization/OnionMutualRecursionOptimization.on` turns a group of `@TailRecursive` methods that call
+each other into one loop. It warns with `W0016` when a group does not qualify.
 
 ## Phase 6: Code Generation
 
-`src/main/onion-late/onion/compiler/backend/BytecodeGenerationPhase.on` delegates to `asm/OnionCodeGeneration.on`.
+`backend/asm/OnionCodeGeneration.on` writes the class files with the
+[ASM](https://asm.ow2.io/) library. They run on Java 17 or later.
 
-### ASM Library
+| File in `backend/asm/` | What it does |
+|---|---|
+| `OnionCodeVisitor.on` | Sends each node of the typed AST to the code that emits it |
+| `MethodEmitter.on` | Writes a method |
+| `OnionLocalSlots.on` | Gives local variables their slots |
+| `AsmUtil.on` | Maps Onion types to JVM types |
 
-Uses the ASM library for bytecode generation:
-- Type-safe bytecode emission
-- Stack frame management
-- Local variable tracking
+## Phase 7: Contract Checks
 
-### Supporting Components
+`verification/OnionContractChecks.on` runs parts of the program it just compiled:
 
-Both source trees contain utilities under `onion/compiler/backend/asm/`.
+- a counterexample to a `history` clause;
+- a predicate with `ensures result`, on sample values;
+- each `Shape`: what it prints must read back as the same value.
 
-- `OnionCodeVisitor.on` walks the typed AST and dispatches each node to an emitter.
-- `MethodEmitter.on` generates JVM methods and `OnionLocalSlots.on` manages local variable slots.
-- `AsmUtil.on` maps types to ASM representations.
+Only code without outside effects is run.
 
-### Output
+## Results and Errors
 
-`CompiledClass` objects containing:
-- Class name
-- JVM bytecode (byte array)
-- Can be written to `.class` files or loaded in-memory
+`OnionCompiler.on` is the way in for the tools. `compile` returns a `CompilationOutcome`:
 
-## Phase 7: Contract checks
+- `Success(classes)`: the class files, in memory;
+- `Failure(errors)`: a list of `CompileError`.
 
-`verification/OnionContractChecks.on` uses the generated classes to replay history counterexamples and run predicates on sample inputs.
+`compileDetailed` also gives the warnings, the times and the trees.
 
-## Compiler Orchestration
-
-- `src/main/onion-late/onion/compiler/OnionCompiler.on`
-- `src/main/onion-late/onion/compiler/pipeline/PipelineRunner.on`
-
-`OnionCompiler` is intentionally thin: it delegates phase execution to `PipelineRunner`, handles exception mapping, and exposes `compileDetailed` for tools that need timings, diagnostics, and debug artifacts.
-
-### Profiling
-
-Compile profiling is controlled by:
-
-- `--verbose` for human-readable phase timing
-- `--profile-compile` to emit a structured profile
-- `--profile-format text|json`
-- `--profile-output stderr|stdout|<path>`
-
-The profile includes:
-
-- total wall-clock time
-- per-phase wall-clock time
-- source count
-- classpath entry count
-- generated class count
-
-### Compilation Result
-
-Returns `CompilationOutcome`:
-- `Success(classes: java.util.List[CompiledClass])` - Compilation succeeded
-- `Failure(errors: java.util.List[CompileError])` - Compilation failed
-
-## Entry Points
-
-### CompilerFrontend
-
-**File**: `src/main/onion-late/onion/tools/OnionCompilerFrontend.on`
-
-Command-line interface for `onionc`:
-- Parses command-line arguments
-- Invokes compiler
-- Writes `.class` files to disk
-
-### OnionCli / ScriptRunner
-
-**File**: `src/main/onion-late/onion/tools/OnionScriptRunner.on`
-
-`OnionCli` in `OnionShell.on` dispatches script execution to `ScriptRunner`.
-- Compiles source files to memory
-- Loads classes with custom classloader
-- Executes main method or top-level code
-
-### REPL
-
-**File**: `src/main/onion-late/onion/tools/Repl.on`
-
-The promoted REPL entry points are `onion repl` and `onion-repl`.
-
-## Class Loading
-
-**File**: `src/main/onion/onion/compiler/OnionClassLoader.on`
-
-Custom classloader for in-memory compilation:
-- Accepts bytecode directly
-- Defines classes at runtime
-- Supports script execution
-
-## Error Handling
-
-### Compilation Errors
-
-**Types**:
-- `OnionSourceParsing.on` converts syntax errors to `CompileError` values.
-- `SemanticError` - Type errors
-- `CompileError` - General compilation errors
-
-**Reporting**:
-- `CompilationReporter` - Formats and displays errors
-- Includes source location (file, line, column)
-- Shows context around error
-
-### Example Error
+`CompilationReporter.on` prints an error with its code, its place and often a hint:
 
 ```
-Error: Type mismatch
-  Expected: Int
-  Found: String
-  at MyProgram.on:15
-    val x: Int = "hello"
-                 ^^^^^^^
+Wrong.on:1:14: [E0000] type Int is expected, but type String is used.
+  hint: read a number from a text with `.toInt()`, or with `.toIntOrNull()` when it may be no number.
+  1 | val x: Int = "hello"
+    |              ~~~~~~~
+1 error to fix.
 ```
 
-## Utilities
+[Error Codes](error-codes.md) explains every code.
 
-### Toolbox
+## The Tools
 
-**Location**: `src/main/onion/onion/compiler/toolbox/`
+The commands share the compiler. Their entry points are in
+`src/main/onion-late/onion/tools/`:
 
-Helper utilities:
-- `Classes.on` - Class manipulation
-- `Paths.on` - Path handling
-- `SymbolGenerator.on` - Unique symbol generation
-- `MethodInvoker.on` - Reflection-based invocation
-- `OnionBoxingRules.on` - Primitive/object boxing
+| Command | File |
+|---|---|
+| `onionc` | `OnionCompilerFrontend.on` |
+| `onion` | `OnionShell.on`, which runs a script through `OnionScriptRunner.on` |
+| `onion repl` | `Repl.on` |
 
-### Environment
+`onion` keeps a script's classes in memory and loads them through `OnionClassLoader.on`.
 
-`src/main/onion/onion/compiler/environment/`, `src/main/onion-late/onion/compiler/environment/`
+## Self-hosting
 
-Type resolution:
-- `ClassFileTable.on` - Caches loaded classes
-- `AsmRefs.on` - ASM type references
-- `ReflectionRefs.on` - Reflection-based types
-
-## Build Process
-
-The build script is `build.on`. It needs only a JDK and writes to `target/standalone`.
-[Building from Source](../contributing/building.md) lists its tasks.
-
-### Self-hosting
-
-The seed in `bootstrap/seed/onion-seed.jar` compiles `src/main/onion` first.
-The seed then compiles
-`src/main/onion-late` against the resulting classes. The new compiler recompiles both
-trees. Run `./build.on test-bootstrap` to check that the
-compiler reproduces both trees' class files byte for byte.
-
-### Assembly
-
-Creates standalone JAR:
-
-```bash
-./build.on assembly
-# target/standalone/onion-assembly.jar
-```
-
-### Distribution
-
-Creates distribution ZIP:
-
-```bash
-./build.on dist
-# target/standalone/onion-dist.zip
-#   - onion.jar
-#   - lib/ (dependencies)
-#   - bin/ (scripts)
-#   - run/ (examples)
-```
-
-## Testing
-
-**Framework**: `onion.test.FunSuite`, part of the standard library
-
-**Location**: `src/test/onion/tests/`, with shared helpers in `src/test/onion/src/`
-
-**Base Class**: `ShellSuite`
-- Runs Onion code
-- Captures output
-- Verifies results
-
-**Example Tests**:
-- `HelloWorld_test.on` - Basic output
-- `Factorial_test.on` - Recursion
-- `StringInterpolation_test.on` - String features
-
-## Development Workflow
-
-1. **Change the syntax**: Update `OnionFastParser.on`.
-2. **Compile**: Run `./build.on build`.
-3. **Test**: Run `./build.on test`.
-4. **Iterate**: Repeat
-
-## Performance Characteristics
-
-- **Parsing**: O(n) where n = source size
-- **Type Checking**: O(n × m) where n = nodes, m = symbols
-- **Code Generation**: O(n) where n = typed AST nodes
-
-## Future Enhancements
-
-Potential improvements:
-- Incremental compilation
-- Better error messages
-- Type inference improvements
-- Optimization passes
-- Debugging support
+A compiler written in its own language needs an older copy of itself to start. That copy is the
+seed, `bootstrap/seed/onion-seed.jar`. `./build.on test-bootstrap` checks that the new compiler
+reproduces its own class files byte for byte.
 
 ## Next Steps
 
 - [Language Specification](specification.md) - Language details
-- [Building from Source](../contributing/building.md) - Developer guide
-- [Contributing](../contributing/development.md) - How to contribute
+- [Building from Source](../contributing/building.md) - Build the compiler
+- [Development Guide](../contributing/development.md) - Change the compiler

@@ -34,6 +34,9 @@ public:
     Modifier::isStatic(method.modifier())
   def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =
     calls.reportMethodNotFound(node, target, name, calls.types(params), true, hint, false, null)
+  /** `next(req)` where `next` holds an interface: the report names its one method. */
+  def reportNotCallable(node: AST.Node, held: TypedAST.Type, params: TypedAST.Term[]): void =
+    calls.reportMethodNotFound(node, held, "call", calls.types(params), false, null, false, null)
   def reportNoMethod(node: AST.Node, target: TypedAST.ClassType, name: String): void =
     calls.reportMethodNotFound(node, target, name, new TypedAST.Type[0], false, null, false, null)
   def reportAmbiguousMethods(node: AST.Node, name: String, methods: TypedAST.Method[], params: TypedAST.Term[]): void =

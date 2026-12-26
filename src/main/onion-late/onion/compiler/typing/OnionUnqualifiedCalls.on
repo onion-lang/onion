@@ -102,9 +102,25 @@ final class OnionUnqualifiedCalls {
     return host.asObjectType(context.getEffectiveType("this"))
   }
 
+  /** The type of the variable or field `name` when it is an interface with one method to implement; else null. */
+  def heldInterface(name: String, context: LocalContext): TypedAST.Type? {
+    var held: Object? = context.getEffectiveType(name)
+    if held == null {
+      val field: TypedAST.FieldRef? = MemberAccess::findField(host.definition(), name)
+      if field != null { held = (field as TypedAST.FieldRef).`type`() }
+    }
+    if held == null || TypeRelations::onlyAbstractMethod(held as Object) == null { return null }
+    return held as TypedAST.Type
+  }
+
   def notFound(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
     // `val stop = ...` had an error of its own; calling `stop()` says nothing new.
     if context.isFailedDeclaration(node.name()) || host.isFailedGlobal(node.name()) { return Absent::noTerm() }
+    val held = heldInterface(node.name(), context)
+    if held != null {
+      host.reportNotCallable(node, held as TypedAST.Type, params)
+      return Absent::noTerm()
+    }
     val hint: TypedAST.ObjectType? = extensionReceiverHintType(context)
     host.reportMethodNotFound(node, host.definition(), node.name(), params, hint as TypedAST.ObjectType)
     return Absent::noTerm()

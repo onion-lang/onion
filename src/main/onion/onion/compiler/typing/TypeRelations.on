@@ -109,6 +109,19 @@ final class TypeRelations {
   }
 
 public:
+  /** The one method an interface leaves to its implementations; null for any other type. */
+  static def onlyAbstractMethod(tp: Object): TypedAST.Method? {
+    if !(tp is TypedAST.ObjectType) || !(tp as TypedAST.ObjectType).isInterface() { return null }
+    var only: TypedAST.Method? = null
+    foreach m in (tp as TypedAST.ObjectType).methods() {
+      if onion.compiler.Modifier::isAbstract(m.modifier()) && m.name() != "equals" && m.name() != "hashCode" && m.name() != "toString" {
+        if only != null { return null }
+        only = m
+      }
+    }
+    return only
+  }
+
   /**
    * Whether `expected` is a supertype of the box `boxed`. An applied `expected` is matched
    * against the box's own view: `Comparable[JInteger]` fits `Integer`, `Comparable[String]`

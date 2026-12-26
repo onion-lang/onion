@@ -384,6 +384,26 @@ public:
       assertSuccess("adaadaadatruenull{ID=1, NAME=ada}", result)
     }
 
+    test("a key added to one row is found in any case there, and not in the other rows") {
+      val result = runScript("""
+class Test {
+public:
+  static def main(args: String[]): String {
+    val db = Db::connect("jdbc:h2:mem:rowkeys")
+    db.update("CREATE TABLE t (n INT)")
+    db.update("INSERT INTO t VALUES (1), (2)")
+    val rows = db.query("SELECT n FROM t ORDER BY n")
+    rows[0]["Total"] = 5
+    rows[1]["TOTAL"] = 6
+    rows[1]["N"] = 7
+    val third = db.query("SELECT n FROM t")[0]
+    return "" + rows + rows[0]["total"] + rows[1]["total"] + rows[1]["n"] + third.containsKey("total")
+  }
+}
+""", "Db_rowkeys.on")
+      assertSuccess("[{N=1, Total=5}, {N=7, TOTAL=6}]567false", result)
+    }
+
     test("insert returns the generated key") {
       val result = runScript("""
 class Test {

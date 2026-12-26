@@ -1295,7 +1295,8 @@ Fix: rename one of the variables, or drop the redundant declaration.
 
 ### `E0008` — Duplicate class
 
-Two top-level classes (or interfaces/records/enums) share the same name.
+Two top-level classes (or interfaces/records/enums) share the same name. Cases of two
+different enums may share one: they are `A.Num` and `B.Num`.
 
 ```onion
 class A { public: def this {} }

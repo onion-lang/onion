@@ -562,7 +562,23 @@ enum は case ごとに `record` を持つ `sealed interface` に desugar され
 網羅性チェック（`E0042`）と `match` パターンマッチが自動で効きます。
 
 case は enum の名前を付けて書くこともできます。`new Shape.Circle(2.0)` や
-`case Shape.Circle(r) =>` です。どちらの名前も同じクラスを指します。
+`case Shape.Circle(r) =>` です。どちらの名前も同じクラスを指します。フィールドのない case は、
+名前だけで調べられます（`case Origin =>`）。
+
+1つのモジュールの2つの enum が、同じ名前の case を持てます。その case は enum の名前を付けて
+書きます。`match` の中では、調べる値の型から決まるので付けません。
+
+```onion
+enum Request { case Text(body: String); case Close }
+enum Reply { case Text(status: Int, body: String); case Close }
+
+def body(r: Reply): String = r match {
+  case Text(_, b) => b
+  case Close => ""
+}
+
+body(new Reply.Text(200, "ok"))      // new Text(..) だけでは E0003
+```
 
 `case` 形式の enum は `java.lang.Enum` ではなく sealed 階層なので、
 `values()`/`valueOf()`/`ordinal()` は付きません。それらが必要なときは上の定数形式を

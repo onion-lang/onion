@@ -184,6 +184,21 @@ import {
 分解パターンはどのレコードにも使えます。コンパイル済みライブラリのレコードは、ドット区切りの
 名前で書きます（`case Result.Ok(v) => v`）。
 
+`match` では、調べる値の型からどの `Ok` かが決まります。そのため、その型のケースは修飾なしで書けます。
+
+```onion
+def show(r: Result[Option[Int], String]): String = r match {
+  case Ok(Some(n)) => "found " + n
+  case Ok(_: None) => "nothing"
+  case Err(message) => message
+}
+```
+
+- 調べる型の中に入れ子になった型と、レコードパターンのフィールドで使えます。
+- 同じ名前の型がスコープにあり、それが調べる型のケースなら、そちらを使います。
+- フィールドのないケースは、名前だけで書けます（`case None =>`）。レコードパターンの中では
+  `_: None` と書きます。そこでの名前だけのパターンは、新しい変数になるからです。
+
 ## break / continue
 
 ```onion

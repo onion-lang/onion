@@ -115,8 +115,8 @@ protected:
           // An ADT enum: replace it with the sealed interface and one record per case. A
           // homogeneous enum has no `case` constants and is handled below.
           checkEnumShapes(declaration)
-          foreach lowered in AdtEnumLowering::lower(declaration) {
-            val whole = if lowered is AST.InterfaceDeclaration { withUnionShapes(lowered as AST.InterfaceDeclaration, declaration) } else { lowered }
+          foreach lowered in AdtEnumLowering::lower(declaration, currentSharedNames) {
+            val whole = if lowered is AST.InterfaceDeclaration { withUnionShapes(lowered as AST.InterfaceDeclaration, declaration, currentSharedNames) } else { lowered }
             tops.add(rewriteToplevelDeclaration(whole))
           }
         } else if !declaration.shapesList().isEmpty() {
@@ -242,12 +242,15 @@ public:
     val typeNamesByModule = new HashMap[String, Set[String]]()
     // Likewise its plain enums, which a command line reads by constant name.
     val enumsByModule = new HashMap[String, Map[String, List[String]]]()
+    // The names more than one type of a module has: a case called so is nested in its enum.
+    val sharedByModule = new HashMap[String, Set[String]]()
     foreach unit in source {
       val name = moduleOf(unit)
       if !aliasesByModule.containsKey(name) {
         aliasesByModule.put(name, new HashMap[String, AST.TypeDescriptor]())
         typeNamesByModule.put(name, new HashSet[String]())
         enumsByModule.put(name, new HashMap[String, List[String]]())
+        sharedByModule.put(name, new HashSet[String]())
       }
       val aliases = aliasesByModule.get(name)
       val typeNames = typeNamesByModule.get(name)
@@ -258,19 +261,22 @@ public:
           typeNames.add(a.name())
         } else if top is AST.EnumDeclaration {
           val e = top as AST.EnumDeclaration
-          typeNames.add(e.name())
+          if !typeNames.add(e.name()) { sharedByModule.get(name).add(e.name()) }
           val constants = new ArrayList[String]()
           var plain = e.typeParametersList().isEmpty()
           foreach c in e.constantsList() {
             constants.add(c.name())
             if c.isCase() {
               plain = false
-              typeNames.add(AdtEnumLowering::caseName(e, c.name()))
+              val plainName = AdtEnumLowering::plainName(e, c.name())
+              if !typeNames.add(plainName) { sharedByModule.get(name).add(plainName) }
+              typeNames.add(e.name() + "$" + c.name())
             }
           }
           if plain && !constants.isEmpty() { enumsByModule.get(name).put(e.name(), constants) }
         } else if top is AST.TypeDeclaration {
-          typeNames.add((top as AST.TypeDeclaration).name())
+          val declared = (top as AST.TypeDeclaration).name()
+          if !typeNames.add(declared) { sharedByModule.get(name).add(declared) }
         }
       }
     }
@@ -279,6 +285,7 @@ public:
         currentModuleName = moduleOf(unit)
         currentModuleTypeNames = typeNamesByModule.get(currentModuleName)
         currentImports = if unit.imports() == null { new ArrayList[AST.Pair[String, String]]() } else { unit.imports().mappingList() }
+        currentSharedNames = sharedByModule.get(currentModuleName)
         cliAliases = aliasesByModule.get(currentModuleName)
         recordAliases = recordAliasesOf(unit, cliAliases)
         cliEnums = enumsByModule.get(currentModuleName)

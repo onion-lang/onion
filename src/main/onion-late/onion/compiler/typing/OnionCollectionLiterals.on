@@ -60,8 +60,11 @@ final class OnionCollectionLiterals {
     if expected is TypedAST.AppliedClassType {
       val app = expected as TypedAST.AppliedClassType
       val args = app.typeArguments()
-      if isListTarget(nameOf(app.raw())) && args.length == 1 && !(args[0] is TypedAST.WildcardType) { return args[0] }
-      return null
+      if !isListTarget(nameOf(app.raw())) || args.length != 1 { return null }
+      if !(args[0] is TypedAST.WildcardType) { return args[0] }
+      // `doubles.addAll([1, 2])`: a `Collection[? extends Double]` takes a list of Doubles.
+      val wildcard = args[0] as TypedAST.WildcardType
+      return if wildcard.hasLowerBound() || isRootClass(wildcard.upperBound()) { null } else { wildcard.upperBound() }
     }
     if expected is TypedAST.NullableType { return expectedListElement((expected as TypedAST.NullableType).innerType()) }
     return null

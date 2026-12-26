@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   java.util.regex.Pattern
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.Modifier
@@ -54,6 +55,11 @@ public:
   def mapFrom(node: AST.TypeNode): TypedAST.Type? {
     return typing.mapFrom(node)
   }
+  /** As `mapFrom`, saying nothing when the type does not resolve. */
+  def mapQuietly(node: AST.TypeNode): TypedAST.Type? = typing.withSuppressedReporting(() -> typing.mapFrom(node))
+  /** Whether `e` is a value where it stands. */
+  def typesQuietly(e: AST.Expression, context: LocalContext): Boolean =
+    typing.withSuppressedReporting(() -> body.typed(e, context, Absent::noType()) != null)
   /** A class by name; null when there is none. */
   def loadOrNone(name: String): TypedAST.ClassType? {
     return typing.load(name)

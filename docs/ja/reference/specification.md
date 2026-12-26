@@ -519,7 +519,9 @@ public:
 （enum 本体のメソッドは interface のデフォルトメソッドになります）、網羅性（`E0042`）と
 `match` パターンマッチが効きます。product case はアクセサ付きの型付きフィールドを持ち、
 singleton case（`case Origin`）は `new Origin()` で使う 0 フィールド record です。`Shape.Circle` は
-`Circle` と同じ record を指します。この形式の
+`Circle` と同じ record を指します。モジュールに `Circle` という別の型があるときは、`Shape.Circle` だけが
+この record を指し、JVM 上の名前は `Shape$Circle` です。どちらの場合も、`Shape` を調べる `match` では
+`case Circle(r) =>` や `case Origin =>` と書けます。この形式の
 enum は sealed 階層であり `java.lang.Enum` ではないので、`values()`/`valueOf()`/`ordinal()`
 はありません。enum レベルの共有パラメータと `case` case の混在はコンパイルエラーです（E0098）。
 本体にフィールドや `def this` を書いた場合もエラーです（E0121）。

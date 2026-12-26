@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   java.util.Collections
   java.util.List
+  java.util.Set
   onion.compiler.AST
   onion.compiler.Modifier
   onion.compiler.SemanticError
@@ -12,13 +13,22 @@ import {
 /** Each case becomes a record implementing a shared sealed interface. */
 final class AdtEnumLowering {
 public:
-  static def caseName(declaration: AST.EnumDeclaration, name: String): String {
+  /**
+   * The JVM name of a case's record. A name in `shared` stands for more than one type of the
+   * module, so the case is nested in its enum: `A.Num` and `B.Num`.
+   */
+  static def caseName(declaration: AST.EnumDeclaration, name: String, shared: Set[String]): String {
+    val plain = plainName(declaration, name)
+    return if shared.contains(plain) { declaration.name() + "$" + name } else { plain }
+  }
+
+  static def plainName(declaration: AST.EnumDeclaration, name: String): String {
     if !Modifier::isNested(declaration.modifiers()) { return name }
     val host = declaration.name()
     return host.substring(0, host.lastIndexOf("$") + 1) + name
   }
 
-  static def lower(declaration: AST.EnumDeclaration): List[AST.Toplevel] {
+  static def lower(declaration: AST.EnumDeclaration, shared: Set[String]): List[AST.Toplevel] {
     val loc = declaration.location()
     val name = declaration.name()
     if !declaration.paramsList().isEmpty() {
@@ -61,7 +71,8 @@ public:
     foreach entry in declaration.constantsList() {
       val fields = entry.caseFieldsOrNull()
       if fields != null {
-        result.add(AST::recordDeclarationWithContracts(entry.location(), access, caseName(declaration, entry.name()),
+        val own = if shared.contains(plainName(declaration, entry.name())) { access | Modifier::nestedIn(AST::M_PUBLIC()) } else { access }
+        result.add(AST::recordDeclarationWithContracts(entry.location(), own, caseName(declaration, entry.name(), shared),
           params, fields, Collections::singletonList(parent), null, Collections::emptyList[String](),
           Collections::emptyList[AST.AccessSection](), declaration.shapesList(),
           Collections::emptyList[AST.Expression](), Collections::emptyList[AST.Expression]()))

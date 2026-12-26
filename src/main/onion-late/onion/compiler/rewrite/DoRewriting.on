@@ -15,6 +15,8 @@ protected:
   // source file, and its written imports (simple name, qualified name).
   var currentModuleName: String = ""
   var currentModuleTypeNames: Set[String] = new HashSet[String]()
+  /** The names two types of the module being rewritten have; see AdtEnumLowering::caseName. */
+  var currentSharedNames: Set[String] = new HashSet[String]()
   var currentImports: List[AST.Pair[String, String]] = new ArrayList[AST.Pair[String, String]]()
 
   /**

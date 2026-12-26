@@ -136,7 +136,10 @@ protected:
     try {
       if kind(1) == K::K_MODULE { recModule = moduleDecl() }
       syntaxImports(tops)
-      if kind(1) == K::K_IMPORT { recImports = importDecl() }
+      if kind(1) == K::K_IMPORT {
+        recImports = importDecl()
+        semicolonAfterBlock()
+      }
       syntaxImports(tops)
     } catch e: OnionParser.Fail {
       headFailed = true

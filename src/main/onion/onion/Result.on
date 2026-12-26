@@ -85,6 +85,16 @@ sealed interface Result[T, E] {
     }
   }
 
+  /** Every value in order, or the first `Err`: for the results of `xs.map { x -> check(x) }`. */
+  static def all[T, E](results: Iterable[Result[T, E]]): Result[List[T], E] {
+    val values: List[T] = new ArrayList[T]()
+    foreach r in results {
+      if r.isErr() { return err(r.getError()) }
+      values.add(r.get())
+    }
+    return ok(values)
+  }
+
   // ----- operations -----
 
   /** Whether this is a success. */

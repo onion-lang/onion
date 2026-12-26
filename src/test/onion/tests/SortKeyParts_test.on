@@ -1,0 +1,52 @@
+import {
+  java.time.LocalDate
+  onion.test.FunSuite
+}
+
+record Runner(name: String, team: String, points: Int, joined: LocalDate? = null)
+
+/** Sort keys with several parts, null keys, and `Result::all`. */
+class SortKeyPartsSpec extends FunSuite {
+  val runners: List[Runner] = [
+    new Runner("Bo", "red", 3), new Runner("Al", "red", 3, LocalDate::of(2026, 1, 1)), new Runner("Cy", "blue", 5),
+  ]
+
+  def names(xs: List[Runner]): List[String] = xs.map { r -> r.name() }
+  static def half(n: Int): Result[Int, String] = if n % 2 == 0 { Result::ok(n / 2) } else { Result::err("odd " + n) }
+
+public:
+  def this {
+    test("a List key compares part by part") {
+      assertEquals(names(runners.sortedBy { r -> [r.points(), r.name()] }), ["Al", "Bo", "Cy"])
+      assertEquals(names(runners.sortedBy { r -> [-r.points(), r.name()] }), ["Cy", "Al", "Bo"])
+      assertEquals(names(runners.sortedByDescending { r -> [r.team(), r.name()] }), ["Bo", "Al", "Cy"])
+      assertEquals([[1, 2], [1], [0, 9]].sortedBy { xs -> xs }, [[0, 9], [1], [1, 2]])
+    }
+
+    test("a Pair is a key too, also of an Iterable and a Map") {
+      assertEquals(names(runners.sortedBy { r -> new Pair(r.team(), r.name()) }), ["Cy", "Al", "Bo"])
+      assertEquals((1..5).sortedBy { n -> [n % 2, n] }, [2, 4, 1, 3, 5])
+      assertEquals(["x": 2, "a": 2, "c": 1].sortedBy { k, v -> [-v, k] }.keys.toList, ["a", "x", "c"])
+    }
+
+    test("maxBy and minBy take such keys") {
+      assertEquals(runners.maxBy { r -> [r.points(), r.name()] }?.name(), "Cy")
+      assertEquals(runners.minBy { r -> [r.points(), r.name()] }?.name(), "Al")
+    }
+
+    test("a null key comes first") {
+      assertEquals(names(runners.sortedBy { r -> r.joined() }), ["Bo", "Cy", "Al"])
+      assertEquals(names(runners.sortedByDescending { r -> r.joined() }), ["Al", "Bo", "Cy"])
+    }
+
+    test("Result::all gives every value or the first error") {
+      val good: Result[List[Int], String] = Result::all([2, 4].map(half))
+      assertEquals(good, Result::ok([1, 2]))
+      assertEquals(Result::all((2..5).map(half)).getError(), "odd 3")
+      val none: List[Int] = []
+      assertEquals(Result::all(none.map(half)).get(), [])
+    }
+  }
+}
+
+new SortKeyPartsSpec().run()

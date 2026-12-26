@@ -3,6 +3,24 @@ module onion.prelude
 /** What `maxBy` and `minBy` run, on a List and on any other Iterable. */
 final class Extremes {
 public:
+  /**
+   * The order of two sort keys. Null comes first. A List or a Pair compares part by part, so
+   * `[p.city(), p.age()]` is a key of two parts.
+   */
+  static def order(a: Object?, b: Object?): Int {
+    if a == null || b == null { return if a === b { 0 } else if a == null { -1 } else { 1 } }
+    val x: Object = a
+    val y: Object = b
+    if x is List[?] && y is List[?] { return orderParts(x as List[Object?], y as List[Object?]) }
+    if x is Pair[?, ?] && y is Pair[?, ?] {
+      val p = x as Pair[Object?, Object?]
+      val q = y as Pair[Object?, Object?]
+      val first = order(p.first(), q.first())
+      return if first != 0 { first } else { order(p.second(), q.second()) }
+    }
+    return compareMixed(x, y)
+  }
+
   /** The first element with the greatest key (`sign` 1) or the smallest (-1). A null key and NaN lose to any other. */
   static def by[T](items: Iterable[T]?, key: T -> ?, sign: Int): T {
     var best: T = null
@@ -12,7 +30,7 @@ public:
     foreach item: T in items {
       val found: Object? = key.call(item)
       val k: Object? = if isNaN(found) { null } else { found }
-      if first || (k != null && (bestKey == null || compareMixed(k, bestKey) * sign > 0)) {
+      if first || (k != null && (bestKey == null || order(k, bestKey) * sign > 0)) {
         best = item
         bestKey = k
         first = false
@@ -22,6 +40,14 @@ public:
   }
 
 private:
+  static def orderParts(a: List[Object?], b: List[Object?]): Int {
+    for var i = 0; i < a.size() && i < b.size(); i++ {
+      val c = order(a.get(i), b.get(i))
+      if c != 0 { return c }
+    }
+    return JInteger::compare(a.size(), b.size())
+  }
+
   static def isNaN(key: Object?): Boolean =
     (key is JDouble && (key as JDouble).isNaN()) || (key is JFloat && (key as JFloat).isNaN())
 

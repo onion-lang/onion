@@ -24,7 +24,7 @@ ann joined
 bob left: no reason
 ```
 
-<!-- en: ee41d2d0b4 -->
+<!-- en: 7d46ae9b62 -->
 ## Come si scrive
 
 | Kotlin | Onion |
@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`, `["a": 1]`. Entrambe si possono modificare |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `xs.asSequence().map { f(it) }`, `generateSequence(1) { it * 2 }` | `xs.lazy.map { x -> f(x) }`, `Lazy::iterate(1) { n -> n * 2 }` |
 | `pairs.map { (a, b) -> a + b }` | lo stesso. Su una mappa, `m.map { k, v -> ... }` senza le parentesi |
 | `val (a, b) = pair` | lo stesso, per record, liste e voci di una mappa |
 | `a?.b()`, `a ?: b`, `a!!` | lo stesso |

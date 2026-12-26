@@ -37,7 +37,7 @@ Dois grupos dispensam as crases onde não podem ser palavras-chave:
 - Começam com uma letra ou sublinhado, seguidos de letras, dígitos ou sublinhados
 - Diferenciam maiúsculas de minúsculas
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Literais
 
 **Literais inteiros** (o sublinhado pode agrupar dígitos em qualquer literal numérico):
@@ -56,7 +56,7 @@ O sufixo escolhe o tipo: `B` (Byte), `S` (Short), `L` (Long); inteiros sem sufix
 
 **Literais de coleção:** `[1, 2, 3]` cria um `List`; `["a": 1, "b": 2]` cria um `Map` que mantém a ordem de inserção; `[:]` é o mapa vazio.
 
-**Intervalos:** `a..b` (inclusivo) e `a..<b` (exclusivo), que podem ser percorridos com `foreach` sem criar uma coleção.
+**Intervalos:** `a..b` (inclusivo) e `a..<b` (exclusivo), que podem ser percorridos com `foreach` sem criar uma coleção. Dois `Int` formam um `onion.Range`; intervalos com limites `Long`, `Char` e `LocalDate` também podem ser percorridos, e os de qualquer outro tipo ordenado só respondem a `in`: veja [intervalos de outros valores](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Sistema de tipos
@@ -82,13 +82,13 @@ Nomes com inicial maiúscula indicam os primitivos; as classes invólucro estão
 - **Tipos anuláveis**: `T?`, descritos abaixo
 - **Tipo nulo** (o tipo de `null`) e **tipo vazio** (expressões que não retornam, como `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Tipos anuláveis e segurança contra null
 
 `T` não pode conter `null`; `T?` pode. `T → T?` é ampliado implicitamente; `T? → T` exige extrair o valor:
 
 - `x?.member`: chamada segura, com o resultado ampliado para anulável
-- `xs?[i]`: indexação segura
+- `xs?[i]`, `xs?[1..3]`: indexação segura
 - `x ?: default`: Elvis; quando a alternativa não pode ser null, o resultado deixa de ser anulável
 - `x!!`: asserção de não nulo (lança `NullPointerException` quando é null)
 - Conversões inteligentes: `if x != null { ... }` restringe variáveis locais imutáveis e parâmetros que nunca recebem atribuição; verificações com `is` restringem do mesmo modo, e `!(cond)` troca o ramo que é restringido
@@ -694,7 +694,7 @@ Assim, `Server` é `geo.Server` depois de `import { geo.* }`. Um pacote Java nã
 
 Para `onion`/`runScript`, o ponto de entrada é, nesta ordem: uma classe explícita com um método `main`; o método `main` da primeira classe; senão, a primeira instrução de nível superior. Instruções de nível superior, funções `def` e declarações `val`/`var` formam scripts implícitos; `args: String[]` está disponível.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI automática
 
 Um `main` de nível superior cujos parâmetros são de tipos conversíveis da linha de comando (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` ou um enum do mesmo módulo, lido pelo nome da constante) é chamado automaticamente com os argumentos lidos dela:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Um único `String[]` recebe a linha de comando como ela é.
 - Um `String[]` no final reúne todos os argumentos depois dos obrigatórios.
 - Qualquer um dos dois pode ser escrito `List[String]`, e então é uma lista.
-- Um parâmetro desses em outra posição, ou com valor padrão, é **E0095**.
+- Um `String[]` desses em qualquer outra posição, ou com valor padrão, é **E0095**.
+
+Uma `List[T]` de qualquer tipo conversível também pode ficar ao lado de opções, em um `main` e em um `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Sem valor padrão, ela recebe todos os argumentos posicionais restantes, que podem ser nenhum. Precisa ser o último parâmetro sem valor padrão; caso contrário, é **E0095** (`main`) ou **E0081** (`tool`).
+- Com valor padrão, é uma opção que pode ser repetida. Os valores informados substituem o padrão.
 
 <!-- en: 5a3be1b8df -->
 ## Arquivos de classe

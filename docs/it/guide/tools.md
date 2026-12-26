@@ -79,7 +79,7 @@ Gli effetti di una closure sono attribuiti alla funzione che la *crea*, non a qu
 
 Inoltre `tool` e `requires` sono parole chiave soft: solo `tool name(` apre una dichiarazione e solo `requires {` apre la clausola, quindi entrambe restano utilizzabili come normali identificatori nel codice esistente.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Dalla dichiarazione alla riga di comando
 
 Uno script che al primo livello dichiara dei tool, e non ha né un proprio `main` né istruzioni di primo livello, *è* un programma a riga di comando. Il compilatore ricava tutto dalle dichiarazioni. Qui `ingest` accetta anche `count: Int = 3` e `loud: Boolean = false`, e dichiara `console`:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Ogni parametro di ogni `tool` deve essere di un tipo convertibile dalla CLI: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` o un enum, perché non c'è un modo generale di leggere un tipo arbitrario da una stringa della riga di comando. Un `tool` con un parametro di un altro tipo (un record, per esempio) non compila, e l'errore nomina il tool e il parametro, invece di compilare in silenzio uno script che non lo chiama mai.
+Ogni parametro di ogni `tool` deve essere di un tipo convertibile dalla CLI: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, un enum o una `List` di questi, perché non c'è un modo generale di leggere un tipo arbitrario da una stringa della riga di comando. Un `tool` con un parametro di un altro tipo (un record, per esempio) non compila, e l'errore nomina il tool e il parametro, invece di compilare in silenzio uno script che non lo chiama mai.
 
 Un parametro enum accetta il nome di una delle sue costanti, in maiuscolo o in minuscolo:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 L'enum deve essere dichiarato nel modulo del tool, in uno qualsiasi dei suoi file, e le sue costanti non devono essere dei `case`. `--help` elenca le costanti, e il contratto le riporta come `"choices"`.
+
+Una `List` accetta più valori. Senza valore predefinito prende tutti gli argomenti rimasti; con un valore predefinito è un'opzione che si può ripetere:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Una lista senza valore predefinito deve essere l'ultimo parametro obbligatorio. La sua voce nel contratto ha `"element":"String","repeated":true` accanto al tipo.
 
 La riga delle capacità in `--help` e il campo `capabilities` nel contratto non sono documentazione: sono la dichiarazione controllata della sezione precedente. Ciò che il contratto dice che il tool può fare è ciò che il compilatore ha dimostrato che non può superare.
 

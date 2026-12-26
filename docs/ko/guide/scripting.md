@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 `flag(..)`와 `option(..)`은 `positional()`보다 **먼저** 호출하세요. `--verbose a.txt`는 플래그와 파일일 수도, 값이 있는 옵션일 수도 있습니다. 파서는 여러분이 물어볼 때 결정합니다. `flag("verbose")`만 물었다면 `a.txt`는 `positional()`로 돌아갑니다. `positional()`을 먼저 읽으면 `a.txt`는 아직 거기에 없습니다.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## 외부 명령 실행
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-`Proc::runIn(dir, ...)` 같은 변형은 작업 디렉터리를 받습니다.
+`Proc::runIn(dir, ...)` 같은 변형은 작업 디렉터리를 받습니다. `Proc::command("make").eachLine { l -> ... }`는 출력이 나오는 대로 넘겨주고, `Proc::command("node", "api.js").start()`는 명령을 [스크립트와 나란히](../reference/stdlib.md#proc-module) 실행합니다.
+
+<!-- en: 5c0426ca91 -->
+## 질문, 색, 진행 상황
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+파이프와 CI에서도 알맞게 동작합니다. 색과 막대가 나오지 않고, 미리 정한 답이 있는 질문은 그 답을 씁니다. [Terminal 모듈](../reference/stdlib.md#terminal-module)을 참고하세요.
 
 <!-- en: fcc4af613c -->
 ## 파일과 글로브
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## 자동 CLI
 
 타입이 있는 매개변수를 가진 최상위 `main`에서 명령줄 인터페이스 전체가 파생됩니다. 필수 매개변수는 위치 인수가 되고, 기본값이 있는 매개변수는 `--name` 플래그가 되며(`Boolean` 기본값은 스위치), 오류가 나면 사용법이 자동으로 표시됩니다.
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 플래그는 `--name value`와 `--name=value`를 모두 받습니다. `--help`(또는 `-h`)는 생성된 사용법을 출력하고 종료합니다. camelCase 매개변수는 kebab-case 플래그로도 쓸 수 있습니다. `def main(makeSample: Boolean = false)`는 `--make-sample`(사용법에 표시되는 형태)과 `--makeSample`을 모두 받습니다.
+
+`List`는 여러 값을 받습니다. 기본값이 없으면 남은 인수를 모으고, 있으면 반복할 수 있는 플래그가 됩니다.
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `main`이 반환하는 `Int`는 종료 코드이므로 셸이나 CI 작업이 실패를 알아챌 수 있습니다.
 

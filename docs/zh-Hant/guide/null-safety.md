@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 需要比較參考同一性而非值相等時，請使用 `===`。
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## 安全索引（`?[]`）與非 null 斷言（`!!`）
 
 `xs?[i]` 對可為 null 的接收者取索引：`xs` 為 null 時得到 null，否則得到元素（擴大為可為 null）。適用於陣列、`List` 和 map，並可與 `?.` 串接：
@@ -480,6 +480,7 @@ println(ages["bob"] != 30)        // true
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

@@ -79,7 +79,7 @@ Les effets d'une fermeture sont imputés à la fonction qui la *crée*, et non �
 
 De plus, `tool` et `requires` sont des mots-clés contextuels : seul `tool name(` ouvre une déclaration et seul `requires {` ouvre la clause ; les deux restent donc utilisables comme identificateurs ordinaires dans le code existant.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## De la déclaration à la ligne de commande
 
 Un script qui déclare des tools au premier niveau, et qui n'a ni `main` à lui ni instructions de premier niveau, *est* un programme en ligne de commande. Le compilateur dérive tout des déclarations. Ici, `ingest` prend aussi `count: Int = 3` et `loud: Boolean = false`, et déclare `console` :
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Chaque paramètre de chaque `tool` doit être d'un type convertible depuis la ligne de commande (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` ou une énumération), car il n'existe pas de façon générale d'analyser un type quelconque à partir d'une chaîne. Un `tool` dont un paramètre est d'un autre type (un enregistrement, par exemple) ne compile pas, et le message nomme le tool et le paramètre en cause, au lieu de compiler en silence un script qui ne l'appelle jamais.
+Chaque paramètre de chaque `tool` doit être d'un type convertible depuis la ligne de commande (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, une énumération ou une `List` de ceux-ci), car il n'existe pas de façon générale d'analyser un type quelconque à partir d'une chaîne. Un `tool` dont un paramètre est d'un autre type (un enregistrement, par exemple) ne compile pas, et le message nomme le tool et le paramètre en cause, au lieu de compiler en silence un script qui ne l'appelle jamais.
 
 Un paramètre de type énumération prend le nom d'une de ses constantes, en majuscules ou en minuscules :
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 L'énumération doit être déclarée dans le module du tool, dans n'importe lequel de ses fichiers, et ses constantes ne doivent pas être des `case`. `--help` énumère les constantes, et le contrat les donne sous `"choices"`.
+
+Une `List` accepte plusieurs valeurs. Sans valeur par défaut, elle prend tous les arguments restants ; avec, c'est une option qui peut être répétée :
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Une liste sans valeur par défaut doit être le dernier paramètre obligatoire. Son entrée dans le contrat porte `"element":"String","repeated":true` à côté du type.
 
 La ligne des capacités dans `--help` et le champ `capabilities` du contrat ne sont pas de la documentation : ils sont la déclaration vérifiée de la section précédente. Ce que le contrat autorise au tool est ce que le compilateur a prouvé qu'il ne peut pas dépasser.
 

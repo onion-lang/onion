@@ -37,7 +37,7 @@ Dua kelompok tidak memerlukan backtick di tempat yang tidak memungkinkannya menj
 - Diawali huruf atau garis bawah, diikuti huruf, angka, garis bawah
 - Membedakan huruf besar dan kecil
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Literal
 
 **Literal bilangan bulat** (garis bawah boleh mengelompokkan digit di semua literal angka):
@@ -56,7 +56,7 @@ Akhiran menentukan tipe: `B` (Byte), `S` (Short), `L` (Long); bilangan bulat tan
 
 **Literal koleksi:** `[1, 2, 3]` membuat `List`; `["a": 1, "b": 2]` membuat `Map` yang mempertahankan urutan penyisipan; `[:]` adalah map kosong.
 
-**Rentang:** `a..b` (termasuk ujungnya) dan `a..<b` (tanpa ujungnya): dapat diiterasi dengan `foreach` tanpa membuat koleksi.
+**Rentang:** `a..b` (termasuk ujungnya) dan `a..<b` (tanpa ujungnya): dapat diiterasi dengan `foreach` tanpa membuat koleksi. Dua `Int` membentuk `onion.Range`; rentang dengan batas `Long`, `Char`, dan `LocalDate` juga dapat diiterasi, sedangkan rentang dari tipe berurutan lainnya hanya menjawab `in`: lihat [rentang nilai lain](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Sistem Tipe
@@ -82,13 +82,13 @@ Nama berawalan huruf besar menunjuk tipe primitif; kelas pembungkusnya tersedia 
 - **Tipe yang boleh null**: `T?`, lihat di bawah
 - **Tipe null** (tipe dari `null`) dan **tipe bottom** (ekspresi yang tidak kembali, seperti `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Tipe yang Boleh Null dan Keamanan Null
 
 `T` tidak dapat memuat `null`; `T?` dapat. `T → T?` melebar secara implisit; `T? → T` perlu dibuka:
 
 - `x?.member`: pemanggilan aman, hasilnya melebar menjadi tipe yang boleh null
-- `xs?[i]`: pengindeksan aman
+- `xs?[i]`, `xs?[1..3]`: pengindeksan aman
 - `x ?: default`: Elvis; bila nilai cadangannya tidak boleh null, tipe hasilnya juga tidak lagi boleh null
 - `x!!`: menegaskan bukan null (melempar `NullPointerException` bila null)
 - Smart cast: `if x != null { ... }` menyempitkan variabel lokal yang tidak dapat diubah dan parameter yang tidak pernah diberi nilai ulang; pemeriksaan `is` menyempitkan dengan cara serupa, dan `!(cond)` menukar cabang yang disempitkan
@@ -694,7 +694,7 @@ Jadi `Server` adalah `geo.Server` setelah `import { geo.* }`. Paket Java tidak m
 
 Untuk `onion`/`runScript`, titik masuknya secara berurutan adalah: kelas eksplisit yang punya metode `main`; metode `main` milik kelas teratas; selain itu, pernyataan tingkat teratas yang pertama. Pernyataan tingkat teratas, fungsi `def`, dan deklarasi `val`/ `var` membentuk skrip implisit; `args: String[]` tersedia.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI Otomatis
 
 `main` tingkat teratas yang semua parameternya bertipe yang dapat dikonversi dari CLI (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, atau enum dari modul yang sama, dibaca menurut nama konstanta) dipanggil otomatis dengan argumen yang diurai dari baris perintah:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Satu `String[]` menerima baris perintah apa adanya.
 - `String[]` di akhir mengumpulkan semua argumen setelah yang wajib.
 - Keduanya boleh ditulis `List[String]`, dan hasilnya berupa daftar.
-- Parameter seperti itu di tempat lain, atau dengan nilai bawaan, adalah **E0095**.
+- `String[]` seperti itu di tempat lain, atau dengan nilai bawaan, adalah **E0095**.
+
+`List[T]` dari tipe apa pun yang dapat dikonversi juga boleh berada di samping flag, di dalam `main` maupun `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Tanpa nilai bawaan, ia mengambil semua argumen posisional yang tersisa, yang mungkin tidak ada. Ia harus menjadi parameter terakhir tanpa nilai bawaan; jika tidak, hasilnya **E0095** (`main`) atau **E0081** (`tool`).
+- Dengan nilai bawaan, ia menjadi flag yang boleh diulang. Nilai yang diberikan menggantikan nilai bawaan.
 
 <!-- en: 5a3be1b8df -->
 ## Berkas Class

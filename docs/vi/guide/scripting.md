@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 Hãy hỏi `flag(..)` và `option(..)` **trước** `positional()`. `--verbose a.txt` có thể là một cờ kèm một tệp, hoặc một tùy chọn có giá trị; bộ phân tích quyết định khi bạn hỏi. Nếu chỉ hỏi `flag("verbose")`, `a.txt` sẽ trở về `positional()`. Nếu đọc `positional()` trước, `a.txt` chưa có ở đó.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## Chạy lệnh bên ngoài
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-Các biến thể `Proc::runIn(dir, ...)` nhận thư mục làm việc.
+Các biến thể `Proc::runIn(dir, ...)` nhận thư mục làm việc. `Proc::command("make").eachLine { l -> ... }` đưa đầu ra ngay khi nó đến, còn `Proc::command("node", "api.js").start()` chạy một lệnh [song song với script](../reference/stdlib.md#proc-module).
+
+<!-- en: 5c0426ca91 -->
+## Câu hỏi, màu sắc và tiến độ
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+Chúng hoạt động đúng cả trong đường ống lẫn trong CI: không màu, không thanh tiến độ, và câu hỏi có sẵn câu trả lời thì dùng câu đó. Xem [module Terminal](../reference/stdlib.md#terminal-module).
 
 <!-- en: fcc4af613c -->
 ## Tệp và glob
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## CLI tự động
 
 `main` cấp cao nhất với các tham số có kiểu tự sinh toàn bộ giao diện dòng lệnh: tham số bắt buộc là đối số theo vị trí, tham số có giá trị mặc định trở thành cờ `--name` (mặc định kiểu `Boolean` trở thành công tắc), và khi có lỗi thì một dòng hướng dẫn sử dụng được sinh ra:
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 Cờ nhận cả `--name value` lẫn `--name=value`; `--help` (hoặc `-h`) in hướng dẫn đã sinh rồi thoát. Tham số camelCase cũng là cờ kebab-case: `def main(makeSample: Boolean = false)` nhận `--make-sample` (hiện trong hướng dẫn) và `--makeSample`.
+
+`List` nhận nhiều giá trị. Không có giá trị mặc định, nó gom các đối số còn lại; có giá trị mặc định, nó là một cờ có thể lặp lại:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `Int` mà `main` trả về là mã thoát, nên shell hoặc tác vụ CI nhận biết được thất bại:
 

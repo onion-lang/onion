@@ -856,7 +856,7 @@ if s != null {
 
 先把它复制到 `val`（`val t = s`），再检查 `t`。
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081`：tool 的参数无法从命令行读取
 
 `tool` 的命令行来自它的参数，所以每个参数都必须能从命令行参数读取。
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-`tool` 还不能接受 `List[String]` 或 `String[]`。请接受一个标志，再把它拆开：
+`String[]` 同样是 E0081：请写 `List[String]`。没有默认值的列表会接收剩下的所有参数，所以必须是最后一个必需参数。有默认值时，它是可以重复的选项：
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 重命名其中一个。位置参数（没有默认值的参数）没有标志，不在检查范围内。
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094`：`main` 的参数类型无法由自动 CLI 读取
 
-顶层自动 CLI `main` 的参数类型不是支持的标量（`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`），不是同一模块的枚举，也不是放在最后、收集剩余参数的 `String[]` 或 `List[String]`。
+顶层自动 CLI `main` 的参数类型不是支持的标量（`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`），不是同一模块的枚举，也不是由它们组成的 `List`。`String[]` 可以作为最后一个参数。
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-使用标量，或者把 `String[]` 或 `List[String]` 作为最后一个参数来收集后面的参数（例如 `def main(cmd: String, files: List[String])`）。
+请使用标量，或用 `List[String]` 收集末尾的参数（例如 `def main(cmd: String, files: List[String])`）。
 
 可变参数（`files: String...`）也是 E0094：请写 `files: String[]`。`tool` 中同样的错误报告为 `E0081`。
 
-<!-- en: 620156dad2 -->
-### `E0095`：`main` 的 `String[]` 或 `List[String]` 参数位置不对
+<!-- en: bc27e069e1 -->
+### `E0095` — `main` 的 `String[]` 或 `List` 参数位置不对
 
-顶层自动 CLI `main` 的 `String[]` 或 `List[String]` 参数不在支持的位置：它既不是唯一的参数（原始命令行），也不是最后一个参数（前面只有必需标量的剩余参数收集器）。
+`String[]` 或没有默认值的 `List` 会接收剩下的所有参数。这里还有另一个参数需要值，或者 `String[]` 与选项并列。
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-这种参数必须是唯一的参数，或者是没有默认值的最后一个参数，且前面只有必需的（没有默认值的）标量参数。带默认值的 `List[String]`（`tags: List[String] = []`）也是 E0095：去掉默认值即可，因为没有剩余参数时它本来就是空列表。
+| 参数 | 可以放在哪里 |
+|---|---|
+| `args: String[]` | 单独使用，或放在必需参数之后的最后位置 |
+| `files: List[String]` | 必需参数中的最后一个；旁边可以有选项 |
+| `tags: List[String] = []` | 任何位置：它是可以重复的选项 |
+
+把这个例子改成 `args: List[String]` 就能编译。
 
 <!-- en: b00b3a1a24 -->
 ## try/catch 错误
@@ -2075,7 +2079,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | 在类型的位置把函数类型写成了 `Function1[A, B]`（或 `Function0[R]`、`Function2[A, B, R]` 等）。它与 `A -> B`、`() -> R`、`(A, B) -> R` 是同一个类型，请写箭头形式。`onion migrate` 会改写所有位置。带限定名的 `onion.Function1[...]` 和 `import` 中的不会报告。 |
 | `W0034` | `String` 的 `split` 接受正则表达式，而这里给它的是一个特殊字符：`path.split(".")` 得不到任何部分，`split("\|")` 会在任意两个字母之间切开。要在该字符本身处切分，请写 `path.split(re"\.")`，它给出的也是 `List`。 |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## 所有诊断代码
 
 上面各节用示例说明了最容易遇到的代码。下表列出所有 `E` 和 `I` 代码，所以构建日志中出现的代码总能在这里查到。`W` 代码见上面的[警告](#warnings)。
@@ -2170,7 +2174,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0092` | 不能用 `new` 实例化基本类型 … |
 | `E0093` | `…` 的参数 `…` 和 `…` 会对应同一个命令行标志 `--…` |
 | `E0094` | `main` 的参数 `…` 的类型是 …，无法从命令行参数读取 |
-| `E0095` | `main` 的 String[] 或 List[String] 参数 `…` 不在支持的位置 |
+| `E0095` | `main` 的 String[] 或 List 参数 `…` 不在支持的位置 |
 | `E0096` | 抽象方法 … 不能是私有的 |
 | `E0097` | 实例 … 已经定义（每个（trait，类型）最多一个实例） |
 | `E0098` | 枚举 … 混用了共享参数和 `case` |

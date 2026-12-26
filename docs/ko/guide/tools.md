@@ -79,7 +79,7 @@ tool roll(): Int
 
 그리고 `tool`과 `requires`는 소프트 키워드입니다. `tool name(`만이 선언을 시작하고 `requires {`만이 절을 시작하므로, 기존 코드에서 둘 다 평범한 식별자로 계속 쓸 수 있습니다.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## 선언에서 명령줄까지
 
 최상위에 tool을 선언하고 자체 `main`도 최상위 문도 없는 스크립트는 그 *자체로* 명령줄 프로그램입니다. 컴파일러가 모든 것을 선언에서 파생합니다. 여기서 `ingest`는 `count: Int = 3`과 `loud: Boolean = false`도 받으며 `console`을 선언합니다.
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-모든 `tool`의 모든 매개변수는 명령줄에서 변환할 수 있는 타입이어야 합니다. `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` 또는 열거형입니다. 명령줄 문자열에서 임의의 타입을 해석하는 일반적인 방법은 없기 때문입니다. 다른 타입(예를 들어 레코드)의 매개변수를 가진 `tool`은 컴파일되지 않습니다. tool을 결코 호출하지 않는 스크립트로 조용히 컴파일하는 대신, 문제가 된 tool과 매개변수를 알려 줍니다.
+모든 `tool`의 모든 매개변수는 명령줄에서 변환할 수 있는 타입이어야 합니다. `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, 열거형 또는 이들의 `List`입니다. 명령줄 문자열에서 임의의 타입을 해석하는 일반적인 방법은 없기 때문입니다. 다른 타입(예를 들어 레코드)의 매개변수를 가진 `tool`은 컴파일되지 않습니다. tool을 결코 호출하지 않는 스크립트로 조용히 컴파일하는 대신, 문제가 된 tool과 매개변수를 알려 줍니다.
 
 열거형 매개변수는 상수의 이름을 받으며 대문자와 소문자 모두 쓸 수 있습니다.
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 열거형은 tool과 같은 모듈 안에 선언해야 하며(어느 파일이든 됩니다), 상수가 `case`여서는 안 됩니다. `--help`는 상수를 나열하고, 계약에는 `"choices"`로 들어갑니다.
+
+`List`는 여러 값을 받습니다. 기본값이 없으면 남은 인수를 모두 받고, 있으면 반복할 수 있는 플래그가 됩니다.
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+기본값이 없는 리스트는 마지막 필수 매개변수여야 합니다. 계약의 항목에는 타입과 함께 `"element":"String","repeated":true`가 들어갑니다.
 
 `--help`의 권한 줄과 계약의 `capabilities` 필드는 문서가 아니라 위에서 설명한, 검사를 거친 선언입니다. 계약이 tool이 할 수 있다고 말하는 것은 컴파일러가 그 이상은 할 수 없음을 증명한 범위입니다.
 

@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 构造函数填写自己的 `this` 不算改动，因为还没有别处持有这个对象。所以 `new Counter(1)` 是 `pure`。
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## 信息来自哪里
 
 编译器自带一张表 `onion/effect-table.txt`。每一行对一个方法分类，或者用 `*` 对整个类分类。针对单个方法的行优先于针对类的行：
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 这张表涵盖：
 
-- **整个标准库。** 有效果的类是 `Files`、`FileWatcher`、`FileResource`、`Proc`、`Http`、`HttpResource`、`Config`、`IO`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、`Archive`、`Db`、`Migration`、`Migrations`、`Schema`、`Seeds`、`Net`、`Server`、`WebApi`、`Sessions`、`RateLimit`、`Hash`、`Crypt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Log` 和 `ToolCli`。在内置扩展方法中，`Map` 的 `getOrPut`（`onion.prelude.Extension$Map_K_V`）是 `mutate`。
+- **整个标准库。** 有效果的类是 `Files`、`FileWatcher`、`FileResource`、`Proc`、`Http`、`HttpResource`、`Config`、`IO`、`Terminal`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、`Archive`、`Db`、`Migration`、`Migrations`、`Schema`、`Seeds`、`Net`、`Server`、`WebApi`、`Sessions`、`RateLimit`、`Hash`、`Crypt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Log` 和 `ToolCli`。在内置扩展方法中，`Map` 的 `getOrPut`（`onion.prelude.Extension$Map_K_V`）是 `mutate`。
 - **常用的 JDK 值类型和集合**，以及 `java.time`，它的 `now` 方法是 `clock`。
 - **JDK 的文件访问**：`java.io` 中的文件流和 `File`，以及 `java.nio.file.Files`。`BufferedReader` 之类的包装类仍是 `unknown`，因为它们可能包装套接字或 `System.in`。
 - **众所周知有效果的 JDK 调用**：`System::getenv`、`System::exit`、`Runtime::exec`、`Thread::sleep`，以及 `System::out` 的类型 `PrintStream`。

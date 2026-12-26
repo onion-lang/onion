@@ -127,7 +127,7 @@ do {
 } while i < 3
 ```
 
-<!-- en: 1a09990074 -->
+<!-- en: aa9b70dd48 -->
 ### foreach 반복문
 
 리스트, 배열, 문자열의 문자, 그리고 `iterator()`가 있는 모든 것을 차례로 처리합니다.
@@ -164,6 +164,15 @@ val ages = ["alice": 30, "bob": 25]
 foreach (name, age) in ages {
   println(name + " is " + age)
 }
+```
+
+날짜, `Long`, 문자에도 범위가 있으며, `in`은 값이 범위 안에 있는지 묻습니다.
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
 ```
 
 다른 요소도 레코드, 맵 엔트리, 리스트, 배열이면 분해할 수 있습니다.

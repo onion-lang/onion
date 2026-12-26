@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 請在 `positional()` **之前**詢問 `flag(..)` 與 `option(..)`。`--verbose a.txt` 可能是旗標加檔案，也可能是帶值的選項，剖析器要等您詢問時才決定。如果只問了 `flag("verbose")`，`a.txt` 就會回到 `positional()`。若先讀 `positional()`，`a.txt` 還不在裡面。
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## 執行外部命令
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-`Proc::runIn(dir, ...)` 系列可以指定工作目錄。
+`Proc::runIn(dir, ...)` 系列可以指定工作目錄。`Proc::command("make").eachLine { l -> ... }` 會在輸出到達時逐行交給您，`Proc::command("node", "api.js").start()` 則讓命令[與腳本同時執行](../reference/stdlib.md#proc-module)。
+
+<!-- en: 5c0426ca91 -->
+## 提問、顏色與進度
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+它們在管線和 CI 中也能正常運作：沒有顏色，沒有進度列，帶有預設答案的問題會直接採用該答案。請參閱 [Terminal 模組](../reference/stdlib.md#terminal-module)。
 
 <!-- en: fcc4af613c -->
 ## 檔案與 glob
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## 自動 CLI
 
 參數帶有型別的頂層 `main` 會自動產生整個命令列介面：必要參數是位置引數，有預設值的參數成為 `--name` 旗標（預設值為 `Boolean` 的成為開關），發生錯誤時會產生用法說明：
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 旗標接受 `--name value` 與 `--name=value` 兩種寫法；`--help`（或 `-h`）會印出產生的用法並結束。camelCase 參數也可以寫成 kebab-case 旗標：`def main(makeSample: Boolean = false)` 接受 `--make-sample`（顯示在用法中）與 `--makeSample`。
+
+`List` 可以接收多個值。沒有預設值時，它收集剩下的引數；有預設值時，它是可以重複的旗標：
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `main` 回傳的 `Int` 就是結束代碼，因此 shell 或 CI 作業可以得知失敗：
 

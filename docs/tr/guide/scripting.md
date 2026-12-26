@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 `flag(..)` ve `option(..)`'ı `positional()`'dan **önce** sorun. `--verbose a.txt`, bir bayrak ile bir dosya da, değeri olan bir seçenek de olabilir; ayrıştırıcı siz sorunca karar verir. Tek soru `flag("verbose")` ise `a.txt`, `positional()`'a geri döner. Önce `positional()`'ı okursanız `a.txt` henüz orada değildir.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## Dış Komutları Çalıştırma
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-`Proc::runIn(dir, ...)` biçimleri bir çalışma dizini alır.
+`Proc::runIn(dir, ...)` biçimleri bir çalışma dizini alır. `Proc::command("make").eachLine { l -> ... }` çıktıyı geldikçe verir, `Proc::command("node", "api.js").start()` ise bir komutu [betiğin yanında](../reference/stdlib.md#proc-module) çalıştırır.
+
+<!-- en: 5c0426ca91 -->
+## Sorular, Renkler ve İlerleme
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+Bunlar bir boru hattında ve CI'da da düzgün davranır: renk ve çubuk olmaz, hazır yanıtı olan bir soru o yanıtı alır. Bkz. [Terminal modülü](../reference/stdlib.md#terminal-module).
 
 <!-- en: fcc4af613c -->
 ## Dosyalar ve Glob'lar
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## Otomatik CLI
 
 Tipli parametreleri olan üst düzey bir `main`, komut satırı arayüzünün tamamını türetir: zorunlu parametreler konumsaldır, varsayılanı olanlar `--name` bayrağı olur (`Boolean` varsayılanları anahtara dönüşür) ve hata durumunda bir kullanım satırı üretilir:
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 Bayraklar hem `--name value` hem `--name=value` biçimini kabul eder; `--help` (veya `-h`) üretilen kullanımı yazdırıp çıkar. camelCase bir parametre aynı zamanda kebab-case bir bayraktır: `def main(makeSample: Boolean = false)`, `--make-sample` (kullanımda gösterilir) ve `--makeSample`'ı kabul eder.
+
+`List` birden çok değer alır. Varsayılanı yoksa kalan argümanları toplar; varsa yinelenebilen bir seçenek olur:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `main`'in döndürdüğü `Int` çıkış kodudur; böylece kabuk veya CI işi başarısızlığı anlayabilir:
 

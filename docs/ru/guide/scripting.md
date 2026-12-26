@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 Вызывайте `flag(..)` и `option(..)` **до** `positional()`. `--verbose a.txt` может означать флаг и файл или параметр со значением; парсер решает это в момент запроса. Если запросить только `flag("verbose")`, `a.txt` вернётся в `positional()`. Если прочитать `positional()` первым, `a.txt` там ещё нет.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## Запуск внешних команд
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-Варианты `Proc::runIn(dir, ...)` принимают рабочий каталог.
+Варианты `Proc::runIn(dir, ...)` принимают рабочий каталог. `Proc::command("make").eachLine { l -> ... }` отдаёт вывод по мере поступления, а `Proc::command("node", "api.js").start()` выполняет команду [рядом со скриптом](../reference/stdlib.md#proc-module).
+
+<!-- en: 5c0426ca91 -->
+## Вопросы, цвета и ход работы
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+Всё это правильно ведёт себя в конвейере и в CI: без цветов, без полосы, а вопрос с готовым ответом берёт его. См. [модуль Terminal](../reference/stdlib.md#terminal-module).
 
 <!-- en: fcc4af613c -->
 ## Файлы и шаблоны glob
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## Автоматический CLI
 
 Из `main` верхнего уровня с типизированными параметрами выводится весь интерфейс командной строки: обязательные параметры становятся позиционными, параметры со значением по умолчанию — флагами `--name` (для `Boolean` — переключателями), а при ошибке выводится созданная строка справки:
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 Флаги принимают и `--name value`, и `--name=value`; `--help` (или `-h`) печатает созданную справку и завершает программу. Параметр в camelCase можно указать и как флаг в kebab-case: `def main(makeSample: Boolean = false)` принимает `--make-sample` (он показан в справке) и `--makeSample`.
+
+`List` принимает несколько значений. Без значения по умолчанию он собирает оставшиеся аргументы, а с ним это флаг, который можно повторять:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 Число `Int`, которое возвращает `main`, — это код завершения, поэтому оболочка или задание CI может распознать неудачу:
 

@@ -856,7 +856,7 @@ if s != null {
 
 Copiala prima in un `val` (`val t = s`), e controlla `t`.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081` — Il parametro del tool non si può leggere dalla riga di comando
 
 La riga di comando di un `tool` deriva dai suoi parametri, quindi ognuno deve potersi leggere da un argomento.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-Un `tool` non può ancora ricevere una `List[String]` o uno `String[]`. Ricevi un solo flag e dividilo:
+Anche uno `String[]` è E0081: scrivi `List[String]`. Una lista senza valore predefinito prende tutti gli argomenti rimasti, quindi deve essere l'ultimo parametro obbligatorio. Con un valore predefinito è un'opzione che si può ripetere:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Rinominane uno. I parametri posizionali (quelli senza valore predefinito) non hanno un flag e non vengono controllati.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094` — Un parametro di `main` ha un tipo che la CLI automatica non sa leggere
 
-Il tipo di un parametro del `main` di primo livello con CLI automatica non è uno scalare supportato (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), né un enum dello stesso modulo, né, come ultimo parametro, uno `String[]` o una `List[String]` che raccoglie il resto.
+Il tipo di un parametro del `main` di primo livello con CLI automatica non è uno scalare supportato (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), né un enum dello stesso modulo, né una `List` di questi. Uno `String[]` è accettato come ultimo parametro.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Usa uno scalare, oppure `String[]` o `List[String]` come ultimo parametro per raccogliere gli argomenti finali (per esempio `def main(cmd: String, files: List[String])`).
+Usa uno scalare, o una `List[String]` per raccogliere gli argomenti finali (per esempio `def main(cmd: String, files: List[String])`).
 
 Anche un parametro varargs (`files: String...`) è E0094: scrivi `files: String[]`. Un `tool` segnala lo stesso errore come `E0081`.
 
-<!-- en: 620156dad2 -->
-### `E0095` — Il parametro `String[]` o `List[String]` di `main` è fuori posto
+<!-- en: bc27e069e1 -->
+### `E0095` — Il parametro `String[]` o `List` di `main` è nel posto sbagliato
 
-Un `main` di primo livello con CLI automatica ha un parametro `String[]` o `List[String]` in una posizione non supportata: non è l'unico parametro (la riga di comando grezza) e non è l'ultimo (che raccoglie il resto, preceduto solo da scalari obbligatori).
+Uno `String[]` o una `List` senza valore predefinito prende tutti gli argomenti rimasti. Qui un altro parametro ne ha ancora bisogno, oppure uno `String[]` sta accanto a un'opzione.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Un parametro del genere deve essere l'unico, oppure l'ultimo senza valore predefinito, preceduto solo da parametri scalari obbligatori (senza valore predefinito). Anche una `List[String]` con un valore predefinito (`tags: List[String] = []`) è E0095: toglilo, perché un resto vuoto è già una lista vuota.
+| Parametro | Dove può stare |
+|---|---|
+| `args: String[]` | da solo, o per ultimo dopo i parametri obbligatori |
+| `files: List[String]` | ultimo dei parametri obbligatori; può avere opzioni accanto |
+| `tags: List[String] = []` | ovunque: è un'opzione che si può ripetere |
+
+L'esempio compila con `args: List[String]`.
 
 <!-- en: b00b3a1a24 -->
 ## Errori di try/catch
@@ -2075,7 +2079,7 @@ Un codice contrassegnato **(reserved)** (riservato) è dichiarato e si può nomi
 | `W0033` | un tipo funzione è scritto `Function1[A, B]` (o `Function0[R]`, `Function2[A, B, R]`, ...) nella posizione di un tipo. È lo stesso tipo di `A -> B`, `() -> R`, `(A, B) -> R`; scrivi la forma con la freccia. `onion migrate` riscrive ogni punto. Non viene segnalato per un `onion.Function1[...]` qualificato o in un `import`. |
 | `W0034` | `split` di una `String` prende un'espressione regolare, e qui riceve un solo carattere speciale: `path.split(".")` non dà alcuna parte, e `split("\|")` taglia tra due lettere qualsiasi. Per dividere su quel carattere, scrivi `path.split(re"\.")`, che dà anche una `List`. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Tutti i codici di diagnostica
 
 Le sezioni precedenti spiegano, con esempi, i codici che più probabilmente incontrerai. Questa tabella elenca tutti i codici `E` e `I`, così un codice visto nell'output di una compilazione si può sempre cercare; per i codici `W` vedi [Avvisi](#warnings) qui sopra.
@@ -2170,7 +2174,7 @@ Le sezioni precedenti spiegano, con esempi, i codici che più probabilmente inco
 | `E0092` | impossibile istanziare il tipo primitivo … con `new` |
 | `E0093` | i parametri `…` e `…` di `…` risponderebbero entrambi al flag della riga di comando `--…` |
 | `E0094` | il parametro `…` di `main` ha il tipo … che non si può leggere da un argomento |
-| `E0095` | `main` ha un parametro String[] o List[String], `…`, che non è in una posizione supportata |
+| `E0095` | `main` ha un parametro String[] o List, `…`, che non è in una posizione supportata |
 | `E0096` | il metodo astratto … non può essere privato |
 | `E0097` | l'istanza … è già definita (è ammessa al massimo un'istanza per (trait, tipo)) |
 | `E0098` | l'enum … mescola parametri condivisi e casi `case` |

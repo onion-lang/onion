@@ -3,17 +3,17 @@
 
 Onion의 표준 라이브러리는 자주 쓰는 기능을 담은 내장 모듈과 인터페이스로 이루어져 있습니다.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## 모듈 한눈에 보기
 
 | 분야 | 모듈 |
 |------|---------|
-| **입출력과 시스템** | `IO`(콘솔), `Files`(파일과 경로), `FileResource`(`file"…"` 리터럴), `Resources`(`file"…"`/`http"…"`/`re"…"` 리터럴을 일반 함수로 제공), `System`, `Proc`(하위 프로세스), `Args`(명령줄), `Cli`(자동 CLI 런타임) |
+| **입출력과 시스템** | `IO`(콘솔), `Terminal`(질문, 색, 진행 상황), `Files`(파일과 경로), `FileResource`(`file"…"` 리터럴), `Resources`(`file"…"`/`http"…"`/`re"…"` 리터럴을 일반 함수로 제공), `System`, `Proc`(하위 프로세스), `Args`(명령줄), `Cli`(자동 CLI 런타임) |
 | **네트워크** | `Http`(HTTP 클라이언트), `Url`(주소를 부분별로 다루기), `HttpResource`(`http"…"` 리터럴), `Net`(TCP 소켓), `Server`(HTTP 서버), `WebApi`(단일 페이지 앱을 위한 타입 있는 JSON API), `Sessions`(누가 로그인했는지), `RateLimit`(얼마나 자주 시도할 수 있는지) |
 | **데이터 저장소** | `Db`(JDBC를 통한 SQL) |
 | **압축 파일** | `Archive`(zip, gzip) |
 | **동시성** | `Future`, `Concurrent`(풀, 반복 작업, 카운터, 잠금, 채널) |
-| **컬렉션** | [컬렉션 메서드](#collection-methods)(map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` 메서드](#iterable-methods), [`Map` 메서드](#map-methods), [`Set` 메서드](#set-methods), `Range`(`a..b`/`a..<b` 리터럴의 타입), `Pair`(각자 타입이 있는 두 값) |
+| **컬렉션** | [컬렉션 메서드](#collection-methods)(map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` 메서드](#iterable-methods), [`Map` 메서드](#map-methods), [`Set` 메서드](#set-methods), `Range`(`a..b`/`a..<b` 리터럴의 타입), [`Lazy`](#lazy)(한 번에 값 하나씩), `Pair`(각자 타입이 있는 두 값) |
 | **텍스트** | `Strings`(대소문자, 분할, 채우기, 파싱), `Text`(줄바꿈/들여쓰기/표), `Regex` |
 | **숫자** | [숫자 메서드](#number-methods)(`n.abs()`, `d.round(2)`), `Math`, `OnionMath`(쌍곡선 함수, `clamp`, `hypot`), `Stats`(합계/평균/중앙값/표준편차), `Format`(자릿수 구분, 바이트, 시간 길이) |
 | **데이터 형식** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config`(점으로 구분한 경로로 설정 읽기) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Terminal 모듈
+
+명령을 실행하는 사람과 대화하는 데 씁니다. 질문, 색, 진행 상황을 다룹니다(`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| 질문 | 결과 |
+|---|---|
+| `Terminal::ask(q)` | 비어 있지 않은 텍스트 |
+| `Terminal::ask(q, preset)` | 입력한 텍스트 또는 `preset` |
+| `Terminal::ask(q) { s -> ... }` | 블록이 내는 값. `null`이나 `IllegalArgumentException`이면 다시 묻습니다 |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | `y`/`yes`/`n`/`no`에서 얻은 `Boolean` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | 선택지 가운데 하나 |
+| `Terminal::password(q)` | 입력한 그대로의 텍스트 |
+
+- 질문과 진행 상황은 표준 오류로 나가므로 `tool > out.txt`에는 결과만 남습니다.
+- 파이프에서도 동작합니다: `yes | tool`. 입력이 끝나면 미리 정한 답이 있는 질문은 그 답을 씁니다. 나머지는 `UncheckedIOException`을 던집니다.
+- 입력이나 출력이 파이프 또는 파일이면 `Terminal::isInteractive()`는 false입니다.
+
+<!-- en: 9351fd6a07 -->
+### 색
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline`는 어떤 값이든 받아 `String`을 돌려줍니다.
+- 터미널에서만 색을 입힙니다. `NO_COLOR=1`은 색을 끄고, `FORCE_COLOR=1`은 파이프에서도 색을 켭니다.
+- `Terminal::useColor(false)`는 직접 만든 `--no-color` 플래그에 쓰고, `Terminal::useColor(null)`은 다시 환경에 따르게 합니다. `Terminal::usesColor()`는 현재 색을 쓰는지 알려 줍니다.
+- `Terminal::plain(text)`는 색을 다시 없앱니다.
+
+<!-- en: 6a4e21f2b6 -->
+### 진행 상황
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress`는 남은 시간이 표시되는 막대를 그립니다. CI처럼 터미널이 없으면 아무것도 그리지 않습니다. 여러 스레드가 `step()`이나 `step(n)`을 호출할 수 있습니다. `done()`은 지금까지의 개수입니다.
 
 <!-- en: 3ab4d7333a -->
 ## System 모듈
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### 다른 값의 범위
+
+양 끝이 모두 `Int`가 아니면 `onion.Interval`의 클래스가 됩니다.
+
+| 작성한 것 | 타입 | `foreach`에서 |
+|---|---|---|
+| `1L..n`(`Long`과 함께 쓴 `Int`는 넓혀집니다) | `Interval.Longs` | 가능 |
+| `'a'..'z'` | `Interval.Chars` | 가능 |
+| `from..to`, `LocalDate` 두 개 | `Interval.Days` | 가능, 하루씩 |
+| `0.0..<1.0` | `Interval.Doubles` | 불가능 |
+| 그 밖의 `Comparable` 값 두 개 | `Interval[T]` | 불가능 |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- 모두 `start()`, `end()`, `isInclusive()`, `isEmpty()`, 그리고 `in`이 호출하는 `contains(x)`를 가지고 있습니다.
+- `foreach`에 쓸 수 있는 것에는 `size`, `step(n)`과 아래의 메서드도 있습니다.
+- `1.."x"`처럼 양 끝 사이에 순서가 없으면 E0000입니다.
+- 컴파일러는 이를 위해 `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days`, `Interval::of`를 호출합니다. `Interval::of(a, b, true)`는 `a..b`이고, `false`이면 끝을 제외합니다.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy`는 `Iterable`의 값을, 다음 값이 필요할 때 하나씩 내놓습니다(`onion.Lazy`). 어떤 단계가 느리거나, 값이 많거나, 값에 끝이 없을 때 사용하세요.
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- 다음 단계는 다른 `Lazy`를 돌려주며, 아직 아무 일도 하지 않습니다: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach`와 `Iterable`의 나머지 모든 메서드가 실제로 일을 하며, 매번 처음부터 시작합니다. `toList`는 결과를 보관합니다.
+- `Lazy::iterate(first) { x -> next }`에는 끝이 없습니다. `Lazy::generate { ... }`는 첫 번째 `null`에서 끝납니다. `Lazy::of(xs)`는 `xs.lazy`와 같습니다.
+- 끝이 없는 것에는 답이 있는 것만 요청하세요: `take(n)`, `find`, `first`, `any`. `toList`나 `sum`은 영원히 끝나지 않습니다.
+
 <!-- en: cd2c65da63 -->
 ## Iterable 메서드
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `filter`, `exists`, `forAll`에서 `null`을 반환하는 조건 함수는 `false`로 칩니다.
 - 후행 람다도 쓸 수 있습니다: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### 묶기, 정렬, 그 밖의 메서드
 
 이름이 같은 `List` 메서드와 같은 일을 합니다. 수신 객체는 그대로입니다.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Proc 모듈
 
 스크립트에서 프로세스를 실행합니다(`onion.Proc`).
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - 각 단계는 새 명령을 반환하므로, 하나를 보관해 두고 다시 실행할 수 있습니다.
 - 제한 시간을 넘긴 명령은 그 명령이 시작한 프로세스와 함께 중지됩니다. 이때 `run()`과 `exec()`는 예외를 던지고, `capture()`는 `timedOut()`이 true인 결과를 반환합니다.
 
+끝날 때까지 기다리지 않는 실행 방법이 두 가지 더 있습니다.
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine`은 표준 출력의 줄이 나올 때마다 블록을 실행하고 종료 상태를 반환합니다. 블록에서 예외가 나면 명령이 중지됩니다.
+- `start()`는 `Proc.Running`을 반환합니다: `isRunning()`, `pid()`, `await()`(종료 상태), `stop()`, `timedOut()`. `stop()`은 명령이 시작한 프로세스도 끝내며, 5초 뒤에도 남아 있는 것은 강제로 종료합니다.
+- `start { line -> ... }`는 표준 출력의 각 줄에 대해 다른 스레드에서 블록도 실행합니다. 서버의 "listening"을 여기서 기다리세요.
+- 표준 오류는 콘솔로 나가며, `start()`의 표준 출력도 마찬가지입니다.
+
 <!-- en: a8fa4fa521 -->
 ## Args 모듈
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 `flag`/`option`을 `positional()`보다 먼저 부르세요. `--name value`는 옵션일 수도 있고, 플래그와 위치 인수일 수도 있으며, 물어보는 시점에 정해집니다. 먼저 읽은 `positional()`에는 그 값이 없습니다.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Cli 모듈
 
 최상위 `def main(...)`과 `tool`이 인수를 읽을 때 쓰는 것입니다(`onion.Cli`, [tool과 권한](../guide/tools.md) 참고). 인수를 직접 읽으려면 위의 `Args`를 쓰세요. `Cli`는 생성된 코드와 같은 규칙이 필요한 스크립트를 위한 것입니다.
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

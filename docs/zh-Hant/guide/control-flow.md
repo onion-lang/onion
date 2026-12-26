@@ -127,7 +127,7 @@ do {
 } while i < 3
 ```
 
-<!-- en: 1a09990074 -->
+<!-- en: aa9b70dd48 -->
 ### Foreach 迴圈
 
 走訪 list、陣列、String 的字元，或任何具有 `iterator()` 的東西：
@@ -164,6 +164,15 @@ val ages = ["alice": 30, "bob": 25]
 foreach (name, age) in ages {
   println(name + " is " + age)
 }
+```
+
+日期、`Long` 和字元也有範圍，`in` 則詢問一個值是否在範圍之內：
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
 ```
 
 其他元素若是記錄、項目、list 或陣列，也會拆開：

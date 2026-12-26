@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 请在 `positional()` **之前**调用 `flag(..)` 和 `option(..)`。`--verbose a.txt` 可能是一个标志加一个文件，也可能是一个带值的选项；解析器在你询问时才作决定。如果只询问了 `flag("verbose")`，`a.txt` 就会回到 `positional()` 中。如果先读取 `positional()`，`a.txt` 还不在里面。
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## 运行外部命令
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-`Proc::runIn(dir, ...)` 等变体可以指定工作目录。
+`Proc::runIn(dir, ...)` 等变体可以指定工作目录。`Proc::command("make").eachLine { l -> ... }` 在输出到达时逐行交给你，`Proc::command("node", "api.js").start()` 则让命令[与脚本同时运行](../reference/stdlib.md#proc-module)。
+
+<!-- en: 5c0426ca91 -->
+## 提问、颜色与进度
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+它们在管道和 CI 中也能正常工作：没有颜色，没有进度条，带预设值的问题直接采用预设值。参见 [Terminal 模块](../reference/stdlib.md#terminal-module)。
 
 <!-- en: fcc4af613c -->
 ## 文件与通配模式
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## 自动 CLI
 
 带类型参数的顶层 `main` 会派生出整个命令行界面：必需的参数按位置传入，有默认值的参数变成 `--name` 标志（默认值为 `Boolean` 的变成开关），出错时会自动生成用法说明：
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 标志可以写成 `--name value` 或 `--name=value`；`--help`（或 `-h`）打印生成的用法说明并退出。camelCase 的参数也可以写成 kebab-case 的标志：`def main(makeSample: Boolean = false)` 接受 `--make-sample`（用法说明中显示的形式）和 `--makeSample`。
+
+`List` 可以接收多个值。没有默认值时，它收集剩下的参数；有默认值时，它是可以重复的选项：
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `main` 返回的 `Int` 就是退出码，所以 shell 或 CI 任务能够判断是否失败：
 

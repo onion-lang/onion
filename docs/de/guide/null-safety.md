@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Verwenden Sie `===`, wenn Sie Referenzidentität statt Wertgleichheit brauchen.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Sicherer Indexzugriff (`?[]`) und Zusicherung „nicht null“ (`!!`)
 
 `xs?[i]` greift per Index auf einen nullbaren Empfänger zu: null, wenn `xs` null ist, sonst das Element (zu nullbar erweitert). Das geht mit Arrays, `List` und Maps und lässt sich mit `?.` verketten:
@@ -480,6 +480,7 @@ Verwenden Sie `===`, wenn Sie Referenzidentität statt Wertgleichheit brauchen.
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

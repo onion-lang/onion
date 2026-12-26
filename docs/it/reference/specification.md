@@ -37,7 +37,7 @@ Due gruppi non hanno bisogno degli apici inversi dove non possono essere parole 
 - Iniziano con una lettera o un trattino basso, seguiti da lettere, cifre, trattini bassi
 - Distinguono maiuscole e minuscole
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Letterali
 
 **Letterali interi** (i trattini bassi possono raggruppare le cifre in qualsiasi letterale numerico):
@@ -56,7 +56,7 @@ I suffissi scelgono il tipo: `B` (Byte), `S` (Short), `L` (Long); gli interi sen
 
 **Letterali di collezioni:** `[1, 2, 3]` crea una `List`; `["a": 1, "b": 2]` crea una `Map` che conserva l'ordine di inserimento; `[:]` è la mappa vuota.
 
-**Intervalli:** `a..b` (estremo incluso) e `a..<b` (estremo escluso): si possono scorrere con `foreach` senza creare una collezione.
+**Intervalli:** `a..b` (estremo incluso) e `a..<b` (estremo escluso): si possono scorrere con `foreach` senza creare una collezione. Due `Int` formano un `onion.Range`; si possono scorrere anche gli intervalli con estremi `Long`, `Char` e `LocalDate`, mentre quelli di qualsiasi altro tipo ordinato rispondono solo a `in`: vedi [intervalli di altri valori](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Sistema dei tipi
@@ -82,13 +82,13 @@ I nomi con l'iniziale maiuscola indicano i primitivi; le classi wrapper sono dis
 - **Tipi che ammettono null**: `T?`, vedi sotto
 - **Tipo null** (il tipo di `null`) e **tipo bottom** (espressioni che non ritornano, come `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Tipi che ammettono null e sicurezza rispetto a null
 
 `T` non può contenere `null`; `T?` sì. `T → T?` si allarga implicitamente; `T? → T` richiede di estrarre il valore:
 
 - `x?.member`: chiamata sicura, il risultato si allarga a un tipo che ammette null
-- `xs?[i]`: indicizzazione sicura
+- `xs?[i]`, `xs?[1..3]`: indicizzazione sicura
 - `x ?: default`: Elvis; quando il ripiego non può essere null, il tipo del risultato non ammette più null
 - `x!!`: asserzione di non null (lancia `NullPointerException` se è null)
 - Smart cast: `if x != null { ... }` restringe le variabili locali immutabili e i parametri mai riassegnati; i controlli con `is` restringono allo stesso modo, e `!(cond)` scambia il ramo che viene ristretto
@@ -694,7 +694,7 @@ Quindi `Server` è `geo.Server` dopo `import { geo.* }`. Un pacchetto Java non n
 
 Per `onion`/`runScript`, il punto di ingresso è, nell'ordine: una classe esplicita con un metodo `main`; il metodo `main` della prima classe in alto; altrimenti la prima istruzione di primo livello. Le istruzioni di primo livello, le funzioni `def` e le dichiarazioni `val`/ `var` formano script impliciti; è disponibile `args: String[]`.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI automatica
 
 Un `main` di primo livello i cui parametri sono di tipi convertibili da CLI (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, o un enum dello stesso modulo, letto per nome della costante) viene chiamato automaticamente con gli argomenti letti dalla riga di comando:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Un unico `String[]` riceve la riga di comando così com'è.
 - Un `String[]` alla fine raccoglie tutti gli argomenti dopo quelli obbligatori.
 - Entrambi si possono scrivere `List[String]`, e allora si riceve una lista.
-- Un parametro del genere in qualsiasi altra posizione, o con un valore predefinito, è **E0095**.
+- Uno `String[]` del genere in qualsiasi altra posizione, o con un valore predefinito, è **E0095**.
+
+Una `List[T]` di qualsiasi tipo convertibile può stare anche accanto alle opzioni, in un `main` e in un `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Senza valore predefinito prende tutti gli argomenti posizionali rimasti, che possono anche mancare. Deve essere l'ultimo parametro senza valore predefinito, altrimenti è **E0095** (`main`) o **E0081** (`tool`).
+- Con un valore predefinito è un'opzione che si può ripetere. I valori indicati sostituiscono quello predefinito.
 
 <!-- en: 5a3be1b8df -->
 ## File di classe

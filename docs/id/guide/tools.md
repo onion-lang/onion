@@ -79,7 +79,7 @@ Efek sebuah closure dibebankan pada fungsi yang *membuatnya*, bukan yang akhirny
 
 Selain itu, `tool` dan `requires` adalah kata kunci lunak: hanya `tool name(` yang membuka deklarasi dan hanya `requires {` yang membuka klausa, jadi keduanya tetap dapat dipakai sebagai pengenal biasa dalam kode yang ada.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Dari deklarasi ke baris perintah
 
 Skrip yang mendeklarasikan tool di tingkat atas, dan tidak memiliki `main` sendiri maupun pernyataan tingkat atas, *adalah* program baris perintah. Kompilator menurunkan semuanya dari deklarasi. Di sini `ingest` juga menerima `count: Int = 3` dan `loud: Boolean = false`, serta mendeklarasikan `console`:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Setiap parameter dari setiap `tool` harus bertipe yang dapat dikonversi CLI: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, atau enum, karena tidak ada cara umum untuk mengurai tipe sembarang dari string baris perintah. `tool` dengan parameter bertipe lain (record, misalnya) tidak dapat dikompilasi, dengan menyebut tool dan parameter yang bermasalah, alih-alih diam-diam menjadi skrip yang tidak pernah memanggilnya.
+Setiap parameter dari setiap `tool` harus bertipe yang dapat dikonversi CLI: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, enum, atau `List` dari tipe-tipe ini, karena tidak ada cara umum untuk mengurai tipe sembarang dari string baris perintah. `tool` dengan parameter bertipe lain (record, misalnya) tidak dapat dikompilasi, dengan menyebut tool dan parameter yang bermasalah, alih-alih diam-diam menjadi skrip yang tidak pernah memanggilnya.
 
 Parameter enum menerima nama salah satu konstantanya, dengan huruf besar atau kecil:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 Enum itu harus dideklarasikan di modul tool itu sendiri, di berkas mana pun, dan konstantanya tidak boleh berupa `case`. `--help` mencantumkan konstantanya, dan kontrak memuatnya sebagai `"choices"`.
+
+Sebuah `List` menerima beberapa nilai. Tanpa nilai bawaan, ia mengambil semua argumen yang tersisa; dengan nilai bawaan, ia menjadi flag yang boleh diulang:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Daftar tanpa nilai bawaan harus menjadi parameter wajib yang terakhir. Entrinya dalam kontrak memuat `"element":"String","repeated":true` di samping tipenya.
 
 Baris kapabilitas di `--help` dan field `capabilities` di kontrak bukanlah dokumentasi: keduanya adalah deklarasi yang sudah diperiksa pada bagian di atas. Apa yang menurut kontrak boleh dilakukan tool adalah apa yang telah dibuktikan kompilator tidak dapat dilampauinya.
 

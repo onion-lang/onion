@@ -79,7 +79,7 @@ Hiệu ứng của closure được tính cho hàm *tạo ra* nó, không phải
 
 Ngoài ra, `tool` và `requires` là từ khóa mềm: chỉ `tool name(` mở một khai báo và chỉ `requires {` mở mệnh đề, nên cả hai vẫn dùng được làm định danh thông thường trong mã hiện có.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Từ khai báo đến dòng lệnh
 
 Script khai báo tool ở cấp cao nhất, và không có `main` riêng lẫn câu lệnh cấp cao nhất, *chính là* một chương trình dòng lệnh. Trình biên dịch sinh mọi thứ từ các khai báo. Ở đây `ingest` còn nhận `count: Int = 3` và `loud: Boolean = false`, và khai báo `console`:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Mọi tham số của mọi `tool` phải thuộc các kiểu CLI chuyển đổi được: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` hoặc một enum, vì không có cách chung để phân tích một kiểu tùy ý từ chuỗi dòng lệnh. `tool` có tham số kiểu khác (chẳng hạn một record) sẽ không biên dịch được, kèm tên tool và tham số gây lỗi, thay vì âm thầm biên dịch thành script không bao giờ gọi nó.
+Mọi tham số của mọi `tool` phải thuộc các kiểu CLI chuyển đổi được: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, một enum hoặc một `List` của những kiểu này, vì không có cách chung để phân tích một kiểu tùy ý từ chuỗi dòng lệnh. `tool` có tham số kiểu khác (chẳng hạn một record) sẽ không biên dịch được, kèm tên tool và tham số gây lỗi, thay vì âm thầm biên dịch thành script không bao giờ gọi nó.
 
 Tham số enum nhận tên một hằng của nó, viết hoa hoặc viết thường:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 Enum phải được khai báo trong mô-đun của chính tool, ở bất kỳ tệp nào của mô-đun, và các hằng của nó không được là `case`. `--help` liệt kê các hằng, còn hợp đồng ghi chúng ở `"choices"`.
+
+`List` nhận nhiều giá trị. Không có giá trị mặc định, nó lấy mọi đối số còn lại; có giá trị mặc định, nó là một cờ có thể lặp lại:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Danh sách không có giá trị mặc định phải là tham số bắt buộc cuối cùng. Mục của nó trong hợp đồng có `"element":"String","repeated":true` bên cạnh kiểu.
 
 Dòng khả năng trong `--help` và trường `capabilities` trong hợp đồng không phải tài liệu: chúng là khai báo đã được kiểm tra ở phần trên. Điều hợp đồng nói tool được làm chính là điều trình biên dịch đã chứng minh nó không thể vượt quá.
 

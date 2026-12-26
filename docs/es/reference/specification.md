@@ -37,7 +37,7 @@ Dos grupos no necesitan acentos graves donde no pueden ser palabras clave:
 - Empiezan por una letra o un guion bajo, seguidos de letras, dígitos o guiones bajos
 - Distinguen mayúsculas y minúsculas
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Literales
 
 **Literales enteros** (el guion bajo puede agrupar dígitos en cualquier literal numérico):
@@ -56,7 +56,7 @@ El sufijo elige el tipo: `B` (Byte), `S` (Short), `L` (Long); los enteros sin su
 
 **Literales de colección:** `[1, 2, 3]` crea un `List`; `["a": 1, "b": 2]` crea un `Map` que conserva el orden de inserción; `[:]` es el mapa vacío.
 
-**Rangos:** `a..b` (inclusivo) y `a..<b` (exclusivo), que se pueden recorrer con `foreach` sin crear una colección.
+**Rangos:** `a..b` (inclusivo) y `a..<b` (exclusivo), que se pueden recorrer con `foreach` sin crear una colección. Dos `Int` forman un `onion.Range`; los rangos con extremos `Long`, `Char` y `LocalDate` también se pueden recorrer, y los de cualquier otro tipo ordenado solo responden a `in`: consulta [rangos de otros valores](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Sistema de tipos
@@ -82,13 +82,13 @@ Los nombres con mayúscula inicial designan los primitivos; las clases envoltori
 - **Tipos anulables**: `T?`, descritos más abajo
 - **Tipo nulo** (el tipo de `null`) y **tipo vacío** (expresiones que no devuelven el control, como `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Tipos anulables y seguridad ante null
 
 `T` no puede contener `null`; `T?` sí. `T → T?` se amplía de forma implícita; `T? → T` exige extraer el valor:
 
 - `x?.member`: llamada segura, con el resultado ampliado a anulable
-- `xs?[i]`: indexación segura
+- `xs?[i]`, `xs?[1..3]`: indexación segura
 - `x ?: default`: Elvis; cuando la alternativa no puede ser null, el resultado deja de ser anulable
 - `x!!`: aserción de no nulo (lanza `NullPointerException` si es null)
 - Conversiones inteligentes: `if x != null { ... }` estrecha los locales inmutables y los parámetros a los que nunca se asigna; las comprobaciones con `is` estrechan de forma similar, y `!(cond)` intercambia la rama que se estrecha
@@ -694,7 +694,7 @@ Así, `Server` es `geo.Server` después de `import { geo.* }`. Un paquete de Jav
 
 Para `onion`/`runScript`, el punto de entrada es, por este orden: una clase explícita con un método `main`; el método `main` de la primera clase; y, si no, la primera sentencia de nivel superior. Las sentencias de nivel superior, las funciones `def` y las declaraciones `val`/`var` forman scripts implícitos; `args: String[]` está disponible.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI automática
 
 Un `main` de nivel superior cuyos parámetros son de tipos convertibles desde la línea de comandos (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` o un enum del mismo módulo, leído por el nombre de la constante) se llama automáticamente con los argumentos leídos de ella:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Un único `String[]` recibe la línea de comandos tal cual.
 - Un `String[]` al final recoge todos los argumentos que siguen a los obligatorios.
 - Cualquiera de los dos se puede escribir `List[String]`, y entonces es una lista.
-- Un parámetro así en otra posición, o con un valor por defecto, es **E0095**.
+- Un `String[]` así en cualquier otra posición, o con un valor por defecto, es **E0095**.
+
+Una `List[T]` de cualquier tipo convertible también puede ir junto a opciones, en un `main` y en un `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Sin valor por defecto toma todos los argumentos posicionales que quedan, que pueden ser ninguno. Debe ser el último parámetro sin valor por defecto; si no, es **E0095** (`main`) o **E0081** (`tool`).
+- Con valor por defecto es una opción que se puede repetir. Los valores dados sustituyen al valor por defecto.
 
 <!-- en: 5a3be1b8df -->
 ## Archivos de clase

@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 Tanyakan `flag(..)` dan `option(..)` **sebelum** `positional()`. `--verbose a.txt` bisa berarti flag ditambah berkas, atau opsi dengan nilai; pengurai memutuskannya saat Anda bertanya. Jika hanya `flag("verbose")` yang ditanyakan, `a.txt` kembali ke `positional()`. Jika `positional()` dibaca lebih dulu, `a.txt` belum ada di sana.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## Menjalankan Perintah Eksternal
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-Varian `Proc::runIn(dir, ...)` menerima direktori kerja.
+Varian `Proc::runIn(dir, ...)` menerima direktori kerja. `Proc::command("make").eachLine { l -> ... }` memberikan keluaran begitu tiba, dan `Proc::command("node", "api.js").start()` menjalankan perintah [di samping skrip](../reference/stdlib.md#proc-module).
+
+<!-- en: 5c0426ca91 -->
+## Pertanyaan, Warna, dan Kemajuan
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+Semuanya berperilaku baik di dalam pipe dan CI: tanpa warna, tanpa bilah, dan pertanyaan yang punya jawaban siap pakai memakai jawaban itu. Lihat [modul Terminal](../reference/stdlib.md#terminal-module).
 
 <!-- en: fcc4af613c -->
 ## Berkas dan Glob
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## CLI Otomatis
 
 `main` tingkat atas dengan parameter bertipe menurunkan seluruh antarmuka baris perintahnya: parameter wajib bersifat posisional, parameter dengan nilai bawaan menjadi flag `--name` (nilai bawaan `Boolean` menjadi sakelar), dan baris cara pakai dibuat saat terjadi kesalahan:
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 Flag menerima `--name value` maupun `--name=value`; `--help` (atau `-h`) mencetak cara pakai yang dibuat lalu keluar. Parameter camelCase juga menjadi flag kebab-case: `def main(makeSample: Boolean = false)` menerima `--make-sample` (ditampilkan pada cara pakai) dan `--makeSample`.
+
+Sebuah `List` menerima beberapa nilai. Tanpa nilai bawaan, ia mengumpulkan argumen yang tersisa; dengan nilai bawaan, ia menjadi flag yang boleh diulang:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 `Int` yang dikembalikan `main` adalah kode keluar, sehingga shell atau job CI dapat mengetahui kegagalan:
 

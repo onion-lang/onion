@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Gunakan `===` jika Anda memerlukan identitas referensi, bukan kesetaraan nilai.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Indeks Aman (`?[]`) dan Penegasan Bukan Null (`!!`)
 
 `xs?[i]` mengindeks penerima nullable: null jika `xs` null, jika tidak elemennya (dilebarkan menjadi nullable). Berlaku untuk array, `List`, dan map, serta dapat dirangkai dengan `?.`:
@@ -480,6 +480,7 @@ Gunakan `===` jika Anda memerlukan identitas referensi, bukan kesetaraan nilai.
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

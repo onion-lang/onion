@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Değer eşitliği yerine referans özdeşliği gerektiğinde `===` kullanın.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Güvenli İndeksleme (`?[]`) ve Null Olmadığını Belirtme (`!!`)
 
 `xs?[i]`, null olabilen bir alıcıyı indeksler: `xs` null ise null, değilse öğeyi (null olabilir tipe genişletilmiş olarak) verir. Diziler, `List` ve map'lerde çalışır ve `?.` ile zincirlenir:
@@ -480,6 +480,7 @@ Değer eşitliği yerine referans özdeşliği gerektiğinde `===` kullanın.
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

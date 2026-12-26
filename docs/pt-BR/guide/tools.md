@@ -79,7 +79,7 @@ Os efeitos de uma closure são atribuídos à função que a *cria*, não à que
 
 Além disso, `tool` e `requires` são palavras-chave contextuais: só `tool name(` abre uma declaração e só `requires {` abre a cláusula, então as duas continuam disponíveis como identificadores comuns no código existente.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Da declaração à linha de comando
 
 Um script que declara tools no nível superior, e que não tem `main` próprio nem instruções de nível superior, *é* um programa de linha de comando. O compilador deriva tudo das declarações. Aqui, `ingest` também recebe `count: Int = 3` e `loud: Boolean = false`, e declara `console`:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Todo parâmetro de todo `tool` precisa ser de um tipo conversível a partir da linha de comando (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` ou uma enumeração), pois não há uma forma geral de analisar um tipo qualquer a partir de uma string. Um `tool` com um parâmetro de outro tipo (um registro, por exemplo) não compila, e a mensagem cita o tool e o parâmetro, em vez de compilar silenciosamente um script que nunca o chama.
+Todo parâmetro de todo `tool` precisa ser de um tipo conversível a partir da linha de comando (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, uma enumeração ou uma `List` deles), pois não há uma forma geral de analisar um tipo qualquer a partir de uma string. Um `tool` com um parâmetro de outro tipo (um registro, por exemplo) não compila, e a mensagem cita o tool e o parâmetro, em vez de compilar silenciosamente um script que nunca o chama.
 
 Um parâmetro de tipo enumeração recebe o nome de uma de suas constantes, em maiúsculas ou minúsculas:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 A enumeração precisa ser declarada no próprio módulo do tool, em qualquer um de seus arquivos, e suas constantes não podem ser `case`. `--help` lista as constantes, e o contrato as traz como `"choices"`.
+
+Uma `List` recebe vários valores. Sem valor padrão, ela recebe todos os argumentos restantes; com um, é uma opção que pode ser repetida:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Uma lista sem valor padrão precisa ser o último parâmetro obrigatório. Sua entrada no contrato tem `"element":"String","repeated":true` ao lado do tipo.
 
 A linha de capacidades em `--help` e o campo `capabilities` do contrato não são documentação: são a declaração verificada da seção acima. O que o contrato diz que o tool pode fazer é o que o compilador provou que ele não pode ultrapassar.
 

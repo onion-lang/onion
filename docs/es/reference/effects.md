@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Un constructor que rellena su propio `this` no modifica nada, porque nadie más tiene todavía el objeto. Por eso `new Counter(1)` es `pure`.
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## De dónde salen los datos
 
 El compilador incluye una tabla, `onion/effect-table.txt`. Cada línea clasifica un método, o una clase entera con `*`. La línea de un método tiene prioridad sobre la de su clase:
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 La tabla abarca:
 
-- **Toda la biblioteca estándar.** Las clases con efectos son `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` y `ToolCli`. Entre los métodos de extensión incorporados, `getOrPut` de `Map` (`onion.prelude.Extension$Map_K_V`) es `mutate`.
+- **Toda la biblioteca estándar.** Las clases con efectos son `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` y `ToolCli`. Entre los métodos de extensión incorporados, `getOrPut` de `Map` (`onion.prelude.Extension$Map_K_V`) es `mutate`.
 - **Los valores y colecciones habituales del JDK**, y `java.time`, cuyos métodos `now` son `clock`.
 - **El acceso a archivos del JDK**: los flujos de archivos y `File` de `java.io`, y `java.nio.file.Files`. Los envoltorios como `BufferedReader` siguen siendo `unknown`, porque pueden envolver un socket o `System.in`.
 - **Llamadas del JDK con efectos conocidos**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep` y `PrintStream`, el tipo de `System::out`.

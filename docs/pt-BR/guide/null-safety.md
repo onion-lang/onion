@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Use `===` quando precisar de identidade de referência em vez de igualdade de valor.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Indexação segura (`?[]`) e asserção de não null (`!!`)
 
 `xs?[i]` indexa um receptor anulável: null quando `xs` é null; caso contrário, o elemento (alargado para anulável). Funciona com arrays, `List` e mapas, e se encadeia com `?.`:
@@ -480,6 +480,7 @@ Use `===` quando precisar de identidade de referência em vez de igualdade de va
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

@@ -35,7 +35,7 @@ val files = opts.positional()            // everything else
 
 Chame `flag(..)` e `option(..)` **antes** de `positional()`. `--verbose a.txt` pode ser um sinalizador seguido de um arquivo ou uma opção com valor; o analisador decide quando você pergunta. Se `flag("verbose")` for a única pergunta, `a.txt` volta para `positional()`. Se você ler `positional()` primeiro, `a.txt` ainda não está lá.
 
-<!-- en: c39e9ca8a2 -->
+<!-- en: c64dc96ceb -->
 ## Executar comandos externos
 
 ```onion
@@ -47,7 +47,18 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-As variantes `Proc::runIn(dir, ...)` recebem um diretório de trabalho.
+As variantes `Proc::runIn(dir, ...)` recebem um diretório de trabalho. `Proc::command("make").eachLine { l -> ... }` entrega a saída à medida que ela chega, e `Proc::command("node", "api.js").start()` executa um comando [ao mesmo tempo que o script](../reference/stdlib.md#proc-module).
+
+<!-- en: 5c0426ca91 -->
+## Perguntas, cores e progresso
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+Tudo isso se comporta bem em um pipe e na CI: sem cores, sem barra, e uma pergunta com resposta predefinida a usa. Veja [o módulo Terminal](../reference/stdlib.md#terminal-module).
 
 <!-- en: fcc4af613c -->
 ## Arquivos e padrões glob
@@ -165,7 +176,7 @@ file"access.log".lines()
   |> println
 ```
 
-<!-- en: 0beed64733 -->
+<!-- en: 12f5a57859 -->
 ## CLI automática
 
 De um `main` de nível superior com parâmetros tipados é derivada toda a interface de linha de comando: os parâmetros obrigatórios são posicionais, os que têm valor padrão viram opções `--name` (os `Boolean` viram chaves liga/desliga) e, em caso de erro, uma linha de uso é gerada:
@@ -191,6 +202,19 @@ usage: greet.on <name> [--count VALUE] [--loud] [--help]
 ```
 
 As opções aceitam `--name value` e `--name=value`; `--help` (ou `-h`) mostra o uso gerado e encerra. Um parâmetro em camelCase também é uma opção em kebab-case: `def main(makeSample: Boolean = false)` aceita `--make-sample` (a que aparece no uso) e `--makeSample`.
+
+Uma `List` recebe vários valores. Sem valor padrão, ela recolhe os argumentos restantes; com um, é uma opção que pode ser repetida:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
 
 O `Int` que `main` devolve é o código de saída, então um shell ou uma tarefa de CI consegue detectar uma falha:
 

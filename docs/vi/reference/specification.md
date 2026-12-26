@@ -37,7 +37,7 @@ Hai nhóm sau không cần dấu backtick ở những chỗ chúng không thể 
 - Bắt đầu bằng chữ cái hoặc dấu gạch dưới, theo sau là chữ cái, chữ số, dấu gạch dưới
 - Phân biệt chữ hoa và chữ thường
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Literal
 
 **Literal số nguyên** (dấu gạch dưới có thể nhóm các chữ số trong mọi literal số):
@@ -56,7 +56,7 @@ Hậu tố chọn kiểu: `B` (Byte), `S` (Short), `L` (Long); số nguyên khô
 
 **Literal tập hợp:** `[1, 2, 3]` tạo một `List`; `["a": 1, "b": 2]` tạo một `Map` giữ thứ tự chèn; `[:]` là map rỗng.
 
-**Dải:** `a..b` (gồm cả điểm cuối) và `a..<b` (không gồm điểm cuối): duyệt được bằng `foreach` mà không tạo ra tập hợp.
+**Dải:** `a..b` (gồm cả điểm cuối) và `a..<b` (không gồm điểm cuối): duyệt được bằng `foreach` mà không tạo ra tập hợp. Hai `Int` tạo thành một `onion.Range`; dải có đầu mút `Long`, `Char` và `LocalDate` cũng duyệt được, còn dải của bất kỳ kiểu có thứ tự nào khác chỉ trả lời `in`: xem [dải của các giá trị khác](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Hệ thống kiểu
@@ -82,13 +82,13 @@ Tên viết hoa chữ đầu chỉ kiểu nguyên thủy; các lớp bao (boxed)
 - **Kiểu có thể null**: `T?`, xem bên dưới
 - **Kiểu null** (kiểu của `null`) và **kiểu đáy (bottom)** (biểu thức không trả về, như `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Kiểu có thể null và an toàn null
 
 `T` không chứa được `null`; `T?` thì được. `T → T?` được mở rộng ngầm; `T? → T` cần mở gói:
 
 - `x?.member`: lời gọi an toàn, kết quả mở rộng thành kiểu có thể null
-- `xs?[i]`: truy cập chỉ mục an toàn
+- `xs?[i]`, `xs?[1..3]`: truy cập chỉ mục an toàn
 - `x ?: default`: Elvis; khi giá trị dự phòng không thể null, kiểu kết quả cũng không còn có thể null
 - `x!!`: khẳng định khác null (ném `NullPointerException` nếu là null)
 - Ép kiểu thông minh: `if x != null { ... }` thu hẹp các biến cục bộ bất biến và các tham số không bao giờ bị gán lại; phép kiểm tra `is` cũng thu hẹp tương tự, còn `!(cond)` đổi nhánh được thu hẹp
@@ -694,7 +694,7 @@ Vì vậy `Server` là `geo.Server` sau `import { geo.* }`. Một gói Java khô
 
 Với `onion`/`runScript`, điểm vào lần lượt là: một lớp tường minh có phương thức `main`; phương thức `main` của lớp đứng đầu; nếu không thì là câu lệnh cấp cao nhất đầu tiên. Các câu lệnh cấp cao nhất, hàm `def` và khai báo `val`/ `var` tạo thành script ngầm định; có sẵn `args: String[]`.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI tự động
 
 Một `main` cấp cao nhất có các tham số đều thuộc kiểu chuyển đổi được từ CLI (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, hoặc một enum của cùng mô-đun, đọc theo tên hằng) sẽ được gọi tự động với các đối số phân tích từ dòng lệnh:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Một `String[]` duy nhất nhận nguyên dòng lệnh.
 - Một `String[]` ở cuối gom mọi đối số sau các đối số bắt buộc.
 - Cả hai đều có thể viết là `List[String]`, khi đó nhận được một danh sách.
-- Tham số như vậy ở vị trí khác, hoặc có giá trị mặc định, là **E0095**.
+- `String[]` như vậy ở bất kỳ chỗ nào khác, hoặc có giá trị mặc định, là **E0095**.
+
+`List[T]` của bất kỳ kiểu nào chuyển đổi được cũng có thể đứng cạnh các cờ, trong `main` và trong `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Không có giá trị mặc định, nó lấy mọi đối số vị trí còn lại, có thể là không có đối số nào. Nó phải là tham số cuối cùng không có giá trị mặc định: nếu không là **E0095** (`main`) hoặc **E0081** (`tool`).
+- Có giá trị mặc định, nó là một cờ có thể lặp lại. Các giá trị được đưa vào thay cho giá trị mặc định.
 
 <!-- en: 5a3be1b8df -->
 ## Tệp class

@@ -856,7 +856,7 @@ if s != null {
 
 먼저 `val`에 복사하고(`val t = s`) `t`를 검사하세요.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081`: tool 매개변수를 명령줄에서 읽을 수 없음
 
 `tool`의 명령줄은 매개변수에서 만들어지므로, 매개변수마다 인자 하나에서 읽을 수 있어야 합니다.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-`tool`은 아직 `List[String]`이나 `String[]`을 받지 못합니다. 옵션 하나로 받아서 나누세요:
+`String[]`도 E0081입니다. `List[String]`이라고 쓰세요. 기본값이 없는 리스트는 남은 인수를 모두 받으므로 마지막 필수 매개변수여야 합니다. 기본값이 있으면 반복할 수 있는 플래그가 됩니다.
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 하나의 이름을 바꾸세요. 위치 매개변수(기본값이 없는 것)는 옵션이 없으므로 검사하지 않습니다.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094`: 자동 CLI가 `main` 매개변수의 타입을 읽을 수 없음
 
-최상위 `main`의 매개변수 타입이 지원하는 스칼라(`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`)도, 같은 모듈의 enum도, 나머지를 모으는 마지막 `String[]`이나 `List[String]`도 아닙니다.
+최상위 `main`의 매개변수 타입이 지원하는 스칼라(`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`)도, 같은 모듈의 enum도, 이들의 `List`도 아닙니다. `String[]`은 마지막 매개변수로 쓸 수 있습니다.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-스칼라를 쓰거나, 마지막 매개변수를 `String[]`이나 `List[String]`으로 해서 뒤의 인자를 모으세요(예: `def main(cmd: String, files: List[String])`).
+스칼라를 쓰거나, 뒤에 남은 인수를 모으려면 `List[String]`을 쓰세요(예: `def main(cmd: String, files: List[String])`).
 
 가변 인자 매개변수(`files: String...`)도 E0094입니다. `files: String[]`로 쓰세요. `tool`에서는 같은 잘못이 `E0081`로 나옵니다.
 
-<!-- en: 620156dad2 -->
-### `E0095`: `main`의 `String[]` 또는 `List[String]` 매개변수 위치가 잘못됨
+<!-- en: bc27e069e1 -->
+### `E0095` — `main`의 `String[]` 또는 `List` 매개변수의 위치가 잘못됨
 
-자동 CLI를 쓰는 최상위 `main`의 `String[]`이나 `List[String]` 매개변수가 지원하지 않는 위치에 있습니다. 유일한 매개변수(명령줄 그대로)도 아니고 마지막 매개변수(필수 스칼라 뒤의 나머지를 모음)도 아닙니다.
+`String[]`이나 기본값이 없는 `List`는 남은 인수를 모두 받습니다. 여기서는 다른 매개변수에도 아직 인수가 필요하거나, `String[]`이 플래그와 함께 있습니다.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-이 매개변수는 유일한 매개변수이거나, 기본값 없이 마지막에 있고 앞에 필수 스칼라(기본값 없음)만 있어야 합니다. 기본값이 있는 `List[String]`(`tags: List[String] = []`)도 E0095입니다. 남은 인자가 없으면 리스트는 이미 비어 있으므로 기본값을 지우세요.
+| 매개변수 | 둘 수 있는 곳 |
+|---|---|
+| `args: String[]` | 단독으로, 또는 필수 매개변수 뒤의 마지막 자리 |
+| `files: List[String]` | 필수 매개변수 중 마지막 자리. 플래그와 함께 둘 수 있음 |
+| `tags: List[String] = []` | 어디든 가능: 반복할 수 있는 플래그 |
+
+이 예제는 `args: List[String]`으로 바꾸면 컴파일됩니다.
 
 <!-- en: b00b3a1a24 -->
 ## try/catch 오류
@@ -2075,7 +2079,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | 타입 위치에 함수 타입을 `Function1[A, B]`(또는 `Function0[R]`, `Function2[A, B, R]` 등)로 씀. `A -> B`, `() -> R`, `(A, B) -> R`와 같은 타입이므로 화살표 형태로 쓰세요. `onion migrate`가 모두 고쳐 줍니다. 전체 이름 `onion.Function1[...]`이나 `import` 안에서는 알리지 않습니다. |
 | `W0034` | `String`의 `split`은 정규식을 받는데, 특수 문자 하나가 주어졌습니다. `path.split(".")`은 아무 부분도 주지 않고, `split("\|")`은 모든 글자 사이를 자릅니다. 그 문자 자체에서 나누려면 `path.split(re"\.")`이라고 쓰세요. 이것도 `List`를 줍니다. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## 모든 진단 코드
 
 앞의 절들은 가장 만나기 쉬운 코드를 예제와 함께 설명합니다. 이 표에는 모든 `E`와 `I` 코드가 있으므로 빌드 로그에 나온 코드를 언제든 찾아볼 수 있습니다. `W` 코드는 [경고](#warnings)를 참고하세요.
@@ -2170,7 +2174,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0092` | 원시 타입 …를 `new`로 인스턴스화할 수 없음 |
 | `E0093` | 매개변수 `…`과 `…`(`…`의 것)가 같은 옵션 `--…`에 응답하게 됨 |
 | `E0094` | `main`의 매개변수 `…`은 … 타입이고, 인자에서 읽을 수 없음 |
-| `E0095` | `main`의 String[] 또는 List[String] 매개변수 `…`이 지원하지 않는 위치에 있음 |
+| `E0095` | `main`의 String[] 또는 List 매개변수 `…`이 지원하지 않는 위치에 있음 |
 | `E0096` | 추상 메서드 …는 private일 수 없음 |
 | `E0097` | 인스턴스 …가 이미 정의됨((trait, 타입)마다 최대 하나) |
 | `E0098` | enum …이 공유 매개변수와 `case`를 섞음 |

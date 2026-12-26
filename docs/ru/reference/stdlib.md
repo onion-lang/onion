@@ -3,17 +3,17 @@
 
 Стандартная библиотека Onion состоит из встроенных модулей и интерфейсов для типичных задач.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## Модули вкратце
 
 | Область | Модули |
 |------|---------|
-| **Ввод-вывод и система** | `IO` (консоль), `Files` (файлы и пути), `FileResource` (литерал `file"…"`), `Resources` (литералы `file"…"`/`http"…"`/`re"…"` в виде обычных функций), `System`, `Proc` (подпроцессы), `Args` (командная строка), `Cli` (поддержка автоматического CLI во время выполнения) |
+| **Ввод-вывод и система** | `IO` (консоль), `Terminal` (вопросы, цвета, ход работы), `Files` (файлы и пути), `FileResource` (литерал `file"…"`), `Resources` (литералы `file"…"`/`http"…"`/`re"…"` в виде обычных функций), `System`, `Proc` (подпроцессы), `Args` (командная строка), `Cli` (поддержка автоматического CLI во время выполнения) |
 | **Сеть** | `Http` (HTTP-клиент), `Url` (адреса по частям), `HttpResource` (литерал `http"…"`), `Net` (TCP-сокеты), `Server` (HTTP-сервер), `WebApi` (типизированный JSON API для одностраничного приложения), `Sessions` (кто вошёл в систему), `RateLimit` (как часто можно что-то пробовать) |
 | **Хранение данных** | `Db` (SQL через JDBC) |
 | **Архивы** | `Archive` (zip, gzip) |
 | **Параллельность** | `Future`, `Concurrent` (пулы, повторяющаяся работа, счётчики, блокировки, каналы) |
-| **Коллекции** | [методы коллекций](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [методы `Iterable`](#iterable-methods), [методы `Map`](#map-methods), [методы `Set`](#set-methods), `Range` (тип литералов `a..b`/`a..<b`), `Pair` (два значения, каждое со своим типом) |
+| **Коллекции** | [методы коллекций](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [методы `Iterable`](#iterable-methods), [методы `Map`](#map-methods), [методы `Set`](#set-methods), `Range` (тип литералов `a..b`/`a..<b`), [`Lazy`](#lazy) (по одному значению за раз), `Pair` (два значения, каждое со своим типом) |
 | **Текст** | `Strings` (регистр, разбиение, дополнение, разбор), `Text` (перенос/отступ/таблица), `Regex` |
 | **Числа** | [методы чисел](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (гиперболические функции, `clamp`, `hypot`), `Stats` (сумма/среднее/медиана/стандартное отклонение), `Format` (разделение разрядов, байты, длительности) |
 | **Форматы данных** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (настройки по путям через точку) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Модуль Terminal
+
+Для команды, которая общается с тем, кто её запустил: вопросы, цвета и ход работы (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Вопрос | Даёт |
+|---|---|
+| `Terminal::ask(q)` | непустой текст |
+| `Terminal::ask(q, preset)` | текст или `preset` |
+| `Terminal::ask(q) { s -> ... }` | то, что даёт блок. При `null` или `IllegalArgumentException` вопрос задаётся снова |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | `Boolean` из `y`/`yes`/`n`/`no` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | один из вариантов |
+| `Terminal::password(q)` | текст в том виде, в каком он введён |
+
+- Вопросы и ход работы выводятся в стандартный поток ошибок, поэтому в `tool > out.txt` попадают только результаты.
+- Они работают и из конвейера: `yes | tool`. Когда ввод заканчивается, вопрос с готовым ответом берёт его. Остальные выбрасывают `UncheckedIOException`.
+- `Terminal::isInteractive()` равно false, когда ввод или вывод — конвейер или файл.
+
+<!-- en: 9351fd6a07 -->
+### Цвета
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline` принимают любое значение и дают `String`.
+- Они раскрашивают текст только в терминале. `NO_COLOR=1` отключает цвета, `FORCE_COLOR=1` включает их для конвейера.
+- `Terminal::useColor(false)` пригодится для вашего собственного флага `--no-color`; `Terminal::useColor(null)` снова следует окружению. `Terminal::usesColor()` сообщает, включены ли цвета.
+- `Terminal::plain(text)` убирает цвета.
+
+<!-- en: 6a4e21f2b6 -->
+### Ход работы
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` рисует полосу с оставшимся временем. Без терминала, например в CI, он ничего не рисует. Вызывать `step()` или `step(n)` могут несколько потоков. `done()` — это текущий счёт.
 
 <!-- en: 3ab4d7333a -->
 ## Модуль System
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### Диапазоны других значений
+
+Если хотя бы одна граница не `Int`, получается один из классов `onion.Interval`:
+
+| Запись | Тип | В `foreach` |
+|---|---|---|
+| `1L..n` (`Int` рядом с `Long` расширяется) | `Interval.Longs` | да |
+| `'a'..'z'` | `Interval.Chars` | да |
+| `from..to`, два `LocalDate` | `Interval.Days` | да, по одному дню |
+| `0.0..<1.0` | `Interval.Doubles` | нет |
+| два значения любого другого `Comparable` | `Interval[T]` | нет |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- У всех есть `start()`, `end()`, `isInclusive()`, `isEmpty()` и `contains(x)`, который вызывает `in`.
+- У тех, что принимает `foreach`, есть ещё `size`, `step(n)` и методы, описанные ниже.
+- Границы, между которыми нет порядка, например `1.."x"`, — это E0000.
+- Для них компилятор вызывает `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` и `Interval::of`. `Interval::of(a, b, true)` — это `a..b`, а `false` исключает конец.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy` отдаёт значения любого `Iterable` по одному, когда кто-то запрашивает следующее (`onion.Lazy`). Используйте его, когда шаг медленный, когда значений много или когда у них нет конца:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Шаги, которые дают другой `Lazy` и пока не выполняют никакой работы: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach` и все остальные методы `Iterable` выполняют работу, каждый раз с начала. `toList` сохраняет результат.
+- У `Lazy::iterate(first) { x -> next }` нет конца. `Lazy::generate { ... }` заканчивается на первом `null`. `Lazy::of(xs)` — это `xs.lazy`.
+- От бесконечного требуйте только то, у чего есть ответ: `take(n)`, `find`, `first`, `any`. `toList` или `sum` никогда бы не завершились.
+
 <!-- en: cd2c65da63 -->
 ## Методы Iterable
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Предикат, вернувший `null`, в `filter`, `exists` и `forAll` считается `false`.
 - Подходит и завершающая лямбда: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### Группировка, упорядочивание и остальное
 
 Они делают то же, что одноимённый метод `List`. Получатель не меняется.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Модуль Proc
 
 Запуск процессов из скриптов (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - Каждый шаг возвращает новую команду, поэтому её можно сохранить и запустить снова.
 - Команда, превысившая ограничение времени, останавливается вместе с процессами, которые она запустила. `run()` и `exec()` тогда бросают исключение, а `capture()` возвращает результат, у которого `timedOut()` равно true.
 
+Ещё два способа запуска не ждут завершения:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` выполняет блок для каждой строки стандартного вывода по мере её поступления и возвращает код завершения. Исключение из блока останавливает команду.
+- `start()` возвращает `Proc.Running`: `isRunning()`, `pid()`, `await()` (код завершения), `stop()` и `timedOut()`. `stop()` завершает и процессы, которые запустила команда, а через пять секунд принудительно убивает оставшиеся.
+- `start { line -> ... }` вдобавок выполняет блок для каждой строки стандартного вывода в другом потоке: там можно дождаться "listening" от сервера.
+- Стандартный поток ошибок выводится в консоль, как и стандартный вывод `start()`.
+
 <!-- en: a8fa4fa521 -->
 ## Модуль Args
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 Вызывайте `flag`/`option` до `positional()`: `--name value` — это либо параметр со значением, либо флаг и позиционный аргумент, и решается это в момент запроса. В `positional()`, прочитанном раньше, этого значения нет.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Модуль Cli
 
 То, с помощью чего `def main(...)` верхнего уровня и `tool` читают свои аргументы (`onion.Cli`; см. [Инструменты (tool) и права](../guide/tools.md)). Чтобы читать аргументы самостоятельно, используйте `Args` выше. `Cli` нужен скрипту, которому требуются те же правила, что у сгенерированного кода:
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

@@ -79,7 +79,7 @@ tool roll(): Int
 
 另外，`tool` 和 `requires` 是软关键字：只有 `tool name(` 才开始一个声明，只有 `requires {` 才开始子句，所以在现有代码中它们仍然可以用作普通标识符。
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## 从声明到命令行
 
 如果脚本在顶层声明了 tool，并且既没有自己的 `main` 也没有顶层语句，它*就是*一个命令行程序。编译器从声明中派生出一切。这里的 `ingest` 还接受 `count: Int = 3` 和 `loud: Boolean = false`，并声明了 `console`：
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-每个 `tool` 的每个参数都必须是能从命令行转换的类型：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte` 或枚举，因为没有通用的办法从命令行字符串解析任意类型。参数为其他类型（例如记录）的 `tool` 无法编译，消息会指出是哪个 tool 和哪个参数，而不会悄悄编译成一个从不调用它的脚本。
+每个 `tool` 的每个参数都必须是能从命令行转换的类型：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`、枚举，或由它们组成的 `List`，因为没有通用的办法从命令行字符串解析任意类型。参数为其他类型（例如记录）的 `tool` 无法编译，消息会指出是哪个 tool 和哪个参数，而不会悄悄编译成一个从不调用它的脚本。
 
 枚举参数接受其某个常量的名称，大小写均可：
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 枚举必须在 tool 自己的模块中声明（可以在其中任何文件里），并且它的常量不能是 `case`。`--help` 会列出这些常量，契约中则以 `"choices"` 给出。
+
+`List` 可以接收多个值。没有默认值时，它接收剩下的所有参数；有默认值时，它是可以重复的选项：
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+没有默认值的列表必须是最后一个必需参数。它在契约中的条目除类型外还有 `"element":"String","repeated":true`。
 
 `--help` 中的能力一行和契约中的 `capabilities` 字段不是文档，而是上文所述、经过检查的声明。契约说 tool 可以做什么，就是编译器已证明它不会超出的范围。
 

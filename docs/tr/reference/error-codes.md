@@ -856,7 +856,7 @@ if s != null {
 
 Önce onu bir `val` değerine kopyalayın (`val t = s`) ve `t` değerini denetleyin.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081` — Tool parametresi komut satırından okunamıyor
 
 Bir `tool`'un komut satırı parametrelerinden gelir; bu yüzden her biri bir argümandan okunabilmelidir.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-Bir `tool` henüz `List[String]` veya `String[]` alamaz. Tek bir bayrak alıp onu bölün:
+`String[]` de E0081 olur: `List[String]` yazın. Varsayılanı olmayan bir liste kalan bütün argümanları alır, bu yüzden son zorunlu parametre olmalıdır. Varsayılanı varsa yinelenebilen bir seçenektir:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Birini yeniden adlandırın. Konumsal parametrelerin (varsayılanı olmayanların) bayrağı yoktur ve denetlenmezler.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094` — `main` parametresinin tipi otomatik CLI tarafından okunamıyor
 
-Otomatik CLI kullanan üst düzey bir `main` parametresinin tipi; desteklenen bir skaler (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), aynı modülün bir enum'u veya son parametre olarak kalanları toplayan bir `String[]` ya da `List[String]` değil.
+Otomatik CLI kullanan üst düzey bir `main` parametresinin tipi; desteklenen bir skaler (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), aynı modülün bir enum'u veya bunların bir `List`'i değil. `String[]` son parametre olarak kabul edilir.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Bir skaler kullanın veya sondaki argümanları toplamak için son parametreyi `String[]` ya da `List[String]` yapın (örneğin `def main(cmd: String, files: List[String])`).
+Bir skaler kullanın veya sondaki argümanları toplamak için `List[String]` kullanın (örneğin `def main(cmd: String, files: List[String])`).
 
 Değişken sayıda argüman alan bir parametre (`files: String...`) de E0094 olur: `files: String[]` yazın. Bir `tool` aynı hatayı `E0081` olarak bildirir.
 
-<!-- en: 620156dad2 -->
-### `E0095` — `main` metodunun `String[]` veya `List[String]` parametresi yanlış yerde
+<!-- en: bc27e069e1 -->
+### `E0095` — `main` metodunun `String[]` veya `List` parametresi yanlış yerde
 
-Otomatik CLI kullanan üst düzey bir `main`, desteklenmeyen bir konumda `String[]` veya `List[String]` parametresi içeriyor: ne tek parametre (ham komut satırı) ne de son parametre (önünde yalnızca zorunlu skalerler bulunan toplayıcı).
+`String[]` veya varsayılanı olmayan bir `List` kalan bütün argümanları alır. Burada başka bir parametrenin de argümana ihtiyacı vardır veya bir `String[]` bir seçeneğin yanında durmaktadır.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Böyle bir parametre ya tek parametre ya da varsayılanı olmayan son parametre olmalı ve önünde yalnızca zorunlu (varsayılansız) skaler parametreler bulunmalıdır. Varsayılanı olan bir `List[String]` (`tags: List[String] = []`) de E0095 olur: varsayılanı kaldırın; kalan argüman yoksa zaten boş bir liste gelir.
+| Parametre | Nerede durabilir |
+|---|---|
+| `args: String[]` | tek başına veya zorunlu parametrelerden sonra en sonda |
+| `files: List[String]` | zorunlu parametrelerin sonuncusu; yanında seçenekler bulunabilir |
+| `tags: List[String] = []` | her yerde: yinelenebilen bir seçenektir |
+
+Örnek, `args: List[String]` ile derlenir.
 
 <!-- en: b00b3a1a24 -->
 ## Try/catch hataları
@@ -2075,7 +2079,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | bir fonksiyon tipi, tip konumunda `Function1[A, B]` (veya `Function0[R]`, `Function2[A, B, R]`, ...) olarak yazılmış. `A -> B`, `() -> R`, `(A, B) -> R` ile aynı tiptir; ok biçimini yazın. `onion migrate` her yeri yeniden yazar. Nitelenmiş `onion.Function1[...]` için ve `import` içinde bildirilmez. |
 | `W0034` | bir `String`'in `split` metodu düzenli ifade alır, ona ise tek bir özel karakter verilmiş: `path.split(".")` hiç parça vermez, `split("\|")` ise her iki harfin arasından keser. Karakterin kendisinden bölmek için, yine `List` veren `path.split(re"\.")` yazın. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Bütün tanılama kodları
 
 Yukarıdaki bölümler, karşılaşma olasılığınız en yüksek kodları örneklerle açıklar. Bu tablo bütün `E` ve `I` kodlarını listeler; böylece derleme çıktısında görülen bir kod her zaman aranabilir. `W` kodları için yukarıdaki [Uyarılar](#warnings) bölümüne bakın.
@@ -2170,7 +2174,7 @@ Yukarıdaki bölümler, karşılaşma olasılığınız en yüksek kodları örn
 | `E0092` | … ilkel tipinin örneği `new` ile oluşturulamaz |
 | `E0093` | `…` ve `…` parametreleri (`…` içinde) aynı `--…` komut satırı bayrağına yanıt verirdi |
 | `E0094` | `main` parametresi `…`, bir argümandan okunamayan … tipinde |
-| `E0095` | `main` metodunun String[] veya List[String] tipindeki `…` parametresi desteklenen bir konumda değil |
+| `E0095` | `main` metodunun String[] veya List tipindeki `…` parametresi desteklenen bir konumda değil |
 | `E0096` | … soyut metodu özel olamaz |
 | `E0097` | … örneği zaten tanımlı (her (trait, tip) için en çok bir örneğe izin verilir) |
 | `E0098` | … enum'u ortak parametreleri `case` durumlarıyla karıştırıyor |

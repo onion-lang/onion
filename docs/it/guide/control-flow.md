@@ -127,7 +127,7 @@ do {
 } while i < 3
 ```
 
-<!-- en: 1a09990074 -->
+<!-- en: aa9b70dd48 -->
 ### Ciclo foreach
 
 Percorre una lista, un array, i caratteri di una String o qualsiasi cosa abbia un `iterator()`:
@@ -164,6 +164,15 @@ val ages = ["alice": 30, "bob": 25]
 foreach (name, age) in ages {
   println(name + " is " + age)
 }
+```
+
+Anche le date, i `Long` e i caratteri hanno intervalli, e `in` chiede se un valore vi rientra:
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
 ```
 
 Anche altri elementi si scompongono, quando sono record, voci, liste o array:

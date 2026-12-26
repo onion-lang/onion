@@ -975,6 +975,8 @@ extension Int {
     return result
   }
 
+  // The remainder that takes the sign of `other`, so it wraps around: `(-1).floorMod(5)` is 4.
+  def floorMod(other: Int): Int = Math::floorMod(this, other)
   // The greatest common divisor, never negative: `12.gcd(18)` is 6.
   def gcd(other: Int): Int = java.math.BigInteger::valueOf(this as Long).gcd(java.math.BigInteger::valueOf(other as Long)).intValueExact()
 
@@ -1017,6 +1019,8 @@ extension Long {
     return result
   }
 
+  // The remainder that takes the sign of `other`, so it wraps around: `(-1L).floorMod(5L)` is 4.
+  def floorMod(other: Long): Long = Math::floorMod(this, other)
   // The greatest common divisor, never negative: `12L.gcd(18L)` is 6.
   def gcd(other: Long): Long = java.math.BigInteger::valueOf(this).gcd(java.math.BigInteger::valueOf(other)).longValueExact()
 

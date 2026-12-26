@@ -130,6 +130,15 @@ def total(prices: List[Int?]): Int {
 }
 ```
 
+代わりの値を求めるのに手順がいるときは、ブロックを書きます。最後の式が値になります。
+
+```onion
+def port(given: Int?, env: Map[String, String]): Int = given ?: {
+  val text = env["PORT"] ?: "8080"
+  text.toIntOrNull() ?: 8080
+}
+```
+
 ## nullチェックとスマートキャスト
 
 `if x != null` のブロック内では `x` が非null型に絞り込まれます（スマートキャスト）。**関数内でもトップレベルの `val` でも効きます。**

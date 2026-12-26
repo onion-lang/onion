@@ -166,6 +166,15 @@ def total(prices: List[Int?]): Int {
 }
 ```
 
+When the fallback takes several steps, write a block. Its last expression is the value:
+
+```onion
+def port(given: Int?, env: Map[String, String]): Int = given ?: {
+  val text = env["PORT"] ?: "8080"
+  text.toIntOrNull() ?: 8080
+}
+```
+
 ## Null Checking with `if`
 
 You can check for `null` using standard `if` statements:

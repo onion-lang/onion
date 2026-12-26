@@ -1,0 +1,84 @@
+import { regression.ShellSuite }
+
+/** `==` and `match` on a number that may be null, beside a number of another type. */
+class MixedNumberEqualitySpec extends ShellSuite {
+  def value(body: String): onion.tools.ShellOutcome =
+    runScript("def main(args: String[]): String {\n" + body + "\n}\n", "None")
+
+public:
+  def this {
+    test("a Long? is compared with an Int by value") {
+      assertSuccess("true true false", value("""  val l: Long? = 1L
+  return "" + (l == 1) + " " + (1 == l) + " " + (l != 1)"""))
+    }
+
+    test("so is a Double?, a Byte?, and one nullable number with another") {
+      assertSuccess("true true true false", value("""  val d: Double? = 1.0
+  val b: Byte? = 1B
+  val l: Long? = 1L
+  val i: Int? = 1
+  val two: Int? = 2
+  return "" + (d == 1) + " " + (b == 1L) + " " + (l == i) + " " + (l == two)"""))
+    }
+
+    test("null equals null and no number") {
+      assertSuccess("true false true", value("""  val l: Long? = null
+  val i: Int? = null
+  return "" + (l == i) + " " + (l == 0) + " " + (l != 0)"""))
+    }
+
+    test("Java's boxes compare the same way") {
+      assertSuccess("true", value("""  val a: JLong = 1000L
+  val b: JInteger = 1000
+  return "" + (a == b)"""))
+    }
+
+    test("each side runs once, left first") {
+      assertSuccess("ab true", value("""  val log = new StringBuilder()
+  def a(): Long? { log << "a"; return 1L }
+  def b(): Int? { log << "b"; return 1 }
+  val same = a() == b()
+  return log + " " + same"""))
+    }
+
+    test("match reads a nullable number with a literal of another type") {
+      assertSuccess("one 1 none other", value("""  def f(x: Long?): String = x match {
+    case 1 => "one"
+    case null => "none"
+    case _ => "other"
+  }
+  def g(x: Double?): String = x match { case 1 => "1" case _ => "other" }
+  return f(1L) + " " + g(1.0) + " " + f(null) + " " + f(2L)"""))
+    }
+
+    test("a literal inside a record pattern does too") {
+      assertSuccess("two other", runScript("""record P(n: Long?)
+class M {
+public:
+  static def f(p: P): String = p match { case P(2) => "two" case _ => "other" }
+  static def main(args: String[]): String = f(new P(2L)) + " " + f(new P(null))
+}
+""", "None"))
+    }
+
+    test("a number literal is a case of an Object?") {
+      assertSuccess("one other other", value("""  def f(x: Object?): String = x match { case 1 => "one" case _ => "other" }
+  return f(1) + " " + f("1") + " " + f(null)"""))
+    }
+
+    test("a literal that does not fit is still an error") {
+      assertFailure(-1, value("""  val b: Byte? = 1B
+  return b match { case 300 => "a" case _ => "b" }"""))
+      assertFailure(-1, value("""  val b: Int? = 1
+  return b match { case true => "a" case _ => "b" }"""))
+    }
+
+    test("`<<` appends to a StringBuilder") {
+      assertSuccess("a1c[2]", value("""  val sb = new StringBuilder()
+  sb << "a" << 1 << 'c' << [2]
+  return sb.toString()"""))
+    }
+  }
+}
+
+new MixedNumberEqualitySpec().run()

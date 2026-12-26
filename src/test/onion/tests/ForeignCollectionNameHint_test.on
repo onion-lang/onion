@@ -66,9 +66,9 @@ def main(): void {
       assert(!messagesOf(src).contains("sortedBy"), "hint should not fire off a List, got: #{messagesOf(src)}")
     }
 
-    test("a range takes the hint, and `sb << x` names append") {
+    test("a range takes the hint, and `sb.add(x)` names append") {
       assert(messagesOf("println((0..<3).sumOf { k -> k })").contains("sumBy"))
-      assert(messagesOf("val sb = new StringBuilder\nsb << 'c'").contains("append"))
+      assert(messagesOf("val sb = new StringBuilder\nsb.add('c')").contains("append"))
     }
 
     test("the names other languages use on Result and Future") {

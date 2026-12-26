@@ -196,6 +196,8 @@ list << "Second"
 list << "Third"
 ```
 
+On a `StringBuilder`, `sb << "text"` is `sb.append("text")`.
+
 ## Lists and Maps
 
 Write a list between square brackets. This is what you will use most of the time — the

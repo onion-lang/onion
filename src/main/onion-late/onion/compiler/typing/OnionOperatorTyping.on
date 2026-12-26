@@ -19,7 +19,7 @@ import {
  *   ===, !==     reference equality; two primitives compare as numbers
  *   + - * / %    numeric, else the operand's plus/minus/times/div/rem, else an extension
  *   < <= > >=    numeric, else `a.compareTo(b) < 0` on a Comparable
- *   << >>        integral shift, or `list << x` as `list.add(x)`
+ *   << >>        integral shift, `list << x` as `list.add(x)`, `sb << x` as `sb.append(x)`
  *   & | ^        integral or boolean; && || narrow the right operand by the left
  *   - + ~ !      unary; a Char, Byte or Short operand is an Int (#2317, #2318)
  *
@@ -321,6 +321,56 @@ public:
     )
   }
 
+  /** `value`, a use of `term`, as a primitive number; null when its type is no number. */
+  def asNumber(term: TypedAST.Term, value: TypedAST.Term): TypedAST.Term? {
+    val t = term.`type`()
+    var box = value
+    if isNullable(t) {
+      val inner = (t as TypedAST.NullableType).innerType()
+      box = new TypedAST.AsInstanceOf(value, if inner.isBasicType() { host.boxedType(inner as TypedAST.BasicType) as Object as TypedAST.Type } else { inner })
+    }
+    val number = host.tryUnboxToNumeric(box)
+    return if numeric(number.`type`()) { number } else { null }
+  }
+
+  /**
+   * `Long? == Int`, `Long? == Int?`, `JLong == JInteger`: boxes of different classes are never `equals`, so
+   * the numbers themselves are compared. Two nulls are equal, and a null equals no number.
+   */
+  def boxedNumbersEqual(kind: Object, node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term, context: LocalContext): TypedAST.Term {
+    val l = context.add(context.newName(), left.`type`())
+    val r = context.add(context.newName(), right.`type`())
+    val leftRef = new TypedAST.RefLocal(0, l, left.`type`())
+    val rightRef = new TypedAST.RefLocal(0, r, right.`type`())
+    val bool = TypedAST.BasicType::BOOLEAN
+    var same: TypedAST.Term = primitiveEquals(TypedAST.BinaryTerm.Kind::EQUAL, node, asNumber(left, leftRef)!!, asNumber(right, rightRef)!!)!!
+    foreach ref: TypedAST.Term in pair(rightRef, leftRef) {
+      if !ref.isBasicType() {
+        same = host.binaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, bool,
+          host.binaryTerm(TypedAST.BinaryTerm.Kind::NOT_EQUAL, bool, ref, new TypedAST.NullValue()), same)
+      }
+    }
+    if !left.isBasicType() && !right.isBasicType() {
+      val absent = host.binaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, bool,
+        host.binaryTerm(TypedAST.BinaryTerm.Kind::EQUAL, bool, leftRef, new TypedAST.NullValue()),
+        host.binaryTerm(TypedAST.BinaryTerm.Kind::EQUAL, bool, rightRef, new TypedAST.NullValue()))
+      same = host.binaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_OR, bool, absent, same)
+    }
+    return new TypedAST.Begin(
+      new TypedAST.SetLocal(0, l, left.`type`(), left),
+      new TypedAST.SetLocal(0, r, right.`type`(), right),
+      negated(kind, same)
+    )
+  }
+
+  /** Whether the two sides are numbers of different types, at least one of them in a box that may be null. */
+  def isMixedBoxes(left: TypedAST.Term, right: TypedAST.Term): Boolean {
+    if left.isBasicType() && right.isBasicType() || left.`type`().isNullType() || right.`type`().isNullType() { return false }
+    val l = asNumber(left, left)
+    val r = asNumber(right, right)
+    return l != null && r != null && l.`type`() !== r.`type`()
+  }
+
   /** `==` on two primitives; null when they do not compare (reported). */
   def primitiveEquals(kind: Object, node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     val lt = left.`type`()
@@ -342,6 +392,7 @@ public:
     if l0 == null || r0 == null { return Absent::noTerm() }
     val left = l0 as TypedAST.Term
     val right = r0 as TypedAST.Term
+    if isMixedBoxes(left, right) { return boxedNumbersEqual(kind, node, left, right, context) }
     // A nullable side uses null-safe value equality; a primitive side is boxed to compare by value.
     if isNullable(left.`type`()) || isNullable(right.`type`()) {
       val l = if left.isBasicType() { host.boxing(left) } else { left }
@@ -365,9 +416,11 @@ public:
       val t = left.`type`()
       if isObjectType(t) {
         val params = Items::term(right)
-        val method = host.tryFindMethod(node, asObjectType(t), "add", params)
+        // A StringBuilder has no `add`; adding to it is `append`.
+        val name = if t.name() == "java.lang.StringBuilder" { "append" } else { "add" }
+        val method = host.tryFindMethod(node, asObjectType(t), name, params)
         if method == null {
-          host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, "add", host.types(params)))
+          host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, name, host.types(params)))
           return Absent::noTerm()
         }
         return new TypedAST.Call(left, method as TypedAST.Method, host.widenedArguments(left, method as TypedAST.Method, params))

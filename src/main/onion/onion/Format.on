@@ -36,7 +36,7 @@ public:
 
   /**
    * A number by a format as `printf` has it, without the `%`: `",.2f"`, `"05d"`, `"x"`, and `".1%"` for a
-   * ratio. `#{x:.2f}` in a string means `Format::number(x, ".2f")`. The letter is `d`, `x`, `X` or `o` for
+   * ratio. `#{x:.2f}` in a string means `Format::number(x, ".2f")`. The letter is `d`, `x`, `X`, `o` or `b` for
    * a whole number, and `f`, `e`, `E` or `%` for any. Null gives "null"; a format that does not fit the
    * number is an `IllegalArgumentException`. `","` alone groups the digits and keeps the decimals there are.
    */
@@ -48,10 +48,11 @@ public:
     if value == null { return if width.isEmpty() { "null" } else { Strings::padLeft("null", JInteger::parseInt(width)) } }
     val letter = parts.group(4)
     val whole = value is JInteger || value is JLong || value is JShort || value is JByte || value is java.math.BigInteger
-    if "dxXo".contains(letter) {
+    if "dxXob".contains(letter) {
       if !whole || parts.group(3) != null {
         throw new IllegalArgumentException("the format \"" + spec + "\" is for whole numbers, and does not fit " + value)
       }
+      if letter == "b" { return binary(value, parts.group(1), if width.isEmpty() { 0 } else { JInteger::parseInt(width) }) }
       return String::format(Locale::ROOT, "%" + spec, value)
     }
     val exact = value is java.math.BigDecimal
@@ -185,7 +186,19 @@ private:
     return if dot < 0 { group(body, negative) } else { group(body.substring(0, dot), negative) + body.substring(dot) }
   }
 
-  static val NUMBER_SPEC: java.util.regex.Pattern = java.util.regex.Pattern::compile("([-,+ (0]*)([1-9]\\d*)?(\\.\\d+)?([dxXofeE%])")
+  static val NUMBER_SPEC: java.util.regex.Pattern = java.util.regex.Pattern::compile("([-,+ (0]*)([1-9]\\d*)?(\\.\\d+)?([dxXobfeE%])")
+
+  /** The bits of a whole number, a negative one as it is stored, as `x` writes it: `08b` pads with zeros. */
+  static def binary(value: Number, flags: String, width: Int): String {
+    val bits =
+      if value is JInteger { JInteger::toBinaryString(value.intValue()) }
+      else if value is JLong { JLong::toBinaryString(value.longValue()) }
+      else if value is JShort { JInteger::toBinaryString(value.intValue() & 0xffff) }
+      else if value is JByte { JInteger::toBinaryString(value.intValue() & 0xff) }
+      else { (value as java.math.BigInteger).toString(2) }
+    val room = "0".repeat(Math::max(0, width - bits.length()))
+    return if flags.contains("-") { bits + room.replace('0', ' ') } else if flags.contains("0") { room + bits } else { room.replace('0', ' ') + bits }
+  }
 
   /** Whether a formatted number has no digit but 0. */
   static def isZeroText(text: String): Boolean {

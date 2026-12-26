@@ -1,0 +1,84 @@
+import {
+  regression.ShellSuite
+}
+
+/** `handlers[name](x)`: a function out of a map or a list, chosen by a variable and called. */
+class CallOfElementSpec extends ShellSuite {
+  val Table: String = """
+val table: Map[String, String -> String] = ["up": (s: String) -> s.toUpperCase(), "twice": (s: String) -> s + s]
+"""
+
+public:
+  def printed(source: String): String = captureScript(Table + source, "None", []).output().trim()
+
+  def this {
+    test("a key in a variable") {
+      assertEquals("AB", printed("""
+val k = "up"
+println(table[k]("ab"))
+"""))
+    }
+
+    test("a key out of a record, and one in a lambda") {
+      assertEquals("abab\n[AB, abab]", printed("""
+val req = new java.util.AbstractMap.SimpleEntry[String, String]("twice", "ab")
+println(table[req.key](req.value))
+println(["up", "twice"].map { k -> table[k]("ab") })
+""").replace("\r", ""))
+    }
+
+    test("a list, by the index of a loop") {
+      assertEquals("5", printed("""
+val steps: List[Int -> Int] = [(x: Int) -> x + 1]
+foreach i in 0..0 { println(steps[i](4)) }
+"""))
+    }
+
+    test("a table in a field") {
+      assertEquals("AB", printed("""
+class Router(val handlers: Map[String, String -> String]) {
+public:
+  def go(k: String): String = this.handlers[k]("ab")
+}
+println(new Router(table).go("up"))
+"""))
+    }
+
+    test("type arguments keep their meaning, also with a small letter") {
+      assertEquals("a 3 p", printed("""
+class point { public: def toString(): String = "p" }
+def same[T](x: T): T = x
+def through[t](x: t): t = same[t](x)
+println(same[String]("a") + " " + through(3) + " " + same[point](new point()))
+"""))
+    }
+
+    test("a key that does not exist is a variable not found") {
+      assertFailure(-1, runScript(Table + "println(table[nope](\"ab\"))", "None"))
+    }
+
+    test("== compares an Object with a Boolean and a Char") {
+      assertEquals("true false true true false", printed("""
+val m: Map[String, Object] = ["vip": true, "grade": 'a']
+val none: Object? = null
+println([m["vip"] == true, m["vip"] != true, true == m["vip"], m["grade"] == 'a', none == true].join(" "))
+"""))
+    }
+
+    test("a list minus a list drops every equal element") {
+      assertEquals("[2, 2] [1, 3] [3]", printed("""
+val xs = [1, 2, 3, 2, 1]
+var ys = xs
+ys -= [1, 3]
+val rest = [1, 2, 3] - [2]
+println(ys.toString() + " " + rest + " " + ([1, 2, 3] - [1, 2].toSet))
+"""))
+    }
+
+    test("a static method called on a value is pointed to its class") {
+      assertFailure(-1, runScript("println(3.bitCount())", "None"))
+    }
+  }
+}
+
+new CallOfElementSpec().run()

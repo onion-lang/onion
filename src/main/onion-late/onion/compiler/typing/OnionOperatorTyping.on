@@ -371,6 +371,23 @@ public:
     return l != null && r != null && l.`type`() !== r.`type`()
   }
 
+  /**
+   * `==` of a Boolean or a Char with a value that may hold it: an `Object` out of a map, a `T`.
+   * Null when the types are others; a number could be held in several classes, so it is not taken.
+   */
+  def looseEquals(kind: Object, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    if left.isBasicType() == right.isBasicType() { return null }
+    val basic = if left.isBasicType() { left.`type`() } else { right.`type`() }
+    if basic !== TypedAST.BasicType::BOOLEAN && basic !== TypedAST.BasicType::CHAR { return null }
+    val other = if left.isBasicType() { right.`type`() } else { left.`type`() }
+    if !other.isClassType() || host.unboxedType(other) != null { return null }
+    val l = if left.isBasicType() { host.boxing(left) } else { left }
+    val r = if right.isBasicType() { host.boxing(right) } else { right }
+    val box = if left.isBasicType() { l } else { r }
+    if !box.isReferenceType() || !TypedAST.TypeRules::isAssignable(other, box.`type`()) { return null }
+    return nullSafeEquals(kind, l, r)
+  }
+
   /** `==` on two primitives; null when they do not compare (reported). */
   def primitiveEquals(kind: Object, node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     val lt = left.`type`()
@@ -393,6 +410,8 @@ public:
     val left = l0 as TypedAST.Term
     val right = r0 as TypedAST.Term
     if isMixedBoxes(left, right) { return boxedNumbersEqual(kind, node, left, right, context) }
+    val loose = looseEquals(kind, left, right)
+    if loose != null { return loose as TypedAST.Term }
     // A nullable side uses null-safe value equality; a primitive side is boxed to compare by value.
     if isNullable(left.`type`()) || isNullable(right.`type`()) {
       val l = if left.isBasicType() { host.boxing(left) } else { left }
@@ -535,6 +554,13 @@ public:
     if !hasNumericType(left) || !hasNumericType(right) {
       val viaMethod = tryOperatorMethod(node, node.symbol(), leftRaw, rightRaw)
       if viaMethod != null { return viaMethod }
+      // `shapes - circles`: the right list is only read, so its elements may be of a narrower type.
+      val wide = OnionAdditions::elementOfList(leftRaw)
+      val narrow = OnionAdditions::elementOfList(rightRaw)
+      if wide != null && narrow != null && TypedAST.TypeRules::isSuperTypeByIdentity(wide as TypedAST.Type, narrow as TypedAST.Type) {
+        val widened = tryOperatorMethod(node, node.symbol(), leftRaw, new TypedAST.AsInstanceOf(rightRaw, leftRaw.`type`()))
+        if widened != null { return widened }
+      }
     }
     return processNumericExpression(kind, node, left, right)
   }

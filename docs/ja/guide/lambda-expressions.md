@@ -140,6 +140,10 @@ val steps: List[Int -> Int] = [adder(1), adder(10)]
 println(adder(1)(2))             // 3
 println(steps[1](5))             // 15
 println(((x: Int) -> x * x)(7))  // 49
+
+val table: Map[String, Int -> Int] = ["inc": adder(1)]
+val name = "inc"
+println(table[name](5))          // 6
 ```
 
 関数を持つフィールドも同じです。同じ名前のメソッドや拡張メソッドがあれば、そちらが先です。

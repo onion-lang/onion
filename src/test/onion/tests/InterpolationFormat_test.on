@@ -13,6 +13,10 @@ public:
       assertSuccess("1234.50 1,234.50 00042 2a 42.0", value("${price:.2f} ${price:,.2f} ${n:05d} ${n:x} ${n:.1f}"))
     }
 
+    test("b writes the bits of a whole number") {
+      assertSuccess("101010 00101010 [  101010] [101010  ] 11111111 null", value("${n:b} ${n:08b} [${n:8b}] [${n:-8b}] ${(-1) as Byte:b} ${none:b}"))
+    }
+
     test("a ratio is a percentage") {
       assertSuccess("12.6% 13% [   12.6%]", value("${rate:.1%} ${rate:%} [${rate:8.1%}]"))
     }

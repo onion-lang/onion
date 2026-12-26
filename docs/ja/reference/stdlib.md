@@ -1848,6 +1848,7 @@ xs.addLast(item)
 xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
 xs.removeLast()
 xs.getOrNull(9)                         // リストの外では null。xs[9] は例外になります
+xs.minus(ys)                            // ys の要素を除いた新しいリスト。xs - ys でも同じ
 foreach i in xs.indices() { ... }       // 位置。0..<xs.size と同じです
 xs.lastIndex()                          // 最後の位置。空のリストでは -1
 ```
@@ -2098,6 +2099,7 @@ println("#{price:,.2f}")      // 1,234.50
 println("#{price:,}")         // 1,234.5: 小数部はそのまま
 println("#{n:05d}")           // 00042
 println("#{n:x}")             // 2a
+println("#{n:08b}")           // 00101010
 println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 ```
@@ -2105,7 +2107,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 | 文字 | 対象 |
 |---|---|
 | `f`、`e`、`%` | すべての数値。`%` は100倍します |
-| `d`、`x`、`X`、`o` | 整数。ほかの数値では `IllegalArgumentException` になります |
+| `d`、`x`、`X`、`o`、`b`（2進数） | 整数。ほかの数値では `IllegalArgumentException` になります |
 
 書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。小数点は、ロケールによらず常に `.` です。
 
@@ -2816,6 +2818,7 @@ people.sortedBy { p -> [-p.age(), p.name()] }   // 年齢の降順、同じな�
 ```onion
 xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
+xs - ys                           // ys にある要素をすべて除いた新しい List（xs.minus(ys)、xs -= ys も可）
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
 xs.toMap { x -> new Pair(k, v) }  // 組から作る Map。同じキーは後が残る

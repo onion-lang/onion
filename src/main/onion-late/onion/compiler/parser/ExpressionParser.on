@@ -735,6 +735,7 @@ protected:
     val n = id()
     if typeArgsThenParen() {
       val tas = typeArguments()
+      if AST::mayBeKey(tas) { needsBodyRewrite = true }
       val args = argsAfterMemberTypeArgs()
       return new AST.MethodCall(through(n), e, c(n), args, tas)
     }
@@ -991,6 +992,7 @@ protected:
       if kind(2) == K::LBRACKET && looksLike(() -> { id(); typeArguments(); parenOrLambdaAhead() }) {
         val t = id()
         val tas = typeArguments()
+        if AST::mayBeKey(tas) { needsBodyRewrite = true }
         val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
         return new AST.UnqualifiedMethodCall(through(t), c(t), es, tas)
       }

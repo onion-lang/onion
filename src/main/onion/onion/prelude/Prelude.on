@@ -791,6 +791,14 @@ extension[T] List[T] {
     return this.remove(this.size() - 1)
   }
 
+  // `xs - ys`: a new list without any element that is equal to one of `other`.
+  def minus(other: java.util.Collection[T]): List[T] {
+    val gone = new java.util.HashSet[T](other)
+    val out: List[T] = []
+    foreach x in this { if !gone.contains(x) { out.add(x) } }
+    return out
+  }
+
   // The positions, `0..<this.size`.
   def indices(): Range = 0..<this.size()
 

@@ -37,6 +37,13 @@ public:
     return null
   }
 
+  /** Whether what was read as type arguments may be a key instead: one name that starts with a small letter. */
+  static def mayBeKey(typeArgs: List[TypeNode]): Boolean {
+    if typeArgs.size() != 1 || !(typeArgs.get(0).desc() is ReferenceType) { return false }
+    val name = (typeArgs.get(0).desc() as ReferenceType).name()
+    return Character::isLowerCase(name.charAt(name.lastIndexOf('.') + 1))
+  }
+
   /** Copies preserve parser metadata that a rewrite does not explicitly change. */
   static def withDesc(typeRef: TypeNode, desc: TypeDescriptor): TypeNode =
     typeRef.copy(desc = desc)
@@ -314,7 +321,7 @@ public:
     def declaredName(): String? = name
   }
 
-  /** The parser sets needsBodyRewrite if a body uses do-notation or a trait call. Otherwise
+  /** The parser sets needsBodyRewrite if a body uses do-notation, a trait call or `table[key](x)`. Otherwise
    * rewriting can keep method bodies intact. A null set of assigned names means the parser
    * did not record the unit's assignments and typing must collect them. */
   record CompilationUnit(location: Location, sourceFile: String, `module`: ModuleDeclaration, imports: ImportClause,

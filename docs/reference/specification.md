@@ -181,6 +181,8 @@ def generic[T](x: T): T { ... }                     // method type params
 Call sites may pass arguments by name (`f(b = 2, a = 1)`); omitted
 parameters fill from defaults. Methods, constructors and records all
 support named arguments and defaults.
+The last argument may be `xs...`, an `Iterable` or an array whose elements fill a `T...` parameter (E0133 where
+there is none).
 Arguments run in the order they are written.
 
 ### Classes

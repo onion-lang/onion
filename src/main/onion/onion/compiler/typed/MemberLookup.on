@@ -56,6 +56,7 @@ final class MemberLookup {
 
   static def matches(formal: TypedAST.Type[], actual: TypedAST.Term[]): Boolean {
     if formal == null || actual == null || formal.length != actual.length { return false }
+    if actual.length > 0 && actual[actual.length - 1] is TypedAST.Spread { return false }
     for var i: Int = 0; i < formal.length; i++ {
       if !TypedAST.TypeRules::isSuperType(formal[i], actual[i].`type`()) &&
          !TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal[i], actual[i]) { return false }
@@ -70,6 +71,7 @@ final class MemberLookup {
     for var i: Int = 0; i < fixed; i++ {
       if !TypedAST.TypeRules::isSuperType(formal[i], actual[i].`type`()) { return false }
     }
+    if actual.length == fixed && fixed > 0 && actual[fixed - 1] is TypedAST.Spread { return false }
     // A single array can be passed directly instead of packing its elements.
     if formal.length == actual.length && actual[fixed].`type`().isArrayType() &&
        TypedAST.TypeRules::isSuperType(formal[fixed], actual[fixed].`type`()) { return true }

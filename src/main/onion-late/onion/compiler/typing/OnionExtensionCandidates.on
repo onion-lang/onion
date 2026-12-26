@@ -207,10 +207,24 @@ public:
       val backing: TypedAST.Method? = backingStaticMethod(extMethod)
       countFits = backing != null && (backing as TypedAST.Method).minArguments() - 1 <= params.length
     }
-    if !countFits { return false }
+    if !countFits || TypedAST.Spread::endsWithOne(params) { return false }
     for var i: Int = 0; i < params.length; i++ {
       val given = params[i].`type`()
       if !host.isAssignableWithBoxing(expectedArgs[i], given) && !(widening && TypeRelations::widens(expectedArgs[i], given)) { return false }
+    }
+    return true
+  }
+
+  /** Whether the last parameter is a `T...` that takes the arguments from its place on. */
+  def takesMany(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {
+    val backing: TypedAST.Method? = backingStaticMethod(extMethod)
+    if backing == null || !(backing as TypedAST.Method).isVararg() { return false }
+    val formals = extMethod.arguments()
+    val fixed = formals.length - 1
+    if params.length < fixed || TypedAST.Spread::misplaced(params, fixed) { return false }
+    val component = asArray(formals[fixed]).base()
+    for var i: Int = 0; i < params.length; i++ {
+      if !host.isAssignableWithBoxing(if i < fixed { formals[i] } else { component }, params[i].`type`()) { return false }
     }
     return true
   }
@@ -220,7 +234,7 @@ public:
   def findStaticMethods(extMethod: TypedAST.ExtensionMethodDefinition, name: String, staticArgs: TypedAST.Term[]): TypedAST.Method[] {
     if staticArgs.length <= extMethod.arguments().length {
       val backing: TypedAST.Method? = backingStaticMethod(extMethod)
-      if backing != null && (backing as TypedAST.Method).minArguments() <= staticArgs.length {
+      if backing != null && (backing as TypedAST.Method).minArguments() - (if (backing as TypedAST.Method).isVararg() { 1 } else { 0 }) <= staticArgs.length {
         val out = new TypedAST.Method[1]
         out[0] = backing as TypedAST.Method
         return out
@@ -247,6 +261,11 @@ public:
     if applicableAll.isEmpty() {
       foreach m in host.collect(targetType, name, widen) {
         if m.name() == name && isApplicable(m, params, true) { applicableAll.add(m) }
+      }
+    }
+    if applicableAll.isEmpty() {
+      foreach m in host.collect(targetType, name, widen) {
+        if m.name() == name && takesMany(m, params) { applicableAll.add(m) }
       }
     }
     // An overload taking exactly the arguments written outranks one needing a default (#2401).

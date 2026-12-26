@@ -103,32 +103,32 @@ public:
       assert(!contains(errors, "toArray") && !contains(errors, ".toList"), errors.toString())
     }
 
-    test("hints at toArray when the List is the whole varargs tail") {
+    test("hints at `list...` when the List is the whole varargs tail") {
       val errors = callErrors("List[String]", "[\"echo\", \"a\"]", "Cmd::run(xs)")
       assert(contains(errors, "E0005") || contains(errors, "run"), errors.toString())
-      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+      assert(contains(errors, "`list...`"), errors.toString())
     }
 
     test("hints for a List after fixed arguments (Cmd::runIn)") {
       val errors = callErrors("List[String]", "[\"a\"]", "Cmd::runIn(\".\", xs)")
-      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+      assert(contains(errors, "`list...`"), errors.toString())
     }
 
-    test("hints `list!!.toArray` for a nullable List, so the suggested call compiles (#2903)") {
+    test("hints `list!!...` for a nullable List, so the suggested call compiles (#2903)") {
       val errors = callErrors("List[String]?", "[\"echo\", \"a\"]", "Cmd::run(xs)")
-      assert(contains(errors, "list!!.toArray(new String[0])"), errors.toString())
-      val followed = callErrors("List[String]?", "[\"echo\", \"a\"]", "Cmd::run(xs!!.toArray(new String[0]))")
+      assert(contains(errors, "`list!!...`"), errors.toString())
+      val followed = callErrors("List[String]?", "[\"echo\", \"a\"]", "Cmd::run(xs!!...)")
       assert(followed.isEmpty(), followed.toString())
     }
 
-    test("gives no toArray hint for a List[Int], whose elements would not fit") {
+    test("gives no `list...` hint for a List[Int], whose elements would not fit") {
       val errors = callErrors("List[Int]", "[1]", "Cmd::run(xs)")
-      assert(!errors.isEmpty() && !contains(errors, "toArray"), errors.toString())
+      assert(!errors.isEmpty() && !contains(errors, "`list...`"), errors.toString())
     }
 
     test("also names a nullable fixed argument next to the List (#3125)") {
       val errors = compile("\nclass K { public: def f(a: Int, rest: String...): void { println(rest.length) } }\nclass Test {\npublic:\n  static def main(args: String[]): Int {\n    val xs: List[String]? = [\"a\"]\n    val n: Int? = 1\n    new K().f(n, xs)\n    return 0\n  }\n}\n        ")
-      assert(contains(errors, "toArray(new String[0])"), errors.toString())
+      assert(contains(errors, "`list!!...`"), errors.toString())
       assert(contains(errors, "argument 1") || contains(errors, "引数 1"), errors.toString())
     }
   }

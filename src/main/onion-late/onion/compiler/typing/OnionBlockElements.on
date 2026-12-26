@@ -483,14 +483,6 @@ final class OnionBlockElements {
 
   // ------------------------------------------------------------------ foreach
 
-  /** A collection's element type through its `java.lang.Iterable` view; null when it has none. */
-  def iterableElementType(tp: TypedAST.Type): TypedAST.Type? {
-    // `[T extends Iterable[Int]]`: the bound carries the element type.
-    if tp is TypedAST.TypeVariableType { return iterableElementType(asType((tp as TypedAST.TypeVariableType).upperBound())) }
-    if tp is TypedAST.ClassType { return host.iterableViewArgument(tp as TypedAST.ClassType) }
-    return null
-  }
-
   /** The type an unannotated loop variable takes: an array's component, an Iterable's element, else Object. */
   def inferredElementType(collectionType: TypedAST.Type): TypedAST.Type {
     if collectionType is TypedAST.ArrayType {
@@ -914,6 +906,14 @@ final class OnionBlockElements {
   }
 
 public:
+  /** A collection's element type through its `java.lang.Iterable` view; null when it has none. */
+  def iterableElementType(tp: TypedAST.Type): TypedAST.Type? {
+    // `[T extends Iterable[Int]]`: the bound carries the element type.
+    if tp is TypedAST.TypeVariableType { return iterableElementType(asType((tp as TypedAST.TypeVariableType).upperBound())) }
+    if tp is TypedAST.ClassType { return host.iterableViewArgument(tp as TypedAST.ClassType) }
+    return null
+  }
+
   def this(host: LoweringHost) {
     this.host = host
   }

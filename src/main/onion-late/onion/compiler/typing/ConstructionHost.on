@@ -25,6 +25,8 @@ final class ConstructionHost(val typing: Typing, bodyContext: BodyTypingContext,
   val sentinel: Object = new Object()
 public:
   def triesAgain(node: AST.Node): Boolean = body.triesAgain(node)
+  /** `actual` as an `expected`; null when it is none, which is reported. */
+  def fitted(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term): TypedAST.Term = body.processAssignable(node, expected, actual, false)
   def reported(): Object =
     sentinel
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

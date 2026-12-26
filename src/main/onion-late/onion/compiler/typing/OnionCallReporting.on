@@ -86,6 +86,17 @@ public:
     // clause already says what to rename (#2531).
     if targetType is TypedAST.ClassDefinition && argTypes.length == 0 &&
         host.clashedName(targetType as TypedAST.ClassDefinition, name) { return }
+    val given = host.callArgs(node)
+    if !given.isEmpty() && AST::isSpread(given[given.size() - 1]) {
+      var takesMany = false
+      if targetType is TypedAST.ObjectType {
+        foreach m in host.methodsOf(targetType as TypedAST.ObjectType) { if m.name() == name && m.isVararg() && m.argumentCount() <= argTypes.length { takesMany = true } }
+      }
+      if !takesMany {
+        host.report(SemanticError::SPREAD_WITHOUT_VARARGS, given[given.size() - 1], new Object[0])
+        return
+      }
+    }
     // A same-named field the caller may not read is no usable fix for "method not found".
     var inaccessibleFieldNamed = false
     if targetType is TypedAST.ObjectType {

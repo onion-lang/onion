@@ -277,6 +277,29 @@ public:
     def parameters(): Term[] = actuals
   }
 
+  /**
+   * `xs...`, the last argument of a call. It stands for one more element, so that the call is chosen as for `f(xs[0])`,
+   * and joins the elements before it when the array of the `T...` parameter is made.
+   */
+  class Spread(origin: Location?, val collection: Term, val element: Type, joiner: ObjectType, join: Method) extends CallStatic(origin, joiner, join, [collection, collection].toArray(new Term[0])) {
+  public:
+    override def `type`(): Type = element
+    /** Whether the last of `args` is an `xs...` that no `T...` after `fixed` other parameters takes. */
+    static def misplaced(args: Term[], fixed: Int): Boolean = args.length > 0 && args.length <= fixed && endsWithOne(args)
+    static def endsWithOne(args: Term[]): Boolean = args.length > 0 && args[args.length - 1] is Spread
+    /** The array of `elements`, the last of which may be a list handed on with `xs...`. */
+    static def packed(arrayType: ArrayType, elements: Term[]): Term {
+      if elements.length == 0 || !(elements[elements.length - 1] is Spread) { return new NewArrayWithValues(arrayType, elements) }
+      val spread = elements[elements.length - 1] as Spread
+      val before = new Term[elements.length - 1]
+      for var i: Int = 0; i < before.length; i++ { before[i] = elements[i] }
+      val parts = new Term[2]
+      parts[0] = new NewArrayWithValues(arrayType, before)
+      parts[1] = spread.collection
+      return new AsInstanceOf(new CallStatic(spread.target(), spread.method(), parts), arrayType)
+    }
+  }
+
   class CallSuper(origin: Location?, val _target: Term, val _method: Method, val _params: Term[],
       val _interfaceOwner: ClassType?) extends Term(origin) {
   public:

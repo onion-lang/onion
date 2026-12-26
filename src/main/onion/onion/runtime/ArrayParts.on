@@ -1,11 +1,16 @@
 module onion.runtime
 
 import {
+  java.lang.Double as JDouble
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
   java.lang.reflect.Array
+  java.util.ArrayList
+  java.util.List
   onion.Range
 }
 
-/** Behind `a[1..3]` on an array. */
+/** Behind `a[1..3]` on an array and `f(xs...)`. */
 final class ArrayParts {
 public:
   /**
@@ -23,5 +28,27 @@ public:
     val part = Array::newInstance(component, end - from)
     System::arraycopy(array, from, part, 0, end - from)
     return part
+  }
+
+  /** What `f(1, xs...)` hands to a `T...` parameter: `before`, an array of `T`, and the elements of `rest` after it. */
+  static def spread(before: Object, rest: Object): Object {
+    val component = before.getClass().getComponentType()
+    val list: List[Object] = new ArrayList[Object]()
+    if rest is Iterable { foreach x: Object in (rest as Iterable[Object]) { list.add(x) } }
+    else {
+      for var i: Int = 0; i < Array::getLength(rest); i++ { list.add(Array::get(rest, i)) }
+    }
+    val count = Array::getLength(before)
+    val all = Array::newInstance(component, count + list.size())
+    System::arraycopy(before, 0, all, 0, count)
+    for var i: Int = 0; i < list.size(); i++ { Array::set(all, count + i, widened(list[i], component)) }
+    return all
+  }
+
+  /** `x` as an element of an array of `component`, where a number may be kept in a wider box than its own. */
+  static def widened(x: Object?, component: Class[?]): Object {
+    if x is JInteger && component === JLong::class { return JLong::valueOf((x as JInteger).longValue()) }
+    if x is Number && component === JDouble::class { return JDouble::valueOf((x as Number).doubleValue()) }
+    return x as Object
   }
 }

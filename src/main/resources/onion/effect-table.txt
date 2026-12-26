@@ -471,6 +471,7 @@ onion.Assert#*=pure
 onion.TextDifference#*=pure
 onion.Codec#*=pure
 onion.Colls#*=pure
+onion.runtime.ArrayParts#*=pure
 onion.Csv#withRows=read
 onion.Csv#withRecords=read
 onion.Csv#*=pure

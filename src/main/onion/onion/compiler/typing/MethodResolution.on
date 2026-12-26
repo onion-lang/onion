@@ -362,8 +362,9 @@ public:
     // Substitution keeps the arity, so impossible candidates go before any of it.
     val arity = method.argumentCount()
     if method.isVararg() && arity > 0 {
-      if params.length < arity - 1 { return false }
+      if params.length < arity - 1 || TypedAST.Spread::misplaced(params, arity - 1) { return false }
     } else {
+      if TypedAST.Spread::endsWithOne(params) { return false }
       if params.length < method.minArguments() || params.length > arity { return false }
     }
 
@@ -444,7 +445,7 @@ public:
     if !method.isVararg() { return true }
     if params.length != method.argumentCount() || params.length == 0 { return false }
     val last: Object = typeOf(params.length - 1)
-    if last == null { return false }
+    if last == null || TypedAST.Spread::endsWithOne(params) { return false }
     if asType(last).isNullType() { return true }
     val declared = method.arguments()
     return asType(last).isArrayType() && declared.length > 0 && TypedAST.TypeRules::isSuperType(declared[declared.length - 1], asType(last))

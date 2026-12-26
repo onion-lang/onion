@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.Items
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.LocalContext
@@ -64,6 +65,13 @@ public:
     if !leftNonNull.isBasicType() && !leftNonNull.isBottomType() && !TypedAST.TypeRules::isAssignable(leftNonNull, nonNullOf(right0.`type`())) {
       val fitted = host.typedFor(node.rhs(), leftNonNull, context)
       if fitted != null { right0 = fitted as TypedAST.Term }
+    }
+    if host.isVoid(right0.`type`()) {
+      val both = new TypedAST.Type[2]
+      both[0] = leftT
+      both[1] = right0.`type`()
+      host.report(SemanticError::INCOMPATIBLE_OPERAND_TYPE, node, Items::of(node.symbol(), both))
+      return Absent::noTerm()
     }
     // Both branches must leave the same stack type: a primitive fallback is boxed for the left's slot.
     val right = if right0.isBasicType() && !leftNonNull.isBasicType() { host.boxForSlot(right0, leftT) } else { right0 }

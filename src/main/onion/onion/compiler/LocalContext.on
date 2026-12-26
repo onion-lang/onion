@@ -277,6 +277,8 @@ public:
     }
   }
 
+  /** Whether this is an argument of `extends Base(...)` or `: this(...)`, not in a lambda there. */
+  def isBeforeConstruction(): Boolean = readingArgumentSlots && !closure
   def withArgumentSlots[A](body: java.util.function.Supplier[A]): A {
     val saved = readingArgumentSlots
     readingArgumentSlots = true

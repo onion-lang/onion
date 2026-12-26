@@ -498,6 +498,9 @@ public:
 Fix: return a value of the declared type (`return 0`), or change the method's
 return type to `void`.
 
+A `return` in the arguments of `extends Base(...)` or `: this(...)` is also E0020: the
+object is not made yet. Use `throw` there, or compute the value in a function.
+
 ### `E0021` — Constructor not found
 
 No constructor matches the arguments.  The compiler lists available constructors.

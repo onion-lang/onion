@@ -127,6 +127,19 @@ w match {
 }
 ```
 
+プリミティブ型も同じように書けます。読む人のために、成分の型を書いておくこともできます。
+
+```onion
+record Line(name: String, count: Int)
+
+def show(line: Line): String = line match {
+  case Line(_, 0) => "none"
+  case Line(name: String, n: Int) => name + " x" + n
+}
+```
+
+`Int` の成分に `n: Long` と書くように、決して合わない型は E0000 です。
+
 成分には値も書けます。`==` で比較します。リテラル、`null`、`Color::RED`、
 `limit + 1` のような式が使えます。
 

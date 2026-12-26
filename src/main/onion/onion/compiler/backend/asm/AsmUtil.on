@@ -70,7 +70,7 @@ public:
 
   static def asmTypes(types: TypedAST.Type[]): AsmType[] {
     val result = new AsmType[types.length]
-    for var i: Int = 0; i < types.length; i++ { result[i] = asmType(types[i]) }
+    for var i: Int = 0; i < types.length; i++ { result[i] = if types[i].isBottomType() { objectType(JavaLangObject) } else { asmType(types[i]) } }
     return result
   }
 

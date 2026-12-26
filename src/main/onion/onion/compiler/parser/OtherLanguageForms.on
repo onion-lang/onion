@@ -38,6 +38,10 @@ final class OtherLanguageForms {
 
   static val LocalType: Pattern = re"\b(class|record|interface|enum)\s+[A-Za-z_]\w*"
 
+  static val ReturnBefore: Pattern = re"^\s*(?:return\b.*|break|continue)\s*\z"
+  static val TypedParts: Pattern = re"\b(?:val|var)\s*\([^()]*\)\s*\z"
+  static val TwoLambdas: Pattern = re"\.\w+\s*\{[^{}]*->[^{}]*\}\s*\z"
+
   /** The method Onion calls for an operator; null when it calls none. */
   static def operatorMethod(symbol: String): String? =
     symbol match {
@@ -69,6 +73,14 @@ public:
     val apart = takenApart(found, expected, before, sourceLine)
     if apart != null { return apart }
     if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
+    if found == "step" && afterValue { return hint("a..b step n", "(a..b).step(n)") }
+    if found == "downTo" && afterValue { return hint("a downTo b", "(b..a).reversed()") }
+    if found == "until" && afterValue { return hint("a until b", "a..<b") }
+    if found == "if" && ReturnBefore.matcher(before).find() { return hint("return x if c", "if c { return x }") }
+    if found == ":" && TypedParts.matcher(before).find() { return hint("val (a, b): T = ...", "val (a, b) = ...") }
+    if found == "{" && before.trim().endsWith("}") && TwoLambdas.matcher(before).find() {
+      return hint("f { ... } { ... }", "f({ ... }, { ... })")
+    }
     if found == "mod" && afterValue { return hint("a mod b", "a % b` / `Math::floorMod(a, b)") }
     if found == "then" && afterValue { return hint("if c then a else b", "if c { a } else { b }") }
     if found == "*" && before.endsWith("*") { return hint("a ** b", "a.pow(b)") }

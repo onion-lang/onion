@@ -278,7 +278,7 @@ final class OnionTypeBodies {
         else { host.typed(init as AST.Expression, context, Absent::noType()) }
       if value == null { return Absent::noStatement() }
       val term = value as TypedAST.Term
-      val fieldType: TypedAST.Type = if explicitType != null { explicitType as TypedAST.Type } else { host.termType(term) }
+      val fieldType: TypedAST.Type = if explicitType != null { explicitType as TypedAST.Type } else { fieldTypeOf(host.termType(term)) }
       if host.isVoid(fieldType) { return Absent::noStatement() }
       val field = host.topLevelField(node, klass, fieldType, false)
       host.addField(klass, field)
@@ -290,7 +290,7 @@ final class OnionTypeBodies {
     val found: ClosureLocalBinding? = context.lookup(name)
     if found == null { return localStatement }
     val binding = found as ClosureLocalBinding
-    val fieldType = binding.tp()
+    val fieldType = fieldTypeOf(binding.tp())
     if host.isVoid(fieldType) { return localStatement }
     val field = host.topLevelField(node, klass, fieldType, true)
     host.setConstantValue(field, host.constantValueOf(init as AST.Expression, fieldType))
@@ -298,6 +298,10 @@ final class OnionTypeBodies {
     val read = host.readLocal(node.location(), binding, fieldType)
     return host.block2(node.location(), localStatement, host.setStatic(node.location(), klass, field, read))
   }
+
+  /** `val x = (throw e)` never gives a value, and its field still needs a type. */
+  def fieldTypeOf(tp: TypedAST.Type): TypedAST.Type =
+    if tp.isBottomType() { host.rootClass() } else { tp }
 
   /**
    * A top-level `val (a, b) = pair`: a field for each name, as for a single `val` or `var`, so

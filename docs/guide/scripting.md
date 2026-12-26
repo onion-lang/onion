@@ -52,6 +52,17 @@ val code = Proc::exec("make", "build")                     // inherit console, e
 gives the output as it arrives, and `Proc::command("node", "api.js").start()` runs a command
 [beside the script](../reference/stdlib.md#proc-module).
 
+## Questions, Colours and Progress
+
+```onion
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }
+if Terminal::confirm("Start on #{port}?", true) { println(Terminal::green("started")) }
+Terminal::progress("Copying", Files::glob(".", "*.txt")) { f -> Files::copy(f, f + ".bak") }
+```
+
+They behave in a pipe and in CI: no colours, no bar, and a question with a preset takes it.
+See [the Terminal module](../reference/stdlib.md#terminal-module).
+
 ## Files and Globs
 
 ```onion

@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`、`["a": 1]`。どちらも変更できます |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `xs.asSequence().map { f(it) }`, `generateSequence(1) { it * 2 }` | `xs.lazy.map { x -> f(x) }`, `Lazy::iterate(1) { n -> n * 2 }` |
 | `pairs.map { (a, b) -> a + b }` | 同じ。マップでは括弧なしで `m.map { k, v -> ... }` と書きます |
 | `val (a, b) = pair` | 同じ。レコード、リスト、マップの要素に使えます |
 | `a?.b()`、`a ?: b`、`a!!` | 同じ |

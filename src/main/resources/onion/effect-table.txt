@@ -96,6 +96,23 @@ onion.FileResource#append=write
 onion.Log#*=console
 onion.Log#isEnabled=pure
 
+# Questions, progress and the look at the terminal; a colour only makes a text.
+onion.Terminal#*=console
+onion.Terminal#plain=pure
+onion.Terminal#red=pure
+onion.Terminal#green=pure
+onion.Terminal#yellow=pure
+onion.Terminal#blue=pure
+onion.Terminal#magenta=pure
+onion.Terminal#cyan=pure
+onion.Terminal#gray=pure
+onion.Terminal#bold=pure
+onion.Terminal#dim=pure
+onion.Terminal#underline=pure
+onion.Terminal$Progress#*=console
+onion.Terminal$Progress#done=pure
+onion.Terminal$Progress#toString=pure
+
 # ---- processes -------------------------------------------------------------
 
 onion.Proc#*=exec
@@ -480,6 +497,8 @@ onion.Outcome#*=pure
 onion.Outcome$Ok#*=pure
 onion.Outcome$Bad#*=pure
 onion.Range#*=pure
+onion.Lazy#*=pure
+onion.Lazy$Flow#*=pure
 onion.Interval#*=pure
 onion.Interval$Longs#*=pure
 onion.Interval$Doubles#*=pure

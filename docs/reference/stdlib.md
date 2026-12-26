@@ -6,12 +6,12 @@ Onion's standard library consists of built-in modules and interfaces for common 
 
 | Area | Modules |
 |------|---------|
-| **I/O & system** | `IO` (console), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
+| **I/O & system** | `IO` (console), `Terminal` (questions, colours, progress), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
 | **Network** | `Http` (HTTP client), `Url` (addresses, part by part), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
-| **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), `Pair` (two typed values) |
+| **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), [`Lazy`](#lazy) (one value at a time), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (dot-notation config access) |
@@ -143,6 +143,61 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+## Terminal Module
+
+For a command that talks with the person who runs it: questions, colours and progress (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Question | Gives |
+|---|---|
+| `Terminal::ask(q)` | a text that is not empty |
+| `Terminal::ask(q, preset)` | the text, or `preset` |
+| `Terminal::ask(q) { s -> ... }` | what the block gives. `null` or an `IllegalArgumentException` asks again |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | a `Boolean`, from `y`/`yes`/`n`/`no` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | one of the choices |
+| `Terminal::password(q)` | the text, as typed |
+
+- Questions and progress go to standard error, so `tool > out.txt` keeps only the results.
+- They also work from a pipe: `yes | tool`. When the input ends, a question with a preset takes it. The others
+  throw `UncheckedIOException`.
+- `Terminal::isInteractive()` is false when the input or the output is a pipe or a file.
+
+### Colours
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`,
+  `Terminal::gray`, `Terminal::bold`, `Terminal::dim` and `Terminal::underline` take any value and give a `String`.
+- They colour only at a terminal. `NO_COLOR=1` turns them off, `FORCE_COLOR=1` turns them on for a pipe.
+- `Terminal::useColor(false)` is for a `--no-color` flag of your own; `Terminal::useColor(null)` goes back to the
+  environment. `Terminal::usesColor()` tells which it is.
+- `Terminal::plain(text)` takes the colours out again.
+
+### Progress
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` draws a bar with the time left. Without a terminal, as in CI, it draws nothing. Several threads
+may call `step()` or `step(n)`. `done()` is the count so far.
 
 ## System Module
 
@@ -966,6 +1021,31 @@ foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 0
 - The compiler calls `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` and
   `Interval::of` for these. `Interval::of(a, b, true)` is `a..b`, and `false` leaves the end out.
 
+## Lazy
+
+`xs.lazy` gives the values of any `Iterable` one at a time, when something asks for the next one
+(`onion.Lazy`). Use it when a step is slow, when there are many values, or when they have no end:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Steps that give another `Lazy`, and do no work yet: `map`, `filter`, `filterNot`, `mapNotNull`,
+  `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach` and every other method of an `Iterable` do the work, from the start each time.
+  `toList` keeps the result.
+- `Lazy::iterate(first) { x -> next }` has no end. `Lazy::generate { ... }` ends at the first `null`.
+  `Lazy::of(xs)` is `xs.lazy`.
+- On one without an end, ask only for what has an answer: `take(n)`, `find`, `first`, `any`.
+  `toList` or `sum` would never return.
+
 ## Iterable Methods
 
 The methods every `Iterable` has: a range, a `Deque`, `m.values()`, a `List`, a `Set`.
@@ -1034,6 +1114,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]

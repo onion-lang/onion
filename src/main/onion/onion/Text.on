@@ -251,6 +251,7 @@ private:
 
   // Terminal columns a string occupies: 2 per full-width character, 0 per combining mark, else 1.
   static def displayWidth(s: String): Int {
+    if s.indexOf("\u001b") >= 0 { return displayWidth(Terminal::plain(s)) }
     if isAscii(s) { return s.length() }
     var w = 0
     var i = 0

@@ -934,6 +934,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "foldLeft" => return "fold"
       case "inject" => return "fold"
       case "sumOf" => return "sumBy"
+      case "asSequence" | "iter" => return "lazy"
       case "toMutableList" | "toArrayList" => return "toList"
       case "toMutableSet" | "toHashSet" => return "toSet"
       case "unique" => return "distinct"

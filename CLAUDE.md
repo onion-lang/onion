@@ -199,6 +199,7 @@ Source Files (.on)
 
 **Standard Library** (`src/main/onion/onion/*.on`, `module onion`):
 - `IO` - Console I/O (println, readLine)
+- `Terminal` - `Terminal::ask("Port?") { s -> s.toIntOrNull() }`, `confirm(q, false)`, `choose(q, xs)`, `password(q)`, colours (`Terminal::green("ok")`, off for a pipe and `NO_COLOR`), `Terminal::progress("Copying", files) { f -> ... }`
 - `Strings` - String utilities
 - `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid, `token()` for secrets)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)
@@ -242,6 +243,7 @@ Source Files (.on)
 - `Shape`, `Shapes` - Bidirectional correspondence between external text and a typed value
 - `Scalars` - Strict scalar parsing for boundary derivations
 - `Range` - The runtime type behind `a..b`/`a..<b` range literals, `Iterable[Int]`
+- `Lazy` - `xs.lazy.map { slow(x) }.find { ... }` works out one value at a time; `Lazy::iterate(1) { n -> n * 2 }`, `Lazy::generate { nextOrNull() }`
 - `Interval` - `a..b` of other bounds: `foreach day in from..to` (LocalDate), `1L..n`, `'a'..'z'`; `x in 0.0..<1.0` or any `Comparable`
 - `FileResource`, `HttpResource` - The objects behind the `file"…"`/`http"…"` literals: bundle a path/URL with its read/write or request operations
 - `Resources` - The default-imported factory functions (`file`, `http`, `re`, `duration`) backing the `file"…"`/`http"…"`/`re"…"`/`duration"1h30m"` literals; the literal and the bare function call are exactly equivalent

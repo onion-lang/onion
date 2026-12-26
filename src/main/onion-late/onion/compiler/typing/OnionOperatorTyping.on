@@ -140,8 +140,16 @@ final class OnionOperatorTyping {
     return new TypedAST.IntValue(1)
   }
 
-  def bumped(kind: Object, t: TypedAST.Type, old: TypedAST.Term): TypedAST.Term =
-    host.binaryTerm(kind, t, old, incrementOne(t))
+  /** `old` plus or minus one; the number in a box (`var (i, j) = pair`) goes back into one. */
+  def bumped(kind: Object, t: TypedAST.Type, old: TypedAST.Term): TypedAST.Term {
+    if !old.isBasicType() {
+      val number = host.tryUnboxToNumeric(old)
+      val one = incrementOne(number.`type`())
+      // A Byte, Short or Char is added to as an Int; boxing takes the value as it is, so it is cut back first.
+      return host.boxing(castTo(host.binaryTerm(kind, one.`type`(), number, one), number.`type`()))
+    }
+    return host.binaryTerm(kind, t, old, incrementOne(t))
+  }
 
   static def terms3(a: TypedAST.Term, b: TypedAST.Term, c: TypedAST.Term): TypedAST.Term[] {
     val xs = new TypedAST.Term[3]
@@ -712,7 +720,7 @@ public:
     if termNode is AST.Indexing && !(operand is TypedAST.RefArray) && hasNumericType(tryUnboxAny(operand)) {
       return typePostUpdateIndexed(node, termNode as AST.Indexing, kind, context)
     }
-    if !operand.isBasicType() || !hasNumericType(operand) {
+    if isNullable(operand.`type`()) || !hasNumericType(tryUnboxAny(operand)) {
       var reported = false
       if node is AST.UnaryExpression { reported = reportNullableUnaryOperandIfPresent(node as AST.UnaryExpression, operand) }
       if !reported {

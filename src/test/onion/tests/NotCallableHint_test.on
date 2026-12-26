@@ -1,0 +1,31 @@
+import { regression.ShellSuite }
+
+/** `next(req)` on a value that is no function names the method to call, and a wrong name in `Files` the right one. */
+class NotCallableHintSpec extends ShellSuite {
+  def said(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("a call of a value that holds an interface names its one method") {
+      val server = "import { onion.Server }\nval srv = Server::start(\"localhost\", 0)\n"
+      assert(said(server + "srv.use { req, next -> next(req) }").contains("`.handle(Server.Request)`"))
+      assert(said(server + "srv.use { req, next -> next.call() }").contains("`.handle(Server.Request)`"))
+      assert(said("val o: Runnable = () -> println(\"x\")\no()").contains("`.run()`"))
+      assertEquals(["E0005"], errorCodes("val o: Runnable = () -> println(\"x\")\no()", "Test.on", 10))
+    }
+
+    test("an interface with more methods, and a function of the same name, are as before") {
+      assert(!said("interface Two { def a(): Int; def b(): Int }\ndef f(t: Two): Int = t()").contains("`.a"))
+      assert(said("def run(run: Int): Int = run\ndef go(o: Runnable): Int = run(1)").isEmpty())
+      assertEquals("fn", captureScript("def o(): String = \"fn\"\ndef go(o: Runnable): String = o()\nprintln(go(() -> { }))", "None", []).output().trim())
+    }
+
+    test("a name of another language in Files") {
+      foreach (name, right) in ["parent": "getParent", "dirname": "getParent", "basename": "getFileName", "name": "getFileName", "deleteAll": "deleteDir"] {
+        assert(said("import { onion.Files }\nprintln(Files::" + name + "(\"a/b\"))").contains(right), name)
+      }
+      assert(said("import { onion.Files }\nprintln([\"a/b\"].map(Files::name))").contains("getFileName"))
+    }
+  }
+}
+new NotCallableHintSpec().run()

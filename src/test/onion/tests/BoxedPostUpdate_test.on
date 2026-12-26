@@ -1,0 +1,38 @@
+import { regression.ShellSuite }
+
+/** `i++` on a number that is held in a box, as the parts of a `Pair` are. */
+class BoxedPostUpdateSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program, "None", []).output().replace("\r", "").trim()
+
+public:
+  def this {
+    test("a destructured pair counts up and down") {
+      assertEquals("3 -1", printed("var (i, j) = new Pair(0, 0L)\ni++; j--; i += 2\nprintln(i + \" \" + j)"))
+      assertEquals("2", printed("var (i, j) = new Pair(0, 0)\nval f = () -> { i++ }\nf.call(); f.call()\nprintln(i + j)"))
+    }
+
+    test("the value of i++ is the one before") {
+      assertEquals("1 2", printed("var i: JInteger = 1\nval old = i++\nprintln(old + \" \" + i)"))
+    }
+
+    test("fields, static fields and array elements") {
+      val c = "class C { public: var n: JInteger = 1; static var s: JLong = 5L }\nval c = new C()\n"
+      assertEquals("2 4", printed(c + "c.n++; C::s--\nprintln(c.n + \" \" + C::s)"))
+      assertEquals("5", printed("val a = new JInteger[1]\na[0] = 4\na[0]++\nprintln(a[0])"))
+    }
+
+    test("every kind of number, and a small one wraps around") {
+      assertEquals("2.5", printed("var d: JDouble = 1.5\nd++\nprintln(d)"))
+      assertEquals("b", printed("var c: JCharacter = 'a'\nc++\nprintln(c)"))
+      assertEquals("-128", printed("var b: JByte = 127 as Byte\nb++\nprintln(b)"))
+      assertEquals("32767", printed("var s: JShort = (-32768) as Short\ns--\nprintln(s)"))
+    }
+
+    test("a nullable number, a String and a val are errors") {
+      assertEquals(["E0070"], errorCodes("var n: Int? = 1\nn++", "Test.on", 10))
+      assertEquals(["E0001"], errorCodes("var s = \"a\"\ns++", "Test.on", 10))
+      assertEquals(1, errorCodes("val (i, j) = new Pair(0, 0)\ni++", "Test.on", 10).size)
+    }
+  }
+}
+new BoxedPostUpdateSpec().run()

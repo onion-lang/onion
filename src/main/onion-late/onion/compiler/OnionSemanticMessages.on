@@ -516,6 +516,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if isMapType(targetType) { foreignMapName(name) }
       else if isListType(targetType) || isIterableNotList(targetType) { foreignCollectionName(name) }
       else if isClassNamed(targetType, "java.lang.String") { foreignStringName(name) }
+      else if typeName(targetType) == "Files" { foreignStaticName(targetType, name) }
       else { null }
     return appendSuggestion(baseMessage, if foreign != null { format1(message("suggestion.didYouMean"), foreign) } else { formatSuggestion(name, candidates) })
   }
@@ -1184,10 +1185,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "mkdir" || name == "createDirs" || name == "makeDirs" || name == "createDirectories" || name == "createDirectory" { return "mkdirs" }
       if name == "lines" || name == "readAllLines" { return "readLines" }
       if name == "remove" || name == "unlink" { return "delete" }
-      if ["deleteRecursively", "deleteRecursive", "removeDir", "rmtree", "deleteDirectory", "removeAll"].contains(name) { return "deleteDir" }
+      if ["deleteRecursively", "deleteRecursive", "removeDir", "rmtree", "deleteDirectory", "removeAll", "deleteAll", "deleteTree"].contains(name) { return "deleteDir" }
       if name == "relativize" || name == "relativePath" { return "relativeName" }
       if name == "listDir" || name == "listdir" || name == "readDir" { return "list" }
       if name == "rename" { return "move" }
+      if ["parent", "dirname", "parentDir", "directory"].contains(name) { return "getParent" }
+      if ["name", "basename", "fileName", "filename"].contains(name) { return "getFileName" }
       if name == "extension" || name == "extname" || name == "getExtension" { return "ext" }
     }
     if owner == "onion.Archive" && ["list", "listEntries", "names"].contains(name) { return "entries" }
@@ -1976,7 +1979,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       val migrates = if items.length > 9 { isTrue(items[9]) } else { !isUnqualifiedCall }
       suggestion = message(if migrates { "suggestion.onionMathRandomInt" } else { "suggestion.onionMathRandomIntByHand" })
     } else if name == "call" && !calledStatically && memberName == null {
-      suggestion = format1(message("suggestion.notAFunction"), typeName(targetType))
+      val only = onion.compiler.typing.TypeRelations::onlyAbstractMethod(targetType as Object)
+      suggestion =
+        if only == null { format1(message("suggestion.notAFunction"), typeName(targetType)) }
+        else { format(message("suggestion.callItsMethod"), [typeName(targetType), signature(".", only as TypedAST.Method)]) }
     } else if argTypes.length == 0 && conversionTarget(name) != null && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.numericConversion"), conversionTarget(name) as String)
     } else if (fieldNamed(targetType, name) && !(items.length > 5 && isTrue(items[5]))) ||

@@ -49,7 +49,7 @@ type_param            ::= id ['extends' type]
 
 class_decl            ::= modifiers 'class' id type_params?
                          ['(' primary_param (',' primary_param)* ','? ')']
-                         ['extends' type ['(' terms? ')']]
+                         ['extends' type ['(' arguments? ')']]
                          ['conforms' type (',' type)*]
                          ('{' default_section? access_section* '}' | ';' | )
 primary_param         ::= ((access | 'internal')? ('val' | 'var'))? argument
@@ -65,7 +65,7 @@ record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['fro
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
                          '{' (enum_constant (',' enum_constant)* ','? ';'? default_section?
                          | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
-enum_constant         ::= id ['(' terms? ')']
+enum_constant         ::= id ['(' arguments? ')']
 
 default_section       ::= (modifiers? (member_decl | nested_type_decl))*
 access_section        ::= access ':' (modifiers? (member_decl | nested_type_decl))*
@@ -84,7 +84,7 @@ method_decl           ::= 'def' modifiers id type_params?
                          ['(' args? ')'] [':' return_type] [throws_clause]
                          (block | '=' term eos | eos)
 constructor_decl      ::= 'def' 'this'
-                         ['(' args? ')'] [':' 'this' '(' terms? ')'] [throws_clause] block ';'?
+                         ['(' args? ')'] [':' 'this' '(' arguments? ')'] [throws_clause] block ';'?
 throws_clause         ::= 'throws' (id | fqcn) (',' (id | fqcn))*
 
 function_decl         ::= modifiers 'def' id type_params?
@@ -139,12 +139,12 @@ assign_op             ::= '=' | '+=' | '-=' | '*=' | '/=' | '%='
 
 expression            ::= ... (see parser for full precedence table)
 primary               ::= id
-                       | id type_arguments '(' terms? ')'
-                       | id '(' terms? ')'
+                       | id type_arguments '(' arguments? ')'
+                       | id '(' arguments? ')'
                        | type '::' id
-                       | type '::' id '(' terms? ')'
-                       | type '::' id type_arguments '(' terms? ')'
-                       | 'new' type ('[' terms? ']' | ['(' terms? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)
+                       | type '::' id '(' arguments? ')'
+                       | type '::' id type_arguments '(' arguments? ')'
+                       | 'new' type ('[' terms? ']' | ['(' arguments? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)
                        | list_literal
                        | lambda
                        | if_expr                                    (* as an operand, `n + if c { 1 } else { 2 }`; not in a condition *)
@@ -172,6 +172,7 @@ trailing_param        ::= id [':' type_no_arrow]
 
 list_literal          ::= '[' terms? ']'
 terms                 ::= term (',' term)* ','?
+arguments             ::= term (',' term)* ['...'] ','?
 eos                   ::= ';' | NEWLINE+
 id                    ::= ([a-z] | [A-Z] | '_') ([a-z] | [A-Z] | [0-9] | '_')*
 fqcn                  ::= id ('.' id)+

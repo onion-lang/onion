@@ -487,7 +487,24 @@ public:
     val made: TypedAST.Term? = withFunctionValues(node, node.argsList(), context, () -> calls.typeMethodCall(node, context, expected))
     return if made == null { Absent::noTerm() } else { calls.throughAccessor(made as TypedAST.Term) }
   }
+  /** `xs...`: a term that stands for one element of `xs`. */
+  def spread(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
+    val made: TypedAST.Term? = typed(node.argsList()[0], context, Absent::noType())
+    if made == null { return Absent::noTerm() }
+    val list = made as TypedAST.Term
+    val tp = list.`type`()
+    val element: TypedAST.Type? =
+      if tp.isArrayType() { (tp as TypedAST.ArrayType).base() } else { lowering.iterableElementType(tp) }
+    if element == null {
+      val wanted = bodyContext.table().loadOrNull("java.lang.Iterable")!!
+      typing.report(SemanticError::INCOMPATIBLE_TYPE, node.argsList()[0], Items::of(wanted, tp))
+      return Absent::noTerm()
+    }
+    val parts = bodyContext.table().loadOrNull("onion.runtime.ArrayParts")!!
+    return new TypedAST.Spread(node.location(), list, TypeCheckingHelpers::effectiveType(element as TypedAST.Type), parts, parts.methods("spread")[0])
+  }
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    if AST::isSpread(node) { return spread(node, context) }
     references.inArguments(node.argsList(), context)
     references.trailingLambda(node, context)
     return withFunctionValues(node, node.argsList(), context, () -> calls.typeUnqualifiedMethodCall(node, context, expected)) as TypedAST.Term

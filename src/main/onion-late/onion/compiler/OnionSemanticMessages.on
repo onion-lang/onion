@@ -207,6 +207,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "ABSTRACT_METHOD_WITH_BODY" => return "error.semantic.abstractMethodWithBody|s0"
       case "MAP_NOT_DIRECTLY_ITERABLE" => return "error.semantic.mapNotDirectlyIterable|t0"
       case "FOREACH_PAIR_NOT_MAP" => return "error.semantic.foreachPairNotMap|t0"
+      case "SPREAD_WITHOUT_VARARGS" => return "error.semantic.spreadWithoutVarargs"
       case "DURATION_LITERAL_INVALID" => return "error.semantic.durationLiteralInvalid|s0"
       case "REGEX_PATTERN_INVALID" => return "error.semantic.regexPatternInvalid|s0"
       case "REGEX_GROUP_MISMATCH" => return "error.semantic.regexGroupMismatch|s0|s1|N0=capture group|B1=binding/was given/were given"
@@ -1938,7 +1939,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         suggestion = andThen(suggestion, format1(message("suggestion.writeInstead"), "xs.sortedBy { x -> ... }` / `xs.sortedWith(comparator)"))
       } else if signatures.size() == 1 && argTypes.length > 0 {
         val params = shownArguments(extensions[0])
-        val found = argumentHint(params, null, params.length, argTypes)
+        // `f(xs: Int...)` takes any number of them.
+        val many = params.length > 0 && isArray(params[params.length - 1]) && argTypes.length > params.length
+        val found = if many { null } else { argumentHint(params, null, params.length, argTypes) }
         if found != null { suggestion = andThen(suggestion, found as String) }
       }
     } else if !extensionCandidates.isEmpty() {
@@ -2022,18 +2025,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         val params = m.arguments()
         val last: Object = params[params.length - 1]
         val actual: Object? = argTypes[argTypes.length - 1]
-        if isArray(last) && asArray(last).dimension() == 1 && !asArray(last).component().isBasicType() && actual != null &&
-            isListType(strip(actual)) && listElementsFit(actual as Object, asArray(last)) && snippetCompiles(actual as Object, asArray(last)) {
+        if isArray(last) && asArray(last).dimension() == 1 && actual != null &&
+            isListType(strip(actual)) && listElementsFit(actual as Object, asArray(last)) {
           var fits = true
           for var i: Int = 0; i < params.length - 1; i++ { if !argPassable(params[i], argTypes[i]) { fits = false } }
           if fits {
             // Its other arguments are checked without nullability, so a `T?` one would be the next error (#3125).
             val otherNullable = if nullableArg != null { nullableArg } else { nullableSlot(params, argTypes, params.length - 1) }
             val before = if otherNullable != null { andThen(withHexDigitB, nullableArgumentHint(otherNullable as Object[])) } else { withHexDigitB }
-            val written = OnionTypeForms::componentWrittenForm(asArray(last).component()) + "[0]"
             // A `List[T]?` needs `!!` first, or the suggested call is itself E0070 (#2903).
             val receiver = if argTypes[argTypes.length - 1].isNullable() { "list!!" } else { "list" }
-            listHint = andThen(before, format(message("suggestion.listToVarargs"), [written, receiver]))
+            listHint = andThen(before, format1(message("suggestion.listToVarargs"), receiver))
           }
         }
       }

@@ -103,8 +103,8 @@ A subclass method with the same name never replaces an inherited default.
 
 ### Varargs
 
-A trailing `Type...` parameter collects extra arguments into an array;
-passing an array directly also works:
+A trailing `Type...` parameter collects extra arguments into an array.
+`xs...` hands over the elements of a list you already have:
 
 ```onion
 def join(parts: String...): String {
@@ -113,9 +113,15 @@ def join(parts: String...): String {
   return r
 }
 
+val rest = ["b", "c"]
 join("a", "b", "c")   // "abc"
-join(existingArray)   // array passes through
+join("a", rest...)    // "abc"
 ```
+
+- `xs...` is the last argument. `xs` is a `List`, a `Set`, a range, any other `Iterable`, or an array.
+- It works with every `T...` parameter: a constructor's, an extension method's, or a Java method's, such as
+  `String::format("%s-%s", parts...)`.
+- Where there is no `T...` parameter, it is E0133.
 
 A lambda in a varargs position converts to the element type, as anywhere else:
 

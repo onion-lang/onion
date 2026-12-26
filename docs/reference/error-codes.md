@@ -2104,6 +2104,18 @@ val limit = duration"5 minutes"   // E0131
 
 Fix: write numbers with the units `w`, `d`, `h`, `m`, `s` and `ms`, from large to small: `duration"5m"`, `duration"1h30m"`.
 
+### `E0133` — `xs...` without a `T...` parameter
+
+`f(xs...)` hands the elements of `xs` to a parameter declared `T...`. The call has none at that place.
+
+```onion
+def area(w: Int, h: Int): Int = w * h
+val size = [3, 4]
+area(size...)   // E0133
+```
+
+Fix: pass the elements one by one, `area(size[0], size[1])`, or declare the parameter `T...`.
+
 ### `E0060` — Regex capture group / binding count mismatch
 
 A `case re"..." (b1, b2, ...)` pattern (or a `record ... from re"..."`
@@ -2312,6 +2324,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0130` | field … is left without a value |
 | `E0131` | "…" is not a length of time |
 | `E0132` | … is too large, takes too many values, or is nested too deeply |
+| `E0133` | `xs...` fills a parameter declared `T...`, and there is none here |
 
 ## See also
 

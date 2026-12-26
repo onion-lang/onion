@@ -44,6 +44,11 @@ final class OnionCallArguments {
   def assign(node: AST.Node, expected: TypedAST.Type, actual: TypedAST.Term, method: TypedAST.Method?, index: Int,
              element: Boolean): TypedAST.Term? {
     if isDictionarySlot(method, index) { return actual }
+    if actual is TypedAST.Spread {
+      if element { return actual }
+      host.report(SemanticError::SPREAD_WITHOUT_VARARGS, node, new Object[0])
+      return null
+    }
     if actual.isNullType() && method != null && isClassTypeVariable(method as TypedAST.Method, index, element) {
       val primitive: TypedAST.BasicType? = helpers.primitiveOfNonNullBox(expected)
       if primitive != null {
@@ -87,7 +92,7 @@ final class OnionCallArguments {
     }
     if failed { return Absent::noTerms() }
 
-    if params.length == expectedArgs.length {
+    if params.length == expectedArgs.length && !(params[params.length - 1] is TypedAST.Spread) {
       val lastParam = params[params.length - 1]
       val lastType = CallParts::typeOf(lastParam)
       if lastType.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, lastType) {
@@ -104,7 +109,7 @@ final class OnionCallArguments {
       if r == null { failed = true } else { elements[i] = r as TypedAST.Term }
     }
     if failed { return Absent::noTerms() }
-    return CallParts::appended(fixedResults, new TypedAST.NewArrayWithValues(varargType, elements))
+    return CallParts::appended(fixedResults, TypedAST.Spread::packed(varargType, elements))
   }
 
   def typedArgument(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type?,

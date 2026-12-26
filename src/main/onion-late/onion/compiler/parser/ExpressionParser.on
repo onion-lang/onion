@@ -1202,14 +1202,26 @@ protected:
     return term()
   }
 
+  /** An argument of a call: `f(1, xs...)` hands the elements of `xs` to a `T...` parameter. No source can name the call that is. */
+  def handedExpr(): AST.Expression {
+    val e = argumentExpr()
+    if e is AST.NamedArgument || kind(1) != K::ELLIPSIS { return e }
+    val given = new ArrayList[AST.Expression]()
+    given.add(e)
+    return new AST.UnqualifiedMethodCall(p(next()), AST::SPREAD, given, new ArrayList[AST.TypeNode]())
+  }
+
   def terms(): JList[AST.Expression] {
     enterOperand()
     try {
       eols()
       if kind(1) == K::RPAREN { return NO_EXPRS }
       val args = new ArrayList[AST.Expression]()
-      args.add(argumentExpr())
-      while another(K::RPAREN) { args.add(argumentExpr()) }
+      args.add(handedExpr())
+      while another(K::RPAREN) {
+        if AST::isSpread(args[args.size() - 1]) { expect(K::RPAREN) }
+        args.add(handedExpr())
+      }
       eols()
       return args
     } finally {

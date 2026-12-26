@@ -180,6 +180,10 @@ public:
   static def M_SEALED(): Int = 2048
   static def M_SYNTHETIC_RECORD(): Int = 8192  // Auto-generated record methods (equals, hashCode, toString, copy)
   static def DoStatementParameter(): String = "_unused"
+
+  /** The name of the call that `xs...` in an argument list is: no source can write it. */
+  static val SPREAD: String = "..."
+  static def isSpread(e: Object): Boolean = e is UnqualifiedMethodCall && (e as UnqualifiedMethodCall).name() == SPREAD
   /** A local value introduced by rewriting a do-binding. */
   static def M_DO_BINDING(): Int = 65536  // A local `val` the rewriter makes from a do-block bind; it warns as the bind's parameter would
   /** A local function can refer to its own name in its body. */

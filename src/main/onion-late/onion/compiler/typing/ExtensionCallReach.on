@@ -135,7 +135,9 @@ public:
   }
   def prepared(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], expectedArgs: TypedAST.Type[],
                fillDefaults: Boolean): TypedAST.Term[] {
-    val processed = calls.processParamsWithExpected(node, staticArgs, expectedArgs, null)
+    val processed: TypedAST.Term[]? =
+      if method.isVararg() { calls.prepareCallParams(node, java.util.Collections::emptyList(), method, staticArgs, expectedArgs) }
+      else { calls.processParamsWithExpected(node, staticArgs, expectedArgs, null) }
     if processed == null { return null }
     val ps = processed as TypedAST.Term[]
     if fillDefaults { return withDefaults(method, ps) }

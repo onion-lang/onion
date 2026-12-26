@@ -213,7 +213,7 @@ public:
       val last = expectedArgs[expectedArgs.length - 1]
       if !last.isArrayType() { return false }
       val component = asArray(last).base()
-      if params.length < fixedCount { return false }
+      if params.length < fixedCount || TypedAST.Spread::misplaced(params, fixedCount) { return false }
       for var i: Int = 0; i < fixedCount; i++ {
         if !assignable(expectedArgs[i], params[i].`type`(), table) { return false }
       }
@@ -229,6 +229,7 @@ public:
       return true
     }
     if params.length < method.minArguments() || params.length > expectedArgs.length { return false }
+    if TypedAST.Spread::endsWithOne(params) { return false }
     for var i: Int = 0; i < params.length; i++ {
       if !(applicableAt(method, expectedArgs, i, params[i].`type`(), table) ||
            TypedAST.TypeRules::emptyCollectionLiteralAccepts(expectedArgs[i], params[i])) { return false }

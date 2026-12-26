@@ -194,7 +194,7 @@ final class OnionConstructorBodies {
       if c.isVararg() {
         val formals = host.substitutedFormals(targetClass, c)
         val fixed = formals.length - 1
-        if formals.length > 0 && formals[fixed] is TypedAST.ArrayType && params.length >= fixed {
+        if formals.length > 0 && formals[fixed] is TypedAST.ArrayType && params.length >= fixed && !TypedAST.Spread::misplaced(params, fixed) {
           val arrayType = formals[fixed] as TypedAST.ArrayType
           var fits = true
           for var i: Int = 0; fits && i < fixed; i++ { fits = superSlotAccepts(applied, formals[i], params[i]) }
@@ -211,15 +211,15 @@ final class OnionConstructorBodies {
             for var i: Int = fixed; i < params.length; i++ {
               val p = params[i]
               var unboxed = p
-              if arrayType.base() is TypedAST.BasicType && !p.isBasicType() {
+              if arrayType.base() is TypedAST.BasicType && !p.isBasicType() && !(p is TypedAST.Spread) {
                 val bt: TypedAST.BasicType? = host.unboxedType(p.`type`())
                 if bt != null { unboxed = host.unboxing(p, bt as TypedAST.BasicType) }
               }
-              elements[i - fixed] = host.adaptArgument(unboxed, arrayType.base())
+              elements[i - fixed] = if p is TypedAST.Spread { p } else { host.adaptArgument(unboxed, arrayType.base()) }
             }
             val all = new TypedAST.Term[fixed + 1]
             for var i: Int = 0; i < fixed; i++ { all[i] = fixedArgs[i] }
-            all[fixed] = new TypedAST.NewArrayWithValues(arrayType, elements)
+            all[fixed] = TypedAST.Spread::packed(arrayType, elements)
             result.add(new SuperMatch(one(c), all))
           }
         }
@@ -273,7 +273,7 @@ final class OnionConstructorBodies {
     }
     // Exact matching is substitution-blind: retry against the substituted signatures with boxing.
     var first = new SuperMatch(matched0, params0OrNull)
-    if matched0.length == 0 && params0OrNull != null { first = findSuperConstructorWithBoxing(targetClass, params0OrNull as TypedAST.Term[]) }
+    if matched0.length == 0 && params0OrNull != null && !TypedAST.Spread::endsWithOne(params0OrNull as TypedAST.Term[]) { first = findSuperConstructorWithBoxing(targetClass, params0OrNull as TypedAST.Term[]) }
     var chosen = first
     if first.ctors.length == 1 && params0OrNull != null && !hasNull(params0OrNull as TypedAST.Term[]) {
       chosen = fitSuperTypeVariableSlots(targetClass, first.ctors[0], superInits, params0OrNull as TypedAST.Term[], first.params, context)

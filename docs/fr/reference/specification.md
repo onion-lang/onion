@@ -6,7 +6,7 @@ Cette page résume la syntaxe et la sémantique d'Onion telles que le compilateu
 <!-- en: fe2f18f744 -->
 ## Structure lexicale
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Mots-clés
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Un mot-clé peut servir d'identificateur entre accents graves : `` `class` ``.
+
+Deux groupes se passent d'accents graves là où ils ne peuvent pas être des mots-clés :
+
+- `type`, `record`, `instance` et `forward` sont des noms, sauf si une déclaration suit : `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Tout mot-clé sauf `class`, `this`, `super` et `new` est un nom après `.`, `?.` ou `::`, et après `def` suivi d'une signature : `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` reste réservé, mais il est retiré : l'utiliser donne l'erreur E0117. Écrivez `this` pour l'instance courante.
 

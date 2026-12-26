@@ -6,7 +6,7 @@ Diese Seite fasst Syntax und Semantik von Onion zusammen, wie sie der aktuelle C
 <!-- en: fe2f18f744 -->
 ## Lexikalische Struktur
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Schlüsselwörter
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Ein Schlüsselwort lässt sich als Bezeichner verwenden, wenn es in Backticks steht: `` `class` ``.
+
+Zwei Gruppen brauchen dort keine Backticks, wo sie keine Schlüsselwörter sein können:
+
+- `type`, `record`, `instance` und `forward` sind Namen, sofern keine Deklaration folgt: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Jedes Schlüsselwort außer `class`, `this`, `super` und `new` ist nach `.`, `?.` oder `::` ein Name, ebenso nach `def` mit einer Signatur: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` ist weiterhin reserviert, aber abgeschafft: Es ergibt den Fehler E0117. Schreiben Sie `this` für die aktuelle Instanz.
 

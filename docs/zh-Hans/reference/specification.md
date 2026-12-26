@@ -6,7 +6,7 @@
 <!-- en: fe2f18f744 -->
 ## 词法结构
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### 关键字
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 用反引号转义后，关键字可以用作标识符：`` `class` ``。
+
+有两组关键字，在不可能是关键字的位置上不需要反引号：
+
+- `type`、`record`、`instance` 和 `forward`，只要后面不是声明，就是普通名称：`val type = 1`、`record Token(type: Kind)`、`foreach record in rows { }`。
+- 除 `class`、`this`、`super` 和 `new` 之外的任何关键字，在 `.`、`?.` 或 `::` 之后，以及在带有签名的 `def` 之后，都是普通名称：`p.or(q)`、`token.type()`、`Thread::yield()`、`def is(kind: Kind): Boolean`。
 
 `self` 仍是保留字，但已停用：使用它是错误 E0117。当前实例请写作 `this`。
 

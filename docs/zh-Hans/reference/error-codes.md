@@ -1997,7 +1997,7 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 修正：改正模式。
 
 <!-- en: ccfba498e0 -->
-### `E0131` — 无效的时长字面量
+### `E0131`：无效的时长字面量
 
 `duration"..."` 字面量的文本不是时长。
 
@@ -2005,7 +2005,7 @@ val p = re"(unclosed"   // E0059: invalid regular expression literal
 val limit = duration"5 minutes"   // E0131
 ```
 
-解决办法：用单位 `w`、`d`、`h`、`m`、`s` 和 `ms` 书写数字，从大到小：`duration"5m"`、`duration"1h30m"`。
+修正：用单位 `w`、`d`、`h`、`m`、`s` 和 `ms` 书写数字，从大到小：`duration"5m"`、`duration"1h30m"`。
 
 <!-- en: eb89a48646 -->
 ### `E0060`：正则捕获组与绑定的个数不匹配

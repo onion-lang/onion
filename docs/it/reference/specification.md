@@ -6,7 +6,7 @@ Questa pagina riassume la sintassi e la semantica di Onion come le implementa il
 <!-- en: fe2f18f744 -->
 ## Struttura lessicale
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Parole chiave
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Le parole chiave si possono usare come identificatori racchiudendole tra apici inversi: `` `class` ``.
+
+Due gruppi non hanno bisogno degli apici inversi dove non possono essere parole chiave:
+
+- `type`, `record`, `instance` e `forward` sono nomi, a meno che non segua una dichiarazione: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Qualsiasi parola chiave tranne `class`, `this`, `super` e `new` è un nome dopo `.`, `?.` o `::`, e dopo `def` con una firma: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` è riservata ma ritirata: è l'errore E0117. Scrivi `this` per l'istanza corrente.
 

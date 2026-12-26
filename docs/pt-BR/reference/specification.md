@@ -6,7 +6,7 @@ Esta página resume a sintaxe e a semântica do Onion conforme implementadas pel
 <!-- en: fe2f18f744 -->
 ## Estrutura léxica
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Palavras-chave
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Uma palavra-chave pode ser usada como identificador entre crases: `` `class` ``.
+
+Dois grupos dispensam as crases onde não podem ser palavras-chave:
+
+- `type`, `record`, `instance` e `forward` são nomes, a menos que uma declaração venha em seguida: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Qualquer palavra-chave, exceto `class`, `this`, `super` e `new`, é um nome depois de `.`, `?.` ou `::`, e depois de `def` com uma assinatura: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` continua reservada, mas foi aposentada: usá-la é o erro E0117. Escreva `this` para a instância atual.
 

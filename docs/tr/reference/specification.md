@@ -6,7 +6,7 @@ Bu sayfa, Onion'un söz dizimini ve anlamını şu anki derleyicinin gerçekledi
 <!-- en: fe2f18f744 -->
 ## Sözcüksel Yapı
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Anahtar Sözcükler
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Anahtar sözcükler, ters tırnak içine alınarak tanımlayıcı olarak kullanılabilir: `` `class` ``.
+
+İki grup, anahtar sözcük olamayacakları yerlerde ters tırnak gerektirmez:
+
+- `type`, `record`, `instance` ve `forward`, ardından bir bildirim gelmedikçe addır: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- `class`, `this`, `super` ve `new` dışındaki her anahtar sözcük; `.`, `?.` veya `::` işaretinden sonra ve imzası olan bir `def` sözcüğünden sonra addır: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` ayrılmıştır ama kullanımdan kalkmıştır: E0117 hatasıdır. Geçerli örnek için `this` yazın.
 

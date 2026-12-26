@@ -6,7 +6,7 @@ Trang này tóm tắt cú pháp và ngữ nghĩa của Onion như trình biên d
 <!-- en: fe2f18f744 -->
 ## Cấu trúc từ vựng
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Từ khóa
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Có thể dùng từ khóa làm định danh bằng cách đặt trong dấu backtick: `` `class` ``.
+
+Hai nhóm sau không cần dấu backtick ở những chỗ chúng không thể là từ khóa:
+
+- `type`, `record`, `instance` và `forward` là tên, trừ khi theo sau là một khai báo: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Mọi từ khóa trừ `class`, `this`, `super` và `new` đều là tên khi đứng sau `.`, `?.` hoặc `::`, và sau `def` có chữ ký: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` được dành riêng nhưng đã bỏ: đó là lỗi E0117. Hãy viết `this` cho thực thể hiện tại.
 

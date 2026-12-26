@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Пустой литерал принимает тип значения: `m[key] ?: []` для `Map[String, List[Int]]` — это `List[Int]`.
 - Два типа, у которых общий только `Object`, — ошибка: E0001 для `?:`, E0005 для метода.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Оператор Элвиса с управляющим выражением справа
 
 Справа от `?:` может стоять любое выражение, в том числе управляющее, например `throw` или `return`. Поэтому с `?:` удобно кратко сообщить об ошибке или рано выйти, если значения нет:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+В цикле `continue` пропускает отсутствующее значение, а `break` завершает цикл:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

@@ -6,7 +6,7 @@
 <!-- en: fe2f18f744 -->
 ## 어휘 구조
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### 키워드
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 키워드는 백틱으로 감싸면 식별자로 쓸 수 있습니다: `` `class` ``.
+
+다음 두 부류는 키워드일 수 없는 자리에서 백틱이 필요 없습니다.
+
+- `type`, `record`, `instance`, `forward`는 뒤에 선언이 오지 않으면 이름입니다: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- `class`, `this`, `super`, `new`를 제외한 모든 키워드는 `.`, `?.`, `::` 뒤에서, 그리고 시그니처가 있는 `def` 뒤에서 이름입니다: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self`는 여전히 예약어이지만 폐지되었습니다. 쓰면 오류 E0117입니다. 현재 인스턴스는 `this`로 적으세요.
 

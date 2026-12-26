@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Um literal vazio assume o tipo do valor: `m[key] ?: []` em um `Map[String, List[Int]]` é uma `List[Int]`.
 - Dois tipos que só compartilham `Object` são um erro: E0001 para `?:`, E0005 para um método.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis com uma expressão de controle à direita
 
 O lado direito de `?:` pode ser qualquer expressão, inclusive expressões de controle de fluxo como `throw` e `return`. Isso faz de `?:` uma forma concisa de falhar ou sair cedo quando falta um valor:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+Em um laço, `continue` pula um valor ausente e `break` encerra o laço:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

@@ -403,6 +403,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return format1(message("suggestion.writeInstead"), "xs.toSet") }
+    // `text.lines()` is Java's, which gives a stream.
+    if isListType(expected) && isClassNamed(actual, "java.util.stream.Stream") { return format1(message("suggestion.writeInstead"), "stream.toList()") }
     if isArray(expected) && (isListType(actual) || isArray(actual) && isClassNamed(asArray(actual as Object).base(), "java.lang.Object")) {
       val element = conversionName(asArray(expected as Object).base())
       if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
@@ -414,6 +416,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def argumentForm(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return "xs.toSet" }
+    if isListType(expected) && isClassNamed(actual, "java.util.stream.Stream") { return "stream.toList()" }
     val number = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       return if number == "Int" || number == "Long" || number == "Double" { "s.to" + number + "()" } else { null }
@@ -1228,6 +1231,49 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case _ => return null
       }
     }
+    val result = owner == "onion.Result" || owner == "onion.Result" + DOLLAR + "Ok" || owner == "onion.Result" + DOLLAR + "Err"
+    val option = owner == "onion.Option" || owner == "onion.Option" + DOLLAR + "Some" || owner == "onion.Option" + DOLLAR + "None"
+    if result || option {
+      name match {
+        case "unwrap" | "expect" => return if result { "getOrThrow" } else { "get" }
+        case "orElseThrow" => if result { return "getOrThrow" }
+        case "unwrapOr" | "unwrap_or" | "valueOr" | "getOrDefault" => return "getOrElse"
+        case "unwrapOrElse" | "unwrap_or_else" => return "orElseGet"
+        case "getOrNull" | "valueOrNull" => return "orNull"
+        case "andThen" | "and_then" => return "flatMap"
+        case "ifPresent" | "onSuccess" => return "forEach"
+        case _ => { }
+      }
+    }
+    if result {
+      name match {
+        case "getErrorOrNull" | "exceptionOrNull" | "failureOrNull" => return "errorOrNull"
+        case "isSuccess" | "is_ok" => return "isOk"
+        case "isFailure" | "isError" | "is_err" => return "isErr"
+        case "unwrapErr" | "unwrap_err" => return "getError"
+        case "mapErr" | "map_err" => return "mapError"
+        case "onFailure" | "onError" => return "forEachError"
+        case _ => return null
+      }
+    }
+    if option {
+      name match {
+        case "isPresent" | "isSome" | "nonEmpty" => return "isDefined"
+        case "isNone" => return "isEmpty"
+        case _ => return null
+      }
+    }
+    if owner == "onion.Future" {
+      name match {
+        case "then" | "thenApply" => return "map"
+        case "thenCompose" | "andThen" => return "flatMap"
+        case "thenAccept" => return "onSuccess"
+        case "catch" | "exceptionally" => return "recover"
+        case "join" | "get" => return "await"
+        case "awaitFor" => return "awaitTimeout"
+        case _ => return null
+      }
+    }
     // JUnit's and unittest's assertion names inside a FunSuite (#4020).
     if implementsType(asClassType(t as Object), "onion.test.FunSuite") {
       name match {
@@ -1849,7 +1895,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         if signatures.size() < 3 && seen.add(erasedArguments(m)) { signatures.add(signature("", m)) }
       }
       suggestion = format1(message("error.suggestion.candidates"), String::join(", ", signatures))
-      if signatures.size() == 1 && argTypes.length > 0 {
+      if signatures.size() == 1 && extensions[0].name() == "sorted" {
+        suggestion = andThen(suggestion, format1(message("suggestion.writeInstead"), "xs.sortedBy { x -> ... }` / `xs.sortedWith(comparator)"))
+      } else if signatures.size() == 1 && argTypes.length > 0 {
         val params = shownArguments(extensions[0])
         val found = argumentHint(params, null, params.length, argTypes)
         if found != null { suggestion = andThen(suggestion, found as String) }

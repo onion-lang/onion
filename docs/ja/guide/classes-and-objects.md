@@ -692,11 +692,14 @@ val n: Double = pick(1, 2.5)                            // T は Double
 - リストやマップのリテラルは、ほかの引数に合わせます。`Shape` と並ぶ `[new Square(2)]` は `List[Shape]` になります。
 - 変数に入ったリストの型は変わりません。ほかの引数がそのリストに合う必要があります。
 
-ラムダも、パラメータの型を書いてあれば手がかりになります：
+ラムダも手がかりになります。パラメータの型は、クラスやほかの引数から決まらないときだけ書きます：
 
 ```onion
 class Loader[K, V](val load: K -> V) {}
 val lengths = new Loader((k: String) -> k.length())     // Loader[String, Int]
+
+class Grid[T](val rows: Int, val cols: Int, val fill: (Int, Int) -> T) {}
+val grid = new Grid(2, 3, (r, c) -> r * 3 + c)          // Grid[Int]
 ```
 
 引数からの推論は、すべての型パラメータが引数によって決まる場合にのみ働きます。決め手が無い場合、raw なジェネリック型は従来どおりエラーになります（E0066）。期待型を注釈するか、型引数を明示してください：

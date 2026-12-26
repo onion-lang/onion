@@ -268,6 +268,17 @@ Collections::sort(xs, cmp)
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 
+A variable that holds a function converts too:
+
+```onion
+val size: String -> Int = s -> s.length()
+val sizes: Map[String, Int] = [:]
+sizes.computeIfAbsent("abc", size)
+val asJava: java.util.function.Function[String, Int] = size
+```
+
+The variable must be a `val`, or a parameter that is never assigned. Write `s -> f(s)` for a `var`.
+
 ### Primitive Type Arguments
 
 Onion boxes primitive type arguments at the generic-interface level, so

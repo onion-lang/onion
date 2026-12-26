@@ -1180,9 +1180,10 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
 - `Result::all(results)` — 全部の値を順に持つ `Ok`、または最初の `Err`: `Result::all(lines.map(parse))`
+- `Result::partition(results)` — 全部の値と全部のエラー: `val (rows, problems) = Result::partition(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` は `Err` で、`getError()` は `Ok` で例外を投げる
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
-- `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
+- `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()` / `res.errorOrNull()`
 - `res.getOrThrow()` / `res.getOrThrow(e -> customException)` — エラーを（`Throwable` でなければラップして）投げる、またはマッピングした例外を投げる
 - `res.forEach(action)` / `res.forEachError(action)`
 - `res.fold(e -> ifErr, v -> ifOk)` — 単一の値へ畳み込む

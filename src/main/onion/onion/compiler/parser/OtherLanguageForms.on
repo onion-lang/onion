@@ -33,7 +33,26 @@ final class OtherLanguageForms {
   static val ParallelAssignment: Pattern = re"(?:^|[{;])\s*(\w+\s*,\s*\w+)\s*=(?!=)"
   static val VariableSoFar: Pattern = re"\b(?:val|var)\s+\w+\s*(?::[^=,;]*)?=[^,;]*\z"
 
+  // An operator defined under its symbol: `def +(o: V)`, `def operator+(o: V)`.
+  static val OperatorMethod: Pattern = re"\bdef\s+(?:operator\s*)?([-+*/%<>=!\[\]]+)\s*\("
+
   static val LocalType: Pattern = re"\b(class|record|interface|enum)\s+[A-Za-z_]\w*"
+
+  /** The method Onion calls for an operator; null when it calls none. */
+  static def operatorMethod(symbol: String): String? =
+    symbol match {
+      case "+" => "plus(...)"
+      case "-" => "minus(...)"
+      case "*" => "times(...)"
+      case "/" => "div(...)"
+      case "%" => "rem(...)"
+      case "<<" => "add(...)"
+      case "==" | "!=" => "equals(other: Object?): Boolean"
+      case "<" | ">" | "<=" | ">=" | "<=>" => "compareTo(...): Int"
+      case "[]" => "get(...)"
+      case "[]=" => "set(...)"
+      case _ => null
+    }
 
 public:
   static def classify(found: String, expected: String, before: String, sourceLine: String): List[String]? {
@@ -41,6 +60,11 @@ public:
     if expected.contains("<ID>") && re"(?:^|[{;])\s*\z".matcher(before).find() {
       val local = LocalType.matcher(sourceLine)
       if local.find() && local.group(1) == found { return ["error.parsing.hint.local_type", found] }
+    }
+    val operator = OperatorMethod.matcher(sourceLine)
+    if operator.find() && before.length() >= operator.start() && before.length() <= operator.end() {
+      val method = operatorMethod(operator.group(1))
+      if method != null { return hint("def " + operator.group(1) + "(...)", "def " + method) }
     }
     val apart = takenApart(found, expected, before, sourceLine)
     if apart != null { return apart }

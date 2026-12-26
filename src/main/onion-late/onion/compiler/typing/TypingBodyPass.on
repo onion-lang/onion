@@ -49,6 +49,7 @@ final class TypingBodyPass {
   val declarations: DeclarationBodySupport
   val typeBodies: OnionTypeBodies
   val top: TopLevelHost
+  val notFound: java.util.IdentityHashMap[AST.Node, Boolean] = new java.util.IdentityHashMap[AST.Node, Boolean]()
   val checkedLookups: java.util.IdentityHashMap[Object, Boolean] = new java.util.IdentityHashMap[Object, Boolean]()
 
 public:
@@ -177,6 +178,8 @@ public:
   def identifier(node: AST.Id, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val lambda: AST.ClosureExpression? = references.forTarget(node, expected, context)
     if lambda != null { return closures.typeClosure(lambda, context, expected) }
+    val adapted: AST.ClosureExpression? = references.asInterface(node, expected, context)
+    if adapted != null { return closures.typeClosure(adapted, context, expected) }
     return names.typeIdentifier(node, context)
   }
 
@@ -345,23 +348,48 @@ public:
   def closureMatchesSam(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int =
     closures.matchesSam(node, context, target)
 
+  /**
+   * The call `typeIt` types. Where nothing takes a variable that holds a function, as in
+   * `map.computeIfAbsent(key, f)`, it is tried again with `f` as a lambda, which fits a Java interface.
+   */
+  def withFunctionValues(node: AST.Node, args: java.util.List[AST.Expression], context: LocalContext, typeIt: () -> TypedAST.Term?): TypedAST.Term? {
+    val lambdas = references.functionValues(args, context)
+    if lambdas == null { return typeIt.call() }
+    notFound.put(node, false)
+    val made = typeIt.call()
+    if !(notFound.remove(node) as Boolean) { return made }
+    val written = new java.util.ArrayList[AST.Expression](args)
+    for var i: Int = 0; i < args.size(); i++ { args.set(i, lambdas!!.get(i)) }
+    val fitted = typing.withSuppressedReporting(() -> typeIt.call())
+    if fitted == null {
+      for var i: Int = 0; i < args.size(); i++ { args.set(i, written.get(i)) }
+    }
+    return typeIt.call()
+  }
+  /** Whether [[withFunctionValues]] has another try for a call that found no method, so that nothing is reported yet. */
+  def triesAgain(node: AST.Node): Boolean {
+    if !notFound.containsKey(node) { return false }
+    notFound.put(node, true)
+    return true
+  }
+
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
-    val made: TypedAST.Term? = calls.typeMethodCall(node, context, expected)
+    val made: TypedAST.Term? = withFunctionValues(node, node.argsList(), context, () -> calls.typeMethodCall(node, context, expected))
     return if made == null { Absent::noTerm() } else { calls.throughAccessor(made as TypedAST.Term) }
   }
   def unqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     references.trailingLambda(node, context)
-    return calls.typeUnqualifiedMethodCall(node, context, expected)
+    return withFunctionValues(node, node.argsList(), context, () -> calls.typeUnqualifiedMethodCall(node, context, expected)) as TypedAST.Term
   }
   def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
     calls.typeMemberSelection(node, context)
   def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     references.trailingLambda(node)
-    return calls.typeStaticMethodCall(node, context, expected)
+    return withFunctionValues(node, node.argsList(), context, () -> calls.typeStaticMethodCall(node, context, expected)) as TypedAST.Term
   }
   def stringInterpolation(node: AST.StringInterpolation, context: LocalContext): TypedAST.Term =
     interpolation.typeInterpolation(node, context)
@@ -401,7 +429,7 @@ public:
     calls.typeSafeMemberSelection(node, context)
   def safeMethodCall(node: AST.SafeMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
-    return calls.typeSafeMethodCall(node, context, expected)
+    return withFunctionValues(node, node.argsList(), context, () -> calls.typeSafeMethodCall(node, context, expected)) as TypedAST.Term
   }
   def unaryNumeric(node: AST.UnaryExpression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typeUnaryNumeric(node, symbol, kind, context)
@@ -415,7 +443,7 @@ public:
     construction.typeNewArrayWithValues(node, context)
   def newObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
-    return construction.typeNewObject(node, context, expected)
+    return withFunctionValues(node, node.argsList(), context, () -> construction.typeNewObject(node, context, expected)) as TypedAST.Term
   }
   def anonymousObject(node: AST.AnonymousObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)

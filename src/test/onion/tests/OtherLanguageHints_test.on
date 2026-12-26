@@ -32,6 +32,22 @@ public:
       assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("val rest = xs.drop(1)"))
     }
 
+    test("an operator defined under its symbol") {
+      assert(text("class V {\npublic:\n  def +(o: V): V = o\n}\n").contains("`def plus(...)`"))
+      assert(text("class V {\npublic:\n  def operator==(o: V): Boolean = true\n}\n").contains("`def equals(other: Object?): Boolean`"))
+      assert(text("class V {\npublic:\n  def [](i: Int): Int = i\n}\n").contains("`def get(...)`"))
+      assert(text("class V {\npublic:\n  def <<(i: Int): V = this\n}\n").contains("`def add(...)`"))
+    }
+
+    test("what other languages call the methods of Result, Option and Future") {
+      val r = "val r: Result[Int, String] = Result::ok(1)\n"
+      assert(text(r + "println(r.unwrap())\n").contains("getOrThrow"))
+      assert(text(r + "println(r.isSuccess())\n").contains("isOk"))
+      assert(text(r + "println(r.exceptionOrNull())\n").contains("errorOrNull"))
+      assert(text("println(Option::some(1).isPresent())\n").contains("isDefined"))
+      assert(text("println(Future::async { 1 }.thenApply { n -> n })\n").contains("map"))
+    }
+
     test("several variables in one statement, and parameters that repeat") {
       assert(text("var a = 1; var b = 2; a, b = b, a\n").contains("`a = ...; b = ...`"))
       assert(text("val a = 1, b = 2\n").contains("`val a = 1; val b = 2`"))
@@ -71,6 +87,8 @@ public:
       assert(text("println(\"abc\".withIndex)\n").contains("toList.withIndex"))
       assert(text("val r = new Rand(42L)\n").contains("new Random(seed)"))
       assert(text("val s: Set[Int] = [1, 2]\n").contains("xs.toSet"))
+      assert(text("val s: List[String] = \"a\".lines()\n").contains("stream.toList()"))
+      assert(text("println([\"b\"].sorted { a, b -> 0 })\n").contains("xs.sortedWith(comparator)"))
     }
 
     test("a type declared inside a function, two statements on one line") {

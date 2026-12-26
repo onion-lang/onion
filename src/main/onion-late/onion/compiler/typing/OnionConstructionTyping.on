@@ -407,7 +407,9 @@ final class OnionConstructionTyping {
   def reportsArgumentError(node: AST.NewObject, context: LocalContext): Boolean {
     if !isBareGeneric(host.mapFromQuietly(node.typeRef())) { return false }
     val args = expressions(node.argsList())
-    foreach arg in args { if awaitsParameterTypes(arg) { return false } }
+    val waiting = new java.util.ArrayList[Integer]()
+    for var i: Int = 0; i < args.length; i++ { if awaitsParameterTypes(args[i]) { waiting.add(i) } }
+    if !waiting.isEmpty() { return reportsLambdaError(node, args, waiting, context) }
     foreach arg in args {
       val term: TypedAST.Term? = host.typed(valueOf(arg), context, Absent::noType())
       if term == null { return true }
@@ -415,12 +417,37 @@ final class OnionConstructionTyping {
     return false
   }
 
+  /** `new Grid(3, x -> x.foo())`: whether a lambda, given what the other arguments settle, has an error, now reported. */
+  def reportsLambdaError(node: AST.NewObject, args: AST.Expression[], waiting: java.util.List[Integer], context: LocalContext): Boolean {
+    if host.hasNamedArguments(node) { return false }
+    val raw = host.mapFromQuietly(node.typeRef()) as TypedAST.ClassType
+    var only: TypedAST.ConstructorRef? = null
+    foreach c in raw.constructors() {
+      if c.getArgs().length == args.length {
+        if only != null || !host.isOnionConstructor(c) { return false }
+        only = c
+      }
+    }
+    if only == null { return false }
+    val terms = new TypedAST.Term[args.length]
+    for var i: Int = 0; i < args.length; i++ {
+      if !waiting.contains(i) {
+        val term: TypedAST.Term? = host.typedQuietly(args[i], context, Absent::noType())
+        if term == null { return false }
+        terms[i] = term as TypedAST.Term
+      }
+    }
+    val before = host.problemCount()
+    val ctor = only as TypedAST.ConstructorRef
+    host.withWaitingLambdas(node, raw, ctor, ctor.getArgs(), terms, waiting, args, context, false)
+    return host.problemCount() > before
+  }
+
   /** `new Box("hi")` with nothing expected: the class's type arguments inferred from the arguments (#305). */
   def diamondTypeFromArguments(node: AST.NewObject, context: LocalContext): TypedAST.ClassType? {
     val nodeArgs = expressions(node.argsList())
     var hasClosure = false
     foreach c in nodeArgs {
-      if awaitsParameterTypes(c) { return null }
       if closureOf(valueOf(c)) != null { hasClosure = true }
     }
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
@@ -492,7 +519,7 @@ final class OnionConstructionTyping {
       val present = new java.util.ArrayList[AST.Expression]()
       foreach e in ordered {
         val ee: AST.Expression? = e
-        if ee != null { present.add(e) }
+        if ee != null && !awaitsParameterTypes(e) { present.add(e) }
       }
       val presentArray = new AST.Expression[present.size()]
       for var i: Int = 0; i < presentArray.length; i++ { presentArray[i] = present[i] }
@@ -508,11 +535,16 @@ final class OnionConstructionTyping {
         val tp = typedPresent as TypedAST.Term[]
         val args = new TypedAST.Term[ordered.length]
         var j = 0
+        val waiting = new java.util.ArrayList[Integer]()
         for var i: Int = 0; i < ordered.length; i++ {
           val e: AST.Expression? = ordered[i]
           if e != null {
-            args[i] = tp[j]
-            j = j + 1
+            if awaitsParameterTypes(e as AST.Expression) {
+              waiting.add(i)
+            } else {
+              args[i] = tp[j]
+              j = j + 1
+            }
           }
         }
         // A varargs constructor's array parameter stands for as many elements as there are arguments (#2868).
@@ -531,7 +563,10 @@ final class OnionConstructionTyping {
           formals = new TypedAST.Type[count]
           for var i: Int = 0; i < count; i++ { formals[i] = fs[i] }
         }
-        val inferred: TypedAST.Type[]? = host.inferClassTypeArguments(node, raw, candidate, formals, args)
+        val settled: TypedAST.Term[]? =
+          if waiting.isEmpty() { args } else { host.withWaitingLambdas(node, raw, candidate, formals, args, waiting, ordered, context, true) }
+        val inferred: TypedAST.Type[]? =
+          if settled == null { null } else { host.inferClassTypeArguments(node, raw, candidate, formals, settled as TypedAST.Term[]) }
         if inferred != null && !(hasClosure && onlyThrows(inferred as TypedAST.Type[])) {
           val solution = java.util.Arrays::asList(inferred as TypedAST.Type[])
           if !solutions.contains(solution) { solutions.add(solution) }
@@ -1499,7 +1534,9 @@ public:
       constructors = if exact.length > 0 { exact } else { findConstructorWithBoxing(typeRef, newParams) }
     }
     if !substitutionValidFor(typeRef, constructors, parameters) {
-      host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(typeRef, host.types(parameters), typeRef.constructors()))
+      if !host.triesAgain(node) {
+        host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(typeRef, host.types(parameters), typeRef.constructors()))
+      }
       return Absent::noTerm()
     }
     if constructors.length == 0 {
@@ -1510,7 +1547,9 @@ public:
       // Varargs fallback, as for methods (#2839), after the defaults one.
       val spread: Object? = varargConstruction(node, typeRef, parameters)
       if spread != null { return fromResult(spread) }
-      host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(typeRef, host.types(parameters), typeRef.constructors()))
+      if !host.triesAgain(node) {
+        host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(typeRef, host.types(parameters), typeRef.constructors()))
+      }
       return Absent::noTerm()
     }
     if constructors.length > 1 {

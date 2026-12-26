@@ -547,7 +547,11 @@ public:
     val method = host.tryFindMethod(node, asObjectType(t), name as String, params)
     if method != null { return host.operatorCall(left, method as TypedAST.Method, params, asObjectType(t)) }
     // No member method: an operator from an `extension` block, or null for the caller's fallback.
-    return host.tryExtensionOperatorMethod(node, name as String, left, asObjectType(t), right)
+    val extended = host.tryExtensionOperatorMethod(node, name as String, left, asObjectType(t), right)
+    if extended != null { return extended }
+    // `text * n` with a boxed `n`, as one out of a list or a `Pair` is.
+    val plain = tryUnboxAny(right)
+    return if plain === right { Absent::noTerm() } else { tryOperatorMethod(node, symbol, left, plain) }
   }
 
   def reportNullableOperandIfPresent(node: AST.BinaryExpression, left: TypedAST.Term, right: TypedAST.Term): Boolean {

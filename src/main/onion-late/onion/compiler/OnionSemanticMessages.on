@@ -392,6 +392,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
     if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
     if isClassNamed(expected, "java.lang.String") && conversionName(strip(actual)) != null { return message("suggestion.numberToText") }
+    if conversionName(strip(actual)) != null {
+      if isClassNamed(expected, "java.math.BigDecimal") { return format1(message("suggestion.writeInstead"), "new BigDecimal(\"0.5\")` / `BigDecimal::valueOf(x)") }
+      if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
+    }
+    if isArray(expected) && isListType(actual) {
+      val element = conversionName(asArray(expected as Object).base())
+      if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
+    }
     return null
   }
 
@@ -917,6 +925,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if operator == "&" && sets { return "a.intersection(b)" }
     if operator == "|" && sets { return "a.union(b)" }
     if operator == "%" && isClassNamed(first, "java.lang.String") { return "\"%d\".formatted(n)" }
+    if operator == "+" && types.length == 2 && isListType(types[0]) && !isIterableNotList(types[1]) && !isListType(types[1]) {
+      return "xs + [x]"
+    }
     if operator == "~" && isClassNamed(first, "java.util.regex.Pattern") { return "re\"...\".matcher(s).find()" }
     if ["<", "<=", ">", ">="].contains(operator) && types.length == 2 && types[0] === TypedAST.BasicType::BOOLEAN && isNumber(types[1]) {
       return "a < b && b < c"
@@ -1698,6 +1709,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.writeInstead"), "f(x)` / `x |> f")
     } else if (name == "downTo" || name == "downto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.writeInstead"), "(0..n).reversed()")
+    } else if ["findAll", "matches", "replaceAll"].contains(name) && !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.util.regex.Pattern") {
+      // The text is the receiver, the pattern the argument.
+      suggestion = format1(message("suggestion.writeInstead"), "s." + name + "(re\"...\"" + (if name == "replaceAll" { ", \"...\"" } else { "" }) + ")")
     } else if name == "removeAt" && !calledStatically && !isUnqualifiedCall && argTypes.length == 1 {
       suggestion = format1(message("suggestion.writeInstead"), "xs.remove(i)")
     } else if (name == "until" || name == "upto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {

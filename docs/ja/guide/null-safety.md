@@ -302,6 +302,7 @@ println(s!!.length())        // null なら NullPointerException
 
 val xs: List[Int]? = loadOrNull()
 val first = xs?[0]               // xs が null なら null
+val rest = xs?[1..]              // 範囲での取り出しも同じ
 ```
 
 `!!` は「型システムより自分が確実に分かっている」ときに使い、通常は `?.` / `?:` / null チェックを優先します。

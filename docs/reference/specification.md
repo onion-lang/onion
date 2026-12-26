@@ -97,7 +97,7 @@ available as `JByte`, `JInteger`, `JDouble`, etc. Boxing into `Object`/
 requires unwrapping:
 
 - `x?.member` — safe call, result widened to nullable
-- `xs?[i]` — safe indexing
+- `xs?[i]`, `xs?[1..3]` — safe indexing
 - `x ?: default` — Elvis; when the fallback cannot be null the result type
   loses its nullability
 - `x!!` — non-null assertion (throws `NullPointerException` when null)

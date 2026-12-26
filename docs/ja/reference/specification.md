@@ -90,7 +90,7 @@ yield
 拡大されます。`T? → T` はアンラップが必要です。
 
 - `x?.member` — 安全呼び出し、結果は nullable に拡大
-- `xs?[i]` — 安全インデックス
+- `xs?[i]`、`xs?[1..3]` — 安全インデックス
 - `x ?: default` — Elvis。フォールバックが null でない場合、結果型から null 性が失われる
 - `x!!` — 非 null アサーション（null のとき `NullPointerException` を投げる）
 - スマートキャスト: `if x != null { ... }` は不変ローカルと一度も代入されない

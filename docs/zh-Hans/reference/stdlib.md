@@ -1276,13 +1276,14 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 - `opt.fold(() -> ifEmpty, v -> ifPresent)`：归结为一个值
 - `opt.toList()`：没有元素或只有一个元素的列表
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Result 模块
 
 由 `onion.Result` 提供。
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`：按顺序给出包含所有值的 `Ok`，或第一个 `Err`：`Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()`：`get()` 对 `Err` 抛出异常，`getError()` 对 `Ok` 抛出异常
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 
 `Cli::tryParse(args, specString)` 返回 `Outcome[String[]]`。它不打印任何内容，也不退出程序。
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## 集合的方法
 
 列表、集合（Set）、映射和数组无需导入就有这些方法：
@@ -2645,7 +2646,10 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+以 List 或 `Pair` 作键时逐项比较。null 键排在最前。
 
 数组也会返回 `List`，`Int[]` 和 `Byte[]` 同样如此：`bytes.map { b -> b & 0xff }` 是 `List[Int]`。
 

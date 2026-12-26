@@ -1276,13 +1276,14 @@ Tersedia lewat `onion.Option`.
 - `opt.fold(() -> ifEmpty, v -> ifPresent)` — meringkas menjadi satu nilai
 - `opt.toList()` — daftar dengan nol atau satu elemen
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Modul Result
 
 Tersedia lewat `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: `Ok` berisi semua nilai secara berurutan, atau `Err` pertama: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` melempar exception pada `Err`, `getError()` pada `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Entri flag cocok dengan namanya sendiri maupun ejaan kebab-case-nya, jadi `"make
 
 `Cli::tryParse(args, specString)` mengembalikan `Outcome[String[]]`. Fungsi ini tidak mencetak apa pun dan tidak keluar dari program.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Metode koleksi
 
 Daftar, himpunan, map, dan array punya metode berikut tanpa import:
@@ -2645,7 +2646,10 @@ Daftar, himpunan, map, dan array punya metode berikut tanpa import:
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+List atau `Pair` sebagai kunci dibandingkan bagian demi bagian. Kunci null berada paling depan.
 
 Array menghasilkan `List`, begitu pula `Int[]` atau `Byte[]`: `bytes.map { b -> b & 0xff }` adalah `List[Int]`.
 

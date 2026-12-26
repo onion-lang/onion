@@ -1276,13 +1276,14 @@ Bereitgestellt von `onion.Option`.
 - `opt.fold(() -> ifEmpty, v -> ifPresent)`: auf einen einzelnen Wert zusammenführen
 - `opt.toList()`: Liste mit null oder einem Element
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Modul Result
 
 Bereitgestellt von `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: ein `Ok` mit allen Werten der Reihe nach oder das erste `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()`: `get()` wirft bei `Err`, `getError()` wirft bei `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Ein Schaltereintrag passt auf seinen eigenen Namen und auf dessen kebab-case-Sch
 
 `Cli::tryParse(args, specString)` gibt ein `Outcome[String[]]` zurück. Es gibt nichts aus und beendet das Programm nicht.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Methoden der Collections
 
 Eine Liste, eine Menge, eine Map und ein Array haben diese Methoden ohne Import:
@@ -2645,7 +2646,10 @@ Eine Liste, eine Menge, eine Map und ein Array haben diese Methoden ohne Import:
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+Eine List oder ein `Pair` als Schlüssel wird Teil für Teil verglichen. Ein Schlüssel null kommt zuerst.
 
 Ein Array gibt eine `List` zurück, auch ein `Int[]` oder ein `Byte[]`: `bytes.map { b -> b & 0xff }` ist eine `List[Int]`.
 

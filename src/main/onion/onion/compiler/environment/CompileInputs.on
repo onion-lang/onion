@@ -19,10 +19,15 @@ final class CompileInputs {
   static var files: Set[String]? = null
 
 public:
-  /** Starts recording, for a process that compiles once. */
+  /** Starts recording, forgetting what was recorded before. For a process that runs one compile at a time. */
   static def start(): void {
     files = ConcurrentHashMap::newKeySet()
     folders = ConcurrentHashMap::newKeySet()
+  }
+
+  static def stop(): void {
+    files = null
+    folders = null
   }
 
   /** A class file or another resource, by its path below a classpath directory. */

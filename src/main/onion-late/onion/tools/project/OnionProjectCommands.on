@@ -399,6 +399,7 @@ private:
   def runTests(built: ProjectBuild, coverage: OnionCoverage?, verbose: Boolean, out: PrintStream, err: PrintStream,
                reportXml: Path?, names: List[String]): Int {
     val result = new OnionProjectTests().run(new OnionTestBackend(coverage), built, out, err, verbose, names)
+    new CompiledTests(built).prune()
     if reportXml != null {
       try {
         JUnitXmlReport::write(result, reportXml!!, built.manifest().name())

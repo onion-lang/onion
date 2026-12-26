@@ -3,6 +3,7 @@ module onion.tools.project
 import {
   onion.compiler.AST
   onion.compiler.CompiledClass
+  onion.compiler.environment.CompileInputs
   onion.test.TestSession
   java.io.ByteArrayOutputStream
   java.io.IOException
@@ -25,7 +26,7 @@ import {
 
 /**
  * Each test source under `tests/` compiles on its own, against the project's classes and dependencies,
- * into a temporary directory under `target/.onion`, and runs with its output captured. A test
+ * into a directory under `target/.onion` (`CompiledTests`), and runs with its output captured. A test
  * passes when it runs to the end without throwing and returns no nonzero number.
  */
 final class OnionProjectTests {
@@ -398,7 +399,7 @@ final class CapturedRun(val result: ProgramResult?, val thrown: Throwable?, val 
                      val lifecycleFailures: java.util.List[Throwable])
 
 /**
- * How `onion test` compiles, runs and cleans up one test: in a temporary directory under
+ * How `onion test` compiles, runs and cleans up one test: in a directory under
  * `target/.onion`, after checking that the output paths are the canonical project's.
  */
 final class OnionTestBackend conforms ProjectTestBackend {
@@ -416,6 +417,8 @@ public:
   def createWorkspace(build: ProjectBuild, source: ProjectSource): ProjectTestWorkspace {
     val paths = build.paths()
     validateOutputTopology(paths)
+    val kept = new CompiledTests(build).find(source)
+    if kept != null { return kept }
     var root: Path? = null
     try {
       val created = new OnionProjectFiles().temporaryDirectory(paths.onionState(), "test-", paths.target(),
@@ -439,6 +442,8 @@ public:
   }
 
   def compile(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): Result[PreparedProjectTest, ProjectTestFailure] {
+    val tests = new CompiledTests(build)
+    if tests.holds(workspace) { return Result::ok(tests.prepared(workspace)) }
     val bytes = Files::readAllBytes(source.path())
     // A test compiles against the project's own classes and its dependencies; without the
     // latter a test cannot mention any type it depends on.
@@ -450,10 +455,14 @@ public:
     val callable = new ArrayList[String](build.state().topLevelClasses())
     callable.addAll(build.functionClasses())
     var compiled: CompiledProject? = null
+    var alone = false
+    CompileInputs::start()
     try {
       compiled = ProjectGlue::compileSources(classPath, workspace.classes().toString(), [source.path().toString()],
         [bytes], callable, diagnosticStream)
+      alone = CompileInputs::recordedFiles().isEmpty()
     } finally {
+      CompileInputs::stop()
       diagnosticStream.close()
     }
     val diagnostics = diagnosticBytes.toString(StandardCharsets::UTF_8).replace(source.path().toString(), source.relative())
@@ -484,7 +493,10 @@ public:
     } catch failure: ProjectFailure {
       return testFailure(failure.error().message(), diagnostics)
     }
-    return Result::ok(new PreparedProjectTest(entry!!.className(), diagnostics))
+    val prepared = new PreparedProjectTest(entry!!.className(), diagnostics)
+    // A file that brought in another by `import syntax` also depends on that one, so it is not kept.
+    if alone { tests.complete(workspace, tests.key(source, bytes), prepared) }
+    return Result::ok(prepared)
   }
 
   def invoke(build: ProjectBuild, workspace: ProjectTestWorkspace, prepared: PreparedProjectTest): ProgramResult {
@@ -498,6 +510,8 @@ public:
   }
 
   def cleanup(build: ProjectBuild, source: ProjectSource, workspace: ProjectTestWorkspace): void {
+    val tests = new CompiledTests(build)
+    if tests.holds(workspace) || tests.keep(source, workspace) { return }
     new OnionProjectFiles().deleteTree(workspace.root(), build.paths().target())
   }
 

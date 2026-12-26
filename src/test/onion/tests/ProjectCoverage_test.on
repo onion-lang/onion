@@ -113,7 +113,7 @@ def box(n: Int): Box =
       assertEquals(cover(project).exitCode(), 0)
       assert(java.util.Arrays::equals(built, Files::readAllBytes(project.classes().resolve("aMain.class"))))
       assertEquals(cover(project, ["nothing like this"]).exitCode(), 1)
-      assertEquals(directoryNames(project.onionState()), ["build-state.json"])
+      assertEquals(directoryNames(project.onionState()), ["build-state.json", "tests"])
     }
     test("the percentage is rounded down, so 100% means every line") {
       assertEquals(OnionCoverageReport::percent(9999, 10000), "99.9%")

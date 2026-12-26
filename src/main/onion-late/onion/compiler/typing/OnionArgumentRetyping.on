@@ -230,8 +230,35 @@ final class OnionArgumentRetyping {
     }
     if malleable.isEmpty() { return null }
     val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, ps.length, filter)
-    if candidate == null { return null }
+    if candidate == null { return retypeForTheOneThatFits(sourceType, name, args, ps, context, filter, receiverType, malleable) }
     return retypeAgainst(candidate as TypedAST.Method, sourceType, args, ps, context, receiverType, malleable)
+  }
+
+  /**
+   * `f(new Box(1))` beside `f(Box[Object])` and `f(Int)`: no overload takes the `Box[Int]` the
+   * argument is on its own, and one does take it typed for its parameter. Null when several would.
+   */
+  def retypeForTheOneThatFits(sourceType: TypedAST.ObjectType, name: String, args: AST.Expression[], params: TypedAST.Term[],
+                              context: LocalContext, filter: Predicate[TypedAST.Method], receiverType: TypedAST.Type?,
+                              malleable: ArrayList[Integer]): TypedAST.Term[]? {
+    var found: TypedAST.Term[]? = null
+    foreach c in host.candidates(sourceType, name, filter) {
+      if !c.isVararg() && !host.hasTypeParameters(c) && c.argumentCount() == params.length {
+        val updated: TypedAST.Term[]? = retypeAgainst(c, sourceType, args, params, context, receiverType, malleable)
+        if updated != null && allFit(expectedArgTypes(c, classSubstitutionFor(sourceType, receiverType)), updated as TypedAST.Term[]) {
+          if found != null { return null }
+          found = updated
+        }
+      }
+    }
+    return found
+  }
+
+  def allFit(expected: TypedAST.Type[], given: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < expected.length; i++ {
+      if !host.fits(expected[i], given[i].`type`()) { return false }
+    }
+    return true
   }
 
   /** `[1]` as a `List[Long]` holds other values: no reason to leave an overload that takes it as it is. */

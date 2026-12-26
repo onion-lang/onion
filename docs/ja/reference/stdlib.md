@@ -1822,6 +1822,9 @@ m.sortedByKey()                                // キーの順。変更可能
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
 m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
 m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
+m.flatMap((k: String, v: Int) -> [k, "" + v])              // 各エントリから作ったリストを、順につなげる
+m.mapNotNull((k: String, v: Int) -> if v > 1 { k } else { null })   // map と同じ。null は除く
+m.fold(0, (acc: Int, k: String, v: Int) -> acc + v)             // エントリを順に畳み込む
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map 自身のメソッド
 ```
 
@@ -1836,6 +1839,8 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // すべて満たせば true（�
 m.any((k: String, v: Int) -> v < 0)            // リストと同じ名前でも書けます
 m.all((k: String, v: Int) -> v >= 0)
 m.none((k: String, v: Int) -> v < 0)
+m.find((k: String, v: Int) -> v > 1)                       // 最初に合うエントリ（`?.key`、`?.value`）。なければ null
+val (big, small) = m.partition((k: String, v: Int) -> v > 1)   // 合うエントリと残りを、2つのマップに分ける
 m.contains("a")                                // キーがあれば true。`"a" in m` とも書けます
 ```
 

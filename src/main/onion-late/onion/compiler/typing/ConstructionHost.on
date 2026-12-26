@@ -125,7 +125,7 @@ public:
     val typeParams = raw.typeParameters()
     val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, typeParams)
     val bindings = typing.withSuppressedReporting(() ->
-      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, args, TypeSubstitution::noSubst(), null))
+      GenericMethodTypeArguments::inferForNew(typing, node, synthetic, args))
     val result = new TypedAST.Type[typeParams.length]
     for var i: Int = 0; i < typeParams.length; i++ {
       val name = typeParams[i].name()

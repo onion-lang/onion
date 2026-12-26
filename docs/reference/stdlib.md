@@ -4179,6 +4179,9 @@ m.sortedByKey()                                // in the order of the keys; muta
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map
+m.flatMap((k: String, v: Int) -> [k, "" + v])              // the lists made of the entries, one after the other
+m.mapNotNull((k: String, v: Int) -> if v > 1 { k } else { null })   // as map, without the nulls
+m.fold(0, (acc: Int, k: String, v: Int) -> acc + v)             // folds over the entries, in order
 m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 ```
 
@@ -4193,6 +4196,8 @@ m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted 
 m.any((k: String, v: Int) -> v < 0)            // `any`, `all` and `none`, as on a list
 m.all((k: String, v: Int) -> v >= 0)
 m.none((k: String, v: Int) -> v < 0)
+m.find((k: String, v: Int) -> v > 1)                       // the first accepted entry (`?.key`, `?.value`), or null
+val (big, small) = m.partition((k: String, v: Int) -> v > 1)   // the accepted entries and the others, as two maps
 m.contains("a")                                // true if the map has the key; also `"a" in m`
 ```
 

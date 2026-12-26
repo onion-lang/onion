@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/** `new ArrayList(xs)`: the arguments give a Java class its type arguments, as they do an Onion class. */
+class JavaConstructorInferenceSpec extends ShellSuite {
+  val imports: String = "import { java.util.*; java.util.concurrent.atomic.AtomicReference; java.util.concurrent.FutureTask }\n"
+  def printed(program: String): String = captureScript(imports + program, "None", []).output().replace("\r", "").trim()
+  def codes(program: String): List[String] = errorCodes(imports + program, "Test.on", 10)
+
+public:
+  def this {
+    test("a copy of a collection or a map") {
+      assertEquals("4", printed("val xs = new ArrayList([3, 1])\nprintln(xs[0] + 1)"))
+      assertEquals("[1, 2]", printed("println(new TreeSet([2, 1, 2]))"))
+      assertEquals("{a=2, b=1}", printed("println(new TreeMap([\"b\": 1, \"a\": 2]))"))
+      assertEquals(["E0005"], codes("val xs = new ArrayList([3, 1])\nxs.add(\"a\")"))
+    }
+
+    test("a value, and a nested class") {
+      assertEquals("2", printed("println(new AtomicReference(\"ab\").get().length)"))
+      assertEquals("a", printed("println(new AbstractMap.SimpleEntry(\"a\", 1).getKey().toLowerCase())"))
+    }
+
+    test("a comparator, held in a variable or written as a lambda") {
+      assertEquals("[b, a]", printed("val down: Comparator[String] = (a, b) -> b.compareTo(a)\nval s = new TreeSet(down)\ns << \"a\"; s << \"b\"\nprintln(s)"))
+      val job = "record Job(id: Int, p: Int)\n"
+      assertEquals("2", printed(job + "val q = new PriorityQueue((a: Job, b: Job) -> b.p() - a.p())\nq << new Job(1, 2); q << new Job(2, 9)\nprintln(q.poll()!!.id())"))
+      assertEquals("3", printed("val t = new FutureTask(() -> 3)\nt.run()\nprintln(t.get())"))
+    }
+
+    test("a parameter's type still decides, with overloads too") {
+      val shapes = "interface Shape { }\nrecord Circle(r: Int) conforms Shape\nval cs = [new Circle(1)]\n"
+      assertEquals("1", printed(shapes + "def f(xs: List[Shape]): Int = xs.size\nprintln(f(new ArrayList(cs)))"))
+      assertEquals("list", printed("def f(xs: List[Object]): String = \"list\"\ndef f(n: Int): String = \"int\"\nprintln(f(new ArrayList([1])))"))
+      val k = "class K { public: static def s(xs: List[Object]): String = \"list\"; static def s(n: Int): String = \"int\"\n" +
+        "  def m(xs: List[Object]): String = \"list\"; def m(n: Int): String = \"int\" }\n"
+      assertEquals("list list", printed(k + "println(K::s(new ArrayList([1])) + \" \" + new K().m(new ArrayList([1])))"))
+    }
+
+    test("an Onion class beside an overload") {
+      assertEquals("box", printed("class Box[T](v: T) { }\ndef f(b: Box[Object]): String = \"box\"\ndef f(n: Int): String = \"int\"\nprintln(f(new Box(1)))"))
+      val both = "class Box[T](v: T) { }\nclass Tin[T](v: T) { }\ndef f(b: Box[Object]): Int = 1\ndef f(b: Tin[Object]): Int = 2\n"
+      assertEquals("2", printed(both + "println(f(new Tin(1)))"))
+    }
+
+    test("arguments that say nothing are still E0066") {
+      assertEquals(["E0066"], codes("val xs = new ArrayList(10)"))
+      assert(codes("val c: Comparator[String] = (a, b) -> 0\nval m = new TreeMap(c)").contains("E0066"))
+    }
+  }
+}
+new JavaConstructorInferenceSpec().run()

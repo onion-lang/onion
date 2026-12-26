@@ -547,6 +547,19 @@ val b2: Box[String] = new Box[String]("y")  // explicit — same result
 val b3 = new Box("z")                       // T inferred from the argument
 ```
 
+A Java class takes them from its arguments too:
+
+```onion
+import { java.util.* }
+
+record Job(id: Int, priority: Int)
+
+val ages = ["bob": 27, "ann": 41]
+val sorted = new TreeMap(ages)                                        // TreeMap[String, Int]
+val copy = new ArrayList([1, 2, 3])                                   // ArrayList[Int]
+val queue = new PriorityQueue((a: Job, b: Job) -> b.priority() - a.priority())   // PriorityQueue[Job]
+```
+
 Arguments that differ settle on the type they share, in a function as in a constructor:
 
 ```onion

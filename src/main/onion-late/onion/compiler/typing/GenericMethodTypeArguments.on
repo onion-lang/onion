@@ -141,6 +141,10 @@ public:
     return constraints(typing, node, method, args, classSubst, expectedReturn, true, true).constrainedOnly()
   }
 
+  /** The type arguments the arguments of a constructor give its class. */
+  static def inferForNew(typing: Typing, node: AST.Node, constructor: TypedAST.Method, args: TypedAST.Term[]): Subst[String, TypedAST.Type] =
+    constraints(typing, node, constructor, args, TypeSubstitution::noSubst(), null as TypedAST.Type, true, true).constrainedOrLimited()
+
   static def infer(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                    classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type, reportErrors: Boolean): Subst[String, TypedAST.Type] {
     if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }

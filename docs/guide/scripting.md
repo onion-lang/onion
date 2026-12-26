@@ -115,6 +115,18 @@ sql"SELECT * FROM users WHERE id = 5"   // -> sql("SELECT ...")
 money"$19.99"                            // -> money("$19.99") -> 19.99
 ```
 
+With three quotes the text may span lines and hold quotes, still raw:
+
+```onion
+def sql(query: String): String = query.trimIndent()
+
+val query = sql"""
+  SELECT "id", name
+  FROM users
+  """
+val quoted = re""""(\w+)""""            // a word between quotes
+```
+
 The identifier must be immediately adjacent to the quote (`prefix"..."`); with a
 space (`prefix "..."`) it is an ordinary identifier followed by a string. A
 reserved keyword immediately followed by a string is unaffected — `return"x"`
@@ -195,6 +207,15 @@ file"access.log".lines()
   .groupBy { c -> c }
   .mapValues { xs -> xs.size }
   |> println
+```
+
+A lambda takes the value on the spot, when a step needs it more than once or a name for it:
+
+```onion
+val initials = "Ada Lovelace"
+  |> { name -> name.split(" ") }
+  |> { parts -> parts[0][0..<1] + parts[1][0..<1] }
+println(initials)   // AL
 ```
 
 ## Auto-CLI

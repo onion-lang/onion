@@ -57,6 +57,32 @@ public:
     val term = typedQuietly(lambda, context, slot)
     return if term == null { null } else { (term as TypedAST.Term).`type`() }
   }
+  /** A lambda called where it is written, whose parameters take their types from the values. */
+  def isCalledLambda(node: AST.MethodCall): Boolean =
+    node.name() == "call" && !node.argsList().isEmpty() && ArgumentHelpers::isClosureWithUntypedParams(node.target())
+  /** `m[key]` or `m.get(key)`, which is null for a key that is not there. */
+  static def readsMap(value: TypedAST.Term): Boolean {
+    var inner = value
+    while inner is TypedAST.AsInstanceOf { inner = (inner as TypedAST.AsInstanceOf).target() }
+    if !(inner is TypedAST.Call) { return false }
+    val method = (inner as TypedAST.Call).method()
+    return method.name() == "get" && method.arguments().length == 1 && method.affiliation().name().endsWith("Map") &&
+      method.affiliation().name().startsWith("java.util.")
+  }
+  /** The function type for such a lambda: it takes `values`, and its result is open. */
+  def calledLambdaType(values: TypedAST.Term[]): TypedAST.Type {
+    val arguments = new TypedAST.Type[values.length + 1]
+    for var i: Int = 0; i < values.length; i++ {
+      val t = values[i].`type`()
+      arguments[i] = if t.isNullType() { TypedAST.NullableType::of(rootClass() as Object as TypedAST.Type) }
+        else if t.isBottomType() || t === TypedAST.BasicType::VOID { rootClass() as Object as TypedAST.Type }
+        else if t.isBasicType() { onion.compiler.toolbox.OnionBoxingRules::boxedType(table(), t as Object as TypedAST.BasicType) as Object as TypedAST.Type }
+        else if readsMap(values[i]) && !t.isNullable() { TypedAST.NullableType::of(t) }
+        else { t }
+    }
+    arguments[values.length] = OpenTypeVariables::fresh(rootClass(), 0)
+    return AppliedTypeViews::appliedType(table().loadRequired("onion.Function" + values.length), arguments) as Object as TypedAST.Type
+  }
   def leavesOpen(t: TypedAST.Type): Boolean = calls.leavesOpen(t)
   def types(terms: TypedAST.Term[]): TypedAST.Type[] = calls.types(terms)
   def table(): ClassTable = typing.table_()

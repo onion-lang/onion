@@ -133,7 +133,8 @@ expr_element          ::= term eos
 block_elements        ::= (block_element [';'])+   (* the ';' only right after a '}' *)
 
 term                  ::= assignable
-assignable            ::= (logical_or | match_expr) [assign_op assignable]
+pipeline              ::= logical_or ('|>' (logical_or | trailing_lambda))*   (* a lambda takes the value: x |> { a -> ... } *)
+assignable            ::= (pipeline | match_expr) [assign_op assignable]
 assign_op             ::= '=' | '+=' | '-=' | '*=' | '/=' | '%='
 
 expression            ::= ... (see parser for full precedence table)

@@ -659,7 +659,7 @@ private:
     while i < n && isIdentPart(chars[i]) { i += 1 }
     val kw = keywordKind(chars, start, i)
     if i < n && chars[i] == '"' {
-      val end = rawStringEnd(i + 1)
+      val end = schemeStringEnd(i)
       if end >= 0 {
         // A scheme string is the longest match. If its prefix is a keyword, the
         // string is given back and the keyword is a token of its own.
@@ -672,6 +672,15 @@ private:
     }
     if kw != -1 { return emit(kw, start, i) }
     return emit(ID, start, i)
+  }
+
+  /** The index after the string that opens at `quote`, `"raw"` or `"""raw"""`, or -1. */
+  def schemeStringEnd(quote: Int): Int {
+    if quote + 2 < n && chars[quote + 1] == '"' && chars[quote + 2] == '"' {
+      val end = multiLineStringEnd(quote + 3)
+      if end >= 0 { return end }
+    }
+    return rawStringEnd(quote + 1)
   }
 
   /** `( ~["\"","\\","\n","\r"] | "\\" ~["\n","\r"] )* "\""` from `from`; the index after the close, or -1. */
@@ -691,10 +700,15 @@ private:
     return -1
   }
 
+  /** The index after the closing triple quote, or -1. One or two quotes right before it are text. */
   def multiLineStringEnd(from: Int): Int {
     var i = from
     while i + 2 < n {
-      if chars[i] == '"' && chars[i + 1] == '"' && chars[i + 2] == '"' { return i + 3 }
+      if chars[i] == '"' && chars[i + 1] == '"' && chars[i + 2] == '"' {
+        var end = i + 3
+        while end < n && end < i + 5 && chars[end] == '"' { end += 1 }
+        return end
+      }
       i += 1
     }
     return -1

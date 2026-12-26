@@ -525,6 +525,7 @@ val body = http"https://api.example.com/x".get()
 // ANY identifier prefix works, not just re/file/http: `prefix"raw"` desugars to
 // `prefix("raw")`, so define a function of that name to make your own (sql"...",
 // money"..."). Keyword-safe: `return"x"` (no space) stays `return "x"`, not a call.
+// `sql"""..."""` spans lines and may hold quotes, still raw.
 // No space allowed: the identifier and the string fuse into one token, so
 // `sql "SELECT 1"` (space) is a syntax error, not `sql("SELECT 1")` — unlike a
 // trailing lambda, where whitespace before `{` is fine.
@@ -782,7 +783,7 @@ These are frequently confused with other languages. **Always check these:**
 | `Pattern.compile("\\d+")` | `re"\d+"` - raw regex literal (no double escaping) |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - resource literal (dynamic: `file(p)`) |
 | `xs.contains(x)` only? / `x not in xs` (Python) | `x in xs`, `x !in xs` - means `contains`; on a map it asks for the key, also works on ranges and strings |
-| `x.let { f(it) }` (Kotlin) | `x \|> f` - pipeline injects x as f's first argument |
+| `x.let { f(it) }` (Kotlin) | `x \|> f` - pipeline injects x as f's first argument; `x \|> { v -> v + 1 }` calls a lambda with it |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - regex match pattern, compile-time checked |
 | manual `args` parsing in main | `def main(name: String, n: Int = 1)` - auto-CLI derives flags/usage from the signature; `files: List[String]` takes the arguments left, `tags: List[String] = []` is a flag that may be repeated (a `tool` too) |
 

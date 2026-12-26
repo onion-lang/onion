@@ -64,6 +64,54 @@
       "comment": "Scheme-prefixed RAW string literals: <prefix>\"raw\" desugars to <prefix>(\"raw\"). Raw means a backslash does not escape for the value, but it still does not terminate the literal, so a body escape has to be consumed as a unit. Listed after #keywords/#storage on purpose: the lexer pushes a keyword prefix back (return\"x\" stays keyword + string), and matching keywords first reproduces that.",
       "patterns": [
         {
+          "comment": "re\"\"\"...\"\"\" is a regex literal over several lines, so the body is highlighted as a pattern.",
+          "name": "string.regexp.onion",
+          "begin": "\\b(re)(\"\"\")",
+          "end": "\"{3,5}",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.scheme.onion" },
+            "2": { "name": "punctuation.definition.string.begin.onion" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.onion" }
+          },
+          "patterns": [
+            {
+              "name": "constant.character.escape.regexp.onion",
+              "match": "\\\\."
+            },
+            {
+              "name": "constant.other.character-class.set.regexp.onion",
+              "match": "\\[\\^?\\]?(\\\\.|[^\\]])*\\]"
+            },
+            {
+              "name": "keyword.operator.quantifier.regexp.onion",
+              "match": "[*+?]|\\{[0-9]+(,[0-9]*)?\\}"
+            },
+            {
+              "name": "keyword.operator.or.regexp.onion",
+              "match": "\\|"
+            },
+            {
+              "name": "punctuation.definition.group.regexp.onion",
+              "match": "\\((\\?[:=!<])?|\\)"
+            }
+          ]
+        },
+        {
+          "comment": "Any other prefix before a triple quote: sql\"\"\"...\"\"\". A backslash is only a backslash.",
+          "name": "string.quoted.double.raw.onion",
+          "begin": "\\b([a-zA-Z_][a-zA-Z0-9_]*)(\"\"\")",
+          "end": "\"{3,5}",
+          "beginCaptures": {
+            "1": { "name": "entity.name.function.scheme.onion" },
+            "2": { "name": "punctuation.definition.string.begin.onion" }
+          },
+          "endCaptures": {
+            "0": { "name": "punctuation.definition.string.end.onion" }
+          }
+        },
+        {
           "comment": "re\"...\" is a regex literal, so the body is highlighted as a pattern.",
           "name": "string.regexp.onion",
           "begin": "\\b(re)(\")",

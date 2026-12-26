@@ -494,7 +494,7 @@ protected:
     if kind(1) == K::ID && image(1) == "from" && kind(2) == K::RE_STRING {
       next()
       val rt = next()
-      fromRaw = rt.image.substring(3, rt.image.length() - 1)
+      fromRaw = schemeBody(rt, 2)
     }
     val derives = new ArrayList[String]()
     if kind(1) == K::ID && image(1) == "derive" && kind(2) == K::NOT {
@@ -656,7 +656,7 @@ protected:
     expect(K::ASSIGN)
     if kind(1) == K::RE_STRING {
       val srt = next()
-      return AST::regexShapeClause(p(st), c(st), srt.image.substring(3, srt.image.length() - 1))
+      return AST::regexShapeClause(p(st), c(st), schemeBody(srt, 2))
     }
     val srt = expect(K::ID)
     return AST::formatShapeClause(p(st), c(st), c(srt))

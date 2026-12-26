@@ -1,0 +1,47 @@
+import { regression.WarningSuite }
+
+/**
+ * W0015 and generics written in Onion: a function or a class that hands on what it is given gives no null when it
+ * is given none, and one that may give null of its own is still warned about.
+ */
+class GenericHandsOnSpec extends WarningSuite {
+  def warnings(source: String): Int = warnings(compileWarnings(source), "W0015").size()
+
+  def quiet(source: String): void { assertEquals(warnings(source), 0) }
+  def warns(source: String): void { assertEquals(warnings(source), 1) }
+
+public:
+  def this {
+    test("a function that hands on its argument") {
+      quiet("def pick[T](x: T, y: T): T = if x == y { x } else { y }\nval a: Int = pick(1, 2)")
+      quiet("def first[T](xs: List[T]): T = xs[0]\nval n: Int = first([1])")
+      quiet("def swap[T](x: T, y: T): T { val old = x; var r = y; r = old; return r }\nval n: Int = swap(1, 2)")
+    }
+
+    test("a function that hands on the result of its body") {
+      quiet("def locked[T](body: () -> T): T { try { return body() } finally { println(1) } }\nval n: Int = locked { 1 }")
+      quiet("def twice[T](body: () -> T): T { twice1(body); return twice1(body) }\ndef twice1[T](body: () -> T): T = body()\nval n: Int = twice { 1 }")
+    }
+
+    test("a class that gives back what it holds") {
+      quiet("class Box[T](val v: T) {}\nval n: Int = new Box(3).v")
+      quiet("class Box[T](v0: T) {\n  var v: T = v0\npublic:\n  def set(x: T): T { val old = v; v = x; return old }\n}\nval n: Int = new Box(3).set(4)")
+      quiet("interface Zero[T] { def zero: T }\ndef f(m: Zero[Int]): Int = m.zero + 1")
+    }
+
+    test("a null of its own is still reported") {
+      warns("def bad[T](body: () -> T): T { return null }\nval n: Int = bad { 1 }")
+      warns("def find[T](xs: List[T]): T { foreach x in xs { if x == xs { return x } }; return null }\nval n: Int = find([1])")
+      warns("def last[T](xs: List[T]): T { var r: T = null; foreach x in xs { r = x }; return r }\nval n: Int = last([1])")
+      warns("class C[T] { val m: Map[String, T] = [:]\npublic:\n  def get(k: String): T = m[k] }\nval n: Int = new C[Int]().get(\"a\")")
+    }
+
+    test("a null that is handed in is still reported") {
+      warns("def id[T](x: T): T = x\nval m: Map[String, Int] = [\"b\": 1]\nval n: Int = id(m[\"a\"])")
+      warns("def locked[T](body: () -> T): T = body()\nval m: Map[String, Int] = [\"b\": 1]\nval n: Int = locked { m[\"a\"] }")
+      warns("def first[T](xs: List[T]): T = xs[0]\nval n: Int = first(Arrays::asList(new JInteger[2]))")
+    }
+  }
+}
+
+new GenericHandsOnSpec().run()

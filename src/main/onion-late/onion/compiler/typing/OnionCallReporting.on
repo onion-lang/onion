@@ -97,9 +97,9 @@ public:
         }
       }
     }
-    // `Response::json(...)` on a nested class whose enclosing class has that static method.
+    // `Response::json(...)` or a bare `json(...)` in a nested class whose enclosing class has that static method.
     var enclosingStaticOwner: String? = null
-    if targetType is TypedAST.ClassType && calledStatically {
+    if targetType is TypedAST.ClassType && (calledStatically || isUnqualifiedCall) {
       val className = Types::asType(targetType).name()
       if className.contains("$") {
         val outerName = className.substring(0, className.lastIndexOf("$"))

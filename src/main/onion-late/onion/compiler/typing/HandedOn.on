@@ -1,0 +1,250 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.IdentityHashMap
+  java.util.List as JList
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * Whether a generic method written in Onion hands on a `T` it was given: a parameter, the result of a function
+ * parameter, a field, or an element of a list. Given no null, it then gives none: `locked { 1 }` with
+ * `def locked[T](body: () -> T): T` needs no W0015. A `null`, a map's lookup or a call of Java makes the answer no.
+ */
+final class HandedOn(val bindings: (TypedAST.Method) -> AST.Node?) {
+  val known: IdentityHashMap[Object, JBoolean] = new IdentityHashMap[Object, JBoolean]()
+
+public:
+  def handsOn(method: TypedAST.Method): Boolean {
+    if !(method is TypedAST.MethodDefinition) { return false }
+    val before = known.get(method)
+    if before != null { return before!! }
+    // A method that calls itself hands on what its other results do.
+    known.put(method, true)
+    val answer = judge(method)
+    known.put(method, answer)
+    return answer
+  }
+
+private:
+  def judge(method: TypedAST.Method): Boolean {
+    val node: AST.Node? = bindings.call(method)
+    if node is AST.MethodDeclaration {
+      val declared = node as AST.MethodDeclaration
+      return new HandedOnBody(this, method, declared.argsList(), declared.block()).handsOn()
+    }
+    if node is AST.FunctionDeclaration {
+      val declared = node as AST.FunctionDeclaration
+      return new HandedOnBody(this, method, declared.argsList(), declared.block()).handsOn()
+    }
+    return false
+  }
+}
+
+/** One method's body, read as it is written. */
+final class HandedOnBody(val all: HandedOn, val method: TypedAST.Method, val args: JList[AST.Argument], val body: AST.BlockExpression?) {
+  static val DEPTH: Int = 12
+
+public:
+  def handsOn(): Boolean {
+    // An interface's method keeps its word: one that may give null is declared `T?`.
+    val block = body
+    if block == null { return true }
+    val results = new ArrayList[Object]()
+    collectReturns(block, results)
+    if results.isEmpty() { return false }
+    foreach result: Object in results {
+      val value: AST.Expression? = (result as AST.ReturnExpression).result()
+      if value == null || !sound(value as AST.Expression, 0) { return false }
+    }
+    return true
+  }
+
+private:
+  def collectReturns(node: Object?, out: JList[Object]): void {
+    if node == null || node is AST.ClosureExpression || node is AST.AnonymousObject { return }
+    if node is AST.ReturnExpression { out.add(node as Object) }
+    val parts = AST::parts(node)
+    if parts != null { foreach part: Object in parts { collectReturns(part, out) } }
+  }
+
+  def sound(value: AST.Expression, depth: Int): Boolean {
+    if depth > DEPTH { return false }
+    if value is AST.Id { return name((value as AST.Id).name(), depth) }
+    if value is AST.UnqualifiedFieldReference { return field((value as AST.UnqualifiedFieldReference).name()) }
+    if value is AST.MemberSelection {
+      val read = value as AST.MemberSelection
+      return read.target() is AST.CurrentInstance && field(read.name())
+    }
+    if value is AST.NotNullAssertion || value is AST.ThrowExpression || value is AST.ReturnExpression ||
+       value is AST.BreakExpression || value is AST.ContinueExpression { return true }
+    if value is AST.Elvis { return sound((value as AST.Elvis).rhs(), depth + 1) }
+    if value is AST.Cast { return sound((value as AST.Cast).src(), depth + 1) }
+    if value is AST.Assignment { return sound((value as AST.Assignment).rhs(), depth + 1) }
+    if value is AST.Indexing { return holdsElements((value as AST.Indexing).lhs()) }
+    if value is AST.UnqualifiedMethodCall {
+      val made = value as AST.UnqualifiedMethodCall
+      val given = parameter(made.name())
+      if given != null { return givesFunction(given as AST.Argument) }
+      return sibling(made.name(), made.argsList(), depth)
+    }
+    if value is AST.MethodCall {
+      val made = value as AST.MethodCall
+      if made.target() is AST.CurrentInstance { return sibling(made.name(), made.argsList(), depth) }
+      if made.name() != "call" || !(made.target() is AST.Id) { return false }
+      val given = parameter((made.target() as AST.Id).name())
+      return given != null && givesFunction(given as AST.Argument)
+    }
+    if value is AST.BlockExpression { return block(value as AST.BlockExpression, depth) }
+    if value is AST.IfExpression {
+      val branch = value as AST.IfExpression
+      return block(branch.thenBlock(), depth) && block(branch.elseBlock(), depth)
+    }
+    if value is AST.SynchronizedExpression { return block((value as AST.SynchronizedExpression).block(), depth) }
+    if value is AST.TryExpression {
+      val tried = value as AST.TryExpression
+      if !block(tried.tryBlock(), depth) { return false }
+      foreach clause in tried.recClausesList() { if !block(clause.second(), depth) { return false } }
+      return true
+    }
+    if value is AST.MatchExpression {
+      val matched = value as AST.MatchExpression
+      foreach branch in matched.casesList() { if !block(branch.second(), depth) { return false } }
+      val otherwise: AST.BlockExpression? = matched.elseBlock()
+      return otherwise == null || block(otherwise, depth)
+    }
+    return false
+  }
+
+  def block(found: AST.BlockExpression?, depth: Int): Boolean {
+    if found == null { return false }
+    val elements = (found as AST.BlockExpression).elementsList()
+    if elements.isEmpty() { return false }
+    val last: Object = elements.get(elements.size() - 1)
+    return last is AST.Expression && sound(last as AST.Expression, depth + 1)
+  }
+
+  def parameter(name: String): AST.Argument? {
+    foreach arg in args { if arg.name() == name { return arg } }
+    return null
+  }
+
+  /** Whether a parameter is written with the very type the method returns. */
+  def isResult(written: AST.TypeNode?): Boolean {
+    if written == null { return false }
+    val desc: Object = (written as AST.TypeNode).desc()
+    return desc is AST.ReferenceType && (desc as AST.ReferenceType).name() == method.returnType().name()
+  }
+
+  def givesFunction(arg: AST.Argument): Boolean {
+    val written: AST.TypeNode? = arg.typeRef()
+    if written == null { return false }
+    val desc: Object = (written as AST.TypeNode).desc()
+    if !(desc is AST.FunctionType) { return false }
+    val result: Object = (desc as AST.FunctionType).result()
+    return result is AST.ReferenceType && (result as AST.ReferenceType).name() == method.returnType().name()
+  }
+
+  def isList(written: AST.TypeNode?): Boolean {
+    if written == null { return false }
+    val desc: Object = (written as AST.TypeNode).desc()
+    if !(desc is AST.ParameterizedType) { return false }
+    val container: Object = (desc as AST.ParameterizedType).component()
+    if !(container is AST.ReferenceType) { return false }
+    val name = (container as AST.ReferenceType).name()
+    return name == "List" || name == "ArrayList" || name == "LinkedList" || name == "java.util.List"
+  }
+
+  def holdsElements(list: AST.Expression): Boolean {
+    if !(list is AST.Id) { return false }
+    val name = (list as AST.Id).name()
+    val given = parameter(name)
+    if given != null { return isList((given as AST.Argument).typeRef()) }
+    if isLocal(body, name) { return false }
+    val held: TypedAST.FieldRef? = method.affiliation().findField(name)
+    if !(held is TypedAST.FieldDefinition) || !((held as TypedAST.FieldRef).`type`() is TypedAST.AppliedClassType) { return false }
+    val raw = ((held as TypedAST.FieldRef).`type`() as TypedAST.AppliedClassType).raw().name()
+    return raw == "java.util.List" || raw == "java.util.ArrayList" || raw == "java.util.LinkedList"
+  }
+
+  def field(name: String): Boolean {
+    val held: TypedAST.FieldRef? = method.affiliation().findField(name)
+    return held is TypedAST.FieldDefinition && (held as TypedAST.FieldRef).`type`() is TypedAST.TypeVariableType
+  }
+
+  def name(name: String, depth: Int): Boolean {
+    val written = new ArrayList[AST.Expression]()
+    val unknown = new HashSet[String]()
+    collectValues(body, name, written, unknown)
+    if !unknown.isEmpty() { return false }
+    foreach value in written { if !sound(value, depth + 1) { return false } }
+    val given = parameter(name)
+    if given != null { return isResult((given as AST.Argument).typeRef()) }
+    return if isLocal(body, name) { !written.isEmpty() } else { field(name) }
+  }
+
+  /** What is assigned to a name anywhere in the body; `unknown` is filled when it gets its value another way. */
+  def collectValues(node: Object?, name: String, out: JList[AST.Expression], unknown: HashSet[String]): void {
+    if node == null { return }
+    if node is AST.LocalVariableDeclaration && (node as AST.LocalVariableDeclaration).name() == name {
+      val init: AST.Expression? = (node as AST.LocalVariableDeclaration).init()
+      if init == null { unknown.add(name) } else { out.add(init as AST.Expression) }
+    } else if node is AST.Assignment && names((node as AST.Assignment).lhs(), name) {
+      out.add((node as AST.Assignment).rhs())
+    } else if node is AST.ForeachExpression && (node as AST.ForeachExpression).arg().name() == name {
+      if !holdsElements((node as AST.ForeachExpression).collection()) { unknown.add(name) }
+    } else if node is AST.Argument && (node as AST.Argument).name() == name ||
+              node is AST.DestructuringDeclaration && (node as AST.DestructuringDeclaration).namesList().contains(name) ||
+              node is AST.BindingPattern && (node as AST.BindingPattern).name() == name ||
+              node is AST.TypePattern && (node as AST.TypePattern).name() == name {
+      unknown.add(name)
+    }
+    val parts = AST::parts(node)
+    if parts != null {
+      foreach part: Object in parts {
+        // The variable of a `foreach` was looked at with its collection.
+        if !(node is AST.ForeachExpression && part is AST.Argument) { collectValues(part, name, out, unknown) }
+      }
+    }
+  }
+
+  def names(target: AST.Expression, name: String): Boolean =
+    target is AST.Id && (target as AST.Id).name() == name ||
+    target is AST.MemberSelection && (target as AST.MemberSelection).name() == name
+
+  def isLocal(node: Object?, name: String): Boolean {
+    if node == null { return false }
+    if node is AST.LocalVariableDeclaration && (node as AST.LocalVariableDeclaration).name() == name { return true }
+    if node is AST.ForeachExpression && (node as AST.ForeachExpression).arg().name() == name { return true }
+    if node is AST.DestructuringDeclaration && (node as AST.DestructuringDeclaration).namesList().contains(name) { return true }
+    val parts = AST::parts(node)
+    if parts != null { foreach part: Object in parts { if isLocal(part, name) { return true } } }
+    return false
+  }
+
+  /** A call of another method of the class with values that are sound themselves. */
+  def sibling(name: String, given: JList[AST.Expression], depth: Int): Boolean {
+    var found = false
+    foreach other in method.affiliation().methods(name) {
+      if other.arguments().length == given.size() {
+        if !(other.returnType() is TypedAST.TypeVariableType) || !all.handsOn(other) { return false }
+        found = true
+      }
+    }
+    if !found { return false }
+    foreach value in given {
+      val literal = value is AST.IntegerLiteral || value is AST.StringLiteral || value is AST.LongLiteral || value is AST.BooleanLiteral
+      if !literal && !sound(value, depth + 1) && !passesFunction(value) { return false }
+    }
+    return true
+  }
+
+  def passesFunction(value: AST.Expression): Boolean {
+    if !(value is AST.Id) { return false }
+    val given = parameter((value as AST.Id).name())
+    return given != null && givesFunction(given as AST.Argument)
+  }
+}

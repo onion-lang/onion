@@ -301,6 +301,9 @@ public:
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().suspiciousInterpolation((location as Location), snippet)
   }
+  /** What a method was declared as, or null when its source is not compiled now. */
+  def sourceOf(method: TypedAST.Method): AST.Node? = body.owner().lookupAST(method as TypedAST.Node)
+  def loadOrNull(name: String): TypedAST.ClassType? = bodyContext.table().loadOrNull(name)
   def namesResolvableClass(name: String): Boolean {
     if name.isEmpty() || !Character::isUpperCase(name.charAt(0)) { return false }
     val mapped: Object = bodyContext.mapper().map(new AST.ReferenceType(name, false))

@@ -1,0 +1,23 @@
+import { regression.CompilerSuite }
+
+/** A nested class does not see the static members around it bare: the error says how to write them. */
+class BareEnclosingNameSpec extends CompilerSuite {
+  def shown(use: String): String =
+    codedMessages("class Outer {\npublic:\n  static val N: Int = 1\n  static def f(): Int = 2\n  class Inner {\n    class Deep {\n    public:\n      def g(): Int = #{use}\n    }\n  }\n}\n", "Test.on", 10).toString()
+
+public:
+  def this {
+    test("a value and a function are shown with the class they are in") {
+      val value = shown("N")
+      assert(value.contains("E0002") && value.contains("Outer::N"), value)
+      assertEquals(shown("Outer::N + Outer::f()"), "[]")
+    }
+
+    test("a call from the class directly inside") {
+      val call = codedMessages("class Outer {\n  static def f(): Int = 2\n  class Inner {\n  public:\n    def g(): Int = f()\n  }\n}\n", "Test.on", 10).toString()
+      assert(call.contains("E0005") && call.contains("Outer::f"), call)
+    }
+  }
+}
+
+new BareEnclosingNameSpec().run()

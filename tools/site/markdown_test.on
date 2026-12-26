@@ -115,7 +115,8 @@ public:
       assert(Highlighter::onion("class A conforms B { }").contains("<span class=\"k\">conforms"))
     }
     test("shebangs, unicode escapes and raw strings survive") {
-      foreach code in ["#!/usr/bin/env onion\nval a = 1\n", "val s = \"\\u3042 x\" + y // z\n", "val p = re\"\\d+\"\n"] {
+      foreach code in ["#!/usr/bin/env onion\nval a = 1\n", "val s = \"\\u3042 x\" + y // z\n", "val p = re\"\\d+\"\n",
+        "val q = sql\"\"\"\n  SELECT \"id\"\n  \"\"\"\nval w = re\"\"\"\"(\\w+)\"\"\"\" // word\n"] {
         assertEquals(Html::decode(Highlighter::onion(code).replaceAll("<[^>]+>", "")), code)
       }
     }

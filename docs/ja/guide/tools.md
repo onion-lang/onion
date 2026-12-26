@@ -175,7 +175,7 @@ tool count(path: String): Int requires { read(path), console } {
 ```
 
 すべての `tool` のすべてのパラメータは、CLI に変換可能な型 —
-`String`・`Int`・`Long`・`Double`・`Float`・`Boolean`・`Short`・`Byte`、または enum —
+`String`・`Int`・`Long`・`Double`・`Float`・`Boolean`・`Short`・`Byte`、enum、またはこれらの `List` —
 のいずれかである必要があります。任意の型をコマンドライン文字列から一般的な方法で
 パースする手段は無いためです。それ以外の型（たとえば record）のパラメータを持つ
 `tool` はコンパイルエラーになり、問題の tool とパラメータを名指しします。呼び出されない
@@ -200,6 +200,25 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 
 enum は tool と同じモジュールで宣言します。ファイルは別でもかまいません。`case` を持つ enum は
 使えません。`--help` は定数を一覧にし、契約には `"choices"` として入ります。
+
+`List` は複数の値を受け取ります。既定値がなければ残りの引数をすべて受け取り、既定値があれば繰り返し
+指定できるフラグになります。
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+既定値のないリストは、必須のパラメータの最後に置きます。契約には、型のほかに
+`"element":"String","repeated":true` が入ります。
 
 `--help` の capability 行と契約の `capabilities` フィールドはドキュメントではありません —
 上の節で検査された宣言そのものです。契約が「してよい」と言うことは、コンパイラが

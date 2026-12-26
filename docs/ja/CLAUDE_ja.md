@@ -709,7 +709,7 @@ try {
 | `x not in xs`（Python） | `x in xs`、`x !in xs` - `contains` と同じ意味。Mapではキーを調べ、範囲や文字列にも使えます |
 | `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - 正規表現のmatchパターン。コンパイル時にチェックされる |
-| main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する |
+| main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する。`files: List[String]` は残りの引数を、`tags: List[String] = []` は繰り返し指定できるフラグを受け取る（`tool` も同じ） |
 
 ## 既知の制限
 

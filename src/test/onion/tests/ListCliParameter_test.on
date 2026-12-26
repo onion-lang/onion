@@ -1,0 +1,80 @@
+import {
+  onion.Cli
+  regression.ShellSuite
+}
+
+/** A `List[T]` parameter of a `tool` and of a typed `main`: the arguments left, or a flag that may be repeated. */
+class ListCliParameterSpec extends ShellSuite {
+  static val TOOL: String = """enum Kind { TXT, MD }
+tool index(root: String, files: List[String], skip: List[Int] = [7], kinds: List[Kind] = [], depth: Int = 3) requires { read(files), console } {
+  val first: Kind? = kinds.first
+  foreach f in files { Files::exists(f) }
+  println("[" + root + "] " + files + " " + skip.sum + " " + first + " " + depth)
+}
+"""
+  static val MAIN: String = """enum Kind { TXT, MD }
+def main(files: List[String], ids: List[Int] = [7], kinds: List[Kind] = [], loud: Boolean = false): void {
+  val first: Kind? = kinds.first
+  println(files + " " + ids.sum + " " + first + " " + loud)
+}
+"""
+
+  def output(source: String, args: List[String]): String = captureScript(source, "None", args).output()
+
+  def prints(source: String, args: List[String], expected: String): void {
+    val out = output(source, args)
+    assert(out.contains(expected), out)
+  }
+
+public:
+  def this {
+    test("a tool's list takes the arguments that are left, around the flags") {
+      prints(TOOL, ["r", "a", "--depth", "5", "b"], "[r] [a, b] 7 null 5")
+      prints(TOOL, ["r"], "[r] [] 7 null 3")
+      prints(TOOL, ["r", "--", "--x"], "[r] [--x] 7 null 3")
+    }
+
+    test("a tool's list with a default is a flag that may be repeated") {
+      prints(TOOL, ["r", "--skip", "1", "--skip=2", "--kinds", "md", "--kinds", "TXT"], "[r] [] 3 MD 3")
+    }
+
+    test("a tool checks each value, and still needs the arguments before the list") {
+      val bad = captureScript(TOOL, "None", ["r", "--skip", "x"])
+      assertSuccess(1, bad.result())
+      assert(bad.output().contains("`x`"), bad.output())
+      assertSuccess(1, captureScript(TOOL, "None", ["r", "--kinds", "zip"]).result())
+      val none = captureScript(TOOL, "None", [])
+      assertSuccess(1, none.result())
+      assert(none.output().contains("<root: String>") && !none.output().contains("<files: "), none.output())
+    }
+
+    test("help, plan and contract show the list") {
+      prints(TOOL, ["--help"], "<root> [<files>...] [--skip <Int>]...")
+      prints(TOOL, ["r", "a", "b", "--plan"], "files = [a, b]")
+      prints(TOOL, ["--contract"], "\"type\":\"List[String]\",\"element\":\"String\",\"repeated\":true,\"role\":\"positional\"")
+      prints(TOOL, ["--contract"], "\"choices\":[\"TXT\",\"MD\"],\"role\":\"flag\",\"default\":\"[]\"")
+    }
+
+    test("a main reads lists the same way") {
+      prints(MAIN, [], "[] 7 null false")
+      prints(MAIN, ["a", "--loud", "b c", "--ids=1", "--ids", "2", "--kinds", "md"], "[a, b c] 3 MD true")
+    }
+
+    test("a default may read the list before it") {
+      prints("def main(files: List[String], n: Int = files.size, more: List[String] = files): void { println(\"\" + n + more) }", ["a", "b"], "2[a, b]")
+    }
+
+    test("tryParse packs the values and listOf takes them apart, empty ones too") {
+      val args: String[] = new String[3]
+      args[0] = "a"
+      args[1] = ""
+      args[2] = "--t=5"
+      val read = Cli::tryParse(args, "files*,t*=,u*=").get()
+      assertEquals(Cli::listOf("<files>", "String", read[0]), ["a", ""])
+      assertEquals(Cli::listOf("t", "Int", read[1]), [5])
+      assertEquals(read[2], null)
+    }
+  }
+}
+
+new ListCliParameterSpec().run()

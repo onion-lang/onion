@@ -34,8 +34,8 @@ tool twice(n: N) requires { console } {
       assert(captured.output().contains("42"), captured.output())
     }
 
-    test("to List[String] gets the list-specific E0081") {
-      val problems = errors("""type Names = List[String]
+    test("to String[] gets the E0081 that names List[T]") {
+      val problems = errors("""type Names = String[]
 tool greet(names: Names) requires { console } {
   IO::println("hi")
 }

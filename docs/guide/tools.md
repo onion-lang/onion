@@ -183,7 +183,7 @@ tool count(path: String): Int requires { read(path), console } {
 ```
 
 Every parameter of every `tool` must be one of the CLI-convertible types — `String`,
-`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, or an enum — since there is no general
+`Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, an enum, or a `List` of these — since there is no general
 way to parse an arbitrary type from a command-line string. A `tool` with a parameter of
 any other type (a record, for instance) fails to compile, naming the offending tool and
 parameter, rather than silently compiling to a script that never calls it.
@@ -207,6 +207,25 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 
 The enum must be declared in the tool's own module, in any of its files, and its constants
 must not be `case`s. `--help` lists the constants, and the contract has them as `"choices"`.
+
+A `List` takes several values. Without a default it takes every argument that is left; with one it is
+a flag that may be repeated:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+A list without a default must be the last required parameter. Its contract entry has
+`"element":"String","repeated":true` beside its type.
 
 The capability line in `--help` and the `capabilities` field in the contract are not
 documentation — they are the checked declaration from the section above. What the

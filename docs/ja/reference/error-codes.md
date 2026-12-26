@@ -888,18 +888,18 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: パラメータ `p` の型 P は引数から読み取れません。
 //        使える型: String, Int, Long, Double, Float, Boolean, Short, Byte、
-//        または同じモジュールの enum。
+//        同じモジュールの enum、またはこれらの List。
 ```
 
-`tool` はまだ `List[String]` や `String[]` を受け取れません。フラグを1つ受け取って分割してください。
+`String[]` も E0081 です。`List[String]` と書いてください。既定値のないリストは残りの引数をすべて
+受け取ります。そのため、必須のパラメータの最後に置きます。既定値を付けると、繰り返し指定できる
+フラグになります。
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 ### `E0082` — tool 名の重複
@@ -933,8 +933,8 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 ### `E0094` — `main` のパラメータの型をコマンドラインから読み取れない
 
 トップレベルの自動 CLI `main` のパラメータの型が、対応するスカラー型（`String`、`Int`、
-`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、同じモジュールの enum でも、最後のパラメータとしての
-`String[]` か `List[String]` の rest collector でもありません。
+`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`）でも、同じモジュールの enum でも、これらの `List` でも
+ありません。`String[]` は、最後のパラメータとしてだけ使えます。
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -944,28 +944,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String] は引数から読み取れません。
 ```
 
-スカラー型を使ってください。末尾の引数を集めたいなら、最後のパラメータを `String[]` か
-`List[String]` にしてください（例: `def main(cmd: String, files: List[String])`）。
+スカラー型を使ってください。末尾の引数を集めたいなら、`List[String]` にしてください（例: `def main(cmd: String, files: List[String])`）。
 
 可変長引数のパラメータ（`files: String...`）も E0094 です。`files: String[]` と書いてください。
 `tool` では同じ誤りが `E0081` になります。
 
-### `E0095` — `main` の `String[]` / `List[String]` パラメータが未対応の位置にある
+### `E0095` — `main` の `String[]` / `List` パラメータが未対応の位置にある
 
-トップレベルの自動 CLI `main` に `String[]` か `List[String]` のパラメータがありますが、その位置が未対応です
-（単独の引数でも、最後のパラメータでもありません）。
+`String[]` と、既定値のない `List` は、残りの引数をすべて受け取ります。その後に引数の必要な
+パラメータがあるか、`String[]` がフラグと並んでいます。
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` のパラメータ `args` (String[] または List[String]) は未対応の位置にあります。
+// E0095: `main` のパラメータ `args` (String[] または List) は未対応の位置にあります。
 ```
 
-このパラメータは単独のパラメータ（raw argv）か、デフォルト値のない最後のパラメータ
-（それより前はすべて必須のスカラー）のいずれかでなければなりません。既定値付きの
-`List[String]`（`tags: List[String] = []`）も E0095 です。既定値を外してください。残りの
-引数がなければ、空のリストになります。
+| パラメータ | 置ける位置 |
+|---|---|
+| `args: String[]` | 単独、または必須のパラメータに続く最後 |
+| `files: List[String]` | 必須のパラメータの最後。フラグと並べられます |
+| `tags: List[String] = []` | どこでも。繰り返し指定できるフラグになります |
+
+上の例は、`args: List[String]` と書けば通ります。
 
 ## try/catch エラー
 
@@ -2226,7 +2228,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0092` | cannot instantiate primitive type … with `new` |
 | `E0093` | parameters `…` and `…` of `…` would both answer to the command-line flag `--…` |
 | `E0094` | `main` parameter `…` has type … which cannot be read from an argument |
-| `E0095` | `main` has a String[] or List[String] parameter, `…`, that is not in a supported position |
+| `E0095` | `main` has a String[] or List parameter, `…`, that is not in a supported position |
 | `E0096` | abstract method … cannot be private |
 | `E0097` | instance … is already defined (at most one instance is allowed per (trait, type)) |
 | `E0098` | enum … mixes shared parameters with `case` cases |

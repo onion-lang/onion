@@ -2582,6 +2582,11 @@ import { onion.Cli; }
 // spec の各要素: "name"（位置引数）、"name="（--name VALUE）、"name?"（--name スイッチ）
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
 
+// "name*" は残りの引数をすべて受け取り、"name*=" は繰り返し指定できるフラグ
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // 値のリスト
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // enum のリスト
+
 Cli::parseInt("count", "5")             // 型変換。不正な値では例外ではなく
 Cli::parseLong("size", "100")           // usage メッセージを出して終了する
 Cli::parseDouble("ratio", "3.14")

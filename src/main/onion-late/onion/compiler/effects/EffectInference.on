@@ -99,7 +99,7 @@ public:
                        solved: Map[Object, Set[Effect]], table: EffectTable.Table,
                        owner: TypedAST.ClassDefinition?, callbacks: Boolean): List[CallSite] {
     val state = new EffectWalkState()
-    new OnionEffectWalk(state, solved.keySet(), classes, table, false, owner, false, callbacks).statement(body)
+    new OnionEffectWalk(state, new OnionEffectProgram(solved.keySet(), classes), table, false, owner, false, callbacks).statement(body)
     return sites(state, solved, false)
   }
 
@@ -112,12 +112,13 @@ public:
     val queue = new ArrayList[Object]()
     val routes = new ArrayList[List[String]]()
     val seen = new HashSet[Object]()
+    val program = new OnionEffectProgram(solved.keySet(), classes)
     queue.add(bodyOf(start))
     routes.add(new ArrayList[String]())
     seen.add(bodyOf(start))
     for var at: Int = 0; at < queue.size(); at++ {
       val state = new EffectWalkState()
-      OnionEffectWalks::walkInto(state, queue.get(at), solved.keySet(), classes, table, false)
+      OnionEffectWalks::walkInto(state, queue.get(at), program, table, false)
       foreach raw in state.rawSites() {
         val route = new ArrayList[String](routes.get(at))
         route.add(raw.callee())
@@ -146,7 +147,7 @@ public:
                          solved: Map[Object, Set[Effect]], table: EffectTable.Table,
                          owner: TypedAST.ClassDefinition?): TermEffects {
     val state = new EffectWalkState()
-    new OnionEffectWalk(state, solved.keySet(), classes, table, false, owner, false, false).term(term)
+    new OnionEffectWalk(state, new OnionEffectProgram(solved.keySet(), classes), table, false, owner, false, false).term(term)
     val calls = sites(state, solved, true)
     val effects = state.effectSet()
     foreach call in calls { effects.addAll(call.effects()) }

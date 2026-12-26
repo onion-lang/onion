@@ -26,7 +26,10 @@ final class EffectWalkState {
   val writes: ArrayList[LocalWrite] = new ArrayList[LocalWrite]()
   val unsitedSet: HashSet[Effect] = new HashSet[Effect]()
 public:
-  def this {}
+  /** Whether the call sites are recorded. The fixed point needs only effects and callees. */
+  val sited: Boolean
+  def this { sited = true }
+  def this(sited: Boolean) { this.sited = sited }
   def addEffects(eff: Set[Effect]): void { effects.addAll(eff) }
   def mutate(): void { effects.add(Effect::Mutate) }
   def unknownNode(): void {
@@ -39,12 +42,12 @@ public:
   }
   def callee(unit: Object): Boolean = callees.add(unit)
   def internalSite(location: Location, callee: String, unit: Object, written: Boolean): void {
-    raw.add(new RawSite(location, callee, null, unit, null, null, null, null, 0, null, written))
+    if sited { raw.add(new RawSite(location, callee, null, unit, null, null, null, null, 0, null, written)) }
   }
   def externalSite(location: Location, callee: String, eff: Set[Effect], cls: String,
                    member: TypedAST.Method, target: TypedAST.Term, args: TypedAST.Term[], depth: Int,
                    operands: List[EffectTable.Operand], written: Boolean): void {
-    raw.add(new RawSite(location, callee, eff, null, cls, member, target, args, depth, operands, written))
+    if sited { raw.add(new RawSite(location, callee, eff, null, cls, member, target, args, depth, operands, written)) }
   }
   def localWrite(index: Int, value: TypedAST.Term, depth: Int): void {
     writes.add(new LocalWrite(index, value, depth))

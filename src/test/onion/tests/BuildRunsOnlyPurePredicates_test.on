@@ -181,6 +181,21 @@ public:
       assert(o.errors().isEmpty(), o.toString())
       assert(matchesWarning(o, ["`p`", "T.toString"]), o.toString())
     }
+    test("is not run when an `Object` can be one of many classes, and one has a toString with an effect") {
+      val source = (body: String) -> {
+        val classes = new StringBuilder()
+        foreach i in 1..20 {
+          val said = if i == 13 { body } else { "return \"c\"" }
+          classes.append("class C#{i} {\npublic:\n  def this {}\n  override def toString(): String { #{said} }\n}\n")
+        }
+        classes.append("def show(x: Object): String = \"\" + x\ndef p(): Boolean ensures result = show(new C13()) == \"d\"\n").toString()
+      }
+      val loud = compile(source.call("IO::println(\"RAN\"); return \"c\""))
+      assert(!loud.stdout().contains("RAN"), loud.toString())
+      assert(loud.errors().isEmpty() && matchesWarning(loud, ["`p`", "console"]), loud.toString())
+      val quiet = compile(source.call("return \"c\""))
+      assertEquals(quiet.errors(), ["E0113"])
+    }
     test("is not run when interpolation, a map literal key, `==` or a thrown exception reach an effect") {
       val bodies = [
         new Callback("toString(): String", ("return \"#" + "{new Q()}\" == \"q\"")),

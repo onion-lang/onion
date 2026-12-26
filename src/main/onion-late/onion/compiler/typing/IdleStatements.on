@@ -1,0 +1,115 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.WarningReporter
+}
+
+/**
+ * W0038: a statement that works out a value nobody takes, such as `x == 5` where `x = 5` was meant.
+ *
+ * The last statement of a lambda, or of a branch whose value is used, is a result and stays quiet.
+ */
+final class IdleStatements(val reporter: WarningReporter) {
+  static val SYMBOLS: List[String] = ["+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", "<=", ">", ">="]
+
+  static def symbolOf(e: Object?): String? {
+    if e is AST.Not { return "!" }
+    if e is AST.Negate { return "-" }
+    if e is AST.Posit { return "+" }
+    if e is AST.BinaryExpression && SYMBOLS.contains((e as AST.BinaryExpression).symbol()) {
+      return (e as AST.BinaryExpression).symbol()
+    }
+    return null
+  }
+
+  /** Visits code whose value is used, or that has none. */
+  def visit(value: Object?): void {
+    if value == null || value is String || value is java.lang.Number { return }
+    if value is AST.CompilationUnit { statements((value as AST.CompilationUnit).toplevelsList(), true); return }
+    if value is AST.BlockExpression { statements((value as AST.BlockExpression).elementsList(), true); return }
+    if value is AST.WhileExpression || value is AST.DoWhileExpression || value is AST.ForeachExpression || value is AST.ForExpression {
+      statement(value)
+      return
+    }
+    if value is AST.FunctionDeclaration && returnsNothing((value as AST.FunctionDeclaration).returnType()) {
+      body((value as AST.FunctionDeclaration).block())
+      return
+    }
+    if value is AST.MethodDeclaration && returnsNothing((value as AST.MethodDeclaration).returnType()) {
+      body((value as AST.MethodDeclaration).block())
+      return
+    }
+    visitAll(AST::parts(value))
+  }
+
+  def visitAll(parts: Object[]?): void {
+    if parts == null { return }
+    foreach part: Object in parts as Object[] { visit(part) }
+  }
+
+  static def returnsNothing(typeRef: AST.TypeNode?): Boolean =
+    typeRef != null && AST::isVoid(typeRef as AST.TypeNode)
+
+  def statements(elements: java.util.List[?], lastIsUsed: Boolean): void {
+    var i = 0
+    foreach element: Object in elements {
+      i += 1
+      if lastIsUsed && i == elements.size() { visit(element) } else { statement(element) }
+    }
+  }
+
+  def body(block: AST.BlockExpression?): void {
+    if block != null { statements((block as AST.BlockExpression).elementsList(), false) }
+  }
+
+  /** Visits a statement whose value nobody takes. */
+  def statement(value: Object?): void {
+    val symbol = symbolOf(value)
+    if symbol != null {
+      reporter.idleStatement((value as AST.Expression).location(), symbol as String, value is AST.Negate || value is AST.Posit)
+      visitAll(AST::parts(value))
+    } else if value is AST.BlockExpression { body(value as AST.BlockExpression) }
+    else if value is AST.IfExpression {
+      val node = value as AST.IfExpression
+      visit(node.condition())
+      body(node.thenBlock())
+      body(node.elseBlock())
+    } else if value is AST.MatchExpression {
+      val node = value as AST.MatchExpression
+      visit(node.condition())
+      foreach entry in node.casesList() {
+        visit(entry.first())
+        body(entry.second())
+      }
+      body(node.elseBlock())
+    } else if value is AST.WhileExpression {
+      visit((value as AST.WhileExpression).condition())
+      body((value as AST.WhileExpression).block())
+    } else if value is AST.DoWhileExpression {
+      body((value as AST.DoWhileExpression).block())
+      visit((value as AST.DoWhileExpression).condition())
+    } else if value is AST.ForeachExpression {
+      visit((value as AST.ForeachExpression).collection())
+      body((value as AST.ForeachExpression).statement())
+    } else if value is AST.ForExpression {
+      val loop = value as AST.ForExpression
+      visit(loop.init())
+      visit(loop.condition())
+      statement(loop.update())
+      body(loop.block())
+    } else if value is AST.TryExpression {
+      val node = value as AST.TryExpression
+      visit(node.resourcesList())
+      body(node.tryBlock())
+      foreach clause in node.recClausesList() { body(clause.second()) }
+      body(node.finBlock())
+    } else { visit(value) }
+  }
+
+public:
+  static def report(unit: AST.CompilationUnit, reporter: WarningReporter): void {
+    reporter.setSourceFile(unit.sourceFile())
+    new IdleStatements(reporter).visit(unit)
+  }
+}

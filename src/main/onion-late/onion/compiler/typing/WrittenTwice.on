@@ -1,0 +1,140 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.WarningReporter
+  java.util.LinkedHashMap
+}
+
+/**
+ * W0037: something written twice where only one of the two can count.
+ *
+ *   ["a": 1, "b": 2, "a": 3]                       // the first value is lost
+ *   n match { case 1 => "x"; case 1 => "y" ... }   // the second case never runs
+ *   if n > 9 { } else if n > 9 { }                 // the second branch never runs
+ *   def f(a: Int, a: Int)                          // the second argument cannot be read
+ */
+final class WrittenTwice(val reporter: WarningReporter) {
+  static val PURE: List[String] = ["+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", "<=", ">", ">=", "&&", "||", "&", "|", "^"]
+
+  /** `e` as a text that is equal for equal code; null for code that may give another value the next time. */
+  static def textOf(e: Object?): String? {
+    if e is AST.StringLiteral { return "\"" + (e as AST.StringLiteral).value() + "\"" }
+    if e is AST.CharacterLiteral { return "'" + (e as AST.CharacterLiteral).value() + "'" }
+    if e is AST.IntegerLiteral { return "" + (e as AST.IntegerLiteral).value() }
+    if e is AST.LongLiteral { return "" + (e as AST.LongLiteral).value() + "L" }
+    if e is AST.DoubleLiteral { return "" + (e as AST.DoubleLiteral).value() }
+    if e is AST.BooleanLiteral { return "" + (e as AST.BooleanLiteral).value() }
+    if e is AST.NullLiteral { return "null" }
+    if e is AST.Id { return (e as AST.Id).name() }
+    if e is AST.StaticMemberSelection {
+      val member = e as AST.StaticMemberSelection
+      return if member.typeRef().desc() is AST.ReferenceType {
+        (member.typeRef().desc() as AST.ReferenceType).name() + "::" + member.name()
+      } else { null }
+    }
+    if e is AST.Not { return prefixed("!", (e as AST.Not).term()) }
+    if e is AST.Negate { return prefixed("-", (e as AST.Negate).term()) }
+    if e is AST.BinaryExpression && PURE.contains((e as AST.BinaryExpression).symbol()) {
+      val both = e as AST.BinaryExpression
+      val left = textOf(both.lhs())
+      val right = textOf(both.rhs())
+      return if left == null || right == null { null } else { "(" + left + " " + both.symbol() + " " + right + ")" }
+    }
+    return null
+  }
+
+  static def prefixed(sign: String, term: Object?): String? {
+    val text = textOf(term)
+    return if text == null { null } else { sign + text }
+  }
+
+  /** The text shown to the reader: the outer parentheses of a condition say nothing. */
+  static def shown(text: String): String =
+    if text.startsWith("(") && text.endsWith(")") { text.substring(1, text.length() - 1) } else { text }
+
+  def visit(value: Object?): void {
+    if value == null || value is String || value is java.lang.Number { return }
+    if value is AST.MapLiteral { keys(value as AST.MapLiteral) }
+    else if value is AST.MatchExpression { cases(value as AST.MatchExpression) }
+    else if value is AST.IfExpression { conditions(value as AST.IfExpression) }
+    else if value is AST.FunctionDeclaration { parameters((value as AST.FunctionDeclaration).argsList()) }
+    else if value is AST.MethodDeclaration { parameters((value as AST.MethodDeclaration).argsList()) }
+    else if value is AST.ConstructorDeclaration { parameters((value as AST.ConstructorDeclaration).argsList()) }
+    val parts = AST::parts(value)
+    if parts == null { return }
+    foreach part: Object in parts as Object[] { visit(part) }
+  }
+
+  def keys(literal: AST.MapLiteral): void {
+    val seen = new LinkedHashMap[String, Location]()
+    foreach entry in literal.entriesList() {
+      val key: AST.Expression = entry.first()
+      repeated("key", textOf(key), key.location(), seen)
+    }
+  }
+
+  def cases(node: AST.MatchExpression): void {
+    val seen = new LinkedHashMap[String, Location]()
+    foreach entry in node.casesList() {
+      val patterns: java.util.List[AST.Pattern] = entry.first()
+      foreach p: AST.Pattern in patterns {
+        if p is AST.ExpressionPattern {
+          repeated("case", textOf((p as AST.ExpressionPattern).expr()), p.location(), seen)
+        } else if p is AST.GuardedPattern && (p as AST.GuardedPattern).pattern() is AST.ExpressionPattern {
+          // A guarded case leaves values to a later one, so it is only looked up.
+          val text = textOf(((p as AST.GuardedPattern).pattern() as AST.ExpressionPattern).expr())
+          if text != null && seen.containsKey(text as String) { repeated("case", text, p.location(), seen) }
+        }
+      }
+    }
+  }
+
+  /** Reports the next branch of an `else if` chain that asks what this one asked. */
+  def conditions(node: AST.IfExpression): void {
+    val text = textOf(node.condition())
+    if text == null { return }
+    var rest: AST.IfExpression? = elseIf(node)
+    while rest != null {
+      val next = rest as AST.IfExpression
+      if textOf(next.condition()) == text {
+        report("condition", text as String, next.condition().location(), node.condition().location())
+        return
+      }
+      rest = elseIf(next)
+    }
+  }
+
+  static def elseIf(node: AST.IfExpression): AST.IfExpression? {
+    val block: AST.BlockExpression? = node.elseBlock()
+    if block == null || (block as AST.BlockExpression).elementsList().size() != 1 { return null }
+    val only: Object = (block as AST.BlockExpression).elementsList().get(0)
+    return if only is AST.IfExpression { only as AST.IfExpression } else { null }
+  }
+
+  def parameters(args: java.util.List[AST.Argument]): void {
+    val seen = new LinkedHashMap[String, Location]()
+    foreach arg: AST.Argument in args {
+      if arg.name() != "_" { repeated("parameter", arg.name(), arg.location(), seen) }
+    }
+  }
+
+  def repeated(what: String, text: String?, at: Location, seen: LinkedHashMap[String, Location]): void {
+    if text == null { return }
+    val first: Location? = seen.get(text as String)
+    if first == null { seen.put(text as String, at); return }
+    report(what, text as String, at, first as Location)
+  }
+
+  def report(what: String, text: String, at: Location?, first: Location?): void {
+    if at == null || first == null { return }
+    reporter.writtenTwice(at, what, WrittenTwice::shown(text), (first as Location).line())
+  }
+
+public:
+  static def report(unit: AST.CompilationUnit, reporter: WarningReporter): void {
+    reporter.setSourceFile(unit.sourceFile())
+    new WrittenTwice(reporter).visit(unit)
+  }
+}

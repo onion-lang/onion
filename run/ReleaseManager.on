@@ -132,9 +132,9 @@ public:
     val result: List[Package] = packages
       .filter { p -> (p as Package).name() == name }
       .map { p -> p as Package }
-    return result.sortedBy { p -> 0 - p.version().major() * 10000
-                                    - p.version().minor() * 100
-                                    - p.version().patch() }
+    return result.sortedBy { p -> 0 - p.version().major() * 10000 -
+                                    p.version().minor() * 100 -
+                                    p.version().patch() }
   }
 
   def stablePackages(): List[Package] {

@@ -123,12 +123,13 @@ final class PipelineRunner {
     new CompilationResult(classes, ctx.diagnostics(), ctx.debugArtifacts(), ctx.timings(), request.sources().size(),
       request.config().classPath().size())
 
-  static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)
-
 public:
   def this(phases: CompilationPhases) {
     this.phases = phases
   }
+
+  /** The result of a run that `ctx` holds the errors of. */
+  static def failed(ctx: PhaseContext, request: CompilationRequest): CompilationResult = result(emptySeq(), ctx, request)
 
   /** The compiler's own phases, for `config`. */
   static def defaultPhases(config: CompilerConfig): CompilationPhases =

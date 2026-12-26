@@ -1,0 +1,51 @@
+module onion.compiler
+
+import {
+  java.util.ArrayList
+  java.util.List
+  onion.compiler.pipeline.CompilationRequest
+  onion.compiler.pipeline.CompilationResult
+  onion.compiler.pipeline.PhaseContext
+  onion.compiler.source.InputSourceAdapter
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * A thread with a stack for sources nested thousands of levels deep, such as a generated sum of
+ * 5,000 terms. The memory is only reserved; the JVM takes what the compilation really uses.
+ */
+final class DeepStack(val body: Function0[CompilationResult])
+    extends Thread(null as ThreadGroup, null as Runnable, "onion-deep-compile", 512L * 1024L * 1024L) {
+  var result: CompilationResult? = null
+  var failure: Throwable? = null
+
+  static def tooDeep(sources: List[InputSource], config: CompilerConfig): CompilationResult {
+    val request = new CompilationRequest(InputSourceAdapter::fromInputSources(sources), config)
+    val ctx = new PhaseContext(config)
+    val name: String? = if sources.size() == 1 { sources.get(0).name() } else { null }
+    val text = MessageBundle::apply("error.limit.nesting", [MessageBundle::apply("error.limit.place.source") as Object].toArray())
+    val errors = new ArrayList[CompileError]()
+    errors.add(new CompileError(name, null, text, SemanticError::PROGRAM_TOO_LARGE.errorCode()))
+    ctx.addErrors(errors)
+    return onion.compiler.pipeline.PipelineRunner::failed(ctx, request)
+  }
+
+public:
+  override def run(): void {
+    try { result = body.call() } catch e: Throwable { failure = e }
+  }
+
+  /** Whether the caller runs on such a stack: its work must stay on this thread. */
+  static def isCurrent(): Boolean = Thread::currentThread() is DeepStack
+
+  static def compile(body: Function0[CompilationResult], sources: List[InputSource], config: CompilerConfig): CompilationResult {
+    val thread = new DeepStack(body)
+    thread.setDaemon(true)
+    thread.start()
+    thread.join()
+    val failed = thread.failure
+    if failed is StackOverflowError { return tooDeep(sources, config) }
+    if failed != null { throw failed as Throwable }
+    return thread.result as CompilationResult
+  }
+}

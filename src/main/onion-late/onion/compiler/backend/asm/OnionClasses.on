@@ -136,6 +136,8 @@ final class OnionClasses {
       val declared: Object = field
       if (declared is TypedAST.FieldDefinition) && Modifier::isStatic(field.modifier()) {
         constant = (declared as TypedAST.FieldDefinition).constantValue()
+        // The static initializer sets the field as well.
+        if constant is String && !JvmLimits::fitsConstant(constant as String) { constant = null }
       }
       val fv = cw.visitField(flags, field.name(), AsmUtil::asmType(field.`type`()).getDescriptor(),
                              MemberMetadata::SIGNATURES.fieldSignature(field.`type`()), constant as Object)

@@ -1,0 +1,55 @@
+import { regression.ShellSuite }
+
+/** Sources of a size only a generator writes: they compile, or the error says what is too large. */
+class LargeSourcesSpec extends ShellSuite {
+  def output(source: String): String {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    return captured.output().trim()
+  }
+
+  def times(text: String, count: Int): String = text.repeat(count)
+
+public:
+  def this {
+    test("a string of 300 interpolations is read in a moment") {
+      val start = Timing::millis()
+      assertEquals(output("println(\"" + times("#" + "{1}", 300) + "\")"), times("1", 300))
+      assert(Timing::millis() - start < 30000L)
+    }
+
+    test("a string over 64 KB is a value, on its own, as a static field and beside an interpolation") {
+      val long = times("x", 70000)
+      assertEquals(output("val s = \"" + long + "\"\nprintln(s.length)\nprintln(s == \"x\".repeat(70000))"), "70000\ntrue")
+      assertEquals(output("class A { public: static val S: String = \"" + times("あ", 30000) + "\" }\nprintln(A::S.length)"), "30000")
+      assertEquals(output("println(\"" + long + "#" + "{1 + 1}" + long + "\".length)"), "140001")
+    }
+
+    test("thousands of terms, brackets and else-ifs compile") {
+      assertEquals(output("println(1" + times(" + 1", 5999) + ")"), "6000")
+      assertEquals(output("println(" + times("(", 5000) + "1" + times(")", 5000) + ")"), "1")
+      // Two classes: they are generated in parallel, on threads with an ordinary stack.
+      assertEquals(output("class A { public: static def f(x: Int): Int = x" + times(" + x", 5999) + " }\nclass B { public: static def f(x: Int): Int = x" +
+        times(" + x", 5999) + " }\nprintln(A::f(1) + B::f(2))"), "18000")
+    }
+
+    test("a method, a script and a constructor the JVM cannot hold are E0132 at their declaration") {
+      val lines = times("  println(1)\n", 12000)
+      assertEquals(errorCodes("def ok(): Int = 1\ndef f(): void {\n" + lines + "}", "Test.on", 10), ["E0132"])
+      assertEquals(errorCodes(lines, "Test.on", 10), ["E0132"])
+      assertEquals(errorCodes("record R(" + (0..<260).map { i -> "a" + i + ": Int" }.toList.join(", ") + ")", "Test.on", 10), ["E0132"])
+      // A Long takes two of the 255 places.
+      assertEquals(errorCodes("record R(" + (0..<130).map { i -> "a" + i + ": Long" }.toList.join(", ") + ")", "Test.on", 10), ["E0132"])
+      assertEquals(errorCodes("record R(" + (0..<254).map { i -> "a" + i + ": Int" }.toList.join(", ") + ")", "Test.on", 10), [])
+      assert(captureScript("def ok(): Int = 1\ndef big(): void {\n" + lines + "}", "None", []).output().contains(":2:1: [E0132]"))
+    }
+
+    test("a syntax error in a very long line is found at once") {
+      val start = Timing::millis()
+      assert(!messages("println(\"" + times("x", 100000) + "#" + "{1}" + times("x", 100000) + "\" + )", "Test.on", 10, "\n").isEmpty())
+      assert(Timing::millis() - start < 30000L)
+    }
+  }
+}
+
+new LargeSourcesSpec().run()

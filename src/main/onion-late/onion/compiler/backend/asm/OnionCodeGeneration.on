@@ -4,6 +4,7 @@ import {
   java.util.ArrayList
   java.util.LinkedHashMap
   java.lang.ThreadLocal
+  onion.compiler.DeepStack
   onion.compiler.Absent
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
@@ -173,7 +174,7 @@ final class OnionCodeGeneration {
    * The SourceFile attribute. The header pass records the unit a class came from, so it is
    * preferred: a synthesized `<SimpleName>.on` names a file that need not exist (#346).
    */
-  static def sourceFileName(classDef: TypedAST.ClassDefinition): String {
+  internal static def sourceFileName(classDef: TypedAST.ClassDefinition): String {
     val recorded: String? = classDef.getSourceFile()
     if recorded != null && !recorded.isEmpty() { return recorded as String }
     val name = classDef.name()
@@ -222,6 +223,16 @@ final class OnionCodeGeneration {
     if value != null { v.visitTerm(value as TypedAST.Term) }
   }
 
+  def emitWithinLimits(classDef: TypedAST.ClassDefinition): Byte[] {
+    try {
+      return classEmitter.emitClass(classDef)
+    } catch e: org.objectweb.asm.MethodTooLargeException {
+      throw JvmLimits::tooLarge(classDef, e)
+    } catch e: org.objectweb.asm.ClassTooLargeException {
+      throw JvmLimits::tooLarge(classDef, e)
+    }
+  }
+
   def generateIsolated(classDef: TypedAST.ClassDefinition): CompiledClass[] {
     val st = new ClassGenState(classDef, new OnionClassBook(classDef))
     st.setClosures(new OnionClosures(new GenerationClosureHost(this, st.book(), sourceFileName(classDef))))
@@ -229,7 +240,8 @@ final class OnionCodeGeneration {
     genState.set(st)
     MethodScans::reset()
     try {
-      val main = new CompiledClass(classDef.name(), outputDirectory(), classEmitter.emitClass(classDef))
+      JvmLimits::checkSignatures(classDef)
+      val main = new CompiledClass(classDef.name(), outputDirectory(), emitWithinLimits(classDef))
       val closures = st.book().closures()
       foreach anonymous in st.book().anonymous() {
         foreach compiled in generateIsolated(anonymous) { closures.add(compiled) }
@@ -272,7 +284,7 @@ public:
       }
     }
     nestedByHost = nested
-    return new OnionClassScheduler().generateAll(classes, OnionCodeGeneration::PARALLEL, { cd -> generateIsolated(cd) })
+    return new OnionClassScheduler().generateAll(classes, OnionCodeGeneration::PARALLEL && !DeepStack::isCurrent(), { cd -> generateIsolated(cd) })
   }
 
   /** The nested types declared in the body of the type with this JVM name. */

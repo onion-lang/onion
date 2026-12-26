@@ -143,6 +143,8 @@ final class OnionScanner {
   val lines: Int[]
   val cols: Int[]
   var n: Int
+  /** Where a string that goes on at an interpolation ends, by the interpolation's place. */
+  val interpolationEnds: java.util.HashMap[JInteger, JInteger] = new java.util.HashMap[JInteger, JInteger]()
 
   // The position cursor of the fast path: the line/column the decoder would have
   // recorded for chars[cursorIndex], advanced with the same rules as `decode`.
@@ -702,7 +704,8 @@ private:
    * The STRING body from `from` (just after the opening quote): the index after the closing
    * quote of the longest accepted match, or -1. The only branch point is `#{`, which may be
    * an interpolation or a literal `#` followed by `{`; the NFA keeps both alive, so both are
-   * tried and the longer accepted end wins.
+   * tried and the longer accepted end wins. Both ways lead to the next `#{` of the string, so
+   * each answer is kept: tried afresh, 30 interpolations took a minute.
    */
   def stringEnd(from: Int): Int {
     var i = from
@@ -716,10 +719,13 @@ private:
         i = next
       } else if c == '#' {
         if i + 1 < n && chars[i + 1] == '{' {
+          val known = interpolationEnds.get(JInteger::valueOf(i))
+          if known != null { return (known as JInteger).intValue() }
           val bodyEnd = interpBodyEnd(i + 2)
           val viaInterp = if bodyEnd >= 0 { stringEnd(bodyEnd) } else { -1 }
-          val viaPlain = stringEnd(i + 1)
-          return Math::max(viaInterp, viaPlain)
+          val end = Math::max(viaInterp, stringEnd(i + 1))
+          interpolationEnds.put(JInteger::valueOf(i), JInteger::valueOf(end))
+          return end
         }
         i += 1
       } else {

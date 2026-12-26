@@ -702,6 +702,9 @@ val lengths = new Loader((k: String) -> k.length())     // Loader[String, Int]
 
 class Grid[T](val rows: Int, val cols: Int, val fill: (Int, Int) -> T) {}
 val grid = new Grid(2, 3, (r, c) -> r * 3 + c)          // Grid[Int]
+
+def size(s: String): Int = s.length()
+val sizes = new Loader(size)                            // Loader[String, Int]
 ```
 
 引数からの推論は、すべての型パラメータが引数によって決まる場合にのみ働きます。決め手が無い場合、raw なジェネリック型は従来どおりエラーになります（E0066）。期待型を注釈するか、型引数を明示してください：

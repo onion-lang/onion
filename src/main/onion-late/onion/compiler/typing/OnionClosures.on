@@ -108,14 +108,18 @@ final class OnionClosures {
       }
     }
     if rawTypeRef == null { return null }
-    val raw = rawTypeRef as TypedAST.ClassType
+    var raw = rawTypeRef as TypedAST.ClassType
     if !raw.isInterface() {
       host.report(SemanticError::INTERFACE_REQUIRED, node.typeRef(), Items::of(raw))
       return null
     }
-    val resolved: TypedAST.Type[]? = resolveClosureArgTypes(node, inferredTarget)
+    val resolved: TypedAST.Type[]? = resolveClosureArgTypes(node, inferredTarget, context)
     if resolved == null { return null }
     val argTypes = resolved as TypedAST.Type[]
+    if inferredTarget != null {
+      inferredTarget = withOwnParameters(inferredTarget as TypedAST.ClassType, argTypes)
+      raw = inferredTarget as TypedAST.ClassType
+    }
     val useExpressionBody = !host.containsReturn(node.body())
 
     // A result that still needs inferring: exactly `Object`, an unbounded `?`, or one carrying
@@ -295,7 +299,20 @@ final class OnionClosures {
     return host.newClosure(staticType, typedMethod, block, host.tryCount() != triesBefore, producesOnlyNull, context)
   }
 
-  def resolveClosureArgTypes(node: AST.ClosureExpression, inferredTarget: TypedAST.ClassType?): TypedAST.Type[]? {
+  /** `(State, E) -> State` as `(State, Event) -> State`, where the call leaves `E` to the lambda and the lambda takes an `Event`. */
+  def withOwnParameters(target: TypedAST.ClassType, argTypes: TypedAST.Type[]): TypedAST.ClassType {
+    if !host.isApplied(asType(target)) || !asApplied(target).raw().name().startsWith("onion.Function") { return target }
+    val given = asApplied(target).typeArguments()
+    if given.length != argTypes.length + 1 { return target }
+    val settled = given.clone() as TypedAST.Type[]
+    var changed = false
+    for var i: Int = 0; i < argTypes.length; i++ {
+      if host.isOpenVariable(given[i]) && !host.isOpenVariable(argTypes[i]) { settled[i] = boxed(argTypes[i]); changed = true }
+    }
+    return if changed { AppliedTypeViews::appliedType(asApplied(target).raw(), settled) } else { target }
+  }
+
+  def resolveClosureArgTypes(node: AST.ClosureExpression, inferredTarget: TypedAST.ClassType?, context: LocalContext): TypedAST.Type[]? {
     val args = host.arguments(node)
     val argTypes = new TypedAST.Type[args.length]
     var hasMissing = false
@@ -364,6 +381,11 @@ final class OnionClosures {
       return null
     }
     val ea = expectedArgs as TypedAST.Type[]
+    // `new Machine(DRAFT, step)`: the call has yet to fix the event's type, and `step` says it.
+    val own: TypedAST.Type[]? = host.functionParameters(node, context)
+    for var i: Int = 0; own != null && i < argTypes.length; i++ {
+      if Objects::isNull(argTypes[i]) && host.isOpenVariable(TypeCheckingHelpers::effectiveType(ea[i])) { argTypes[i] = own[i] }
+    }
     for var i: Int = 0; i < argTypes.length; i++ {
       // An inferred parameter from a boxed slot binds as the primitive (#306).
       if Objects::isNull(argTypes[i]) { argTypes[i] = unboxBoxedPrimitive(ea[i]) }

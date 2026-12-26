@@ -153,7 +153,7 @@ public:
     }
     val completed = () ->
       LambdaArguments::complete(synthetic, args, lambdas, slotsUnder.call(args), slotsUnder, (i: Int, slot: TypedAST.Type) -> {
-        if LambdaArguments::waits(slot, names) { return Absent::noTerm() }
+        if LambdaArguments::waits(slot, names) && !body.saysParameters(nodes[i], context) { return Absent::noTerm() }
         val term: TypedAST.Term? = body.typed(nodes[i], context, slot)
         if term != null && OpenTypeVariables::mentions((term as TypedAST.Term).`type`(), bodyContext.typeParams()) { return Absent::noTerm() }
         return term as TypedAST.Term

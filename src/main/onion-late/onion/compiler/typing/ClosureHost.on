@@ -59,6 +59,10 @@ public:
     body.addReturnNode(block, returnType)
   def inClosure(context: LocalContext, block: java.util.function.Supplier[Object]): Object =
     context.openFrame(() -> closureFrame(context, block))
+  def functionParameters(node: AST.ClosureExpression, context: LocalContext): TypedAST.Type[]? =
+    body.functionParameters(node, context)
+  /** A type parameter of the call the lambda is an argument of, which nothing has fixed yet. */
+  def isOpenVariable(t: TypedAST.Type): Boolean = OpenTypeVariables::isOpen(t, bodyContext.typeParams())
   def suppressed(block: java.util.function.Supplier[Object]): Object =
     typing.withSuppressedReporting(block)
   def inferenceKey(node: AST.ClosureExpression, argTypes: TypedAST.Type[], template: TypedAST.Type, context: LocalContext): Object =

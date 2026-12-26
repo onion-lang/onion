@@ -169,12 +169,12 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## Настройка среды разработки
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Найдите «Onion Language» в панели расширений или откройте [страницу в Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Откройте файл `.on`, и расширение предложит установить и сам Onion.
+Найдите «Onion Language» в панели расширений или откройте [страницу в Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). VSCodium, Cursor и Windsurf находят его в [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang). Откройте файл `.on`, и расширение предложит установить и сам Onion.
 
-В терминале с `--vscode` установщик добавит и расширение. Это работает также для Cursor, VSCodium и Windsurf.
+В терминале `--vscode` велит установщику добавить и расширение, в любом из этих редакторов.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

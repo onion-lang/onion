@@ -169,12 +169,12 @@ Süreç, 30 dakika iş gelmezse kendiliğinden durur; `java -cp onion.jar onion.
 <!-- en: 663008ccfa -->
 ## IDE Ayarları
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Uzantılar görünümünde "Onion Language" diye arayın veya [Marketplace sayfasını](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang) açın. Bir `.on` dosyası açtığınızda uzantı Onion'ı da kurmayı önerir.
+Uzantılar görünümünde "Onion Language" diye arayın veya [Marketplace sayfasını](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang) açın. VSCodium, Cursor ve Windsurf onu [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang) üzerinde bulur. Bir `.on` dosyası açtığınızda uzantı Onion'ı da kurmayı önerir.
 
-Terminalden, `--vscode` seçeneği kurulum programının uzantıyı da eklemesini sağlar. Cursor, VSCodium ve Windsurf için de çalışır.
+Terminalde `--vscode`, kurulum programının uzantıyı da eklemesini sağlar; bu, bu düzenleyicilerin hepsinde geçerlidir.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

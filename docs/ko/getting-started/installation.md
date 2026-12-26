@@ -169,12 +169,12 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## IDE 설정
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-확장 보기에서 "Onion Language"를 검색하거나 [Marketplace 페이지](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)를 여세요. `.on` 파일을 열면 확장이 Onion도 설치할지 물어봅니다.
+확장 보기에서 "Onion Language"를 검색하거나 [Marketplace 페이지](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)를 여세요. VSCodium, Cursor, Windsurf에서는 [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang)에서 찾을 수 있습니다. `.on` 파일을 열면 확장이 Onion도 설치할지 물어봅니다.
 
-터미널에서는 `--vscode`를 붙이면 설치 프로그램이 확장도 추가합니다. Cursor, VSCodium, Windsurf에서도 됩니다.
+터미널에서는 `--vscode`를 주면 설치 프로그램이 확장도 추가합니다. 위의 어느 편집기에서나 됩니다.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

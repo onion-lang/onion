@@ -1,0 +1,171 @@
+<!-- en: a6574fc9ea -->
+# Contoh Penanganan Kesalahan
+
+Onion menyediakan tipe `Option` dan `Result` untuk penanganan kesalahan yang eksplisit dan dapat disusun, tanpa hanya mengandalkan exception.
+
+<!-- en: 1701cbbf0c -->
+## Option
+
+`Option[T]` mewakili nilai yang mungkin tidak ada.
+
+```onion
+record User(id: Int, name: String)
+
+def findUser(id: Int): Option[User] {
+  if id > 0 {
+    return Option::some(new User(id, "Alice"))
+  }
+  return Option::none()
+}
+
+val user = findUser(1)
+if user.isEmpty() {
+  println("not found")
+} else {
+  println("found " + user.get().name())
+}
+
+// Provide a fallback with getOrElse.
+val name = user.map((u: User) -> { return u.name() }).getOrElse("guest")
+```
+
+<!-- en: 881babf4eb -->
+## Result
+
+`Result[T, E]` mewakili nilai keberhasilan atau nilai kesalahan.
+
+```onion
+def parseAge(raw: String): Result[Int, String] {
+  try {
+    val age = JInteger::parseInt(raw)
+    if age >= 0 && age <= 150 {
+      return Result::ok(age)
+    }
+    return Result::err("age out of range")
+  } catch e: NumberFormatException {
+    return Result::err("invalid age")
+  }
+}
+
+val age = parseAge("30")
+if age.isOk() {
+  println("age=" + age.getOrElse(0))
+} else {
+  println("error=" + age.getError())
+}
+```
+
+<!-- en: 25fa95d189 -->
+## Notasi Do untuk Result
+
+Rangkai operasi yang dapat gagal dengan `do[Result]`.
+
+```onion
+def validate(input: UserInput): Result[UserInput, String] {
+  return do[Result] {
+    name <- optionToResult(nonEmpty(input.name()), "name is required")
+    age <- parseAge(input.age())
+    email <- validateEmail(input.email())
+    yield new UserInput(name, "" + age, email)
+  }
+}
+```
+
+<!-- en: 0a47d01e1b -->
+## Contoh Lengkap: Validasi dengan Result
+
+**`ResultValidation.on`** memvalidasi masukan pengguna dengan `Option` dan `Result`.
+
+```onion
+record UserInput(name: String, age: String, email: String)
+
+def nonEmpty(value: String): Option[String] {
+  if value != null && value.trim().length() > 0 {
+    return Option::some(value.trim())
+  }
+  return Option::none()
+}
+
+def optionToResult(opt: Option[String], error: String): Result[String, String] {
+  if opt.isEmpty() {
+    return Result::err(error)
+  }
+  return Result::ok(opt.get())
+}
+
+def parseAge(raw: String): Result[Int, String] {
+  try {
+    val age = JInteger::parseInt(raw)
+    if age >= 0 && age <= 150 {
+      return Result::ok(age)
+    }
+    return Result::err("age out of range: " + raw)
+  } catch e: NumberFormatException {
+    return Result::err("invalid age: " + raw)
+  }
+}
+
+def validateEmail(raw: String): Result[String, String] {
+  val trimmed = raw.trim()
+  if trimmed.indexOf("@") > 0 && trimmed.indexOf(".") > trimmed.indexOf("@") {
+    return Result::ok(trimmed)
+  }
+  return Result::err("invalid email: " + raw)
+}
+
+def validateDo(input: UserInput): Result[UserInput, String] {
+  return do[Result] {
+    name <- optionToResult(nonEmpty(input.name()), "name is required")
+    age <- parseAge(input.age())
+    email <- validateEmail(input.email())
+    yield new UserInput(name, "" + age, email)
+  }
+}
+
+def formatResult(r: Result[UserInput, String]): String {
+  if r.isOk() {
+    val u = r.get()
+    return "OK(" + u.name() + ", " + u.age() + ", " + u.email() + ")"
+  }
+  return "ERR(" + r.getError() + ")"
+}
+
+val good = new UserInput("Alice", "30", "alice@example.com")
+val noName = new UserInput("", "30", "alice@example.com")
+val badAge = new UserInput("Alice", "abc", "alice@example.com")
+val badEmail = new UserInput("Alice", "30", "not-an-email")
+println(formatResult(validateDo(good)))
+println(formatResult(validateDo(noName)))
+println(formatResult(validateDo(badAge)))
+println(formatResult(validateDo(badEmail)))
+```
+
+Keluaran:
+
+```
+OK(Alice, 30, alice@example.com)
+ERR(name is required)
+ERR(invalid age: abc)
+ERR(invalid email: not-an-email)
+```
+
+<!-- en: 08d1d5966e -->
+## Menggabungkan Option dan Result
+
+Konversikan `Option` menjadi `Result` untuk memberikan pesan kesalahan khusus.
+
+```onion
+def optionToResult(opt: Option[String], error: String): Result[String, String] {
+  if opt.isEmpty() {
+    return Result::err(error)
+  }
+  return Result::ok(opt.get())
+}
+```
+
+<!-- en: 4235d450cb -->
+## Langkah Berikutnya
+
+- [Contoh Asinkron](async.md) - Penanganan kesalahan dengan future
+- [Contoh Skrip](scripting.md) - Memvalidasi masukan CLI
+- [Referensi Pustaka Standar](../reference/stdlib.md) - API Option/Result selengkapnya

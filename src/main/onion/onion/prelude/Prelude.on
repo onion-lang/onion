@@ -260,8 +260,8 @@ extension[T] Iterable[T] {
 
   // The rest does what the List method of the same name does; a List's own wins there.
 
-  // The lists `f` makes of each element, one after the other.
-  def flatMap[R](f: T -> List[R]): List[R] = this.toList().flatMap(f)
+  // What `f` makes of each element, a list, a set or a range, one after the other.
+  def flatMap[R](f: T -> Iterable[R]): List[R] = this.toList().flatMap(f)
 
   // What `f` makes of each element, without the nulls.
   def mapNotNull[R extends Object](f: T -> R?): List[R] = this.toList().mapNotNull(f)

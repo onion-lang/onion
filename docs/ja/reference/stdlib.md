@@ -2639,7 +2639,7 @@ xs.reversed()                     // 後ろから前へ。(1..3).reversed() も�
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
 xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消
-xs.flatMap { x -> [x, x] }        // 各要素をリストに写してから1段階平坦化する
+xs.flatMap { x -> [x, x] }        // 各要素をリスト、Set、範囲（`1..x`）などに写してから1段階平坦化する
                                    // （bind はその別名で、do[List] { x <- xs; ... } が使う）
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - 2つの List
 xs.zip(ys)                        // List[Pair[A, B]]。`foreach (x, y) in xs.zip(ys)` と書ける

@@ -365,10 +365,12 @@ public:
     return result
   }
 
-  /** Maps each element to a list and flattens the result. */
-  static def flatMap[T, U](list: List[T], f: T -> List[U]): List[U] {
+  /** Maps each element to several, in a list, a set, a range or another `Iterable`, and puts them in one list. */
+  static def flatMap[T, U](list: List[T], f: T -> Iterable[U]): List[U] {
     val result: List[U] = new ArrayList[U]()
-    foreach element: T in list { result.addAll(f.call(element)) }
+    foreach element: T in list {
+      foreach made: U in f.call(element) { result.add(made) }
+    }
     return result
   }
 

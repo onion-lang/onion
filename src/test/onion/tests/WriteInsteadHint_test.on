@@ -37,7 +37,6 @@ public:
         "val m = {\"a\": 1}": "[\"key\": value]",
         "val x := 1": "Write `=`",
         "val x = if true then 1 else 2": "if c { a } else { b }",
-        "enum E { A, B; public: def f(): Int = 1 }": "enum E { A, B public: def ... }",
         "interface I {\n  void f();\n}": "def f(...): void"
       ].mapValues { v -> if v == "Write `=`" { "`=`" } else { v } })
     }

@@ -961,7 +961,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "limit" => return "take"
       case "some" => return "any"
       case "every" => return "all"
-      case "sliding" => return "windowed"
+      case "sliding" | "slidingWindow" => return "windowed"
       case "pairwise" => return "zipWithNext"
       case "findIndex" | "indexWhere" => return "indexOfFirst"
       case "findLastIndex" | "lastIndexWhere" => return "indexOfLast"
@@ -990,7 +990,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "len" => return "length"
       case "find" => return "indexOf"
       case "includes" => return "contains"
-      case "title" | "titleCase" => return "capitalizeWords"
+      case "title" | "titleCase" | "toTitleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
       case "gsub" => return "replaceAll"
       case "camelCase" | "camelize" | "lowerCamelCase" => return "toCamelCase"
@@ -1015,6 +1015,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if t == null || !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
     if owner == "onion.Result" && ["of", "attempt", "catching", "runCatching", "try", "from"].contains(name) { return "trying" }
+    if owner == "onion.Result" && ["sequence", "combine", "collect", "traverse"].contains(name) { return "all" }
+    if owner == "onion.Config" && ["load", "read", "fromFile"].contains(name) { return "loadJson" }
     if owner == "onion.Future" {
       if ["run", "supplyAsync", "runAsync", "submit", "start", "spawn", "launch"].contains(name) { return "async" }
       if name == "completed" || name == "completedFuture" || name == "resolve" { return "successful" }
@@ -1040,6 +1042,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "lines" || name == "readAllLines" { return "readLines" }
       if name == "remove" || name == "unlink" { return "delete" }
       if name == "rename" { return "move" }
+      if name == "extension" || name == "extname" || name == "getExtension" { return "ext" }
     }
     if owner == "onion.Rand" && ["pick", "element", "choose"].contains(name) { return "choice" }
     if owner == "onion.Stats" && (name == "mean" || name == "avg") { return "average" }

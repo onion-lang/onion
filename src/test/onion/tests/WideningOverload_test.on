@@ -1,0 +1,48 @@
+import { onion.test.FunSuite }
+
+def wide(x: Long): String = "long"
+def wide(x: Object): String = "object"
+def real(x: Double): String = "double"
+def real(x: Object): String = "object"
+def both(a: Int, b: Object): String = "exact"
+def both(a: Object, b: Long): String = "widened"
+
+class Made { public: var how: String = ""; def this(x: Long) { how = "long" }; def this(x: Object) { how = "object" } }
+
+enum Op { ADD, MUL; public: def ap(a: Int, b: Int): Int = this match { case Op::ADD => a + b; case Op::MUL => a * b } }
+
+/** A primitive argument widens before it is boxed, as in Java. */
+class WideningOverloadSpec extends FunSuite {
+  def of(x: Long): String = "long"
+  def of(x: Object): String = "object"
+
+public:
+  def this {
+    test("an Int takes a Long parameter over an Object one") {
+      assertEquals(wide(1), "long")
+      assertEquals(of(1), "long")
+      assertEquals(new Made(1).how, "long")
+      assertEquals(real(1.0f), "double")
+    }
+
+    test("a boxed or a reference value takes the Object one") {
+      val n: Object = 1
+      assertEquals(wide(n), "object")
+      assertEquals(wide("s"), "object")
+    }
+
+    test("an exact parameter decides before a widened one") {
+      assertEquals(both(1, 1), "exact")
+    }
+
+    test("Java's overloads take a Byte as an Int") {
+      assertEquals(new StringBuilder().append(7 as Byte).append(8 as Short).toString(), "78")
+    }
+
+    test("a `;` ends enum constants and a constructor") {
+      assertEquals(Op::MUL.ap(3, 4), 12)
+    }
+  }
+}
+
+new WideningOverloadSpec().run()

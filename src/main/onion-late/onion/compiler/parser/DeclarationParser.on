@@ -689,6 +689,8 @@ protected:
         constants.add(enumConstant())
       }
       if la(",") && la2("}") { next() }
+      // Java ends the constants with `;`.
+      accept(K::SEMI)
       // Before the first `public:` a member is private, as in a class.
       if isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() { sections.add(defaultSection()) }
       while isAccessSectionStart(kind(1)) { sections.add(accessSection()) }
@@ -729,6 +731,7 @@ protected:
     // Right before the body, as on a method: `def this(p: Path): this(p, 0) throws IOException { }`.
     val throwsTypes = if kind(1) == K::K_THROWS { throwsClause() } else { NO_TYPES }
     val b = block()
+    accept(K::SEMI)
     return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0, throwsTypes)
   }
 

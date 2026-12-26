@@ -1178,6 +1178,7 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)` — 全部の値を順に持つ `Ok`、または最初の `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` は `Err` で、`getError()` は `Ok` で例外を投げる
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2739,7 +2740,10 @@ Cli::kebab("makeSample")                // "make-sample": usage に表示する�
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // 年齢の昇順に並べた新しい List
+people.sortedBy { p -> [-p.age(), p.name()] }   // 年齢の降順、同じなら名前順
 ```
+
+キーに List や `Pair` を渡すと、前の部分から順に比べます。null のキーは先頭に来ます。
 
 配列に使うと `List` が返ります。`Int[]` や `Byte[]` でも同じです。`bytes.map { b -> b & 0xff }` は `List[Int]` です。
 

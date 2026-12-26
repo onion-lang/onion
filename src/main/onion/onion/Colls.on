@@ -614,7 +614,7 @@ private:
     return true == answer
   }
 
-  static def compareKeys(a: Object?, b: Object?): Int = (a as Comparable[Object?]).compareTo(b)
+  static def compareKeys(a: Object?, b: Object?): Int = Extremes::order(a, b)
 
   /** An element with its key, so that a sort asks for each key once. */
   final class Keyed[T] {

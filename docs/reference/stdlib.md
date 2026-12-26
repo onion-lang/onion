@@ -1242,6 +1242,7 @@ Provided via `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)` — `Ok` with every value in order, or the first `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` throws on `Err`, `getError()` throws on `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2644,7 +2645,10 @@ A list, a set, a map and an array have these methods without an import:
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+A List or a `Pair` as the key compares part by part. A null key comes first.
 
 An array gives a `List` back, also an `Int[]` or a `Byte[]`: `bytes.map { b -> b & 0xff }` is a `List[Int]`.
 

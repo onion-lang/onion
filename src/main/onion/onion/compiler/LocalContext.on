@@ -25,7 +25,13 @@ public:
   def this(expected: TypedAST.Type?) { this.expected = expected }
 }
 
-record LocalTypingView(visible: Map[String, TypedAST.Type], stable: Map[String, TypedAST.Type], flow: Map[String, TypedAST.Type])
+record NamePlace(tp: TypedAST.Type, frame: Int, slot: Int, boxed: Boolean)
+
+/**
+ * What typing a node reads from its context: the type and the place of each name in it, and what is known of them.
+ * The place counts because a typed term names slots, and another try gives a pattern's name another slot.
+ */
+record LocalTypingView(visible: Map[String, NamePlace], stable: Map[String, TypedAST.Type], flow: Map[String, TypedAST.Type])
 
 final class NarrowingSnapshot(val stable: Map[String, TypedAST.Type], val flow: Map[String, TypedAST.Type])
 
@@ -461,10 +467,13 @@ public:
   }
 
   // Freeze the visible bindings and facts used as the closure memo key.
-  def visibleTypes(names: Set[String]?): Map[String, TypedAST.Type] {
-    val out = new HashMap[String, TypedAST.Type]()
+  def visibleBindings(names: Set[String]?): Map[String, NamePlace] {
+    val out = new HashMap[String, NamePlace]()
     foreach name in allNames() {
-      if names == null || names.contains(name) { out.put(name, lookup(name).tp()) }
+      if names == null || names.contains(name) {
+        val binding = lookup(name)
+        out.put(name, new NamePlace(binding.tp(), binding.frameIndex(), binding.index(), binding.isBoxed()))
+      }
     }
     return out
   }
@@ -481,5 +490,5 @@ public:
   }
 
   def typingViewFor(names: Set[String]): LocalTypingView =
-    new LocalTypingView(visibleTypes(names), restrict(stable, names), restrict(flow, names))
+    new LocalTypingView(visibleBindings(names), restrict(stable, names), restrict(flow, names))
 }

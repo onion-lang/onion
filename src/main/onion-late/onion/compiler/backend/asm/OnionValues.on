@@ -170,7 +170,11 @@ public:
     sink.visit(node.target())
     val source = node.target().`type`()
     val destination = node.destination()
-    if source.isBottomType() && !(node.target() is TypedAST.StatementTerm) {
+    if destination.isNullType() {
+      // The element of a `[null]`: the JVM takes only a null it can see for any class.
+      gen.pop()
+      gen.visitInsn(Opcodes::ACONST_NULL)
+    } else if source.isBottomType() && !(node.target() is TypedAST.StatementTerm) {
       // `xs.fold((throw e)) { ... } as String`: the call leaves an Object.
       if destination.isBasicType() { gen.unbox(AsmUtil::asmType(destination)) } else { gen.checkCast(AsmUtil::asmType(destination)) }
     } else if source.isBasicType() && destination.isBasicType() {

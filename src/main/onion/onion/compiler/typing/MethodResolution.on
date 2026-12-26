@@ -147,6 +147,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
    * inside a type argument, where a plain class's view of the formal is not looked for.
    */
   def matches(expected: TypedAST.Type, actual: TypedAST.Type, own: Names[String], nested: Boolean): Boolean {
+    if actual === TypedAST.BasicType::VOID { return false }
     if isTypeVariable(expected) && own.contains(asTypeVariable(expected).name()) {
       val bound: Object = asTypeVariable(expected).upperBound()
       // `T extends B` with B another parameter of the method: the inference checks it (#2987).

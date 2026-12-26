@@ -266,7 +266,21 @@ final class OnionArgumentRetyping {
     foreach boxedIndex in malleable {
       val i: Int = boxedIndex.intValue()
       if holdsConvertedNumber(retyped[i]) && !holdsConvertedNumber(given[i]) { return true }
+      if numbersDiffer(given[i].`type`(), retyped[i].`type`()) { return true }
     }
+    return false
+  }
+
+  /** `id(1)` is an `Int` and `Option::some(1)` holds one: typed for a `Double` it is another value. */
+  static def numbersDiffer(given: TypedAST.Type, retyped: TypedAST.Type): Boolean {
+    val before = ArgumentHelpers::primitiveOfNonNullBox(given)
+    val after = ArgumentHelpers::primitiveOfNonNullBox(retyped)
+    if before != null && after != null { return before !== after }
+    if !isApplied(given) || !isApplied(retyped) { return false }
+    val xs = asApplied(given).typeArguments()
+    val ys = asApplied(retyped).typeArguments()
+    if xs.length != ys.length { return false }
+    for var i: Int = 0; i < xs.length; i++ { if numbersDiffer(xs[i], ys[i]) { return true } }
     return false
   }
 

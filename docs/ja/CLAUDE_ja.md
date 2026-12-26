@@ -706,6 +706,7 @@ try {
 | `println("Hi")` | ✓ 正しい - トップレベル関数、または`IO::println` |
 | `Pattern.compile("\\d+")` | `re"\d+"` - 生の正規表現リテラル（二重エスケープ不要） |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - リソースリテラル（動的には`file(p)`） |
+| `x not in xs`（Python） | `x in xs`、`x !in xs` - `contains` と同じ意味。Mapではキーを調べ、範囲や文字列にも使えます |
 | `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - 正規表現のmatchパターン。コンパイル時にチェックされる |
 | main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する |

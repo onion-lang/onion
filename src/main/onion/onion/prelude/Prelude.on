@@ -133,6 +133,14 @@ extension[K, V] Map[K, V] {
     return n
   }
 
+  // True if the map has the key: what `key in m` asks.
+  def contains(key: K): Boolean = this.containsKey(key)
+
+  // `anyEntry` and `allEntries` by the names a list has.
+  def any(p: (K, V) -> Boolean): Boolean = this.anyEntry(p)
+  def all(p: (K, V) -> Boolean): Boolean = this.allEntries(p)
+  def none(p: (K, V) -> Boolean): Boolean = !this.anyEntry(p)
+
   // True if `p` accepts at least one entry.
   def anyEntry(p: (K, V) -> Boolean): Boolean {
     foreach e in this.entrySet() { if p(e.getKey(), e.getValue()) { return true } }

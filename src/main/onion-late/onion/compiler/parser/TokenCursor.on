@@ -69,6 +69,7 @@ protected:
   var condCount: Int = 0
 
   // Syntax definitions and their uses (docs/guide/macros.md).
+  var inForHeader: Boolean = false  // the start of `for ...;`, where `x in xs` is a `foreach` written wrong
   var syntaxImported: Boolean = false  // the unit has an `import syntax`: `n s` may be a use of one
   var syntaxWords: JSet[String]? = null  // the words that can end an expression, once they are known
   var headerEnd: Int = 0  // the token after the last import

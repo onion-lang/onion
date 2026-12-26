@@ -95,6 +95,8 @@ local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eo
 local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)
                           -- in a block only; a top-level 'def' is a fun_decl
 
+membership            ::= term ('in' | '!' 'in') term       -- on one line, at the level of '<': `x in xs` is `xs.contains(x)`
+
 args                  ::= argument (',' argument)* ','?    -- line breaks allowed after '(' and ',' and before ')'
 argument              ::= id ':' type
 return_type           ::= 'Void' | type

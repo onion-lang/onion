@@ -117,6 +117,23 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
+## Is It In There?
+
+`x in xs` is true when `xs` contains `x`, and `x !in xs` when it does not:
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true: a map is asked for its keys
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+It means `xs.contains(x)`, so it works on your own class once that has a `contains` method.
+
 ## Ranges
 
 `a..b` (inclusive) and `a..<b` (exclusive) create iterable integer ranges:

@@ -97,6 +97,9 @@ public:
     return str != null && str.contains(substring)
   }
 
+  /** Whether a character is in the text: `c in "aeiou"`. */
+  static def contains(str: String?, c: Char): Boolean = str != null && str.indexOf(c as Int) >= 0
+
   static def isEmpty(str: String?): Boolean {
     return str == null || str.isEmpty()
   }

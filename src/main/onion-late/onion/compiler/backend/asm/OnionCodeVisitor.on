@@ -88,7 +88,7 @@ public:
     if term is TypedAST.RefLocal { host.emitRefLocal(gen, term as TypedAST.RefLocal, localVars) }
     else if term is TypedAST.Call { calls.emitCall(term as TypedAST.Call) }
     else if term is TypedAST.CallStatic { calls.emitCallStatic(term as TypedAST.CallStatic) }
-    else if term is TypedAST.StringValue { gen.push((term as TypedAST.StringValue).value()) }
+    else if term is TypedAST.StringValue { JvmLimits::pushString(gen, (term as TypedAST.StringValue).value()) }
     else if term is TypedAST.IntValue { gen.push((term as TypedAST.IntValue).value()) }
     else if term is TypedAST.This { gen.loadThis() }
     else if term is TypedAST.AsInstanceOf { values.emitAsInstanceOf(term as TypedAST.AsInstanceOf) }

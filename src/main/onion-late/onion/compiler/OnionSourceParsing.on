@@ -156,6 +156,8 @@ final class OnionSourceParsing {
 
   /** The hint for a common foreign-syntax mistake (`if (x)`, `elif`, `switch`); "" for none. */
   def syntaxHint(found: String, expected: String, context: String, sourceLine: String, precedingText: String, followingText: String): String {
+    // The rules search the line with patterns, which takes minutes on one of 100,000 characters.
+    if sourceLine.length() > 4000 { return "" }
     val parts: List[String]? = SyntaxHintRules::classify(found, expected, context, sourceLine, precedingText, followingText)
     if parts == null { return "" }
     return hintText(parts as List[String])

@@ -47,6 +47,7 @@ final class OnionTryExpressions {
       val init: TypedAST.Term? = host.typed(resource.init(), context, null)
       if init == null {
         resourceFailed = true
+        context.recordFailedDeclaration(resource.name())
       } else {
         val initTerm = init as TypedAST.Term
         var resourceType: TypedAST.Type? = null

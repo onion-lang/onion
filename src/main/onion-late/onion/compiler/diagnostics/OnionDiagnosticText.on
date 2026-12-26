@@ -46,13 +46,30 @@ final class OnionDiagnosticText {
     return out.toString()
   }
 
-  /** `~~~` under a span, `^` under a single column. */
-  static def underlineAt(location: Location): String {
+  /** A line longer than this, such as generated data, is quoted only around the error. */
+  static val LINE_WIDTH: Int = 300
+  static val LINE_BEFORE: Int = 100
+
+  /** The first column to quote of a line of `length` characters, counted from 0. */
+  static def firstShown(length: Int, location: Location?): Int {
+    if length <= LINE_WIDTH || location == null { return 0 }
+    return Math::max(0, Math::min((location as Location).column() - 1 - LINE_BEFORE, length - LINE_WIDTH))
+  }
+
+  /** `line` from column `first`, with `...` for what is left out. */
+  static def excerpt(line: String, first: Int): String {
+    if line.length() <= LINE_WIDTH { return line }
+    val end = Math::min(line.length(), first + LINE_WIDTH)
+    return (if first > 0 { "..." } else { "" }) + line.substring(first, end) + (if end < line.length() { "..." } else { "" })
+  }
+
+  /** `~~~` under a span, `^` under a single column, of a line quoted from column `first`. */
+  static def underlineAt(location: Location, first: Int, lineLength: Int): String {
     val column = if location.column() < 1 { 1 } else { location.column() }
-    val length = location.spanLength()
-    val spaces = repeat(" ", column - 1)
-    if length > 1 { return spaces + repeat("~", length) }
-    return spaces + "^"
+    val spaces = repeat(" ", column - 1 - first + (if first > 0 { 3 } else { 0 }))
+    if location.spanLength() <= 1 { return spaces + "^" }
+    val shown = if lineLength <= LINE_WIDTH { location.spanLength() } else { Math::min(location.spanLength(), first + LINE_WIDTH - column + 1) }
+    return spaces + repeat("~", shown)
   }
 
   /**
@@ -169,13 +186,14 @@ public:
     val lineText = expandTabs(if raw == null { "" } else { raw as String })
     val separator = Systems::lineSeparator()
     val out = new StringBuilder()
-    out.append(file).append(":").append(locationText).append(": ").append(prefix).append(error.message())
+    out.append(file).append(if locationText.isEmpty() { "" } else { ":" + locationText }).append(": ").append(prefix).append(error.message())
     out.append(separator)
     if !lineText.isEmpty() && lineNumber > 0 {
       val width = String::valueOf(lineNumber).length()
-      out.append("  ").append(lineNumber).append(" | ").append(lineText).append(separator)
+      val first = firstShown(lineText.length(), location)
+      out.append("  ").append(lineNumber).append(" | ").append(excerpt(lineText, first)).append(separator)
       if location != null {
-        out.append(repeat(" ", width + 2)).append(" | ").append(underlineAt(location as Location))
+        out.append(repeat(" ", width + 2)).append(" | ").append(underlineAt(location as Location, first, lineText.length()))
       }
     }
     return out.toString()

@@ -77,6 +77,21 @@ public:
       assertEquals(caret.substring(start), "~".repeat("undefinedVar".length()))
     }
 
+    test("a very long line is quoted only around the error") {
+      val before = "val s = \"" + "x".repeat(1000) + "\" + "
+      val (middle, under) = renderCaret(before + "undefinedVar + \"" + "y".repeat(1000) + "\"\n", line = 1, column = before.length + 1, endColumn = before.length + 12)
+      assertEquals(middle.length, 306)
+      assert(middle.startsWith("...xxx") && middle.endsWith("yyy..."), middle)
+      assertEquals(middle.indexOf("undefinedVar"), under.indexOf('~'))
+      assertEquals(under.trim().length, "undefinedVar".length)
+      val (last, mark) = renderCaret(before + "undefinedVar\n", line = 1, column = before.length + 1)
+      assert(last.startsWith("...") && last.endsWith("undefinedVar"), last)
+      assertEquals(last.indexOf("undefinedVar"), mark.indexOf('^'))
+      val (all, whole) = renderCaret("undefinedVar + \"" + "y".repeat(1000) + "\"\n", line = 1, column = 1, endColumn = 1017)
+      assertEquals(all.length, 303)
+      assertEquals(whole.trim().length, 300)
+    }
+
     test("formats errors without source file paths") {
       val formatted = DiagnosticRenderer::formatErrors(
         [new CompileError("", null, "Internal compiler error", "I0000")]

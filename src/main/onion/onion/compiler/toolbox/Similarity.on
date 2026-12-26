@@ -40,7 +40,9 @@ public:
     var found = false
     foreach candidate: String in candidates {
       val distance = levenshteinDistance(lowered, candidate.toLowerCase())
-      if distance <= maxDistance {
+      // Half of a short name changed, its first letter too: `nope` is no slip for `copy`.
+      val unlike = distance * 2 >= lowered.length() && distance > 1 && lowered.charAt(0) != candidate.toLowerCase().charAt(0)
+      if distance <= maxDistance && !unlike {
         if !found || distance < bestDistance || (distance == bestDistance && candidate.length() < bestLength) {
           best = candidate
           bestDistance = distance

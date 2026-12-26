@@ -1,11 +1,16 @@
 module onion.compiler.backend
 
 import {
+  java.util.ArrayList
   java.util.List
+  onion.compiler.AST
+  onion.compiler.CompileError
   onion.compiler.CompiledClass
   onion.compiler.CompilerConfig
   onion.compiler.TypedAST
   onion.compiler.backend.asm.OnionCodeGeneration
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.toolbox.Paths
   onion.compiler.pipeline.CompilerPhase
   onion.compiler.pipeline.PhaseContext
 }
@@ -13,6 +18,29 @@ import {
 /** Phase 6: typed classes to JVM class files (`OnionCodeGeneration`). */
 final class BytecodeGenerationPhase conforms CompilerPhase[List[TypedAST.ClassDefinition], List[CompiledClass]] {
   val config: CompilerConfig
+
+  /** The generated classes; an error names the file as the compiler was given it. */
+  def generate(classes: TypedAST.ClassDefinition[], ctx: PhaseContext): CompiledClass[] {
+    try {
+      return new OnionCodeGeneration(config).generate(classes)
+    } catch e: CompilationException {
+      val named = new ArrayList[CompileError]()
+      foreach problem: CompileError in e.problems() {
+        named.add(new CompileError(pathOf(problem.sourceFile() ?: "", ctx), problem.location(), problem.message(), problem.codeOrNull()))
+      }
+      throw new CompilationException(named)
+    }
+  }
+
+  static def pathOf(name: String, ctx: PhaseContext): String {
+    val units = ctx.rewrittenUnits()
+    if units != null {
+      foreach unit: AST.CompilationUnit in units as List[AST.CompilationUnit] {
+        if Paths::nameOf(unit.sourceFile()) == name { return unit.sourceFile() }
+      }
+    }
+    return name
+  }
 
 public:
   def this(config: CompilerConfig) {
@@ -25,7 +53,7 @@ public:
     val classes = new TypedAST.ClassDefinition[input.size()]
     val it = input.iterator()
     for var i: Int = 0; i < classes.length; i++ { classes[i] = it.next() }
-    val generated = new OnionCodeGeneration(config).generate(classes)
+    val generated = generate(classes, ctx)
     val written = new java.util.ArrayList[CompiledClass](java.util.Arrays::asList(generated))
     val units = ctx.rewrittenUnits()
     if units != null { written.addAll(onion.compiler.rewrite.SyntaxLibraries::compiled(units, config)) }

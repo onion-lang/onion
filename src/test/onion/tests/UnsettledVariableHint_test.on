@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** E0070 after a null check names the reason when the check does not settle the variable. */
+class UnsettledVariableHintSpec extends ShellSuite {
+  def said(source: String): String = messages(source, "Test.on", 10, "\n")
+
+  val stack: String = "class Node { public: var next: Node? = null; def close(): void { } }\nclass Stack {\n  var head: Node? = null\npublic:\n"
+
+public:
+  def this {
+    test("a var field says that it has to be copied, for a read, a call and an assignment") {
+      foreach use in ["println(head.next)", "head.close()", "head.next = null"] {
+        val source = stack + "  def f(): void { if head != null { " + use + " } }\n}\n"
+        assertEquals("[E0070]", String::valueOf(errorCodes(source, "Test.on", 10)))
+        assert(said(source).contains("val t = head; if t != null { ... }"), said(source))
+      }
+    }
+
+    test("a top-level var that a function assigns says so, for a read and a call") {
+      foreach use in ["name.length", "name.length()"] {
+        val source = "var name: String? = \"a\"\ndef clear(): void { name = null }\nif name != null { println(" + use + ") }\n"
+        assert(said(source).contains("val t = name; if t != null { ... }"), said(source))
+      }
+    }
+
+    test("a variable that a check would settle has no such hint") {
+      assert(!said("var name: String? = \"a\"\nprintln(name.length)\n").contains("val t = "))
+      assert(!said("def f(name: String?): void { println(name.length) }\n").contains("val t = "))
+    }
+
+    test("a resource that could not be opened is not also reported as not found") {
+      val source = "def f(): void { try (val lines = Files::nope(\"a\")) { println(lines) } }\n"
+      assertEquals("[E0005]", String::valueOf(errorCodes(source, "Test.on", 10)))
+      assertEquals("[E0005]", String::valueOf(errorCodes("val n = try (val lines = Files::nope(\"a\")) { lines } finally { }\n", "Test.on", 10)))
+      assert(!said(source).contains("copy"), said(source))
+    }
+  }
+}
+
+new UnsettledVariableHintSpec().run()

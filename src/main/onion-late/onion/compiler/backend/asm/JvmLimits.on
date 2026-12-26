@@ -1,0 +1,122 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  onion.compiler.CompileError
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.exceptions.CompilationException
+  onion.compiler.toolbox.MessageBundle
+  org.objectweb.asm.ClassTooLargeException
+  org.objectweb.asm.MethodTooLargeException
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/**
+ * What a class file cannot hold (JVMS 4.11): 64 KB of code in a method, 255 values passed to
+ * one, 65,535 constants in a class, 65,535 bytes in a string constant. A long string is put
+ * together from parts; the others are E0132, at the declaration that is too large.
+ */
+final class JvmLimits {
+  static val ARGUMENTS: Int = 255
+  /** A character takes at most three bytes in a class file. */
+  static val STRING_PART: Int = 21845
+
+  static def message(key: String, argument: String): String =
+    MessageBundle::apply("error.limit." + key, [argument as Object].toArray())
+
+  static def error(classDef: TypedAST.ClassDefinition, location: Location?, text: String): CompilationException {
+    val found = new ArrayList[CompileError]()
+    found.add(new CompileError(OnionCodeGeneration::sourceFileName(classDef), location, text,
+      SemanticError::PROGRAM_TOO_LARGE.errorCode()))
+    return new CompilationException(found)
+  }
+
+  static def slots(arguments: TypedAST.Type[]): Int {
+    var count = 0
+    foreach argument in arguments { count += AsmUtil::asmType(argument).getSize() }
+    return count
+  }
+
+  static def descriptorOf(method: TypedAST.MethodDefinition): String {
+    val arguments = method.arguments()
+    val types = new AsmType[arguments.length]
+    for var i: Int = 0; i < types.length; i++ { types[i] = AsmUtil::asmType(arguments[i]) }
+    return CodegenGlue::methodDescriptor(AsmUtil::asmType(method.returnType()), types)
+  }
+
+  /** The method of `classDef` that `e` is about, or null for a constructor or a lambda. */
+  static def methodOf(classDef: TypedAST.ClassDefinition, e: MethodTooLargeException): TypedAST.MethodDefinition? {
+    if e.getClassName() != AsmUtil::internalName(classDef.name()) { return null }
+    foreach method in classDef.methods() {
+      val definition = method as Object as TypedAST.MethodDefinition
+      if definition.name() == e.getMethodName() && descriptorOf(definition) == e.getDescriptor() { return definition }
+    }
+    return null
+  }
+
+  static def placeOf(classDef: TypedAST.ClassDefinition, e: MethodTooLargeException): String {
+    if e.getClassName() != AsmUtil::internalName(classDef.name()) { return message("place.lambda", classDef.name()) }
+    val name = e.getMethodName()
+    if name == "<clinit>" { return message("place.static", classDef.name()) }
+    if name == "<init>" { return message("place.constructor", classDef.name()) }
+    // A script's statements are the body of a method named `start`.
+    if name == "start" && classDef.name().endsWith("Main") { return message("place.script", classDef.name()) }
+    return message("place.method", name)
+  }
+
+public:
+  /** E0132 for a constructor or a method of `classDef` that takes too many values. */
+  static def checkSignatures(classDef: TypedAST.ClassDefinition): void {
+    foreach constructor in classDef.constructors() {
+      if slots(constructor.getArgs()) + 1 > ARGUMENTS {
+        val definition = constructor as Object as TypedAST.ConstructorDefinition
+        throw error(classDef, definition.location(), message("arguments", message("place.constructor", classDef.name())))
+      }
+    }
+    foreach method in classDef.methods() {
+      val receiver = if Modifier::isStatic(method.modifier()) { 0 } else { 1 }
+      if slots(method.arguments()) + receiver > ARGUMENTS {
+        val definition = method as Object as TypedAST.MethodDefinition
+        throw error(classDef, definition.location(), message("arguments", message("place.method", method.name())))
+      }
+    }
+  }
+
+  static def tooLarge(classDef: TypedAST.ClassDefinition, e: MethodTooLargeException): CompilationException {
+    val method = methodOf(classDef, e)
+    val location: Location? = if method == null { classDef.location() } else { (method as TypedAST.MethodDefinition).location() }
+    return error(classDef, location, message("method", placeOf(classDef, e)))
+  }
+
+  static def tooLarge(classDef: TypedAST.ClassDefinition, e: ClassTooLargeException): CompilationException =
+    error(classDef, classDef.location(), message("class", classDef.name()))
+
+  /** Whether `text` may be a constant of a class file as it is. */
+  static def fitsConstant(text: String): Boolean = text.length() <= STRING_PART
+
+  /** Pushes `text`; one too long for a constant is built from its parts. */
+  static def pushString(gen: GeneratorAdapter, text: String): void {
+    if fitsConstant(text) {
+      gen.push(text)
+      return
+    }
+    val builder = AsmUtil::objectType("java.lang.StringBuilder")
+    gen.newInstance(builder)
+    gen.dup()
+    gen.push(text.length())
+    gen.invokeConstructor(builder, new AsmMethod("<init>", "(I)V"))
+    var from = 0
+    while from < text.length() {
+      val to = Math::min(from + STRING_PART, text.length())
+      gen.push(text.substring(from, to))
+      gen.invokeVirtual(builder, new AsmMethod("append", "(Ljava/lang/String;)Ljava/lang/StringBuilder;"))
+      from = to
+    }
+    gen.invokeVirtual(builder, new AsmMethod("toString", "()Ljava/lang/String;"))
+  }
+}

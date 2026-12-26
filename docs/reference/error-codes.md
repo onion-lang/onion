@@ -8,6 +8,27 @@ Onion reports compilation errors with stable codes.  This page explains the most
 
 An unexpected exception escaped from a compiler phase.  This is a bug in the compiler, not in your program.  Please reduce the source to a minimal reproducer and file an issue.
 
+## Size limits
+
+### `E0132` — Too large to compile
+
+The program holds more than a JVM class file can. The error points at the declaration that is too large.
+
+| What | Limit | What to do |
+|------|-------|------------|
+| the code of one method, or of a script's top level | 64 KB | split it into functions |
+| the values passed to a method or a record | 255 (`Long` and `Double` count twice) | group some into a record |
+| the names and constants of one class | 65,535 | split the class |
+| nesting | very deep, set by the compiler | put parts into variables |
+
+A list literal of several thousand elements is the usual cause. Read such data from a file instead:
+
+```onion
+val rows = file"rows.csv".csvRows()
+```
+
+A long string has no limit here: the compiler puts it together from parts.
+
 ## Type errors
 
 ### `E0000` — Incompatible type
@@ -2286,6 +2307,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0129` | this `match` is used as a value, so it needs a `case _ =>` |
 | `E0130` | field … is left without a value |
 | `E0131` | "…" is not a length of time |
+| `E0132` | … is too large, takes too many values, or is nested too deeply |
 
 ## See also
 

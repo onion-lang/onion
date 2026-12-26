@@ -8,6 +8,9 @@ import {
   onion.compiler.Location
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Modifier
+  onion.compiler.Items
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.typing.session.BodyTypingContext
 }
@@ -23,6 +26,29 @@ public:
     bodyContext.definition()
   def report(error: SemanticError, node: AST.Node, items: Object[]): void =
     bodyContext.report(error, node, items)
+  /**
+   * E0070 for a member read of `target`. A null check does not settle every variable: the
+   * message says so for a `var` field, and for a top-level `var` that a function assigns.
+   */
+  def reportNullableTarget(node: AST.Node, target: TypedAST.Term): void {
+    val shown = OnionTypeForms::sourceForm(target.`type`())
+    if target is TypedAST.RefField {
+      val field = (target as TypedAST.RefField).field()
+      if !Modifier::isFinal(field.modifier()) {
+        report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(shown, "varField", field.name()))
+        return
+      }
+    }
+    if target is TypedAST.RefStaticField {
+      val field = (target as TypedAST.RefStaticField).field()
+      if !Modifier::isFinal(field.modifier()) && bodyContext.topLevelClass() === field.affiliation() &&
+          bodyContext.deferredAssignedNames().contains(field.name()) {
+        report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(shown, "topLevelVar", field.name()))
+        return
+      }
+    }
+    report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(shown))
+  }
   def table(): ClassTable =
     bodyContext.table()
   def boxing(term: TypedAST.Term): TypedAST.Term =

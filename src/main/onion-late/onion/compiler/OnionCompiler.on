@@ -45,7 +45,19 @@ public:
   def compileSources(sources: List[InputSource]): CompilationResult =
     compileDetailed(sources)
 
+  /**
+   * A source nested very deeply overflows an ordinary stack: it is compiled again on a large
+   * one. What overflows even that is E0132.
+   */
   def compileDetailed(sources: List[InputSource]): CompilationResult {
+    try {
+      return run(sources)
+    } catch e: StackOverflowError {
+      return DeepStack::compile({ -> run(sources) }, sources, settings)
+    }
+  }
+
+  internal def run(sources: List[InputSource]): CompilationResult {
     val request = new CompilationRequest(InputSourceAdapter::fromInputSources(sources), settings)
     return new PipelineRunner(PipelineRunner::defaultPhases(settings)).run(request)
   }

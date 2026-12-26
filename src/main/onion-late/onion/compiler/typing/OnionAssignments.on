@@ -297,7 +297,7 @@ public:
       return Absent::noTerm()
     }
     if t0 is TypedAST.NullableType {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, selection.target(), Items::of(OnionTypeForms::sourceForm(t0 as TypedAST.NullableType)))
+      host.reportNullableTarget(selection.target(), target0)
       return Absent::noTerm()
     }
     // A primitive receiver is boxed first, so the lookup below reports the member.

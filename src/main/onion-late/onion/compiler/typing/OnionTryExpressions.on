@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.Absent
@@ -58,7 +59,7 @@ final class OnionTryExpressions {
           val index = context.add(resource.name(), rt, false)
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
-            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(asNullable(rt).displayName(), "resource"))
+            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(OnionTypeForms::sourceForm(asNullable(rt)), "resource"))
             resourceFailed = true
           } else if !TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             host.report(SemanticError::INCOMPATIBLE_TYPE, resource, Items::of(autoCloseable, rt))
@@ -164,7 +165,7 @@ final class OnionTryExpressions {
     catchTypes[i] = argType
     val throwable = host.load("java.lang.Throwable")
     if isNullable(argType) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(asNullable(argType).displayName(), "catchType"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(OnionTypeForms::sourceForm(asNullable(argType)), "catchType"))
       catchTypesValid[i] = false
     } else if !TypedAST.TypeRules::isSuperType(asType(throwable), argType) {
       host.report(SemanticError::INCOMPATIBLE_TYPE, argument, Items::of(throwable, argType))
@@ -185,7 +186,7 @@ final class OnionTryExpressions {
     val lock = lock0 as TypedAST.Term
     // A nullable lock gets the null-safety error, not a `synchronized(null)` that fails at run time.
     if isNullable(lock.`type`()) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(asNullable(lock.`type`()).displayName(), "synchronized"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(OnionTypeForms::sourceForm(asNullable(lock.`type`())), "synchronized"))
       return Absent::noTerm()
     }
     if lock.isBasicType() {

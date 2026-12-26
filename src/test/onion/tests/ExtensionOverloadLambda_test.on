@@ -327,7 +327,7 @@ IO::println("a".outer { p -> null })
       val config = new CompilerConfig(["."], null, "UTF-8", "", 10).withWarningLevel(WarningLevel::On)
       val result = compileWith(config, src, "w.on")
       val w12 = result.diagnostics().warnings().filter { it -> it.category().code() == "W0012" }
-      assert(w12.size == 1 && w12[0].message().contains("java.lang.Object"), "got: #{w12}")
+      assert(w12.size == 1 && w12[0].message().contains("'Object'"), "got: #{w12}")
     }
 
     test("types nested lambdas against three SAM overloads in linear time") {

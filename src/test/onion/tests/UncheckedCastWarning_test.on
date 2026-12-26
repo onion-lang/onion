@@ -34,7 +34,7 @@ def main(args: String[]): void {
 """)
       assert(ws.size() == 1, ws.toString())
       assert(ws.get(0).location()!!.line() == 4, ws.toString())
-      assert(ws.get(0).message().contains("List[java.lang.Object]") && ws.get(0).message().contains("List[T?]"), ws.get(0).message())
+      assert(ws.get(0).message().contains("List[Object]") && ws.get(0).message().contains("List[T?]"), ws.get(0).message())
     }
 
     test("warns for a cast from Object to an applied type, and to a type variable") {

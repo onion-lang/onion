@@ -255,6 +255,12 @@ public:
     }
   }
 
+  /** W0035: `longs.contains(1)` looks for a value the collection cannot hold. */
+  def checkLookup(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object): void {
+    val mismatch = MismatchedLookup::of(method, params, CallReachParts::subst(classSubst))
+    if mismatch != null { typing.warningReporter_().mismatchedLookup(node.location(), method.name(), mismatch[0], mismatch[1]) }
+  }
+
   // ---- instance calls and their fallbacks
   /**
    * `parser.run(x)` where `run` is a field that holds a function: the field's value, on which the

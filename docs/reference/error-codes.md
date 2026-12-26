@@ -2145,6 +2145,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0032` | no longer reported. A class that reads a top-level `val` now finds it set, whichever file the program starts in. |
 | `W0033` | a function type is written `Function1[A, B]` (or `Function0[R]`, `Function2[A, B, R]`, ...) in a type position. It is the same type as `A -> B`, `() -> R`, `(A, B) -> R`; write the arrow form. `onion migrate` rewrites every place. Not reported for a qualified `onion.Function1[...]` or in an `import`. |
 | `W0034` | `split` of a `String` takes a regular expression, and it is given one special character: `path.split(".")` has no parts at all, and `split("\|")` cuts between any two letters. To split at the character itself, write `path.split(re"\.")`, which also gives a `List`. |
+| `W0035` | a lookup for a value the collection cannot hold: `longs.contains(1)` on a `List[Long]`, `byId.get("7")` on a `Map[Int, V]`, `"a" in numbers`. The answer is always "not there". Look for a value of the element's type: `longs.contains(1L)` |
 
 ## Every diagnostic code
 

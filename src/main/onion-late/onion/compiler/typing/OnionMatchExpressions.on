@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.ArrayList
   java.util.HashSet
   java.util.Set
@@ -764,7 +765,7 @@ final class OnionMatchExpressions {
     if isNullable(conditionType) {
       if takesNull(cases, data) { return exhaustivenessInside(node, conditionType, cases, data) }
       host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(),
-        Items::of((conditionType as Object as TypedAST.NullableType).displayName(), "match"))
+        Items::of(OnionTypeForms::sourceForm(conditionType as Object as TypedAST.NullableType), "match"))
       return 2
     }
     val conditionClass = rawOf(conditionType)

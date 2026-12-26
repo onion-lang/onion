@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.Objects
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
@@ -37,7 +38,7 @@ final class OnionCallableValues {
    * `f.call(x)`, which reports E0070; not "method not found".
    */
   def reportNullable(node: AST.UnqualifiedMethodCall, n: TypedAST.NullableType): Object {
-    host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(n.displayName()))
+    host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(OnionTypeForms::sourceForm(n)))
     return host.error()
   }
 

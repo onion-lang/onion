@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.HashSet
   java.util.List
   java.util.Objects
@@ -133,11 +134,11 @@ public:
     // A bare [T] ranges over nullable types, so its values can't be dereferenced until null is
     // excluded (platform variables from Java classes stay permissive).
     if host.isNullableTypeVariable(t) {
-      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of(t.displayName()))
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of(OnionTypeForms::sourceForm(t)))
       return none()
     }
     if t is TypedAST.NullableType {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(t.displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(OnionTypeForms::sourceForm(t)))
       return none()
     }
     return resolve(node, node.name(), target, t, false)

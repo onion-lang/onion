@@ -347,7 +347,7 @@ while cur != null {
 ```
 
 Guarding with `if x == null || cond { return }` narrows `x` on the fall-through,
-so an early-return guard leaves `x` non-null afterwards.
+so an early-return guard leaves `x` non-null afterwards. For a `var`, that lasts until its next assignment.
 
 ## Return Type of Safe Calls
 

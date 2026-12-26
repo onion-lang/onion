@@ -1,5 +1,12 @@
 import {
+  java.io.BufferedReader
   java.io.IOException
+  java.io.InputStreamReader
+  java.net.InetAddress
+  java.net.ServerSocket
+  java.nio.charset.StandardCharsets
+  java.security.MessageDigest
+  java.util.Base64
   java.util.concurrent.CountDownLatch
   java.util.concurrent.TimeUnit
   onion.Http
@@ -25,6 +32,37 @@ class HttpWebSocketSpec extends FunSuite {
       socket.onBytes { bytes -> socket.send(bytes) }
     }
     try { body("ws://localhost:" + server.port()) } finally { server.stop() }
+  }
+
+  /** Answers one client's handshake, then sends it 1 to 3000 and a goodbye. */
+  def sendAll(listener: ServerSocket, sent: CountDownLatch): void {
+    try (val client = listener.accept()) {
+      val in = new BufferedReader(new InputStreamReader(client.getInputStream(), StandardCharsets::ISO_8859_1))
+      var key = ""
+      var line = in.readLine()
+      while line != null && line != "" {
+        if line.toLowerCase().startsWith("sec-websocket-key:") { key = line.substring(18).trim() }
+        line = in.readLine()
+      }
+      val digest = MessageDigest::getInstance("SHA-1").digest((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").getBytes(StandardCharsets::ISO_8859_1))
+      val out = client.getOutputStream()
+      out.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " +
+        Base64::getEncoder().encodeToString(digest) + "\r\n\r\n").getBytes(StandardCharsets::ISO_8859_1))
+      foreach i in 1..3000 {
+        val text = ("" + i).getBytes(StandardCharsets::ISO_8859_1)
+        out.write(0x81)
+        out.write(text.length)
+        out.write(text)
+      }
+      out.write(0x88)
+      out.write(2)
+      out.write(1000 >> 8)
+      out.write(1000 & 255)
+      out.flush()
+      sent.countDown()
+      // Open until the client has answered the goodbye, or has gone.
+      while in.read() >= 0 { }
+    }
   }
 
 public:
@@ -78,25 +116,17 @@ public:
     }
 
     test("many messages wait in order, more than are kept at once") {
-      val server = Server::start("localhost", 0)
+      // `Server` gives up a client that falls behind, so a plain socket sends: its writes just wait.
       val sent = new CountDownLatch(1)
-      server.webSocket("/all") { socket ->
-        socket.onText { text ->
-          // Slowly enough that the server does not give the client up.
-          foreach i in 1..30 {
-            foreach j in 1..100 { socket.send("" + ((i - 1) * 100 + j)) }
-            Thread::sleep(5L)
-          }
-          sent.countDown()
-        }
-      }
-      try {
-        val socket = Http::webSocket("http://localhost:" + server.port() + "/all")
-        socket.send("go")
+      try (val listener = new ServerSocket(0, 1, InetAddress::getLoopbackAddress())) {
+        val sender = new Thread(() -> sendAll(listener, sent))
+        sender.setDaemon(true)
+        sender.start()
+        val socket = Http::webSocket("http://localhost:" + listener.getLocalPort() + "/all")
         assert(sent.await(20L, TimeUnit::SECONDS))
         foreach i in 1..3000 { assertEquals(socket.receive(10000L), "" + i) }
-        socket.close()
-      } finally { server.stop() }
+        assert(socket.receive(10000L) == null)
+      }
     }
 
     test("no connection says why") {

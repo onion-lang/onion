@@ -65,6 +65,19 @@ println(d + c + a)
       assert(w15.isEmpty())
     }
 
+    test("does not warn for a value `!!` vouches for") {
+      val result = compileWarnings("""
+val m: Map[String, Int] = ["a": 1]
+val v: Int = m["a"]!!
+def twice(n: Int): Int = n * 2
+println(twice(m["a"]!!) + v + m["a"]!!)
+record Box[T](value: T?)
+println(twice(new Box[Int](1).value()!!))
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty(), result.diagnostics().toString())
+    }
+
     test("still warns for a Map lookup and for a nullable type argument (#3071)") {
       val result = compileWarnings("""
 val m: Map[String, Int] = ["a": 1]
@@ -237,10 +250,8 @@ val (a, b) = l
 println(f(a) + f(b))
 val m = Collections::singletonMap("a", null as Integer)
 foreach (k, v) in m { println(k + f(v)) }
-record Box[T](value: T?)
-println(f(new Box[Int](null).value()!!))
 """)
-      assert(warnings(result, "W0015").size() == 3, result.diagnostics().toString())
+      assert(warnings(result, "W0015").size() == 2, result.diagnostics().toString())
     }
 
     test("does not warn when Lock.withLock's lambda returns a non-null primitive (#3512)") {

@@ -128,9 +128,14 @@ final class OnionBlockElements {
     // Guard-clause smart cast: when a branch always exits, the opposite condition holds
     // for the rest of the enclosing block, which bounds it.
     if elseNode == null {
-      if isTerminating(thenBlock) { host.addNarrowings(context, narrowing, false) }
+      if isTerminating(thenBlock) {
+        host.addNarrowings(context, narrowing, false)
+        host.addFlowNarrowings(context, narrowing, false, node.condition(), nodeSlot(null))
+      }
     } else if isTerminating(elseBlock) && !isTerminating(thenBlock) {
       host.addNarrowings(context, narrowing, true)
+      // A variable the branch assigns no longer holds what was checked.
+      host.addFlowNarrowings(context, narrowing, true, node.condition(), nodeSlot(node.thenBlock()))
     }
 
     if condition == null { return new TypedAST.NOP(node.location()) }

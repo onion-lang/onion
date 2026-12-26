@@ -24,6 +24,29 @@ public:
 println(new C().go())""") == "[z]46k")
     }
 
+    test("a parameter after the class name") {
+      assert(output("""class Named[T](name: String, size: Int?, item: T, run: (Int) -> Int) {
+  val label = name
+  var left = size
+  val held = item
+  val step = run
+public:
+  def go(): String { left = null; return label.length + " " + left + " " + held + " " + step(4) }
+}
+println(new Named("abc", 3, 'x', (n: Int) -> n + 1).go())""") == "3 null x 5")
+    }
+
+    test("a parameter of the class around, a member and a vararg name no type") {
+      foreach (program, asked) in [
+        "class A(n: Int) {\n  val a = n\n  class B {\n    val b = n\n  }\n}": "val b: Type",
+        "class A(n: Int) {\n  val a: Int = n\n  val b = a\n}": "val b: Type",
+        "class A(n: Int...) {\n  val a = n\n}": "val a: Type",
+      ] {
+        val shown = messages(program, "Test.on", 10, "\n")
+        assert(shown.contains(asked), shown)
+      }
+    }
+
     test("a re, duration, file or http literal") {
       assert(output("""class C {
   static val DIGITS = re"\d+"

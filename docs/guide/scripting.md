@@ -216,6 +216,20 @@ the generated usage and exits. A camelCase parameter is a kebab-case flag as wel
 `def main(makeSample: Boolean = false)` accepts `--make-sample` (shown in the
 usage) and `--makeSample`.
 
+A `List` takes several values. Without a default it collects the arguments that are left; with one it
+is a flag that may be repeated:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
+
 An `Int` that `main` returns is the exit code, so a shell or a CI job can tell a failure:
 
 ```onion

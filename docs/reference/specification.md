@@ -896,7 +896,18 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - A single `String[]` receives the command line as it is.
 - A `String[]` at the end collects every argument after the required ones.
 - Either may be written `List[String]`, and then it is a list.
-- Such a parameter anywhere else, or with a default, is **E0095**.
+- Such a `String[]` anywhere else, or with a default, is **E0095**.
+
+A `List[T]` of any convertible type also stands beside flags, in a `main` and in a `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Without a default it takes every positional argument that is left, which may be none. It must be
+  the last parameter without a default: otherwise **E0095** (`main`) or **E0081** (`tool`).
+- With a default it is a flag that may be repeated. The values replace the default.
 
 ## Class Files
 

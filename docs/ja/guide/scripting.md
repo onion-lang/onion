@@ -173,6 +173,20 @@ def main(name: String, count: Int = 3, loud: Boolean = false): void { ... }
 
 フラグは `--name value` と `--name=value` の両形式を受け付けます。`--help`（または `-h`）で生成された usage を表示して終了します。camelCase のパラメータは kebab-case のフラグにもなります。`def main(makeSample: Boolean = false)` は `--make-sample`（usage にはこちらを表示）と `--makeSample` の両方を受け付けます。
 
+`List` は複数の値を受け取ります。既定値がなければ残りの引数を集め、既定値があれば繰り返し指定できる
+フラグになります。
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void {
+  println("#{files.size} files, tags #{tags}, depth #{depth}")
+}
+```
+
+```console
+$ onion index.on a.md b.md --tags x --tags y
+2 files, tags [x, y], depth 3
+```
+
 `main` が返した `Int` は終了コードになります。シェルや CI のジョブは、これで失敗を見分けられます。
 
 ```onion

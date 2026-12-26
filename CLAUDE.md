@@ -781,7 +781,7 @@ These are frequently confused with other languages. **Always check these:**
 | `xs.contains(x)` only? / `x not in xs` (Python) | `x in xs`, `x !in xs` - means `contains`; on a map it asks for the key, also works on ranges and strings |
 | `x.let { f(it) }` (Kotlin) | `x \|> f` - pipeline injects x as f's first argument |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - regex match pattern, compile-time checked |
-| manual `args` parsing in main | `def main(name: String, n: Int = 1)` - auto-CLI derives flags/usage from the signature |
+| manual `args` parsing in main | `def main(name: String, n: Int = 1)` - auto-CLI derives flags/usage from the signature; `files: List[String]` takes the arguments left, `tags: List[String] = []` is a flag that may be repeated (a `tool` too) |
 
 ## Known Limitations
 

@@ -56,8 +56,40 @@ protected:
     return isListName(refName(p.component())) && params.size() == 1 && isStringName(refName(params.get(0)))
   }
 
-  // A `List[..]` or array parameter (not varargs): the author wants a list of arguments,
-  // which a `tool` cannot take yet (#2254), so the message says that.
+  /** The conversion kind of the elements of a `List[T]` parameter, or null when it is not a list of readable values. */
+  def cliElementKind(a: AST.Argument): String? {
+    if a.isVararg() { return null }
+    val t = dealiasForCli(a.typeRef())
+    if t == null { return null }
+    val desc = t.desc()
+    if !(desc is AST.ParameterizedType) { return null }
+    val p = desc as AST.ParameterizedType
+    val params = p.paramsList()
+    if !isListName(refName(p.component())) || params.size() != 1 || params.get(0) is AST.NullableType { return null }
+    return cliKindOf(new AST.TypeNode(a.location(), params.get(0), false))
+  }
+
+  def readableArg(a: AST.Argument): Boolean = cliKindOfArg(a) != null || cliElementKind(a) != null
+
+  /** The first list without a default that another parameter without one follows: it would leave that one nothing. */
+  def misplacedList(args: List[AST.Argument]): AST.Argument? {
+    var list: AST.Argument? = null
+    foreach a in args {
+      if a.defaultValue() == null {
+        if list != null { return list }
+        if cliElementKind(a) != null { list = a }
+      }
+    }
+    return null
+  }
+
+  /** The constants of an enum a list of names stands for. */
+  static def enumConstants(loc: Location, label: String, enumName: String, names: AST.Expression, to: AST.TypeNode): AST.Expression {
+    val type_ = new AST.ClassLiteral(loc, new AST.TypeNode(loc, new AST.ReferenceType(enumName, false), false))
+    return syntheticCast(loc, staticCall(loc, typeOf(loc, "onion.Cli"), "constants", exprs3(str(loc, label), type_, names)), to)
+  }
+
+  // An array parameter, or a list of values the command line cannot read (not varargs).
   def isListArg(a: AST.Argument): Boolean {
     if a.isVararg() { return false }
     val t = dealiasForCli(a.typeRef())
@@ -122,7 +154,7 @@ protected:
     val badParams = new ArrayList[CompileError]()
     foreach t in tools {
       foreach a in t.argsList() {
-        if cliKindOfArg(a) == null {
+        if !readableArg(a) {
           if isListArg(a) {
             badParams.add(error(a.location(), "error.semantic.toolListParameter",
               objects3(t.name(), a.name(), cliTypeDesc(a)), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
@@ -131,6 +163,13 @@ protected:
               objects4(t.name(), a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
           }
         }
+      }
+    }
+    foreach t in tools {
+      val misplaced = misplacedList(t.argsList())
+      if misplaced != null {
+        badParams.add(error(misplaced.location(), "error.semantic.toolListNotLast",
+          objects3(t.name(), misplaced.name(), cliTypeDesc(misplaced)), SemanticError::TOOL_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
       }
     }
     if !badParams.isEmpty() { throw RewriteSupport::failure(badParams) }
@@ -165,7 +204,10 @@ protected:
         val raw = call(loc, res, "value", exprs1(int(loc, j)))
         // The dispatcher hands over an enum as its constant's name.
         val enumName = cliEnumName(cliKindOfArg(a))
-        val cast = if enumName == null {
+        val listEnum = cliEnumName(cliElementKind(a))
+        val cast = if listEnum != null {
+          enumConstants(loc, a.name(), listEnum, raw, a.typeRef())
+        } else if enumName == null {
           syntheticCast(loc, raw, a.typeRef())
         } else {
           enumConstant(loc, enumName, syntheticCast(loc, raw, typeOf(loc, "java.lang.String")))
@@ -250,6 +292,15 @@ protected:
     if e is AST.BooleanLiteral { return "" + (e as AST.BooleanLiteral).value() }
     if e is AST.StringLiteral { return (e as AST.StringLiteral).value() }
     if e is AST.CharacterLiteral { return "" + (e as AST.CharacterLiteral).value() }
+    if e is AST.ListLiteral {
+      val shown = new ArrayList[String]()
+      foreach element in (e as AST.ListLiteral).elementsList() {
+        val rendered = defaultRendering(element)
+        if rendered == null { return null }
+        shown.add(rendered as String)
+      }
+      return "[" + String::join(", ", shown) + "]"
+    }
     return null
   }
 
@@ -280,17 +331,19 @@ protected:
     val params = new StringBuilder("[")
     var first = true
     foreach a in tool.argsList() {
-      val kind = cliKindOf(a.typeRef())
+      val element = cliElementKind(a)
+      val kind = if element != null { element } else { cliKindOf(a.typeRef()) }
       val enumName = cliEnumName(kind)
-      val role = if a.defaultValue() == null { "positional" } else if kind == "Boolean" { "switch" } else { "flag" }
+      val role = if a.defaultValue() == null { "positional" } else if kind == "Boolean" && element == null { "switch" } else { "flag" }
       var dflt = ""
       if a.defaultValue() != null {
-        val rendered = if enumName == null { defaultRendering(a.defaultValue()) } else { enumDefaultRendering(enumName, a.defaultValue()) }
+        val rendered = if enumName == null || element != null { defaultRendering(a.defaultValue()) } else { enumDefaultRendering(enumName, a.defaultValue()) }
         dflt = if rendered != null { "," + q + "default" + q + ":" + q + jsonEscape(rendered) + q } else { "," + q + "defaultComputed" + q + ":true" }
       }
       if !first { params.append(",") }
       first = false
-      params.append("{" + q + "name" + q + ":" + q + jsonEscape(a.name()) + q + "," + q + "type" + q + ":" + q + (enumName ?: kind) + q + "," + choicesJson(enumName) +
+      params.append("{" + q + "name" + q + ":" + q + jsonEscape(a.name()) + q + "," + q + "type" + q + ":" + q + (if element == null { enumName ?: kind } else { "List[" + (enumName ?: kind) + "]" }) + q + "," +
+        (if element == null { "" } else { q + "element" + q + ":" + q + (enumName ?: kind) + q + "," + q + "repeated" + q + ":true," }) + choicesJson(enumName) +
         q + "role" + q + ":" + q + role + q + dflt + "}")
     }
     params.append("]")
@@ -318,6 +371,14 @@ protected:
       if cliKindOfArg(a) == null { return false }
     }
     return true
+  }
+
+  /** A main whose parameters all read from the command line, lists among them: `(files: List[String], depth: Int = 3)`. */
+  def scalarsAndLists(f: AST.FunctionDeclaration): Boolean {
+    foreach a in f.argsList() {
+      if !readableArg(a) { return false }
+    }
+    return misplacedList(f.argsList()) == null
   }
 
   // A main with required leading scalar parameters and a trailing String[] that collects
@@ -359,14 +420,14 @@ protected:
     // trailing rest collector. Any other list cannot be wired to the entry point and used
     // to compile to a SILENT no-op. Reject it with a clear error instead.
     foreach f in mains {
-      if !f.argsList().isEmpty() && !singleStringArray(f) && !allScalar(f) && !restPattern(f) {
+      if !f.argsList().isEmpty() && !singleStringArray(f) && !scalarsAndLists(f) && !restPattern(f) {
         // Diagnose at the offending parameter, not at the `def`. Prefer naming a parameter
         // whose type auto-CLI simply cannot read (#1998). Only once every parameter's type
         // is individually supported is the shape diagnosed: a String[] that is not alone
         // or last.
         val args = f.argsList()
         foreach a in args {
-          if cliKindOfArg(a) == null && !isStringArrayArg(a) && !isStringListArg(a) {
+          if !readableArg(a) && !isStringArrayArg(a) {
             throw failure1(error(a.location(), "error.semantic.mainParameterNotCliConvertible",
               objects3(a.name(), cliTypeDesc(a), ScalarConversions::supportedNames()), SemanticError::MAIN_PARAMETER_NOT_CLI_CONVERTIBLE.errorCode()))
           }
@@ -375,7 +436,7 @@ protected:
         var found = false
         for var i: Int = 0; i < args.size() - 1 && !found; i += 1 {
           val a = args.get(i)
-          if isStringArrayArg(a) || isStringListArg(a) {
+          if isStringArrayArg(a) || cliElementKind(a) != null && a.defaultValue() == null {
             culprit = a
             found = true
           }
@@ -392,7 +453,7 @@ protected:
       }
     }
     foreach f in mains {
-      if allScalar(f) {
+      if scalarsAndLists(f) {
         appendScalarMainCall(toplevels, f)
         return
       }
@@ -447,7 +508,9 @@ protected:
       val a = args.get(i)
       if i > 0 { spec.append(",") }
       spec.append(a.name())
-      if a.defaultValue() != null { spec.append(if cliKindOf(a.typeRef()) == "Boolean" { "?" } else { "=" }) }
+      if cliElementKind(a) != null {
+        spec.append(if a.defaultValue() == null { "*" } else { "*=" })
+      } else if a.defaultValue() != null { spec.append(if cliKindOf(a.typeRef()) == "Boolean" { "?" } else { "=" }) }
     }
     val parseCall = staticCall(loc, typeOf(loc, "onion.Cli"), "parse", exprs2(id(loc, "args"), str(loc, spec.toString())))
     val decl = finalLocal(loc, cliVar, null, parseCall)
@@ -458,7 +521,12 @@ protected:
       val raw = new AST.Indexing(loc, id(loc, cliVar), int(loc, i))
       // A positional is named `<a>` in its error, as the usage line shows it (#3591).
       val label = if a.defaultValue() == null { "<" + a.name() + ">" } else { a.name() }
-      val converted = convertCliValue(loc, cliKindOf(a.typeRef()) as String, label, raw)
+      val element = cliElementKind(a)
+      val converted = if element != null {
+        convertCliList(loc, element, label, raw, a.typeRef())
+      } else {
+        convertCliValue(loc, cliKindOf(a.typeRef()) as String, label, raw)
+      }
       if a.defaultValue() == null {
         argExprs.add(converted)
       } else {
@@ -511,7 +579,14 @@ protected:
         elements.add(finalLocal(earlier.location(), earlier.name(), earlier.typeRef(), id(loc, bound.get(j))))
       }
     }
-    elements.add(narrowedDefault(loc, items.get(i), kind))
+    val parameter = items.get(i)
+    if cliElementKind(parameter) != null {
+      // A name of the parameter's own type gives `[]` its element type.
+      elements.add(finalLocal(loc, "__cliDefault", parameter.typeRef(), narrowedDefault(loc, parameter, null)))
+      elements.add(id(loc, "__cliDefault"))
+    } else {
+      elements.add(narrowedDefault(loc, parameter, kind))
+    }
     return elements
   }
 
@@ -632,6 +707,14 @@ protected:
     val k: ScalarConversion? = ScalarConversions::byTag(kind)
     if k != null && !ScalarConversions::isIdentity(k) { return staticCall(loc, cliType, k.cliParseMethod(), exprs2(str(loc, paramName), raw)) }
     return raw
+  }
+
+  /** The same for a `List[T]` parameter, whose values `Cli.parse` packs into one string. */
+  def convertCliList(loc: Location, element: String, paramName: String, raw: AST.Expression, to: AST.TypeNode): AST.Expression {
+    val enumName = cliEnumName(element)
+    val kind = if enumName == null { element } else { "String" }
+    val values = staticCall(loc, typeOf(loc, "onion.Cli"), "listOf", exprs3(str(loc, paramName), str(loc, kind), raw))
+    return if enumName == null { syntheticCast(loc, values, to) } else { enumConstants(loc, paramName, enumName as String, values, to) }
   }
 
   /**

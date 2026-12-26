@@ -168,7 +168,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "UNIMPLEMENTED_ABSTRACT_METHOD" => return "error.semantic.unimplementedAbstractMethod|s0|s1|s2"
       case "IMPLEMENTATION_NOT_PUBLIC" => return "error.semantic.implementationNotPublic|s0|s1|s2|s3|s4"
       case "CONFLICTING_INTERFACE_DEFAULTS" => return "error.semantic.conflictingInterfaceDefaults|s0|s1|s2|s3"
-      case "ABSTRACT_CLASS_INSTANTIATION" => return "error.semantic.abstractClassInstantiation|t0"
       case "OVERRIDE_RETURN_TYPE_MISMATCH" => return "error.semantic.overrideReturnTypeMismatch|s0|w1|t2|w3"
       case "CONTRACTS_NOT_ENABLED" => return "error.semantic.contractsNotEnabled|s0"
       case "CONTRACT_NOT_PURE" => return "error.semantic.contractNotPure|s0|pure"
@@ -623,6 +622,41 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return format(message("error.semantic.nonExhaustivePatternMatch"), [OnionTypeForms::sourceForm(asType(items[0])), names.toString()])
   }
 
+  /**
+   * How to get an object of a class whose constructors are private: its public static methods
+   * that return one, those that take these arguments first. Null when there is none.
+   */
+  static def factoryHint(owner: Object, args: TypedAST.Type[]): String? {
+    if !(owner is TypedAST.ClassType) { return null }
+    val target = owner as TypedAST.ClassType
+    val fitting = new ArrayList[String]()
+    val others = new ArrayList[String]()
+    foreach m in target.methods() {
+      if !Modifier::isStatic(m.modifier()) || !Modifier::isPublic(m.modifier()) { continue }
+      val result: Object = m.returnType()
+      if !isClassType(result) { continue }
+      // `Server::start(8080)` gives a `Server.Instance`, which is what `new Server(8080)` meant.
+      val opened = m.name().matches("start|open|connect|listen") && rawName(asClassType(result)).startsWith(rawName(target) + DOLLAR)
+      if !opened && !same(rawName(asClassType(result)), rawName(target)) { continue }
+      val shown = simpleClassName(typeName(target)) + "::" + signature("", m)
+      if acceptsArity(m, args.length) && (m.isVararg() || acceptsTypes(m.arguments(), false, args)) { fitting.add(shown) } else { others.add(shown) }
+    }
+    val chosen = if fitting.isEmpty() { others } else { fitting }
+    if chosen.isEmpty() { return null }
+    java.util.Collections::sort(chosen)
+    return format1(message("suggestion.useFactory"), String::join("`, `", chosen.subList(0, Math::min(3, chosen.size()))))
+  }
+
+  static def simpleClassName(shown: String): String {
+    val plain = shown.replaceAll("\\[.*", "")
+    return plain.substring(plain.lastIndexOf(".") + 1)
+  }
+
+  static def allPrivate(constructors: TypedAST.ConstructorRef[]): Boolean {
+    foreach c: TypedAST.ConstructorRef in constructors { if Modifier::isPublic(c.modifier()) { return false } }
+    return true
+  }
+
   /** The `public:` advice only helps an owner that is Onion source; a Java class has no section (#2764). */
   static def privateAccessHintKey(owner: Object): String =
     if owner is TypedAST.ClassDefinition { "suggestion.privateAccessHint" } else { "suggestion.privateAccessHintExternal" }
@@ -900,6 +934,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "foldLeft" => return "fold"
       case "inject" => return "fold"
       case "sumOf" => return "sumBy"
+      case "toMutableList" | "toArrayList" => return "toList"
+      case "toMutableSet" | "toHashSet" => return "toSet"
       case "unique" => return "distinct"
       case "nonEmpty" => return "isNotEmpty"
       case "each" => return "forEach"
@@ -1443,6 +1479,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
    */
   static def argumentHint(params: TypedAST.Type[], names: String[]?, required: Int, args: TypedAST.Type[]): String? {
     foreach a: Object? in args { if a == null { return null } }
+    if params.length == 0 && args.length > 0 { return message("suggestion.argumentsNone") }
     if args.length > params.length {
       return format(message("suggestion.argumentsTooMany"), [String::valueOf(params.length), String::valueOf(args.length)])
     }
@@ -1805,6 +1842,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val baseMessage = format(message("error.semantic.constructorNotFound"), [typeName(typeRef), typeNames(argTypes)])
     val constructors: TypedAST.ConstructorRef[]? = if items.length > 2 { items[2] as TypedAST.ConstructorRef[] } else { null }
     var suggestion: String? = null
+    if constructors != null && allPrivate(constructors as TypedAST.ConstructorRef[]) {
+      val factory = factoryHint(typeRef, argTypes)
+      if factory != null { return appendSuggestion(baseMessage, factory) }
+    }
     if constructors != null && (constructors as TypedAST.ConstructorRef[]).length > 0 {
       val separator = Systems::lineSeparator()
       val text = new StringBuilder(message("error.suggestion.availableConstructors"))
@@ -2225,10 +2266,19 @@ public:
         return lvalueRequired(items)
       case "NULLABLE_MEMBER_ACCESS" =>
         return nullableMemberAccess(items)
+      case "ABSTRACT_CLASS_INSTANTIATION" =>
+        val shown = rawName(asClassType(items[0]))
+        val hint =
+          if shown == "java.util.List" || shown == "java.util.Collection" { format1(message("suggestion.writeInstead"), "[]") }
+          else if shown == "java.util.Map" { format1(message("suggestion.writeInstead"), "[:]") }
+          else if shown == "java.util.Set" { format1(message("suggestion.writeInstead"), "new HashSet[...]()") }
+          else { factoryHint(items[0], new TypedAST.Type[0]) }
+        return appendSuggestion(format1(message("error.semantic.abstractClassInstantiation"), typeName(items[0])), hint)
       case "METHOD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.methodNotAccessible"),
           [objectTypeName(items[0]), str(items[1]), typeNames(typeArray(items[2])), classTypeName(items[3])])
-        return appendSuggestion(baseMessage, message(privateAccessHintKey(items[0])))
+        val factory = if str(items[1]) == "new" { factoryHint(items[0], typeArray(items[2])) } else { null }
+        return appendSuggestion(baseMessage, if factory != null { factory } else { message(privateAccessHintKey(items[0])) })
       case "FIELD_NOT_ACCESSIBLE" =>
         val baseMessage = format(message("error.semantic.fieldNotAccessible"), [classTypeName(items[0]), str(items[1]), classTypeName(items[2])])
         if componentsOf(items[0]).contains(str(items[1])) {

@@ -44,6 +44,8 @@ import {
  * default expression in-language, so defaults stay arbitrary expressions, not strings.
  * A parameter whose type is an enum lists its constants, `"choices":["SIZE","NAME"]`. An
  * argument names one without regard to case, and `Result.value` holds the constant's name.
+ * A `List[T]` parameter carries `"element":"T","repeated":true`: as a positional it takes
+ * every argument that is left, as a flag it may be given more than once.
  * A default that is not a literal (e.g. `= 1 + 2`) has no value to quote, so the entry
  * carries `"defaultComputed":true` instead of a `"default"` key; `--help` and `--plan`
  * describe it as computed rather than fabricating a value.
@@ -160,6 +162,7 @@ public:
     foreach i in 0..<params.size {
       if str(params[i], "role") == "positional" {
         positionals.add(i)
+        if repeated(params[i]) { values[i] = new ArrayList[Object]() }
       } else {
         // The parameter's own name and its kebab-case spelling both select it
         // (`makeSample` answers to `--make-sample` and `--makeSample`). The
@@ -194,7 +197,7 @@ public:
         }
         val idx = found.intValue()
         val p = params[idx]
-        if values[idx] != null { return fail("option `" + key + "` was given more than once.") }
+        if values[idx] != null && !repeated(p) { return fail("option `" + key + "` was given more than once.") }
         if str(p, "role") == "switch" {
           if inline != null { return fail("switch `" + key + "` does not take a value.") }
           values[idx] = JBoolean::TRUE
@@ -209,25 +212,28 @@ public:
           if converted === CONVERSION_FAILED {
             return fail("option `" + key + "`: `" + raw + "` is not a valid " + expected(p) + ".")
           }
-          values[idx] = converted
+          store(values, idx, p, converted)
         }
       } else {
         if nextPositional >= positionals.size { return fail("unexpected argument `" + arg + "`. Try --help.") }
         val idx = positionals[nextPositional]
-        nextPositional += 1
         val p = params[idx]
+        if !repeated(p) { nextPositional += 1 }
         val converted = convert(arg, p)
         if converted === CONVERSION_FAILED {
           return fail("argument `" + str(p, "name") + "`: `" + arg + "` is not a valid " + expected(p) + ".")
         }
-        values[idx] = converted
+        store(values, idx, p, converted)
       }
       a += 1
     }
 
-    if nextPositional < positionals.size {
+    // A list takes what is left, which may be nothing.
+    val needed = if !positionals.isEmpty() && repeated(params[positionals[positionals.size - 1]]) { positionals.size - 1 } else { positionals.size }
+    if nextPositional < needed {
       val missing: List[String] = []
       foreach i in positionals.subList(nextPositional, positionals.size) {
+        if repeated(params[i]) { continue }
         missing.add("<" + str(params[i], "name") + ": " + str(params[i], "type") + ">")
       }
       System::err.println("missing argument" + (if missing.size > 1 { "s " } else { " " }) + String::join(" ", missing))
@@ -267,6 +273,17 @@ public:
 
 private:
   def this { }
+
+  static def repeated(p: Map[String, Object]): Boolean = JBoolean::TRUE.equals(p["repeated"])
+
+  static def store(values: Object[], index: Int, p: Map[String, Object], value: Object): void {
+    if repeated(p) {
+      if values[index] == null { values[index] = new ArrayList[Object]() }
+      (values[index] as List[Object]).add(value)
+    } else {
+      values[index] = value
+    }
+  }
 
   static def fail(message: String): Result {
     System::err.println(message)
@@ -400,9 +417,9 @@ private:
     if sub { sb.append(" ").append(nameOf(tool)) }
     foreach p in paramsOf(tool) {
       sb.append(str(p, "role") match {
-        case "positional" => " <" + str(p, "name") + ">"
+        case "positional" => if repeated(p) { " [<" + str(p, "name") + ">...]" } else { " <" + str(p, "name") + ">" }
         case "switch" => " [--" + flagName(p) + "]"
-        case _ => " [--" + flagName(p) + " <" + str(p, "type") + ">]"
+        case _ => " [--" + flagName(p) + " <" + valueType(p) + ">]" + (if repeated(p) { "..." } else { "" })
       })
     }
     sb.append("\n")
@@ -410,16 +427,16 @@ private:
   }
 
   static def paramLabel(p: Map[String, Object]): String = str(p, "role") match {
-    case "positional" => "<" + str(p, "name") + ">"
+    case "positional" => "<" + str(p, "name") + ">" + (if repeated(p) { "..." } else { "" })
     case "switch" => "--" + flagName(p)
-    case _ => "--" + flagName(p) + " <" + str(p, "type").toLowerCase() + ">"
+    case _ => "--" + flagName(p) + " <" + valueType(p).toLowerCase() + ">"
   }
 
   /** The spelling `--help` and usage show for a flag: kebab-case (FRICTION F13). */
   static def flagName(p: Map[String, Object]): String = Cli::kebab(str(p, "name"))
 
   static def paramDoc(p: Map[String, Object]): String {
-    val typeName = expected(p)
+    val typeName = expected(p) + (if repeated(p) { ", any number of them" } else { "" })
     if p["default"] != null { return typeName + " (default: " + p["default"] + ")" }
     if JBoolean::TRUE.equals(p["defaultComputed"]) { return typeName + " (default: computed at call time)" }
     return typeName
@@ -441,8 +458,11 @@ private:
   static def expected(p: Map[String, Object]): String {
     val names: List[String] = []
     foreach choice in listAt(p, "choices") { names.add(String::valueOf(choice)) }
-    return if names.isEmpty() { str(p, "type") } else { str(p, "type") + " (" + String::join(", ", names) + ")" }
+    return if names.isEmpty() { valueType(p) } else { valueType(p) + " (" + String::join(", ", names) + ")" }
   }
+
+  /** The type of one value: of the elements, for a list. */
+  static def valueType(p: Map[String, Object]): String = if repeated(p) { str(p, "element") } else { str(p, "type") }
 
   static def convert(raw: String, p: Map[String, Object]): Object {
     val choices = listAt(p, "choices")
@@ -453,7 +473,7 @@ private:
       }
       return CONVERSION_FAILED
     }
-    val typeName = str(p, "type")
+    val typeName = valueType(p)
     try {
       typeName match {
       case "String" => return raw

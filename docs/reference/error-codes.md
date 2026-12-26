@@ -890,18 +890,17 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-A `tool` cannot take a `List[String]` or a `String[]` yet. Take one flag and split it:
+A `String[]` is E0081 too: write `List[String]`. A list without a default takes every argument that
+is left, so it must be the last required parameter. With a default it is a flag that may be repeated:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 ### `E0082` — Duplicate tool name
@@ -936,8 +935,7 @@ are not checked.
 
 A top-level auto-CLI `main` parameter's type is neither a supported scalar (`String`,
 `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), an enum of the same
-module, nor, as the last
-parameter, a `String[]` or `List[String]` rest collector.
+module, nor a `List` of these. A `String[]` is accepted as the last parameter.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -947,30 +945,31 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Use a scalar, or `String[]` or `List[String]` as the last parameter to collect
-trailing arguments (e.g. `def main(cmd: String, files: List[String])`).
+Use a scalar, or a `List[String]` to collect the trailing arguments (e.g. `def main(cmd: String, files: List[String])`).
 
 A varargs parameter (`files: String...`) is E0094 too: write `files: String[]`. A `tool`
 reports the same mistake as `E0081`.
 
-### `E0095` — `main`'s `String[]` or `List[String]` parameter is misplaced
+### `E0095` — `main`'s `String[]` or `List` parameter is misplaced
 
-A top-level auto-CLI `main` has a `String[]` or `List[String]` parameter that is not in a supported
-position: not the only parameter (raw argv) and not the last parameter (a rest
-collector preceded only by required scalars).
+A `String[]` or a `List` without a default takes every argument that is left. Here another
+parameter still needs one, or a `String[]` stands beside a flag.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Such a parameter must be either the only parameter, or the last parameter with no
-default value, preceded only by required (no-default) scalar parameters. A defaulted
-`List[String]` (`tags: List[String] = []`) is E0095 too: drop the default, since an
-empty rest is already an empty list.
+| Parameter | Where it may stand |
+|---|---|
+| `args: String[]` | alone, or last after required parameters |
+| `files: List[String]` | last of the required parameters; flags may stand beside it |
+| `tags: List[String] = []` | anywhere: a flag that may be repeated |
+
+The example compiles with `args: List[String]`.
 
 ## Try/catch errors
 
@@ -2243,7 +2242,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0092` | cannot instantiate primitive type … with `new` |
 | `E0093` | parameters `…` and `…` of `…` would both answer to the command-line flag `--…` |
 | `E0094` | `main` parameter `…` has type … which cannot be read from an argument |
-| `E0095` | `main` has a String[] or List[String] parameter, `…`, that is not in a supported position |
+| `E0095` | `main` has a String[] or List parameter, `…`, that is not in a supported position |
 | `E0096` | abstract method … cannot be private |
 | `E0097` | instance … is already defined (at most one instance is allowed per (trait, type)) |
 | `E0098` | enum … mixes shared parameters with `case` cases |

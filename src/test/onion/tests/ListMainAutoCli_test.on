@@ -45,26 +45,24 @@ def main(files: List[String]): void {
     // A List[String] that is not a valid rest collector is reported like a String[] one:
     // E0095 (misplaced), never E0094 (unreadable type), whose message now names it as supported.
 
+    test("is a flag that may be repeated when it has a default") {
+      assertEquals(codes("def main(name: String, tags: List[String] = []): void { }"), [])
+    }
+
+    test("stands after a defaulted scalar, where a String[] is E0095") {
+      assertEquals(codes("def main(n: Int, loud: Boolean = false, files: List[String]): void { }"), [])
+      assertEquals(codes("def main(n: Int, loud: Boolean = false, files: String[]): void { }"), ["E0095"])
+    }
+
     // a List[String] main parameter in an unsupported position
-    test("is E0095 when it has a default") {
-      assertEquals(codes("def main(name: String, tags: List[String] = []): void { }"), ["E0095"])
-    }
-
-    test("is E0095 after a defaulted scalar, as String[] is") {
-      val list = codes("def main(n: Int, loud: Boolean = false, files: List[String]): void { }")
-      val arr = codes("def main(n: Int, loud: Boolean = false, files: String[]): void { }")
-      assertEquals(list, ["E0095"])
-      assertEquals(list, arr)
-    }
-
     test("is E0095 when it is not last") {
       assertEquals(codes("def main(files: List[String], n: Int): void { }"), ["E0095"])
     }
 
     test("E0094 names List[String] among the supported types") {
-      val msg = MessageBundle::apply("error.semantic.mainParameterNotCliConvertible", ["ids", "List[Int]", ScalarConversions::supportedNames()].toArray())
+      val msg = MessageBundle::apply("error.semantic.mainParameterNotCliConvertible", ["ids", "List[Pair]", ScalarConversions::supportedNames()].toArray())
       assert(msg.contains("List[String]"))
-      assertEquals(codes("def main(ids: List[Int]): void { }"), ["E0094"])
+      assertEquals(codes("def main(ids: List[List[Int]]): void { }"), ["E0094"])
     }
   }
 }

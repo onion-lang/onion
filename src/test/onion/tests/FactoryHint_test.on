@@ -1,0 +1,29 @@
+import { regression.CompilerSuite }
+
+/** `new` on a class without a public constructor tells how to get an object. */
+class FactoryHintSpec extends CompilerSuite {
+  def text(source: String): String = messages(source, "Factory.on", 10, "\n")
+
+public:
+  def this {
+    test("the static method that takes these arguments is named") {
+      assert(text("import { java.time.LocalDate }\nval d = new LocalDate(2026, 1, 2)\n").contains("`LocalDate::of(Int, Int, Int)`"))
+      assert(text("val p = new java.util.regex.Pattern(\"a+\")\n").contains("`Pattern::compile(String)`"))
+      assert(text("val s = new Server(8080)\n").contains("`Server::start(Int)`"))
+    }
+    test("an interface with factories names them, and a collection its literal") {
+      assert(text("val p = new java.nio.file.Path(\"a\")\n").contains("`Path::of(URI)`"))
+      assert(text("val xs = new List[Int]()\n").contains("`[]`"))
+      assert(text("val m = new Map[String, Int]()\n").contains("`[:]`"))
+    }
+    test("a class that gives no object keeps the general advice") {
+      assert(!text("val m = new Math()\n").contains("Math::"))
+    }
+    test("a call without parameters is told so") {
+      val none = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault()).getString("suggestion.argumentsNone")
+      assert(text("def f(): Int = 1\nprintln(f(2))\n").contains(none))
+    }
+  }
+}
+
+new FactoryHintSpec().run()

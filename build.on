@@ -104,26 +104,39 @@ public:
 // The jars pinned by checksum in project/dependencies.lock.
 class Dependencies(val offline: Boolean) {
   static val CACHE: Path = Disk::OUT.resolve("dependencies")
-  static val REPOSITORY: String = "https://repo.maven.apache.org/maven2/"
+  // Central first, then Google's mirror of it. The lock's checksums guard what either returns.
+  // Central answers 429 to busy addresses (cloud sessions since 12-24, #4193).
+  static val REPOSITORIES: List[String] = [
+    "https://repo.maven.apache.org/maven2/",
+    "https://maven-central.storage-download.googleapis.com/maven2/"
+  ]
 
   static def sha256(data: Byte[]): String =
     HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(data))
 
   static def download(path: String): Byte[] {
     val client = HttpClient::newBuilder().followRedirects(HttpClient.Redirect::NORMAL)
-      .connectTimeout(Duration::ofSeconds(90L)).build()
-    val request = HttpRequest::newBuilder(URI::create(REPOSITORY + path)).timeout(Duration::ofSeconds(90L)).build()
+      .connectTimeout(Duration::ofSeconds(30L)).build()
     var attempt = 0
     while true {
-      val response = client.send(request, HttpResponse.BodyHandlers::ofByteArray())
-      val status = response.statusCode()
-      if status == 200 { return response.body() }
-      // Maven Central answers 429 to busy CI addresses.
-      val retry = [429, 500, 502, 503, 504].contains(status) && attempt < 4
-      val hint = response.headers().firstValue("Retry-After").orElse("")
-      val delay = if hint.matches("[0-9]{1,6}") { JInteger::parseInt(hint) } else { 5 << attempt }
-      if !retry || delay > 120 { throw new BuildFailure("HTTP " + status + " fetching " + path) }
-      println("HTTP " + status + " fetching " + path + ", retrying in " + delay + "s")
+      var failures = ""
+      var retry = false
+      foreach repository in REPOSITORIES {
+        val request = HttpRequest::newBuilder(URI::create(repository + path)).timeout(Duration::ofSeconds(90L)).build()
+        try {
+          val response = client.send(request, HttpResponse.BodyHandlers::ofByteArray())
+          val status = response.statusCode()
+          if status == 200 { return response.body() }
+          if [429, 500, 502, 503, 504].contains(status) { retry = true }
+          failures = failures + " " + URI::create(repository).getHost() + ": HTTP " + status + ";"
+        } catch e: java.io.IOException {
+          retry = true
+          failures = failures + " " + URI::create(repository).getHost() + ": " + e.getClass().getSimpleName() + ";"
+        }
+      }
+      if !retry || attempt >= 4 { throw new BuildFailure("Could not fetch " + path + " (" + failures.trim() + ")") }
+      val delay = 5 << attempt
+      println("Could not fetch " + path + " (" + failures.trim() + "), retrying in " + delay + "s")
       Thread::sleep(delay * 1000L)
       attempt += 1
     }

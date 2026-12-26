@@ -318,6 +318,8 @@ public:
     return classes
   }
 
+  /** Counts an error that a try out would have found again. */
+  def noteSuppressed(): void { diagnostics.noteSuppressed() }
   def suppressedErrorCount(): Long = diagnostics.suppressedErrorCount()
   /** The errors so far, and the reads of names whose own declaration failed. */
   def accountedCount(): Int = problemCount() + diagnostics.accountedCount()

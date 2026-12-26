@@ -25,6 +25,7 @@ public:
   def reporter(): SemanticErrorReporter = session.global.diagnostics()
   def warningReporter(): WarningReporter = session.global.warnings()
   def suppressedErrorCount(): Long = suppressed
+  def noteSuppressed(): void { suppressed++ }
   def accountedCount(): Int = accounted
   def noteAccounted(): void { accounted++ }
   def problems(): CompileError[] = reporter().getProblems()

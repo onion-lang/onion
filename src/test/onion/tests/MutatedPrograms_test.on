@@ -1,0 +1,124 @@
+import {
+  onion.*
+  regression.ShellSuite
+}
+
+/** What a run of the mutation fuzzer over the examples found: crashes, code the JVM refuses, compiles that never end. */
+class MutatedProgramsSpec extends ShellSuite {
+  def output(source: String): String {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    return captured.output().trim()
+  }
+
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+  def said(source: String): String = messages(source, "Test.on", 10, "\n")
+
+  /** `call(call(...(inner)))`, so many deep. */
+  def nested(open: String, inner: String, depth: Int): String = open.repeat(depth) + inner + ")".repeat(depth)
+
+public:
+  def this {
+    test("nested calls compile in a moment, with a mistake inside and without one") {
+      val start = Timing::millis()
+      assertEquals(codes("def f(a: Int, b: Int): Int = a + b\nprintln(" + nested("f(1, ", "zz", 30) + ")"), ["E0002"])
+      assertEquals(codes("println(" + nested("new Pair(1, ", "zz", 30) + ")"), ["E0002"])
+      assertEquals(output("println(" + nested("Math::max(1, ", nested("Math::max(1.5, ", "2", 15), 15) + ")"), "2.0")
+      assertEquals(output("val s: Object = " + nested("new Pair(1, ", "2", 20) + "\nprintln(s != null)"), "true")
+      assert(Timing::millis() - start < 60000L)
+    }
+
+    test("an index or a size that is a Long is an error, not a class the JVM refuses") {
+      assertEquals(codes("val t = new Int[3]\nprintln(t[1L])"), ["E0000"])
+      assertEquals(codes("val t = new Int[3]\nt[1L] = 2"), ["E0000"])
+      assertEquals(codes("val t = new Int[3]\nt[1L]++"), ["E0000"])
+      assertEquals(codes("val t = new Int[2L]"), ["E0000"])
+      assertEquals(output("val t = new Int[3]\nval i: Short = 1\nt[i] = 5\nprintln(t[1])"), "5")
+    }
+
+    test("a type pattern takes a primitive, on its own and in a record") {
+      assertEquals(output("val n = 3\nprintln(n match { case k: Int => k + 1 })"), "4")
+      assertEquals(output("record P(a: Int, b: String)\nprintln(new P(2, \"x\") match { case P(n: Int, s: String) => s + (n + 1) })"), "x3")
+      assertEquals(output("record P(a: Object)\ndef f(p: P): Int = p match { case P(n: Int) => n + 1; case _ => 0 }\nprintln([f(new P(1)), f(new P(\"x\"))])"), "[2, 0]")
+      assertEquals(output("record P(a: Int?)\ndef f(p: P): Int = p match { case P(n: Int) => n + 1; case _ => 0 }\nprintln([f(new P(1)), f(new P(null))])"), "[2, 0]")
+    }
+
+    test("a pattern no primitive can match is an error") {
+      assertEquals(codes("val n = 3\nprintln(n match { case k: Long => 1; case _ => 2 })"), ["E0000"])
+      assertEquals(codes("record P(a: Int)\nprintln(new P(1) match { case P(n: Long) => 1; case _ => 2 })"), ["E0000"])
+      assertEquals(codes("record P(a: Int)\nprintln(3 match { case P(n) => n; case _ => 2 })"), ["E0000"])
+    }
+
+    test("a `return` in the arguments of a constructor call is E0020") {
+      assertEquals(codes("class A(val n: Int) {}\nclass B(m: Int) extends A(if m > 1 { return } else { m }) {}"), ["E0020"])
+    }
+
+    test("a `return` among the arguments of a call leaves a `try` with resources") {
+      assertEquals(output("""
+        |def f(a: Int, b: Int): Int = a + b
+        |def g(stop: Boolean): Int {
+        |  try (val c = new java.io.StringReader("a")) {
+        |    return f(c.read(), if stop { return 7 } else { 1 })
+        |  } finally { println("end") }
+        |}
+        |println(g(true))
+        |println(g(false))
+        |""".trimMargin()), "end\n7\nend\n98")
+    }
+
+    test("a `foreach` over what cannot be looped over says so") {
+      assertEquals(codes("def f(n: Int): Int requires n > 0 {\n  foreach x in new Object() { println(x) }\n  return n\n}"), ["E0005"])
+      assertEquals(codes("val c = true\nval xs = if c { [[1]] } else { [[\"a\"]] }\nforeach q in xs[0] { println(q) }"), ["E0005"])
+    }
+
+    test("`throw` where a value is expected") {
+      assertEquals(output("try { println([(throw new Exception(\"a\"))].map { x -> x }) } catch e: Exception { println(e.message()) }"), "a")
+      assertEquals(output("try { println([1].fold((throw new Exception(\"b\"))) { a, r -> (a as Double) + r }) } catch e: Exception { println(e.message()) }"), "b")
+      assertEquals(output("try { val m = [1].countBy { w -> (throw new Exception(\"c\")) }\nprintln(m) } catch e: Exception { println(e.message()) }"), "c")
+    }
+
+    test("a top-level variable whose value is a `throw` stops with that exception") {
+      val error = intercept(Exception::class) { captureScript("val x = (throw new Exception(\"no value\"))\nprintln(x)", "None", []) }
+      assertEquals(error.getMessage(), "no value")
+    }
+
+    test("an operator, an index and a setter widen a number for the method they call") {
+      assertEquals(output("println(java.time.DayOfWeek::MONDAY + 1)"), "TUESDAY")
+      assertEquals(output("""
+        |class Money(val amount: Double) {
+        |public:
+        |  def times(by: Double): Money = new Money(amount * by)
+        |  def get(at: Long): Long = at + 1
+        |  def set(at: Long, value: Double): void { println(at + ":" + value) }
+        |}
+        |var m = new Money(1.5)
+        |m *= 2
+        |println((m * 3).amount)
+        |println(m[1])
+        |m[1] = 2
+        |""".trimMargin()), "9.0\n2\n1:2.0")
+    }
+
+    test("a call that gives no value is named as such") {
+      assertEquals(codes("def f(): void {}\nval x: String? = null\nprintln(x ?: f())"), ["E0001"])
+      assertHint("def f(): void {}\nval x: String? = null\nprintln(x ?: f())")
+      assertHint("def f(): void {}\nval x: Int = f()")
+    }
+
+    test("the forms of other languages get the form to write") {
+      assert(said("foreach i in 0..10 step 2 { println(i) }").contains("(a..b).step(n)"))
+      assert(said("foreach i in 10 downTo 0 { println(i) }").contains("(b..a).reversed()"))
+      assert(said("foreach i in 0 until 9 { println(i) }").contains("a..<b"))
+      assert(said("def f(n: Int): Int {\n  return 1 if n > 0\n  return 2\n}").contains("if c { return x }"))
+      assert(said("val (a, b): Object = new Pair(1, 2)").contains("val (a, b) = ..."))
+    }
+  }
+
+  def assertHint(source: String): void {
+    val text = said(source)
+    assert(text.contains("`void`"), text)
+  }
+}
+
+new MutatedProgramsSpec().run()

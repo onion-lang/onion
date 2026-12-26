@@ -317,6 +317,10 @@ final class OnionBlockElements {
       context.collectReturnType((returned as TypedAST.Term).`type`())
       return new TypedAST.Return(node.location(), returned as TypedAST.Term)
     }
+    if context.isBeforeConstruction() {
+      host.report(SemanticError::CANNOT_RETURN_VALUE, node, Items::of(returnType, "delegation"))
+      return new TypedAST.Return(node.location(), termSlot(null))
+    }
     if result == null {
       if returnType != TypedAST.BasicType::VOID && context.bareReturnYieldsNull() {
         return new TypedAST.Return(node.location(), new TypedAST.NullValue(node.location()))
@@ -580,6 +584,9 @@ final class OnionBlockElements {
     } else {
       collection = host.typed(node.collection(), context, null)
     }
+    if collection != null && collection.`type`() is TypedAST.WildcardType {
+      collection = new TypedAST.AsInstanceOf(collection, TypeCheckingHelpers::effectiveType(collection.`type`()))
+    }
     val plain = foreachLoop(node, charactersOf(node, collection), context)
     val label = context.loopLabel(node)
     val loop = if label == null { plain } else { attachLoopLabel(host, plain, label) }
@@ -649,7 +656,9 @@ final class OnionBlockElements {
     }
     val iteratorType = host.load("java.util.Iterator")
     val iteratorVar = new onion.compiler.ClosureLocalBinding(0, context.add(context.newName(), asType(iteratorType)), asType(iteratorType), true, false)
-    val mIterator = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
+    val iterated: TypedAST.Method? = host.findMethod(node.collection(), collectionType as TypedAST.ObjectType, "iterator")
+    if iterated == null { return new TypedAST.NOP(node.location()) }
+    val mIterator = iterated as TypedAST.Method
     val mNext = host.findMethod(node.collection(), iteratorType, "next")
     val mHasNext = host.findMethod(node.collection(), iteratorType, "hasNext")
     val init = host.block(pair(host.assignAt(node.location(), collectionVar, collection), host.assign(iteratorVar, new TypedAST.Call(new TypedAST.RefLocal(collectionVar), mIterator, Items::noTerms()))))

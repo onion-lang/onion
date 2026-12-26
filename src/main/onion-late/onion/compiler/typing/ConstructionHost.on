@@ -82,8 +82,8 @@ public:
     params[1] = index
     return new TypedAST.AsInstanceOf(new TypedAST.CallStatic(owner, owner.methods("slice")[0], params), target.`type`())
   }
-  def isIntegerTerm(term: TypedAST.Term): Boolean =
-    term.isBasicType() && (term.`type`() as TypedAST.BasicType).isInteger()
+  def isIndexTerm(term: TypedAST.Term): Boolean =
+    term.isBasicType() && (term.`type`() as TypedAST.BasicType).isIndex()
   def isVoidOrBoolean(tp: TypedAST.Type): Boolean =
     (tp === TypedAST.BasicType::VOID) || (tp === TypedAST.BasicType::BOOLEAN)
   def mapFromDeclared(node: AST.TypeNode): TypedAST.Type =

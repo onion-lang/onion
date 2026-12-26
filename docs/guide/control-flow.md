@@ -348,6 +348,19 @@ w match {
 }
 ```
 
+A primitive works the same way, and the type of a component may be written for the reader:
+
+```onion
+record Line(name: String, count: Int)
+
+def show(line: Line): String = line match {
+  case Line(_, 0) => "none"
+  case Line(name: String, n: Int) => name + " x" + n
+}
+```
+
+A type that can never match, such as `n: Long` for an `Int`, is E0000.
+
 A component can also be a value, compared with `==`: a literal, `null`,
 `Color::RED`, or an expression such as `limit + 1`:
 

@@ -14,6 +14,51 @@ import {
   onion.compiler.typing.session.TypingUnitContext
 }
 
+/** What came of a call tried out: its term, or null when it failed, and whether an error was held back. */
+record Tried(result: TypedAST.Term?, withError: Boolean)
+
+/**
+ * A call that is tried out: the node, what is expected of it and what it sees.
+ *
+ * Every call tries its arguments several times, so the calls deep inside nested ones would be typed anew
+ * for each way to try each call around them: 14 calls with a mistake took half a minute. A try is not repeated.
+ */
+final class Attempt(node: AST.Expression, expected: TypedAST.Type, context: LocalContext, view: Object) {
+  val node: AST.Expression = node
+  val expected: TypedAST.Type? = expected
+  val context: LocalContext = context
+  val view: Object = view
+
+public:
+  static def isWorthNoting(node: AST.Expression): Boolean =
+    node is AST.UnqualifiedMethodCall || node is AST.MethodCall || node is AST.StaticMethodCall ||
+    node is AST.NewObject || node is AST.ClosureExpression
+
+  /**
+   * Whether typing the node leaves nothing behind in its context: nothing in it assigns, declares, jumps or
+   * is a lambda, whose own results are remembered already.
+   */
+  static def isPlain(value: Object?): Boolean {
+    if value is AST.ClosureExpression || value is AST.Assignment || value is AST.BlockElement && !(value is AST.Expression) ||
+       value is AST.PostIncrement || value is AST.PostDecrement || value is AST.AnonymousObject ||
+       value is AST.SyntaxUse || value is AST.DoExpression || value is AST.ReturnExpression {
+      return false
+    }
+    if value is AST.Node && value.getClass().getSimpleName().endsWith("Assignment") { return false }
+    val parts = AST::parts(value)
+    if parts != null { foreach part: Object in parts { if !isPlain(part) { return false } } }
+    return true
+  }
+
+  override def equals(other: Object): Boolean {
+    if !(other is Attempt) { return false }
+    val that = other as Attempt
+    return node === that.node && context === that.context && expected == that.expected && view == that.view
+  }
+
+  override def hashCode(): Int = System::identityHashCode(node)
+}
+
 /** One pass per compilation unit. Defaults are scheduled across units before run(). */
 final class TypingBodyPass {
   val typing: Typing
@@ -52,6 +97,10 @@ final class TypingBodyPass {
   val top: TopLevelHost
   val notFound: java.util.IdentityHashMap[AST.Node, Boolean] = new java.util.IdentityHashMap[AST.Node, Boolean]()
   val settled: java.util.IdentityHashMap[AST.Expression, TypedAST.Type] = new java.util.IdentityHashMap[AST.Expression, TypedAST.Type]()
+  /** What came of the calls tried out; forgotten once a typing counts again. */
+  val tries: java.util.HashMap[Attempt, Tried] = new java.util.HashMap[Attempt, Tried]()
+  val plain: java.util.IdentityHashMap[AST.Expression, Boolean] = new java.util.IdentityHashMap[AST.Expression, Boolean]()
+  val mentionedNames: MentionedNames = new MentionedNames()
   val checkedLookups: java.util.IdentityHashMap[Object, Boolean] = new java.util.IdentityHashMap[Object, Boolean]()
 
 public:
@@ -125,6 +174,34 @@ public:
   }
 
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    if typing.reportingEnabled() {
+      if !tries.isEmpty() { tries.clear() }
+      return typedNow(node, context, expected)
+    }
+    if !Attempt::isWorthNoting(node) { return typedNow(node, context, expected) }
+    val attempt = new Attempt(node, expected, context, context.typingViewFor(mentionedNames.of(node)))
+    val known: Tried? = tries.get(attempt)
+    if known != null {
+      if known.withError() { typing.noteSuppressed() }
+      val again = known.result()
+      if again != null { typing.put(node, again) }
+      return again
+    }
+    val before = typing.suppressedErrorCount()
+    val result: TypedAST.Term? = typedNow(node, context, expected)
+    if result == null || isPlain(node) { tries.put(attempt, new Tried(result, typing.suppressedErrorCount() != before)) }
+    return result
+  }
+
+  def isPlain(node: AST.Expression): Boolean {
+    val known = plain.get(node)
+    if known != null { return known!! }
+    val result = Attempt::isPlain(node)
+    plain.put(node, result)
+    return result
+  }
+
+  def typedNow(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
     val mark = typing.mutedBoundErrorMark()
     var result: TypedAST.Term? = dispatch.typed(node, context, expected)
     if result != null {

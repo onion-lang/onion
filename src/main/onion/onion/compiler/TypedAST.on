@@ -993,6 +993,8 @@ public:
     def displayName(): String = label
     def isBasicType(): Boolean = true
     def isBoolean(): Boolean = this === BOOLEAN
+    /** What indexes an array or gives its size, as the JVM has it: a Long does not. */
+    def isIndex(): Boolean = this === BYTE || this === SHORT || this === INT
     def isInteger(): Boolean = this === BYTE || this === SHORT || this === INT || this === LONG
     def isReal(): Boolean = this === FLOAT || this === DOUBLE
     def isNumeric(): Boolean = isInteger() && isReal()

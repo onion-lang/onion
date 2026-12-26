@@ -63,7 +63,7 @@ final class OnionConstructionTyping {
     if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
 
   def badArrayIndex(node: AST.Node, index: TypedAST.Term): Boolean {
-    if host.isIntegerTerm(index) { return false }
+    if host.isIndexTerm(index) { return false }
     host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(TypedAST.BasicType::INT, index.`type`()))
     return true
   }

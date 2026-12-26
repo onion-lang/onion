@@ -179,8 +179,8 @@ public:
     context.allNames().toArray(new String[0])
   def arrayBase(tp: TypedAST.Type): TypedAST.Type =
     (tp as TypedAST.ArrayType).base()
-  def isIntegerType(tp: TypedAST.Type): Boolean =
-    (tp as TypedAST.BasicType).isInteger()
+  def isIndexType(tp: TypedAST.Type): Boolean =
+    (tp as TypedAST.BasicType).isIndex()
   def isNullableTypeVariable(tp: TypedAST.Type): Boolean =
     tp is TypedAST.TypeVariableType && (tp as TypedAST.TypeVariableType).nullability().toString() == "Nullable"
   def isClassType(tp: TypedAST.Type): Boolean =

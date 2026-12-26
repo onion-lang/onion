@@ -1014,6 +1014,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "str" => return "\"#" + "{x}\"` / `x.toString()"
       case "int" => return "s.toInt()` / `x as Int"
       case "float" => return "s.toDouble()` / `x as Double"
+      case "parseInt" => return "s.toInt()` / `s.toIntOrNull()"
+      case "parseFloat" | "parseDouble" => return "s.toDouble()` / `s.toDoubleOrNull()"
       case "input" | "gets" => return if args.startsWith("String") { "IO::input(prompt)" } else { "IO::readLine()" }
       case "range" => return "0..<n"
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
@@ -2404,6 +2406,19 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return ev.name() == av.name() && ev.declared() !== av.declared()
   }
 
+  /** Whether the error is that something returning `void` stands where a value is wanted. */
+  static def voidAsValue(name: String, items: Object[]): Boolean {
+    val none: Object = TypedAST.BasicType::VOID
+    name match {
+      case "INCOMPATIBLE_TYPE" => return items.length > 1 && items[1] === none && !(items[0] === none)
+      case "IS_NOT_BOXABLE_TYPE" | "CANNOT_CALL_METHOD_ON_PRIMITIVE" => return items.length > 0 && items[0] === none
+      case "INCOMPATIBLE_OPERAND_TYPE" =>
+        foreach operand: Object in typeArray(items[1]) { if operand === none { return true } }
+        return false
+      case _ => return false
+    }
+  }
+
   static def incompatibleType(items: Object[]): String {
     val expected: Object? = items[0]
     val actual: Object? = items[1]
@@ -2427,7 +2442,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val doBindErrorType = (extra === SemanticErrorReporter::DoBindErrorTypeHint)
     val voidInitializer = if extra is SemanticErrorReporter.VoidInitializerHint { extra as SemanticErrorReporter.VoidInitializerHint } else { null }
     val conversion: String? = if extra == null || castSource != null { conversionHint(expected, actual) } else { null }
-    val noCast = conversion != null || castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
+    val noValue = extra == null && voidAsValue("INCOMPATIBLE_TYPE", items)
+    val noCast = conversion != null || noValue || castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null
     val expectedText = if castArray != null && isArray(expected) { OnionTypeForms::arrayWrittenForm(asArray(expected as Object)) } else { typeName(expected) }
     val actualText = if castArray != null && isArray(actual) { OnionTypeForms::arrayWrittenForm(asArray(actual as Object)) } else { typeName(actual) }
@@ -2436,6 +2452,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     var hint: String? = conversion
     if conversion != null {
       hint = conversion
+    } else if noValue {
+      hint = message("suggestion.voidValue")
     } else if extra == null && isClassNamed(expected, "java.lang.Throwable") && isClassNamed(actual, "java.lang.String") {
       hint = format1(message("suggestion.writeInstead"), "throw new RuntimeException(\"...\")")
     } else if contractClause != null {
@@ -2535,6 +2553,7 @@ public:
       case "MISSING_RETURN" =>
         return missingReturn(items)
       case "CANNOT_RETURN_VALUE" =>
+        if items.length > 1 && items[1] is String { return message("error.semantic.returnBeforeConstruction") }
         val hint: String? = if items.length > 0 && isJavaLangVoidClass(items[0]) { message("suggestion.voidClassReturnType") } else { null }
         // `= if c { 1 }`: the body gives nothing, which is not the method's fault.
         if hint == null && items.length > 1 {
@@ -2607,7 +2626,10 @@ public:
         if items.length > 1 {
           return appendSuggestion(fromTable(name, items), format(message("suggestion.constructorTypeArguments"), [str(items[0]), str(items[1])]))
         }
+      case "IS_NOT_BOXABLE_TYPE" | "CANNOT_CALL_METHOD_ON_PRIMITIVE" =>
+        if voidAsValue(name, items) { return appendSuggestion(fromTable(name, items), message("suggestion.voidValue")) }
       case "INCOMPATIBLE_OPERAND_TYPE" =>
+        if voidAsValue(name, items) { return appendSuggestion(fromTable(name, items), message("suggestion.voidValue")) }
         val operands = typeArray(items[1])
         if str(items[0]) == "?:" && operands.length > 0 && (operands[0] as TypedAST.Type).isBasicType() {
           return appendSuggestion(fromTable(name, items), format1(message("suggestion.neverNull"), OnionTypeForms::sourceForm(operands[0])))

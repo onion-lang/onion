@@ -224,6 +224,8 @@ final class OnionCollectionLiterals {
       return expected as TypedAST.Type
     }
     val j = joined as TypedAST.Type
+    // `[throw e]`: no element is ever there.
+    if j.isBottomType() { return host.rootClass() as Object as TypedAST.Type }
     if sawNull && !j.isNullType() && !(j is TypedAST.NullableType) { return TypedAST.NullableType::of(j) }
     return j
   }

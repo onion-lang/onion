@@ -252,6 +252,10 @@ final class OnionMatchExpressions {
     val found = resolveRecordClass(dp, constructor)
     if found == null { return null }
     val recordType = found as TypedAST.ClassType
+    if isBasic(bind.tp()) {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, dp, Items::of(bind.tp(), asType(recordType)))
+      return null
+    }
     // A raw record name: recover the type arguments from the scrutinee (#311).
     val applied = sel.specializeFromScrutinee(asType(recordType), bind.tp())
     val fields = componentsOf(recordType)
@@ -321,9 +325,14 @@ final class OnionMatchExpressions {
       val tp = pattern as AST.TypePattern
       val mapped: TypedAST.Type? = sel.mapFrom(tp.typeRef())
       if mapped == null { return false }
-      val m = mapped as TypedAST.Type
+      if isBasic(fieldType) && same(mapped, fieldType) {
+        if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), fieldType, path)) }
+        return true
+      }
+      // `P(n: Int)` of a component that is an `Object` finds the number in its box.
+      val m = if fieldType.isObjectType() { boxedPresent(mapped as TypedAST.Type) } else { mapped as TypedAST.Type }
       if !m.isObjectType() {
-        sel.reportTyping(SemanticError::INCOMPATIBLE_TYPE, tp, Items::of(sel.typingRootClass(), m))
+        sel.reportTyping(SemanticError::INCOMPATIBLE_TYPE, tp, Items::of(if isBasic(fieldType) { fieldType } else { sel.typingRootClass() }, m))
         return false
       }
       nested.add(new TypedAST.InstanceOf(host.asReference(accessor(ref(bind), path)), m))
@@ -564,6 +573,17 @@ final class OnionMatchExpressions {
         val mappedOrNull: TypedAST.Type? = sel.mapFrom(typePattern.typeRef())
         if mappedOrNull == null { return failed() }
         val mapped = mappedOrNull as TypedAST.Type
+        // `n match { case k: Int => }` of an `Int`: every value is one.
+        if isBasic(conditionType) && same(mapped, conditionType) {
+          hasWildcard = true
+          if introducesBinding(p) { binding = single(typePattern.name(), mapped) } else { matched.add(mapped) }
+          conditions.add(new TypedAST.BoolValue(typePattern.location(), true))
+          continue
+        }
+        if isBasic(conditionType) && isBasic(mapped) {
+          host.report(SemanticError::INCOMPATIBLE_TYPE, typePattern, Items::of(conditionType, mapped))
+          return failed()
+        }
         val primitive = isBasic(mapped) && !host.isVoid(mapped) && conditionType.isObjectType()
         if !primitive && !mapped.isObjectType() {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typePattern, Items::of(sel.tableRootClass(), mapped))

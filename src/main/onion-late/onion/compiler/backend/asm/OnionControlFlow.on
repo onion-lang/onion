@@ -195,6 +195,8 @@ public:
     if !finallyStack.isEmpty() {
       // Run the enclosing finally blocks before returning; the result waits in a local.
       val slot = if term != null { storeResultIfNeeded(term.`type`()) } else { -1 }
+      // `f(a, return)`: a finally block's own handlers expect the stack without the operands.
+      foreach pop in CodegenGlue::popsDownTo(gen, 0) { gen.visitInsn(pop) }
       runFinalliesDownTo(0)
       if slot >= 0 { gen.loadLocal(slot) }
     }

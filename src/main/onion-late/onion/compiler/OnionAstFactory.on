@@ -115,7 +115,7 @@ public:
     if Objects::isNull(value) { return new AST.NullLiteral(location) }
     if value is JBoolean { return new AST.BooleanLiteral(location, (value as JBoolean).booleanValue()) }
     if value is JCharacter { return new AST.CharacterLiteral(location, (value as JCharacter).charValue()) }
-    if value is JInteger { return new AST.IntegerLiteral(location, (value as JInteger).intValue(), false) }
+    if value is JInteger { return new AST.IntegerLiteral(location, (value as JInteger).intValue(), false, false) }
     if value is JLong { return new AST.LongLiteral(location, (value as JLong).longValue()) }
     if value is JFloat { return new AST.FloatLiteral(location, (value as JFloat).floatValue()) }
     if value is JDouble { return new AST.DoubleLiteral(location, (value as JDouble).doubleValue()) }

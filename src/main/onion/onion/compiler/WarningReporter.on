@@ -158,6 +158,11 @@ public:
     report(WarningCategory::IdleStatement, location, MessageBundle::apply(key, symbol), null)
   }
 
+  /** `0755`, which is 755 here and 493 in C and Java. */
+  def leadingZero(location: Location?, value: Int): void {
+    report(WarningCategory::LeadingZero, location, MessageBundle::apply("warning.W0039", "" + value), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

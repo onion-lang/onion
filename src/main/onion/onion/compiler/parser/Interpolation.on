@@ -55,7 +55,7 @@ public:
     val strings = new AST.TypeNode(loc, new AST.ReferenceType("onion.Strings", true), false)
     val args = new ArrayList[AST.Expression]()
     args.add(new AST.Addition(loc, new AST.StringLiteral(loc, ""), expr))
-    args.add(new AST.IntegerLiteral(loc, Math::abs(width), false))
+    args.add(new AST.IntegerLiteral(loc, Math::abs(width), false, false))
     return new AST.StaticMethodCall(loc, strings, if width > 0 { "padLeft" } else { "padRight" },
       args, new ArrayList[AST.TypeNode]())
   }

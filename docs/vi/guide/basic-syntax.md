@@ -77,7 +77,6 @@ val withQuotes: String = "She said \"Hello\""
 val decimal: Int = 42
 val hex: Int = 0xFF
 val binary: Int = 0b1010
-val octal: Int = 077
 val longValue: Long = 100L
 val byteValue: Byte = 5B
 val shortValue: Short = 5S

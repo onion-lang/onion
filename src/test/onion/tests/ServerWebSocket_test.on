@@ -41,11 +41,14 @@ public:
 
 /** `server.webSocket`: messages both ways, how it ends, and what it refuses (RFC 6455). */
 class ServerWebSocketSpec extends FunSuite {
-  val gone: LinkedBlockingQueue[String] = new LinkedBlockingQueue[String]()
+  /** The rooms whose `onClose` ran, on the server that `serve` started last. */
+  var gone: LinkedBlockingQueue[String] = new LinkedBlockingQueue[String]()
 
   def serve(body: (Int) -> void): void {
     val server = Server::start("localhost", 0).maxBodySize(200000L)
-    gone.clear()
+    // A queue for each server: `stop` waits for a socket's end only a while, so its `onClose` may come later.
+    val ended = new LinkedBlockingQueue[String]()
+    gone = ended
     server.webSocket("/rooms/:id") { socket ->
       if socket.param("id") == "none" { throw Server::failure(404, "no such room") }
       socket.send("welcome to " + socket.param("id"))
@@ -55,7 +58,7 @@ class ServerWebSocketSpec extends FunSuite {
         socket.send("you said " + text)
       }
       socket.onBytes { bytes -> socket.send(bytes) }
-      socket.onClose { gone.add(socket.param("id")) }
+      socket.onClose { ended.add(socket.param("id")) }
     }
     try { body(server.port()) } finally { server.stop() }
   }

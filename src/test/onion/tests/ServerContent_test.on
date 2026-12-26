@@ -78,6 +78,14 @@ public:
   }
 
   def this {
+    test("json, html and text take a status first") {
+      val r = Server::json(422, "{}")
+      assertEquals("422 application/json", "#{r.status()} #{r.header("Content-Type")}".substring(0, 20))
+      assertEquals(404, Server::html(404, "<p>").status())
+      assertEquals(202, Server::text(202, "queued").status())
+      assertEquals(200, Server::json("{}").status())
+    }
+
     test("a file that the client has is a 304 without the content") {
       val first = get("/files/digits.bin")
       val tag = first.header("ETag")!!

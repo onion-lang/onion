@@ -53,6 +53,11 @@ public:
       used("val a = 1\nval b = a -\n  2\nprintln(b)\n")
     }
 
+    test("W0039: a number that looks octal") {
+      assert(warned("W0039", "println(0755)\n"))
+      assert(!warned("W0039", "println(05 + 0 + 755 + 0x10 + 0b11)\n"))
+    }
+
     test("a last statement that is a result") {
       used("println([1, 2].map { x -> x + 1 })\n")
       used("def f(x: Int): Int { val y = if x > 1 { x + 1 } else { -x }; return y }\n")

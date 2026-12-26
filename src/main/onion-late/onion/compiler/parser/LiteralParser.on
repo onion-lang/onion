@@ -205,7 +205,7 @@ protected:
     }
     val iv = parseIntLiteral(s)
     if iv == JInteger::MIN_VALUE && !s.startsWith("0") && !negated { throw THE_FAIL }
-    val lit: AST.Expression = new AST.IntegerLiteral(p(t), iv, isHex(s) && s.endsWith("B"))
+    val lit: AST.Expression = new AST.IntegerLiteral(p(t), iv, isHex(s) && s.endsWith("B"), s.length() > 1 && s.charAt(0) == '0' && Character::isDigit(s.charAt(1)))
     if iv == JInteger::MIN_VALUE && !s.startsWith("0") { rememberMinMagnitude(t, lit) }
     return lit
   }

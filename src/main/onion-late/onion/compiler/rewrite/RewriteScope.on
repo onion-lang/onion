@@ -70,7 +70,7 @@ protected:
   static def typeOf(loc: Location, name: String): AST.TypeNode =
     new AST.TypeNode(loc, new AST.ReferenceType(name, true), false)
 
-  static def int(loc: Location, value: Int): AST.Expression = new AST.IntegerLiteral(loc, value, false)
+  static def int(loc: Location, value: Int): AST.Expression = new AST.IntegerLiteral(loc, value, false, false)
   static def str(loc: Location, value: String): AST.Expression = new AST.StringLiteral(loc, value)
   static def id(loc: Location, name: String): AST.Expression = new AST.Id(loc, name)
 

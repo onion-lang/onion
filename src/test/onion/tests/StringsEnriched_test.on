@@ -69,6 +69,13 @@ public:
 
     test("center pads on both sides") {
       run("return Strings::center(\"hi\", 6, '*')", "**hi**")
+      run("return \"[\" + \"hi\".center(6) + \"]\"", "[  hi  ]")
+    }
+
+    test("trimIndent and trimMargin take away what the code around a text adds") {
+      run("return \"\\n    a\\n      b\\n\\n    c\\n  \".trimIndent()", "a\n  b\n\nc")
+      run("return \"a\\n  b\".trimIndent() + \"|\" + \"\".trimIndent()", "a\n  b|")
+      run("return \"\\n  |a\\n  | b\\n  \".trimMargin()", "a\n b")
     }
 
     test("ifBlank falls back on blank input") {

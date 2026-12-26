@@ -189,7 +189,7 @@ final class OnionOperatorTyping {
     if rawRead == null { return Absent::noTerm() }
     val read = rawRead as TypedAST.Term
     val oldVar = context.add(oldName, read.`type`())
-    val updated = host.updatedNode(kind, loc, new AST.Id(loc, oldName), new AST.IntegerLiteral(loc, 1, false))
+    val updated = host.updatedNode(kind, loc, new AST.Id(loc, oldName), new AST.IntegerLiteral(loc, 1, false, false))
     val rawWrite = typed(new AST.Assignment(loc, slot, updated), context)
     if rawWrite == null { return Absent::noTerm() }
     return new TypedAST.Begin(terms5(

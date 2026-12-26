@@ -322,9 +322,9 @@ private:
       case n: AST.MultiplicationAssignment =>
         return update(n.lhs(), env, 2, n.rhs())
       case n: AST.PostIncrement =>
-        return update(n.term(), env, 0, new AST.IntegerLiteral(null, 1, false))
+        return update(n.term(), env, 0, new AST.IntegerLiteral(null, 1, false, false))
       case n: AST.PostDecrement =>
-        return update(n.term(), env, 1, new AST.IntegerLiteral(null, 1, false))
+        return update(n.term(), env, 1, new AST.IntegerLiteral(null, 1, false, false))
       case n: AST.IfExpression =>
         val cl = cond(n.condition(), env)
         if cl == 0 { return null }

@@ -16,6 +16,11 @@ class OtherLanguageHintsSpec extends HintSuite {
 
 public:
   def this {
+    test("an enum constant with a value the enum does not declare") {
+      assert(text("enum Light { RED(30) }\nprintln(Light::RED)\n").contains("enum Light(value: Int)"))
+      assert(text("enum Light(n: Int) { RED(1), GREEN }\nprintln(Light::RED)\n").contains("`(Int)`"))
+    }
+
     test("an enum constant without its enum, and `val ... else`") {
       assert(text("enum Level { LOW, OK }\nval l: Level = LOW\nprintln(l)\n").contains("Level::LOW"))
       assert(!text("enum A { LOW }\nenum B { LOW }\nprintln(LOW)\n").contains("A::LOW"))
@@ -94,6 +99,8 @@ public:
     }
 
     test("an octal literal, a number in a base, and names of other libraries") {
+      assert(hinted("println(08)\n", "error.parsing.hint.leading_zero"))
+      assert(!hinted("println(1 8)\n", "error.parsing.hint.leading_zero"))
       assert(text("println(0o17)\n").contains("\"17\".toInt(8)"))
       assert(text("println(255.toString(16))\n").contains("toRadix(16)"))
       assert(text("println(Env::get(\"HOME\"))\n").contains("Config::getEnv"))

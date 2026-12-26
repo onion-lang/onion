@@ -3,13 +3,15 @@ module onion.compiler.typed
 import {
   onion.compiler.TypedAST
   onion.compiler.Types::*
+  java.lang.ref.WeakReference
   java.util.IdentityHashMap
 }
 
 /** Assignability, overload specificity and the type argument checks shared by both. */
 final class TypeRules {
-  val memo: ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]] =
-    new ThreadLocal[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]]()
+  // Weak, as it would keep the classes of the thread's earlier compiles.
+  val memo: ThreadLocal[WeakReference[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]]] =
+    new ThreadLocal[WeakReference[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]]]()
 
   static def isObject(value: Object): Boolean = value is TypedAST.ClassType && asType(value).name() == "java.lang.Object"
   static def erasedTop(value: Object): Boolean = isObject(value) && !isApplied(value) && !isTypeVariable(value)
@@ -39,16 +41,22 @@ final class TypeRules {
     return isSuperType(l, r)
   }
 
+  /** This thread's answers so far. */
+  def answers(): IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]] {
+    val held = memo.get()
+    val known: IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]? = if held == null { null } else { held.get() }
+    if known != null { return known }
+    val fresh = new IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]()
+    memo.set(new WeakReference[IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]](fresh))
+    return fresh
+  }
+
   // Keep positive and negative answers local to the compiling thread. Classes
   // are compared by identity, including the class loader and type arguments.
   def classes(left: TypedAST.ClassType, right: TypedAST.ClassType): Boolean {
     if right == null { return false }
     if left === right { return true }
-    var cache = memo.get()
-    if cache == null {
-      cache = new IdentityHashMap[TypedAST.ClassType, IdentityHashMap[TypedAST.ClassType, JBoolean]]()
-      memo.set(cache)
-    }
+    val cache = answers()
     var row = cache.get(left)
     if row == null {
       if cache.size() >= 4096 { cache.clear() }

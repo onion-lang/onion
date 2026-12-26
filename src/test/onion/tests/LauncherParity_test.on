@@ -101,6 +101,12 @@ public:
       check("bin/onion.bat", flag)
     }
 
+    test("the language server takes little memory, and keeps the JVM's warnings off stdout") {
+      foreach file in ["bin/onion-lsp", "bin/onion-lsp.bat"] {
+        check(file, "-XX:MaxNewSize=300m -Xlog:disable -Xlog:all=warning:stderr")
+      }
+    }
+
     test("the POSIX setup names the archive") {
       check("bin/onion-jvm.sh", archive)
     }

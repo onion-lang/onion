@@ -1,7 +1,6 @@
 module onion.compiler.toolbox
 
 import {
-  java.util.WeakHashMap
   onion.compiler.TypedAST
   onion.compiler.Types::*
 }
@@ -23,11 +22,6 @@ final class OnionBoxingRules {
     TypedAST.BasicType::BOOLEAN, TypedAST.BasicType::BYTE, TypedAST.BasicType::SHORT, TypedAST.BasicType::CHAR,
     TypedAST.BasicType::INT, TypedAST.BasicType::LONG, TypedAST.BasicType::FLOAT, TypedAST.BasicType::DOUBLE
   ].toArray(new TypedAST.BasicType[0])
-
-  // Per class table, by the primitive's index: its box class, `valueOf` and `xxxValue()`.
-  static val boxedTypes: WeakHashMap[TypedAST.ArrayLoader, TypedAST.ClassType[]] = new WeakHashMap[TypedAST.ArrayLoader, TypedAST.ClassType[]]()
-  static val valueOfMethods: WeakHashMap[TypedAST.ArrayLoader, TypedAST.Method[]] = new WeakHashMap[TypedAST.ArrayLoader, TypedAST.Method[]]()
-  static val unboxMethods: WeakHashMap[TypedAST.ArrayLoader, TypedAST.Method[]] = new WeakHashMap[TypedAST.ArrayLoader, TypedAST.Method[]]()
 
   static def none(): TypedAST.BasicType {
     val absent: TypedAST.BasicType? = null
@@ -75,18 +69,9 @@ private:
     throw new IllegalArgumentException("cannot unbox to " + target)
   }
 
-  static def methodsOf(cache: WeakHashMap[TypedAST.ArrayLoader, TypedAST.Method[]], table: TypedAST.ArrayLoader): TypedAST.Method[] {
-    var methods = cache.get(table)
-    if methods == null {
-      methods = new TypedAST.Method[boxNames.length]
-      cache.put(table, methods)
-    }
-    return methods as TypedAST.Method[]
-  }
-
   static def valueOfMethod(table: TypedAST.ArrayLoader, node: TypedAST.Term, primitive: TypedAST.BasicType): TypedAST.Method {
     val index = indexOf(primitive)
-    val methods = methodsOf(valueOfMethods, table)
+    val methods = table.boxes().valueOfMethods
     val cached: Object? = methods[index]
     if cached != null { return methods[index] }
     val boxed = boxedType(table, primitive)
@@ -100,7 +85,7 @@ private:
 
   static def unboxMethod(table: TypedAST.ArrayLoader, primitive: TypedAST.BasicType, methodName: String): TypedAST.Method {
     val index = indexOf(primitive)
-    val methods = methodsOf(unboxMethods, table)
+    val methods = table.boxes().unboxMethods
     val cached: Object? = methods[index]
     if cached != null { return methods[index] }
     val candidates = boxedType(table, primitive).findMethod(methodName, noTerms())
@@ -121,12 +106,7 @@ public:
   static def boxedType(table: TypedAST.ArrayLoader, primitive: TypedAST.BasicType): TypedAST.ClassType {
     val index = indexOf(primitive)
     if index < 0 { throw new RuntimeException("unknown boxed type") }
-    var cache = boxedTypes.get(table)
-    if cache == null {
-      cache = new TypedAST.ClassType[boxNames.length]
-      boxedTypes.put(table, cache)
-    }
-    val types = cache as TypedAST.ClassType[]
+    val types = table.boxes().types
     val cached: Object? = types[index]
     if cached != null { return types[index] }
     val loaded = table.loadRequired(boxNames[index])

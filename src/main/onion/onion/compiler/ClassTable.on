@@ -48,6 +48,8 @@ class ClassTable conforms TypedAST.ArrayLoader {
   val applied: IdentityHashMap[TypedAST.ClassType, Map[TypedAST.ClassType, TypedAST.AppliedClassType]] =
     new IdentityHashMap[TypedAST.ClassType, Map[TypedAST.ClassType, TypedAST.AppliedClassType]]()
 
+  val boxed: TypedAST.Boxes = new TypedAST.Boxes(new TypedAST.ClassType[8], new TypedAST.Method[8], new TypedAST.Method[8])
+
   static val library: LibraryClassReader =
     Class::forName("onion.compiler.environment.LibraryClasses").getConstructor().newInstance() as LibraryClassReader
   static val platform: ClassTable = new ClassTable("")
@@ -120,6 +122,8 @@ class ClassTable conforms TypedAST.ArrayLoader {
   }
 
 public:
+  def boxes(): TypedAST.Boxes = boxed
+
   record ImportResolution(found: TypedAST.ClassType?, generation: Int)
 
   def this(classPath: String) : this(classPath, null) { }

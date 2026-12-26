@@ -39,4 +39,5 @@ rem Run the Onion Language Server
 rem Shared JVM setup: class-data sharing and ONION_JAVA_OPTS.
 if exist "%ONION_HOME%\bin\onion-jvm.bat" call "%ONION_HOME%\bin\onion-jvm.bat"
 
-"%JAVA_CMD%" %ONION_JVM_ARGS% %ONION_JAVA_OPTS% -classpath "%CP%" onion.tools.lsp.OnionLanguageServer %*
+rem The same limit and the same place for warnings as in onion-lsp.
+"%JAVA_CMD%" %ONION_JVM_ARGS% -XX:MaxNewSize=300m -Xlog:disable -Xlog:all=warning:stderr %ONION_JAVA_OPTS% -classpath "%CP%" onion.tools.lsp.OnionLanguageServer %*

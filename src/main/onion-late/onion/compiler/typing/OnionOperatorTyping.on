@@ -526,8 +526,8 @@ public:
     if l0 == null { return Absent::noTerm() }
     val r0 = typed(node.rhs(), context)
     if r0 == null { return Absent::noTerm() }
-    val leftRaw = l0 as TypedAST.Term
     val rightRaw = r0 as TypedAST.Term
+    val leftRaw = BigOperands::beside(host, l0 as TypedAST.Term, rightRaw)
     val left = host.tryUnboxToNumeric(leftRaw)
     val right = host.tryUnboxToNumeric(rightRaw)
     // A user type rather than a number: the convention method (`a - b` is `a.minus(b)`).
@@ -580,7 +580,9 @@ public:
   }
 
   /** `<`, `<=`, `>` or `>=` of two typed sides; null when they do not compare (reported at `node`). */
-  def comparison(node: AST.BinaryExpression, kind: Object, leftRaw: TypedAST.Term, rightRaw: TypedAST.Term): TypedAST.Term {
+  def comparison(node: AST.BinaryExpression, kind: Object, left0: TypedAST.Term, right0: TypedAST.Term): TypedAST.Term {
+    val leftRaw = BigOperands::beside(host, left0, right0)
+    val rightRaw = BigOperands::beside(host, right0, left0)
     // `a < b` on a Comparable is `a.compareTo(b) < 0`, as in Kotlin.
     val call = comparableCall(leftRaw, rightRaw)
     if call != null { return host.binaryTerm(kind, TypedAST.BasicType::BOOLEAN, call as TypedAST.Term, new TypedAST.IntValue(0)) }

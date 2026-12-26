@@ -30,15 +30,20 @@ public:
   /** The values of `source`, asked for again each time. What `source.lazy` gives. */
   static def of[E](source: Iterable[E]): Lazy[E] = new Lazy[E](() -> source.iterator())
 
-  /** `first`, `next(first)`, `next(next(first))`... without an end. */
-  static def iterate[E](first: E, next: E -> E): Lazy[E] =
+  /**
+   * `first`, `next(first)`, `next(next(first))`... until `next` returns null: a path from a node up to
+   * its root. A `next` that never does has no end.
+   */
+  static def iterate[E extends Object](first: E, next: E -> E?): Lazy[E] =
     new Lazy[E](() -> {
       val held: List[E] = new ArrayList[E]()
       new Flow[E]((out) -> {
-        val value = if held.isEmpty() { first } else { next(held.get(0)) }
+        val value: E? = if held.isEmpty() { first } else { next(held.get(0)) }
         held.clear()
-        held.add(value)
-        out.give(value)
+        if value == null { false } else {
+          held.add(value as E)
+          out.give(value as E)
+        }
       })
     })
 

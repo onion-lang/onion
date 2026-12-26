@@ -75,6 +75,22 @@ public:
       assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))
     }
+
+    test("a BigDecimal compared with 0, and a default of another type") {
+      assert(text("println(java.math.BigDecimal::ONE == 0)\n").contains("a.signum() == 0"))
+      assert(text("println(java.math.BigDecimal::ONE > 0.5)\n").contains("new BigDecimal(\"0.5\")"))
+      assert(text("val n: Int? = null\nprintln(n ?: \"none\")\n").contains("{a ?: \"none\"}"))
+      assert(!text("val n: Int = 1\nprintln(n ?: \"none\")\n").contains("{a ?: \"none\"}"))
+    }
+
+    test("other names for the database, the server, HTTP and a map's forEach") {
+      assert(text("val db = Db::open(\"jdbc:h2:mem:x\")\n").contains("connect"))
+      assert(text("Db::connect(\"jdbc:h2:mem:x\").execute(\"select 1\")\n").contains("update"))
+      assert(text("Server::listen(8080)\n").contains("start(port)"))
+      assert(text("Http::fetch(\"http://x\")\n").contains(": get"))
+      assert(text("[\"a\": 1].each { k, v -> println(k) }\n").contains("forEach"))
+      assert(text("\"{}\".json()\n").contains("Json::parse(text)"))
+    }
   }
 }
 

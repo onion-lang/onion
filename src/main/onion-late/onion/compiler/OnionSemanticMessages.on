@@ -449,6 +449,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if suggestion == null && items.length > 6 && isTrue(items[6]) {
       return appendSuggestion(baseMessage, format1(message("suggestion.declareFirst"), name))
     }
+    if items.length > 7 && isTrue(items[7]) { return appendSuggestion(baseMessage, format1(message("suggestion.declaredBelow"), name)) }
     return appendSuggestion(baseMessage, suggestion)
   }
 
@@ -947,9 +948,13 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "toSortedMap" | "sortByKey" | "sort_by_key" => return "sortedByKey"
       case "contains" | "has" | "hasKey" | "has_key" | "include" | "includes" | "containskey" => return "containsKey"
       case "length" | "len" | "count" => return "size"
+      case "each" | "eachPair" | "each_pair" => return "forEach"
       case _ => return null
     }
   }
+
+  static def isBigNumber(t: Object?): Boolean = isClassNamed(t, "java.math.BigDecimal") || isClassNamed(t, "java.math.BigInteger")
+  static def isFloating(t: Object?): Boolean = t === TypedAST.BasicType::DOUBLE || t === TypedAST.BasicType::FLOAT
 
   /** What an operator of another language is on these operands; null when it is none. */
   static def foreignOperator(operator: String, types: TypedAST.Type[]): String? {
@@ -957,9 +962,18 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val sets = isClassType(first) && implementsType(asClassType(first as Object), "java.util.Set")
     if operator == "&" && sets { return "a.intersection(b)" }
     if operator == "|" && sets { return "a.union(b)" }
+    if operator == "?:" && types.length == 2 && isNullable(first) && isClassNamed(types[1], "java.lang.String") { return "\"" + "#" + "{a ?: \"none\"}\"" }
     if operator == "%" && isClassNamed(first, "java.lang.String") { return "\"%d\".formatted(n)" }
     if operator == "+" && types.length == 2 && isListType(types[0]) && !isIterableNotList(types[1]) && !isListType(types[1]) {
       return "xs + [x]"
+    }
+    if types.length == 2 {
+      // `price == 0` would leave open whether `0.00` counts; a Double beside a BigDecimal is not exact.
+      val money = isBigNumber(types[0]) || isBigNumber(types[1])
+      if money && (operator == "==" || operator == "!=") && (isWholeNumber(types[0]) || isWholeNumber(types[1])) {
+        return "a.signum() " + operator + " 0` / `a.compareTo(b) " + operator + " 0"
+      }
+      if money && (isFloating(types[0]) || isFloating(types[1])) { return "new BigDecimal(\"0.5\")" }
     }
     if operator == "~" && isClassNamed(first, "java.util.regex.Pattern") { return "re\"...\".matcher(s).find()" }
     if ["<", "<=", ">", ">="].contains(operator) && types.length == 2 && types[0] === TypedAST.BasicType::BOOLEAN && isNumber(types[1]) {
@@ -1023,6 +1037,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "splitlines" => return "lines"
       case "len" => return "length"
       case "find" => return "indexOf"
+      case "json" | "parseJson" | "fromJson" => return "Json::parse(text)"
       case "includes" => return "contains"
       case "title" | "titleCase" | "toTitleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
@@ -1062,6 +1077,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "encode" || name == "dumps" || name == "serialize" || name == "toJson" { return "stringify" }
       if name == "decode" || name == "loads" || name == "deserialize" || name == "fromJson" { return "parse" }
     }
+    if owner == "onion.Server" && ["create", "listen", "serve", "bind", "run", "of"].contains(name) { return "start(port)" }
+    if owner == "onion.Http" && ["fetch", "getText", "read", "download"].contains(name) { return "get" }
+    if owner == "onion.Db" && ["open", "of", "connection", "getConnection", "create"].contains(name) { return "connect" }
     if owner == "onion.Codec" {
       if name == "base64" || name == "toBase64" { return "base64Encode" }
       if name == "hex" || name == "toHex" { return "hexEncode" }
@@ -1095,6 +1113,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val owner = rawName(asClassType(t as Object))
     // `sb << x` is `sb.add(x)`, and a StringBuilder has no `add`.
     if owner == "java.lang.StringBuilder" && name == "add" { return "append" }
+    if owner == "onion.Db" + DOLLAR + "Conn" || owner == "onion.Db" + DOLLAR + "Pool" {
+      name match {
+        case "execute" | "exec" | "run" | "executeUpdate" | "delete" => return "update"
+        case "select" | "all" | "fetchAll" | "executeQuery" => return "query"
+        case "one" | "first" | "fetchOne" | "findOne" => return "queryOne"
+        case "withTransaction" | "tx" | "begin" => return "transaction"
+        case _ => return null
+      }
+    }
     if owner == "onion.Concurrent" + DOLLAR + "Channel" {
       name match {
         case "take" => return "receive"

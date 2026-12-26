@@ -491,13 +491,16 @@ val price = new BigDecimal("19.99")
 var total = price * 3 + new BigDecimal("4.50")   // ちょうど 64.47
 total -= new BigDecimal("0.47")
 println(-total / 7)                              // -9.142857142857142857142857142857143
+println(total > 0)                               // true
+println(100 - total)                             // 36.00
 ```
 
-- 相手は同じ型か、`Int`、`Long` です。`Double` は正確な値ではないため E0001 になります。
+- 相手は同じ型か、`Int`、`Long` です。左右どちらに書いてもかまいません。`Double` は正確な値ではないため E0001 になります。
 - `BigDecimal` の `/` は有効数字34桁を残し、端数は偶数丸めにします。丸め方を選ぶときは
   `a.divide(b, 2, RoundingMode::HALF_UP)` を呼びます。
 - `==` は `equals` と同じく小数点以下の桁数も比べます。`1.0` と `1.00` は等しくありません。
-  値だけを比べるときは `a.compareTo(b) == 0` を使います。
+  値だけを比べるときは `a.compareTo(b) == 0`、0かどうかは `a.signum() == 0` を使います。
+  `a == 0` は E0001 です。
 
 ## Enums
 

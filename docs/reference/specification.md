@@ -832,6 +832,7 @@ not `(6 | 1) & 2`, and `a || b && c` is `a || (b && c)`, not `(a || b) && c`.
 `==` on objects is value equality (`equals`), and `null` equals only `null`; `===` compares references. Two numbers compare by value whatever their types, also when one may be null: a `Long?` that holds `1L` equals `1`.
 `<` `<=` `>` `>=` on a non-null `Comparable` (String, BigDecimal, LocalDate, a class
 conforming to `Comparable`) mean `a.compareTo(b) < 0` etc.
+Beside a `BigDecimal` or `BigInteger`, an `Int` or `Long` on either side of `<` `<=` `>` `>=` `+` `-` `*` `/` `%` is taken as one.
 `x in xs` means `xs.contains(x)`, and `x !in xs` means `!xs.contains(x)`; on a map, `contains` asks for a key.
 `+` performs string concatenation when either operand is a `String`.
 

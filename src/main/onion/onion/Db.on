@@ -19,6 +19,7 @@ import {
   java.util.ServiceLoader
   java.util.concurrent.Semaphore
   java.util.concurrent.TimeUnit
+  java.util.concurrent.locks.ReentrantLock
 }
 
 /**
@@ -125,11 +126,38 @@ public:
 
   // ========== Connection ==========
 
-  /** One open database connection. Not safe to share between threads. */
+  /** Who may use a connection now: a call holds it while it runs, a transaction until it ends. */
+  internal final class Turn {
+    val lock: ReentrantLock = new ReentrantLock()
+
+    /** Whether a transaction is open. Read and written with the lock held. */
+    internal var open: Boolean = false
+
+    internal def take(): void {
+      try {
+        if !lock.tryLock() && !lock.tryLock(30L, TimeUnit::SECONDS) {
+          throw new IllegalStateException("Db: another thread kept this connection in a transaction for 30 seconds." +
+            " Inside a transaction, use the connection its body was given; for several threads, use Db::pool")
+        }
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+        throw new RuntimeException("Db: interrupted while waiting for the connection", e)
+      }
+    }
+    internal def give(): void { lock.unlock() }
+    internal def isMine(): Boolean = lock.isHeldByCurrentThread()
+  }
+
+  /**
+   * One open database connection. It does one thing at a time: a call from another thread waits
+   * until the transaction that is open has ended. For work at the same time, use a `Pool`.
+   */
   final class Conn conforms Session, AutoCloseable {
     val connection: Connection
     val url: String
-    var transactionDepth: Int = 0
+    val turn: Turn
+    /** The transaction this one was given to still runs: its calls belong to it, from any thread. */
+    volatile var lent: Boolean = false
     var schema: SchemaSql? = null
     /** When a pool last got this connection back. */
     internal var returnedAt: Long = 0L
@@ -137,6 +165,21 @@ public:
     internal def this(connection: Connection, url: String) {
       this.connection = connection
       this.url = url
+      this.turn = new Turn()
+    }
+
+    /** What a transaction gives its body. */
+    internal def this(outer: Conn) {
+      this.connection = outer.connection
+      this.url = outer.url
+      this.turn = outer.turn
+      this.lent = true
+    }
+
+    def alone[T](body: () -> T): T {
+      if lent { return body() }
+      turn.take()
+      try { return body() } finally { turn.give() }
     }
 
   public:
@@ -147,13 +190,7 @@ public:
      *
      * @param params bound in order to the `?` placeholders.
      */
-    def query(sql: String, params: Object? ...): List[Map[String, Object]] {
-      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
-        return readAll(results, sql)
-      } catch e: SQLException {
-        throw failure("query", sql, e)
-      }
-    }
+    def query(sql: String, params: Object? ...): List[Map[String, Object]] = alone { rowsOf(sql, params) }
 
     /**
      * Runs a query and returns every row as a record: each component is read from the column
@@ -186,23 +223,10 @@ public:
     }
 
     /** The first column of the first row, or null. What a COUNT or a MAX wants. */
-    def queryValue(sql: String, params: Object? ...): Object? {
-      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
-        val value: Object? = if results.next() { results.getObject(1) } else { null }
-        return value
-      } catch e: SQLException {
-        throw failure("query", sql, e)
-      }
-    }
+    def queryValue(sql: String, params: Object? ...): Object? = alone { firstOf(sql, params) }
 
     /** Runs an INSERT, UPDATE, DELETE or DDL statement; returns rows affected. */
-    def update(sql: String, params: Object? ...): Int {
-      try (val statement = prepare(sql, params)) {
-        return statement.executeUpdate()
-      } catch e: SQLException {
-        throw failure("update", sql, e)
-      }
-    }
+    def update(sql: String, params: Object? ...): Int = alone { changedBy(sql, params) }
 
     /**
      * Runs an INSERT of one row and returns the key the database generated for it.
@@ -210,20 +234,7 @@ public:
      * Fails when the database generated no key, or one that is not a number: use `update`
      * for a table whose key the program supplies.
      */
-    def insert(sql: String, params: Object? ...): Long {
-      try (val statement = prepare(sql, params, Statement::RETURN_GENERATED_KEYS)) {
-        statement.executeUpdate()
-        try (val keys = statement.getGeneratedKeys()) {
-          val key: Object? = if keys.next() { keys.getObject(keyColumn(keys)) } else { null }
-          if key is Number { return (key as Number).longValue() }
-          throw new IllegalStateException("Db: insert generated " +
-            (if key == null { "no key" } else { "the key " + key + ", which is not a number" }) +
-            "; use update when the program supplies the key: " + sql)
-        }
-      } catch e: SQLException {
-        throw failure("insert", sql, e)
-      }
-    }
+    def insert(sql: String, params: Object? ...): Long = alone { keyOf(sql, params) }
 
     /**
      * Runs the body in a transaction: commits when it returns, rolls back when it
@@ -237,47 +248,21 @@ public:
      * outermost transaction instead of committing early: only the outermost call touches
      * autocommit or issues `commit`/`rollback`, so a failure anywhere in the nest rolls
      * back everything, including work an inner call already returned from.
+     *
+     * A transaction or a statement of another thread waits until this one has ended, at most
+     * 30 seconds. The connection the body is given may be used from several threads.
      */
     def transaction(work: Work?): void {
       if work == null { throw new IllegalArgumentException("Db: work must not be null") }
-      if transactionDepth > 0 {
-        transactionDepth++
-        try {
-          work.run(this)
-        } finally {
-          transactionDepth--
-        }
+      if lent {
+        work.run(this)
         return
       }
-      var previous = false
+      turn.take()
       try {
-        previous = connection.getAutoCommit()
-        connection.setAutoCommit(false)
-      } catch e: SQLException {
-        throw new RuntimeException("Db: could not begin a transaction on " + url +
-          " (" + e.getMessage() + ")", e)
-      }
-      transactionDepth = 1
-      try {
-        work.run(this)
-        connection.commit()
-      } catch failure: Throwable {
-        try {
-          connection.rollback()
-        } catch rollbackFailure: SQLException {
-          // The rollback failing must not replace the reason we are rolling back.
-          failure.addSuppressed(rollbackFailure)
-        }
-        if failure is RuntimeException || failure is Error { throw failure }
-        throw new RuntimeException("Db: transaction failed on " + url +
-          " (" + failure.getMessage() + ")", failure)
+        if turn.open { work.run(this) } else { begin(work) }
       } finally {
-        transactionDepth = 0
-        try {
-          connection.setAutoCommit(previous)
-        } catch e: SQLException {
-          // The connection is on its way out; the original outcome stands.
-        }
+        turn.give()
       }
     }
 
@@ -296,7 +281,7 @@ public:
     /** Adds the rows of the project's `db/seeds.on`. */
     def seed(): void { new Migrations(this).seed() }
 
-    internal def inTransaction(): Boolean = transactionDepth > 0
+    internal def inTransaction(): Boolean = lent || (turn.isMine() && turn.open)
 
     internal def schemaSql(): SchemaSql {
       if schema == null { schema = new SchemaSql(connection) }
@@ -350,6 +335,81 @@ public:
     }
 
   private:
+    def rowsOf(sql: String, params: Object?[]?): List[Map[String, Object]] {
+      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
+        return readAll(results, sql)
+      } catch e: SQLException {
+        throw failure("query", sql, e)
+      }
+    }
+
+    def firstOf(sql: String, params: Object?[]?): Object? {
+      try (val statement = prepare(sql, params); val results = statement.executeQuery()) {
+        val value: Object? = if results.next() { results.getObject(1) } else { null }
+        return value
+      } catch e: SQLException {
+        throw failure("query", sql, e)
+      }
+    }
+
+    def changedBy(sql: String, params: Object?[]?): Int {
+      try (val statement = prepare(sql, params)) {
+        return statement.executeUpdate()
+      } catch e: SQLException {
+        throw failure("update", sql, e)
+      }
+    }
+
+    def keyOf(sql: String, params: Object?[]?): Long {
+      try (val statement = prepare(sql, params, Statement::RETURN_GENERATED_KEYS)) {
+        statement.executeUpdate()
+        try (val keys = statement.getGeneratedKeys()) {
+          val key: Object? = if keys.next() { keys.getObject(keyColumn(keys)) } else { null }
+          if key is Number { return (key as Number).longValue() }
+          throw new IllegalStateException("Db: insert generated " +
+            (if key == null { "no key" } else { "the key " + key + ", which is not a number" }) +
+            "; use update when the program supplies the key: " + sql)
+        }
+      } catch e: SQLException {
+        throw failure("insert", sql, e)
+      }
+    }
+
+    def begin(work: Work): void {
+      var previous = false
+      try {
+        previous = connection.getAutoCommit()
+        connection.setAutoCommit(false)
+      } catch e: SQLException {
+        throw new RuntimeException("Db: could not begin a transaction on " + url +
+          " (" + e.getMessage() + ")", e)
+      }
+      turn.open = true
+      val given = new Conn(this)
+      try {
+        work.run(given)
+        connection.commit()
+      } catch failure: Throwable {
+        try {
+          connection.rollback()
+        } catch rollbackFailure: SQLException {
+          // The rollback failing must not replace the reason we are rolling back.
+          failure.addSuppressed(rollbackFailure)
+        }
+        if failure is RuntimeException || failure is Error { throw failure }
+        throw new RuntimeException("Db: transaction failed on " + url +
+          " (" + failure.getMessage() + ")", failure)
+      } finally {
+        given.lent = false
+        turn.open = false
+        try {
+          connection.setAutoCommit(previous)
+        } catch e: SQLException {
+          // The connection is on its way out; the original outcome stands.
+        }
+      }
+    }
+
     /** PostgreSQL returns the whole inserted row: the generated key is its auto-increment column. */
     static def keyColumn(keys: ResultSet): Int throws SQLException {
       val meta = keys.getMetaData()

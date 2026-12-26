@@ -589,6 +589,51 @@ public:
 """, "DbWrongPassword.on")
       assertSuccess("refused", result)
     }
+
+    test("threads that share one connection lose nothing to another's rollback") {
+      val result = runScript("""
+def main(args: String[]): String {
+  val db = Db::connect("jdbc:h2:mem:shared")
+  db.update("CREATE TABLE t (n INT)")
+  db.update("INSERT INTO t VALUES (0)")
+  val undone = new RuntimeException("no")
+  val nested = (1..200).toList.parallelMap(16) { i ->
+    try {
+      db.transaction { t -> t.update("UPDATE t SET n = n + 1"); if i % 2 == 0 { throw undone } }
+      1
+    } catch e: RuntimeException { 0 }
+  }
+  val plain = (1..200).toList.parallelMap(16) { i ->
+    if i % 2 == 0 {
+      try { db.transaction { t -> t.queryValue("SELECT 1"); throw undone } } catch e: RuntimeException { }
+      0
+    } else { db.update("UPDATE t SET n = n + 1") }
+  }
+  val counted = nested.sum + plain.sum
+  val stored = db.queryValue("SELECT n FROM t")
+  db.close()
+  return counted + "," + stored
+}
+""", "DbShared.on")
+      assertSuccess("200,200", result)
+    }
+
+    test("the connection a transaction was given works from several threads") {
+      val result = runScript("""
+def main(args: String[]): String {
+  val db = Db::connect("jdbc:h2:mem:inside")
+  db.update("CREATE TABLE t (n INT)")
+  db.transaction { t ->
+    (1..20).toList.parallelMap(4) { i -> t.update("INSERT INTO t VALUES (?)", i) }
+    db.update("INSERT INTO t VALUES (21)")
+  }
+  val n = db.queryValue("SELECT COUNT(*) FROM t")
+  db.close()
+  return "" + n
+}
+""", "DbInside.on")
+      assertSuccess("21", result)
+    }
   }
 }
 

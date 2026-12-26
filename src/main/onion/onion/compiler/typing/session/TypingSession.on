@@ -41,6 +41,8 @@ final class TypingUnitContext(val unit: AST.CompilationUnit, val initial: TypePa
   var suppression: Int = 0
   var deferring: Int = 0
 public:
+  /** The top-level values whose own declaration has an error: the bodies below that read them stay silent. */
+  val failedGlobals: java.util.HashSet[String] = new java.util.HashSet[String]()
   val deferredBoundChecks: ArrayList[Runnable] = new ArrayList[Runnable]()
   val mutedBoundErrors: ArrayList[AST.Pair[AST.Node, Runnable]] = new ArrayList[AST.Pair[AST.Node, Runnable]]()
   val boundErrorsByTerm: IdentityHashMap[Object, ArrayList[Runnable]] = new IdentityHashMap[Object, ArrayList[Runnable]]()
@@ -144,6 +146,8 @@ interface BodyTypingContext {
   def load(name: String): TypedAST.ClassType
   def loadOption(name: String): TypedAST.ClassType?
   def topLevelClass(): TypedAST.ClassType?
+  def isFailedGlobal(name: String): Boolean
+  def isDeclaredBelow(name: String, line: Int): Boolean
   def unitCount(): Int
   /** The classes whose top-level functions a bare call of `name` may mean. */
   def topLevelClassesFor(name: String): List[TypedAST.ClassType]

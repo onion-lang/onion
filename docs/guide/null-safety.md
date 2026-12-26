@@ -132,6 +132,8 @@ val other: Shape = found.getOrElse(new Square(2))
   `Outcome` or a `Future`.
 - An empty literal takes the type of the value: `m[key] ?: []` on a `Map[String, List[Int]]` is a `List[Int]`.
 - Two types that share only `Object` are an error: E0001 for `?:`, E0005 for a method.
+- Inside a string, any type will do: `"age: #{age ?: "unknown"}"` with `age` an `Int?`. So it is where an
+  `Object` is declared: `val cell: Object = age ?: "unknown"`.
 
 ### Elvis with a Control Expression on the Right
 

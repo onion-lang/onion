@@ -604,12 +604,15 @@ val price = new BigDecimal("19.99")
 var total = price * 3 + new BigDecimal("4.50")   // 64.47, exactly
 total -= new BigDecimal("0.47")
 println(-total / 7)                              // -9.142857142857142857142857142857143
+println(total > 0)                               // true
+println(100 - total)                             // 36.00
 ```
 
-- The other operand is the same type, an `Int` or a `Long`. A `Double` is E0001: it is not exact.
+- The other operand, on either side, is the same type, an `Int` or a `Long`. A `Double` is E0001: it is not exact.
 - `/` on a `BigDecimal` keeps 34 significant digits, rounding half to even. To choose, call
   `a.divide(b, 2, RoundingMode::HALF_UP)`.
-- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`.
+- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`,
+  or `a.signum() == 0` for zero. `a == 0` is E0001.
 
 ## Enums
 

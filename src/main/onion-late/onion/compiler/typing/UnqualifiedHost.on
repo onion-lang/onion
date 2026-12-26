@@ -29,6 +29,7 @@ public:
   }
   def topLevelClassesFor(name: String): TypedAST.ClassType[] =
     bodyContext.topLevelClassesFor(name).toArray(new TypedAST.ClassType[0])
+  def isFailedGlobal(name: String): Boolean = bodyContext.isFailedGlobal(name)
   def isStaticMember(method: TypedAST.Method): Boolean =
     Modifier::isStatic(method.modifier())
   def reportMethodNotFound(node: AST.Node, target: TypedAST.ClassType, name: String, params: TypedAST.Term[], hint: TypedAST.ObjectType): void =

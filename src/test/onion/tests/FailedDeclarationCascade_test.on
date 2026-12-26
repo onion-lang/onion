@@ -115,6 +115,20 @@ foreach x in xs.noSuchMethod() { println(x) }
       val messages = errors("foreach x in [1, 2] { println(y) }\n")
       assert(messages.any { it -> it.contains("y") }, messages.join("; "))
     }
+
+    test("a function that reads a broken top-level value adds no error") {
+      val messages = errors("val base = nope()\ndef url(): String = base + \"/a\"\nclass K { public: def f(): String = base.trim() }\n")
+      assert(messages.size == 1 && messages[0].contains("nope"), messages.join("; "))
+      val parts = errors("val (a, b) = nope()\ndef f(): String = a + b\n")
+      assert(parts.size == 1 && parts[0].contains("nope"), parts.join("; "))
+    }
+
+    test("a value declared further down is named as such") {
+      val source = "def f(): Int = limit + 1\nval limit = 2\n"
+      assertEquals(errorCodes(source, "S.on", 20), ["E0002"])
+      // Only the hint quotes the name.
+      assert(errors(source)[0].contains("`limit`"), errors(source)[0])
+    }
   }
 }
 

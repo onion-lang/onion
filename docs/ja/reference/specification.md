@@ -798,6 +798,7 @@ xs.map { x -> x * 2 }
 オブジェクトの `==` は値の等価性（`equals`）で、`null` と等しいのは `null` だけです。`===` は参照を比較します。2つの数値は、型が違っても値で比べます。null になり得る数値でも同じで、`1L` を持つ `Long?` は `1` と等しくなります。
 null でない `Comparable`（String、BigDecimal、LocalDate、`Comparable` に適合するクラス）に対する
 `<` `<=` `>` `>=` は `a.compareTo(b) < 0` などを意味します。
+`BigDecimal` や `BigInteger` と並ぶ `Int` と `Long` は、`<` `<=` `>` `>=` `+` `-` `*` `/` `%` の左右どちらでも、相手の型の値として扱います。
 `x in xs` は `xs.contains(x)`、`x !in xs` は `!xs.contains(x)` と同じです。Mapの `contains` はキーを調べます。
 オペランドのいずれかが `String` の場合、`+` は文字列連結を行います。
 

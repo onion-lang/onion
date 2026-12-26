@@ -1042,7 +1042,8 @@ rows.toList                                                           // [1, 10,
   `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
 - `foreach` and every other method of an `Iterable` do the work, from the start each time.
   `toList` keeps the result.
-- `Lazy::iterate(first) { x -> next }` has no end. `Lazy::generate { ... }` ends at the first `null`.
+- `Lazy::iterate(first) { x -> next }` and `Lazy::generate { ... }` end at the first `null`; without one they have
+  no end. `Lazy::iterate(node) { n -> n.parent() }` is the path from a node to its root.
   `Lazy::of(xs)` is `xs.lazy`.
 - On one without an end, ask only for what has an answer: `take(n)`, `find`, `first`, `any`.
   `toList` or `sum` would never return.
@@ -3831,7 +3832,8 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 
 ### Connection pools
 
-A `Conn` belongs to one thread. For a server, or any code on several threads, use a pool:
+A `Conn` does one thing at a time. While one thread is in a `transaction`, the calls of the others wait
+until it has ended; after 30 seconds they fail. For a server, or any code on several threads, use a pool:
 
 ```onion
 val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // at most 20 connections

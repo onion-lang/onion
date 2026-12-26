@@ -44,6 +44,17 @@ public:
   def load(name: String): TypedAST.ClassType = typing.loadRequired(name)
   def loadOption(name: String): TypedAST.ClassType? = typing.table_().loadOrNull(name)
   def topLevelClass(): TypedAST.ClassType? = typing.loadTopClass()
+  /** Whether a top-level value called `name` has an error of its own. */
+  def isFailedGlobal(name: String): Boolean = ctx.failedGlobals.contains(name)
+  /** Whether `name` is a top-level value declared below `line`. */
+  def isDeclaredBelow(name: String, line: Int): Boolean {
+    foreach top in ctx.unit.toplevelsList() {
+      if top is AST.LocalVariableDeclaration && (top as AST.LocalVariableDeclaration).name() == name {
+        return (top as AST.LocalVariableDeclaration).location().line() >= line
+      }
+    }
+    return false
+  }
   def unitCount(): Int = typing.unitCount()
   def topLevelClassesFor(name: String): List[TypedAST.ClassType] = typing.topLevelClassesFor(name)
   def warningReporter(): WarningReporter = typing.warningReporter_()

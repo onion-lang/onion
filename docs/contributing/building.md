@@ -56,7 +56,7 @@ remove all output, including the downloaded dependencies.
 
 1. The seed compiles `src/main/onion`.
 2. The seed compiles `src/main/onion-late` against those classes.
-3. The new compiler compiles `src/main/onion` again.
+3. The new compiler compiles both trees again. The result contains only these classes.
 
 Both Onion trees must use only syntax the seed understands.
 [`src/main/onion/README.md`](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)

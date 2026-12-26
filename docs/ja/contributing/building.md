@@ -52,11 +52,11 @@ target\standalone\dist\bin\onion.bat run\Hello.on
 ビルドは毎回ソースから始まるので、クリーンは不要です。`target` を削除すると、
 ダウンロードした依存ライブラリも含めて出力がすべて消えます。
 
-## ビルドの仕組み
+## ビルドの仕組み {#how-the-build-works}
 
 1. シードが `src/main/onion` をコンパイルします。
 2. シードがこれらのクラスを参照して `src/main/onion-late` をコンパイルします。
-3. 新しいコンパイラが `src/main/onion` をもう一度コンパイルします。
+3. 新しいコンパイラが両方のツリーをもう一度コンパイルします。ビルド結果に入るのは、このクラスだけです。
 
 どちらの Onion ツリーでも、シードが理解できる構文だけを使えます。順序の理由は
 [`src/main/onion/README.md`](https://github.com/onion-lang/onion/blob/main/src/main/onion/README.md)

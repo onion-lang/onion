@@ -1,6 +1,6 @@
 # 開発ガイド
 
-Onionプログラミング言語への貢献ガイドです。
+コンパイラ、ライブラリ、ドキュメントを変更する方法と、変更を確かめる方法を説明します。
 
 ## はじめに
 
@@ -58,7 +58,7 @@ git checkout -b feature/my-new-feature
 
 ### 2. 変更を加える
 
-好みのエディタでソースファイルを編集します。
+コンパイラの変更もテストも Onion で書きます。変更がないと失敗するテストを足してください。
 
 ### 3. ビルド
 
@@ -85,12 +85,9 @@ target/standalone/dist/bin/onion run/Hello.on
 target/standalone/dist/bin/onionc -d /tmp run/Hello.on
 ```
 
-### 6. コードの整形
+### 6. 書式を合わせる
 
-Onion コードでは、既存のファイルの書式に合わせてください。
-- インデントは2スペース
-- 行の長さ制限: 120文字
-- 意味のある変数名を使う
+周りのコードに合わせます。インデントは2スペース、1行は120文字までです。
 
 ### 7. 変更をコミット
 
@@ -166,12 +163,16 @@ $bin/onion -classpath ../../../target/test-helpers tests/MyFeature_test.on
 
 ### コンパイラのデバッグ
 
-print文の追加またはデバッガの使用:
+各フェーズの結果は、次のコマンドで見られます。
 
-<!-- onion-example: fragment reason="AST variable in the compiler" -->
-```onion
-println("AST = " + ast)
-```
+| コマンド | 表示する内容 |
+|---|---|
+| `onionc --dump-ast file.on` | パースした直後の構文木 |
+| `onionc --dump-typed-ast file.on` | 型チェック後の構文木の要約 |
+| `onionc --profile-compile file.on` | 各フェーズにかかった時間 |
+| `javap -c -p Name.class` | バイトコード |
+
+コードが `I0000` のエラーは、コンパイラのバグです。失敗したフェーズの名前がメッセージに出ます。
 
 JVM のデバッガを接続することもできます。次のコマンドはポート 5005 で接続を待ちます。
 
@@ -182,40 +183,8 @@ ONION_JAVA_OPTS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=y,address=50
 
 ## コード構成
 
-### コンパイラフェーズ
-
-**パース** (`Parsing.on`):
-- コンパイルのエントリーポイント
-- 再帰下降パーサー `OnionFastParser.on` を実行
-- 型なしASTを生成
-
-**書き換え** (`rewrite/OnionRewriting.on`):
-- ASTの正規化
-- 複雑な構文を脱糖
-
-**型チェック** (`Typing.on`):
-- 型推論と検証
-- 名前解決
-- シンボルテーブル管理
-- セッション状態は `typing/session/TypingSession.on` で保持
-
-**コード生成** (`backend/BytecodeGenerationPhase.on`、`backend/asm/OnionCodeGeneration.on`):
-- 型付きASTからバイトコード境界へ
-- ASMベースのバイトコード生成
-- JVM命令の出力
-
-### サポートモジュール
-
-**AST** (`AST.on`, `TypedAST.on`):
-- 抽象構文木の定義
-
-**シンボルテーブル** (`ClassTable.on`, `LocalContext.on`):
-- シンボル管理
-- スコープ処理
-
-**エラー処理** (`SemanticError.on`, `CompilationReporter.on`):
-- エラー収集
-- エラー整形
+[コンパイラアーキテクチャ](../reference/compiler-architecture.md)で、フェーズを順に説明し、
+それぞれのファイルを挙げています。
 
 ## テスト戦略 {#testing-strategy}
 
@@ -249,11 +218,8 @@ def compile(fileNames: String[]): CompilationOutcome = compileDetailed(fileNames
 
 ### ユーザードキュメント
 
-`docs/` ディレクトリのドキュメントを更新します。
-- Markdown形式を使用
-- コード例を含める
-- 例を最新の状態に保つ
-- 同じ PR で `docs/ja/` の日本語ページも変更する
+`docs/` のページと `docs/ja/` の日本語ページを、同じ PR で変更します。役に立つ場所にはコード例を
+入れてください。コード例はテストがコンパイルします。
 
 ### 翻訳
 
@@ -283,49 +249,16 @@ site build                                    # 検査してサイトを書き�
 **言語を追加する**には、3つのものが必要です。`docs/site.json` の `translations` に言語コードを加え、
 名前・メニューの語・ページ名を書いた `docs/<コード>/language.json` と、`docs/<コード>/index.md` を置きます。
 
-## 貢献ガイドライン
-
-### コードスタイル
-
-- コンパイラの変更もテストも Onion で書く
-- 意味のある名前を使う
-- 関数は単一の責務に保つ
-- 複雑なロジックにはコメントを追加
-
-### コミットとプルリクエスト
+## コミットとプルリクエスト
 
 コミットの名前の付け方、プルリクエストに必要なもの、その後の流れは
 [CONTRIBUTING.md](https://github.com/onion-lang/onion/blob/main/CONTRIBUTING.md)（英語）にあります。
 セキュリティの問題はイシューに書かず、
 [SECURITY.md](https://github.com/onion-lang/onion/blob/main/SECURITY.md)（英語）の手順で報告してください。
 
-## デバッグのヒント
-
-### コンパイラクラッシュ
-
-1. 失敗しているフェーズを特定
-2. デバッグ出力を追加
-3. AST構造を確認
-4. 型情報を検証
-
-### 型エラー
-
-1. シンボルテーブルを確認
-2. 型解決を検証
-3. 型変換ルールを確認
-
-### バイトコードの問題
-
-1. `javap` で生成されたバイトコードを確認
-2. スタックフレームの正しさを検証
-3. ローカル変数のインデックスを確認
-
 ## リリースプロセス
 
-1. 両方のロケールでテストを実行します。`./build.on test --language en` の次に `--language ja` を実行します。
-2. `./build.on assembly` と `./build.on dist` で JAR と配布用 ZIP を作成して確認します。
-
-詳細は [RELEASING.md](../RELEASING.md) を参照してください。
+手順は [RELEASING.md](../RELEASING.md)（英語）にあります。
 
 ## 次のステップ
 

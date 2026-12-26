@@ -3,17 +3,17 @@
 
 Pustaka standar Onion terdiri dari modul dan antarmuka bawaan untuk kebutuhan umum.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## Sekilas tentang modul
 
 | Bidang | Modul |
 |------|---------|
-| **I/O dan sistem** | `IO` (konsol), `Files` (berkas dan path), `FileResource` (literal `file"…"`), `Resources` (fungsi tanpa nama kelas di balik literal `file"…"`/`http"…"`/`re"…"`), `System`, `Proc` (subproses), `Args` (baris perintah), `Cli` (runtime auto-CLI) |
+| **I/O dan sistem** | `IO` (konsol), `Terminal` (pertanyaan, warna, kemajuan), `Files` (berkas dan path), `FileResource` (literal `file"…"`), `Resources` (fungsi tanpa nama kelas di balik literal `file"…"`/`http"…"`/`re"…"`), `System`, `Proc` (subproses), `Args` (baris perintah), `Cli` (runtime auto-CLI) |
 | **Jaringan** | `Http` (klien HTTP), `Url` (alamat, bagian demi bagian), `HttpResource` (literal `http"…"`), `Net` (soket TCP), `Server` (server HTTP), `WebApi` (API JSON bertipe untuk aplikasi satu halaman), `Sessions` (siapa yang sedang masuk), `RateLimit` (seberapa sering sesuatu boleh dicoba) |
 | **Penyimpanan data** | `Db` (SQL lewat JDBC) |
 | **Arsip** | `Archive` (zip, gzip) |
 | **Konkurensi** | `Future`, `Concurrent` (pool, pekerjaan berulang, penghitung, kunci, kanal) |
-| **Koleksi** | [metode koleksi](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [metode `Iterable`](#iterable-methods), [metode `Map`](#map-methods), [metode `Set`](#set-methods), `Range` (tipe literal `a..b`/`a..<b`), `Pair` (dua nilai bertipe) |
+| **Koleksi** | [metode koleksi](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [metode `Iterable`](#iterable-methods), [metode `Map`](#map-methods), [metode `Set`](#set-methods), `Range` (tipe literal `a..b`/`a..<b`), [`Lazy`](#lazy) (satu nilai setiap kali), `Pair` (dua nilai bertipe) |
 | **Teks** | `Strings` (huruf besar/kecil, pisah, isi, urai), `Text` (lipat baris/indentasi/tabel), `Regex` |
 | **Angka** | [metode angka](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (trigonometri hiperbolik, `clamp`, `hypot`), `Stats` (jumlah/rata-rata/median/simpangan baku), `Format` (pengelompokan digit, byte, durasi) |
 | **Format data** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (akses konfigurasi dengan path bertitik) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Modul Terminal
+
+Untuk perintah yang berdialog dengan orang yang menjalankannya: pertanyaan, warna, dan kemajuan (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Pertanyaan | Hasil |
+|---|---|
+| `Terminal::ask(q)` | teks yang tidak kosong |
+| `Terminal::ask(q, preset)` | teksnya, atau `preset` |
+| `Terminal::ask(q) { s -> ... }` | yang diberikan blok. Jika `null` atau `IllegalArgumentException`, pertanyaan diulang |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | sebuah `Boolean`, dari `y`/`yes`/`n`/`no` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | salah satu pilihan |
+| `Terminal::password(q)` | teks, persis seperti yang diketik |
+
+- Pertanyaan dan kemajuan ditulis ke standard error, jadi `tool > out.txt` hanya menyimpan hasilnya.
+- Semuanya juga bekerja dari pipe: `yes | tool`. Ketika masukan habis, pertanyaan yang punya jawaban siap pakai memakai jawaban itu. Yang lain melempar `UncheckedIOException`.
+- `Terminal::isInteractive()` bernilai false ketika masukan atau keluarannya berupa pipe atau berkas.
+
+<!-- en: 9351fd6a07 -->
+### Warna
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline` menerima nilai apa pun dan memberikan `String`.
+- Warna hanya muncul di terminal. `NO_COLOR=1` mematikannya, `FORCE_COLOR=1` menyalakannya untuk pipe.
+- `Terminal::useColor(false)` dipakai untuk flag `--no-color` milik Anda sendiri; `Terminal::useColor(null)` kembali mengikuti lingkungan. `Terminal::usesColor()` memberi tahu mana yang berlaku.
+- `Terminal::plain(text)` membuang warnanya lagi.
+
+<!-- en: 6a4e21f2b6 -->
+### Kemajuan
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` menggambar bilah beserta sisa waktunya. Tanpa terminal, seperti di CI, tidak ada yang digambar. Beberapa thread boleh memanggil `step()` atau `step(n)`. `done()` adalah hitungan sejauh ini.
 
 <!-- en: 3ab4d7333a -->
 ## Modul System
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### Rentang nilai lain
+
+Batas yang tidak keduanya `Int` menghasilkan sebuah kelas dari `onion.Interval`:
+
+| Ditulis | Tipe | Dalam `foreach` |
+|---|---|---|
+| `1L..n` (`Int` di samping `Long` dilebarkan) | `Interval.Longs` | ya |
+| `'a'..'z'` | `Interval.Chars` | ya |
+| `from..to`, dua `LocalDate` | `Interval.Days` | ya, sehari demi sehari |
+| `0.0..<1.0` | `Interval.Doubles` | tidak |
+| dua nilai dari `Comparable` lain apa pun | `Interval[T]` | tidak |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- Semuanya punya `start()`, `end()`, `isInclusive()`, `isEmpty()`, dan `contains(x)`, yang dipanggil oleh `in`.
+- Yang diterima `foreach` juga punya `size`, `step(n)`, dan metode-metode di bawah.
+- Batas yang tidak punya urutan satu sama lain, seperti `1.."x"`, adalah E0000.
+- Untuk itu kompilator memanggil `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days`, dan `Interval::of`. `Interval::of(a, b, true)` adalah `a..b`, dan `false` mengecualikan ujungnya.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy` memberikan nilai dari `Iterable` apa pun satu per satu, ketika ada yang meminta nilai berikutnya (`onion.Lazy`). Gunakan ketika sebuah langkah lambat, ketika nilainya banyak, atau ketika nilainya tidak berujung:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Langkah yang memberikan `Lazy` lain dan belum mengerjakan apa pun: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach` dan semua metode lain milik `Iterable` yang mengerjakannya, setiap kali dari awal. `toList` menyimpan hasilnya.
+- `Lazy::iterate(first) { x -> next }` tidak berujung. `Lazy::generate { ... }` berakhir pada `null` pertama. `Lazy::of(xs)` adalah `xs.lazy`.
+- Dari yang tidak berujung, mintalah hanya hal yang ada jawabannya: `take(n)`, `find`, `first`, `any`. `toList` atau `sum` tidak akan pernah selesai.
+
 <!-- en: cd2c65da63 -->
 ## Metode Iterable
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Predikat yang mengembalikan `null` dihitung sebagai `false` di `filter`, `exists`, dan `forAll`.
 - Lambda di akhir juga bisa: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### Pengelompokan, pengurutan, dan lainnya
 
 Metode ini melakukan hal yang sama dengan metode `List` yang bernama sama. Penerimanya tetap seperti semula.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Masing-masing juga merupakan metode ekstensi bawaan pada penerimanya (`String` u
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Modul Proc
 
 Menjalankan proses dari skrip (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - Setiap langkah mengembalikan perintah baru, jadi satu perintah bisa disimpan dan dijalankan lagi.
 - Perintah yang melewati batas waktunya dihentikan, bersama proses yang dimulainya. `run()` dan `exec()` kemudian melempar exception. `capture()` mengembalikan hasil yang `timedOut()`-nya benar.
 
+Ada dua cara lain untuk menjalankannya tanpa menunggu selesai:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` menjalankan blok pada setiap baris stdout begitu tiba, dan mengembalikan status keluar. Exception dari blok menghentikan perintah.
+- `start()` mengembalikan `Proc.Running`: `isRunning()`, `pid()`, `await()` (status keluar), `stop()`, dan `timedOut()`. `stop()` juga mengakhiri proses yang dimulai perintah itu, dan setelah lima detik mematikan paksa yang tersisa.
+- `start { line -> ... }` juga menjalankan blok pada setiap baris stdout, di thread lain: tunggulah "listening" dari server di sana.
+- Stderr ditampilkan di konsol, begitu pula stdout dari `start()`.
+
 <!-- en: a8fa4fa521 -->
 ## Modul Args
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 Panggillah `flag`/`option` sebelum `positional()`: `--name value` bisa berarti sebuah opsi, atau sebuah flag dan satu argumen posisional, dan itu diputuskan saat Anda bertanya. `positional()` yang dibaca lebih awal kehilangan nilai itu.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Modul Cli
 
 Yang dipakai `def main(...)` tingkat atas dan `tool` untuk membaca argumennya (`onion.Cli`; lihat [Tool dan Kapabilitas](../guide/tools.md)). Untuk membaca argumen sendiri, pakailah `Args` di atas. `Cli` adalah untuk skrip yang menginginkan aturan yang sama dengan kode yang dihasilkan:
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

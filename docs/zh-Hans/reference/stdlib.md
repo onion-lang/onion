@@ -3,17 +3,17 @@
 
 Onion 的标准库由内置的模块和接口组成，提供常用的功能。
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## 模块一览
 
 | 领域 | 模块 |
 |------|---------|
-| **输入输出与系统** | `IO`（控制台）、`Files`（文件和路径）、`FileResource`（`file"…"` 字面量）、`Resources`（让 `file"…"`/`http"…"`/`re"…"` 字面量也能写成普通函数）、`System`、`Proc`（子进程）、`Args`（命令行）、`Cli`（自动命令行的运行时） |
+| **输入输出与系统** | `IO`（控制台）、`Terminal`（提问、颜色、进度）、`Files`（文件和路径）、`FileResource`（`file"…"` 字面量）、`Resources`（让 `file"…"`/`http"…"`/`re"…"` 字面量也能写成普通函数）、`System`、`Proc`（子进程）、`Args`（命令行）、`Cli`（自动命令行的运行时） |
 | **网络** | `Http`（HTTP 客户端）、`Url`（逐部分处理地址）、`HttpResource`（`http"…"` 字面量）、`Net`（TCP 套接字）、`Server`（HTTP 服务器）、`WebApi`（面向单页应用的带类型 JSON API）、`Sessions`（谁已登录）、`RateLimit`（某件事可以尝试多少次） |
 | **数据存储** | `Db`（通过 JDBC 使用 SQL） |
 | **归档** | `Archive`（zip、gzip） |
 | **并发** | `Future`、`Concurrent`（线程池、重复执行、计数器、锁、通道） |
-| **集合** | [集合的方法](#collection-methods)（map/filter/fold、chunked/windowed、sumBy/maxBy）、[`Iterable` 的方法](#iterable-methods)、[`Map` 的方法](#map-methods)、[`Set` 的方法](#set-methods)、`Range`（`a..b`/`a..<b` 字面量的类型）、`Pair`（两个各有类型的值） |
+| **集合** | [集合的方法](#collection-methods)（map/filter/fold、chunked/windowed、sumBy/maxBy）、[`Iterable` 的方法](#iterable-methods)、[`Map` 的方法](#map-methods)、[`Set` 的方法](#set-methods)、`Range`（`a..b`/`a..<b` 字面量的类型）、[`Lazy`](#lazy)（一次一个值）、`Pair`（两个各有类型的值） |
 | **文本** | `Strings`（大小写、分割、填充、解析）、`Text`（折行/缩进/表格）、`Regex` |
 | **数值** | [数值的方法](#number-methods)（`n.abs()`、`d.round(2)`）、`Math`、`OnionMath`（双曲函数、`clamp`、`hypot`）、`Stats`（总和/平均值/中位数/标准差）、`Format`（千位分隔、字节数、时长） |
 | **数据格式** | `Json`、`Yaml`、`Toml`、`Xml`、`Csv`、`Config`（用点号路径读取配置） |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Terminal 模块
+
+供命令与运行它的人对话：提问、颜色和进度（`onion.Terminal`）。
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| 提问 | 结果 |
+|---|---|
+| `Terminal::ask(q)` | 非空的文本 |
+| `Terminal::ask(q, preset)` | 输入的文本，或 `preset` |
+| `Terminal::ask(q) { s -> ... }` | 代码块给出的值。得到 `null` 或 `IllegalArgumentException` 时会再问一次 |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | 一个 `Boolean`，由 `y`/`yes`/`n`/`no` 得到 |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | 选项之一 |
+| `Terminal::password(q)` | 输入的文本，原样返回 |
+
+- 提问和进度写到标准错误，所以 `tool > out.txt` 只保留结果。
+- 它们也能从管道读取：`yes | tool`。输入结束时，带预设值的问题采用预设值，其他问题抛出 `UncheckedIOException`。
+- 输入或输出是管道或文件时，`Terminal::isInteractive()` 为 false。
+
+<!-- en: 9351fd6a07 -->
+### 颜色
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`、`Terminal::green`、`Terminal::yellow`、`Terminal::blue`、`Terminal::magenta`、`Terminal::cyan`、`Terminal::gray`、`Terminal::bold`、`Terminal::dim`、`Terminal::underline` 接受任何值，返回 `String`。
+- 只有在终端上才会着色。`NO_COLOR=1` 关闭颜色，`FORCE_COLOR=1` 在管道中也启用颜色。
+- `Terminal::useColor(false)` 供你自己的 `--no-color` 选项使用；`Terminal::useColor(null)` 恢复为由环境决定。`Terminal::usesColor()` 告诉你当前是哪一种。
+- `Terminal::plain(text)` 会把颜色去掉。
+
+<!-- en: 6a4e21f2b6 -->
+### 进度
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` 画出带剩余时间的进度条。没有终端时（例如在 CI 中）什么也不画。多个线程可以同时调用 `step()` 或 `step(n)`。`done()` 是目前的计数。
 
 <!-- en: 3ab4d7333a -->
 ## System 模块
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### 其他值的区间
+
+两个端点不都是 `Int` 时，得到 `onion.Interval` 的某个类：
+
+| 写法 | 类型 | 用于 `foreach` |
+|---|---|---|
+| `1L..n`（与 `Long` 并列的 `Int` 会被加宽） | `Interval.Longs` | 可以 |
+| `'a'..'z'` | `Interval.Chars` | 可以 |
+| `from..to`，两个 `LocalDate` | `Interval.Days` | 可以，一次一天 |
+| `0.0..<1.0` | `Interval.Doubles` | 不可以 |
+| 任何其他 `Comparable` 的两个值 | `Interval[T]` | 不可以 |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- 它们都有 `start()`、`end()`、`isInclusive()`、`isEmpty()` 和 `contains(x)`，`in` 调用的就是最后这个。
+- 能用于 `foreach` 的还有 `size`、`step(n)` 以及下面的方法。
+- 两个端点之间没有顺序时，例如 `1.."x"`，是 E0000。
+- 编译器为它们调用 `Interval::longs`、`Interval::doubles`、`Interval::chars`、`Interval::days` 和 `Interval::of`。`Interval::of(a, b, true)` 就是 `a..b`，`false` 则不含末端。
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy` 把任何 `Iterable` 的值一个一个地给出，只在有人要下一个值时才计算（`onion.Lazy`）。当某一步很慢、值很多，或者值没有尽头时，请使用它：
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- 以下步骤返回另一个 `Lazy`，此时还不做任何工作：`map`、`filter`、`filterNot`、`mapNotNull`、`flatMap`、`take`、`drop`、`takeWhile`、`dropWhile`、`distinct`、`chunked`、`zip`、`onEach`。
+- `foreach` 和 `Iterable` 的其他所有方法才真正执行工作，每次都从头开始。`toList` 会保留结果。
+- `Lazy::iterate(first) { x -> next }` 没有尽头。`Lazy::generate { ... }` 在第一个 `null` 处结束。`Lazy::of(xs)` 就是 `xs.lazy`。
+- 对没有尽头的 Lazy，只能要求有答案的东西：`take(n)`、`find`、`first`、`any`。`toList` 或 `sum` 永远不会返回。
+
 <!-- en: cd2c65da63 -->
 ## Iterable 的方法
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - 在 `filter`、`exists` 和 `forAll` 中，返回 `null` 的谓词算作 `false`。
 - 也可以使用尾随 lambda：`r.map { x -> x * 2 }`、`r.foldl(0) { acc, x -> acc + x }`。
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### 分组、排序及其他
 
 它们的作用与 `List` 的同名方法相同。接收者保持不变。
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Proc 模块
 
 在脚本中运行进程（`onion.Proc`）：
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - 每一步都返回新的命令，因此可以保存下来反复运行。
 - 超过时限的命令会连同它启动的进程一起停止。此时 `run()` 和 `exec()` 抛出异常，`capture()` 返回 `timedOut()` 为 true 的结果。
 
+还有两种运行方式不必等到命令结束：
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` 在标准输出的每一行到达时运行代码块，并返回退出状态。代码块抛出异常时，命令会被停止。
+- `start()` 返回 `Proc.Running`：`isRunning()`、`pid()`、`await()`（退出状态）、`stop()` 和 `timedOut()`。`stop()` 也会结束它启动的进程，五秒后仍未结束的会被强制终止。
+- `start { line -> ... }` 还会在另一个线程上对标准输出的每一行运行代码块：可以在那里等待服务器输出 "listening"。
+- 标准错误输出到控制台，`start()` 的标准输出也是如此。
+
 <!-- en: a8fa4fa521 -->
 ## Args 模块
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 请在 `positional()` 之前调用 `flag`/`option`：`--name value` 可能是一个选项，也可能是一个开关加一个位置参数，这要到查询时才能确定。更早读取的 `positional()` 不包含那个值。
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Cli 模块
 
 顶层的 `def main(...)` 和 `tool` 用它来读取参数（`onion.Cli`，见[tool 与能力](../guide/tools.md)）。要自己读取参数，请使用上面的 `Args`。`Cli` 适合希望与生成的代码规则相同的脚本：
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

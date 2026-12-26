@@ -3,17 +3,17 @@
 
 Thư viện chuẩn của Onion gồm các module và giao diện có sẵn cho những việc thường gặp.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## Tổng quan các module
 
 | Lĩnh vực | Module |
 |------|---------|
-| **Vào/ra và hệ thống** | `IO` (console), `Files` (tệp và đường dẫn), `FileResource` (literal `file"…"`), `Resources` (các hàm trần đứng sau literal `file"…"`/`http"…"`/`re"…"`), `System`, `Proc` (tiến trình con), `Args` (dòng lệnh), `Cli` (phần chạy của auto-CLI) |
+| **Vào/ra và hệ thống** | `IO` (console), `Terminal` (câu hỏi, màu sắc, tiến độ), `Files` (tệp và đường dẫn), `FileResource` (literal `file"…"`), `Resources` (các hàm trần đứng sau literal `file"…"`/`http"…"`/`re"…"`), `System`, `Proc` (tiến trình con), `Args` (dòng lệnh), `Cli` (phần chạy của auto-CLI) |
 | **Mạng** | `Http` (client HTTP), `Url` (địa chỉ theo từng phần), `HttpResource` (literal `http"…"`), `Net` (socket TCP), `Server` (máy chủ HTTP), `WebApi` (API JSON có kiểu cho ứng dụng một trang), `Sessions` (ai đang đăng nhập), `RateLimit` (một việc được thử bao nhiêu lần) |
 | **Kho dữ liệu** | `Db` (SQL qua JDBC) |
 | **Tệp nén** | `Archive` (zip, gzip) |
 | **Đồng thời** | `Future`, `Concurrent` (pool, việc lặp lại, bộ đếm, khóa, kênh) |
-| **Tập hợp** | [phương thức của tập hợp](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [phương thức của `Iterable`](#iterable-methods), [phương thức của `Map`](#map-methods), [phương thức của `Set`](#set-methods), `Range` (kiểu của literal `a..b`/`a..<b`), `Pair` (hai giá trị có kiểu) |
+| **Tập hợp** | [phương thức của tập hợp](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [phương thức của `Iterable`](#iterable-methods), [phương thức của `Map`](#map-methods), [phương thức của `Set`](#set-methods), `Range` (kiểu của literal `a..b`/`a..<b`), [`Lazy`](#lazy) (từng giá trị một), `Pair` (hai giá trị có kiểu) |
 | **Văn bản** | `Strings` (chữ hoa/thường, tách, đệm, phân tích), `Text` (xuống dòng/thụt lề/bảng), `Regex` |
 | **Số** | [phương thức của số](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (lượng giác hyperbolic, `clamp`, `hypot`), `Stats` (tổng/trung bình/trung vị/độ lệch chuẩn), `Format` (nhóm chữ số, byte, khoảng thời gian) |
 | **Định dạng dữ liệu** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (đọc cấu hình bằng đường dẫn có dấu chấm) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Module Terminal
+
+Dành cho lệnh trò chuyện với người chạy nó: câu hỏi, màu sắc và tiến độ (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Câu hỏi | Cho |
+|---|---|
+| `Terminal::ask(q)` | một văn bản không rỗng |
+| `Terminal::ask(q, preset)` | văn bản đó, hoặc `preset` |
+| `Terminal::ask(q) { s -> ... }` | thứ mà khối đưa ra. Gặp `null` hoặc `IllegalArgumentException` thì hỏi lại |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | một `Boolean`, từ `y`/`yes`/`n`/`no` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | một trong các lựa chọn |
+| `Terminal::password(q)` | văn bản, đúng như đã gõ |
+
+- Câu hỏi và tiến độ đi ra luồng lỗi chuẩn, nên `tool > out.txt` chỉ giữ kết quả.
+- Chúng cũng hoạt động từ đường ống: `yes | tool`. Khi đầu vào hết, câu hỏi có sẵn câu trả lời thì dùng câu đó. Các câu khác ném `UncheckedIOException`.
+- `Terminal::isInteractive()` là false khi đầu vào hoặc đầu ra là đường ống hay tệp.
+
+<!-- en: 9351fd6a07 -->
+### Màu sắc
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline` nhận bất kỳ giá trị nào và cho ra một `String`.
+- Chúng chỉ tô màu trong terminal. `NO_COLOR=1` tắt màu, `FORCE_COLOR=1` bật màu cho đường ống.
+- `Terminal::useColor(false)` dành cho cờ `--no-color` của riêng bạn; `Terminal::useColor(null)` quay lại theo môi trường. `Terminal::usesColor()` cho biết đang ở trường hợp nào.
+- `Terminal::plain(text)` bỏ màu đi.
+
+<!-- en: 6a4e21f2b6 -->
+### Tiến độ
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` vẽ một thanh kèm thời gian còn lại. Không có terminal, như trong CI, nó không vẽ gì. Nhiều luồng có thể gọi `step()` hoặc `step(n)`. `done()` là số đếm tính đến lúc đó.
 
 <!-- en: 3ab4d7333a -->
 ## Module System
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### Dải của các giá trị khác
+
+Khi hai đầu mút không cùng là `Int`, kết quả là một lớp của `onion.Interval`:
+
+| Cách viết | Kiểu | Trong `foreach` |
+|---|---|---|
+| `1L..n` (`Int` đứng cạnh `Long` được mở rộng) | `Interval.Longs` | có |
+| `'a'..'z'` | `Interval.Chars` | có |
+| `from..to`, hai `LocalDate` | `Interval.Days` | có, mỗi lần một ngày |
+| `0.0..<1.0` | `Interval.Doubles` | không |
+| hai giá trị của bất kỳ `Comparable` nào khác | `Interval[T]` | không |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- Tất cả đều có `start()`, `end()`, `isInclusive()`, `isEmpty()` và `contains(x)`, thứ mà `in` gọi.
+- Những dải mà `foreach` nhận còn có `size`, `step(n)` và các phương thức bên dưới.
+- Các đầu mút không có thứ tự với nhau, như `1.."x"`, là E0000.
+- Với chúng, trình biên dịch gọi `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` và `Interval::of`. `Interval::of(a, b, true)` là `a..b`, còn `false` bỏ điểm cuối.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy` đưa ra từng giá trị của bất kỳ `Iterable` nào, khi có thứ gì đó hỏi giá trị tiếp theo (`onion.Lazy`). Hãy dùng nó khi một bước chạy chậm, khi có nhiều giá trị, hoặc khi chúng không có điểm dừng:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Các bước cho ra một `Lazy` khác và chưa làm việc gì: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach` và mọi phương thức khác của `Iterable` mới thực hiện công việc, mỗi lần đều từ đầu. `toList` giữ lại kết quả.
+- `Lazy::iterate(first) { x -> next }` không có điểm dừng. `Lazy::generate { ... }` dừng ở `null` đầu tiên. `Lazy::of(xs)` là `xs.lazy`.
+- Với một Lazy không có điểm dừng, chỉ hỏi những gì có câu trả lời: `take(n)`, `find`, `first`, `any`. `toList` hoặc `sum` sẽ không bao giờ trả về.
+
 <!-- en: cd2c65da63 -->
 ## Phương thức của Iterable
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Vị từ trả về `null` được tính là `false` trong `filter`, `exists` và `forAll`.
 - Lambda ở cuối cũng dùng được: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### Nhóm, sắp xếp và các việc khác
 
 Chúng làm đúng như phương thức cùng tên của `List`. Đối tượng nhận giữ nguyên.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Mỗi hàm cũng là phương thức mở rộng có sẵn trên đối tượng
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Module Proc
 
 Chạy tiến trình trong script (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - Mỗi bước trả về một lệnh mới, nên có thể giữ một lệnh lại và chạy lần nữa.
 - Lệnh vượt quá giới hạn thời gian bị dừng, cùng với các tiến trình nó đã khởi động. Khi đó `run()` và `exec()` ném ngoại lệ. `capture()` trả về kết quả có `timedOut()` là đúng.
 
+Còn hai cách chạy nữa không chờ đến khi kết thúc:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` chạy khối trên từng dòng của đầu ra chuẩn ngay khi nó đến, và trả về mã thoát. Ngoại lệ từ khối sẽ dừng lệnh.
+- `start()` trả về một `Proc.Running`: `isRunning()`, `pid()`, `await()` (mã thoát), `stop()` và `timedOut()`. `stop()` kết thúc cả các tiến trình mà lệnh đã khởi động, và sau năm giây buộc dừng những gì còn lại.
+- `start { line -> ... }` còn chạy khối trên từng dòng của đầu ra chuẩn, ở một luồng khác: hãy chờ dòng "listening" của máy chủ ở đó.
+- Luồng lỗi chuẩn đi ra console, và đầu ra chuẩn của `start()` cũng vậy.
+
 <!-- en: a8fa4fa521 -->
 ## Module Args
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 Hãy gọi `flag`/`option` trước `positional()`: `--name value` có thể là một tùy chọn, hoặc một cờ và một đối số theo vị trí, và điều đó được quyết định khi bạn hỏi. `positional()` đọc sớm hơn sẽ thiếu giá trị đó.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Module Cli
 
 Thứ mà `def main(...)` ở cấp cao nhất và `tool` dùng để đọc đối số của chúng (`onion.Cli`; xem [Tool và khả năng](../guide/tools.md)). Để tự đọc đối số, hãy dùng `Args` ở trên. `Cli` dành cho script muốn có cùng quy tắc với mã được sinh ra:
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

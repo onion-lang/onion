@@ -856,7 +856,7 @@ if s != null {
 
 Copiez-la d'abord dans un `val` (`val t = s`) et vérifiez `t`.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081` : un paramètre du tool ne peut pas être lu depuis la ligne de commande
 
 La ligne de commande d'un `tool` vient de ses paramètres : chacun doit pouvoir être lu depuis un argument.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-Un `tool` n'accepte pas encore de `List[String]` ni de `String[]`. Prenez une seule option et découpez-la :
+Un `String[]` donne aussi E0081 : écrivez `List[String]`. Une liste sans valeur par défaut prend tous les arguments restants ; elle doit donc être le dernier paramètre obligatoire. Avec une valeur par défaut, c'est une option qui peut être répétée :
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Renommez l'un des deux. Les paramètres positionnels (ceux sans valeur par défaut) n'ont pas d'option et ne sont pas vérifiés.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094` : la CLI automatique ne sait pas lire le type d'un paramètre de `main`
 
-Le type d'un paramètre du `main` de premier niveau n'est ni un scalaire pris en charge (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), ni un enum du même module, ni, en dernier paramètre, un `String[]` ou une `List[String]` qui recueille le reste.
+Le type d'un paramètre du `main` de premier niveau n'est ni un scalaire pris en charge (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), ni un enum du même module, ni une `List` de ceux-ci. Un `String[]` est accepté en dernier paramètre.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Utilisez un scalaire, ou `String[]` ou `List[String]` en dernier paramètre pour recueillir les arguments finaux (par exemple, `def main(cmd: String, files: List[String])`).
+Utilisez un scalaire, ou une `List[String]` pour recueillir les arguments finaux (par exemple `def main(cmd: String, files: List[String])`).
 
 Un paramètre varargs (`files: String...`) donne aussi E0094 : écrivez `files: String[]`. Un `tool` signale la même erreur comme `E0081`.
 
-<!-- en: 620156dad2 -->
-### `E0095` : le paramètre `String[]` ou `List[String]` de `main` est mal placé
+<!-- en: bc27e069e1 -->
+### `E0095` — Le paramètre `String[]` ou `List` de `main` est mal placé
 
-Un `main` de premier niveau à CLI automatique a un paramètre `String[]` ou `List[String]` à une position non prise en charge : il n'est ni le seul (la ligne de commande telle quelle) ni le dernier (qui recueille le reste après des scalaires obligatoires).
+Un `String[]` ou une `List` sans valeur par défaut prend tous les arguments restants. Ici, un autre paramètre en attend encore un, ou un `String[]` côtoie une option.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Ce paramètre doit être soit le seul, soit le dernier, sans valeur par défaut et précédé uniquement de scalaires obligatoires (sans valeur par défaut). Une `List[String]` avec une valeur par défaut (`tags: List[String] = []`) donne aussi E0095 : retirez cette valeur, car la liste est déjà vide quand il ne reste aucun argument.
+| Paramètre | Où il peut se trouver |
+|---|---|
+| `args: String[]` | seul, ou en dernier après des paramètres obligatoires |
+| `files: List[String]` | le dernier des paramètres obligatoires ; des options peuvent l'accompagner |
+| `tags: List[String] = []` | n'importe où : c'est une option qui peut être répétée |
+
+L'exemple compile avec `args: List[String]`.
 
 <!-- en: b00b3a1a24 -->
 ## Erreurs de try/catch
@@ -2075,7 +2079,7 @@ Un code marqué **(reserved)** (réservé) est déclaré et peut être cité dan
 | `W0033` | un type de fonction est écrit `Function1[A, B]` (ou `Function0[R]`, `Function2[A, B, R]`, ...) à la place d'un type. C'est le même type que `A -> B`, `() -> R`, `(A, B) -> R` ; écrivez la forme avec flèche. `onion migrate` réécrit tous les cas. Rien n'est signalé pour le nom complet `onion.Function1[...]` ni dans un `import`. |
 | `W0034` | `split` d'une `String` prend une expression régulière, et reçoit ici un seul caractère spécial : `path.split(".")` ne donne aucune partie, et `split("\|")` coupe entre deux lettres quelconques. Pour couper au caractère lui-même, écrivez `path.split(re"\.")`, qui donne aussi une `List`. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Tous les codes de diagnostic
 
 Les sections précédentes expliquent avec des exemples les codes que vous avez le plus de chances de rencontrer. Ce tableau liste tous les codes `E` et `I` : vous pouvez toujours y chercher celui qui apparaît dans un journal de compilation. Pour les codes `W`, voir [Avertissements](#warnings).
@@ -2170,7 +2174,7 @@ Les sections précédentes expliquent avec des exemples les codes que vous avez 
 | `E0092` | impossible d'instancier le type primitif … avec `new` |
 | `E0093` | les paramètres `…` et `…` de `…` répondraient à la même option `--…` |
 | `E0094` | le paramètre `…` de `main` est de type …, qui ne peut pas être lu depuis un argument |
-| `E0095` | `main` a un paramètre String[] ou List[String], `…`, à une position non prise en charge |
+| `E0095` | `main` a un paramètre String[] ou List, `…`, à une position non prise en charge |
 | `E0096` | la méthode abstraite … ne peut pas être privée |
 | `E0097` | l'instance … est déjà définie (une au plus par (trait, type)) |
 | `E0098` | l'enum … mélange paramètres partagés et cas `case` |

@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Kendi `this` nesnesini dolduran bir kurucu hiçbir şeyi değiştirmiş sayılmaz, çünkü nesne henüz başka kimsenin elinde değildir. Bu yüzden `new Counter(1)` `pure` sayılır.
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## Bilgiler nereden gelir
 
 Derleyici `onion/effect-table.txt` adlı bir tabloyla gelir. Her satır bir metodu veya `*` ile bütün bir sınıfı sınıflandırır. Tek bir metodun satırı, sınıfının satırına üstün gelir:
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 Tablonun kapsadıkları:
 
-- **Standart kütüphanenin tamamı.** Etkisi olan sınıflar şunlardır: `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` ve `ToolCli`. Yerleşik uzantı metotları arasında, `Map` üzerindeki `getOrPut` (`onion.prelude.Extension$Map_K_V`) `mutate` etkisine sahiptir.
+- **Standart kütüphanenin tamamı.** Etkisi olan sınıflar şunlardır: `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` ve `ToolCli`. Yerleşik uzantı metotları arasında, `Map` üzerindeki `getOrPut` (`onion.prelude.Extension$Map_K_V`) `mutate` etkisine sahiptir.
 - **Yaygın JDK değerleri ve koleksiyonları** ile `now` metotları `clock` olan `java.time`.
 - **JDK dosya erişimi**: `java.io` içindeki dosya akışları ve `File` ile `java.nio.file.Files`. `BufferedReader` gibi sarmalayıcılar `unknown` kalır, çünkü bir soketi veya `System.in` akışını sarıyor olabilirler.
 - **Etkisi olan, iyi bilinen JDK çağrıları**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep` ve `System::out` alanının tipi olan `PrintStream`.

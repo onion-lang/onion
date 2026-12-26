@@ -79,7 +79,7 @@ Bir kapanışın etkileri, sonunda onu çağıran değil, onu *oluşturan* fonks
 
 Ayrıca `tool` ve `requires` esnek anahtar sözcüklerdir: yalnızca `tool name(` bir bildirim, yalnızca `requires {` bölümü açar; bu yüzden ikisi de mevcut kodda sıradan tanımlayıcı olarak kullanılabilir.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Bildirimden komut satırına
 
 Üst düzeyinde tool bildiren, kendi `main`'i ve üst düzey deyimi olmayan bir betik, bir komut satırı programının *ta kendisidir*. Derleyici her şeyi bildirimlerden türetir. Burada `ingest` ayrıca `count: Int = 3` ve `loud: Boolean = false` alır ve `console` bildirir:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Her `tool`'un her parametresi, CLI'nin dönüştürebildiği tiplerden biri olmalıdır: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` veya bir enum; çünkü komut satırı metninden rastgele bir tipi ayrıştırmanın genel bir yolu yoktur. Başka tipte parametresi (örneğin bir record) olan `tool`, onu hiç çağırmayan bir betiğe sessizce derlenmek yerine, tool'u ve parametreyi belirten bir hatayla derlenmez.
+Her `tool`'un her parametresi, CLI'nin dönüştürebildiği tiplerden biri olmalıdır: `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, bir enum veya bunların bir `List`'i; çünkü komut satırı metninden rastgele bir tipi ayrıştırmanın genel bir yolu yoktur. Başka tipte parametresi (örneğin bir record) olan `tool`, onu hiç çağırmayan bir betiğe sessizce derlenmek yerine, tool'u ve parametreyi belirten bir hatayla derlenmez.
 
 Enum parametresi, sabitlerinden birinin adını büyük veya küçük harfle alır:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 Enum, tool'un kendi modülünde (herhangi bir dosyasında) bildirilmiş olmalı ve sabitleri `case` olmamalıdır. `--help` sabitleri listeler, sözleşme onları `"choices"` olarak içerir.
+
+`List` birden çok değer alır. Varsayılanı yoksa kalan bütün argümanları alır; varsa yinelenebilen bir seçenek olur:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Varsayılanı olmayan bir liste, son zorunlu parametre olmalıdır. Sözleşmedeki kaydında tipinin yanında `"element":"String","repeated":true` bulunur.
 
 `--help`'teki yetenek satırı ve sözleşmedeki `capabilities` alanı belgeleme değildir; yukarıdaki bölümün denetlenmiş bildirimidir. Sözleşmenin tool'un yapabileceğini söylediği şey, derleyicinin aşılamayacağını kanıtladığı şeydir.
 

@@ -37,7 +37,7 @@ Anahtar sözcükler, ters tırnak içine alınarak tanımlayıcı olarak kullan�
 - Bir harf veya alt çizgiyle başlar, ardından harfler, rakamlar ve alt çizgiler gelir
 - Büyük ve küçük harf ayrılır
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Sabitler
 
 **Tam sayı sabitleri** (her sayı sabitinde alt çizgiler rakamları gruplayabilir):
@@ -56,7 +56,7 @@ Tipi sonekler belirler: `B` (Byte), `S` (Short), `L` (Long); soneksiz tam sayıl
 
 **Koleksiyon sabitleri:** `[1, 2, 3]` bir `List` oluşturur; `["a": 1, "b": 2]` ekleme sırasını koruyan bir `Map` oluşturur; `[:]` boş map'tir.
 
-**Aralıklar:** `a..b` (sonu dahil) ve `a..<b` (sonu hariç). Bir koleksiyon oluşturmadan `foreach` ile gezilebilir.
+**Aralıklar:** `a..b` (sonu dahil) ve `a..<b` (sonu hariç). Bir koleksiyon oluşturmadan `foreach` ile gezilebilir. İki `Int` bir `onion.Range` oluşturur; sınırları `Long`, `Char` ve `LocalDate` olan aralıklar da gezilebilir, sıralı başka her tipin aralıkları ise yalnızca `in` sorusunu yanıtlar: bkz. [başka değerlerin aralıkları](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Tip Sistemi
@@ -82,13 +82,13 @@ Büyük harfle başlayan adlar ilkel tipleri gösterir; kutulanmış sarmalayıc
 - **Null olabilen tipler**: `T?`, aşağıya bakın
 - **Null tipi** (`null` değerinin tipi) ve **alt tip (bottom)** (`return`/`throw`/`break`/`continue` gibi geri dönmeyen ifadeler)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Null Olabilen Tipler ve Null Güvenliği
 
 `T`, `null` tutamaz; `T?` tutabilir. `T → T?` örtük olarak genişler; `T? → T` için değeri açmak gerekir:
 
 - `x?.member`: güvenli çağrı, sonuç null olabilen tipe genişler
-- `xs?[i]`: güvenli indeksleme
+- `xs?[i]`, `xs?[1..3]`: güvenli indeksleme
 - `x ?: default`: Elvis; yedek değer null olamıyorsa sonuç tipi artık null olamaz
 - `x!!`: null olmadığını ileri sürer (null ise `NullPointerException` fırlatır)
 - Akıllı dönüştürmeler: `if x != null { ... }`, değişmez yerel değişkenleri ve hiç atama yapılmayan parametreleri daraltır; `is` denetimleri de benzer biçimde daraltır, `!(cond)` ise hangi dalın daraldığını değiştirir
@@ -694,7 +694,7 @@ Böylece `import { geo.* }` sonrasında `Server`, `geo.Server` olur. Bir Java pa
 
 `onion`/`runScript` için giriş noktası sırasıyla şudur: `main` metodu olan açık bir sınıf; en üstteki sınıfın `main` metodu; yoksa ilk üst düzey deyim. Üst düzey deyimler, `def` fonksiyonları ve `val`/ `var` bildirimleri örtük betikler oluşturur; `args: String[]` kullanılabilir.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### Otomatik CLI
 
 Parametreleri CLI'dan dönüştürülebilen tiplerde (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` veya aynı modülün, sabit adıyla okunan bir enum'u) olan üst düzey bir `main`, komut satırından ayrıştırılan argümanlarla otomatik olarak çağrılır:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Tek bir `String[]`, komut satırını olduğu gibi alır.
 - Sondaki bir `String[]`, zorunlu olanlardan sonraki bütün argümanları toplar.
 - İkisi de `List[String]` olarak yazılabilir; o zaman bir liste olur.
-- Böyle bir parametrenin başka bir yerde veya varsayılanla bulunması **E0095** olur.
+- Böyle bir `String[]` parametresinin başka bir yerde veya varsayılanla bulunması **E0095** olur.
+
+Dönüştürülebilen herhangi bir tipin `List[T]` listesi, hem `main` hem `tool` içinde seçeneklerin yanında da durabilir:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Varsayılanı yoksa kalan bütün konumsal argümanları alır; hiç argüman kalmamış da olabilir. Varsayılanı olmayan son parametre olmalıdır, yoksa **E0095** (`main`) veya **E0081** (`tool`) olur.
+- Varsayılanı varsa yinelenebilen bir seçenektir. Verilen değerler varsayılanın yerini alır.
 
 <!-- en: 5a3be1b8df -->
 ## Sınıf Dosyaları

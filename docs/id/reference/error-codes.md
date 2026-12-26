@@ -856,7 +856,7 @@ if s != null {
 
 Salin dulu ke `val` (`val t = s`), lalu periksa `t`.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081` — Parameter tool tidak dapat dibaca dari baris perintah
 
 Baris perintah sebuah `tool` berasal dari parameternya, jadi masing-masing harus dapat dibaca dari sebuah argumen.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-`tool` belum dapat menerima `List[String]` atau `String[]`. Terima satu flag lalu pecah:
+`String[]` juga E0081: tulislah `List[String]`. Daftar tanpa nilai bawaan mengambil semua argumen yang tersisa, jadi harus menjadi parameter wajib yang terakhir. Dengan nilai bawaan, ia menjadi flag yang boleh diulang:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Ganti nama salah satunya. Parameter posisional (yang tanpa nilai bawaan) tidak punya flag dan tidak diperiksa.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094` — Parameter `main` bertipe yang tidak dapat dibaca CLI otomatis
 
-Tipe parameter `main` tingkat teratas dengan CLI otomatis bukan skalar yang didukung (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), bukan enum dari modul yang sama, dan bukan pula `String[]` atau `List[String]` pengumpul sisa sebagai parameter terakhir.
+Tipe parameter `main` tingkat teratas dengan CLI otomatis bukan skalar yang didukung (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), bukan enum dari modul yang sama, dan bukan pula `List` dari tipe-tipe ini. `String[]` diterima sebagai parameter terakhir.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Pakai skalar, atau `String[]` atau `List[String]` sebagai parameter terakhir untuk mengumpulkan argumen di akhir (misalnya `def main(cmd: String, files: List[String])`).
+Gunakan skalar, atau `List[String]` untuk mengumpulkan argumen di bagian akhir (misalnya `def main(cmd: String, files: List[String])`).
 
 Parameter varargs (`files: String...`) juga E0094: tulis `files: String[]`. `tool` melaporkan kesalahan yang sama sebagai `E0081`.
 
-<!-- en: 620156dad2 -->
-### `E0095` — Parameter `String[]` atau `List[String]` milik `main` salah tempat
+<!-- en: bc27e069e1 -->
+### `E0095` — Parameter `String[]` atau `List` milik `main` salah tempat
 
-`main` tingkat teratas dengan CLI otomatis punya parameter `String[]` atau `List[String]` di posisi yang tidak didukung: bukan satu-satunya parameter (baris perintah mentah) dan bukan parameter terakhir (pengumpul sisa yang hanya didahului skalar wajib).
+`String[]` atau `List` tanpa nilai bawaan mengambil semua argumen yang tersisa. Di sini parameter lain masih memerlukan argumen, atau sebuah `String[]` berada di samping flag.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Parameter seperti itu harus menjadi satu-satunya parameter, atau parameter terakhir tanpa nilai bawaan yang hanya didahului parameter skalar wajib (tanpa nilai bawaan). `List[String]` dengan nilai bawaan (`tags: List[String] = []`) juga E0095: hapus nilai bawaannya, karena tanpa sisa argumen hasilnya memang sudah daftar kosong.
+| Parameter | Tempat yang diperbolehkan |
+|---|---|
+| `args: String[]` | sendirian, atau terakhir setelah parameter wajib |
+| `files: List[String]` | terakhir di antara parameter wajib; boleh ada flag di sampingnya |
+| `tags: List[String] = []` | di mana saja: ini flag yang boleh diulang |
+
+Contoh ini dapat dikompilasi dengan `args: List[String]`.
 
 <!-- en: b00b3a1a24 -->
 ## Kesalahan try/catch
@@ -2075,7 +2079,7 @@ Kode bertanda **(reserved)** (dicadangkan) sudah dideklarasikan dan dapat disebu
 | `W0033` | tipe fungsi ditulis `Function1[A, B]` (atau `Function0[R]`, `Function2[A, B, R]`, ...) di posisi tipe. Tipenya sama dengan `A -> B`, `() -> R`, `(A, B) -> R`; tulis bentuk panahnya. `onion migrate` menulis ulang semuanya. Tidak dilaporkan untuk `onion.Function1[...]` yang ditulis lengkap atau di dalam `import`. |
 | `W0034` | `split` milik `String` menerima ekspresi reguler, dan di sini diberi satu karakter khusus: `path.split(".")` tidak menghasilkan bagian apa pun, dan `split("\|")` memotong di antara dua huruf mana pun. Untuk memecah pada karakter itu sendiri, tulis `path.split(re"\.")`, yang juga menghasilkan `List`. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Semua kode diagnostik
 
 Bagian-bagian di atas menjelaskan, dengan contoh, kode yang paling mungkin Anda temui. Tabel ini mencantumkan setiap kode `E` dan `I`, jadi kode yang terlihat di log kompilasi selalu dapat dicari; untuk kode `W`, lihat [Peringatan](#warnings) di atas.
@@ -2170,7 +2174,7 @@ Bagian-bagian di atas menjelaskan, dengan contoh, kode yang paling mungkin Anda 
 | `E0092` | tidak dapat membuat instans tipe primitif … dengan `new` |
 | `E0093` | parameter `…` dan `…` milik `…` akan sama-sama menjawab flag baris perintah `--…` |
 | `E0094` | parameter `…` milik `main` bertipe … yang tidak dapat dibaca dari argumen |
-| `E0095` | `main` punya parameter String[] atau List[String], `…`, yang tidak berada di posisi yang didukung |
+| `E0095` | `main` punya parameter String[] atau List, `…`, yang tidak berada di posisi yang didukung |
 | `E0096` | metode abstrak … tidak boleh privat |
 | `E0097` | instans … sudah didefinisikan (paling banyak satu instans diizinkan per (trait, tipe)) |
 | `E0098` | enum … mencampur parameter bersama dengan kasus `case` |

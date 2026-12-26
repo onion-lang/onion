@@ -24,7 +24,7 @@ ann joined
 bob left: no reason
 ```
 
-<!-- en: ee41d2d0b4 -->
+<!-- en: 7d46ae9b62 -->
 ## Cách viết
 
 | Kotlin | Onion |
@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`, `["a": 1]`. Cả hai đều thay đổi được |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `xs.asSequence().map { f(it) }`, `generateSequence(1) { it * 2 }` | `xs.lazy.map { x -> f(x) }`, `Lazy::iterate(1) { n -> n * 2 }` |
 | `pairs.map { (a, b) -> a + b }` | giống hệt. Với map, viết `m.map { k, v -> ... }` không có dấu ngoặc |
 | `val (a, b) = pair` | giống hệt, cho record, list và mục của map |
 | `a?.b()`, `a ?: b`, `a!!` | giống hệt |

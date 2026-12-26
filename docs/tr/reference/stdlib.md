@@ -3,17 +3,17 @@
 
 Onion'ın standart kütüphanesi, sık gereken işler için yerleşik modüllerden ve arayüzlerden oluşur.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## Modüllere genel bakış
 
 | Alan | Modüller |
 |------|---------|
-| **G/Ç ve sistem** | `IO` (konsol), `Files` (dosyalar ve yollar), `FileResource` (`file"…"` sabiti), `Resources` (`file"…"`/`http"…"`/`re"…"` sabitlerinin arkasındaki yalın fonksiyonlar), `System`, `Proc` (alt süreçler), `Args` (komut satırı), `Cli` (auto-CLI çalışma zamanı) |
+| **G/Ç ve sistem** | `IO` (konsol), `Terminal` (sorular, renkler, ilerleme), `Files` (dosyalar ve yollar), `FileResource` (`file"…"` sabiti), `Resources` (`file"…"`/`http"…"`/`re"…"` sabitlerinin arkasındaki yalın fonksiyonlar), `System`, `Proc` (alt süreçler), `Args` (komut satırı), `Cli` (auto-CLI çalışma zamanı) |
 | **Ağ** | `Http` (HTTP istemcisi), `Url` (parça parça adresler), `HttpResource` (`http"…"` sabiti), `Net` (TCP soketleri), `Server` (HTTP sunucusu), `WebApi` (tek sayfalı uygulama için tipli JSON API'si), `Sessions` (kimin oturum açtığı), `RateLimit` (bir şeyin ne sıklıkta denenebileceği) |
 | **Veri depoları** | `Db` (JDBC üzerinden SQL) |
 | **Arşivler** | `Archive` (zip, gzip) |
 | **Eşzamanlılık** | `Future`, `Concurrent` (havuzlar, yinelenen işler, sayaçlar, kilitler, kanallar) |
-| **Koleksiyonlar** | [koleksiyon metotları](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` metotları](#iterable-methods), [`Map` metotları](#map-methods), [`Set` metotları](#set-methods), `Range` (`a..b`/`a..<b` sabitinin tipi), `Pair` (tipli iki değer) |
+| **Koleksiyonlar** | [koleksiyon metotları](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` metotları](#iterable-methods), [`Map` metotları](#map-methods), [`Set` metotları](#set-methods), `Range` (`a..b`/`a..<b` sabitinin tipi), [`Lazy`](#lazy) (her seferinde bir değer), `Pair` (tipli iki değer) |
 | **Metin** | `Strings` (büyük/küçük harf, bölme, doldurma, ayrıştırma), `Text` (satır kaydırma/girinti/tablo), `Regex` |
 | **Sayılar** | [sayı metotları](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hiperbolik trigonometri, `clamp`, `hypot`), `Stats` (toplam/ortalama/medyan/standart sapma), `Format` (basamak gruplama, bayt, süre) |
 | **Veri biçimleri** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (noktalı yollarla ayarlara erişim) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Terminal modülü
+
+Kendisini çalıştıran kişiyle konuşan bir komut için: sorular, renkler ve ilerleme (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Soru | Verdiği |
+|---|---|
+| `Terminal::ask(q)` | boş olmayan bir metin |
+| `Terminal::ask(q, preset)` | metin veya `preset` |
+| `Terminal::ask(q) { s -> ... }` | bloğun verdiği değer. `null` veya bir `IllegalArgumentException` olursa yeniden sorar |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | `y`/`yes`/`n`/`no` yanıtından bir `Boolean` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | seçeneklerden biri |
+| `Terminal::password(q)` | yazıldığı haliyle metin |
+
+- Sorular ve ilerleme standart hataya yazılır; bu yüzden `tool > out.txt` yalnızca sonuçları saklar.
+- Bir boru hattından da çalışırlar: `yes | tool`. Girdi bitince, hazır yanıtı olan bir soru o yanıtı alır. Ötekiler `UncheckedIOException` fırlatır.
+- Girdi veya çıktı bir boru hattı ya da dosyaysa `Terminal::isInteractive()` false olur.
+
+<!-- en: 9351fd6a07 -->
+### Renkler
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline` her değeri alır ve bir `String` verir.
+- Yalnızca bir terminalde renklendirirler. `NO_COLOR=1` renkleri kapatır, `FORCE_COLOR=1` boru hattı için de açar.
+- `Terminal::useColor(false)` kendi `--no-color` seçeneğiniz içindir; `Terminal::useColor(null)` yeniden ortama uyar. `Terminal::usesColor()` hangisinin geçerli olduğunu söyler.
+- `Terminal::plain(text)` renkleri yeniden çıkarır.
+
+<!-- en: 6a4e21f2b6 -->
+### İlerleme
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` kalan süreyi gösteren bir çubuk çizer. CI'da olduğu gibi terminal yoksa hiçbir şey çizmez. Birden çok iş parçacığı `step()` veya `step(n)` çağırabilir. `done()` o ana kadarki sayıdır.
 
 <!-- en: 3ab4d7333a -->
 ## System modülü
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### Başka değerlerin aralıkları
+
+İkisi birden `Int` olmayan sınırlar bir `onion.Interval` sınıfı verir:
+
+| Yazılan | Tip | `foreach` içinde |
+|---|---|---|
+| `1L..n` (`Long` yanındaki bir `Int` genişletilir) | `Interval.Longs` | evet |
+| `'a'..'z'` | `Interval.Chars` | evet |
+| `from..to`, iki `LocalDate` | `Interval.Days` | evet, birer gün |
+| `0.0..<1.0` | `Interval.Doubles` | hayır |
+| başka herhangi bir `Comparable` tipinden iki değer | `Interval[T]` | hayır |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- Hepsinde `start()`, `end()`, `isInclusive()`, `isEmpty()` ve `in` işlecinin çağırdığı `contains(x)` vardır.
+- `foreach` ile gezilebilenlerde ayrıca `size`, `step(n)` ve aşağıdaki metotlar bulunur.
+- Aralarında sıra olmayan sınırlar, örneğin `1.."x"`, E0000 olur.
+- Derleyici bunlar için `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` ve `Interval::of` metotlarını çağırır. `Interval::of(a, b, true)`, `a..b` demektir; `false` sonu dışarıda bırakır.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy`, herhangi bir `Iterable` değerlerini, bir sonraki istendiğinde birer birer verir (`onion.Lazy`). Bir adım yavaşsa, değerler çoksa veya sonları yoksa bunu kullanın:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Başka bir `Lazy` veren ve henüz hiçbir iş yapmayan adımlar: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- İşi `foreach` ve bir `Iterable` üzerindeki öteki bütün metotlar yapar, her seferinde baştan. `toList` sonucu saklar.
+- `Lazy::iterate(first) { x -> next }` sonsuzdur. `Lazy::generate { ... }` ilk `null` değerinde biter. `Lazy::of(xs)`, `xs.lazy` ile aynıdır.
+- Sonu olmayan birinden yalnızca yanıtı olan şeyleri isteyin: `take(n)`, `find`, `first`, `any`. `toList` veya `sum` hiçbir zaman dönmez.
+
 <!-- en: cd2c65da63 -->
 ## Iterable metotları
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - `null` döndüren bir yüklem `filter`, `exists` ve `forAll` içinde `false` sayılır.
 - Sondaki lambda da çalışır: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### Gruplama, sıralama ve diğerleri
 
 Bunlar aynı adlı `List` metodunun yaptığını yapar. Alıcı olduğu gibi kalır.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Her biri, alıcısı üzerinde yerleşik bir uzantı metodudur (`wrap`/`indent`/
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Proc modülü
 
 Betikler için süreç çalıştırma (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - Her adım yeni bir komut döndürür; bu yüzden biri saklanıp yeniden çalıştırılabilir.
 - Süre sınırını aşan bir komut, başlattığı süreçlerle birlikte durdurulur. O durumda `run()` ve `exec()` istisna fırlatır. `capture()` ise `timedOut()` değeri doğru olan bir sonuç döndürür.
 
+Çalıştırmanın iki yolu daha vardır ve bunlar sonu beklemez:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine`, standart çıktının her satırı geldikçe bloğu çalıştırır ve çıkış kodunu döndürür. Bloktan gelen bir istisna komutu durdurur.
+- `start()` bir `Proc.Running` döndürür: `isRunning()`, `pid()`, `await()` (çıkış kodu), `stop()` ve `timedOut()`. `stop()` komutun başlattığı süreçleri de bitirir ve beş saniye sonra geride kalanları zorla sonlandırır.
+- `start { line -> ... }` ayrıca bloğu standart çıktının her satırı için başka bir iş parçacığında çalıştırır: bir sunucunun "listening" yazmasını orada bekleyin.
+- Standart hata konsola gider; `start()` ile başlatılanın standart çıktısı da öyle.
+
 <!-- en: a8fa4fa521 -->
 ## Args modülü
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 `flag`/`option` metotlarını `positional()` metodundan önce çağırın: `--name value` bir seçenek ya da bir bayrak ve ardından bir konumsal argüman olabilir; buna sorduğunuzda karar verilir. Daha önce okunan bir `positional()` sonucunda o değer eksik olur.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Cli modülü
 
 En üst düzeydeki `def main(...)` ve `tool` bildirimlerinin argümanlarını okumak için kullandığı modül (`onion.Cli`; bkz. [Tool'lar ve Yetenekler](../guide/tools.md)). Argümanları elle okumak için yukarıdaki `Args` modülünü kullanın. `Cli`, üretilen kodla aynı kuralları isteyen bir betik içindir:
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

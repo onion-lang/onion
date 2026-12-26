@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 값이 아니라 참조가 같은지 비교하려면 `===`를 쓰세요.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## 안전 인덱싱(`?[]`)과 null 아님 단언(`!!`)
 
 `xs?[i]`는 널 허용 수신 객체를 인덱싱합니다. `xs`가 null이면 null, 아니면 요소(널 허용으로 확대)입니다. 배열, `List`, 맵에 쓸 수 있고 `?.`와 이어 쓸 수 있습니다.
@@ -480,6 +480,7 @@ println(ages["bob"] != 30)        // true
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

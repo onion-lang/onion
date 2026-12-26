@@ -37,7 +37,7 @@ Zwei Gruppen brauchen dort keine Backticks, wo sie keine Schlüsselwörter sein 
 - Sie beginnen mit einem Buchstaben oder Unterstrich, gefolgt von Buchstaben, Ziffern und Unterstrichen
 - Groß- und Kleinschreibung wird unterschieden
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Literale
 
 **Ganzzahlliterale** (Unterstriche dürfen in jedem Zahlenliteral Ziffern gruppieren):
@@ -56,7 +56,7 @@ Suffixe wählen den Typ: `B` (Byte), `S` (Short), `L` (Long); Ganzzahlen ohne Su
 
 **Collection-Literale:** `[1, 2, 3]` erzeugt eine `List`; `["a": 1, "b": 2]` erzeugt eine `Map`, die die Einfügereihenfolge behält; `[:]` ist die leere Map.
 
-**Bereiche:** `a..b` (Ende eingeschlossen) und `a..<b` (Ende ausgeschlossen). `foreach` durchläuft sie, ohne eine Collection anzulegen.
+**Bereiche:** `a..b` (Ende eingeschlossen) und `a..<b` (Ende ausgeschlossen). `foreach` durchläuft sie, ohne eine Collection anzulegen. Zwei `Int` ergeben einen `onion.Range`; auch Bereiche mit den Grenzen `Long`, `Char` und `LocalDate` lassen sich durchlaufen, und solche mit jedem anderen geordneten Typ beantworten nur `in`: siehe [Bereiche anderer Werte](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Typsystem
@@ -82,13 +82,13 @@ Großgeschriebene Namen bezeichnen die primitiven Typen; die Wrapper-Klassen hei
 - **Nullbare Typen**: `T?`, siehe unten
 - **Null-Typ** (der Typ von `null`) und **Bottom-Typ** (Ausdrücke, die nicht zurückkehren, etwa `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Nullbare Typen und Null-Sicherheit
 
 `T` kann kein `null` enthalten, `T?` schon. `T → T?` wird implizit erweitert; für `T? → T` müssen Sie den Wert auspacken:
 
 - `x?.member`: sicherer Aufruf, das Ergebnis wird nullbar
-- `xs?[i]`: sicherer Indexzugriff
+- `xs?[i]`, `xs?[1..3]`: sicherer Indexzugriff
 - `x ?: default`: Elvis; kann der Ersatzwert nicht null sein, ist auch der Ergebnistyp nicht mehr nullbar
 - `x!!`: Zusicherung, dass der Wert nicht null ist (wirft bei null eine `NullPointerException`)
 - Smart Casts: `if x != null { ... }` engt unveränderliche lokale Variablen und nie neu zugewiesene Parameter ein; `is`-Prüfungen engen ebenso ein, und `!(cond)` vertauscht den eingeengten Zweig
@@ -694,7 +694,7 @@ Nach `import { geo.* }` ist `Server` also `geo.Server`. Ein Java-Paket verdeckt 
 
 Der Einstiegspunkt für `onion`/`runScript` ist, in dieser Reihenfolge: eine explizite Klasse mit einer `main`-Methode; die `main`-Methode der obersten Klasse; sonst die erste Anweisung auf oberster Ebene. Anweisungen, `def`-Funktionen und `val`/`var`-Deklarationen auf oberster Ebene bilden ein implizites Skript; `args: String[]` steht darin bereit.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### Automatische Kommandozeile
 
 Ein `main` auf oberster Ebene, dessen Parametertypen sich aus der Kommandozeile umwandeln lassen (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` oder ein Enum desselben Moduls, gelesen nach Konstantennamen), wird automatisch mit den Argumenten der Kommandozeile aufgerufen:
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Ein einzelnes `String[]` erhält die Kommandozeile, wie sie ist.
 - Ein `String[]` am Ende sammelt alle Argumente nach den erforderlichen.
 - Beide dürfen als `List[String]` geschrieben sein und sind dann eine Liste.
-- Steht ein solcher Parameter an anderer Stelle oder hat er einen Standardwert, ist das **E0095**.
+- Ein solches `String[]` an anderer Stelle oder mit einem Standardwert ist **E0095**.
+
+Eine `List[T]` eines beliebigen umwandelbaren Typs darf auch neben Optionen stehen, in einem `main` und in einem `tool`:
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Ohne Standardwert nimmt sie alle übrigen Positionsargumente, möglicherweise auch keines. Sie muss der letzte Parameter ohne Standardwert sein, sonst ist das **E0095** (`main`) oder **E0081** (`tool`).
+- Mit einem Standardwert ist sie eine Option, die sich wiederholen lässt. Die angegebenen Werte ersetzen den Standardwert.
 
 <!-- en: 5a3be1b8df -->
 ## Klassendateien

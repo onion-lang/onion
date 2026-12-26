@@ -28,7 +28,7 @@ and: 2
 
 Lưu tệp thành `count.on` rồi chạy bằng `onion count.on`.
 
-<!-- en: 9cbefe46e9 -->
+<!-- en: c473e3f83e -->
 ## Cách viết
 
 | Python | Onion |
@@ -48,6 +48,7 @@ Lưu tệp thành `count.on` rồi chạy bằng `onion count.on`.
 | `f"{name}: {n}"` | `"#{name}: #{n}"` |
 | `[1, 2]`, `{"a": 1}`, `{}` | `[1, 2]`, `["a": 1]`, `[:]` |
 | `x in xs`, `x not in xs` | `x in xs`, `x !in xs` |
+| `(f(x) for x in xs)`, `itertools.count(1)` | `xs.lazy.map { x -> f(x) }`, `Lazy::iterate(1) { n -> n + 1 }` |
 | `[x * 2 for x in xs if x > 1]` | `xs.filter { x -> x > 1 }.map { x -> x * 2 }` |
 | `lambda x: x * 2` | `x -> x * 2` |
 | `s[1:4]`, `len(s)` | `s[1..<4]`, `s.length` |

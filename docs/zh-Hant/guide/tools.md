@@ -79,7 +79,7 @@ tool roll(): Int
 
 此外，`tool` 與 `requires` 是軟關鍵字：只有 `tool name(` 會開始宣告，只有 `requires {` 會開始子句，因此兩者在既有程式碼中仍可作為一般識別字使用。
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## 從宣告到命令列
 
 頂層宣告了工具，且既沒有自己的 `main` 也沒有頂層陳述式的腳本，*就是*一個命令列程式。編譯器會從宣告產生一切。這裡的 `ingest` 還接受 `count: Int = 3` 與 `loud: Boolean = false`，並宣告 `console`：
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-每個 `tool` 的每個參數都必須是可由 CLI 轉換的型別：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte` 或 enum，因為沒有通用的方法能從命令列字串剖析任意型別。參數為其他型別（例如記錄）的 `tool` 無法編譯，並會指出是哪個工具與參數，而不會默默編譯成一個從不呼叫它的腳本。
+每個 `tool` 的每個參數都必須是可由 CLI 轉換的型別：`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`、enum，或由它們組成的 `List`，因為沒有通用的方法能從命令列字串剖析任意型別。參數為其他型別（例如記錄）的 `tool` 無法編譯，並會指出是哪個工具與參數，而不會默默編譯成一個從不呼叫它的腳本。
 
 enum 參數接受其中一個常數的名稱，大小寫皆可：
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 該 enum 必須宣告在工具自己的模組中（任何檔案皆可），且其常數不能是 `case`。`--help` 會列出常數，契約則以 `"choices"` 列出。
+
+`List` 可以接收多個值。沒有預設值時，它接收剩下的所有引數；有預設值時，它是可以重複的旗標：
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+沒有預設值的清單必須是最後一個必要參數。它在契約中的項目除型別外還有 `"element":"String","repeated":true`。
 
 `--help` 中的能力行與契約中的 `capabilities` 欄位並不是說明文件，而是上一節所述、經過檢查的宣告。契約所說工具可以做的事，就是編譯器已證明它無法超出的範圍。
 

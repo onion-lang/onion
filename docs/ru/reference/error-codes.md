@@ -856,7 +856,7 @@ if s != null {
 
 Сначала скопируйте её в `val` (`val t = s`) и проверяйте `t`.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081`: параметр tool нельзя прочитать из командной строки
 
 Командная строка `tool` строится из его параметров, поэтому каждый должен читаться из одного аргумента.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-`tool` пока не принимает `List[String]` и `String[]`. Примите одну опцию и разделите её:
+`String[]` — тоже E0081: пишите `List[String]`. Список без значения по умолчанию берёт все оставшиеся аргументы, поэтому должен быть последним обязательным параметром. Со значением по умолчанию это флаг, который можно повторять:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Переименуйте один из них. У позиционных параметров (без значения по умолчанию) опции нет, и они не проверяются.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094`: автоматический CLI не может прочитать тип параметра `main`
 
-Тип параметра `main` верхнего уровня — не поддерживаемый скаляр (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), не enum того же модуля и не последний параметр `String[]` или `List[String]`, собирающий остаток.
+Тип параметра `main` верхнего уровня — не поддерживаемый скаляр (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), не enum того же модуля и не `List` из них. `String[]` допускается последним параметром.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Используйте скаляр либо `String[]` или `List[String]` последним параметром, чтобы собрать оставшиеся аргументы (например, `def main(cmd: String, files: List[String])`).
+Используйте скаляр или `List[String]`, чтобы собрать оставшиеся в конце аргументы (например, `def main(cmd: String, files: List[String])`).
 
 Параметр varargs (`files: String...`) — тоже E0094: пишите `files: String[]`. Для `tool` та же ошибка сообщается как `E0081`.
 
-<!-- en: 620156dad2 -->
-### `E0095`: параметр `String[]` или `List[String]` у `main` стоит не на месте
+<!-- en: bc27e069e1 -->
+### `E0095` — Параметр `String[]` или `List` у `main` стоит не на месте
 
-У `main` верхнего уровня с автоматическим CLI параметр `String[]` или `List[String]` стоит в неподдерживаемой позиции: он не единственный (командная строка как есть) и не последний (собирает остаток после обязательных скаляров).
+`String[]` или `List` без значения по умолчанию берёт все оставшиеся аргументы. Здесь аргумент нужен ещё одному параметру, или `String[]` стоит рядом с флагом.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Такой параметр должен быть либо единственным, либо последним, без значения по умолчанию и только после обязательных скаляров (без значений по умолчанию). `List[String]` со значением по умолчанию (`tags: List[String] = []`) — тоже E0095: уберите его, ведь без оставшихся аргументов список и так пуст.
+| Параметр | Где может стоять |
+|---|---|
+| `args: String[]` | один или последним после обязательных параметров |
+| `files: List[String]` | последним из обязательных параметров; рядом могут быть флаги |
+| `tags: List[String] = []` | где угодно: это флаг, который можно повторять |
+
+С `args: List[String]` пример компилируется.
 
 <!-- en: b00b3a1a24 -->
 ## Ошибки try/catch
@@ -2075,7 +2079,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0033` | тип функции записан на месте типа как `Function1[A, B]` (или `Function0[R]`, `Function2[A, B, R]`, ...). Это тот же тип, что `A -> B`, `() -> R`, `(A, B) -> R`; пишите форму со стрелкой. `onion migrate` переписывает все такие места. О полном имени `onion.Function1[...]` и об `import` не сообщается. |
 | `W0034` | `split` у `String` принимает регулярное выражение, а здесь ему дан один специальный символ: `path.split(".")` не даёт ни одной части, а `split("\|")` режет между любыми двумя буквами. Чтобы разделить по самому символу, пишите `path.split(re"\.")`; это тоже даёт `List`. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Все коды диагностики
 
 Разделы выше объясняют на примерах коды, которые вы встретите скорее всего. Эта таблица перечисляет все коды `E` и `I`, поэтому в ней всегда можно найти код из журнала сборки. Коды `W` смотрите в разделе [Предупреждения](#warnings).
@@ -2170,7 +2174,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0092` | нельзя создать экземпляр примитивного типа … через `new` |
 | `E0093` | параметры `…` и `…` у `…` отвечали бы на одну и ту же опцию `--…` |
 | `E0094` | у параметра `…` метода `main` тип …, который нельзя прочитать из аргумента |
-| `E0095` | у `main` есть параметр String[] или List[String] `…` в неподдерживаемой позиции |
+| `E0095` | у `main` есть параметр String[] или List `…` в неподдерживаемой позиции |
 | `E0096` | абстрактный метод … не может быть приватным |
 | `E0097` | экземпляр … уже определён (не более одного на пару (trait, тип)) |
 | `E0098` | enum … смешивает общие параметры и варианты `case` |

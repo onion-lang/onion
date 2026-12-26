@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: 48d05d79bf -->
+<!-- en: f87f2d7117 -->
 ## Bereiche
 
 `a..b` (mit Ende) und `a..<b` (ohne Ende) erzeugen ganzzahlige Bereiche, die sich durchlaufen lassen:
@@ -121,7 +121,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-Ein Bereich als Index liefert einen Teil eines `String` oder einer `List`:
+Ein Bereich als Index liefert einen Teil eines `String`, einer `List` oder eines Arrays:
 
 ```onion
 val s = "hello"
@@ -130,6 +130,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 Eine Position außerhalb wirft wie `s[9]` eine `IndexOutOfBoundsException`. Soll stattdessen an den Grenzen abgeschnitten werden, verwenden Sie `xs.slice(from, to)` oder `Strings::substring(s, from, to)`.

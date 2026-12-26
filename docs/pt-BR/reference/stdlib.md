@@ -2540,7 +2540,7 @@ Um array devolve uma `List`, inclusive um `Int[]` ou um `Byte[]`: `bytes.map { b
 
 Não há uma classe `Colls::` para chamar. `Colls::map(xs, f)` é E0003: escreva `xs.map(f)`.
 
-<!-- en: f848d447e0 -->
+<!-- en: e802a289f3 -->
 ### Utilitários para listas, conjuntos e mapas
 
 Todos podem ser encadeados:
@@ -2561,7 +2561,7 @@ xs.reversed()                     // from the last to the first; also (1..3).rev
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
 [[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
-xs.flatMap { x -> [x, x] }        // maps each element to a list, then flattens one level
+xs.flatMap { x -> [x, x] }        // maps each element to a list, a set or a range (`1..x`), then flattens one level
                                    // (bind is an alias, used by do[List] { x <- xs; ... })
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - two Lists
 xs.zip(ys)                        // a List[Pair[A, B]]: `foreach (x, y) in xs.zip(ys)`
@@ -2602,6 +2602,7 @@ xs.size()                         // element count
 m.get("key")                      // value for "key", or null if absent
 m.containsKey("key")              // true if the map has a "key" entry
 args.toList                       // a Java array (e.g. main's String[]) as a List
+xs.toIntArray                     // a List[Int] as an Int[]; also toLongArray, toDoubleArray, toByteArray
 ```
 
 `contains`, `isEmpty`, `size`, `get`, `containsKey` e `forEach` são métodos Java da própria coleção. Se uma lista veio do Java e pode ser `null`, escreva `xs?.forEach(action)`.

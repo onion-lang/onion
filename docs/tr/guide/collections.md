@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: 48d05d79bf -->
+<!-- en: f87f2d7117 -->
 ## Aralıklar
 
 `a..b` (son dahil) ve `a..<b` (son hariç), dolaşılabilir tam sayı aralıkları oluşturur:
@@ -121,7 +121,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-İndeks olarak kullanılan bir aralık, bir `String`'in veya `List`'in bir parçasını alır:
+İndeks olarak kullanılan bir aralık, bir `String`'in, `List`'in veya bir dizinin bir parçasını alır:
 
 ```onion
 val s = "hello"
@@ -130,6 +130,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 Dışarıdaki bir konum, `s[9]` gibi `IndexOutOfBoundsException` fırlatır. Bunun yerine sınıra çekmek için `xs.slice(from, to)` veya `Strings::substring(s, from, to)` kullanın.

@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: 48d05d79bf -->
+<!-- en: f87f2d7117 -->
 ## 範圍
 
 `a..b`（包含結尾）和 `a..<b`（不含結尾）會建立可走訪的整數範圍：
@@ -121,7 +121,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-以範圍作為索引可取得 `String` 或 `List` 的一部分：
+以範圍作為索引可取得 `String`、`List` 或陣列的一部分：
 
 ```onion
 val s = "hello"
@@ -130,6 +130,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 超出範圍的位置會擲出 `IndexOutOfBoundsException`，和 `s[9]` 一樣。若要改為截到邊界，請用 `xs.slice(from, to)` 或 `Strings::substring(s, from, to)`。

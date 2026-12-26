@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: 48d05d79bf -->
+<!-- en: f87f2d7117 -->
 ## 범위
 
 `a..b`(끝 포함)와 `a..<b`(끝 제외)는 반복할 수 있는 정수 범위를 만듭니다.
@@ -121,7 +121,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-범위를 인덱스로 쓰면 `String`이나 `List`의 일부를 꺼냅니다.
+범위를 인덱스로 쓰면 `String`, `List` 또는 배열의 일부를 꺼냅니다.
 
 ```onion
 val s = "hello"
@@ -130,6 +130,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 바깥 위치를 쓰면 `s[9]`처럼 `IndexOutOfBoundsException`이 발생합니다. 경계에 맞춰 자르려면 `xs.slice(from, to)`나 `Strings::substring(s, from, to)`를 쓰세요.

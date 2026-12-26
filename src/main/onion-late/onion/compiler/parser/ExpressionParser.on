@@ -1150,7 +1150,11 @@ protected:
       es = terms()
       expect(K::RPAREN)
     }
-    if kind(1) == K::LBRACE && !inCondition() { return anonymousObject(t, ty, es) }
+    if kind(1) == K::LBRACE {
+      // `new Fn { x -> ... }`: the members of an object never begin with `x ->`.
+      if looksLike(() -> { trailingLambdaHead() }) { return new AST.NewObject(p(t), ty, withLambda(es, trailingLambda())) }
+      if !inCondition() { return anonymousObject(t, ty, es) }
+    }
     return new AST.NewObject(p(t), ty, es)
   }
 

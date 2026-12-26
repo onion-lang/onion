@@ -107,6 +107,8 @@ final class OnionSourceParsing {
       base = message("error.parsing.interpolation_too_deep", Items::of(OnionParser::MaxInterpBraceDepth()))
     } else if f == OnionParser::InterpolationWidthMarker() {
       base = message("error.parsing.interpolation_width")
+    } else if f == OnionParser::InterpolationFormatMarker() {
+      base = message("error.parsing.interpolation_format")
     } else if f == OnionParser::InvalidStringEscapeMarker() {
       base = message("error.parsing.invalid_string_escape")
     } else if f == OnionParser::IntLiteralOutOfRangeMarker() {

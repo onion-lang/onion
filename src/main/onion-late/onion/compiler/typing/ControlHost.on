@@ -102,7 +102,17 @@ public:
   def checkDiscardedBuilderResult(node: AST.Node, term: TypedAST.Term): void {
     if !typing.reportingEnabled() { return }
     val receiver: String? = OnionTypingChecks::discardedBuilder(term)
-    if receiver == null { return }
+    if receiver == null {
+      val copied = OnionTypingChecks::unchangedReceiver(term)
+      if copied != null {
+        var call = term
+        while call is TypedAST.AsInstanceOf { call = (call as TypedAST.AsInstanceOf).target() }
+        val name = if call is TypedAST.Call { (call as TypedAST.Call).method().name() } else { (call as TypedAST.CallStatic).method().name() }
+        bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+        bodyContext.warningReporter().discardedCopy(node.location(), copied, name)
+      }
+      return
+    }
     val owner = receiver.substring(receiver.lastIndexOf(".") + 1)
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().discardedBuilderResult(node.location(), owner, (term as TypedAST.Call).method().name())

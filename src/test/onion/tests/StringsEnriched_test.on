@@ -29,6 +29,13 @@ public:
       run("return Strings::capitalize(\"hello\") + \"|\" + Strings::capitalizeWords(\"a b c\")", "Hello|A B C")
     }
 
+    test("an identifier changes between camel, Pascal, snake and kebab case") {
+      run("return \"user_name\".toCamelCase() + \"|\" + \"user-name\".toPascalCase() + \"|\" + \"userName\".toSnakeCase() + \"|\" + \"User Name\".toKebabCase()",
+        "userName|UserName|user_name|user-name")
+      run("return \"HTTPServer2Port\".toSnakeCase() + \"|\" + \"__x--y \".toCamelCase() + \"|\" + \"\".toSnakeCase() + \"|\" + \"parseURL\".toKebabCase()",
+        "http_server2_port|xY||parse-url")
+    }
+
     test("removePrefix and removeSuffix strip affixes") {
       run("return Strings::removePrefix(\"unhappy\", \"un\") + \"|\" + Strings::removeSuffix(\"running\", \"ing\")", "happy|runn")
     }

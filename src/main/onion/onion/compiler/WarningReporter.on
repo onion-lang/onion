@@ -149,6 +149,10 @@ public:
     report(WarningCategory::DiscardedBuilderResult, location, MessageBundle::apply("warning.W0019", className, methodName), null)
   }
 
+  def discardedCopy(location: Location?, className: String, methodName: String): void {
+    report(WarningCategory::DiscardedBuilderResult, location, MessageBundle::apply("warning.W0019.copy", className, methodName), null)
+  }
+
   def extensionMethodShadowed(location: Location?, receiverName: String, methodName: String, arity: Int): void {
     val items = new Object[3]
     items[0] = receiverName

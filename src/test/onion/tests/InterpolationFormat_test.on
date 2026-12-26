@@ -1,0 +1,49 @@
+import { regression.ShellSuite; onion.compiler.toolbox.MessageBundle }
+
+/** `#{x:.2f}` formats a number inside a string. */
+class InterpolationFormatSpec extends ShellSuite {
+  /** The text `source` makes; `$` stands for `#`, since the program is itself inside a string. */
+  def value(source: String): onion.tools.ShellOutcome =
+    runScript("def main(args: String[]): String {\n  val price = 1234.5\n  val n = 42\n  val rate = 0.1256\n  val none: Int? = null\n" +
+      "  return \"" + source.replace("$", "#") + "\"\n}\n", "None")
+
+public:
+  def this {
+    test("rounds, groups, pads and changes the base") {
+      assertSuccess("1234.50 1,234.50 00042 2a 42.0", value("${price:.2f} ${price:,.2f} ${n:05d} ${n:x} ${n:.1f}"))
+    }
+
+    test("a ratio is a percentage") {
+      assertSuccess("12.6% 13% [   12.6%]", value("${rate:.1%} ${rate:%} [${rate:8.1%}]"))
+    }
+
+    test("goes with a width, before the colon or after it") {
+      assertSuccess("[     1234.50] [     1234.50] [1234.5      ]", value("[${price:12.2f}] [${price,12:.2f}] [${price,-12:.1f}]"))
+    }
+
+    test("takes an expression, and shows a missing number as null") {
+      assertSuccess("2469 6.0 null", value("${price * 2:.0f} ${[1.5, 4.5].sum():.1f} ${none:d}"))
+    }
+
+    test("a colon inside the expression is still its own") {
+      assertSuccess("{a=1} 2147483647", value("${[\\\"a\\\": 1]} ${Int::MAX_VALUE}".replace("\\\"", "\"")))
+    }
+
+    test("a small negative number that rounds to nothing has no sign") {
+      assertSuccess("0.00", value("${-0.001:.2f}"))
+    }
+
+    test("a format it does not know is an error that says what to write") {
+      foreach bad in [".2", "yyyy", "2q"] {
+        val found = errorMessages("val x = 5\nIO::println(\"#" + "{x:" + bad + "}\")\n", "F.on", 10)
+        assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format")])
+      }
+    }
+
+    test("a string has no number format") {
+      assertFailure(-1, value("${\"a\":.2f}"))
+    }
+  }
+}
+
+new InterpolationFormatSpec().run()

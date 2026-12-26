@@ -7,6 +7,9 @@ import {
 
 /** Both parsers lower interpolation widths to the same padding call (#1966). */
 final class Interpolation {
+  static val NUMBER_FORMAT: java.util.regex.Pattern =
+    java.util.regex.Pattern::compile("(?<!:):(?=[-,+ (0]*([1-9]\\d*)?(\\.\\d+)?[dxXofeE%]\\s*$)")
+
 public:
   static def isDecimal(image: String): Boolean {
     for var i: Int = 0; i < image.length(); i++ {
@@ -25,6 +28,25 @@ public:
     } catch e: NumberFormatException {
       return null
     }
+  }
+
+  /**
+   * Where the format of `#{x:.2f}` begins in the text between the braces, at its `:`, or -1. No expression ends
+   * so: a `:` within one is followed by a type or a value and then a bracket, and `::` is another token.
+   */
+  static def formatStart(text: String): Int {
+    val m = NUMBER_FORMAT.matcher(text)
+    return if m.find() { m.start() } else { -1 }
+  }
+
+  /** `Format::number(expr, format)`. */
+  static def withFormat(expr: AST.Expression, format: String): AST.Expression {
+    val loc = expr.location()
+    val args = new ArrayList[AST.Expression]()
+    args.add(expr)
+    args.add(new AST.StringLiteral(loc, format))
+    return new AST.StaticMethodCall(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Format", true), false), "number",
+      args, new ArrayList[AST.TypeNode]())
   }
 
   static def withWidth(expr: AST.Expression, width: Int): AST.Expression {

@@ -137,7 +137,7 @@ primary               ::= id
                        | type '::' id
                        | type '::' id '(' terms? ')'
                        | type '::' id type_arguments '(' terms? ')'
-                       | 'new' type ('[' terms? ']' | ['(' terms? ')'] object_body?)   (* no object_body in a condition *)
+                       | 'new' type ('[' terms? ']' | ['(' terms? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)
                        | list_literal
                        | lambda
                        | 'this' | 'self' | 'super'

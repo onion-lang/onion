@@ -147,7 +147,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0016` | `ineffective-tail-recursive` | `@TailRecursive` annotation present but the method or its mutual-recursion group could not be optimized |
 | `W0017` | `malformed-effect-table` | A library jar's effect table is malformed and was ignored |
 | `W0018` | `foreign-effect-entry` | A library jar's effect table names classes outside the jar; those entries were ignored |
-| `W0019` | `discarded-builder-result` | The result of an immutable builder method is discarded, so the call has no effect |
+| `W0019` | `discarded-builder-result` | The result of an immutable builder method, or a changed copy such as `xs.sort()` or `s.trim()`, is discarded, so the call has no effect |
 | `W0020` | `extension-method-shadowed` | An extension method's name and arity exactly match an existing member, so the extension is never called |
 | `W0021` | `history-not-proved` | A method can break a history; the solver found a counterexample |
 | `W0022` | `shape-not-sampled` | The contract of a Shape was not checked: its value type cannot be sampled |

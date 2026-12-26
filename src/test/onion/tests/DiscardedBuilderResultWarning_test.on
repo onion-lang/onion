@@ -40,6 +40,35 @@ public:
       assert(warnings(result, "W0019").size() == 1)
     }
 
+    test("warns when a changed copy of a String, a List or a date is dropped") {
+      val result = compile("""    val s = args[0]
+    val xs = [3, 1]
+    val day = java.time.LocalDate::of(2026, 12, 24)
+    s.trim()
+    s.toUpperCase()
+    xs.sort()
+    xs.reversed()
+    xs + [2]
+    day.plusDays(1L)
+    new java.math.BigDecimal("1.5").setScale(0)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assertEquals(warnings(result, "W0019").size(), 7)
+    }
+
+    test("does not warn about a call that may do something") {
+      val result = compile("""    val xs = [3, 1]
+    val text = new StringBuilder()
+    text.append("a")
+    xs.map { x -> println(x) }
+    xs.add(2)
+    xs.remove(0)
+    xs.removeLast()
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0019").isEmpty())
+    }
+
     test("does not warn when the result is bound or chained") {
       val result = compile("""    val req = Http::request("GET", "http://localhost/")
     val r2 = req.header("A", "b")

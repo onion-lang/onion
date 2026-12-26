@@ -196,6 +196,9 @@ println(c.total())   // 15
 
 For an interface with one abstract method, a lambda is shorter.
 
+A `{` followed by parameters and an arrow is a lambda instead: the last argument of the constructor.
+`new Handler("log") { event -> println(event) }` means `new Handler("log", (event) -> println(event))`.
+
 ## Combining Inheritance and Interfaces
 
 Use both `extends` (extend a class) and `conforms` (implement an interface):

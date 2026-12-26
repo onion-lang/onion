@@ -865,6 +865,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "title" | "titleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
       case "gsub" => return "replaceAll"
+      case "camelCase" | "camelize" | "lowerCamelCase" => return "toCamelCase"
+      case "pascalCase" | "upperCamelCase" => return "toPascalCase"
+      case "snakeCase" | "underscore" => return "toSnakeCase"
+      case "kebabCase" | "dasherize" => return "toKebabCase"
       case _ => return null
     }
   }

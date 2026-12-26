@@ -2111,7 +2111,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0016` | `@TailRecursive` が付与されているが、そのメソッドまたは相互再帰グループを最適化できなかった |
 | `W0017` | ライブラリ jar の `META-INF/onion/effect-table.txt` が壊れていて、表全体が無視された（jar と行で報告） |
 | `W0018` | ライブラリ jar の効果表が jar の外のクラスを名指しており、それらのエントリは無視された |
-| `W0019` | イミュータブルなビルダーのメソッド（`Http.Request.header` など）の結果が文として捨てられており、呼び出しが何も行わない |
+| `W0019` | イミュータブルなビルダーのメソッド（`Http.Request.header` など）の結果が文として捨てられており、呼び出しが何も行わない。`String`、`List`、`java.time` の値、`BigDecimal` の変更したコピーを捨てたときも同じ。`xs.sort()` や `s.trim()` は、`xs` や `s` を変えない |
 | `W0020` | `extension` メソッドの名前とアリティが既存のメンバー（自身または継承）と完全に一致している。既存のメンバーが常に優先されるため、その extension メソッドは呼び出されない |
 | `W0021` | メソッドが `history` を壊しうる。ソルバーが反例を見つけた（整数の桁あふれなど、プログラムが到達しないことがあるので警告） |
 | `W0022` | the contract of a Shape was not checked: its value type cannot be sampled |

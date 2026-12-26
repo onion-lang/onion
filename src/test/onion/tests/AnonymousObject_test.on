@@ -137,6 +137,22 @@ println(new Holder(3).sum() + " " + nested.f() + " " + many.map { a -> a.f() })
       assert(lines("""if new Object() == null { println(1) } else { println(2) }
 """) == "2")
     }
+
+    test("a `{` with parameters and an arrow is the constructor's last argument") {
+      assert(lines("""record Fn(name: String, run: (Int) -> Int)
+record Pair2(f: (Int, Int) -> Int)
+class Lazy[T](make: () -> T) { val made: () -> T = make
+public:
+  def get(): T = made() }
+val f = new Fn("inc") { x -> x + 1 }
+val g = new Pair2 { a, b ->
+  val sum = a + b
+  sum * 2
+}
+if new Fn("dec") { x -> x - 1 }.run()(3) == 2 { println(f.name() + f.run()(1)) }
+println(g.f()(1, 2) + " " + new Lazy { -> "v" }.get())
+""") == "inc2 6 v")
+    }
   }
 }
 

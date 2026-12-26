@@ -549,7 +549,9 @@ A `case`-style enum desugars to a `sealed interface` with one `record` per case
 (the enum body methods become interface default methods), so exhaustiveness
 (`E0042`) and `match` pattern matching apply. Product cases carry typed fields
 with accessors; a singleton case (`case Origin`) is a zero-field record used via
-`new Origin()`. `Shape.Circle` names the same record as `Circle`. Such an enum is a sealed hierarchy, not a `java.lang.Enum`, so it
+`new Origin()`. `Shape.Circle` names the same record as `Circle`; when another
+type of the module is called `Circle`, only `Shape.Circle` does, and its JVM name is `Shape$Circle`.
+A `match` on a `Shape` takes `case Circle(r) =>` and `case Origin =>` either way. Such an enum is a sealed hierarchy, not a `java.lang.Enum`, so it
 has no `values()`/`valueOf()`/`ordinal()`. Mixing enum-level shared parameters
 with `case` cases is a compile error (E0098), and so is a field or a `def this`
 in its body (E0121).

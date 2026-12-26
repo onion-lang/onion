@@ -1,0 +1,81 @@
+import { regression.ShellSuite }
+
+/** A case named the way the matched type already says: without its enum, bare when it has no fields, and shared by two enums. */
+class EnumOwnCases extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+  static val TWO: String = "enum A { case Num(n: Int); case End }\nenum B { case Num(d: Double); case End; case Two(l: B, r: B) }\n"
+
+public:
+  def this {
+    test("two enums in a file may have a case of the same name") {
+      assertEquals(out(TWO + """
+def a(x: A): String = x match { case Num(n) => "n" + n; case End => "end" }
+def b(x: B): String = x match { case Num(d) if d > 5.0 => "big"; case Num(d) => "d" + d; case End => "fin"; case Two(_: End, r) => "+" + b(r); case Two(l, r) => b(l) + b(r) }
+println(a(new A.Num(1)) + a(new A.End()))
+println(b(new B.Num(9.0)) + b(new Two(new B.Num(1.5), new B.End())) + b(new Two(new B.End(), new B.Num(2.0))))
+"""), "n1end\nbigd1.5fin+d2.0\n")
+    }
+
+    test("the shared name alone is E0003, and the message lists the enums") {
+      val text = errors(TWO + "val a = new Num(1)\n", "Test.on", 10).toString()
+      assert(text.contains("E0003") && text.contains("A.Num, B.Num"), text)
+    }
+
+    test("one enum with the same case twice is still E0008") {
+      assertEquals(errorCodes("enum A { case Num(n: Int); case Num(d: Int) }\n", "Test.on", 10), ["E0008"])
+    }
+
+    test("a class may have the name of a case") {
+      assertEquals(out("record End(n: Int)\nenum A { case End; case Go }\nval a: A = new A.End()\n" +
+        "println(a match { case End => 1; case Go => 2 })\nprintln(new End(3).n())\n"), "1\n3\n")
+    }
+
+    test("a json shape keeps the written name of a shared case") {
+      assertEquals(out("""
+enum A { shape doc = json; case Num(n: Int); case End }
+enum B { shape doc = json; case Num(d: Double) }
+println(A::doc().print(new A.Num(1)) + B::doc().print(new B.Num(2.5)))
+"""), "{\"type\":\"Num\",\"n\":1}{\"type\":\"Num\",\"d\":2.5}\n")
+    }
+
+    test("the cases of Result and Option need no qualifier") {
+      assertEquals(out("""
+def f(r: Result[Option[Int], String]): String = r match { case Ok(Some(n)) => "n" + (n + 1); case Ok(_: None) => "none"; case e: Err => e.error().upper() }
+println(f(Result::ok(Option::some(1))) + f(Result::ok(Option::none())) + f(Result::err("x")))
+val n: Option[Int]? = null
+println(n match { case null => 0; case Some(v) => v; case None => 1 })
+"""), "n2noneX\n0\n")
+    }
+
+    test("a type of that name in scope is taken when it is a case, a value always") {
+      assertEquals(out("""
+enum A { case End; case Go(n: Int) }
+val End: A = new Go(3)
+println((new Go(3) as A) match { case End => "the value"; case _ => "other" })
+"""), "the value\n")
+      assertEquals(out("record Ok(z: Int)\nval r: Result[Int, String] = Result::ok(1)\nprintln(r match { case Ok(v) => v; case Err(_) => 0 })\n"), "1\n")
+    }
+
+    test("a case with fields needs its parentheses, and a missing one is E0042") {
+      assertEquals(errorCodes("enum A { case End; case Go(n: Int) }\ndef f(a: A): Int = a match { case End => 1; case Go => 2 }\n", "Test.on", 10), ["E0091"])
+      assertEquals(errorCodes("def f(r: Result[Int, String]): Int = r match { case Ok(v) => v }\n", "Test.on", 10), ["E0042"])
+    }
+
+    test("an empty literal is a pattern for a list or map of any element") {
+      assertEquals(out("""
+def f(xs: List[String]): String = xs match { case [] => "none"; case ["a"] => "a"; case _ => "more" }
+val m: Map[String, Int] = [:]
+val ls: List[Long] = [1, 2]
+println(f([]) + f(["a"]) + f(["a", "b"]) + (m match { case [:] => 0; case _ => 1 }) + (ls match { case [1, 2] => 5; case _ => 6 }))
+"""), "noneamore05\n")
+    }
+
+    test("addAll takes a list of numbers as the receiver's") {
+      assertEquals(out("val ds: List[Double] = []\nds.addAll([1, 2])\nval ls = new java.util.ArrayList[Long]([3])\nls.addAll([4])\nprintln(ds)\nprintln(ls[1] + 1L)\n"), "[1.0, 2.0]\n5\n")
+      assertEquals(errorCodes("val ds: List[Double] = []\nds.addAll([\"a\"])\n", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new EnumOwnCases().run()

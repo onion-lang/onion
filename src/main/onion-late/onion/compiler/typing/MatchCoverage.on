@@ -44,7 +44,7 @@ final class MatchCoverage {
     return name.substring(Math::max(name.lastIndexOf('.'), name.lastIndexOf('$')) + 1)
   }
 
-  static def isRecord(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
+  internal static def isRecord(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
     if ct is TypedAST.ClassDefinition { return (ct as TypedAST.ClassDefinition).recordComponents().isPresent() }
     return sel.isRecordClass(ct)
   }

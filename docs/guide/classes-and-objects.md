@@ -677,7 +677,23 @@ accessors; a singleton case (`case Origin`) is a zero-field case used as
 case, so exhaustiveness (`E0042`) and `match` pattern matching come for free.
 
 A case may also be written with its enum's name: `new Shape.Circle(2.0)`,
-`case Shape.Circle(r) =>`. Both names mean the same class.
+`case Shape.Circle(r) =>`. Both names mean the same class. A case without fields may be
+matched by its name alone: `case Origin =>`.
+
+Two enums of a module may each have a case of the same name. That case is then written with
+its enum, except in a `match`, where the matched type says which one is meant:
+
+```onion
+enum Request { case Text(body: String); case Close }
+enum Reply { case Text(status: Int, body: String); case Close }
+
+def body(r: Reply): String = r match {
+  case Text(_, b) => b
+  case Close => ""
+}
+
+body(new Reply.Text(200, "ok"))      // new Text(..) alone is E0003
+```
 
 A `case`-style enum is a sealed hierarchy rather than a `java.lang.Enum`, so it
 does not get `values()`/`valueOf()`/`ordinal()` — use the plain constant form

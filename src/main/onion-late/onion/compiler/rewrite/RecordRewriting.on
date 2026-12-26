@@ -269,7 +269,7 @@ protected:
    * `static def doc(): Shape[E]` for each shape clause of an enum with `case`s, over the shape
    * each case's record got from the same clause, and the hidden method a record nesting it calls.
    */
-  static def withUnionShapes(declared: AST.InterfaceDeclaration, written: AST.EnumDeclaration): AST.InterfaceDeclaration {
+  static def withUnionShapes(declared: AST.InterfaceDeclaration, written: AST.EnumDeclaration, shared: java.util.Set[String]): AST.InterfaceDeclaration {
     if written.shapesList().isEmpty() { return declared }
     val methods = new ArrayList[AST.MethodDeclaration](declared.methodsList())
     val enumType = new AST.ReferenceType(written.name(), false)
@@ -280,7 +280,7 @@ protected:
       val classes = new ArrayList[AST.Expression]()
       val shapes = new ArrayList[AST.Expression]()
       foreach c in written.constantsList() {
-        val caseType = new AST.TypeNode(loc, new AST.ReferenceType(AdtEnumLowering::caseName(written, c.name()), false), false)
+        val caseType = new AST.TypeNode(loc, new AST.ReferenceType(AdtEnumLowering::caseName(written, c.name(), shared), false), false)
         tags.add(c.name())
         classes.add(syntheticCast(loc, new AST.ClassLiteral(loc, caseType), objectType))
         shapes.add(syntheticCast(loc, returningLambda(loc, 0, noArgs(), staticCall(loc, caseType, clause.name(), NO_EXPRS)), objectType))

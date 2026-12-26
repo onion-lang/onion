@@ -411,6 +411,21 @@ class's members (`did you mean: Result.Ok`).
 Destructuring takes any record, including one from a compiled library, written with its
 dotted name: `case Result.Ok(v) => v`.
 
+In a `match`, the matched type says which `Ok` is meant, so its own cases need no qualifier:
+
+```onion
+def show(r: Result[Option[Int], String]): String = r match {
+  case Ok(Some(n)) => "found " + n
+  case Ok(_: None) => "nothing"
+  case Err(message) => message
+}
+```
+
+- This works for the types nested in the matched type, and for the fields of a record pattern.
+- A type of that name in scope is taken instead when it is a case of the matched type.
+- A case without fields may stand alone: `case None =>`. Inside a record pattern write `_: None`,
+  because a bare name there is a new variable.
+
 ### Regex Patterns
 
 A regex literal is a first-class pattern: `case re"..." (g1, g2)` matches a

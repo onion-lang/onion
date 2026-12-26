@@ -575,6 +575,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if isRemovedHelperClass(name) { return format1(message("error.semantic.removedHelperClass"), name) }
     val baseMessage = format1(message("error.semantic.classNotFound"), name)
     var suggestion: String? = if items.length > 1 { formatSuggestionOf(name, strings(items[1])) } else { null }
+    // `Num` where two enums of the module have a case `Num`: `A.Num`, `B.Num`.
+    if items.length > 1 && name.indexOf(".") < 0 {
+      val owned = new ArrayList[String]()
+      foreach c in strings(items[1]) { if c.replace("$", ".").endsWith("." + name) { owned.add(c.replace("$", ".")) } }
+      if !owned.isEmpty() { suggestion = format1(message("suggestion.didYouMean"), String::join(", ", owned)) }
+    }
     // `java.utl.List`: the class is known by its simple name in another package.
     if name.indexOf(".") > 0 {
       val simple = name.substring(name.lastIndexOf(".") + 1)
@@ -967,6 +973,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     name match {
       case "sortBy" => return "sortedBy"
       case "sortByDescending" => return "sortedByDescending"
+      case "sorted" | "sortWith" | "toSorted" => return "sortedWith"
       case "forall" => return "all"
       case "joinToString" => return "join"
       case "foldLeft" => return "fold"

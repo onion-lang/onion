@@ -12,6 +12,7 @@ import {
   onion.compiler.ClosureLocalBinding
   onion.compiler.Items
   onion.compiler.LocalContext
+  onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
   onion.compiler.SemanticError
@@ -180,6 +181,70 @@ final class OnionMatchExpressions {
       if !Modifier::isStatic(f.modifier()) && out.size() < limit { out.add(f) }
     }
     return out
+  }
+
+  /**
+   * `case Ok(v)` over a `Result`: a simple name that means no subtype of the matched type where
+   * it stands is the matched type's own nested one, `Result.Ok`. Null when the name stays.
+   */
+  def ownCaseName(name: String, matched: TypedAST.Type, location: Location): String? {
+    if name.indexOf(".") >= 0 { return null }
+    val raw = rawOf(if isNullable(matched) { asType(innerOf(matched)) } else { matched })
+    if !isClassType(raw) { return null }
+    val nested = sel.loadOrNull(raw.name() + "$" + name)
+    if nested == null || !TypedAST.TypeRules::isSuperType(raw, asType(nested)) { return null }
+    val here = sel.mapQuietly(sel.recordTypeNode(location, name))
+    if here != null && TypedAST.TypeRules::isSuperType(raw, rawOf(here!!)) { return null }
+    return (raw.name() + "$" + name).replace("$", ".")
+  }
+
+  /** The patterns with their simple case names written out, to any depth. */
+  def ownCases(patterns: List[AST.Pattern], matched: TypedAST.Type, context: LocalContext): List[AST.Pattern] {
+    val out: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    foreach p in patterns { out.add(ownCase(p, matched, context)) }
+    return out
+  }
+
+  /** `case Closed =>` where `Closed` is a case without fields: its type, as `case _: Closed =>` is. A value of that name wins. */
+  def caseWithoutFields(p: AST.Pattern, id: AST.Id, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
+    if context.lookup(id.name()) != null || sel.typesQuietly(id, context) { return p }
+    val name = ownCaseName(id.name(), matched, id.location()) ?: id.name()
+    val found = sel.mapQuietly(sel.recordTypeNode(id.location(), name))
+    if found == null || !isClassType(found) { return p }
+    val cls = asClassType(found!!)
+    val raw = rawOf(if isNullable(matched) { asType(innerOf(matched)) } else { matched })
+    val isCase = MatchCoverage::isRecord(sel, cls) && componentsOf(cls).isEmpty() && TypedAST.TypeRules::isSuperType(raw, asType(cls))
+    return if isCase { new AST.TypePattern(id.location(), "_", sel.recordTypeNode(id.location(), name)) } else { p }
+  }
+
+  def ownCase(p: AST.Pattern, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
+    if p is AST.GuardedPattern {
+      val g = p as AST.GuardedPattern
+      return new AST.GuardedPattern(g.location(), ownCase(g.pattern(), matched, context), g.guard())
+    }
+    if p is AST.TypePattern {
+      val tp = p as AST.TypePattern
+      val written = tp.typeRef().desc()
+      if !(written is AST.ReferenceType) { return p }
+      val own = ownCaseName((written as AST.ReferenceType).name(), matched, tp.location())
+      return if own == null { p } else { new AST.TypePattern(tp.location(), tp.name(), sel.recordTypeNode(tp.typeRef().location(), own!!)) }
+    }
+    if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.Id {
+      return caseWithoutFields(p, (p as AST.ExpressionPattern).expr() as AST.Id, matched, context)
+    }
+    if !(p is AST.DestructuringPattern) { return p }
+    val dp = p as AST.DestructuringPattern
+    val name = ownCaseName(dp.constructor(), matched, dp.location()) ?: dp.constructor()
+    val parts = sel.fieldPatterns(dp)
+    val found = sel.mapQuietly(sel.recordTypeNode(dp.location(), name))
+    if found == null || !isClassType(found) { return p }
+    val cls = asClassType(found!!)
+    val applied = sel.specializeFromScrutinee(asType(cls), matched)
+    val fields = componentsOf(cls)
+    if fields.size() != parts.size() { return new AST.DestructuringPattern(dp.location(), name, parts) }
+    val inner: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    for var i: Int = 0; i < parts.size(); i++ { inner.add(ownCase(parts[i], TypeSubst::withClassOnly(fields[i].`type`(), applied), context)) }
+    return new AST.DestructuringPattern(dp.location(), name, inner)
   }
 
   def destructure(dp: AST.DestructuringPattern, bind: ClosureLocalBinding, context: LocalContext): Destructured? {
@@ -353,7 +418,9 @@ final class OnionMatchExpressions {
     if isRangeLiteral(expr) && !TypedAST.TypeRules::isAssignable(conditionType, asType(host.load("onion.Range"))) {
       return rangePattern(expr as AST.NewObject, conditionType, subject, context)
     }
-    val typedLabel = typed(expr, context)
+    // `case [] =>`: the literal is a list of what the value holds, as in a declaration.
+    val literal = expr is AST.ListLiteral || expr is AST.MapLiteral
+    val typedLabel = if literal { host.typed(expr, context, conditionType) } else { typed(expr, context) }
     if typedLabel == null { return null }
     val label = typedLabel as TypedAST.Term
     if !label.isBasicType() || !isNullable(conditionType) { return labelPattern(expr, label, conditionType, subject) }
@@ -979,7 +1046,7 @@ public:
     val cases: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
     val caseNodes: List[AST.BlockExpression] = new ArrayList[AST.BlockExpression]()
     for var i: Int = 0; i < sel.caseCount(node); i++ {
-      cases.add(rewriteBareEnumConstants(sel.casePatterns(node, i), conditionType, context))
+      cases.add(ownCases(rewriteBareEnumConstants(sel.casePatterns(node, i), conditionType, context), conditionType, context))
       caseNodes.add(sel.caseBody(node, i))
     }
 

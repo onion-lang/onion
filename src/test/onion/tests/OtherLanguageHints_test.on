@@ -46,6 +46,13 @@ public:
       assert(text("assert(1 < 2, \"m\")\n").contains("Assert::isTrue"))
     }
 
+    test("a List and one element, a pattern as the receiver, a decimal, an array") {
+      assert(text("val a = [1, 2] + 3\n").contains("xs + [x]"))
+      assert(text("val a = re\"x\".findAll(\"xx\")\n").contains("s.findAll(re"))
+      assert(text("val a: java.math.BigDecimal = 0.5\n").contains("new BigDecimal("))
+      assert(text("val a: Int[] = [1, 2]\n").contains("toIntArray()"))
+    }
+
     test("`asSequence` points at `lazy`") {
       assert(text("val a = [1, 2].asSequence()\n").contains("lazy"))
     }

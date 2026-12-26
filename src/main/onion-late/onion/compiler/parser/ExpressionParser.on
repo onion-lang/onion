@@ -630,7 +630,7 @@ protected:
         e = new AST.MethodCall(p(t), e, "call", memberCallArgs(), NO_TYPES)
       } else if k == K::SAFE_INDEX {
         val t = next()
-        val a = bracketedTerm()
+        val a = indexTerm()
         expect(K::RBRACKET)
         e = new AST.SafeIndexing(p(t), e, a)
       } else if k == K::DOT {

@@ -508,6 +508,7 @@ chains with `?.`:
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

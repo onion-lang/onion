@@ -1,0 +1,26 @@
+import { regression.ShellSuite }
+
+/** `s?[1..3]`, a boxed operand of an operator method. */
+class SafeSliceSpec extends ShellSuite {
+  def output(source: String): String = captureOutput { runScript(source, "SafeSlice.on") }.text()
+
+public:
+  def this {
+    test("a nullable String, List or array gives a part of itself, or null") {
+      assertEquals(output("val s: String? = \"hello\"\nprintln(s?[1..3])\nprintln(s?[2..] ?: \"-\")\n"), "ell\nllo\n")
+      assertEquals(output("val s: String? = null\nprintln(s?[1..3] ?: \"none\")\n"), "none\n")
+      assertEquals(output("val xs: List[Int]? = [1, 2, 3]\nval ys: List[Int]? = xs?[..1]\nprintln(ys?.size)\nprintln(ys)\n"), "2\n[1, 2]\n")
+      assertEquals(output("val a: Int[]? = [1, 2, 3].toIntArray()\nval b: Int[]? = a?[1..]\nprintln(b?.length)\n"), "2\n")
+    }
+
+    test("an index stays an index") {
+      assertEquals(output("val s: String? = \"hello\"\nval m: Map[String, Int]? = [\"a\": 1]\nprintln(s?[1])\nprintln(m?[\"a\"])\n"), "e\n1\n")
+    }
+
+    test("a boxed number repeats a text") {
+      assertEquals(output("val (n, s) = new Pair(3, \"ab\")\nprintln(s * n)\nval m = [\"x\": 2]\nforeach (k, v) in m { println(k * v) }\n"), "ababab\nxx\n")
+    }
+  }
+}
+
+new SafeSliceSpec().run()

@@ -6,7 +6,7 @@
 <!-- en: fe2f18f744 -->
 ## 詞彙結構
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### 關鍵字
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 用反引號跳脫後，關鍵字也可以當作識別字：`` `class` ``。
+
+有兩組關鍵字，在不可能是關鍵字的位置不需要反引號：
+
+- `type`、`record`、`instance` 和 `forward`，只要後面不是宣告，就是一般名稱：`val type = 1`、`record Token(type: Kind)`、`foreach record in rows { }`。
+- 除了 `class`、`this`、`super` 和 `new` 以外的任何關鍵字，在 `.`、`?.` 或 `::` 之後，以及在帶有簽章的 `def` 之後，都是一般名稱：`p.or(q)`、`token.type()`、`Thread::yield()`、`def is(kind: Kind): Boolean`。
 
 `self` 是保留字，但已經停用：使用它是錯誤 E0117。請用 `this` 表示目前的實例。
 

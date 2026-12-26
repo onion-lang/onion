@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Un littéral vide prend le type de la valeur : `m[key] ?: []` sur une `Map[String, List[Int]]` est une `List[Int]`.
 - Deux types qui ne partagent que `Object` donnent une erreur : E0001 pour `?:`, E0005 pour une méthode.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis avec une expression de contrôle à droite
 
 Le côté droit de `?:` peut être n'importe quelle expression, y compris une expression de contrôle comme `throw` ou `return`. `?:` offre ainsi une façon concise d'échouer ou de sortir tôt quand une valeur manque :
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+Dans une boucle, `continue` saute une valeur absente et `break` termine la boucle :
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

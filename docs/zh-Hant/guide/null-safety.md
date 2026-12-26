@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - 空的字面值會採用值的型別：對 `Map[String, List[Int]]` 寫 `m[key] ?: []`，得到的是 `List[Int]`。
 - 兩個型別的共同點若只有 `Object`，就是錯誤：`?:` 是 E0001，方法是 E0005。
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis 右側的控制運算式
 
 `?:` 的右側可以是任何運算式，包括 `throw` 和 `return` 等控制運算式。因此在缺少值時，`?:` 可以簡潔地立即失敗或提早離開：
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+在迴圈中，`continue` 跳過缺少的值，`break` 結束迴圈：
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

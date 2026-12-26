@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Literal rỗng lấy kiểu của giá trị: `m[key] ?: []` trên `Map[String, List[Int]]` là một `List[Int]`.
 - Hai kiểu chỉ có chung `Object` là lỗi: E0001 với `?:`, E0005 với phương thức.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis với biểu thức điều khiển ở bên phải
 
 Vế phải của `?:` có thể là bất kỳ biểu thức nào, kể cả biểu thức điều khiển như `throw` và `return`. Nhờ vậy `?:` là cách ngắn gọn để báo lỗi ngay hoặc thoát sớm khi thiếu giá trị:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+Trong vòng lặp, `continue` bỏ qua giá trị vắng mặt và `break` kết thúc vòng lặp:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

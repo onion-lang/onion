@@ -2351,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: 27d3e709b5 -->
+<!-- en: 09e6753e9f -->
 ## Modul Format
 
 Gut lesbare, vom Gebietsschema unabhängige Formatierung (`onion.Format`): Tausendertrennung, Nachkommastellen, Größen und Zeitdauern. Für die Tausendertrennung einer ganzen Zahl verwenden Sie `Format::integer`; `Format::number` trennt die Tausender eines `Double` und rundet auf eine feste Zahl von Nachkommastellen.
@@ -2376,6 +2376,7 @@ val price = 1234.5
 val n = 42
 println("#{price:.2f}")       // 1234.50
 println("#{price:,.2f}")      // 1,234.50
+println("#{price:,}")         // 1,234.5: the decimals stay as they are
 println("#{n:05d}")           // 00042
 println("#{n:x}")             // 2a
 println("#{0.1256:.1%}")      // 12.6%

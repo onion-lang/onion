@@ -6,7 +6,7 @@ Esta página resume la sintaxis y la semántica de Onion tal como las implementa
 <!-- en: fe2f18f744 -->
 ## Estructura léxica
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Palabras clave
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Una palabra clave se puede usar como identificador entre acentos graves: `` `class` ``.
+
+Dos grupos no necesitan acentos graves donde no pueden ser palabras clave:
+
+- `type`, `record`, `instance` y `forward` son nombres salvo que les siga una declaración: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Cualquier palabra clave excepto `class`, `this`, `super` y `new` es un nombre después de `.`, `?.` o `::`, y después de `def` con una firma: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` sigue reservada, pero está retirada: usarla es el error E0117. Escribe `this` para la instancia actual.
 

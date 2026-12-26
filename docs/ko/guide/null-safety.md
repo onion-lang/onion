@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - 빈 리터럴은 값의 타입을 따릅니다. `Map[String, List[Int]]`에서 `m[key] ?: []`는 `List[Int]`입니다.
 - 두 타입의 공통점이 `Object`뿐이면 오류입니다. `?:`는 E0001, 메서드는 E0005입니다.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### 오른쪽에 제어 식을 쓰는 엘비스
 
 `?:`의 오른쪽에는 `throw`나 `return` 같은 제어 흐름 식을 포함해 어떤 식이든 올 수 있습니다. 그래서 값이 없을 때 바로 실패하거나 일찍 빠져나가는 코드를 간결하게 쓸 수 있습니다.
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+반복문에서 `continue`는 없는 값을 건너뛰고 `break`는 반복문을 끝냅니다.
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

@@ -6,7 +6,7 @@ Halaman ini merangkum sintaks dan semantik Onion seperti yang diimplementasikan 
 <!-- en: fe2f18f744 -->
 ## Struktur Leksikal
 
-<!-- en: 61905ad2ee -->
+<!-- en: aacfefb60c -->
 ### Kata Kunci
 
 ```
@@ -23,6 +23,11 @@ yield
 ```
 
 Kata kunci dapat dipakai sebagai pengenal dengan mengapitnya dengan backtick: `` `class` ``.
+
+Dua kelompok tidak memerlukan backtick di tempat yang tidak memungkinkannya menjadi kata kunci:
+
+- `type`, `record`, `instance`, dan `forward` adalah nama kecuali diikuti sebuah deklarasi: `val type = 1`, `record Token(type: Kind)`, `foreach record in rows { }`.
+- Kata kunci apa pun selain `class`, `this`, `super`, dan `new` adalah nama setelah `.`, `?.`, atau `::`, dan setelah `def` yang punya tanda tangan: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
 
 `self` dicadangkan tetapi sudah ditiadakan: itu kesalahan E0117. Tulis `this` untuk instans saat ini.
 

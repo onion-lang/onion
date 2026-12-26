@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Boş bir sabit, değerin tipini alır: `Map[String, List[Int]]` üzerinde `m[key] ?: []` bir `List[Int]`'tir.
 - Yalnızca `Object`'i paylaşan iki tip hatadır: `?:` için E0001, metot için E0005.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Sağında Denetim İfadesi Olan Elvis
 
 `?:` işlecinin sağında, `throw` ve `return` gibi denetim akışı ifadeleri dahil her ifade bulunabilir. Bu yüzden `?:`, bir değer eksik olduğunda hemen hata vermenin veya erken çıkmanın kısa bir yoludur:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+Bir döngüde `continue` eksik bir değeri atlar, `break` ise döngüyü bitirir:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

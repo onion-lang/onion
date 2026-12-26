@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Literal kosong mengambil tipe nilainya: `m[key] ?: []` pada `Map[String, List[Int]]` adalah `List[Int]`.
 - Dua tipe yang hanya sama-sama berupa `Object` adalah kesalahan: E0001 untuk `?:`, E0005 untuk metode.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis dengan Ekspresi Kendali di Sebelah Kanan
 
 Sisi kanan `?:` boleh berupa ekspresi apa pun, termasuk ekspresi alur kendali seperti `throw` dan `return`. Jadi `?:` adalah cara ringkas untuk segera gagal atau keluar lebih awal saat nilai tidak ada:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+Di dalam perulangan, `continue` melewati nilai yang tidak ada dan `break` mengakhiri perulangan:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

@@ -134,7 +134,7 @@ val other: Shape = found.getOrElse(new Square(2))
 - Ein leeres Literal übernimmt den Typ des Werts: `m[key] ?: []` bei einer `Map[String, List[Int]]` ist eine `List[Int]`.
 - Zwei Typen, die nur `Object` gemeinsam haben, sind ein Fehler: E0001 bei `?:`, E0005 bei einer Methode.
 
-<!-- en: 2b5ea1052f -->
+<!-- en: 68d181a7ae -->
 ### Elvis mit einem Kontrollausdruck auf der rechten Seite
 
 Rechts von `?:` darf jeder Ausdruck stehen, auch Kontrollflussausdrücke wie `throw` und `return`. Damit können Sie knapp formulieren, dass bei einem fehlenden Wert sofort ein Fehler ausgelöst oder früh zurückgekehrt wird:
@@ -150,6 +150,19 @@ def lenOrDefault(s: String?, default: Int): Int {
   // If s is null, return early from the method
   val v: String = s ?: return default
   return v.length()
+}
+```
+
+In einer Schleife überspringt `continue` einen fehlenden Wert, und `break` beendet die Schleife:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
 }
 ```
 

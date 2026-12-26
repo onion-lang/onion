@@ -34,10 +34,12 @@ public:
       assertFailure(-1, runScript("def main(args: String[]): Int { var t: String? = \"yo\"\n if t != null { t = null\n return t.length() }\n return -1 }", "None"))
     }
 
-    test("keeps a var reassigned ELSEWHERE in the body mutable (not narrowed)") {
-      // t is reassigned later in the method (outside the guard), so the whole-body
-      // scan marks it mutable; the check must not narrow it.
-      assertFailure(-1, runScript("class C { public: static def go(s: String?): Int { var t: String? = s\n if t != null { return t.length() }\n t = \"x\"\n return t.length() } }\n def main(args: String[]): Int { return C::go(\"ab\") }", "None"))
+    test("a var reassigned ELSEWHERE in the body is a String where it was given one") {
+      assertSuccess(2, runScript("class C { public: static def go(s: String?): Int { var t: String? = s\n if t != null { return t.length() }\n t = \"x\"\n return t.length() } }\n def main(args: String[]): Int { return C::go(\"ab\") }", "None"))
+    }
+
+    test("a var reassigned ELSEWHERE in the body to what may be null stays nullable") {
+      assertFailure(-1, runScript("class C { public: static def go(s: String?): Int { var t: String? = s\n if t != null { return t.length() }\n t = s\n return t.length() } }\n def main(args: String[]): Int { return C::go(\"ab\") }", "None"))
     }
   }
 }

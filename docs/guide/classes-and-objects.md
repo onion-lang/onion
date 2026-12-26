@@ -649,8 +649,8 @@ println(100 - total)                             // 36.00
 - The other operand, on either side, is the same type, an `Int` or a `Long`. A `Double` is E0001: it is not exact.
 - `/` on a `BigDecimal` keeps 34 significant digits, rounding half to even. To choose, call
   `a.divide(b, 2, RoundingMode::HALF_UP)`.
-- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`,
-  or `a.signum() == 0` for zero. `a == 0` is E0001.
+- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`.
+  Beside a number, `==` compares the value: `a == 0` holds for `0.00`.
 
 ## Enums
 

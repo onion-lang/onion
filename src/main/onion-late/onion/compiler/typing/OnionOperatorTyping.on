@@ -424,9 +424,14 @@ public:
     return null
   }
 
+  def operandOfEquals(side: AST.Expression, other: AST.Expression, context: LocalContext): TypedAST.Term? {
+    val term = typed(side, context)
+    return if other is AST.NullLiteral { host.askedForNull(side, term, context) } else { term }
+  }
+
   def processEquals(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
-    val l0 = typed(node.lhs(), context)
-    val r0 = typed(node.rhs(), context)
+    val l0 = operandOfEquals(node.lhs(), node.rhs(), context)
+    val r0 = operandOfEquals(node.rhs(), node.lhs(), context)
     if l0 == null || r0 == null { return Absent::noTerm() }
     val left = l0 as TypedAST.Term
     val right = r0 as TypedAST.Term
@@ -582,8 +587,8 @@ public:
   }
 
   def processRefEquals(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
-    val l0 = typed(node.lhs(), context)
-    val r0 = typed(node.rhs(), context)
+    val l0 = operandOfEquals(node.lhs(), node.rhs(), context)
+    val r0 = operandOfEquals(node.rhs(), node.lhs(), context)
     if l0 == null || r0 == null { return Absent::noTerm() }
     var left = l0 as TypedAST.Term
     var right = r0 as TypedAST.Term

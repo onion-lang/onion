@@ -69,6 +69,7 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `p: P[String, Int]` に対する `val r: P[Object, Int] = p.copy(y = 3)` | E0000 | `new P[Object, Int](p.x(), 3)` |
 | ジェネリックなクラスの中の `t = u`（`t: T`、`u: U`） | E0000 | 本当に `T` なら `t = (u as T)` |
 | `class Mid[U] extends Box[U]` の中の `get().toString()` | E0057。`U` は null かもしれません | `get()?.toString()` |
+| `String?` の `var` である `s` に `s = "a"` と代入したあとの `val l = [s]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 | `if t.due() != null` のあとの `val l = [t.due()]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 | `case null =>` のあとの `case k =>` で、`val l = [k]` を `List[Int?]` として使う | E0000。`List[Int]` です | `val l: List[Int?] = ...` |
 | `var r = if b { Result::ok(1) } else { Result::err("no") }` のあとの `r = Result::ok("x")` | E0000。`Result[Int, String]` です | `var r: Result[Object, String] = ...` |

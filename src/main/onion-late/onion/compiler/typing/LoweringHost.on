@@ -127,7 +127,7 @@ public:
     while it.hasNext() {
       val entry = it.next()
       val name = entry.getKey()
-      if !changed.contains(name) && (update == null || !bodyContext.assignedNames(update).contains(name)) {
+      if (!changed.contains(name) || FlowNarrowingGuard::settles(condition, name, whenTrue)) && (update == null || !bodyContext.assignedNames(update).contains(name)) {
         context.addFlowNarrowing(name, entry.getValue())
       }
     }

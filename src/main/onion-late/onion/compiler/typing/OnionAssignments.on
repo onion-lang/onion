@@ -145,6 +145,18 @@ final class OnionAssignments {
     return typeAssignment(new AST.Assignment(node.location(), lhs, value), context)
   }
 
+  /** `x = new N(1)` makes an `N?` variable an `N` until something else may assign it. */
+  def noteNonNull(name: String, declared: TypedAST.Type, value: TypedAST.Term, context: LocalContext): void {
+    context.noteAssigned(null, null)
+    val narrowed: TypedAST.Type? = OnionNarrowings::nonNull(declared)
+    if narrowed == null { return }
+    val given = value.`type`()
+    if given.isNullType() || given.isBottomType() || OnionNarrowings::nonNull(given) != null { return }
+    // A Java box has no `?` and may still be null, which an `Int` cannot be.
+    if (narrowed as TypedAST.Type).isBasicType() && !given.isBasicType() { return }
+    context.noteAssigned(name, narrowed)
+  }
+
   def processImplicitStaticFieldAssign(owner: Object, field: TypedAST.FieldRef, node: AST.Assignment, context: LocalContext): TypedAST.Term {
     val value = typed(node.rhs(), context, field.`type`())
     // A top-level `var` is flow-narrowed by its name; a reassignment ends that.
@@ -165,6 +177,8 @@ final class OnionAssignments {
     if bottom(v) { return v }
     val term = assignToVariable(field.name(), node.rhs(), field.`type`(), v)
     if term == null { return Absent::noTerm() }
+    // As for a check on it: only a top-level `var` that no function assigns.
+    if host.fieldFlowNarrowed(field.name()) != null { noteNonNull(field.name(), field.`type`(), v, context) }
     return host.setStaticFieldOf(owner, field, term)
   }
 
@@ -209,6 +223,7 @@ public:
     val leftType = bind.tp()
     val assigned = assignToVariable(id.name(), node.rhs(), leftType, value)
     if assigned == null { return Absent::noTerm() }
+    noteNonNull(id.name(), leftType, value, context)
     return new TypedAST.SetLocal(bind.frameIndex(), bind.index(), leftType, assigned)
   }
 

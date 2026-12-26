@@ -106,6 +106,9 @@ requires unwrapping:
 - Smart casts: `if x != null { ... }` narrows immutable locals and
   never-assigned parameters; `is`-checks narrow similarly, and `!(cond)`
   swaps which branch narrows
+- A `var` is narrowed by a check or by assigning it a non-null value, until
+  something may assign it again. After an `if`, what holds at the end of every
+  branch still holds
 - The same holds for a path that gives one value each time, such as
   `task.due()`: record components and `val` fields, from an immutable local,
   `this` or a static `val`. `a?.b() != null` narrows both `a` and `a.b()`

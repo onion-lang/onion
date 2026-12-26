@@ -390,6 +390,9 @@ public:
 
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     lowering.translate(node, context)
+  /** A statement of the script itself, with what the ones before it settled about a `var`. */
+  def typeStatement(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    FlowNarrowingGuard::typeElement(bodyContext, node, context, () -> translate(node, context))
 
   def foreignValue(name: String): Object[]? {
     val foreign = typing.foreignValues()

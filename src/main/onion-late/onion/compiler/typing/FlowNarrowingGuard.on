@@ -2,13 +2,19 @@ module onion.compiler.typing
 
 import {
   onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
   onion.compiler.LocalContext
   onion.compiler.typing.session.BodyTypingContext
+  onion.compiler.TypedAST
+  java.util.HashMap
   java.util.HashSet
   java.util.function.Supplier
 }
 
-/** End flow narrowings at the first element that can change the narrowed variable. */
+/**
+ * Keeps the facts about a `var` right from one statement to the next. One that may change
+ * the variable ends them; `x = new N()`, and an `if` whose branches agree, leave new ones.
+ */
 final class FlowNarrowingGuard {
   static def clear(context: LocalContext, names: HashSet[String]): void {
     foreach name in names { context.clearFlowNarrowing(name) }
@@ -22,8 +28,17 @@ final class FlowNarrowingGuard {
     return true
   }
 
-public:
-  static def typeElement[A](body: BodyTypingContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
+  /** `x` of `x = v` or `x += v`; null for any other element. */
+  static def assignedId(body: BodyTypingContext, element: AST.Node): String? {
+    if !(element is AST.BinaryExpression) { return null }
+    val lhs = (element as AST.BinaryExpression).lhs()
+    if !(lhs is AST.Id) { return null }
+    val name = (lhs as AST.Id).name()
+    return if element is AST.Assignment || body.assignedNames(element).contains(name) { name } else { null }
+  }
+
+  /** Types the element; ends the facts about what it assigns, unless they hold to its end. */
+  static def typeGuarded[A](body: BodyTypingContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
     val narrowed = context.flowNarrowedNames()
     if narrowed.isEmpty() { return typeIt.get() }
     val assigned = body.assignedNames(element)
@@ -34,10 +49,8 @@ public:
     if hit.isEmpty() { return typeIt.get() }
 
     // In x = f(x), the old value is still valid on the right. The assignment updates x.
-    if element is AST.Assignment {
-      val assignment = element as AST.Assignment
-      if assignment.lhs() is AST.Id && unchanged(body, assignment.rhs(), hit) { return typeIt.get() }
-    }
+    // So it is in x += 1.
+    if assignedId(body, element) != null && unchanged(body, (element as AST.BinaryExpression).rhs(), hit) { return typeIt.get() }
     // Each branch starts with the facts that survived the condition.
     if element is AST.IfExpression && unchanged(body, (element as AST.IfExpression).condition(), hit) {
       try {
@@ -48,5 +61,72 @@ public:
     }
     clear(context, hit)
     return typeIt.get()
+  }
+
+  static def assigns(node: AST.Node, name: String): Boolean = AssignedVariableScanner::scan(node).contains(name)
+
+  /** `(name = v) != null`, where `v` leaves `name` alone. */
+  static def checksAssigned(comparison: AST.BinaryExpression, name: String): Boolean {
+    val side = if comparison.rhs() is AST.NullLiteral { comparison.lhs() } else { comparison.rhs() }
+    if !(comparison.rhs() is AST.NullLiteral || comparison.lhs() is AST.NullLiteral) || !(side is AST.Assignment) { return false }
+    val written = side as AST.Assignment
+    return written.lhs() is AST.Id && (written.lhs() as AST.Id).name() == name && !assigns(written.rhs(), name)
+  }
+
+  static def eitherSettles(both: AST.BinaryExpression, name: String, whenTrue: Boolean): Boolean =
+    settles(both.lhs(), name, whenTrue) && !assigns(both.rhs(), name) || settles(both.rhs(), name, whenTrue) && !assigns(both.lhs(), name)
+
+public:
+  /** Whether a condition that assigns `name` also says, by its outcome, that the new value is not null. */
+  static def settles(condition: AST.Node, name: String, whenTrue: Boolean): Boolean {
+    if condition is AST.NotEqual { return whenTrue && checksAssigned(condition as AST.BinaryExpression, name) }
+    if condition is AST.Equal { return !whenTrue && checksAssigned(condition as AST.BinaryExpression, name) }
+    if condition is AST.LogicalAnd { return whenTrue && eitherSettles(condition as AST.BinaryExpression, name, true) }
+    if condition is AST.LogicalOr { return !whenTrue && eitherSettles(condition as AST.BinaryExpression, name, false) }
+    return false
+  }
+
+  /**
+   * What holds after an `if`: what holds at the end of every branch that gets there. Null
+   * stands for a branch that does not, as after a `return`.
+   */
+  static def join(first: Map[String, TypedAST.Type]?, second: Map[String, TypedAST.Type]?): Map[String, TypedAST.Type]? {
+    if first == null { return second }
+    if second == null { return first }
+    val out = new HashMap[String, TypedAST.Type]()
+    foreach (name, tp) in (first as Map[String, TypedAST.Type]) {
+      val other: TypedAST.Type? = (second as Map[String, TypedAST.Type]).get(name)
+      if other != null {
+        val o = other as TypedAST.Type
+        if TypedAST.TypeRules::isAssignable(tp, o) {
+          out.put(name, tp)
+        } else if TypedAST.TypeRules::isAssignable(o, tp) {
+          out.put(name, o)
+        }
+      }
+    }
+    return out
+  }
+
+  static def typeElement[A](body: BodyTypingContext, element: AST.Node, context: LocalContext, typeIt: Supplier[A]): A {
+    if element is AST.IfExpression {
+      context.noteBranchesEnd(null)
+      val typed = typeGuarded(body, element, context, typeIt)
+      val end = context.takeBranchesEnd()
+      if end != null {
+        foreach (name, tp) in (end as Map[String, TypedAST.Type]) { context.addFlowNarrowing(name, tp) }
+      }
+      return typed
+    }
+    val target = assignedId(body, element)
+    if target != null {
+      context.noteAssigned(null, null)
+      val typed = typeGuarded(body, element, context, typeIt)
+      val name = target as String
+      val tp = context.takeAssigned(name)
+      if tp != null { context.addFlowNarrowing(name, tp as TypedAST.Type) }
+      return typed
+    }
+    return typeGuarded(body, element, context, typeIt)
   }
 }

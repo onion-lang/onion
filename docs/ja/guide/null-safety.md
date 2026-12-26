@@ -221,19 +221,24 @@ def firstNonEmpty(lines: List[String]): String {
 }
 ```
 
-チェックされた分岐の中では、変数に再代入するまで絞り込みが続きます。再代入するかもしれない文（入れ子の `if` やループ）の後では、絞り込みは終わります。
+代入でも絞り込まれます。`x = new Node(1)` を実行した後の `x` は `Node` です。
 
 ```onion
-var shortest: String? = null
-foreach s: String in words {
-  if shortest == null {
-    shortest = s
-  } else {
-    if shortest.length() > s.length() { shortest = s }   // 条件の中では絞り込まれる
-    // ここでは shortest は String? に戻る。上の `if` が再代入したかもしれないため
-  }
+class Node(val value: Int) {}
+
+def valueOf(given: Node?): Int {
+  var node = given
+  if node == null { node = new Node(1) }
+  return node.value       // どちらを通っても null ではない
 }
+
+println(valueOf(null))    // 1
 ```
+
+- `if` の後では、すべての分岐の終わりで成り立つことが、そのまま成り立ちます。`return` や `throw` で終わる分岐は数えません。
+- `null` や、null かもしれない値を代入すると、絞り込みは終わります。
+- 変数に代入するループ、`try`、`match` の後でも終わります。その部分は実行されなかったかもしれないためです。
+- トップレベルの `var` でも同じです。ただし、関数やラムダが代入する `var` は絞り込まれません。
 
 定番の読み取りループ `while (line = next()) != null { ... }` も同様で、`line` はループ本体の先頭で絞り込まれます。使用の**後**の再代入は絞り込みを取り消しませんが、クロージャに捕捉された `var` はクロージャ内では nullable のままです（クロージャは変数が変わった後に実行されうるため）。
 

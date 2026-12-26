@@ -69,6 +69,7 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 | `val r: P[Object, Int] = p.copy(y = 3)`, with `p: P[String, Int]` | E0000 | `new P[Object, Int](p.x(), 3)` |
 | `t = u` in a generic class, with `t: T` and `u: U` | E0000 | `t = (u as T)`, if it really is a `T` |
 | `get().toString()` in `class Mid[U] extends Box[U]` | E0057: `U` may be null | `get()?.toString()` |
+| `val l = [s]` after `s = "a"`, where `s` is a `String?` `var`, used as a `List[String?]` | E0000: a `List[String]` | `val l: List[String?] = ...` |
 | `val l = [t.due()]` after `if t.due() != null`, used as a `List[String?]` | E0000: a `List[String]` | `val l: List[String?] = ...` |
 | `val l = [k]` in `case k =>` after `case null =>`, used as a `List[Int?]` | E0000: a `List[Int]` | `val l: List[Int?] = ...` |
 | `var r = if b { Result::ok(1) } else { Result::err("no") }`, then `r = Result::ok("x")` | E0000: a `Result[Int, String]` | `var r: Result[Object, String] = ...` |

@@ -3,6 +3,7 @@ module onion.compiler.typing
 import {
   onion.compiler.toolbox.OnionTypeForms
   java.util.ArrayList
+  java.util.Map
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
   onion.compiler.Items
@@ -102,6 +103,7 @@ final class OnionBlockElements {
       }
       return host.block(statements(lowered))
     } finally {
+      context.noteBlockEnd()
       host.restoreNarrowings(context, saved)
     }
   }
@@ -114,16 +116,22 @@ final class OnionBlockElements {
     host.addNarrowings(context, narrowing, true)
     host.addFlowNarrowings(context, narrowing, true, node.condition(), nodeSlot(null))
     val thenBlock = host.translate(node.thenBlock(), context)
+    val thenEnd: Map[String, TypedAST.Type]? = if isTerminating(thenBlock) { null } else { context.takeBlockEnd() }
     host.restoreNarrowings(context, saved)
 
     var elseBlock: TypedAST.ActionStatement? = null
     val elseNode: Object? = node.elseBlock()
-    if elseNode != null {
-      host.addNarrowings(context, narrowing, false)
-      host.addFlowNarrowings(context, narrowing, false, node.condition(), nodeSlot(null))
+    host.addNarrowings(context, narrowing, false)
+    host.addFlowNarrowings(context, narrowing, false, node.condition(), nodeSlot(null))
+    var elseEnd: Map[String, TypedAST.Type]? = null
+    if elseNode == null {
+      elseEnd = context.flowFacts()
+    } else {
       elseBlock = host.translate(node.elseBlock(), context)
-      host.restoreNarrowings(context, saved)
+      if !isTerminating(elseBlock) { elseEnd = context.takeBlockEnd() }
     }
+    host.restoreNarrowings(context, saved)
+    context.noteBranchesEnd(FlowNarrowingGuard::join(thenEnd, elseEnd))
 
     // Guard-clause smart cast: when a branch always exits, the opposite condition holds
     // for the rest of the enclosing block, which bounds it.

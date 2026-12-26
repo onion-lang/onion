@@ -155,8 +155,7 @@ public:
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))
     }
 
-    test("a BigDecimal compared with 0, and a default of another type") {
-      assert(text("println(java.math.BigDecimal::ONE == 0)\n").contains("a.signum() == 0"))
+    test("a BigDecimal compared with a Double, and a default of another type") {
       assert(text("println(java.math.BigDecimal::ONE > 0.5)\n").contains("new BigDecimal(\"0.5\")"))
       assert(text("val n: Int? = null\nprintln(n ?: \"none\")\n").contains("{a ?: \"none\"}"))
       assert(!text("val n: Int = 1\nprintln(n ?: \"none\")\n").contains("{a ?: \"none\"}"))

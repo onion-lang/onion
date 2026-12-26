@@ -2,14 +2,13 @@ import { regression.ShellSuite }
 
 /**
  * An `Int`, `Char`, `Double` or `Boolean` literal case matches a value typed `Object` or
- * `Number` by boxing the literal and comparing with `==`, as a `String` literal case does
- * (issue #3944). It used to be E0000 "type Object is expected, but type Int is used".
+ * `Number`, as `==` compares the two: `2` matches the Long 2 too (issue #3944). It used to be E0000 "type Object is expected, but type Int is used".
  */
 class MatchLiteralOnObjectSpec extends ShellSuite {
 public:
   def this {
     test("primitive literal cases match an Object scrutinee") {
-      assertSuccess("small,char,dbl,yes,str,other,other", runScript("""def classify(x: Object): String = x match {
+      assertSuccess("small,char,dbl,yes,str,other,small", runScript("""def classify(x: Object): String = x match {
   case 1 | 2 | 3 => "small"
   case 'c' => "char"
   case 2.5 => "dbl"

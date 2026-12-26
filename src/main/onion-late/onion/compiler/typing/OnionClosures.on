@@ -674,7 +674,7 @@ final class OnionClosures {
       val term: TypedAST.Term? = host.typed(node.body(), context, typeSlot(template))
       if term != null {
         translated = true
-        tailType = lastTerm(term as TypedAST.Term).`type`()
+        tailType = host.openForm(lastTerm(term as TypedAST.Term))
       }
     } else {
       val statement: TypedAST.ActionStatement? = host.translate(node.body(), context)
@@ -702,6 +702,9 @@ final class OnionClosures {
     var candidates = baseTypes
     if !nonVoid.isEmpty() { candidates = nonVoid }
     if candidates.isEmpty() { return TypedAST.BasicType::VOID }
+    val agreed: TypedAST.Type? = host.agreement(candidates)
+    if agreed != null { return host.closedForm(agreed as TypedAST.Type) }
+    for var i: Int = 0; i < candidates.size(); i++ { candidates.set(i, host.closedForm(candidates.get(i))) }
     var current = candidates.get(0)
     for var i: Int = 1; i < candidates.size(); i++ {
       val next: TypedAST.Type? = host.leastUpperBound(node, current, candidates.get(i))

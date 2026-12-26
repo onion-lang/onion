@@ -104,6 +104,15 @@ final class OnionTryExpressions {
       for var i: Int = 0; i < count; i++ { catchTerms[i] = terms[i + 1] }
     }
 
+    if count > 0 && (branchExpected == null || host.mentionsOpenVariable(branchExpected as TypedAST.Type)) {
+      val terms: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+      terms.add(tryTerm)
+      foreach term in catchTerms { terms.add(term) }
+      host.settleOpen(terms)
+      tryTerm = terms[0]
+      for var i: Int = 0; i < count; i++ { catchTerms[i] = terms[i + 1] }
+    }
+
     var resultType: TypedAST.Type? = null
     if count == 0 {
       resultType = tryTerm.`type`()

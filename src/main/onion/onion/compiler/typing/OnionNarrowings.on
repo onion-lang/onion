@@ -81,16 +81,6 @@ final class OnionNarrowings {
   /** The check was written `this.field`: only a field, never a local of that name, is meant. */
   static def namesField(e: Object): Boolean = e is AST.MemberSelection
 
-  /** The non-null form of a nullable type; null when the type is not nullable. */
-  static def nonNull(tp: Object): TypedAST.Type? {
-    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
-    if tp is TypedAST.TypeVariableType {
-      val tv = tp as TypedAST.TypeVariableType
-      if tv.nullability() == TypedAST.Nullability::Nullable { return tv.nonNullView() as TypedAST.Type }
-    }
-    return null
-  }
-
   /**
    * What a null check tells about a local. A box such as `Integer`, read from Java, has no `?`
    * but may be null; the check settles that, so it narrows to its own type.
@@ -134,8 +124,15 @@ final class OnionNarrowings {
     return null
   }
 
+  /** `x` of `(x = v) != null`, which asks about `x`; null for any other expression. */
+  static def assignedLocal(e: Object): AST.Id? {
+    if !(e is AST.Assignment) { return null }
+    val lhs: Object = (e as AST.Assignment).lhs()
+    return if lhs is AST.Id { lhs as AST.Id } else { null }
+  }
+
   static def mayBeChecked(e: Object): Boolean =
-    checkedName(e) != null || e is AST.Indexing || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
+    checkedName(e) != null || assignedLocal(e) != null || e is AST.Indexing || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
 
   static def both(positive: Boolean, first: TypeNarrowingAnalysis.NarrowingInfo, second: TypeNarrowingAnalysis.NarrowingInfo): TypeNarrowingAnalysis.NarrowingInfo =
     if positive {
@@ -158,6 +155,8 @@ final class OnionNarrowings {
   /** `e != null`, or `e == null` when not `positive`. `a?.b()` is not null only when `a` is not. */
   def checked(e: AST.Expression, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     if checkedName(e) != null { return nullCheck(e, context, positive, ask) }
+    val local = assignedLocal(e)
+    if local != null { return nullCheck(local, context, positive, ask) }
     if e is AST.Indexing { return found(e, context, positive, ask) }
     val on = receiver(e)
     if on == null {
@@ -199,6 +198,16 @@ final class OnionNarrowings {
   }
 
 public:
+  /** The non-null form of a nullable type; null when the type is not nullable. */
+  static def nonNull(tp: Object): TypedAST.Type? {
+    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    if tp is TypedAST.TypeVariableType {
+      val tv = tp as TypedAST.TypeVariableType
+      if tv.nullability() == TypedAST.Nullability::Nullable { return tv.nonNullView() as TypedAST.Type }
+    }
+    return null
+  }
+
   def this { }
 
   def extract(condition: AST.Expression, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {

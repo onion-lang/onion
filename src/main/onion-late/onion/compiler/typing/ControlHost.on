@@ -46,16 +46,6 @@ public:
   }
 
   // Allow flow narrowing only for script variables that deferred code cannot reassign.
-  def fieldFlowNarrowed(name: String): TypedAST.Type {
-    val top = bodyContext.topLevelClass()
-    if top == null { return Absent::noType() }
-    val field: TypedAST.FieldRef? = top.field(name)
-    if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
-        bodyContext.deferredAssignedNames().contains(name) { return Absent::noType() }
-    val tp = field.`type`()
-    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
-    return Absent::noType()
-  }
   def stablePath(e: AST.Expression, context: LocalContext): StablePath? {
     if !StablePaths::mayBe(e) { return null }
     val term: TypedAST.Term? = typedQuietly(e, context, Absent::noType())
@@ -108,7 +98,7 @@ public:
     val flows = mutable.entrySet().iterator()
     while flows.hasNext() {
       val entry = flows.next()
-      if !changed.contains(entry.getKey()) { context.addFlowNarrowing(entry.getKey(), entry.getValue()) }
+      if !changed.contains(entry.getKey()) || FlowNarrowingGuard::settles(condition, entry.getKey(), whenTrue) { context.addFlowNarrowing(entry.getKey(), entry.getValue()) }
     }
   }
   def leastUpperBoundSilently(node: AST.Node, left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =

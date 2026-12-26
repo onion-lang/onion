@@ -69,8 +69,11 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `p: P[String, Int]` に対する `val r: P[Object, Int] = p.copy(y = 3)` | E0000 | `new P[Object, Int](p.x(), 3)` |
 | ジェネリックなクラスの中の `t = u`（`t: T`、`u: U`） | E0000 | 本当に `T` なら `t = (u as T)` |
 | `class Mid[U] extends Box[U]` の中の `get().toString()` | E0057。`U` は null かもしれません | `get()?.toString()` |
+| `String?` の `var` である `s` に `s = "a"` と代入したあとの `val l = [s]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 | `if t.due() != null` のあとの `val l = [t.due()]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 | `case null =>` のあとの `case k =>` で、`val l = [k]` を `List[Int?]` として使う | E0000。`List[Int]` です | `val l: List[Int?] = ...` |
+| `var r = if b { Result::ok(1) } else { Result::err("no") }` のあとの `r = Result::ok("x")` | E0000。`Result[Int, String]` です | `var r: Result[Object, String] = ...` |
+| `val rs = [Result::ok(1), Result::err("no")]` を `List[Object]` として使う | E0000。`List[Result[Int, String]]` です | `val rs: List[Object] = ...` |
 | `w match { case W(s: String) => 5 }` で、`W` がほかの値も持てる | E0129。sealed な型では E0042 | 残りのケース、または `case _ =>` |
 
 ## クラス・レコード・enum
@@ -160,3 +163,4 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `Result.Err` を返す `db.transaction` のブロック | 更新が残る | 更新が取り消される | トランザクションの外で更新する |
 | `Server` に送られた、10 MiB を超える本文 | 読む | 413 で断る | `server.maxBodySize(...)` |
 | `server.handle` に渡すパスの `:id` | その文字だけ | どの区切りにも一致する | `:` のないパス |
+| `Json::parse("{\"n\": 3}") as Map[String, Object?]` のあとの `m["n"] == 3` や、`match` の `case 3` | `false`。JSONの3は `Long` です | `true` | `java.util.Objects::equals(m["n"], 3)` |

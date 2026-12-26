@@ -1,6 +1,8 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.Absent
+  onion.compiler.Modifier
   onion.compiler.AST
   onion.compiler.ClassTable
   onion.compiler.ContractMode
@@ -80,6 +82,17 @@ public:
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
+  /** The type of a top-level `var` without its `?`; null when a function may assign it. */
+  def fieldFlowNarrowed(name: String): TypedAST.Type {
+    val top = bodyContext.topLevelClass()
+    if top == null { return Absent::noType() }
+    val field: TypedAST.FieldRef? = top.field(name)
+    if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
+        bodyContext.deferredAssignedNames().contains(name) { return Absent::noType() }
+    val tp = field.`type`()
+    if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
+    return Absent::noType()
+  }
   def saveNarrowings(context: LocalContext): Object =
     context.saveNarrowings()
   def restoreNarrowings(context: LocalContext, saved: Object): void =
@@ -121,6 +134,34 @@ public:
     val settled = OpenTypeVariables::settle(left, right, bodyContext.typeParams())
     if settled != null { return settled as TypedAST.Type }
     return TypeCheckingHelpers::leastUpperBound(bodyContext.table(), left, right, bodyContext.rootClass(), new BranchJoin(bodyContext, node))
+  }
+  /** The type of `term`, with a variable in each place its call left open: `Result[Int, ?]` for `Result::ok(1)`. */
+  def openForm(term: TypedAST.Term): TypedAST.Type =
+    OpenResults::openForm(term, bodyContext.openForms(), bodyContext.rootClass()) ?: term.`type`()
+  /** `Result[Int, String]` for `Result::ok(1)` beside `Result::err("no")`; null when nothing was open, or they differ. */
+  def agreement(types: java.util.List[TypedAST.Type]): TypedAST.Type? = OpenResults::agreement(types, bodyContext.typeParams())
+  def closedForm(t: TypedAST.Type): TypedAST.Type = OpenResults::closed(t, bodyContext.rootClass())
+  /**
+   * Gives values that stand side by side the one type they agree on, in place. The result is that
+   * type, with a variable where it is still open; null when nothing was open, or they differ.
+   */
+  def settleOpen(terms: java.util.List[TypedAST.Term]): TypedAST.Type? {
+    val forms = new java.util.ArrayList[TypedAST.Type]()
+    foreach term: TypedAST.Term in terms { forms.add(openForm(term)) }
+    val agreed = agreement(forms)
+    if agreed == null { return null }
+    val settled = closedForm(agreed as TypedAST.Type)
+    for var i: Int = 0; i < terms.size(); i++ {
+      val t = terms.get(i).`type`()
+      if !t.isBottomType() && !(t === settled) { terms.set(i, new TypedAST.AsInstanceOf(terms.get(i), settled)) }
+    }
+    return agreed
+  }
+  /** Remembers what an `if` or `match` still leaves open, for the one it stands in. */
+  def noteOpen(result: TypedAST.Term, form: TypedAST.Type?): void {
+    if form != null && OpenResults::hasLeft(form as TypedAST.Type) {
+      bodyContext.openForms().put(OpenResults::lastOf(result), form as TypedAST.Type)
+    }
   }
   /** `Shape` for `Circle` and `Square`; null when only `Object` or a Java type holds both. */
   def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =

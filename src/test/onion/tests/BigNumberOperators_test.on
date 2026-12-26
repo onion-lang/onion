@@ -66,8 +66,8 @@ return "" + (i >= 7L) + " " + (xs[0] < i) + " " + 2 * i + " " + 100 / i"""))
       assertSuccess("low", eval("""return new BigDecimal("9.5") match { case 0..10 => "low"; case _ => "high" }"""))
     }
 
-    test("== with an Int, and a Double beside one, stay E0001") {
-      assertEquals(errorCodes("val x = java.math.BigDecimal::ONE == 1", "Test.on", 10), ["E0001"])
+    test("== with an Int compares the value; a Double beside one stays E0001") {
+      assertSuccess("true false", eval("""return "" + (new BigDecimal("1.00") == 1) + " " + (BigInteger::ONE == 2)"""))
       assertEquals(errorCodes("val x = java.math.BigDecimal::ONE > 0.5", "Test.on", 10), ["E0001"])
     }
   }

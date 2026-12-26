@@ -91,6 +91,10 @@ final class LocalContext {
   var flow: Map[String, TypedAST.Type] = new HashMap[String, TypedAST.Type]()
   val announced: java.util.IdentityHashMap[AST.Node, AnnouncedDef] = new java.util.IdentityHashMap[AST.Node, AnnouncedDef]()
   val closureAssigned: HashSet[String] = new HashSet[String]()
+  var blockEnd: Map[String, TypedAST.Type]? = null
+  var branchesEnd: Map[String, TypedAST.Type]? = null
+  var assignedName: String? = null
+  var assignedType: TypedAST.Type? = null
 
 public:
   def newName(): String = generator.generate()
@@ -451,6 +455,41 @@ public:
   }
   def addClosureAssignedNames(names: Set[String]): void { closureAssigned.addAll(names) }
   def clearFlowNarrowing(name: String): void { flow.remove(name) }
+
+  // What the last typed block, `if` or assignment leaves true. FlowNarrowingGuard reads
+  // it once the element is typed, and only where the element is a statement of its own.
+
+  /** The flow facts that hold now, without those about the current scope's own variables. */
+  def noteBlockEnd(): void {
+    val out = new HashMap[String, TypedAST.Type]()
+    foreach (name, tp) in flow {
+      if lookupOnlyCurrentScope(name) == null { out.put(name, tp) }
+    }
+    blockEnd = out
+  }
+  def takeBlockEnd(): Map[String, TypedAST.Type] {
+    val end = blockEnd
+    blockEnd = null
+    return if end == null { new HashMap[String, TypedAST.Type]() } else { end as Map[String, TypedAST.Type] }
+  }
+  def flowFacts(): Map[String, TypedAST.Type] = copyFacts(flow)
+  def noteBranchesEnd(facts: Map[String, TypedAST.Type]?): void { branchesEnd = facts }
+  def takeBranchesEnd(): Map[String, TypedAST.Type]? {
+    val end = branchesEnd
+    branchesEnd = null
+    return end
+  }
+  /** `name` was given a value that is not null; `tp` is its type without the `?`. */
+  def noteAssigned(name: String?, tp: TypedAST.Type?): void {
+    assignedName = name
+    assignedType = tp
+  }
+  def takeAssigned(name: String): TypedAST.Type? {
+    val found = if name == assignedName { assignedType } else { null }
+    assignedName = null
+    assignedType = null
+    return found
+  }
 
   def withoutFlowNarrowings[A](body: java.util.function.Supplier[A]): A {
     val saved = flow

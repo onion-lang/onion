@@ -320,6 +320,10 @@ public:
     return new TypedAST.StatementBlock(cleared)
   }
 
+  /** `==` of a reference with a primitive its type may hold; null for other types. */
+  def looseEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term? =
+    ops.looseEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
+
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     ops.createEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
 
@@ -386,6 +390,9 @@ public:
 
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
     lowering.translate(node, context)
+  /** A statement of the script itself, with what the ones before it settled about a `var`. */
+  def typeStatement(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
+    FlowNarrowingGuard::typeElement(bodyContext, node, context, () -> translate(node, context))
 
   def foreignValue(name: String): Object[]? {
     val foreign = typing.foreignValues()

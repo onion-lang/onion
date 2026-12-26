@@ -1,0 +1,68 @@
+import { regression.ShellSuite }
+
+/** `==` and `match` between a number and a value typed `Object`, `Number` or `T`. */
+class ObjectNumberEqualitySpec extends ShellSuite {
+  def value(body: String): onion.tools.ShellOutcome =
+    runScript("def main(args: String[]): String {\n" + body + "\n}\n", "None")
+
+public:
+  def this {
+    test("a number read from JSON equals the number") {
+      assertSuccess("true false true true false", value("""  val m = Json::parse("{\"n\": 3, \"r\": 1.5, \"ok\": false}") as Map[String, Object]
+  return "" + (m["n"] == 3) + " " + (m["n"] != 3) + " " + (1.5 == m["r"]) + " " + (m["ok"] == false) + " " + (m["none"] == 3)"""))
+    }
+
+    test("a text that looks like the number does not equal it") {
+      assertSuccess("false", value("""  val o: Object = "3"
+  return "" + (o == 3)"""))
+    }
+
+    test("Number, Object? and a type parameter compare the same way") {
+      assertSuccess("true true true", runScript("""class M {
+public:
+  static def eq[T](a: T, b: Int): Boolean = a == b
+  static def main(args: String[]): String {
+    val n: Number = 3L
+    val o: Object? = 3L
+    return "" + (n == 3) + " " + (o == 3) + " " + M::eq(3L, 3)
+  }
+}
+""", "None"))
+    }
+
+    test("an amount is compared with a whole number") {
+      assertSuccess("true true false", value("""  val zero = new java.math.BigDecimal("0.00")
+  val none: java.math.BigDecimal? = null
+  return "" + (zero == 0) + " " + (java.math.BigInteger::TEN == 10L) + " " + (none == 0)"""))
+    }
+
+    test("large whole numbers are not rounded") {
+      assertSuccess("false true", value("""  val o: Object = 9007199254740993L
+  return "" + (o == 9007199254740992L) + " " + (o == 9007199254740993L)"""))
+    }
+
+    test("zero equals negative zero, as between two Doubles") {
+      assertSuccess("true", value("""  val o: Object = -0.0
+  return "" + (o == 0.0)"""))
+    }
+
+    test("match compares as == does") {
+      assertSuccess("three three half yes c other other", value("""  def f(o: Object): String = o match {
+    case 3 => "three"
+    case 1.5 => "half"
+    case true => "yes"
+    case 'c' => "c"
+    case _ => "other"
+  }
+  return [f(3), f(3L), f(1.5f), f(true), f('c'), f("3"), f(false)].join(" ")"""))
+    }
+
+    test("types that can never be equal are still an error") {
+      assertFailure(-1, value("""  return "" + ("a" == 1)"""))
+      assertFailure(-1, value("""  val b = new java.math.BigDecimal("1")
+  return "" + (b == true)"""))
+    }
+  }
+}
+
+new ObjectNumberEqualitySpec().run()

@@ -1059,11 +1059,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       return "xs " + operator + " [x]"
     }
     if types.length == 2 {
-      // `price == 0` would leave open whether `0.00` counts; a Double beside a BigDecimal is not exact.
+      // A Double beside a BigDecimal is not exact.
       val money = isBigNumber(types[0]) || isBigNumber(types[1])
-      if money && (operator == "==" || operator == "!=") && (isWholeNumber(types[0]) || isWholeNumber(types[1])) {
-        return "a.signum() " + operator + " 0` / `a.compareTo(b) " + operator + " 0"
-      }
       if money && (isFloating(types[0]) || isFloating(types[1])) { return "new BigDecimal(\"0.5\")" }
     }
     if operator == "~" && isClassNamed(first, "java.util.regex.Pattern") { return "re\"...\".matcher(s).find()" }

@@ -105,6 +105,7 @@ public:
   }
 
   // ---- Typing helpers ----
+  def looseEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term? = body.looseEqualsForRef(lhs, rhs)
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term = body.createEqualsForRef(lhs, rhs)
   def defaultValue(tp: TypedAST.Type): TypedAST.Term = body.defaultValue(tp)
   def ensureBoolean(node: AST.Node, term: TypedAST.Term): TypedAST.Term = control.ensureBoolean(node, term)

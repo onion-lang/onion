@@ -104,7 +104,7 @@ public:
     else { context.setReassignedNames(recorded) }
   }
   def translate(node: AST.BlockElement, context: LocalContext): TypedAST.ActionStatement =
-    body.translate(node, context)
+    body.typeStatement(node, context)
   def processClass(node: AST.ClassDeclaration): void =
     body.processClassDeclaration(node)
   def processInterface(node: AST.InterfaceDeclaration): void =

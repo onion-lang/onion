@@ -1,0 +1,67 @@
+import { regression.CompilerSuite }
+
+/**
+ * `Result::ok(1)` says nothing about its error type, nor `Result::err("no")` about its value.
+ * Side by side they are a `Result[Int, String]`, with no type written anywhere.
+ */
+class ResultsSideBySideSpec extends CompilerSuite {
+  static def number(s: String): Boolean = s.toIntOrNull() != null
+
+public:
+  def this {
+    test("the branches of an if, an else-if chain, a match and a try") {
+      val a = if number("5") { Result::ok(5) } else { Result::err("no") }
+      assertEquals(a.getOrElse(0) + 1, 6)
+      val b = if number("x") { Result::ok(1) } else if number("y") { Result::err("y") } else { Result::err("none") }
+      val typed: Result[Int, String] = b
+      assertEquals(typed, Result::err("none"))
+      val c = "z" match { case "1" => Result::ok(1) case "z" => Result::err("z") case _ => Result::err("other") }
+      assertEquals(c match { case Ok(v) => v + 1 case Err(e) => e.length() }, 1)
+      val d = try { Result::ok("q".toInt()) } catch e: NumberFormatException { Result::err("bad") }
+      assertEquals(d.getOrElse(7) + 1, 8)
+    }
+
+    test("the results of a lambda") {
+      val parsed = ["1", "z"].map { s ->
+        val n = s.toIntOrNull()
+        if n != null { Result::ok(n) } else { Result::err("bad #{s}") }
+      }
+      val typed: List[Result[Int, String]] = parsed
+      assertEquals(typed, [Result::ok(1), Result::err("bad z")])
+      val returned: List[Result[Int, String]] = ["1", "z"].map { s ->
+        if s == "1" { return Result::ok(1) }
+        return Result::err("no")
+      }
+      assertEquals(returned[1], Result::err("no"))
+      val all: Result[List[Int], String] = Result::all(["1", "2"].map { s -> if number(s) { Result::ok(s.toInt()) } else { Result::err(s) } })
+      assertEquals(all, Result::ok([1, 2]))
+    }
+
+    test("the elements of a list") {
+      val rs = [Result::ok(1), Result::err("x"), Result::ok(3)]
+      assertEquals(rs.map { r -> r.getOrElse(0) }.sum(), 4)
+    }
+
+    test("a function of one's own") {
+      assertEquals(errorCodes("""
+sealed interface Tree[T] { record Leaf[T]() conforms Tree[T]; record One[T](value: T) conforms Tree[T] }
+def leaf[T](): Tree[T] = new Tree.Leaf[T]()
+def one[T](value: T): Tree[T] = new Tree.One[T](value)
+val t = if 1 > 2 { one("a") } else { leaf() }
+val typed: Tree[String] = t
+""", "Test.on", 10), [])
+    }
+
+    test("what an argument fixes stays as it is") {
+      assertEquals(errorCodes("""
+def boxed(o: Object): Result[Object, String] = Result::ok(o)
+val r = if 1 > 2 { boxed("a") } else { Result::ok(1) }
+val typed: Result[Int, String] = r
+""", "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes("val r = if 1 > 2 { Result::ok(1) } else { Result::ok(\"a\") }\nval typed: Result[Int, String] = r\n", "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes("val r = if 1 > 2 { Result::ok(1) } else { Result::err(\"a\") }\nprintln(r.getOrElse(\"zero\"))\n", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new ResultsSideBySideSpec().run()

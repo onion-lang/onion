@@ -19,6 +19,22 @@ final class BodyHost(bodyContext: BodyTypingContext, body: TypingBodyPass) exten
   static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
 public:
+  /**
+   * `n` of `n == null` or `n ?: 0`, where a statement before settled that an `Int?` variable is
+   * an `Int`: read as declared, since asking again is needless and no mistake.
+   */
+  def askedForNull(node: AST.Expression, term: TypedAST.Term?, context: LocalContext): TypedAST.Term? {
+    if term == null || !(term as TypedAST.Term).isBasicType() || !(node is AST.Id) { return term }
+    val name = (node as AST.Id).name()
+    val fact = context.getFlowNarrowing(name)
+    if fact == null { return term }
+    context.clearFlowNarrowing(name)
+    try {
+      return typed(node, context, null)
+    } finally {
+      context.addFlowNarrowing(name, fact as TypedAST.Type)
+    }
+  }
   def findMethod(node: AST.Node, target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method =
     body.findMethod(node, target, name, params)
   def tryOperatorMethod(node: AST.Node, symbol: String, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term =

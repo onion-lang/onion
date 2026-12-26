@@ -462,12 +462,10 @@ final class OnionMatchExpressions {
     val labelTarget: TypedAST.Type = if unboxedScrutinee != null { asType(unboxedScrutinee) } else { conditionType }
     val labelType = label.`type`()
     // A primitive label against a reference scrutinee that is not a box (`Object`, `Number`,
-    // `Comparable`) is boxed and compared with `==`, as a String label is (#3944).
-    if unboxedScrutinee == null && label.isBasicType() && conditionType.isClassType() {
-      val boxedLabel: TypedAST.Term = host.boxing(label)
-      if boxedLabel.isReferenceType() && TypedAST.TypeRules::isAssignable(conditionType, boxedLabel.`type`()) {
-        return sel.createEqualsForRef(subject, new TypedAST.AsInstanceOf(boxedLabel, asType(host.rootClass())))
-      }
+    // `Comparable`) is compared as `==` compares the two (#3944).
+    if unboxedScrutinee == null && label.isBasicType() {
+      val loose = sel.looseEqualsForRef(subject, label)
+      if loose != null { return loose }
     }
     // An Int label matches a Byte/Short/Char scrutinee, compared by value as Java's switch does.
     val narrowableIntLabel = same(labelType, TypedAST.BasicType::INT) &&
@@ -1157,6 +1155,15 @@ public:
       if elseBlock != null { elseTerm = terms[caseTerms.size()] }
     }
 
+    var openForm: TypedAST.Type? = null
+    if branchExpected == null || host.mentionsOpenVariable(branchExpected as TypedAST.Type) {
+      val terms: List[TypedAST.Term] = new ArrayList[TypedAST.Term](caseTerms)
+      if elseBlock != null { terms.add(elseTerm as TypedAST.Term) }
+      openForm = host.settleOpen(terms)
+      for var i: Int = 0; i < caseTerms.size(); i++ { caseTerms[i] = terms[i] }
+      if elseBlock != null { elseTerm = terms[caseTerms.size()] }
+    }
+
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
       // A value with no default has nothing to yield when no case matches (#3945). A match
@@ -1243,6 +1250,8 @@ public:
     val parts = new TypedAST.Term[2]
     parts[0] = host.statementTerm(statement, TypedAST.BasicType::VOID, node.location())
     parts[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
-    return new TypedAST.Begin(node.location(), parts)
+    val whole = new TypedAST.Begin(node.location(), parts)
+    host.noteOpen(whole, openForm)
+    return whole
   }
 }

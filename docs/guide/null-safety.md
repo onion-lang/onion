@@ -274,21 +274,25 @@ def firstNonEmpty(lines: List[String]): String {
 }
 ```
 
-Inside the checked branch the narrowing lasts until the variable is reassigned.
-A statement that may reassign it (a nested `if`, a loop) ends the narrowing for
-what follows:
+An assignment narrows too. Once `x = new Node(1)` has run, `x` is a `Node`:
 
 ```onion
-var shortest: String? = null
-foreach s: String in words {
-  if shortest == null {
-    shortest = s
-  } else {
-    if shortest.length() > s.length() { shortest = s }   // narrowed in the condition
-    // shortest is String? again here: the `if` above may have reassigned it
-  }
+class Node(val value: Int) {}
+
+def valueOf(given: Node?): Int {
+  var node = given
+  if node == null { node = new Node(1) }
+  return node.value       // not null on either way here
 }
+
+println(valueOf(null))    // 1
 ```
+
+- After an `if`, what holds at the end of every branch still holds. A branch that ends in
+  `return` or `throw` does not count.
+- Assigning `null`, or a value that may be null, ends the narrowing.
+- A loop, a `try` or a `match` that assigns the variable ends it too, since that part may not have run.
+- It works for a top-level `var` as well, unless a function or a lambda assigns that `var`.
 
 This also covers the read-loop idiom `while (line = next()) != null { ... }`,
 where `line` is narrowed at the top of the loop body. A reassignment *after* the
@@ -498,6 +502,9 @@ Output:
 ```
 no match
 ```
+
+Two numbers are compared by value, whatever their types. A `Long?` that holds `3L` equals `3`, and so
+does an `Object` that holds it, such as a number read from JSON.
 
 The same holds when the type does not say `?`. A `Map` gives `null` for an absent key, and so may a
 Java method:

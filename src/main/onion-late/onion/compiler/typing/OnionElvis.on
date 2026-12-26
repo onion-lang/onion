@@ -53,7 +53,7 @@ public:
     var rightExpected: TypedAST.Type? = null
     val e: TypedAST.Type? = expected
     if e != null && !(e as TypedAST.Type).isBottomType() && !host.isVoid(e as TypedAST.Type) { rightExpected = e }
-    val left0: TypedAST.Term? = host.typed(node.lhs(), context, null)
+    val left0: TypedAST.Term? = host.askedForNull(node.lhs(), host.typed(node.lhs(), context, null), context)
     if left0 == null { return Absent::noTerm() }
     val right00: TypedAST.Term? = host.typed(node.rhs(), context, rightExpected as TypedAST.Type)
     if right00 == null { return Absent::noTerm() }

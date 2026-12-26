@@ -1,0 +1,47 @@
+import { onion.test.FunSuite }
+
+/** Lines, words, characters and numbers are read by hand, by the same rules as Java's patterns and parsers. */
+class StringsScanningSpec extends FunSuite {
+public:
+  def this {
+    test("lines end with a line feed, or a carriage return and a line feed") {
+      assertEquals(Strings::lines("a\r\nb\n\nc\rd\n\n"), ["a", "b", "", "c\rd"])
+      assertEquals(Strings::lines("\na"), ["", "a"])
+      assertEquals(Strings::lines(""), [""])
+      assertEquals(Strings::lines("\n\n"), new java.util.ArrayList[String]())
+    }
+
+    test("words are separated by the white space of ASCII") {
+      assertEquals(Strings::words(" a \t\r\nb\u000b c\u00a0d\n"), ["a", "b", "c\u00a0d"])
+      assertEquals(Strings::words(" \n"), new java.util.ArrayList[String]())
+    }
+
+    test("chars keeps an emoji in one piece") {
+      assertEquals(Strings::chars("aé😀b"), ["a", "é", "😀", "b"])
+    }
+
+    test("a whole number is a sign and digits, in the range of its type") {
+      foreach bad in ["", " ", "+", "-", "1-", "--1", "1 2", "1.0", "x", "2147483648", "-2147483649"] {
+        assert(Strings::toIntOrNull(bad) == null, bad)
+      }
+      assertEquals(["-2147483648", "+2147483647", " 007\n", "\u0663"].map { s -> s.toInt() }, [-2147483648, 2147483647, 7, 3])
+      assert(Strings::toLongOrNull("9223372036854775808") == null)
+      assertEquals("-9223372036854775808".toLong(), -9223372036854775807L - 1L)
+    }
+
+    test("a decimal has a digit before the exponent and one after it") {
+      foreach good in ["1", "-1.", "+.5", "1.5e3", "1E-3"] { assert(Strings::toDoubleOrNull(good) != null, good) }
+      foreach bad in ["", ".", "+", "e3", ".e3", "1e", "1e+", "1.2.3", "1d", "NaN", "0x1p3", "\u0663"] {
+        assert(Strings::toDoubleOrNull(bad) == null, bad)
+      }
+    }
+
+    test("any stops at the first character it accepts") {
+      var asked = 0
+      assert("banana".any { c -> asked++; c == 'a' })
+      assertEquals(asked, 2)
+    }
+  }
+}
+
+new StringsScanningSpec().run()

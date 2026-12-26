@@ -33,8 +33,7 @@ public:
     foreach paragraph: String in text.split("\n", -1) {
       var line = new StringBuilder()
       var lineWidth = 0
-      foreach word: String in paragraph.trim().split("\\s+") {
-        if word.isEmpty() { continue }
+      foreach word: String in Strings::words(paragraph) {
         var firstPiece = true
         foreach piece: String in breakablePieces(word) {
           val pw = displayWidth(piece)
@@ -213,6 +212,10 @@ private:
   // opening bracket joins the piece after it.
   static def breakablePieces(word: String): List[String] {
     val pieces: List[String] = new ArrayList[String]()
+    if isAscii(word) {
+      pieces.add(word)
+      return pieces
+    }
     var cur = new StringBuilder()
     var curWide = false
     var curHangul = false
@@ -240,8 +243,15 @@ private:
     return pieces
   }
 
+  // Every ASCII character takes one column, and none may be broken from the next.
+  static def isAscii(s: String): Boolean {
+    for var i = 0; i < s.length(); i++ { if (s.charAt(i) as Int) > 127 { return false } }
+    return true
+  }
+
   // Terminal columns a string occupies: 2 per full-width character, 0 per combining mark, else 1.
   static def displayWidth(s: String): Int {
+    if isAscii(s) { return s.length() }
     var w = 0
     var i = 0
     while i < s.length() {

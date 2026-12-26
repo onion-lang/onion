@@ -832,6 +832,13 @@ extension[T] List[T] {
     return this.remove(this.size() - 1)
   }
 
+  // `xs * 3`: a new list with the elements of this one `n` times over; empty for zero or less.
+  def times(n: Int): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    for var i: Int = 0; i < n; i++ { out.addAll(this) }
+    return out
+  }
+
   // `xs - ys`: a new list without any element that is equal to one of `other`.
   def minus(other: java.util.Collection[T]): List[T] {
     val gone = new java.util.HashSet[T](other)

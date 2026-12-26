@@ -12,6 +12,7 @@ xs[0]                        // indexed read
 xs[1] = 42                   // indexed write
 xs[2] += 1                   // compound assignment
 xs + [4, 5]                  // a new list; xs itself stays as it is
+[0] * 9                      // a new list of nine zeros
 ```
 
 `+` also takes a list of a subtype: a `List[Shape]` and a `List[Circle]` make a `List[Shape]`.

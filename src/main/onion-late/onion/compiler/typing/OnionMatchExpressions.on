@@ -400,12 +400,23 @@ final class OnionMatchExpressions {
     return out
   }
 
+  /** `v` in `case Ok(v) =>` of a `Result[Int, String]` is never null, as `r.get()` is not; a part of a Java record may be. */
+  static def markPart(e: BindingEntry, context: LocalContext): void {
+    val path = e.path()
+    if !OnionBlockElements::isBoxType(e.bindingType()) || path.isEmpty() { return }
+    val getter = path.get(path.size() - 1).getter()
+    if getter == null || !AssignmentConversion::madeByJava(getter) { context.markKnownNonNull(e.name()) }
+  }
+
   /** A guard typed with a case's bindings in a scope of their own; null when it fails. */
   def guardInScope(guard: AST.Expression, binding: Binding, context: LocalContext): TypedAST.Term? {
     if binding.kind() == SINGLE {
       context.add(binding.name() as String, binding.bindingType() as TypedAST.Type, false)
     } else if binding.kind() == MULTI {
-      foreach e in binding.entries() { context.add(e.name(), e.bindingType(), false) }
+      foreach e in binding.entries() {
+        context.add(e.name(), e.bindingType(), false)
+        markPart(e, context)
+      }
     } else if binding.kind() == REGEX {
       val stringType = host.load("java.lang.String")
       foreach n in binding.names() { context.add(n, asType(stringType), false) }
@@ -698,6 +709,7 @@ final class OnionMatchExpressions {
     } else if binding.kind() == MULTI {
       foreach e in binding.entries() {
         val index = context.add(e.name(), e.bindingType(), false)
+        markPart(e, context)
         varBinds.add(new onion.compiler.ClosureLocalBinding(0, index, e.bindingType(), false, false))
       }
     } else {

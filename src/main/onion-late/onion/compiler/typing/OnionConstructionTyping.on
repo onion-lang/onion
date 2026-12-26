@@ -140,7 +140,7 @@ final class OnionConstructionTyping {
   }
 
   /** The lambda an argument is: itself, or the last element of a `{ x -> ... }` block; null otherwise. */
-  static def closureOf(arg: AST.Expression): AST.ClosureExpression? {
+  internal static def closureOf(arg: AST.Expression): AST.ClosureExpression? {
     if arg is AST.ClosureExpression { return arg as AST.ClosureExpression }
     if arg is AST.BlockExpression {
       val elements = (arg as AST.BlockExpression).elementsList()
@@ -998,7 +998,7 @@ public:
     if ps.length == 0 { return none }
     val malleable = new java.util.ArrayList[java.lang.Integer]()
     for var i: Int = 0; i < args.length; i++ {
-      if i < ps.length && isMalleableArgument(args[i]) { malleable.add(i) }
+      if i < ps.length && (isMalleableArgument(args[i]) || OnionArgumentRetyping::isCallWithLambda(args[i])) { malleable.add(i) }
     }
     if malleable.isEmpty() { return none }
     val candidates = new java.util.ArrayList[TypedAST.ConstructorRef]()
@@ -1052,7 +1052,8 @@ public:
 
   def isMalleableArgument(expr: AST.Expression): Boolean =
     expr is AST.StaticMethodCall || expr is AST.UnqualifiedMethodCall || expr is AST.NewObject ||
-      expr is AST.ListLiteral || expr is AST.MapLiteral || OnionArgumentRetyping::setLiteral(expr) != null
+      expr is AST.ListLiteral || expr is AST.MapLiteral || OnionArgumentRetyping::setLiteral(expr) != null ||
+      OnionArgumentRetyping::isRepeatedLiteral(expr)
 
   def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
     val args = expressions(node.argsList())

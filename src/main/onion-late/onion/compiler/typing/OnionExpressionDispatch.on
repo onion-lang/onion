@@ -95,7 +95,7 @@ public:
       case n: AST.StringInterpolation => return host.stringInterpolation(n, context)
       case n: AST.Addition => return host.addition(n, context)
       case n: AST.Subtraction => return host.numericBinary(n, subtract, context)
-      case n: AST.Multiplication => return host.numericBinary(n, multiply, context)
+      case n: AST.Multiplication => return host.multiplication(n, multiply, context, expected)
       case n: AST.Division => return host.numericBinary(n, divide, context)
       case n: AST.Modulo => return host.numericBinary(n, mod, context)
       case n: AST.Assignment => return host.assignment(n, context)

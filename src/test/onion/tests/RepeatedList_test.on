@@ -1,0 +1,65 @@
+import {
+  regression.WarningSuite
+}
+
+/** `[0] * 9`, and a lambda's result that takes its type from the parameter it is passed to. */
+class RepeatedListSpec extends WarningSuite {
+  static val BOARD: String = """
+enum Mark { X, O }
+record Board(cells: List[Mark?])
+record Grid(rows: List[List[Int]])
+def count(marks: List[Mark?]): Int = marks.size
+"""
+
+  def printed(source: String): String {
+    val shell = captureScript(source, "None", [])
+    assert(shell.result().succeeded(), source)
+    return shell.output().replace("\r", "").trim()
+  }
+
+public:
+  def this {
+    test("a list times a number repeats its elements") {
+      assertEquals("[0, 0, 0]", printed("println([0] * 3)"))
+      assertEquals("[1, 2, 1, 2]", printed("val xs = [1, 2]; println(xs * 2)"))
+      assertEquals("[]", printed("println([1] * 0)"))
+      assertEquals("[]", printed("println([1] * -2)"))
+    }
+
+    test("the literal takes the type that is wanted") {
+      assertEquals("[0, 0]", printed("val a: List[Long] = [0] * 2\nval b: Long = a[0]\nprintln(a)"))
+      assertEquals("[null, X]", printed(BOARD + "val m: List[Mark?] = [null] * 2\nm[1] = Mark::X\nprintln(m)"))
+      assertEquals("9", printed(BOARD + "println(count([null] * 9))"))
+      assertEquals("2", printed(BOARD + "println(new Board([null] * 2).cells().size)"))
+    }
+
+    test("a new list is made, so the original does not change") {
+      assertEquals("[1]", printed("val a = [1]; val b = a * 2; b << 3; println(a)"))
+    }
+
+    test("a lambda's result takes its type from the parameter of a constructor or a function") {
+      assertEquals("[[], []]", printed(BOARD + "println(new Grid([1, 2].map { _ -> [] }).rows())"))
+      assertEquals("2", printed(BOARD + "println(count([1, 2].map { _ -> null }))"))
+      assertEquals("9", printed(BOARD + "println(new Board((0..<9).map { _ -> null }).cells().size)"))
+    }
+
+    test("a result that does not fit is still an error") {
+      assertEquals(["E0005"], errorCodes(BOARD + "println(count([1, 2].map { x -> x }))", "Test.on", 10))
+      assertEquals(["E0001"], errorCodes("println([1] * [2])", "Test.on", 10))
+    }
+
+    test("an overload that takes the list as it is still wins") {
+      assertEquals("objects", printed("def f(xs: List[Object]): String = \"objects\"\ndef f(xs: List[Int?], n: Int): String = \"ints\"\nprintln(f([1].map { _ -> null }))"))
+    }
+
+    test("a lone null in a lambda nobody gave a type warns of nothing") {
+      val result = compileWarnings("val xs = [1, 2].map { _ -> null }\nprintln(xs)")
+      assert(!result.hasErrors())
+      assert(warnings(result, "W0012").isEmpty())
+      val typed = compileWarnings("def f(g: Int -> String): String = g(1)\nprintln(f({ _ -> null }))")
+      assertEquals(1, warnings(typed, "W0012").size())
+    }
+  }
+}
+
+new RepeatedListSpec().run()

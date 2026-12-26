@@ -428,6 +428,15 @@ public:
     additions.typeAddition(node, context)
   def numericBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typeNumericBinary(node, kind, context)
+  /** `[null] * 9` where a `List[Mark?]` is wanted: the literal takes that type, as it would alone. */
+  def multiplication(node: AST.Multiplication, kind: Object, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
+    val literal: AST.Expression = node.lhs()
+    if !(literal is AST.ListLiteral) || expected == null { return numericBinary(node, kind, context) }
+    settled.put(literal, expected)
+    val term: TypedAST.Term? = numericBinary(node, kind, context)
+    settled.remove(literal)
+    return term as TypedAST.Term
+  }
   def assignment(node: AST.Assignment, context: LocalContext): TypedAST.Term =
     assignments.typeAssignment(node, context)
   def logicalBinary(node: AST.BinaryExpression, kind: Object, context: LocalContext): TypedAST.Term =

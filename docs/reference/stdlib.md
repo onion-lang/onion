@@ -2723,6 +2723,7 @@ Each one chains into a pipeline:
 ```onion
 xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
+xs * 3                            // a new List with the elements three times over; [0] * 9 is nine zeros (also xs.times(3))
 xs - ys                           // a new List without any element that is in ys (also xs.minus(ys), xs -= ys)
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
@@ -4211,6 +4212,7 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+xs.times(3)                             // a new list with the elements three times over; also xs * 3
 xs.minus(ys)                            // a new list without the elements of ys; also xs - ys
 foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
 xs.lastIndex()                          // the last position; -1 for an empty list

@@ -41,6 +41,41 @@ public:
       ].mapValues { v -> if v == "Write `=`" { "`=`" } else { v } })
     }
 
+    test("words and declarations of Python, Java, Kotlin and JavaScript") {
+      each([
+        "println(not true)": "`!a`",
+        "val x = await f()": "f.await()",
+        "try { } except Exception as e { }": "catch e: E",
+        "val x = match 1 { case 1 => 2 }": "x match { case",
+        "data P(x: Int)": "record P(...)",
+        "trait T { }\nclass A with T { }": "class A conforms T",
+        "# a comment": "`// ...`",
+        "-- a comment": "`// ...`",
+        "var i = 0\n++i": "`i++`",
+        "while true do println(1)": "while c { ... }",
+        "val m = [\"a\" => 1]": "[key: value]",
+        "val f = (x: Int) => x": "(x: T) -> ...",
+        "val a = [...[1], 2]": "xs + [x]",
+        "val a, b = 1": "val a = ...; val b = ...",
+        "var x\nx = 1": "var x: Int = 0",
+        "println(1 <> 2)": "a != b",
+        "def f(int x): Int = x": "x: Int",
+        "class A {\n  int x;\n}": "var x: Int",
+        "class A {\n  constructor() { }\n}": "def this(...)",
+        "i = 1": "var i = ...",
+        "def f() { }": ": void",
+        "val xs = List(1, 2)": "[1, 2]",
+        "val b: bool = true": "Boolean"
+      ])
+    }
+
+    test("the overloads that take as many arguments come first") {
+      val source = "class A {\npublic:\n  static def f(a: Int): Int = 1\n  static def f(a: Int, b: Int): Int = 1\n" +
+        "  static def f(a: Int, b: Int, c: Int): Int = 1\n  static def f(a: Int, b: Int, c: Int, d: Int): Int = 1\n}\n"
+      val found = text(source + "A::f(1, 2, 3, \"x\")\n")
+      assert(found.contains(": f(Int, Int, Int, Int)"), found)
+    }
+
     test("names") {
       each([
         "val x = nil": "null",

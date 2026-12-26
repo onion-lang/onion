@@ -20,6 +20,9 @@ final class OtherLanguageForms {
   static val Operand: Pattern = re"[\w)\]\"'}]\s*\z"
   static val VoidMethod: Pattern = re"^\s*(?:.*\{\s*)?void\s+(\w+)\s*\(([^()]*)\)"
 
+  static val ArrowLambda: Pattern = re"\(([^()]*:[^()]*)\)\s*=>"
+  static val TypeFirst: Pattern = re"(?:^|[{;(,])\s*([A-Za-z]\w*(?:\[[\w\[\], ]*\])?)\s+(\w+)\s*(?:=|;|,|\)|\}|$)"
+
 public:
   static def classify(found: String, expected: String, before: String, sourceLine: String): List[String]? {
     val afterValue = Operand.matcher(before).find()
@@ -59,7 +62,61 @@ public:
     return null
   }
 
+  /** The forms to name when no more specific rule knows the line. */
+  static def classifyLate(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    val slip = wordBefore(found, before)
+    if slip != null { return slip }
+    return declaration(found, expected, before, sourceLine)
+  }
+
 private:
+  /** `not x`, `await f()`, `except E`: the word just before what was found is the one Onion lacks. */
+  static def wordBefore(found: String, before: String): List[String]? {
+    val last = re"(\w+)\s*\z".matcher(before)
+    if !last.find() { return if found == ">" && before.endsWith("<") { hint("a <> b", "a != b") } else { null } }
+    last.group(1) match {
+      case "not" => return if found == "in" { null } else { hint("not a", "!a") }
+      case "await" => return hint("await f", "f.await()")
+      case "except" => return hint("except E as e", "catch e: E { ... }")
+      case "match" => return if found == "{" { null } else { hint("match x { ... }", "x match { case ... => ... }") }
+      case "data" => return hint("data P(...)", "record P(...)")
+      case "with" => return if re"\bclass\s+\w+".matcher(before).find() { hint("class A with T", "class A conforms T") } else { null }
+      case _ => return null
+    }
+  }
+
+  static def declaration(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    if before.trim().isEmpty() {
+      if found == "#" { return hint("# ...", "// ...") }
+      if found == "--" && re"^\s*--(?:\s|$)".matcher(sourceLine).find() { return hint("-- ...", "// ...") }
+    }
+    if (found == "++" || found == "--") && !expected.contains("\";\"") { return hint(found + "i", "i" + found) }
+    if found == "do" && re"^\s*(?:while|for|foreach)\b".matcher(before).find() { return hint("while c do ...", "while c { ... }") }
+    if found == "=>" && expected.contains("\":\"") && expected.contains("\"]\"") { return hint("[key => value]", "[key: value]") }
+    if found == ":" && ArrowLambda.matcher(sourceLine).find() { return hint("(x: T) => ...", "(x: T) -> ...") }
+    if found == "..." && re"[\[,]\s*\z".matcher(before).find() { return hint("[...xs, x]", "xs + [x]") }
+    if found == "," && re"^\s*(?:val|var)\s+\w+\s*\z".matcher(before).find() { return hint("val a, b = ...", "val a = ...; val b = ...") }
+    if (found == ";" || found == "\n" || found == "\\n" || found == "<EOL>") && expected == "\"=\"" && re"\b(?:val|var)\s+\w+\s*\z".matcher(before).find() {
+      return hint("var x", "var x: Int = 0")
+    }
+    // A member of a class: what may start one is `val`, `var`, `def`.
+    if expected.contains("\"forward\"") {
+      if found == "constructor" || found == "init" { return hint(found, "def this(...) { ... }") }
+      val field = TypeFirst.matcher(sourceLine)
+      if field.find() && field.group(1) == found { return hint(field.group(1) + " " + field.group(2), "var " + field.group(2) + ": " + named(field.group(1))) }
+    }
+    if expected == "\":\"" && re"^\w+$".matcher(found).find() {
+      val parameter = re"[(,]\s*([A-Za-z]\w*(?:\[[\w\[\], ]*\])?)\s+\z".matcher(before)
+      if parameter.find() { return hint(parameter.group(1) + " " + found, found + ": " + named(parameter.group(1))) }
+    }
+    return null
+  }
+
+  /** `int` as `Int`: a Java primitive's name is written with a capital. */
+  static def named(written: String): String =
+    if ["int", "long", "double", "float", "boolean", "byte", "short", "char"].contains(written) { written.substring(0, 1).toUpperCase() + written.substring(1) }
+    else { written }
+
   static def hint(written: String, instead: String): List[String] = [KEY, written, instead]
 
   static def arrow(names: String): String =

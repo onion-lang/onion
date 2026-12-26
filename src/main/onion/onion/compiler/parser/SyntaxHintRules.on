@@ -676,6 +676,8 @@ public:
         return ["error.parsing.hint.call_result_call", firstCall, args, name, call]
       }
     }
+    val lateForm = OtherLanguageForms::classifyLate(found, expected, before, sourceLine)
+    if lateForm != null { return lateForm }
     if blockExpected && !expected.contains(";") && !expected.contains("<EOL>") && !expected.contains("<EOF>") {
       return ["error.parsing.hint.block_expected"]
     }

@@ -182,7 +182,11 @@ public:
         if !context.isStatic() && host.definition().findField(id.name()) == null && host.isPrimaryParameter(id.name()) {
           host.report(SemanticError::VARIABLE_NOT_FOUND, id, Items::of(id.name(), host.localNames(context), null, JBoolean::TRUE))
         } else {
-          host.report(SemanticError::VARIABLE_NOT_FOUND, id, Items::of(id.name(), host.localNames(context)))
+          val items = new Object[7]
+          items[0] = id.name()
+          items[1] = host.localNames(context)
+          items[6] = JBoolean::TRUE // an assignment, which declares in some languages
+          host.report(SemanticError::VARIABLE_NOT_FOUND, id, items)
         }
       }
       return Absent::noTerm()

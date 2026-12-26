@@ -147,6 +147,17 @@ public:
     report(WarningCategory::EmptyMapRead, location, MessageBundle::apply(key, name), null)
   }
 
+  /** A map key, a case, a condition or a parameter that repeats the one on line `first`. */
+  def writtenTwice(location: Location?, what: String, text: String, first: Int): void {
+    report(WarningCategory::WrittenTwice, location, MessageBundle::apply("warning.W0037." + what, [text, "" + first].toArray()), null)
+  }
+
+  /** `x == 5` on a line of its own, or a line that begins with a sign and was meant to go on with the one above. */
+  def idleStatement(location: Location?, symbol: String, isSign: Boolean): void {
+    val key = if isSign { "warning.W0038.sign" } else if symbol == "==" { "warning.W0038.equals" } else { "warning.W0038" }
+    report(WarningCategory::IdleStatement, location, MessageBundle::apply(key, symbol), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

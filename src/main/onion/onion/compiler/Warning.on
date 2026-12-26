@@ -46,7 +46,9 @@ enum WarningCategory(code: String, description: String, alias: String) {
   FunctionTypeSpelling("W0033", "A function type is written `FunctionN[...]` instead of with an arrow", "function-type-spelling"),
   SplitByPattern("W0034", "split takes a regular expression, and the text given is a special character of one", "split-by-pattern"),
   MismatchedLookup("W0035", "A lookup in a collection or a map for a value of a type it cannot hold", "mismatched-lookup"),
-  EmptyMapRead("W0036", "A value is changed in a map that is still empty, so the missing key throws", "empty-map-read")
+  EmptyMapRead("W0036", "A value is changed in a map that is still empty, so the missing key throws", "empty-map-read"),
+  WrittenTwice("W0037", "A map key, a case, a condition or a parameter is written twice", "written-twice"),
+  IdleStatement("W0038", "A statement works out a value and does nothing with it", "idle-statement")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

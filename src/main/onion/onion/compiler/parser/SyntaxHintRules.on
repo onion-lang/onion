@@ -406,6 +406,8 @@ public:
       val extended = find(InterfaceExtends, sourceLine)
       if extended != null { return ["error.parsing.hint.interface_extends", extended.group(1), extended.group(2).trim()] }
     }
+    val otherForm = OtherLanguageForms::classify(found, expected, before, sourceLine)
+    if otherForm != null { return otherForm }
     // `(1, "a")`: a call lists its arguments elsewhere, so only a parenthesized value stops here.
     if found == "," && expected.trim() == "\")\"" && !before.trim().startsWith("for") { return ["error.parsing.hint.tuple"] }
     if found == "for" && expected.contains("\"]\"") { return ["error.parsing.hint.list_comprehension"] }

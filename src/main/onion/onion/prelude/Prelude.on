@@ -760,6 +760,12 @@ extension[T] List[T] {
     return this.remove(this.size() - 1)
   }
 
+  // The positions, `0..<this.size`.
+  def indices(): Range = 0..<this.size()
+
+  // The last position; -1 for an empty list.
+  def lastIndex(): Int = this.size() - 1
+
   // The element at `index`, or null outside the list, where `xs[index]` throws.
   def getOrNull(index: Int): T? = if index >= 0 && index < this.size() { this.get(index) } else { null }
 

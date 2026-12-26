@@ -26,6 +26,7 @@ public:
     val parser = "onion/onion/compiler/parser/"
     val referenced = keys(parser + "SyntaxHintRules.on", key)
     referenced.addAll(keys(parser + "ControlFlowHintRules.on", key))
+    referenced.addAll(keys(parser + "OtherLanguageForms.on", key))
     val property = "(?m)^" + key + "="
     val en = keys("resources/errorMessage.properties", property)
     val ja = keys("resources/errorMessage_ja.properties", property)

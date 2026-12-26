@@ -1,0 +1,72 @@
+import { regression.HintSuite }
+
+/** Operators, literals and built-in functions of other languages: the error says what Onion writes. */
+class WriteInsteadHintSpec extends HintSuite {
+  def text(source: String): String = messages(source, "test.on", 10, "\n")
+
+  def each(cases: Map[String, String]): void {
+    foreach (source, instead) in cases {
+      val found = text(source + "\n")
+      assert(found.contains(instead), source + "\n" + found)
+    }
+  }
+
+public:
+  def this {
+    test("operators") {
+      each([
+        "val p = 1 to 2": "new Pair(a, b)",
+        "val p = 2 ** 3": "a.pow(b)",
+        "val p = 7 mod 3": "Math::floorMod(a, b)",
+        "val p = 1 <=> 2": "a.compareTo(b)",
+        "val p = \"a\" ++ \"b\"": "a + b",
+        "val p = 2\nval q = 1 < p < 3": "a < b && b < c",
+        "val p = \"%d\" % 3": "\"%d\".formatted(n)",
+        "val p = new HashSet[Int]()\nval q = p & p": "a.intersection(b)",
+        "var p = \"a\"\nif p =~ re\"a\" { }": "re\"...\".matcher(s).find()"
+      ])
+    }
+
+    test("literals and declarations") {
+      each([
+        "val t: (Int, String) = null": "Pair[Int, String]",
+        "val f = (x: Int): Int -> x": "(x: Int) -> ...",
+        "val f = fun(x: Int) = x": "(x: Int) -> ...",
+        "val f = \\x -> x": "`x -> ...`",
+        "val f = |a, b| a": "`(a, b) -> ...`",
+        "val m = {\"a\": 1}": "[\"key\": value]",
+        "val x := 1": "Write `=`",
+        "val x = if true then 1 else 2": "if c { a } else { b }",
+        "enum E { A, B; public: def f(): Int = 1 }": "enum E { A, B public: def ... }",
+        "interface I {\n  void f();\n}": "def f(...): void"
+      ].mapValues { v -> if v == "Write `=`" { "`=`" } else { v } })
+    }
+
+    test("names") {
+      each([
+        "val x = nil": "null",
+        "val x = True": "true",
+        "val x = len([1])": "xs.size",
+        "val x = str(1)": "x.toString()",
+        "loop { }": "while true { ... }",
+        "val xs: Array[Int] = null": "Int[]",
+        "val x = [\"a\": 1].entries": "toList",
+        "val x = [\"a\": 1].hasKey(\"a\")": "containsKey",
+        "val x = Files::lines(\"a\")": "readLines",
+        "5.let { v -> v }": "x |> f",
+        "throw \"a\"": "new RuntimeException",
+        "val x = 1 as String": "\"\" + n"
+      ])
+    }
+
+    test("the same words are ordinary names elsewhere") {
+      assertEquals(text("val to = 1\nval mod = to\nval then = mod\ndef len(x: Int): Int = x\nval loop = len(then)\n"), "")
+    }
+
+    test("a list knows its positions") {
+      assertEquals(text("val xs = [1, 2]\nval r: Range = xs.indices\nval n: Int = xs.lastIndex\nforeach i in xs.indices { println(xs[i]) }\n"), "")
+    }
+  }
+}
+
+new WriteInsteadHintSpec().run()

@@ -1,0 +1,71 @@
+module onion.compiler.parser
+
+import { java.util.regex.Pattern }
+
+/**
+ * Operators and literals of other languages that Onion writes in another way.
+ *
+ * A hint is a list: `error.parsing.hint.write_instead`, what was written, and what Onion writes.
+ */
+final class OtherLanguageForms {
+  static val KEY: String = "error.parsing.hint.write_instead"
+
+  static val TupleType: Pattern = re":\s*\((\s*[A-Za-z_][\w.\[\]?]*\s*,\s*[A-Za-z_][\w.\[\]?]*\s*)\)\s*(?:=|\{|\))"
+  static val LambdaReturnType: Pattern = re"\(([^()]*:[^()]*)\)\s*:\s*[A-Za-z_][\w.\[\]?]*\s*->"
+  static val TupleAssignment: Pattern = re"^\s*\(\s*\w+(?:\s*,\s*\w+)+\s*\)\s*=(?!=)"
+  static val BraceMap: Pattern = re"[=(,]\s*\{\s*(?:\"[^\"]*\"|'[^']*'|\w+)\s*$"
+  static val BarLambda: Pattern = re"\|\s*(\w+(?:\s*,\s*\w+)*)\s*\|"
+  static val BackslashLambda: Pattern = re"\\\s*\(?\s*(\w+(?:\s*,\s*\w+)*)\s*\)?\s*->"
+  static val FunLambda: Pattern = re"[=(,]\s*(fun|func|fn|function)\s*\(([^()]*)\)"
+  static val EnumLine: Pattern = re"\benum\s+\w+"
+  static val Operand: Pattern = re"[\w)\]\"'}]\s*\z"
+  static val VoidMethod: Pattern = re"^\s*(?:.*\{\s*)?void\s+(\w+)\s*\(([^()]*)\)"
+
+public:
+  static def classify(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    val afterValue = Operand.matcher(before).find()
+    if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
+    if found == "mod" && afterValue { return hint("a mod b", "a % b` / `Math::floorMod(a, b)") }
+    if found == "then" && afterValue { return hint("if c then a else b", "if c { a } else { b }") }
+    if found == "*" && before.endsWith("*") { return hint("a ** b", "a.pow(b)") }
+    if found == ">" && before.endsWith("<=") { return hint("a <=> b", "a.compareTo(b)") }
+    if before.trim().endsWith("++") && (found.startsWith("\"") || found == "[") { return hint("a ++ b", "a + b") }
+    if found == "=" && before.endsWith(":") && re"^\s*(?:val|var)\b".matcher(before).find() { return hint(":=", "=") }
+    if found == ":" && BraceMap.matcher(before).find() { return hint("{\"key\": value}", "[\"key\": value]") }
+    if found == ";" && expected == "\"}\"" && EnumLine.matcher(sourceLine).find() {
+      return hint("enum E { A, B; def ... }", "enum E { A, B public: def ... }")
+    }
+    if found == "," && TupleAssignment.matcher(sourceLine).find() {
+      return hint("(a, b) = ...", "val (a, b) = ...` / `a = ...; b = ...")
+    }
+    if found == "|" {
+      val lambda = BarLambda.matcher(sourceLine)
+      if lambda.find() { return hint("|" + lambda.group(1) + "| ...", arrow(lambda.group(1))) }
+    }
+    if found == "\\" {
+      val lambda = BackslashLambda.matcher(sourceLine)
+      if lambda.find() { return hint("\\" + lambda.group(1) + " -> ...", arrow(lambda.group(1))) }
+    }
+    if found == "void" && expected == "\"}\"" {
+      val method = VoidMethod.matcher(sourceLine)
+      if method.find() { return hint("void " + method.group(1) + "(...)", "def " + method.group(1) + "(...): void") }
+    }
+    if found == ":" {
+      val typed = LambdaReturnType.matcher(sourceLine)
+      if typed.find() { return hint("(" + typed.group(1) + "): T -> ...", "(" + typed.group(1) + ") -> ...") }
+      val function = FunLambda.matcher(sourceLine)
+      if function.find() { return hint(function.group(1) + "(" + function.group(2) + ")", "(" + function.group(2) + ") -> ...") }
+    }
+    if expected == "\"->\"" {
+      val tuple = TupleType.matcher(sourceLine)
+      if tuple.find() { return hint("(" + tuple.group(1).trim() + ")", "Pair[" + tuple.group(1).trim() + "]") }
+    }
+    return null
+  }
+
+private:
+  static def hint(written: String, instead: String): List[String] = [KEY, written, instead]
+
+  static def arrow(names: String): String =
+    if names.contains(",") { "(" + names + ") -> ..." } else { names + " -> ..." }
+}

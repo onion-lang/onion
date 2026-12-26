@@ -11,7 +11,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
-| **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
+| **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), [`Lazy`](#lazy)（1つずつ計算する値）, `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
@@ -2206,6 +2206,31 @@ foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 0
 - コンパイラは、これらに `Interval::longs`、`Interval::doubles`、`Interval::chars`、`Interval::days`、
   `Interval::of` を呼びます。`Interval::of(a, b, true)` は `a..b` です。`false` なら終わりを含みません。
 
+## Lazy
+
+`xs.lazy` は、`Iterable` の値を、次の値が求められたときに1つずつ計算します（`onion.Lazy`）。
+時間のかかる処理、数の多い値、終わりのない値に使います。
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- 次のステップは別の `Lazy` を返し、まだ計算しません: `map`、`filter`、`filterNot`、`mapNotNull`、
+  `flatMap`、`take`、`drop`、`takeWhile`、`dropWhile`、`distinct`、`chunked`、`zip`、`onEach`。
+- `foreach` と、`Iterable` のほかのメソッドは、そのたびに最初から計算します。結果を取っておくには
+  `toList` を使います。
+- `Lazy::iterate(first) { x -> next }` には終わりがありません。`Lazy::generate { ... }` は、最初の
+  `null` で終わります。`Lazy::of(xs)` は `xs.lazy` と同じです。
+- 終わりのないものには、`take(n)`、`find`、`first`、`any` のように、答えの出るものだけを
+  求めてください。`toList` や `sum` は戻ってきません。
+
 ## Iterable のメソッド
 
 すべての `Iterable` が持つメソッドです。範囲、`Deque`、`m.values()`、`List`、`Set` で使えます。
@@ -2275,6 +2300,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // 関数を呼んでから、要素をそのまま返す
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // 同じ値を1つずつ計算する。上の Lazy を参照
 r.indexOfLast(x -> x < 3)                           // 1。条件を満たす要素がなければ -1
 r.findLast(x -> x < 3)                              // 2。条件を満たす要素がなければ null
 r.reverse()                                         // [5, 4, 3, 2, 1]

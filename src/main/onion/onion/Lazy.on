@@ -1,0 +1,231 @@
+module onion
+
+import {
+  java.util.ArrayList
+  java.util.HashSet
+  java.util.Iterator
+  java.util.List
+  java.util.NoSuchElementException
+}
+
+/**
+ * Values worked out one at a time, when something asks for the next one. `xs.lazy` makes one of
+ * any `Iterable`, and `Lazy::iterate` and `Lazy::generate` make them from a function.
+ *
+ *   ids.lazy.map { id -> fetch(id) }.find { u -> u.active() }   // stops fetching at the first hit
+ *   Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList
+ *
+ * `map`, `filter` and the others below give another `Lazy` and do no work yet. The methods of every
+ * `Iterable` that need an answer (`toList`, `find`, `fold`, `first`...) and `foreach` do the work,
+ * again each time. A `Lazy` may have no end; then ask only for what has one, such as `take(n)`.
+ */
+final class Lazy[T] conforms Iterable[T] {
+  val open: () -> Iterator[T]
+
+public:
+  internal def this(open: () -> Iterator[T]) { this.open = open }
+
+  override def iterator(): Iterator[T] = open()
+
+  /** The values of `source`, asked for again each time. What `source.lazy` gives. */
+  static def of[E](source: Iterable[E]): Lazy[E] = new Lazy[E](() -> source.iterator())
+
+  /** `first`, `next(first)`, `next(next(first))`... without an end. */
+  static def iterate[E](first: E, next: E -> E): Lazy[E] =
+    new Lazy[E](() -> {
+      val held: List[E] = new ArrayList[E]()
+      new Flow[E]((out) -> {
+        val value = if held.isEmpty() { first } else { next(held.get(0)) }
+        held.clear()
+        held.add(value)
+        out.give(value)
+      })
+    })
+
+  /** What `next` returns, call after call, until it returns null: the pages of an API, the rows of a cursor. */
+  static def generate[E extends Object](next: () -> E?): Lazy[E] =
+    new Lazy[E](() -> new Flow[E]((out) -> {
+      val value: E? = next()
+      if value == null { false } else { out.give(value as E) }
+    }))
+
+  def map[R](f: T -> R): Lazy[R] =
+    new Lazy[R](() -> {
+      val from = open()
+      new Flow[R]((out) -> if from.hasNext() { out.give(f(from.next())) } else { false })
+    })
+
+  def filter(keep: T -> Boolean): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> {
+        var found = false
+        while !found && from.hasNext() {
+          val value = from.next()
+          if keep(value) { found = out.give(value) }
+        }
+        found
+      })
+    })
+
+  def filterNot(drop: T -> Boolean): Lazy[T] = filter((value) -> !drop(value))
+
+  def mapNotNull[R extends Object](f: T -> R?): Lazy[R] =
+    new Lazy[R](() -> {
+      val from = open()
+      new Flow[R]((out) -> {
+        var found = false
+        while !found && from.hasNext() {
+          val value: R? = f(from.next())
+          if value != null { found = out.give(value as R) }
+        }
+        found
+      })
+    })
+
+  def flatMap[R](f: T -> Iterable[R]): Lazy[R] =
+    new Lazy[R](() -> {
+      val from = open()
+      val inner: List[Iterator[R]] = new ArrayList[Iterator[R]]()
+      new Flow[R]((out) -> {
+        while (inner.isEmpty() || !inner.get(0).hasNext()) && from.hasNext() {
+          inner.clear()
+          inner.add(f(from.next()).iterator())
+        }
+        if inner.isEmpty() || !inner.get(0).hasNext() { false } else { out.give(inner.get(0).next()) }
+      })
+    })
+
+  /** The first `n` values; the one after them is never worked out. */
+  def take(n: Int): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> if out.given() < n && from.hasNext() { out.give(from.next()) } else { false })
+    })
+
+  def drop(n: Int): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> {
+        if out.given() == 0 {
+          var left = n
+          while left > 0 && from.hasNext() {
+            from.next()
+            left -= 1
+          }
+        }
+        if from.hasNext() { out.give(from.next()) } else { false }
+      })
+    })
+
+  /** The values up to the first one that fails the test. */
+  def takeWhile(test: T -> Boolean): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> {
+        if !from.hasNext() { return false }
+        val value = from.next()
+        if test(value) { out.give(value) } else { false }
+      })
+    })
+
+  /** The values from the first one that fails the test. */
+  def dropWhile(test: T -> Boolean): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> {
+        var found = false
+        while !found && from.hasNext() {
+          val value = from.next()
+          if out.given() > 0 || !test(value) { found = out.give(value) }
+        }
+        found
+      })
+    })
+
+  /** Each value once, at its first place. */
+  def distinct(): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      val seen = new HashSet[T]()
+      new Flow[T]((out) -> {
+        var found = false
+        while !found && from.hasNext() {
+          val value = from.next()
+          if seen.add(value) { found = out.give(value) }
+        }
+        found
+      })
+    })
+
+  /** Lists of `size` values each; the last one may be shorter. */
+  def chunked(size: Int): Lazy[List[T]] {
+    if size <= 0 { throw new IllegalArgumentException("size must be positive, but was " + size) }
+    return new Lazy[List[T]](() -> {
+      val from = open()
+      new Flow[List[T]]((out) -> {
+        val part: List[T] = new ArrayList[T]()
+        while part.size() < size && from.hasNext() { part.add(from.next()) }
+        if part.isEmpty() { false } else { out.give(part) }
+      })
+    })
+  }
+
+  /** Pairs of the first with the first, the second with the second..., as far as the shorter goes. */
+  def zip[U](other: Iterable[U]): Lazy[Pair[T, U]] =
+    new Lazy[Pair[T, U]](() -> {
+      val left = open()
+      val right = other.iterator()
+      new Flow[Pair[T, U]]((out) ->
+        if left.hasNext() && right.hasNext() { out.give(new Pair[T, U](left.next(), right.next())) } else { false })
+    })
+
+  /** Runs `f` on each value as it passes. */
+  def onEach(f: T -> ?): Lazy[T] =
+    new Lazy[T](() -> {
+      val from = open()
+      new Flow[T]((out) -> {
+        if !from.hasNext() { return false }
+        val value = from.next()
+        f(value)
+        out.give(value)
+      })
+    })
+
+  /** The values are not worked out to be shown. */
+  override def toString(): String = "Lazy(...)"
+
+  /** An iterator that calls `advance` for each value: it gives one and returns true, or returns false at the end. */
+  internal final class Flow[E] conforms Iterator[E] {
+    val advance: Flow[E] -> Boolean
+    val held: List[E]
+    var count: Int = 0
+    var over: Boolean = false
+
+  public:
+    def this(advance: Flow[E] -> Boolean) {
+      this.advance = advance
+      this.held = new ArrayList[E](1)
+    }
+
+    def hasNext(): Boolean {
+      if held.isEmpty() && !over && !advance(this) { over = true }
+      return !held.isEmpty()
+    }
+
+    def next(): E {
+      if !hasNext() { throw new NoSuchElementException() }
+      return held.remove(0)
+    }
+
+    /** Hands over the next value; always true, to be returned from `advance`. */
+    def give(value: E): Boolean {
+      held.add(value)
+      count += 1
+      return true
+    }
+
+    /** How many values it has given. */
+    def given(): Int = count
+  }
+}

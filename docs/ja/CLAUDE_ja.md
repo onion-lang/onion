@@ -225,6 +225,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Shape`, `Shapes` - 外部テキストと型付きの値との双方向対応
 - `Scalars` - 境界導出のための厳密なスカラー値パース
 - `Range` - `a..b`/`a..<b` 範囲リテラルの実体型、`Iterable[Int]`
+- `Lazy` - `xs.lazy.map { slow(x) }.find { ... }` は値を1つずつ計算する。`Lazy::iterate(1) { n -> n * 2 }`、`Lazy::generate { nextOrNull() }`
 - `Interval` - ほかの値の `a..b`: `foreach day in from..to`（LocalDate）、`1L..n`、`'a'..'z'`。`x in 0.0..<1.0` や任意の `Comparable` も
 - `FileResource`, `HttpResource` - `file"…"`/`http"…"` リテラルの実体: パス/URLと読み書き・リクエスト操作を束ねる
 - `Resources` - `file"…"`/`http"…"`/`re"…"`/`duration"1h30m"` リテラルを支えるデフォルトインポート済みのファクトリ関数（`file`, `http`, `re`, `duration`）。リテラルと素の関数呼び出しは完全に等価

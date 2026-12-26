@@ -275,7 +275,13 @@ extension[T] Iterable[T] {
   def mapNotNull[R extends Object](f: T -> R?): List[R] = this.toList().mapNotNull(f)
 
   // The first element `p` accepts, or null.
-  def find(p: T -> Boolean): T? = this.toList().find(p)
+  def find(p: T -> Boolean): T? {
+    foreach x in this { if p.call(x) { return x } }
+    return null
+  }
+
+  // The same values, worked out one at a time: xs.lazy.map { ... }.find { ... } stops at the first hit.
+  def lazy(): onion.Lazy[T] = onion.Lazy::of(this)
 
   // How many elements `p` accepts.
   def count(p: T -> Boolean): Int = this.toList().count(p)
@@ -600,7 +606,14 @@ extension[T] Iterable[T] {
   def forEachIndexed(f: (Int, T) -> ?): void { this.toList().forEachIndexed { i, x -> f.call(i, x) } }
 
   // The position of the first element `p` accepts, or -1.
-  def indexOfFirst(p: T -> Boolean): Int = this.toList().indexOfFirst(p)
+  def indexOfFirst(p: T -> Boolean): Int {
+    var i: Int = 0
+    foreach x in this {
+      if p.call(x) { return i }
+      i += 1
+    }
+    return -1
+  }
 
   // The position of the last element `p` accepts, or -1.
   def indexOfLast(p: T -> Boolean): Int {
@@ -641,7 +654,10 @@ extension[T] Iterable[T] {
   def isNotEmpty(): Boolean = this.iterator().hasNext()
 
   // True if an element equals `x`.
-  def contains(x: T): Boolean = this.toList().contains(x)
+  def contains(x: T): Boolean {
+    foreach each in this { if each == x { return true } }
+    return false
+  }
 }
 
 // What an Iterable whose elements have a natural order can do.

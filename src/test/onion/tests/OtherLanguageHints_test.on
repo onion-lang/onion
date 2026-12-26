@@ -46,6 +46,10 @@ public:
       assert(text("assert(1 < 2, \"m\")\n").contains("Assert::isTrue"))
     }
 
+    test("`asSequence` points at `lazy`") {
+      assert(text("val a = [1, 2].asSequence()\n").contains("lazy"))
+    }
+
     test("Java's conversions to a base point at toRadix") {
       assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))

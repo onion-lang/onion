@@ -120,6 +120,15 @@ final class OnionSafeNavigations {
       val accessible = host.findAccessibleMethods(targetType, name, params)
       if accessible.length > 0 { methods = accessible }
     }
+    if methods.length == 0 && params.length == 0 {
+      // `e?.message()` is `getMessage()`, as `e.message()` is; an extension of that name comes first.
+      val own: TypedAST.Term? = host.tryZeroArgExtensionAccessForSafeNav(node, name, target, targetType, context)
+      if own == null {
+        methods = host.findAccessibleMethods(targetType, host.getterName(name), params)
+        if methods.length == 0 { methods = host.findAccessibleMethods(targetType, host.booleanGetterName(name), params) }
+        if methods.length == 1 && host.isStatic(methods[0]) { methods = new TypedAST.Method[0] }
+      }
+    }
     if methods.length == 0 {
       // No instance method: extension methods before an error.
       return host.tryExtensionMethodCallForSafeNav(node, target, targetType, params, context, asType(expected))

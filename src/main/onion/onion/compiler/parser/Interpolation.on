@@ -43,10 +43,26 @@ public:
   static def withFormat(expr: AST.Expression, format: String): AST.Expression {
     val loc = expr.location()
     val args = new ArrayList[AST.Expression]()
-    args.add(expr)
+    // `#{price ?: "n/a":.2f}`: the text stands for null, and only a number is formatted.
+    val spelled: AST.Elvis? = if expr is AST.Elvis && (expr as AST.Elvis).rhs() is AST.StringLiteral { expr as AST.Elvis } else { null }
+    args.add(if spelled != null { (spelled as AST.Elvis).lhs() } else { expr })
     args.add(new AST.StringLiteral(loc, format))
+    if spelled != null { args.add((spelled as AST.Elvis).rhs()) }
     return new AST.StaticMethodCall(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Format", true), false), "number",
       args, new ArrayList[AST.TypeNode]())
+  }
+
+  internal static def twoEmpty(): java.util.List[String] {
+    val out = new ArrayList[String]()
+    out.add("")
+    out.add("")
+    return out
+  }
+
+  internal static def only(expr: AST.Expression): java.util.List[AST.Expression] {
+    val out = new ArrayList[AST.Expression]()
+    out.add(expr)
+    return out
   }
 
   static def withWidth(expr: AST.Expression, width: Int): AST.Expression {
@@ -54,7 +70,9 @@ public:
     val loc = expr.location()
     val strings = new AST.TypeNode(loc, new AST.ReferenceType("onion.Strings", true), false)
     val args = new ArrayList[AST.Expression]()
-    args.add(new AST.Addition(loc, new AST.StringLiteral(loc, ""), expr))
+    // `#{n ?: "-",6}`: a text takes whatever either side of `?:` is, as `#{n ?: "-"}` does.
+    val text: AST.Expression = if expr is AST.Elvis { new AST.StringInterpolation(loc, twoEmpty(), only(expr)) } else { new AST.Addition(loc, new AST.StringLiteral(loc, ""), expr) }
+    args.add(text)
     args.add(new AST.IntegerLiteral(loc, Math::abs(width), false, false))
     return new AST.StaticMethodCall(loc, strings, if width > 0 { "padLeft" } else { "padRight" },
       args, new ArrayList[AST.TypeNode]())

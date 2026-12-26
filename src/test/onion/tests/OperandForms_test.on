@@ -1,0 +1,68 @@
+import {
+  regression.ShellSuite
+}
+
+/** An `if` as an operand, values added in a row, `?.` on a getter, and a default beside a width. */
+class OperandFormsSpec extends ShellSuite {
+  def printed(source: String): String {
+    val shell = captureScript(source, "None", [])
+    assert(shell.result().succeeded(), source)
+    return shell.output().replace("\r", "").trim()
+  }
+
+public:
+  def this {
+    test("an if is an operand") {
+      assertEquals("41", printed("val c = true\nprintln(1 + if !c { 10 } else { 20 } * 2)"))
+      assertEquals("n1!", printed("val c = true\nprintln(\"n\" + if c { 1 } else { 2 } + \"!\")"))
+      assertEquals("xz", printed("val c = true\nval sb = new StringBuilder()\nsb << if c { \"x\" } else { \"y\" } << \"z\"\nprintln(sb)"))
+      assertEquals("7", printed("val n: Int? = null\nprintln(n ?: if n == null { 7 } else { 8 })"))
+    }
+
+    test("in a condition the operand still needs parentheses") {
+      assertEquals("two", printed("val c = true\nif (1 + if c { 1 } else { 0 }) == 2 { println(\"two\") }"))
+      assert(!runScript("val c = true\nif 1 + if c { 1 } else { 0 } == 2 { println(1) }", "None").succeeded())
+    }
+
+    test("values go into a collection in a row") {
+      assertEquals("[1, 2, 3]", printed("val xs: List[Long] = []\nxs << 1 << 2 << 3\nprintln(xs)"))
+      assertEquals("[1, 2]", printed("val q = new java.util.ArrayDeque[Int]()\nq << 1 << 2\nprintln(q)"))
+      assertEquals("[1, 5]", printed("val s = [1].toSet\ns << 5 << 5\nprintln(s)"))
+      assertEquals("32", printed("println(1 << 2 << 3)"))
+    }
+
+    test("the collection of a row is worked out once") {
+      assertEquals("1 [7, 8, 9]", printed("var calls = 0\nval xs: List[Int] = []\ndef get(): List[Int] { calls++; return xs }\nget() << 7 << 8 << 9\nprintln(calls + \" \" + xs)"))
+    }
+
+    test("a value of the wrong type in a row is an error") {
+      assert(errorCodes("val xs: List[Int] = []\nxs << 1 << \"a\"", "Test.on", 10).size > 0)
+      assert(errorCodes("val b = true\nprintln(b << 1)", "Test.on", 10) == ["E0001"])
+    }
+
+    test("a list of nullable elements takes a value that may be null") {
+      assertEquals("[null, a, null]", printed("val xs: List[String?] = []\nval s: String? = null\nxs << s << \"a\" << null\nprintln(xs)"))
+      assertEquals("[null]", printed("val xs: List[Int?] = []\nval n: Int? = null\nxs << n\nprintln(xs)"))
+      assert(errorCodes("val xs: List[String] = []\ndef f(s: String?): void { xs << s }", "Test.on", 10) == ["E0070"])
+    }
+
+    test("?. reaches a Java getter by its short name with parentheses") {
+      assertEquals("m none true", printed(
+        "val e: Exception? = new Exception(\"m\")\nval n: Exception? = null\nval f: java.io.File? = new java.io.File(\".\")\n" +
+        "println([e?.message(), n?.message() ?: \"none\", f?.directory()].join(\" \"))"))
+      assert(errorCodes("val e: Exception? = null\nprintln(e?.nothing())", "Test.on", 10) == ["E0005"])
+    }
+
+    test("an extension of that name comes before the getter") {
+      assertEquals("ext", printed("extension Exception { def message(): String = \"ext\" }\nval e: Exception? = new Exception(\"m\")\nprintln(e?.message())"))
+    }
+
+    test("a default stands beside a width and a format") {
+      assertEquals("[   -] [-   ] [  42]", printed("val n: Int? = null\nval k: Int? = 42\nprintln(\"[\#{n ?: \"-\",4}] [\#{n ?: \"-\",-4}] [\#{k ?: \"-\",4}]\")"))
+      assertEquals("n/a 1.50 0.00", printed("val d: Double? = null\nval e: Double? = 1.5\nprintln(\"\#{d ?: \"n/a\":.2f} \#{e ?: \"n/a\":.2f} \#{d ?: 0.0:.2f}\")"))
+      assertEquals("   n/a", printed("val d: Double? = null\nprint(\"|\#{d ?: \"n/a\",6:.2f}\")").replace("|", ""))
+    }
+  }
+}
+
+new OperandFormsSpec().run()

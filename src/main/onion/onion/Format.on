@@ -34,6 +34,10 @@ public:
     return group(intPart, negative) + fracPart
   }
 
+  /** The same, with a text for null: `Format::number(price, ".2f", "n/a")`, which is what `#{price ?: "n/a":.2f}` means. */
+  static def number(value: Number?, spec: String, ifNull: String): String =
+    if value == null { ifNull } else { number(value, spec) }
+
   /**
    * A number by a format as `printf` has it, without the `%`: `",.2f"`, `"05d"`, `"x"`, and `".1%"` for a
    * ratio. `#{x:.2f}` in a string means `Format::number(x, ".2f")`. The letter is `d`, `x`, `X`, `o` or `b` for

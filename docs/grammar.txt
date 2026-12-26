@@ -147,6 +147,7 @@ primary               ::= id
                        | 'new' type ('[' terms? ']' | ['(' terms? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)
                        | list_literal
                        | lambda
+                       | if_expr                                    (* as an operand, `n + if c { 1 } else { 2 }`; not in a condition *)
                        | 'this' | 'self' | 'super'
                        | literals
 

@@ -2122,6 +2122,8 @@ println("#{n:x}")             // 2a
 println("#{n:08b}")           // 00101010
 println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
+val none: Double? = null
+println("#{none ?: "n/a":.2f}")   // n/a。null のときの文字列
 ```
 
 | 文字 | 対象 |
@@ -2129,7 +2131,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 | `f`、`e`、`%` | すべての数値。`%` は100倍します |
 | `d`、`x`、`X`、`o`、`b`（2進数） | 整数。ほかの数値では `IllegalArgumentException` になります |
 
-書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。小数点は、ロケールによらず常に `.` です。
+書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。`Format::number(price, ".2f", "n/a")` は、null のときにその文字列を返します。小数点は、ロケールによらず常に `.` です。
 
 いずれも数値レシーバの組み込み拡張メソッドとしても使えます（`integer`/`bytes`/
 `duration`/`ordinal` は `Long`、`number`/`fixed`/`percent` は `Double`）:

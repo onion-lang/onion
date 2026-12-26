@@ -2533,6 +2533,8 @@ println("#{n:x}")             // 2a
 println("#{n:08b}")           // 00101010
 println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+val none: Double? = null
+println("#{none ?: "n/a":.2f}")   // n/a: the text stands for null
 ```
 
 | Letter | For |
@@ -2541,7 +2543,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
 | `d`, `x`, `X`, `o`, `b` (binary) | whole numbers; any other number throws `IllegalArgumentException` |
 
 `Format::number(price, ",.2f")` is the same with a format held in a variable. The decimal point
-is always `.`, whatever the locale.
+is always `.`, whatever the locale. `Format::number(price, ".2f", "n/a")` gives the text for a null.
 
 Each is also a builtin extension method on its numeric receiver (`Long` for
 `integer`/`bytes`/`duration`/`ordinal`, `Double` for `number`/`fixed`/`percent`):

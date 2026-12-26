@@ -385,10 +385,12 @@ public:
         }
         labels.add(label)
       }
+      val spellings = new java.util.HashMap[String, String]()
+      foreach label in labels { spellings.putIfAbsent(label.toLowerCase(java.util.Locale::ROOT), label) }
       val rows = new ArrayList[Map[String, Object]]()
       while results.next() {
-        val row = new Row()
-        for var i = 0; i < labels.size(); i++ { row.put(labels[i], results.getObject(i + 1)) }
+        val row = new Row(spellings)
+        for var i = 0; i < labels.size(); i++ { row.fill(labels[i], results.getObject(i + 1)) }
         rows.add(row)
       }
       return rows
@@ -506,7 +508,9 @@ public:
 
   /** A row: its keys are the column labels as the database spells them, found in any case. */
   internal final class Row extends LinkedHashMap[String, Object] {
-    val labels: Map[String, String] = new java.util.HashMap[String, String]()
+    // From a label in small letters to the label. The rows of a query share one, until a row gets a new key.
+    var labels: Map[String, String]
+    var shared: Boolean = true
 
     /** The label `key` stands for: itself when a column is spelled so, else one that differs in case. */
     def labelOf(key: Object?): Object? {
@@ -518,10 +522,20 @@ public:
     }
 
   public:
-    def this { }
+    def this(labels: Map[String, String]) { this.labels = labels }
+
+    /** Sets a column that `labels` already knows. */
+    def fill(label: String, value: Object?): void { super.put(label, value as Object) }
 
     override def put(key: String, value: Object): Object {
-      labels.putIfAbsent(key.toLowerCase(java.util.Locale::ROOT), key)
+      val small = key.toLowerCase(java.util.Locale::ROOT)
+      if !labels.containsKey(small) {
+        if shared {
+          labels = new java.util.HashMap[String, String](labels)
+          shared = false
+        }
+        labels.put(small, key)
+      }
       return super.put(key, value)
     }
 

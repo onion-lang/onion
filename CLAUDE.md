@@ -774,7 +774,7 @@ These are frequently confused with other languages. **Always check these:**
 | `a.compareTo(b) < 0` for Strings/dates | `a < b` - `<` `<=` `>` `>=` work on any non-null `Comparable` via `compareTo` |
 | String templates `$var` or `${expr}` | `"text #{expr}"` - use `#{}` syntax |
 | `self.x` (Python/Swift/Rust) | `this.x` - `self` is retired (E0117); `onion migrate` rewrites it |
-| Reserved word as identifier | `` `class` `` - use backticks to escape keywords |
+| Reserved word as identifier | `` `class` `` - use backticks to escape keywords; not needed for `type`, `record`, `instance` and `forward` where no declaration follows, nor after `.`, `::` and `def` (`p.or(q)`) |
 | `println("Hi")` | ✓ correct - top-level function, or `IO::println` |
 | `Pattern.compile("\\d+")` | `re"\d+"` - raw regex literal (no double escaping) |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - resource literal (dynamic: `file(p)`) |

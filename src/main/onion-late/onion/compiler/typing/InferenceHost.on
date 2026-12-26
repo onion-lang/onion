@@ -32,6 +32,8 @@ public:
     else { typing.report(error, node, items) }
   }
 
+  /** What the receiver gives its class's type parameters. */
+  def classArguments(): java.util.Collection[TypedAST.Type] = classSubst.values()
   def substituteClass(tp: TypedAST.Type, defaultToBound: Boolean): TypedAST.Type =
     TypeSubstitution::substituteType(tp, classSubst, TypeSubstitution::noSubst(), defaultToBound)
   def substituteWith(tp: TypedAST.Type, methodSubst: Map[String, TypedAST.Type], defaultToBound: Boolean): TypedAST.Type =

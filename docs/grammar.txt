@@ -1,6 +1,8 @@
 The following is an informal EBNF-style sketch of Onion’s current grammar.
 The parser, in `src/main/onion-late/onion/compiler/parser/`, is the authority.
 Control-flow forms are expressions and can appear wherever a term is expected.
+An `id` is also `type`, `record`, `instance` or `forward` where no declaration follows, and any
+keyword but `class`, `this`, `super` and `new` after `.`, `?.`, `::` and `def`.
 
 block_comment        ::= '/*' ... '*/'
 line_comment         ::= '//' ... EOL

@@ -115,12 +115,12 @@ println(r)
 """))
     }
 
-    test("keeps the backtick hint for `yield` after `.`, `::` or `new`") {
-      assertBacktickHint(compileErrors("""class K { public: def this {}  def `yield`(): String = "y" }
+    test("`yield` is a member's name after `.` and `::`, and keeps the backtick hint after `new`") {
+      assertEquals("", compileErrors("""class K { public: def this {}  def `yield`(): String = "y" }
 val k = new K()
 println(k.yield ())
 """))
-      assertBacktickHint(compileErrors("""class K { public: static def `yield`(n: Int): Int = n + 1 }
+      assertEquals("", compileErrors("""class K { public: static def `yield`(n: Int): Int = n + 1 }
 println(K::yield (1))
 """))
       assertBacktickHint(compileErrors("""class `yield` { public: def this {} }
@@ -142,11 +142,12 @@ val y = new yield ()
 """))
     }
 
-    test("keeps the backtick hint for `yield` in an import path") {
-      assertBacktickHint(compileErrors("""import { java.util.yield (x) }
-"""))
-      assertBacktickHint(compileErrors("""import { java.util.yield 1 }
-"""))
+    test("gives no do-block hint for `yield` in an import path") {
+      foreach line in ["import { java.util.yield (x) }", "import { java.util.yield 1 }"] {
+        val msgs = compileErrors(line + "\n")
+        assert(!msgs.isEmpty())
+        assert(!msgs.contains("do[M]"), msgs)
+      }
     }
 
     test("gives no do-block hint for `yield` where only `)` fits") {

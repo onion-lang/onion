@@ -702,7 +702,7 @@ try {
 | `operator fun plus`（Kotlin風） | `def plus(o: T): T` - 左オペランドの`+ - * / %`はそれぞれplus/minus/times/div/remにマップされる |
 | 文字列テンプレート `$var` や `${expr}` | `"text #{expr}"` - `#{}` 構文を使用 |
 | `self.x`（Python/Swift/Rust） | `this.x` - `self` は廃止（E0117）。`onion migrate` が書き換える |
-| 予約語を識別子に | `` `class` `` - バッククォートでキーワードをエスケープ |
+| 予約語を識別子に | `` `class` `` - バッククォートでキーワードをエスケープ。宣言が続かない `type`、`record`、`instance`、`forward` と、`.`、`::`、`def` の後（`p.or(q)`）では不要 |
 | `println("Hi")` | ✓ 正しい - トップレベル関数、または`IO::println` |
 | `Pattern.compile("\\d+")` | `re"\d+"` - 生の正規表現リテラル（二重エスケープ不要） |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - リソースリテラル（動的には`file(p)`） |

@@ -21,6 +21,11 @@ yield
 
 キーワードはバッククォートでエスケープすれば識別子として使えます: `` `class` ``。
 
+次の2つは、キーワードになり得ない場所では、バッククォートなしで名前として使えます。
+
+- `type`、`record`、`instance`、`forward` は、後ろに宣言が続かなければ名前です。`val type = 1`、`record Token(type: Kind)`、`foreach record in rows { }` と書けます。
+- `class`、`this`、`super`、`new` 以外のキーワードは、`.`、`?.`、`::` の後と、シグネチャが続く `def` の後では名前です。`p.or(q)`、`token.type()`、`Thread::yield()`、`def is(kind: Kind): Boolean` と書けます。
+
 `self` は予約語のままですが、廃止されました。使うとエラー E0117 になります。現在のインスタンスは `this` と書きます。
 
 ### 識別子

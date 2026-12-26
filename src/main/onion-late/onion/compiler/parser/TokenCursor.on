@@ -250,12 +250,16 @@ protected:
     return new OnionParser.Fail(message.toString())
   }
 
-  def rawAt(i: Int): Token = if i < len { buf[i] } else { lexAhead(i) }
+  def rawAt(i: Int): Token = if i < len - 1 { buf[i] } else { lexAhead(i) }
 
   def lexAhead(i: Int): Token {
-    while i >= len && !lexedEof {
+    // A word such as `type` waits for the token after it, which tells whether it is a name.
+    while (i >= len || i == len - 1 && SoftWords::isCandidate(buf[i])) && !lexedEof {
       val t = scanner.nextToken(1) // IN_STATEMENT: every newline is an EOL token; visibility is decided here
       if len == buf.length { buf = java.util.Arrays::copyOf(buf, len * 2) }
+      if len > 0 && SoftWords::isCandidate(buf[len - 1]) {
+        buf[len - 1] = SoftWords::settle(if len > 1 { buf[len - 2] } else { null }, buf[len - 1], t)
+      }
       buf[len] = t
       len += 1
       if t.kind == K::EOF { lexedEof = true }

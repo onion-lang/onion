@@ -1,0 +1,68 @@
+module onion.compiler.parser
+
+import {
+  onion.compiler.parser.TokenKinds as K
+}
+
+/**
+ * Keywords that are names where they cannot be keywords, so `token.type()`, `val type = 1`,
+ * `record Token(type: Kind)` and `p.or(q)` need no backticks.
+ *
+ * - After `.`, `?.` or `::`, and after `def` when a signature follows, any keyword is a name.
+ * - `type`, `record`, `instance` and `forward` are keywords only before what they declare.
+ */
+final class SoftWords {
+  static def isDeclaring(k: Int): Boolean =
+    k == K::K_TYPE || k == K::K_RECORD || k == K::K_INSTANCE || k == K::K_FORWARD
+
+  /** `class`, `this`, `super` and `new` mean something after a dot or `def`, or have a hint there. */
+  static def isWord(t: Token): Boolean {
+    val k = t.kind
+    if k == K::ID || k == K::QUOTED_ID || k == K::K_CLASS || k == K::K_THIS || k == K::K_SUPER || k == K::K_NEW { return false }
+    // The rest whose image is lower-case letters only are the keywords; `Int` and its kin are not.
+    for var i: Int = 0; i < t.image.length(); i++ {
+      val c = t.image.charAt(i)
+      if c < 'a' || c > 'z' { return false }
+    }
+    return !t.image.isEmpty()
+  }
+
+  static def isMember(before: Token): Boolean =
+    before.kind == K::DOT || before.kind == K::SAFE_ACCESS || before.kind == K::COLON2
+
+  static def startsSignature(k: Int): Boolean =
+    k == K::LPAREN || k == K::LBRACKET || k == K::COLON || k == K::ASSIGN || k == K::LBRACE
+
+  static def declares(word: Int, after: Token): Boolean {
+    val k = after.kind
+    if word == K::K_FORWARD { return k == K::K_VAL || k == K::K_VAR || k == K::ID || k == K::ANNOTATION }
+    if word == K::K_INSTANCE && (k == K::FQCN || JCharacter::isUpperCase(after.image.charAt(0))) { return true }
+    // `foreach type in xs` and `type match { ... }` read the word.
+    return k == K::QUOTED_ID || k == K::ID && after.image != "in" && after.image != "match"
+  }
+
+  static def named(word: Token): Token {
+    val t = new Token(K::ID, word.image)
+    t.beginLine = word.beginLine
+    t.beginColumn = word.beginColumn
+    t.endLine = word.endLine
+    t.endColumn = word.endColumn
+    t.next = word.next
+    t.specialToken = word.specialToken
+    return t
+  }
+
+public:
+  /** Whether what stands around `t` decides if it is a name. */
+  static def isCandidate(t: Token): Boolean = t.kind != K::EOF && isWord(t)
+
+  /** `word` as a name when it cannot be a keyword between `before` and `after`; else `word` itself. */
+  static def settle(before: Token?, word: Token, after: Token): Token {
+    if before != null {
+      val b = before!!
+      if isMember(b) { return named(word) }
+      if b.kind == K::K_DEF && startsSignature(after.kind) { return named(word) }
+    }
+    return if isDeclaring(word.kind) && !declares(word.kind, after) { named(word) } else { word }
+  }
+}

@@ -53,6 +53,23 @@ return "" + f + " " + g + " " + g % f + " " + BigInteger::TEN / 4"""))
 extension BigDecimal { def plus(o: BigDecimal): String = "own" }
 def main(args: String[]): String = BigDecimal::ONE + BigDecimal::ONE""", "None"))
     }
+
+    test("an Int or a Long stands on either side, also in a comparison") {
+      assertSuccess("true false true 98.50 3.00 0.50", eval("""val d = new BigDecimal("1.50")
+return "" + (d > 0) + " " + (2L < d) + " " + (d <= 2) + " " + (100 - d) + " " + 2 * d + " " + (d - 1)"""))
+      assertSuccess("true true 14 14", eval("""val i = BigInteger::valueOf(7L)
+val xs = [3]
+return "" + (i >= 7L) + " " + (xs[0] < i) + " " + 2 * i + " " + 100 / i"""))
+    }
+
+    test("a range matches a BigDecimal") {
+      assertSuccess("low", eval("""return new BigDecimal("9.5") match { case 0..10 => "low"; case _ => "high" }"""))
+    }
+
+    test("== with an Int, and a Double beside one, stay E0001") {
+      assertEquals(errorCodes("val x = java.math.BigDecimal::ONE == 1", "Test.on", 10), ["E0001"])
+      assertEquals(errorCodes("val x = java.math.BigDecimal::ONE > 0.5", "Test.on", 10), ["E0001"])
+    }
   }
 }
 

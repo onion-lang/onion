@@ -63,6 +63,11 @@ public:
       assertEquals(it.next(), 1)
       intercept(java.util.NoSuchElementException::class) { it.next() }
     }
+
+    test("iterate ends at the first null") {
+      val parent = ["c": "b", "b": "a"]
+      assertEquals(Lazy::iterate("c") { n -> parent[n] }.toList, ["c", "b", "a"])
+    }
   }
 }
 

@@ -272,7 +272,8 @@ This also shows how a script, which has no `db/migrate`, holds its migrations it
 
 ## In a server
 
-A connection belongs to one thread. A server uses a pool, which lends one out for each call:
+A server uses a pool, which lends a connection out for each call. A single connection does one thing at a
+time, so its threads wait for each other:
 
 <!-- onion-example: compile -->
 ```onion

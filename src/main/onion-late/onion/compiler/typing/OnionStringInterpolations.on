@@ -78,7 +78,9 @@ public:
     val typedExprs = new TypedAST.Term[expressions.size()]
     var failed = false
     for var i: Int = 0; i < typedExprs.length; i++ {
-      val t: TypedAST.Term? = host.typed(expressions.get(i), context, null)
+      // `"#{n ?: "none"}"`: the text takes whatever either side is.
+      val wanted: TypedAST.Type? = if expressions.get(i) is AST.Elvis { asType(host.rootClass()) } else { null }
+      val t: TypedAST.Term? = host.typed(expressions.get(i), context, asType(wanted))
       if t == null { failed = true } else { typedExprs[i] = t as TypedAST.Term }
     }
     if failed { return Absent::noTerm() }

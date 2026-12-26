@@ -34,6 +34,9 @@ class DefaultDeclaredLaterSpec extends ShellSuite {
     return text.toString()
   }
 
+  /** The report on the call: `k` has an E0002 of its own after it, which names `k`. */
+  def callError(text: String): String = text.split("E0002")[0]
+
 public:
   def this {
     test("omits a default of a public method declared later") {
@@ -397,7 +400,7 @@ public:
 val k = 5
 """)
       assert(text.contains("E0021"), text)
-      assert(!text.contains("`k`"), text)
+      assert(!callError(text).contains("`k`"), text)
     }
 
     test("gives no such hint when a required argument is missing") {
@@ -422,7 +425,7 @@ public:
 val k = 5
 """)
       assert(text.contains("E0021"), text)
-      assert(!text.contains("`k`"), text)
+      assert(!callError(text).contains("`k`"), text)
     }
 
     test("gives no such hint when the argument is passed") {
@@ -432,7 +435,7 @@ def f(a: Int = k): Int = a
 val k = 5
 println(run())
 """)
-      assert(!text.contains("`k`"), text)
+      assert(!callError(text).contains("`k`"), text)
     }
 
     test("names the top-level val and the function, in the order to declare them") {

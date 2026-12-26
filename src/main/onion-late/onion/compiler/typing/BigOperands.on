@@ -1,0 +1,33 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.Items
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/** Whole numbers beside a `BigDecimal` or `BigInteger`: `price > 0`, `100 - discount`. */
+final class BigOperands {
+public:
+  /**
+   * `term` as a value of `other`'s type, when that is a `BigDecimal` or `BigInteger` and `term` an
+   * `Int` or a `Long`; otherwise `term` itself. A `Double` stays: it would not be exact.
+   */
+  static def beside(host: BodyHost, term: TypedAST.Term, other: TypedAST.Term): TypedAST.Term {
+    val big = other.`type`()
+    if !isClassType(big) { return term }
+    val name = big.name()
+    if name != "java.math.BigDecimal" && name != "java.math.BigInteger" { return term }
+    val plain = host.tryUnboxToNumeric(term)
+    val t = plain.`type`()
+    if t !== TypedAST.BasicType::INT && t !== TypedAST.BasicType::LONG &&
+        t !== TypedAST.BasicType::SHORT && t !== TypedAST.BasicType::BYTE { return term }
+    val whole = if t === TypedAST.BasicType::LONG { plain } else { new TypedAST.AsInstanceOf(plain, TypedAST.BasicType::LONG) }
+    foreach m in asObjectType(big).methods() {
+      if m.name() == "valueOf" && m.arguments().length == 1 && m.arguments()[0] === TypedAST.BasicType::LONG {
+        return new TypedAST.CallStatic(asObjectType(big), m, Items::term(whole))
+      }
+    }
+    return term
+  }
+}

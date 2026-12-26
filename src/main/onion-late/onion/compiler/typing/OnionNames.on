@@ -106,7 +106,7 @@ final class OnionNames {
 
   def reportNotFound(node: AST.Id, context: LocalContext): void {
     // A name whose own declaration failed to type is accounted for by that error (#333).
-    if context.isFailedDeclaration(node.name()) {
+    if context.isFailedDeclaration(node.name()) || host.isFailedGlobal(node.name()) {
       host.noteAccounted()
       return
     }
@@ -129,6 +129,10 @@ final class OnionNames {
     }
     if host.namesFunction(node, context) {
       host.report(SemanticError::VARIABLE_NOT_FOUND, node, OnionMethodReferences::notAValue(name, names))
+      return
+    }
+    if host.isDeclaredBelow(name, node.location().line()) {
+      host.report(SemanticError::VARIABLE_NOT_FOUND, node, [name, new String[0], null, null, null, null, null, JBoolean::TRUE].toArray())
       return
     }
     host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, names))

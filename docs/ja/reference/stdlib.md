@@ -2284,8 +2284,9 @@ rows.toList                                                           // [1, 10,
   `flatMap`、`take`、`drop`、`takeWhile`、`dropWhile`、`distinct`、`chunked`、`zip`、`onEach`。
 - `foreach` と、`Iterable` のほかのメソッドは、そのたびに最初から計算します。結果を取っておくには
   `toList` を使います。
-- `Lazy::iterate(first) { x -> next }` には終わりがありません。`Lazy::generate { ... }` は、最初の
-  `null` で終わります。`Lazy::of(xs)` は `xs.lazy` と同じです。
+- `Lazy::iterate(first) { x -> next }` と `Lazy::generate { ... }` は、最初の `null` で終わります。`null` を
+  返さなければ、終わりがありません。`Lazy::iterate(node) { n -> n.parent() }` は、ノードから根までの道です。
+  `Lazy::of(xs)` は `xs.lazy` と同じです。
 - 終わりのないものには、`take(n)`、`find`、`first`、`any` のように、答えの出るものだけを
   求めてください。`toList` や `sum` は戻ってきません。
 
@@ -3923,7 +3924,9 @@ val one: User?        = db.queryOneAs(User::class, "SELECT * FROM users WHERE id
 
 ### 接続プール
 
-`Conn` は 1 つのスレッドで使います。サーバーなど複数のスレッドで動くコードではプールを使います。
+`Conn` は一度に 1 つのことだけをします。あるスレッドが `transaction` の途中なら、ほかのスレッドの
+呼び出しは終わるまで待ち、30 秒たつと失敗します。サーバーなど複数のスレッドで動くコードでは
+プールを使います。
 
 ```onion
 val db = Db::pool("jdbc:postgresql://localhost/app", "user", "secret", 20)   // 接続は最大 20 本

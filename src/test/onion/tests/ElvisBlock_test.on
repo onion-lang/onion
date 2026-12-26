@@ -46,6 +46,17 @@ class P { public: def a(): Int { return 1 }; def b(): Int { return 2 }; }
 println("" + (new P().a() + new P().b()))
       """, "None") }.text().trim())
     }
+
+    test("a default of another type, inside a string and where an Object is wanted") {
+      assertEquals("n=none 3 never none", captureOutput { runScript("""
+val n: Int? = null
+val m: Int? = 3
+val day: java.time.LocalDate? = null
+val cell: Object = n ?: "none"
+println("n=@{n ?: "none"} @{m ?: "none"} @{day ?: "never"} @{cell}")
+      """.replace("@", "#"), "None") }.text().trim())
+      assertFailure(-1, runScript("val n: Int? = null\nval x = n ?: \"none\"\n", "None"))
+    }
   }
 }
 new ElvisBlockSpec().run()

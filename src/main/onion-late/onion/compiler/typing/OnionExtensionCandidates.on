@@ -47,6 +47,7 @@ final class OnionExtensionCandidates {
 
   def mentionsTypeVariable(tp: TypedAST.Type): Boolean {
     if isTypeVariable(tp) { return true }
+    if isNullable(tp) { return mentionsTypeVariable(asType(innerOf(tp))) }
     if tp is TypedAST.AppliedClassType {
       foreach a in host.typeArguments(tp as TypedAST.AppliedClassType) {
         if mentionsTypeVariable(a) { return true }

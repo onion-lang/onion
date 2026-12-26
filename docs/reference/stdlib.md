@@ -1795,6 +1795,8 @@ File I/O (`onion.Files`). Text is read and written as UTF-8 on every JDK and pla
 Files::readText("path.txt")            // whole file as String
 Files::readLines("path.txt")           // List[String]
 Files::eachLine("big.log") { line -> count(line) }   // for a large file: one line in memory at a time
+Files::withLines("big.log") { lines -> lines.filter { l -> "ERROR" in l }.take(10).toList }
+                                       // the lines as a Lazy: stops reading at the tenth hit, then closes
 Files::writeText("out.txt", content)
 Files::writeLines("out.txt", lines)    // List[String] -> one line per entry
 Files::appendText("out.txt", content)  // appends, creating the file if needed
@@ -2278,6 +2280,18 @@ Csv::columnByName(recs, "age")                // one header-named column
 val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
+
+For a file too large to hold, read it row by row:
+
+```onion
+val paid = Csv::withRecords("orders.csv") { orders ->
+  orders.filter { o -> o["state"] == "paid" }.sumBy { o -> o["amount"].toDouble() }
+}
+val wide = Csv::withRows("orders.csv") { rows -> rows.count { r -> r.size > 10 } }
+```
+
+- The block gets a [`Lazy`](#lazy), and its result is what the call returns.
+- The file is closed when the block ends. Keep rows with `toList`, not the `Lazy` itself.
 
 ## Hash Module
 

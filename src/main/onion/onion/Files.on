@@ -85,6 +85,30 @@ public:
     }
   }
 
+  /**
+   * The lines of a file, read one at a time while `body` asks for them:
+   * `Files::withLines(path) { lines -> lines.filter { l -> "ERROR" in l }.take(10).toList }` stops
+   * reading at the tenth. Gives what `body` returns, and closes the file then. The lines can be
+   * read again inside `body`, not after it.
+   */
+  static def withLines[T](path: String, body: Lazy[String] -> T): T throws IOException = withLines(new File(path), body)
+
+  static def withLines[T](file: File, body: Lazy[String] -> T): T throws IOException {
+    val opened: List[BufferedReader] = new ArrayList[BufferedReader]()
+    try {
+      return body(new Lazy[String](() -> {
+        val reader = new BufferedReader(new InputStreamReader(new FileInputStream(file), StandardCharsets::UTF_8))
+        opened.add(reader)
+        new Lazy.Flow[String]((out) -> {
+          val line: String? = reader.readLine()
+          if line == null { false } else { out.give(if out.given() == 0 { stripBom(line as String) } else { line as String }) }
+        })
+      }))
+    } finally {
+      foreach reader in opened { reader.close() }
+    }
+  }
+
   static def readBytes(path: String): Byte[] throws IOException = readBytes(new File(path))
 
   static def readBytes(file: File): Byte[] throws IOException {

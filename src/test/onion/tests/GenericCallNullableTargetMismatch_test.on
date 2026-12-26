@@ -12,7 +12,7 @@ class GenericCallNullableTargetMismatchSpec extends CompilerSuite {
 
 public:
   def this {
-    foreach (target, arg) in ["Long?": "5", "Int?": "5L", "Int?": "\"s\"", "String?": "5"] {
+    foreach (target, arg) in [["Byte?", "5L"], ["Int?", "5L"], ["Int?", "\"s\""], ["String?", "5"]] {
       test("val x: #{target} = ident(#{arg}) reports one error") {
         val errs = errorsOf("val x: #{target} = ident(#{arg})\nprintln(x)")
         assertEquals(errs.size, 1)

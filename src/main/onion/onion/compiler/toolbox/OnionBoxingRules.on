@@ -144,12 +144,23 @@ public:
     return boxing(table, widened)
   }
 
+  /** `xs[0]` of a `List[Int]` where `slot` takes a wider number: unboxed first. Null where it need not be. */
+  static def widenedFromBox(table: TypedAST.ArrayLoader, term: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term? {
+    val held = onion.compiler.typing.TypeRelations::widenedOutOfBox(slot, term.`type`())
+    if held == null { return null }
+    val number = unboxing(table, term, held as TypedAST.BasicType)
+    if slot is TypedAST.BasicType { return new TypedAST.AsInstanceOf(term.location(), number, slot) }
+    return boxForSlot(table, number, slot)
+  }
+
   /** Convert primitives to the descriptor's width before calling a method (#2701). */
   static def adaptArgument(table: TypedAST.ArrayLoader, p: TypedAST.Term, f: TypedAST.Type): TypedAST.Term {
     if !f.isBasicType() && p.isBasicType() { return boxForSlot(table, p, f) }
     if f is TypedAST.BasicType && p.isBasicType() && f != p.`type`() {
       return new TypedAST.AsInstanceOf(p.location(), p, f as TypedAST.BasicType)
     }
+    val widened = widenedFromBox(table, p, f)
+    if widened != null { return widened as TypedAST.Term }
     return p
   }
 

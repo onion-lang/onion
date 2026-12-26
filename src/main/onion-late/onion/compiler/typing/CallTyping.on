@@ -161,6 +161,8 @@ public:
   /** `term` as `slot` takes it: a number widened into the slot's box, a literal of its elements, else itself. */
   def convertedTo(slot: TypedAST.Type, term: TypedAST.Term): TypedAST.Term {
     if TypeRelations::widensIntoBox(slot, term.`type`()) { return host.boxForSlot(term, slot) }
+    val widened = onion.compiler.toolbox.OnionBoxingRules::widenedFromBox(state.table_(), term, slot)
+    if widened != null { return widened as TypedAST.Term }
     return pass.collectionLiterals().adoptedBy(slot, term) ?: term
   }
 

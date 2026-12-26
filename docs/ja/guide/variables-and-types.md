@@ -70,7 +70,7 @@ val btn = (event.source as JButton)
 val text = (obj as JButton).getText()
 ```
 
-- 拡大変換（`Int` → `Long` → `Double`）は自動です
+- 拡大変換（`Int` → `Long` → `Double`）は自動です。リストや Map から取り出した数も同じです（`val n: Long = xs[0]`）
 - 縮小変換は明示的な `as` が必要です
 
 ## 変数スコープ

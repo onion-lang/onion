@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` insere `e` como primeiro argumento; o lado direito pode ser o nome de uma função, uma chamada sem qualificação ou uma chamada de método ou de membro estático. Sua precedência fica entre a atribuição e `||`.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### Operadores
 
 Precedência (da maior para a menor):
@@ -653,7 +653,7 @@ Precedência (da maior para a menor):
 5. Aditivos: `+` `-`
 6. Deslocamentos: `<<` `>>` `>>>` (`<<` em coleções acrescenta)
 7. Intervalo: `..` `..<`
-8. Relacionais: `<` `>` `<=` `>=` `is`
+8. Relacionais: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Igualdade: `==` `!=` (valor), `===` `!==` (referência)
 10. E bit a bit: `&`
 11. OU exclusivo bit a bit: `^`
@@ -664,7 +664,7 @@ Precedência (da maior para a menor):
 
 Cada linha se liga com mais força que a seguinte: `6 | 1 & 2` é `6 | (1 & 2)`, não `(6 | 1) & 2`, e `a || b && c` é `a || (b && c)`, não `(a || b) && c`.
 
-`==` em objetos é igualdade de valor (`equals`), e `null` só é igual a `null`; `===` compara referências. Dois números são comparados por valor, sejam quais forem seus tipos, também quando um deles pode ser null: um `Long?` que contém `1L` é igual a `1`. `<` `<=` `>` `>=` em um `Comparable` não anulável (String, BigDecimal, LocalDate, uma classe que segue `Comparable`) significam `a.compareTo(b) < 0` etc. `+` concatena strings quando um dos operandos é uma `String`.
+`==` em objetos é igualdade de valor (`equals`), e `null` só é igual a `null`; `===` compara referências. Dois números são comparados por valor, sejam quais forem seus tipos, também quando um deles pode ser null: um `Long?` que contém `1L` é igual a `1`. `<` `<=` `>` `>=` em um `Comparable` não anulável (String, BigDecimal, LocalDate, uma classe que segue `Comparable`) significam `a.compareTo(b) < 0` etc. `x in xs` significa `xs.contains(x)`, e `x !in xs` significa `!xs.contains(x)`; em um mapa, `contains` procura uma chave. `+` concatena strings quando um dos operandos é uma `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Importações e módulos

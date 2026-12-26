@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` inserisce `e` come primo argomento; a destra può esserci il solo nome di una funzione, una chiamata non qualificata o una chiamata di metodo/statica. La sua precedenza sta tra l'assegnazione e `||`.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### Operatori
 
 Precedenza (dalla più alta):
@@ -653,7 +653,7 @@ Precedenza (dalla più alta):
 5. Additivi: `+` `-`
 6. Scorrimenti: `<<` `>>` `>>>` (`<<` sulle collezioni aggiunge)
 7. Intervallo: `..` `..<`
-8. Relazionali: `<` `>` `<=` `>=` `is`
+8. Relazionali: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Uguaglianza: `==` `!=` (valore), `===` `!==` (riferimento)
 10. AND bit a bit: `&`
 11. XOR bit a bit: `^`
@@ -664,7 +664,7 @@ Precedenza (dalla più alta):
 
 Ogni riga lega più strettamente di quella sotto: `6 | 1 & 2` è `6 | (1 & 2)`, non `(6 | 1) & 2`, e `a || b && c` è `a || (b && c)`, non `(a || b) && c`.
 
-`==` sugli oggetti è l'uguaglianza di valore (`equals`), e `null` è uguale solo a `null`; `===` confronta i riferimenti. Due numeri si confrontano per valore qualunque sia il loro tipo, anche quando uno può essere null: un `Long?` che contiene `1L` è uguale a `1`. `<` `<=` `>` `>=` su un `Comparable` che non ammette null (String, BigDecimal, LocalDate, una classe conforme a `Comparable`) significano `a.compareTo(b) < 0` ecc. `+` concatena stringhe quando uno degli operandi è una `String`.
+`==` sugli oggetti è l'uguaglianza di valore (`equals`), e `null` è uguale solo a `null`; `===` confronta i riferimenti. Due numeri si confrontano per valore qualunque sia il loro tipo, anche quando uno può essere null: un `Long?` che contiene `1L` è uguale a `1`. `<` `<=` `>` `>=` su un `Comparable` che non ammette null (String, BigDecimal, LocalDate, una classe conforme a `Comparable`) significano `a.compareTo(b) < 0` ecc. `x in xs` significa `xs.contains(x)`, e `x !in xs` significa `!xs.contains(x)`; su una mappa, `contains` cerca una chiave. `+` concatena stringhe quando uno degli operandi è una `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Import e moduli

@@ -251,7 +251,7 @@ onionc -d out ToJson.on
 
 一起編譯多個檔案時，它們的指示詞會**合併**：任何一個檔案宣告的函式庫，對所有檔案都在類別路徑上；儲存庫則依檔案和行的順序搜尋。同一個模組出現兩個版本是錯誤，不論兩個宣告在同一個檔案還是在兩個檔案中，錯誤都會指出兩個檔案。指示詞有錯誤時，`onionc` 會在編譯任何東西之前停止。
 
-`onionc` 只負責編譯：要執行類別，同樣的 jar 必須在 `java` 的類別路徑上。[`--print-classpath`](#--print-classpath) 會印出那個類別路徑；[專案](project-cli.md)（`onion run`）或腳本執行器則會幫你加上。
+`onionc` 只負責編譯：要執行類別，同樣的 jar 必須在 `java` 的類別路徑上。[`--print-classpath`](#--print-classpath) 會印出那個類別路徑；[專案](project-cli.md)（`onion run`）或腳本執行器則會幫您加上。
 
 <!-- en: 0d19ab4631 -->
 ## 範例

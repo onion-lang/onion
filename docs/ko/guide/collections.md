@@ -107,6 +107,24 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
+<!-- en: 966d928610 -->
+## 들어 있는지 확인하기
+
+`x in xs`는 `xs`에 `x`가 들어 있으면 true이고, `x !in xs`는 들어 있지 않으면 true입니다.
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true: a map is asked for its keys
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+`xs.contains(x)`와 같은 뜻이므로, 직접 만든 클래스도 `contains` 메서드가 있으면 쓸 수 있습니다.
+
 <!-- en: f87f2d7117 -->
 ## 범위
 

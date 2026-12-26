@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005` : méthode introuvable
 
 Aucune méthode ne correspond à l'appel. Si le nom existe avec d'autres types d'arguments, le message liste les signatures disponibles. Si une méthode accessible a un nom proche, le message la suggère.
+
+Quand une seule signature peut être visée, une indication précise quel argument a le mauvais type, lequel manque, ou qu'il y en a trop. `E0021` fait de même pour un constructeur.
 
 <!-- en: 08969cb260 -->
 ### `E0006` : méthode ambiguë

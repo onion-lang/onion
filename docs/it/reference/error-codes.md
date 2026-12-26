@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005` — Metodo non trovato
 
 Nessun metodo corrisponde alla chiamata. Se il nome esiste con altri tipi di argomento, il messaggio elenca le firme disponibili. Se un metodo raggiungibile dalla chiamata ha un nome simile, il messaggio lo suggerisce.
+
+Quando può trattarsi di una sola firma, un suggerimento dice quale argomento ha il tipo sbagliato, quale manca o che sono troppi. `E0021` fa lo stesso per un costruttore.
 
 <!-- en: 08969cb260 -->
 ### `E0006` — Metodo ambiguo

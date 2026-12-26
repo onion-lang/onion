@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)`, `e` değerini ilk argüman olarak yerleştirir; sağ taraf yalın bir fonksiyon adı, nitelenmemiş bir çağrı veya metot/statik çağrı olabilir. Önceliği atama ile `||` arasındadır.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### İşleçler
 
 Öncelik (en yüksekten başlayarak):
@@ -653,7 +653,7 @@ xs.map { x -> x * 2 }
 5. Toplamsal: `+` `-`
 6. Kaydırma: `<<` `>>` `>>>` (koleksiyonlarda `<<` ekler)
 7. Aralık: `..` `..<`
-8. İlişkisel: `<` `>` `<=` `>=` `is`
+8. İlişkisel: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Eşitlik: `==` `!=` (değer), `===` `!==` (başvuru)
 10. Bit düzeyinde VE: `&`
 11. Bit düzeyinde ÖZEL VEYA: `^`
@@ -664,7 +664,7 @@ xs.map { x -> x * 2 }
 
 Her satır altındakinden daha sıkı bağlanır: `6 | 1 & 2`, `(6 | 1) & 2` değil, `6 | (1 & 2)` demektir; `a || b && c` ise `(a || b) && c` değil, `a || (b && c)` demektir.
 
-Nesnelerde `==` değer eşitliğidir (`equals`) ve `null` yalnızca `null` değerine eşittir; `===` başvuruları karşılaştırır. İki sayı, tipleri ne olursa olsun değere göre karşılaştırılır; biri null olabildiğinde de böyledir: `1L` tutan bir `Long?`, `1` değerine eşittir. Null olamayan bir `Comparable` (String, BigDecimal, LocalDate, `Comparable` arayüzüne uyan bir sınıf) üzerinde `<` `<=` `>` `>=`, `a.compareTo(b) < 0` vb. demektir. İşlenenlerden biri `String` olduğunda `+` dizeleri birleştirir.
+Nesnelerde `==` değer eşitliğidir (`equals`) ve `null` yalnızca `null` değerine eşittir; `===` başvuruları karşılaştırır. İki sayı, tipleri ne olursa olsun değere göre karşılaştırılır; biri null olabildiğinde de böyledir: `1L` tutan bir `Long?`, `1` değerine eşittir. Null olamayan bir `Comparable` (String, BigDecimal, LocalDate, `Comparable` arayüzüne uyan bir sınıf) üzerinde `<` `<=` `>` `>=`, `a.compareTo(b) < 0` vb. demektir. `x in xs`, `xs.contains(x)` demektir; `x !in xs` ise `!xs.contains(x)` demektir. Bir map'te `contains` anahtar arar. İşlenenlerden biri `String` olduğunda `+` dizeleri birleştirir.
 
 <!-- en: 1fd3a8c68a -->
 ## İçe Aktarmalar ve Modüller

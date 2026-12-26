@@ -1618,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 消息或字段中的换行会写成 `\n`，因此来自外部的文本无法伪造日志行。
 - 在 JSON 中，日志行自己的键是 `time`、`level`、`message` 和 `error`。与它们同名的字段写成 `field.<name>`。
 
-<!-- en: 4dda70db36 -->
+<!-- en: ba6138c321 -->
 ## Strings 模块
 
 字符串工具（`onion.Strings`，自动导入）：
@@ -1636,7 +1636,7 @@ Strings::replace(s, "a", "b")
 Strings::replaceRegex(s, "[0-9]+", "#")
 Strings::startsWith(s, p)
 Strings::endsWith(s, p)
-Strings::contains(s, sub)
+Strings::contains(s, sub)      // sub may be one character
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
@@ -3921,13 +3921,17 @@ m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 
 尾随 lambda 不需要参数类型：`m.map { k, v -> k + "=" + v }`。
 
-<!-- en: 4aa4b8ba7c -->
+<!-- en: dd34263ba5 -->
 ### 查询
 
 ```onion
 m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
 m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
+m.any((k: String, v: Int) -> v < 0)            // `any`, `all` and `none`, as on a list
+m.all((k: String, v: Int) -> v >= 0)
+m.none((k: String, v: Int) -> v < 0)
+m.contains("a")                                // true if the map has the key; also `"a" in m`
 ```
 
 <!-- en: a02ae82f24 -->

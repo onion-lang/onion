@@ -1618,7 +1618,7 @@ L'environnement décide de ce qui s'affiche ; le programme n'a pas à changer :
 - Un saut de ligne dans un message ou un champ s'écrit `\n` : un texte venu de l'extérieur ne peut donc pas falsifier une ligne.
 - En JSON, les clés propres à la ligne sont `time`, `level`, `message` et `error`. Un champ qui porte l'un de ces noms s'écrit `field.<name>`.
 
-<!-- en: 4dda70db36 -->
+<!-- en: ba6138c321 -->
 ## Module Strings
 
 Utilitaires pour les chaînes (`onion.Strings`, importé automatiquement) :
@@ -1636,7 +1636,7 @@ Strings::replace(s, "a", "b")
 Strings::replaceRegex(s, "[0-9]+", "#")
 Strings::startsWith(s, p)
 Strings::endsWith(s, p)
-Strings::contains(s, sub)
+Strings::contains(s, sub)      // sub may be one character
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
@@ -3921,13 +3921,17 @@ m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 
 Une lambda finale n'a pas besoin de types de paramètres : `m.map { k, v -> k + "=" + v }`.
 
-<!-- en: 4aa4b8ba7c -->
+<!-- en: dd34263ba5 -->
 ### Interrogation
 
 ```onion
 m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
 m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
+m.any((k: String, v: Int) -> v < 0)            // `any`, `all` and `none`, as on a list
+m.all((k: String, v: Int) -> v >= 0)
+m.none((k: String, v: Int) -> v < 0)
+m.contains("a")                                // true if the map has the key; also `"a" in m`
 ```
 
 <!-- en: a02ae82f24 -->

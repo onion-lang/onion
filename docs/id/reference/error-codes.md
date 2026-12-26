@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005` — Metode tidak ditemukan
 
 Tidak ada metode yang cocok dengan pemanggilannya. Bila nama itu ada dengan tipe argumen lain, pesannya mencantumkan tanda tangan yang tersedia. Bila metode yang dapat dijangkau pemanggilan itu punya nama yang mirip, pesannya menyarankannya.
+
+Bila hanya satu signature yang mungkin dimaksud, sebuah petunjuk menyebutkan argumen mana yang salah tipe, mana yang kurang, atau bahwa argumennya terlalu banyak. `E0021` melakukan hal yang sama untuk konstruktor.
 
 <!-- en: 08969cb260 -->
 ### `E0006` — Metode ambigu

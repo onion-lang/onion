@@ -1618,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: 4dda70db36 -->
+<!-- en: ba6138c321 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
@@ -1636,7 +1636,7 @@ Strings::replace(s, "a", "b")
 Strings::replaceRegex(s, "[0-9]+", "#")
 Strings::startsWith(s, p)
 Strings::endsWith(s, p)
-Strings::contains(s, sub)
+Strings::contains(s, sub)      // sub may be one character
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
@@ -3921,13 +3921,17 @@ m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 
 후행 람다에는 매개변수 타입이 필요 없습니다: `m.map { k, v -> k + "=" + v }`.
 
-<!-- en: 4aa4b8ba7c -->
+<!-- en: dd34263ba5 -->
 ### 조회
 
 ```onion
 m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
 m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
+m.any((k: String, v: Int) -> v < 0)            // `any`, `all` and `none`, as on a list
+m.all((k: String, v: Int) -> v >= 0)
+m.none((k: String, v: Int) -> v < 0)
+m.contains("a")                                // true if the map has the key; also `"a" in m`
 ```
 
 <!-- en: a02ae82f24 -->

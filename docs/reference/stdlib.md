@@ -3278,6 +3278,7 @@ files, handlers and a `WebApi` alike. Answers under 1 KiB are sent as they are.
 | `param(name)` | what `:name` matched; an error if the route has no such name |
 | `longParam(name)` | the same as a `Long`; anything but a whole number is a 404 |
 | `params(shape)` | the query parameters as a record, by its `json` shape; what does not fit is a 422 |
+| `query(name)` | one query parameter, or null: `2` for `query("page")` and `?page=2` |
 | `params()`, `query()` | the query parameters as a `Map`; the raw query string, `""` when absent |
 | `body()`, `bytes()` | the body as UTF-8 text, or as it was sent |
 | `header(name)`, `headers()` | one header or null; all of them as a `Map` |

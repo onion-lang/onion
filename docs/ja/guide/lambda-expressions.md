@@ -91,6 +91,15 @@ twice({ "c" })     // E0005：引数は文字列 "c"
 val add: (Int, Int) -> Int = (x, y) -> { return x + y; }
 ```
 
+`m[key] = ...`、`xs[i] = ...`、`xs << ...` では、コレクションの要素の型がターゲットになります：
+
+```onion
+val commands: Map[String, (Int) -> Int] = [:]
+commands["square"] = x -> x * x
+val steps: List[(Int) -> Int] = []
+steps << (x -> x + 1)
+```
+
 型が与えられていない場合はパラメータ型を明示する必要があります：
 
 ```onion

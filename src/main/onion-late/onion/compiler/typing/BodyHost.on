@@ -138,6 +138,24 @@ public:
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), method.affiliation(), TypeSubstitution::isSelfReceiver(target))
     return AppliedTypeViews::paramArgs(method, subst, emptyTypes())
   }
+  /**
+   * What `target.name(..)` takes in argument `position`, when every such method of `arity`
+   * parameters agrees and says more than `Object`; else null. `m[k] = x -> x + 1` and
+   * `xs << [1, 2]` read their right side against it.
+   */
+  def slotOf(target: TypedAST.Term, name: String, arity: Int, position: Int): TypedAST.Type? {
+    if !(target.`type`() is TypedAST.ObjectType) { return null }
+    var slot: TypedAST.Type? = null
+    foreach m in MethodResolution::candidatesOf(target.`type`() as TypedAST.ObjectType, name, table()) {
+      if isStaticMember(m.modifier()) || m.argumentCount() != arity { continue }
+      if m.isVararg() || m.typeParameters().length > 0 { return null }
+      val found = indexedSlots(target, m)[position]
+      if slot != null && !(slot === found) { return null }
+      slot = found
+    }
+    if slot == null || slot.isBasicType() || nameOf(slot) == "java.lang.Object" { return null }
+    return slot
+  }
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
   def setStaticFieldOf(owner: Object, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.Term =

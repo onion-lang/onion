@@ -45,6 +45,12 @@ final class OnionAssignments {
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? =
     host.typed(node, context, asType(expected))
 
+  /** What `target[i] = v` stores: an array's element, else what its `set` or `put` takes. */
+  def elementSlot(target: TypedAST.Term): TypedAST.Type? {
+    if target.isArrayType() { return host.arrayBase(target.`type`()) }
+    return host.slotOf(target, "set", 2, 1) ?: host.slotOf(target, "put", 2, 1)
+  }
+
   def bottom(term: TypedAST.Term): Boolean = term.`type`().isBottomType()
 
   static def setter(name: String): String =
@@ -207,10 +213,10 @@ public:
   }
 
   def processArrayAssign(node: AST.Assignment, context: LocalContext): TypedAST.Term {
-    val rawValue = typed(node.rhs(), context, null)
     val indexing = node.lhs() as AST.Indexing
     val rawTarget = typed(indexing.lhs(), context, null)
     val rawIndex = typed(indexing.rhs(), context, null)
+    val rawValue = typed(node.rhs(), context, if rawTarget == null { null } else { elementSlot(rawTarget as TypedAST.Term) })
     if rawValue == null || rawTarget == null || rawIndex == null { return Absent::noTerm() }
     var value = rawValue as TypedAST.Term
     val target = rawTarget as TypedAST.Term
@@ -257,7 +263,8 @@ public:
         if bottom(value) { return value }
         return indexedCall(indexing, node.rhs(), target, put, params)
       }
-      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, "set", host.types(params)))
+      val isMap = TypedAST.TypeRules::isSuperType(asType(host.load("java.util.Map")), t)
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, if isMap { "put" } else { "set" }, host.types(params)))
       if bottom(value) { return value }
       return Absent::noTerm()
     }

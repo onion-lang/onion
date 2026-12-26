@@ -233,6 +233,13 @@ protected:
     return new AST.LocalVariableDeclaration(p(t), 0, c(name), slot(ty), init)
   }
 
+  /** Whether `wanted` comes next, on this line or a later one. The line breaks before it are then taken. */
+  def followsLineBreaks(wanted: Int): Boolean {
+    if rawAt(rawIndexSkippingEol(0)).kind != wanted { return false }
+    eols()
+    return true
+  }
+
   def tryExpression(): AST.TryExpression {
     val t = expect(K::K_TRY)
     val rs = new ArrayList[AST.LocalVariableDeclaration]()
@@ -247,8 +254,8 @@ protected:
     }
     val b1 = block()
     val clauses = new ArrayList[AST.Pair[AST.Argument, AST.BlockExpression]]()
-    while kind(1) == K::K_CATCH {
-      next()
+    while followsLineBreaks(K::K_CATCH) {
+      expect(K::K_CATCH)
       val a = argument()
       val extra = new ArrayList[AST.TypeNode]()
       while accept(K::BAR) { extra.add(typ()) }
@@ -258,7 +265,7 @@ protected:
         clauses.add(AST::pair(new AST.Argument(a.location(), a.name(), extra.get(i), null, false), b2))
       }
     }
-    val b3: AST.BlockExpression? = if accept(K::K_FINALLY) { block() } else { null }
+    val b3: AST.BlockExpression? = if followsLineBreaks(K::K_FINALLY) { expect(K::K_FINALLY); block() } else { null }
     return new AST.TryExpression(p(t), rs, b1, clauses, slot(b3))
   }
 

@@ -70,11 +70,11 @@ public:
       serve((srv) -> {
         srv.get("/todos/:id") { req ->
           val missing = refused { req.param("sort") }
-          Server::text("#{req.param("id")} #{req.params()["id"]} #{req.params()["sort"]} #{missing}")
+          Server::text("#{req.param("id")} #{req.query("id")} #{req.params()["sort"]} #{req.query("page")} #{missing}")
         }
       }, (base) -> {
         assertEquals(send("GET", base + "/todos/7?id=8&sort=a+b").body(),
-          "7 8 a b Server.Request.param: the route has no :sort")
+          "7 8 a b null Server.Request.param: the route has no :sort; for ?sort=..., call query(\"sort\")")
       })
     }
 

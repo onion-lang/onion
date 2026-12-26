@@ -208,9 +208,9 @@ final class OnionEffectWalk {
     if tp is TypedAST.ArrayType { return compatibleIn((tp as TypedAST.ArrayType).component(), seen) }
     if tp is TypedAST.AppliedClassType {
       val applied = tp as TypedAST.AppliedClassType
-      val out = new LinkedHashSet[TypedAST.ClassDefinition](compatibleIn(applied.raw(), seen))
-      foreach arg in applied.typeArguments() { out.addAll(compatibleIn(arg, seen)) }
-      return new ArrayList[TypedAST.ClassDefinition](out)
+      var out = compatibleIn(applied.raw(), seen)
+      foreach arg in applied.typeArguments() { out = joined(out, compatibleIn(arg, seen)) }
+      return out
     }
     if tp is TypedAST.TypeVariableType {
       val bound: Object? = (tp as TypedAST.TypeVariableType).upperBound()
@@ -218,6 +218,15 @@ final class OnionEffectWalk {
     }
     if tp is TypedAST.ClassType { return program.subclasses(nameOf(tp)) }
     return new ArrayList[TypedAST.ClassDefinition]()
+  }
+
+  /** Both lists without repeats, `a` first. A list is as long as the program for an `Object`, so none is copied without need. */
+  static def joined(a: List[TypedAST.ClassDefinition], b: List[TypedAST.ClassDefinition]): List[TypedAST.ClassDefinition] {
+    if a === b || b.isEmpty() { return a }
+    if a.isEmpty() { return b }
+    val out = new LinkedHashSet[TypedAST.ClassDefinition](a)
+    out.addAll(b)
+    return new ArrayList[TypedAST.ClassDefinition](out)
   }
 
   /**
@@ -454,13 +463,8 @@ public:
     foreach pair in components.get() {
       val tp = pair.valueType()
       if !(tp is TypedAST.BasicType) && !(tp is TypedAST.ArrayType) {
-        foreach cd in compatible(tp) {
-          foreach om in cd.methods() {
-            if om is TypedAST.MethodDefinition && om !== md && isUnit(om) && om.name() == md.name() &&
-               om.arguments().length == arity && !Modifier::isStatic(om.modifier()) {
-              if state.callee(om) { state.internalSite(md.location(), reference(om), om, false) }
-            }
-          }
+        foreach om in program.methodsNamed(compatible(tp), md.name(), arity) {
+          if om !== md && state.callee(om) { state.internalSite(md.location(), reference(om), om, false) }
         }
       }
     }

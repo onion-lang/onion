@@ -148,11 +148,21 @@ private:
       }
     }
     if found == "val" || found == "var" {
+      // `while (val line = next()) != null`: declared first, assigned in the condition.
+      val inside = re"\b(if|while)\s*\(\s*\z".matcher(before)
+      val declared = re"\b(?:val|var)\s+(\w+)[^=]*=\s*(.*?)\)\s*!=\s*null".matcher(sourceLine)
+      if inside.find() && declared.find() {
+        val name = declared.group(1)
+        val value = declared.group(2)
+        if inside.group(1) == "if" { return hint("if (val " + name + " = ...) != null", "val " + name + " = " + value + "; if " + name + " != null { ... }") }
+        return hint("while (var " + name + " = ...) != null", "var " + name + ": T? = null; while (" + name + " = " + value + ") != null { ... }")
+      }
       val condition = ConditionValue.matcher(sourceLine)
       if re"\b(?:if|while)\s+\z".matcher(before).find() && condition.find() {
         val pattern: String? = condition.group(2)
         if pattern != null { return hint("if val " + pattern + " = x", "x match { case " + pattern + " => ...; case _ => ... }") }
         val name = condition.group(3)
+        if before.trim().endsWith("while") { return hint("while val " + name + " = ...", "var " + name + ": T? = null; while (" + name + " = ...) != null { ... }") }
         return hint("if val " + name + " = ...", "val " + name + " = ...; if " + name + " != null { ... }")
       }
     }

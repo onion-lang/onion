@@ -1,7 +1,6 @@
 module onion.compiler.typing
 
 import {
-  java.util.Arrays
   onion.compiler.CompileError
   onion.compiler.LocalContext
   onion.compiler.Location
@@ -32,9 +31,9 @@ public:
   def problemCount(): Int = reporter().problemCount()
 
   def finishOrThrow(): void {
-    val errors = problems()
-    if errors.length > 0 {
-      throw new CompilationException(java.util.List::copyOf(Arrays::asList(errors)))
+    val errors = reporter().withoutEchoes()
+    if errors.size() > 0 {
+      throw new CompilationException(java.util.List::copyOf(errors))
     }
   }
 

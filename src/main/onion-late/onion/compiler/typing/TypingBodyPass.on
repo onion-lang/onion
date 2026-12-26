@@ -246,6 +246,7 @@ public:
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     ops.createEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
 
+  def topLevelNonNull(name: String): TypedAST.Type = controlHost.fieldFlowNarrowed(name)
   def extractNarrowing(condition: AST.Expression, context: LocalContext): TypeNarrowingAnalysis.NarrowingInfo =
     controlHost.extractNarrowing(condition, context)
 

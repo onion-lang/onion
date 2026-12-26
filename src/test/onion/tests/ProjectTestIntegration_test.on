@@ -32,6 +32,18 @@ class ProjectTestIntegrationSpec extends ProjectSuite {
     }
   }
 
+  /** Each class file kept for the tests, with the time it was written. */
+  def keptClasses(project: ProjectPaths): List[String] {
+    val found: List[String] = []
+    foreach name in directoryNames(project.onionState().resolve("tests")).sorted() {
+      foreach file in directoryNames(project.onionState().resolve("tests/" + name + "/classes")).sorted() {
+        val path = project.onionState().resolve("tests/" + name + "/classes/" + file)
+        found << path.toString() + "|" + Files::getLastModifiedTime(path).toString()
+      }
+    }
+    return found
+  }
+
   def withStaleParent(project: ProjectPaths): Invocation {
     loadBuild(project)
     val stale = fixture("class CompileApi { public: static def stale(): Int = -1 }\n")
@@ -289,6 +301,46 @@ test tests/b_uses_test.on ... FAILED
       assert(!second.stdout.contains("first-test"))
       assertEquals(Files::getLastModifiedTime(project.buildState), preservedTime)
       checkCleanup(project)
+    }
+
+    test("a test file is compiled again only when it, the project or its kept classes changed") {
+      val project = fixture("def answer(): Int = 42\n")
+      write(project.root(), "tests/a_test.on", "Assert::equals(42, answer())\n")
+      write(project.root(), "tests/b_test.on", "Assert::equals(42, answer())\n")
+      val passes = () -> assertEquals(execute(project.root).stdout(), "test tests/a_test.on ... ok\ntest tests/b_test.on ... ok\n\n2 tests, 2 passed, 0 failed\n")
+      passes()
+      val first = keptClasses(project)
+      assertEquals(first.size, 2)
+      passes()
+      assertEquals(keptClasses(project), first)
+
+      Files::writeString(project.root.resolve("tests/a_test.on"), "Assert::equals(41, answer())\n")
+      val broken = execute(project.root)
+      assert(broken.stdout().startsWith("test tests/a_test.on ... FAILED\ntest tests/b_test.on ... ok\n"), broken.stdout())
+      assertEquals(keptClasses(project).filter { k -> first.contains(k) }.size, 1)
+
+      Files::writeString(project.root.resolve("src/main.on"), "def answer(): String = \"41\"\n")
+      assertEquals(execute(project.root).exitCode, 1)
+      Files::writeString(project.root.resolve("src/main.on"), "def other(): Int = 41\n")
+      assert(execute(project.root).stderr().contains("Test compilation failed"))
+
+      Files::writeString(project.root.resolve("src/main.on"), "def answer(): Int = 42\n")
+      Files::delete(project.root.resolve("tests/a_test.on"))
+      assertEquals(execute(project.root).exitCode, 0)
+      val left = keptClasses(project)
+      assertEquals(left.size, 1)
+      Files::delete(Path::of(left[0].substringBefore("|")))
+      assertEquals(execute(project.root).exitCode, 0)
+      checkCleanup(project)
+    }
+
+    test("a test file that imports syntax from the file beside it sees a change there") {
+      val project = fixture()
+      write(project.root(), "tests/marks.on", "module marks\n\nsyntax(marked) n:Expr[Int] \"mk\" : Int = n + 1\n")
+      write(project.root(), "tests/marks_test.on", "import syntax { marks.* }\nAssert::equals(3, 2mk)\n")
+      assertEquals(execute(project.root).stderr(), "")
+      Files::writeString(project.root.resolve("tests/marks.on"), "module marks\n\nsyntax(marked) n:Expr[Int] \"mk\" : Int = n + 5\n")
+      assertEquals(execute(project.root).exitCode, 1)
     }
 
     test("a production build failure prevents every test from executing") {

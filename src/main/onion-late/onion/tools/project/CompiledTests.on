@@ -1,0 +1,143 @@
+module onion.tools.project
+
+import {
+  java.io.File
+  java.io.IOException
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files
+  java.nio.file.LinkOption
+  java.nio.file.Path
+  java.security.MessageDigest
+  java.util.HashSet
+  java.util.HexFormat
+  java.util.Locale
+}
+
+/**
+ * The compiled classes of each test file, kept in `target/.onion/tests` so that `onion test`
+ * compiles a file again only when something its compile depends on has changed: the file, the
+ * project's sources and manifest, a dependency, Onion or Java.
+ *
+ * An entry is a directory named after the file: `classes`, and `test.json`, which says what the
+ * classes were compiled from. It is a test's workspace, moved here once complete.
+ */
+final class CompiledTests(val build: ProjectBuild) {
+  static val FORMAT: String = "onion-tests-v1"
+  static val RECORD: String = "test.json"
+
+  static def hash(parts: List[String]): String {
+    val digest = MessageDigest::getInstance("SHA-256")
+    foreach part in parts {
+      val bytes = part.getBytes(StandardCharsets::UTF_8)
+      digest.update((bytes.length + ":").getBytes(StandardCharsets::UTF_8))
+      digest.update(bytes)
+    }
+    return HexFormat::of().formatHex(digest.digest())
+  }
+
+  static def nameOf(source: ProjectSource): String = hash([source.relative()]).substring(0, 32)
+
+  static def realDirectory(path: Path): Boolean = Files::isDirectory(path, LinkOption::NOFOLLOW_LINKS)
+
+  def folder(): Path = build.paths().onionState().resolve("tests")
+
+  def recordOf(root: Path): Map[String, Object]? {
+    try {
+      return Json::asObject(Json::parse(Files::readString(root.resolve(RECORD))))
+    } catch e: IOException {
+      return null
+    } catch e: Json.JsonParseException {
+      return null
+    }
+  }
+
+  /** The record of the entry at `root` when it was made from `key` and all its classes are there. */
+  def valid(root: Path, key: String): Map[String, Object]? {
+    val classes = root.resolve("classes")
+    if !realDirectory(folder()) || !realDirectory(root) || !realDirectory(classes) { return null }
+    val notes = recordOf(root)
+    if notes == null || notes["key"] != key || !(notes["className"] is String) || !(notes["diagnostics"] is String) { return null }
+    val names: List[Object]? = Json::asArray(notes["classes"])
+    if names == null { return null }
+    foreach name in names {
+      if !(name is String) || !Files::isRegularFile(classes.resolve(name as String), LinkOption::NOFOLLOW_LINKS) { return null }
+    }
+    return notes
+  }
+
+public:
+  /** Everything the compile of `source`, with the text `bytes`, depends on. */
+  def key(source: ProjectSource, bytes: Byte[]): String {
+    val parts: List[String] = [FORMAT, build.state().fingerprint(), source.path().toString(),
+      HexFormat::of().formatHex(MessageDigest::getInstance("SHA-256").digest(bytes)), Locale::getDefault().toString()]
+    foreach entry in build.dependencies().classpath() {
+      val file: File = entry.toFile()
+      parts << entry.toString() + "|" + file.length() + "|" + file.lastModified()
+    }
+    parts.addAll(build.functionClasses())
+    return hash(parts)
+  }
+
+  /** The kept workspace for `source`, or null when it has to be compiled. */
+  def find(source: ProjectSource): ProjectTestWorkspace? {
+    val root = folder().resolve(nameOf(source))
+    if !Files::exists(root, LinkOption::NOFOLLOW_LINKS) { return null }
+    if valid(root, key(source, Files::readAllBytes(source.path()))) == null { return null }
+    return new ProjectTestWorkspace(root, root.resolve("classes"))
+  }
+
+  def holds(workspace: ProjectTestWorkspace): Boolean = workspace.root().getParent() == folder()
+
+  /** What compiling `source` gave when `workspace`, one of `find`'s, was made. */
+  def prepared(workspace: ProjectTestWorkspace): PreparedProjectTest {
+    val notes = recordOf(workspace.root())!!
+    return new PreparedProjectTest(notes["className"] as String, notes["diagnostics"] as String)
+  }
+
+  /** Marks a workspace as complete, to be kept when the test has run. */
+  def complete(workspace: ProjectTestWorkspace, key: String, test: PreparedProjectTest): void {
+    val classes: List[String] = []
+    try (val walk = Files::walk(workspace.classes())) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val path: Path = each.next()
+        if Files::isRegularFile(path) { classes << workspace.classes().relativize(path).toString() }
+      }
+    }
+    val notes: Map[String, Object] = ["key": key, "className": test.className(), "diagnostics": test.diagnostics(), "classes": classes]
+    Files::writeString(workspace.root().resolve(RECORD), Json::stringify(notes))
+  }
+
+  /** Keeps a complete workspace. False when the caller still has to delete it. */
+  def keep(source: ProjectSource, workspace: ProjectTestWorkspace): Boolean {
+    val notes = recordOf(workspace.root())
+    if notes == null { return false }
+    try {
+      if !Files::exists(folder(), LinkOption::NOFOLLOW_LINKS) { Files::createDirectory(folder()) }
+      if !realDirectory(folder()) { return false }
+      val root = folder().resolve(nameOf(source))
+      // Another run may have kept the same classes, and may be using them.
+      if valid(root, notes["key"] as String) != null { return false }
+      new OnionProjectFiles().deleteTree(root, build.paths().target())
+      new SystemPathMover().move(workspace.root(), root)
+      return true
+    } catch e: IOException {
+      // Without the entry the next run compiles the file again.
+      return false
+    }
+  }
+
+  /** Deletes the entries of test files that are gone. */
+  def prune(): void {
+    if !realDirectory(folder()) { return }
+    val names = new HashSet[String]()
+    foreach source in build.layout().testSources() { names.add(nameOf(source)) }
+    try {
+      foreach file in Files::list(folder()).toList() {
+        if !names.contains(file.getFileName().toString()) { new OnionProjectFiles().deleteTree(file, build.paths().target()) }
+      }
+    } catch e: IOException {
+      // They only take space.
+    }
+  }
+}

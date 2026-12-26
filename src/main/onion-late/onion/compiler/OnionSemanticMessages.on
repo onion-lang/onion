@@ -417,6 +417,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         message("suggestion.jsConsoleLog")
       } else if name == "it" || name == "_" {
         format1(message("suggestion.lambdaParameterName"), name)
+      } else if foreignConstant(name) != null {
+        format1(message("suggestion.didYouMean"), foreignConstant(name) as String)
       } else if name == "ret" {
         // The pre-1.0 do-notation keyword: name the new spelling.
         message("suggestion.retRenamedToYield")
@@ -458,7 +460,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val hint = if streamHint != null { streamHint }
       else if isClassNamed(targetType, "java.lang.Object") { message("suggestion.onlyObject") }
       else { methodAsValueHint(targetType, name) }
-    return appendSuggestion(baseMessage, if hint != null { hint } else { formatSuggestion(name, candidates) })
+    if hint != null { return appendSuggestion(baseMessage, hint) }
+    // `m.entries`, `xs.unique`: a name of another language, without its parentheses.
+    val foreign: String? =
+      if isMapType(targetType) { foreignMapName(name) }
+      else if isListType(targetType) || isIterableNotList(targetType) { foreignCollectionName(name) }
+      else if isClassNamed(targetType, "java.lang.String") { foreignStringName(name) }
+      else { null }
+    return appendSuggestion(baseMessage, if foreign != null { format1(message("suggestion.didYouMean"), foreign) } else { formatSuggestion(name, candidates) })
   }
 
   /** `val f = String::trim`: the name is a method, which is a value only where a function type is expected. */
@@ -556,6 +565,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         null
       }
+    if name == "Array" || name.startsWith("Array[") {
+      return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Int[]` / `List[Int]"))
+    }
     val missingImport = if extensionHint == null { importFor(name) } else { null }
     val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
     return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
@@ -810,6 +822,61 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return text.append(")").toString()
   }
 
+  /** `nil`, `None`, `True`: the literal Onion has for it; null for any other name. */
+  static def foreignConstant(name: String): String? {
+    name match {
+      case "nil" | "Nil" | "None" | "NULL" | "Null" | "nullptr" | "undefined" => return "null"
+      case "True" | "TRUE" => return "true"
+      case "False" | "FALSE" => return "false"
+      case _ => return null
+    }
+  }
+
+  /** What Onion writes for another language's built-in function; null for any other name. */
+  static def foreignFunction(name: String, args: String): String? {
+    name match {
+      case "len" => return "xs.size` / `s.length"
+      case "str" => return "\"#" + "{x}\"` / `x.toString()"
+      case "int" => return "s.toInt()` / `x as Int"
+      case "float" => return "s.toDouble()` / `x as Double"
+      case "input" | "gets" => return "IO::readLine()"
+      case "range" => return "0..<n"
+      case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
+      case "loop" | "forever" => return "while true { ... }"
+      case "repeat" => return "foreach i in 0..<n { ... }"
+      case "listOf" | "mutableListOf" | "arrayOf" => return "[1, 2]"
+      case "mapOf" | "mutableMapOf" => return "[\"a\": 1]"
+      case "setOf" => return "[1, 2].toSet"
+      case "r" => return if args == "String" { "\"\"\"...\"\"\"` / `re\"...\"" } else { null }
+      case _ => return null
+    }
+  }
+
+  /** Other languages' names on a `Map`, mapped to Onion's; null for any other name. */
+  static def foreignMapName(name: String): String? {
+    name match {
+      case "entries" | "items" | "iteritems" | "toSeq" | "to_a" => return "toList"
+      case "toSortedMap" | "sortByKey" | "sort_by_key" => return "sortedByKey"
+      case "contains" | "has" | "hasKey" | "has_key" | "include" | "includes" | "containskey" => return "containsKey"
+      case "length" | "len" | "count" => return "size"
+      case _ => return null
+    }
+  }
+
+  /** What an operator of another language is on these operands; null when it is none. */
+  static def foreignOperator(operator: String, types: TypedAST.Type[]): String? {
+    val first: Object? = if types.length > 0 { types[0] } else { null }
+    val sets = isClassType(first) && implementsType(asClassType(first as Object), "java.util.Set")
+    if operator == "&" && sets { return "a.intersection(b)" }
+    if operator == "|" && sets { return "a.union(b)" }
+    if operator == "%" && isClassNamed(first, "java.lang.String") { return "\"%d\".formatted(n)" }
+    if operator == "~" && isClassNamed(first, "java.util.regex.Pattern") { return "re\"...\".matcher(s).find()" }
+    if ["<", "<=", ">", ">="].contains(operator) && types.length == 2 && types[0] === TypedAST.BasicType::BOOLEAN && isNumber(types[1]) {
+      return "a < b && b < c"
+    }
+    return null
+  }
+
   /** Other languages' names for a `List` pipeline method, mapped to Onion's; null for any other name. */
   static def foreignCollectionName(name: String): String? {
     name match {
@@ -909,6 +976,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "baseName" || name == "nameWithoutExtension" { return "stem" }
       if name == "tempDir" || name == "createTempDirectory" || name == "tempDirectory" { return "createTempDir" }
       if name == "mkdir" || name == "createDirectories" || name == "createDirectory" { return "mkdirs" }
+      if name == "lines" || name == "readAllLines" { return "readLines" }
       if name == "remove" || name == "unlink" { return "delete" }
       if name == "rename" { return "move" }
     }
@@ -966,6 +1034,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if isNullable(t) { return isListType(innerOf(t)) }
     return isClassType(t) && implementsType(asClassType(t as Object), "java.util.List")
   }
+
+  static def isMapType(t: Object?): Boolean =
+    isClassType(t) && implementsType(asClassType(t as Object), "java.util.Map")
 
   static def isIterableNotList(t: Object?): Boolean =
     isClassType(t) && !isListType(t) && implementsType(asClassType(t as Object), "java.lang.Iterable")
@@ -1474,6 +1545,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.newForgotten"), str(items[12]))
     } else if isUnqualifiedCall && name == "assert" {
       suggestion = message("suggestion.assertFunction")
+    } else if isUnqualifiedCall && foreignFunction(name, args) != null {
+      suggestion = format1(message("suggestion.writeInstead"), foreignFunction(name, args) as String)
+    } else if name == "let" && !calledStatically && !isUnqualifiedCall {
+      suggestion = format1(message("suggestion.writeInstead"), "f(x)` / `x |> f")
     } else if isUnqualifiedCall && name == "puts" {
       suggestion = message("suggestion.rubyPuts")
     } else if name == "randomInt" && argTypes.length == 2 &&
@@ -1495,7 +1570,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if isUnqualifiedCall && findOwner("never", name, argTypes) != null {
       // `sum(xs)`, `sha256(s)`: pure helpers that never were default-imported (#2723).
       suggestion = format(message("suggestion.stdlibNotDefaultImported"), [findOwner("never", name, argTypes) as String, name])
-    } else if collectionName != null && (isListType(targetType) || isIterableNotList(targetType)) {
+    } else if !calledStatically && foreignMapName(name) != null && isMapType(targetType) {
+      suggestion = format1(message("suggestion.didYouMean"), foreignMapName(name) as String)
+    } else if collectionName != null && (isListType(targetType) || isIterableNotList(targetType) || (targetType as TypedAST.Type).isArrayType()) {
       suggestion = format1(message("suggestion.didYouMean"), collectionName as String)
     } else if !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.lang.Object") {
       suggestion = message("suggestion.onlyObject")
@@ -1873,7 +1950,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val primitiveTypeArgumentNull = (extra === SemanticErrorReporter::PrimitiveTypeArgumentNullHint)
     val doBindErrorType = (extra === SemanticErrorReporter::DoBindErrorTypeHint)
     val voidInitializer = if extra is SemanticErrorReporter.VoidInitializerHint { extra as SemanticErrorReporter.VoidInitializerHint } else { null }
-    val conversion: String? = if extra == null { conversionHint(expected, actual) } else { null }
+    val conversion: String? = if extra == null || castSource != null { conversionHint(expected, actual) } else { null }
     val noCast = conversion != null || castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null
     val expectedText = if castArray != null && isArray(expected) { OnionTypeForms::arrayWrittenForm(asArray(expected as Object)) } else { typeName(expected) }
@@ -1883,6 +1960,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     var hint: String? = conversion
     if conversion != null {
       hint = conversion
+    } else if extra == null && isClassNamed(expected, "java.lang.Throwable") && isClassNamed(actual, "java.lang.String") {
+      hint = format1(message("suggestion.writeInstead"), "throw new RuntimeException(\"...\")")
     } else if contractClause != null {
       hint = format1(message("suggestion.contractClauseBoolean"), contractClause.keyword())
     } else if (extra === SemanticErrorReporter::HexDigitBHint) {
@@ -2033,6 +2112,9 @@ public:
         return ambiguousMethod(items)
       case "INCOMPATIBLE_TYPE" =>
         return incompatibleType(items)
+      case "INCOMPATIBLE_OPERAND_TYPE" =>
+        val instead = foreignOperator(str(items[0]), typeArray(items[1]))
+        if instead != null { return appendSuggestion(fromTable(name, items), format1(message("suggestion.writeInstead"), instead)) }
     }
     // `xs.sort { x -> key }`: a comparator takes two elements, so the key wants `sortedBy`.
     if name == "LAMBDA_ARITY_MISMATCH" && intOf(items[0]) == 1 && className(items[1]) == "java.util.Comparator" {

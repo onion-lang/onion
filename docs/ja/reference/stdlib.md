@@ -1781,6 +1781,8 @@ xs.addLast(item)
 xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
 xs.removeLast()
 xs.getOrNull(9)                         // リストの外では null。xs[9] は例外になります
+foreach i in xs.indices() { ... }       // 位置。0..<xs.size と同じです
+xs.lastIndex()                          // 最後の位置。空のリストでは -1
 ```
 
 キーは最初に現れた順に並びます。どちらも配列に対して使えます。

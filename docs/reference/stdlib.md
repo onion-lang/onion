@@ -1742,6 +1742,9 @@ Strings::toList("abc")                   // ['a', 'b', 'c'], a List[Char]
 Strings::removeSuffix("running", "ing")  // "runn"
 Strings::truncate("hello world", 8, "...")   // "hello..."
 Strings::center("hi", 6, '*')            // "**hi**"
+Strings::center("hi", 6)                 // "  hi  "
+Strings::trimIndent("\n    a\n      b\n  ")  // "a\n  b", without the indentation every line has, and a blank first and last line
+Strings::trimMargin("\n  |a\n  | b\n")     // "a\n b"
 Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
@@ -3460,6 +3463,7 @@ Files are `(file)`, the pages of `spa` `(app)`, `handleAll` `(other)`, and every
 | Function | Response |
 |---|---|
 | `Server::text`, `Server::json`, `Server::html` | 200 with text of that type |
+| `Server::json(422, body)`, and `text` and `html` alike | the same with another status |
 | `Server::bytes(content, contentType)` | 200 with bytes |
 | `Server::file(path)` | 200 with one file, sent from disk |
 | `Server::notFound()` | 404 |

@@ -48,7 +48,8 @@ enum WarningCategory(code: String, description: String, alias: String) {
   MismatchedLookup("W0035", "A lookup in a collection or a map for a value of a type it cannot hold", "mismatched-lookup"),
   EmptyMapRead("W0036", "A value is changed in a map that is still empty, so the missing key throws", "empty-map-read"),
   WrittenTwice("W0037", "A map key, a case, a condition or a parameter is written twice", "written-twice"),
-  IdleStatement("W0038", "A statement works out a value and does nothing with it", "idle-statement")
+  IdleStatement("W0038", "A statement works out a value and does nothing with it", "idle-statement"),
+  LeadingZero("W0039", "A number starts with 0 and is still decimal", "leading-zero")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

@@ -63,13 +63,27 @@ val multiline: String = "Line 1\nLine 2\nLine 3"
 val withQuotes: String = "She said \"Hello\""
 ```
 
+複数行の文字列は `"""` で囲みます。中の引用符やバックスラッシュにエスケープは要りません。`#{...}` は使えます。
+
+```onion
+val table = "users"
+val query = """
+  SELECT id, name
+    FROM #{table}
+   WHERE name = "ann"
+  """.trimIndent()
+println(query)
+```
+
+`trimIndent()` は、すべての行に共通する字下げと、空の最初の行と最後の行を取り除きます。
+`trimMargin()` は、各行の先頭の `|` までを取り除きます。
+
 ### 数値リテラル
 
 ```onion
 val decimal: Int = 42
 val hex: Int = 0xFF
 val binary: Int = 0b1010
-val octal: Int = 077
 val longValue: Long = 100L
 val byteValue: Byte = 5B
 val shortValue: Short = 5S

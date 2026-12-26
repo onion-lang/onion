@@ -604,6 +604,9 @@ public:
         return ["error.parsing.hint.bracket_destructure", names.group(1).trim(), names.group(2).trim()]
       }
     }
+    if (found == "8" || found == "9" || found.startsWith("8") || found.startsWith("9")) && re"(^|\W)0+[0-7]*$".matcher(before).find() {
+      return ["error.parsing.hint.leading_zero"]
+    }
     // Swift's `guard let`, Rust's `let ... else`: leave when the value is missing.
     if found == "else" && has(DeclarationBeforeElse, before) && !before.contains("if ") { return ["error.parsing.hint.declaration_else"] }
     if found == "else" { return ["error.parsing.hint.dangling_else"] }

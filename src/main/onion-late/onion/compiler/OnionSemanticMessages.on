@@ -715,6 +715,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return format1(message("suggestion.useFactory"), String::join("`, `", chosen.subList(0, Math::min(3, chosen.size()))))
   }
 
+  /** `enum Light { RED(30) }`: the values a constant holds are declared after the enum's name. */
+  static def enumValuesHint(owner: TypedAST.ClassDefinition, constructors: TypedAST.ConstructorRef[], given: TypedAST.Type[]): String {
+    val name = simpleClassName(typeName(owner))
+    // The constructor takes the constant's own name and position first.
+    val all = if constructors.length == 0 { new TypedAST.Type[0] } else { constructors[0].getArgs() }
+    val taken = if all.length <= 2 { new TypedAST.Type[0] } else { java.util.Arrays::copyOfRange(all, 2, all.length) as TypedAST.Type[] }
+    if taken.length > 0 { return format(message("suggestion.enumValues"), [name, typeNames(taken)]) }
+    val first = if given.length > 0 && given[0] != null && !isClassNamed(given[0], "java.lang.Object") { OnionTypeForms::sourceForm(given[0]) } else { "Int" }
+    return format(message("suggestion.enumNoValues"), [name, first])
+  }
+
   static def simpleClassName(shown: String): String {
     val plain = shown.replaceAll("\\[.*", "")
     return plain.substring(plain.lastIndexOf(".") + 1)
@@ -2006,6 +2017,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val baseMessage = format(message("error.semantic.constructorNotFound"), [typeName(typeRef), typeNames(argTypes)])
     val constructors: TypedAST.ConstructorRef[]? = if items.length > 2 { items[2] as TypedAST.ConstructorRef[] } else { null }
     var suggestion: String? = null
+    if typeRef is TypedAST.ClassDefinition && Modifier::isEnum((typeRef as TypedAST.ClassDefinition).modifier()) && constructors != null {
+      return appendSuggestion(baseMessage, enumValuesHint(typeRef as TypedAST.ClassDefinition, constructors as TypedAST.ConstructorRef[], argTypes))
+    }
     if constructors != null && allPrivate(constructors as TypedAST.ConstructorRef[]) {
       val factory = factoryHint(typeRef, argTypes)
       if factory != null { return appendSuggestion(baseMessage, factory) }

@@ -510,10 +510,10 @@ public:
     def symbol(): String = "?[]"
   }
 
-  /** A trailing B on a hexadecimal literal may represent a digit or a byte suffix. */
-  record IntegerLiteral(location: Location, value: Int, hexEndsInB: Boolean) conforms Expression {
+  /** A trailing B on a hexadecimal literal may represent a digit or a byte suffix. `077` is 77 and has a leading zero. */
+  record IntegerLiteral(location: Location, value: Int, hexEndsInB: Boolean, leadingZero: Boolean) conforms Expression {
   public:
-    def components(): Object[] = AST::values(location(), value(), hexEndsInB())
+    def components(): Object[] = AST::values(location(), value(), hexEndsInB(), leadingZero())
   }
 
   record IsInstance(location: Location, target: Expression, typeRef: TypeNode) conforms Expression {

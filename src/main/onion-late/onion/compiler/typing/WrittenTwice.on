@@ -14,6 +14,8 @@ import {
  *   n match { case 1 => "x"; case 1 => "y" ... }   // the second case never runs
  *   if n > 9 { } else if n > 9 { }                 // the second branch never runs
  *   def f(a: Int, a: Int)                          // the second argument cannot be read
+ *
+ * The same walk finds W0039: `0755`, a decimal number that looks octal.
  */
 final class WrittenTwice(val reporter: WarningReporter) {
   static val PURE: List[String] = ["+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", "<=", ">", ">=", "&&", "||", "&", "|", "^"]
@@ -62,6 +64,12 @@ final class WrittenTwice(val reporter: WarningReporter) {
     else if value is AST.FunctionDeclaration { parameters((value as AST.FunctionDeclaration).argsList()) }
     else if value is AST.MethodDeclaration { parameters((value as AST.MethodDeclaration).argsList()) }
     else if value is AST.ConstructorDeclaration { parameters((value as AST.ConstructorDeclaration).argsList()) }
+    else if value is AST.IntegerLiteral {
+      // `0755` is 493 in C and Java; below 8 the two readings agree, as in `LocalDate::of(2026, 01, 05)`.
+      val number = value as AST.IntegerLiteral
+      if number.leadingZero() && number.value() > 7 { reporter.leadingZero(number.location(), number.value()) }
+      return
+    }
     val parts = AST::parts(value)
     if parts == null { return }
     foreach part: Object in parts as Object[] { visit(part) }

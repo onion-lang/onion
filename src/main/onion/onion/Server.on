@@ -884,12 +884,18 @@ public:
 
   /** 200 text/plain. */
   static def text(body: String?): Response = typed(200, body, "text/plain")
+  /** The same with another status: `Server::text(404, body)`. */
+  static def text(status: Int, body: String?): Response = typed(status, body, "text/plain")
 
   /** 200 application/json. The body is passed through untouched. */
   static def json(body: String?): Response = typed(200, body, "application/json")
+  /** The same with another status: `Server::json(201, body)`. */
+  static def json(status: Int, body: String?): Response = typed(status, body, "application/json")
 
   /** 200 text/html. */
   static def html(body: String?): Response = typed(200, body, "text/html")
+  /** The same with another status: `Server::html(404, body)`. */
+  static def html(status: Int, body: String?): Response = typed(status, body, "text/html")
 
   /** 200 with bytes that are not text, such as an image. */
   static def bytes(content: Byte[], contentType: String): Response =

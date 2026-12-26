@@ -14,7 +14,7 @@ class AdtEnumRewritingSpec extends AstBuilderSuite {
   val loc: Location = new Location(3, 5, 12, 6)
   val fieldLoc: Location = new Location(4, 17)
   val fieldType: AST.TypeNode = new AST.TypeNode(fieldLoc, new AST.PrimitiveType(AST::KInt), false)
-  val field: AST.Argument = new AST.Argument(fieldLoc, "value", fieldType, new AST.IntegerLiteral(fieldLoc, 7, false), false)
+  val field: AST.Argument = new AST.Argument(fieldLoc, "value", fieldType, new AST.IntegerLiteral(fieldLoc, 7, false, false), false)
   val cases: List[AST.EnumConstant] = [
     AST::enumCaseConstant(new Location(4, 7), "Value", [field]),
     AST::enumCaseConstant(new Location(5, 7), "Empty", [])
@@ -46,7 +46,7 @@ class AdtEnumRewritingSpec extends AstBuilderSuite {
 public:
   def this {
     test("expand products and singleton cases in place, retaining fields, spans and unit metadata") {
-      val before = new AST.IntegerLiteral(new Location(2, 8), 1, false)
+      val before = new AST.IntegerLiteral(new Location(2, 8), 1, false, false)
       val after = new AST.StringLiteral(new Location(14, 1), "after")
       val tops: List[AST.Toplevel] = [before, declaration, after]
       val input = unit(tops, rewriteBodies = false)
@@ -68,7 +68,7 @@ public:
     test("preserve section method order and rewrite generated interface method bodies") {
       val bodyLoc = new Location(8, 9)
       val monad = new AST.TypeNode(bodyLoc, new AST.ReferenceType("Future", false), false)
-      val literal = new AST.IntegerLiteral(bodyLoc, 42, false)
+      val literal = new AST.IntegerLiteral(bodyLoc, 42, false, false)
       val body = new AST.BlockExpression(bodyLoc, [new AST.DoExpression(bodyLoc, monad, [literal])], null)
       val concrete = method(bodyLoc, "answer", monad, body)
       val abstractMethod = method(bodyLoc, "other", monad, null)

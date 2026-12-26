@@ -37,7 +37,7 @@ public:
 
   // Expressions
 
-  def intLit(value: Int): AST.IntegerLiteral = new AST.IntegerLiteral(defaultLoc, value, false)
+  def intLit(value: Int): AST.IntegerLiteral = new AST.IntegerLiteral(defaultLoc, value, false, false)
   def longLit(value: Long): AST.LongLiteral = new AST.LongLiteral(defaultLoc, value)
   def doubleLit(value: Double): AST.DoubleLiteral = new AST.DoubleLiteral(defaultLoc, value)
   def boolLit(value: Boolean): AST.BooleanLiteral = new AST.BooleanLiteral(defaultLoc, value)

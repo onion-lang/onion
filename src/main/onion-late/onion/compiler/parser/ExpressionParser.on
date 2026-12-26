@@ -601,7 +601,7 @@ protected:
       if k == K::DOTDOT || k == K::DOTDOT_LT {
         val t = next()
         eols()
-        x = rangeNew(p(t), new AST.IntegerLiteral(p(t), 0, false), bitShift(), k == K::DOTDOT)
+        x = rangeNew(p(t), new AST.IntegerLiteral(p(t), 0, false, false), bitShift(), k == K::DOTDOT)
       } else {
         x = term()
       }

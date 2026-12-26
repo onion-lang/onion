@@ -1729,6 +1729,9 @@ Strings::toList("abc")                   // ['a', 'b', 'c']。List[Char]
 Strings::removeSuffix("running", "ing")  // "runn"
 Strings::truncate("hello world", 8, "...")   // "hello..."
 Strings::center("hi", 6, '*')            // "**hi**"
+Strings::center("hi", 6)                 // "  hi  "
+Strings::trimIndent("\n    a\n      b\n  ")  // "a\n  b", 共通の字下げと、空の最初と最後の行を取り除きます
+Strings::trimMargin("\n  |a\n  | b\n")     // "a\n b"
 Strings::ifBlank("   ", "default")       // "default"
 Strings::words("  a  b  c ")             // List[String] ["a","b","c"]
 Strings::chars("abc")                    // List ["a","b","c"]
@@ -3553,6 +3556,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
 | 関数 | レスポンス |
 |---|---|
 | `Server::text`、`Server::json`、`Server::html` | その種類のテキストを持つ 200 |
+| `Server::json(422, body)`（`text` と `html` も同じ） | 同じ内容で、ステータスが別のもの |
 | `Server::bytes(content, contentType)` | バイト列を持つ 200 |
 | `Server::file(path)` | ディスクから送るファイル 1 つの 200 |
 | `Server::notFound()` | 404 |

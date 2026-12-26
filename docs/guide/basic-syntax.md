@@ -63,13 +63,27 @@ val multiline: String = "Line 1\nLine 2\nLine 3"
 val withQuotes: String = "She said \"Hello\""
 ```
 
+Write a text of several lines between `"""`. Quotes and backslashes need no escape in it, and `#{...}` still works:
+
+```onion
+val table = "users"
+val query = """
+  SELECT id, name
+    FROM #{table}
+   WHERE name = "ann"
+  """.trimIndent()
+println(query)
+```
+
+`trimIndent()` takes away the indentation that every line has, and a blank first and last line.
+`trimMargin()` does the same up to a `|` at the start of each line.
+
 ### Numeric Literals
 
 ```onion
 val decimal: Int = 42
 val hex: Int = 0xFF
 val binary: Int = 0b1010
-val octal: Int = 077
 val longValue: Long = 100L
 val byteValue: Byte = 5B
 val shortValue: Short = 5S

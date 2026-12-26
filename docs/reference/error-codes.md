@@ -2150,6 +2150,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0036` | a value changed in a map that is still empty: `counts[w] += 1` or `groups[k] << x` right after `val counts: Map[String, Int] = [:]`. The missing key throws; write `counts[w] = (counts[w] ?: 0) + 1` or `groups.getOrPut(k) { [] } << x` |
 | `W0037` | the same thing written twice where only one can count: a key of a map literal (`["a": 1, "a": 2]` keeps 2), a `case` or an `else if` condition (the second never runs), or a parameter name (the second cannot be read). Code that may give another value the next time, such as a call, is not compared |
 | `W0038` | a statement that works out a value nobody uses: `x == 5` where `x = 5` was meant, or `- 2` on a line of its own. A line that starts with `+` or `-` does not go on with the one above; end that line with the sign instead |
+| `W0039` | a number that starts with 0, such as `0755`. It is decimal in Onion, 755, and octal in C and Java, 493. Below 8 the two agree, so `05` gives no warning |
 
 ## Every diagnostic code
 

@@ -6,6 +6,7 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Typing
+  onion.compiler.toolbox.ExtensionNames
   java.util.Map as Subst
 }
 
@@ -79,6 +80,43 @@ public:
 
   static def explicit(typing: Typing, node: AST.Node, method: TypedAST.Method, typeArgs: List[AST.TypeNode],
                       classSubst: Subst[String, TypedAST.Type]): Subst[String, TypedAST.Type]? {
+    val mapped = written(typing, typeArgs)
+    if mapped == null { return null }
+    return explicitFromMappedArgs(typing, node, method, mapped, classSubst, true, typeArgs.toArray(new AST.TypeNode[0]))
+  }
+
+  /**
+   * As `explicit`, for a call whose arguments are typed. `extension[T] List[T] { def to[R](f: (T) -> R): R }`
+   * is one method with both parameters: `xs.to[String] { .. }` writes `R`, and the receiver gives `T`.
+   */
+  static def explicitWith(typing: Typing, node: AST.Node, method: TypedAST.Method, typeArgs: List[AST.TypeNode], args: TypedAST.Term[],
+                          classSubst: Subst[String, TypedAST.Type]): Subst[String, TypedAST.Type]? {
+    val parameters = method.typeParameters()
+    val ofReceiver = parameters.length - typeArgs.size()
+    if ofReceiver <= 0 || args.length == 0 || !isExtension(method) {
+      return explicit(typing, node, method, typeArgs, classSubst)
+    }
+    val own = written(typing, typeArgs)
+    if own == null { return null }
+    val receiver = new TypedAST.Term[args.length]
+    receiver[0] = args[0]
+    val inferred = infer(typing, node, method, receiver, classSubst, null as TypedAST.Type, false)
+    val mapped = new TypedAST.Type[parameters.length]
+    val nodes = new AST.TypeNode[parameters.length]
+    for var i: Int = 0; i < parameters.length; i++ {
+      val at = Math::max(0, i - ofReceiver)
+      mapped[i] = if i < ofReceiver { inferred.get(parameters[i].name()) } else { own[at] }
+      nodes[i] = typeArgs.get(at)
+    }
+    return explicitFromMappedArgs(typing, node, method, mapped, classSubst, true, nodes)
+  }
+
+  static def isExtension(method: TypedAST.Method): Boolean {
+    val name = method.affiliation().name()
+    return ExtensionNames::receiverPart(name.substring(name.lastIndexOf(".") + 1)) != null
+  }
+
+  static def written(typing: Typing, typeArgs: List[AST.TypeNode]): TypedAST.Type[]? {
     val mapped = new TypedAST.Type[typeArgs.size()]
     for var i: Int = 0; i < mapped.length; i++ {
       val written = typeArgs.get(i)
@@ -92,7 +130,7 @@ public:
       }
       mapped[i] = tp
     }
-    return explicitFromMappedArgs(typing, node, method, mapped, classSubst, true, typeArgs.toArray(new AST.TypeNode[0]))
+    return mapped
   }
 
   /** Preserve each argument's formal position. Null slots represent closures

@@ -117,6 +117,19 @@ def lenOrDefault(s: String?, default: Int): Int {
 }
 ```
 
+ループの中では、`continue` で値のない要素を飛ばし、`break` でループを終えられます。
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
+}
+```
+
 ## nullチェックとスマートキャスト
 
 `if x != null` のブロック内では `x` が非null型に絞り込まれます（スマートキャスト）。**関数内でもトップレベルの `val` でも効きます。**

@@ -17,6 +17,10 @@ public:
       assertSuccess("12.6% 13% [   12.6%]", value("${rate:.1%} ${rate:%} [${rate:8.1%}]"))
     }
 
+    test("a comma alone groups the digits and keeps the decimals") {
+      assertSuccess("1,234.5 2,469 42 -1,234,567 [  1,234.5] null", value("${price:,} ${2469:,} ${n:,} ${-1234567L:,} [${price,9:,}] ${none:,}"))
+    }
+
     test("goes with a width, before the colon or after it") {
       assertSuccess("[     1234.50] [     1234.50] [1234.5      ]", value("[${price:12.2f}] [${price,12:.2f}] [${price,-12:.1f}]"))
     }

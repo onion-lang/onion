@@ -134,6 +134,9 @@ public:
   def retypeTargetTypedClosures(node: AST.Node, method: TypedAST.Method, args: Object, params: TypedAST.Term[], classSubst: Object,
                                 context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
     calls.retypeTargetTypedClosures(node, method, CallReachParts::expressions(args), params, CallReachParts::subst(classSubst), context, expected)
+  /** What the written type arguments give; null when they do not fit, which is reported. */
+  def explicitSubst(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], classSubst: Object): Object? =
+    GenericMethodTypeArguments::explicit(typing, node, method, typeArgs, CallReachParts::subst(classSubst))
   def inferWithoutDefaults(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =
     GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, params, CallReachParts::subst(classSubst), expected)
   def infer(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], classSubst: Object, expected: TypedAST.Type): Object =

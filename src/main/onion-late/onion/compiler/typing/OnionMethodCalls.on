@@ -132,7 +132,7 @@ public:
   }
 
   def resolveMethodTypeArgs(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode], classSubst: Object, expected: TypedAST.Type): Object {
-    if !host.isEmptyTypeArgs(typeArgs) { return host.explicitSubst(node, method, typeArgs, classSubst) }
+    if !host.isEmptyTypeArgs(typeArgs) { return host.explicitSubstWith(node, method, typeArgs, params, classSubst) }
     return host.infer(node, method, params, classSubst, expected)
   }
 

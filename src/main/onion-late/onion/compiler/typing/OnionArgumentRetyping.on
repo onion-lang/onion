@@ -270,7 +270,8 @@ final class OnionArgumentRetyping {
     // Only a collection literal or generic call; a branching argument is retypeArguments' work.
     val malleable = new ArrayList[Integer]()
     for var i: Int = 0; i < args.length && i < ps.length; i++ {
-      if isMalleable(args[i]) { malleable.add(i) }
+      // One overload takes the arguments as they are: `[1].toSet` is a set already.
+      if isMalleable(args[i]) && setLiteral(args[i]) == null { malleable.add(i) }
     }
     if malleable.isEmpty() { return null }
     val candidates = new ArrayList[TypedAST.Method]()
@@ -436,5 +437,17 @@ public:
    * (`Result::ok`, `Option::some`), a `new`, or a collection literal.
    */
   def isMalleable(e: AST.Expression): Boolean =
-    e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall || e is AST.NewObject || e is AST.ListLiteral || e is AST.MapLiteral
+    e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall || e is AST.NewObject || e is AST.ListLiteral || e is AST.MapLiteral ||
+      setLiteral(e) != null
+
+  /** The list of `[1, 2].toSet`, which is how a set is written down; null for anything else. */
+  static def setLiteral(e: AST.Expression): AST.ListLiteral? {
+    var on: AST.Expression? = null
+    if e is AST.MemberSelection && (e as AST.MemberSelection).name() == "toSet" { on = (e as AST.MemberSelection).target() }
+    if e is AST.MethodCall {
+      val call = e as AST.MethodCall
+      if call.name() == "toSet" && call.argsList().isEmpty() { on = call.target() }
+    }
+    return if on is AST.ListLiteral { on as AST.ListLiteral } else { null }
+  }
 }

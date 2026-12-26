@@ -1,0 +1,63 @@
+import { regression.ShellSuite }
+
+/** `[1, 2].toSet` is how a set is written down, so its elements take the type expected of them. */
+class SetLiteralTargetSpec extends ShellSuite {
+  def output(source: String): String = captureScript(source, "None", []).output().trim()
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("a declared type decides, for an empty set too") {
+      assertEquals("[] [1, 2] [1.0, 2.5] true", output("""
+val none: Set[String] = [].toSet
+val longs: Set[Long] = [1, 2].toSet
+val doubles: Set[Double]? = [1, 2.5].toSet()
+def one(): Set[Long] = [1].toSet
+println(none + " " + longs + " " + doubles + " " + one().contains(1L))
+"""))
+    }
+
+    test("so does the parameter of a function, a method and a constructor") {
+      assertEquals("0 1 [1.0] 2", output("""
+def size(s: Set[Long]): Int = s.size
+class Box(val s: Set[Long]) {
+public:
+  def shown(d: Set[Double]): String = "" + d
+}
+println(size([].toSet) + " " + size([1].toSet) + " " + new Box([].toSet).shown([1].toSet) + " " + new Box([1, 2].toSet).s.size)
+"""))
+    }
+
+    test("an overload that takes the set as it is keeps the call") {
+      assertEquals("object object", output("""
+def pick(s: Set[Long]): String = "set" + s.size
+def pick(o: Object): String = if o == null { "" } else { "object" }
+class A {
+public:
+  static def pick(s: Set[Long], n: Int): String = "set" + s.size + n
+  static def pick(o: Object, n: Int): String = if n == 0 || o == null { "" } else { "object" }
+}
+println(pick([1].toSet) + " " + A::pick([1].toSet, 1))
+"""))
+    }
+
+    test("a literal beside a list, map or set is typed as that one") {
+      assertEquals("[At(value=End()), At(value=End())] {a=At(value=End())} [At(value=End())]", output("""
+enum Tok { case Num(v: Double); case End }
+record At[T](value: T)
+val xs: List[At[Tok]] = [new At(new End())]
+val m: Map[String, At[Tok]] = [:]
+val s: Set[At[Tok]] = [].toSet
+println((xs + [new At(new End())]) + " " + (m + ["a": new At(new End())]) + " " + ([new At(new End())].toSet + s))
+"""))
+      assertEquals(["E0001"], codes("val xs: List[Int] = [1]\nprintln(xs + [\"a\"])\n"))
+    }
+
+    test("elements that do not fit are still an error") {
+      assertEquals(["E0000"], codes("val s: Set[Int] = [\"a\"].toSet\nprintln(s)\n"))
+      assertEquals(["E0002"], codes("val s: Set[Int] = [nope].toSet\nprintln(s)\n"))
+    }
+  }
+}
+
+new SetLiteralTargetSpec().run()

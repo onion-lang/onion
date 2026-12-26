@@ -184,17 +184,19 @@ public:
 - 初期化子の中では、同じ名前のフィールドより優先されます。
 - 初期化子の中のラムダは、コンストラクタが終わった後もその値を保持します。
 
-値が型を示すときは、フィールドの型を省けます。`new T(...)`、リテラル、`(e as T)` の場合です。
+値が型を示すときは、フィールドの型を省けます。`new T(...)`、`1` や `re"\d+"` のようなリテラル、`(e as T)` の場合です。
 
 ```onion
 class Cache {
   val lock = new java.util.concurrent.locks.ReentrantLock()
   val seen = new java.util.HashSet[String]()
+  val word = re"\w+"
   var hits = 0
 }
 ```
 
-- 呼び出しやリストリテラルなど、ほかの値では型が必要です: `val history: List[Int] = []`。
+- リストやマップのリテラルは、値がすべて同じ種類なら型を省けます: `val weights = ["a": 1, "b": 2]`。
+- 呼び出しや空のリストなど、ほかの値では型が必要です: `val history: List[Int] = []`。
 - `new T(...)` の型はちょうど `T` です。より広い型にしたいときは型を書きます: `val seen: Set[String] = ...`。
 
 ### 検査例外

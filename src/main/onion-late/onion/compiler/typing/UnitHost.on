@@ -151,6 +151,9 @@ abstract class PassHost(bodyContext: BodyTypingContext, val body: TypingBodyPass
 public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     body.typed(node, context, expected) as TypedAST.Term
+  /** The same, reporting nothing: null when the node does not type. */
+  def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? =
+    body.owner().withSuppressedReporting(() -> body.typed(node, context, expected)) as TypedAST.Term?
   def addArgument(arg: AST.Argument, context: LocalContext): TypedAST.Type =
     body.addArgument(arg, context)
   def termToStatement(node: AST.Node, term: TypedAST.Term): TypedAST.ActionStatement =

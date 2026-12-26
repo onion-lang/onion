@@ -55,6 +55,18 @@ ages["alice"] += 1                    // compound assignment through the index
 foreach k: String in ages.keySet() { println(k) }
 ```
 
+## Sets
+
+A set is written as a list with `toSet`. Its elements take the type that is expected of the set:
+
+```onion
+val primes = [2, 3, 5].toSet          // Set[Int], in this order
+val ids: Set[Long] = [1, 2].toSet
+val seen: Set[String] = [].toSet      // empty, and you can add to it
+seen << "a"
+println(3 in primes)                  // true
+```
+
 ## Empty Literals
 
 `[]` and `[:]` have no element types of their own, so the compiler takes

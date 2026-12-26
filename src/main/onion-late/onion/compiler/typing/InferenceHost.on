@@ -5,6 +5,7 @@ import {
   onion.compiler.ClassTable
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   java.util.Map as Subst
 }
@@ -55,11 +56,18 @@ public:
   def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
     TypeCheckingHelpers::sharedOwnType(table(), left, right, typing.rootClass())
 
+  /** Whether the type names an element other than `Object`, which stands for "not known" in an empty list. */
+  static def isSettled(list: TypedAST.Type): Boolean {
+    if !Types::isApplied(list) { return false }
+    val element = Types::asApplied(list).typeArguments()[0]
+    return element is TypedAST.ClassType && !(element is TypedAST.TypeVariableType) && element.name() != "java.lang.Object"
+  }
+
   def isCollectionLiteral(t: TypedAST.Term): Boolean = t is TypedAST.ListLiteral || t is TypedAST.MapLiteral
 
-  /** Empty collection literals carry no element type of their own. */
+  /** An empty collection literal carries no element type of its own; a list may have one from where it stands. */
   def isEmptyCollectionLiteral(t: TypedAST.Term): Boolean {
-    if t is TypedAST.ListLiteral { return (t as TypedAST.ListLiteral).elements().length == 0 }
+    if t is TypedAST.ListLiteral { return (t as TypedAST.ListLiteral).elements().length == 0 && !isSettled(t.`type`()) }
     if t is TypedAST.MapLiteral { return (t as TypedAST.MapLiteral).keys().length == 0 }
     return false
   }

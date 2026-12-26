@@ -1051,7 +1051,7 @@ public:
 
   def isMalleableArgument(expr: AST.Expression): Boolean =
     expr is AST.StaticMethodCall || expr is AST.UnqualifiedMethodCall || expr is AST.NewObject ||
-      expr is AST.ListLiteral || expr is AST.MapLiteral
+      expr is AST.ListLiteral || expr is AST.MapLiteral || OnionArgumentRetyping::setLiteral(expr) != null
 
   def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
     val args = expressions(node.argsList())

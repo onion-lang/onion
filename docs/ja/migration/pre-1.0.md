@@ -160,3 +160,4 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `Result.Err` を返す `db.transaction` のブロック | 更新が残る | 更新が取り消される | トランザクションの外で更新する |
 | `Server` に送られた、10 MiB を超える本文 | 読む | 413 で断る | `server.maxBodySize(...)` |
 | `server.handle` に渡すパスの `:id` | その文字だけ | どの区切りにも一致する | `:` のないパス |
+| `Json::parse("{\"n\": 3}") as Map[String, Object?]` のあとの `m["n"] == 3` や、`match` の `case 3` | `false`。JSONの3は `Long` です | `true` | `java.util.Objects::equals(m["n"], 3)` |

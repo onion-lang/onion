@@ -320,6 +320,10 @@ public:
     return new TypedAST.StatementBlock(cleared)
   }
 
+  /** `==` of a reference with a primitive its type may hold; null for other types. */
+  def looseEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term? =
+    ops.looseEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
+
   def createEqualsForRef(lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
     ops.createEquals(TypedAST.BinaryTerm.Kind::EQUAL, lhs, rhs)
 

@@ -101,11 +101,14 @@ final class OnionOperatorTyping {
     if host.isNotEqual(kind) { host.notTerm(term) } else { term }
 
   /** Null-safe value equality: java.util.Objects.equals. */
-  def nullSafeEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
-    val objectsType = host.load("java.util.Objects")
+  def nullSafeEquals(kind: Object, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term =
+    staticEquals(kind, "java.util.Objects", "equals", lhs, rhs)
+
+  def staticEquals(kind: Object, owner: String, name: String, lhs: TypedAST.Term, rhs: TypedAST.Term): TypedAST.Term {
+    val objectsType = host.load(owner)
     val root = asType(host.rootClass())
     val params = pair(new TypedAST.AsInstanceOf(lhs, root), new TypedAST.AsInstanceOf(rhs, root))
-    val methods = objectsType.findMethod("equals", params)
+    val methods = objectsType.findMethod(name, params)
     if methods.length == 0 { return referenceEquals(kind, lhs, rhs) }
     return negated(kind, new TypedAST.CallStatic(objectsType as TypedAST.ObjectType, methods[0], params))
   }
@@ -386,20 +389,24 @@ public:
   }
 
   /**
-   * `==` of a Boolean or a Char with a value that may hold it: an `Object` out of a map, a `T`.
-   * Null when the types are others; a number could be held in several classes, so it is not taken.
+   * `==` of a primitive with a value that may hold it: an `Object`, a `Number`, a `T`. A number is
+   * compared by value whatever class it is in, since JSON's `3` is a Long; also with a BigDecimal.
+   * Null when the types are others.
    */
   def looseEquals(kind: Object, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
     if left.isBasicType() == right.isBasicType() { return null }
-    val basic = if left.isBasicType() { left.`type`() } else { right.`type`() }
-    if basic !== TypedAST.BasicType::BOOLEAN && basic !== TypedAST.BasicType::CHAR { return null }
-    val other = if left.isBasicType() { right.`type`() } else { left.`type`() }
-    if !other.isClassType() || host.unboxedType(other) != null { return null }
     val l = if left.isBasicType() { host.boxing(left) } else { left }
     val r = if right.isBasicType() { host.boxing(right) } else { right }
     val box = if left.isBasicType() { l } else { r }
-    if !box.isReferenceType() || !TypedAST.TypeRules::isAssignable(other, box.`type`()) { return null }
-    return nullSafeEquals(kind, l, r)
+    var other = if left.isBasicType() { right.`type`() } else { left.`type`() }
+    if isNullable(other) { other = (other as TypedAST.NullableType).innerType() }
+    if !other.isClassType() || !box.isReferenceType() || host.unboxedType(other) != null { return null }
+    val number = asType(host.load("java.lang.Number"))
+    val holds = TypedAST.TypeRules::isAssignable(other, box.`type`())
+    if TypedAST.TypeRules::isAssignable(number, box.`type`()) && (holds || other.name() == "java.math.BigDecimal" || other.name() == "java.math.BigInteger") {
+      return staticEquals(kind, "onion.runtime.NumberEquality", "same", l, r)
+    }
+    return if holds { nullSafeEquals(kind, l, r) } else { null }
   }
 
   /** `==` on two primitives; null when they do not compare (reported). */

@@ -499,6 +499,9 @@ Output:
 no match
 ```
 
+Two numbers are compared by value, whatever their types. A `Long?` that holds `3L` equals `3`, and so
+does an `Object` that holds it, such as a number read from JSON.
+
 The same holds when the type does not say `?`. A `Map` gives `null` for an absent key, and so may a
 Java method:
 

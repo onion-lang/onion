@@ -295,6 +295,8 @@ val a: String? = compute()
 if a == "expected" { println("match") }    // a が null でも安全
 ```
 
+2つの数は、型が違っても値で比べます。`3L` を持つ `Long?` は `3` と等しくなります。JSON から読んだ数のように、`Object` 型の値が持つ数でも同じです。
+
 型に `?` がない場合も同じです。`Map` はキーがないと `null` を返します。Java のメソッドも `null` を返すことがあります。
 
 ```onion

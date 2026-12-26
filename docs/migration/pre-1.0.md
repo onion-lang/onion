@@ -160,3 +160,4 @@ These programs still compile and may now do something else. Search your code for
 | a `db.transaction` block that returns `Result.Err` | its updates are kept | they are rolled back | updates outside the transaction |
 | a request body over 10 MiB sent to `Server` | read | refused with 413 | `server.maxBodySize(...)` |
 | `:id` in a path given to `server.handle` | only itself | any segment | a path without `:` |
+| `m["n"] == 3`, or `case 3` in a `match`, for `Json::parse("{\"n\": 3}") as Map[String, Object?]` | `false`: JSON's 3 is a `Long` | `true` | `java.util.Objects::equals(m["n"], 3)` |

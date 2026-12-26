@@ -1,0 +1,44 @@
+module onion.runtime
+
+import {
+  java.math.BigDecimal
+  java.math.BigInteger
+  java.util.Objects
+}
+
+/**
+ * `==` between a number and a value whose type does not say which number it holds, such as an
+ * `Object` read from JSON. `Long` 3 and `Int` 3 are the same number, and so are `3` and `3.0`.
+ */
+final class NumberEquality {
+public:
+  static def same(left: Object?, right: Object?): Boolean {
+    if left == null || right == null { return left === right }
+    if !(left is Number) || !(right is Number) { return Objects::equals(left, right) }
+    val a = left as Number
+    val b = right as Number
+    if isWhole(a) && isWhole(b) { return a.longValue() == b.longValue() }
+    val exactA = exact(a)
+    val exactB = exact(b)
+    if exactA != null && exactB != null && (isBig(a) || isBig(b)) {
+      return (exactA as BigDecimal).compareTo(exactB as BigDecimal) == 0
+    }
+    if isKnown(a) && isKnown(b) { return a.doubleValue() == b.doubleValue() }
+    return Objects::equals(left, right)
+  }
+
+  internal static def isWhole(n: Number): Boolean = n is JLong || n is JInteger || n is JShort || n is JByte
+  internal static def isBig(n: Number): Boolean = n is BigDecimal || n is BigInteger
+  internal static def isKnown(n: Number): Boolean = isWhole(n) || isBig(n) || n is JDouble || n is JFloat
+
+  /** The number as a decimal; null for NaN, an infinity, and a `Number` class of someone else's. */
+  internal static def exact(n: Number): BigDecimal? {
+    if n is BigDecimal { return n as BigDecimal }
+    if n is BigInteger { return new BigDecimal(n as BigInteger) }
+    if isWhole(n) { return BigDecimal::valueOf(n.longValue()) }
+    if !isKnown(n) { return null }
+    val d = n.doubleValue()
+    if JDouble::isNaN(d) || JDouble::isInfinite(d) { return null }
+    return BigDecimal::valueOf(d)
+  }
+}

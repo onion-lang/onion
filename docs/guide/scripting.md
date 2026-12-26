@@ -48,7 +48,9 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // inherit console, exit status
 ```
 
-`Proc::runIn(dir, ...)` variants take a working directory.
+`Proc::runIn(dir, ...)` variants take a working directory. `Proc::command("make").eachLine { l -> ... }`
+gives the output as it arrives, and `Proc::command("node", "api.js").start()` runs a command
+[beside the script](../reference/stdlib.md#proc-module).
 
 ## Files and Globs
 

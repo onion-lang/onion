@@ -202,7 +202,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
 - `Sessions` - Cookieによるログイン状態の管理
 - `RateLimit` - キーごとの試行回数の制限
-- `Proc` - サブプロセス実行 (run, capture)
+- `Proc` - サブプロセス実行 (run, capture。`Proc::command(..).eachLine { l -> }` は出力が届くたび、`.start()` は動かし続けるコマンド)
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)

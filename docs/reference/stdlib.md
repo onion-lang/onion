@@ -2434,6 +2434,7 @@ Process execution for scripting (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2460,6 +2461,24 @@ val sorted = Proc::command("sort", "-r")
 - Each step returns a new command, so one can be kept and run again.
 - A command that passes its time limit is stopped, together with the processes it started.
   `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
+
+Two more ways to run it do not wait for the end:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` runs the block on each line of stdout as it arrives, and returns the exit status. An
+  exception from the block stops the command.
+- `start()` returns a `Proc.Running`: `isRunning()`, `pid()`, `await()` (the exit status), `stop()` and
+  `timedOut()`. `stop()` ends the processes it started too, and kills what is left after five seconds.
+- `start { line -> ... }` also runs the block on each line of stdout, on another thread: wait there for a
+  server's "listening".
+- Stderr goes to the console, and so does the stdout of `start()`.
 
 ## Args Module
 

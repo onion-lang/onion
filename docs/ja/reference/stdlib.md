@@ -2527,6 +2527,7 @@ val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeade
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout を List[String] で
 Proc::run("ls", "-la")                  // stdout を String で取得（失敗時は例外）
 Proc::exec("make", "build")             // 終了コード、出力はそのまま素通し
 Proc::run(["git", "log"] + options)     // どの関数も、コマンドを List でも受け取る
@@ -2553,6 +2554,25 @@ val sorted = Proc::command("sort", "-r")
 - 各ステップは新しいコマンドを返します。途中のものを取っておいて何度でも実行できます。
 - 制限時間を過ぎたコマンドは、それが起動したプロセスごと止まります。このとき `run()` と
   `exec()` は例外を投げます。`capture()` は `timedOut()` が true の結果を返します。
+
+終わるのを待たない実行のしかたも、2つあります。
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // ここで止まる
+```
+
+- `eachLine` は、stdout の行が届くたびにブロックを実行し、終了コードを返します。ブロックが例外を
+  投げると、コマンドを止めます。
+- `start()` は `Proc.Running` を返します。`isRunning()`、`pid()`、`await()`（終了コード）、`stop()`、
+  `timedOut()` があります。`stop()` は、コマンドが起動したプロセスも止めます。5秒たっても残って
+  いれば、強制終了します。
+- `start { line -> ... }` は、stdout の各行に対してもブロックを別のスレッドで実行します。サーバーの
+  「listening」を待つときに使えます。
+- stderr はコンソールに出ます。`start()` の stdout も同じです。
 
 ## Args モジュール
 

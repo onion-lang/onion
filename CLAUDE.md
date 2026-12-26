@@ -221,7 +221,7 @@ Source Files (.on)
 - `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
 - `Sessions` - Who is signed in, by a cookie: `new Sessions[T]()`, then `start(req, value)`, `find(req)`, `require(req)` (401), `end(req)`; passwords are `Hash::password` / `Hash::checkPassword`; `Sessions::database(db)` outlives a restart
 - `RateLimit` - `new RateLimit(10, 900L)`: `take(key)` counts a try and is a 429 past the limit, `clear(key)` starts over
-- `Proc` - Subprocess execution (run, capture)
+- `Proc` - Subprocess execution (run, capture; `Proc::command(..).eachLine { l -> }` as the output arrives, `.start()` for one that keeps running)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`

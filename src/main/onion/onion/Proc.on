@@ -1,16 +1,20 @@
 module onion
 
 import {
+  java.io.BufferedReader
   java.io.ByteArrayOutputStream
   java.io.File
   java.io.IOException
   java.io.InputStream
+  java.io.InputStreamReader
   java.nio.charset.StandardCharsets
+  java.util.ArrayList
   java.util.Arrays
   java.util.LinkedHashMap
   java.util.List
   java.util.Map
   java.util.concurrent.TimeUnit
+  java.util.concurrent.atomic.AtomicBoolean
 }
 
 /**
@@ -48,6 +52,13 @@ public:
     def status(): Int = exitStatus
     def stdout(): String = output
     def stderr(): String = errors
+    /** The lines of stdout, without their line ends. */
+    def lines(): List[String] {
+      val all = new ArrayList[String]()
+      val each = output.lines().iterator()
+      while each.hasNext() { all.add(each.next()) }
+      return all
+    }
     def succeeded(): Boolean = exitStatus == 0
     def failed(): Boolean = exitStatus != 0
     /** Whether the command was stopped because its time limit passed; `status()` is then -1. */
@@ -213,9 +224,65 @@ public:
       }
     }
 
+    /**
+     * Runs `action` on each line of stdout as it arrives, and returns the exit status; stderr goes to
+     * the console. An exception from the action stops the command. A timeout throws.
+     */
+    def eachLine(action: String -> ?): Int {
+      val running = launch(true)
+      try {
+        running.readLines(action)
+      } catch e: Throwable {
+        running.stop()
+        throw e
+      }
+      val status = running.await()
+      if running.timedOut() { throw new RuntimeException("Proc: " + Arrays::toString(words) + " " + timeoutText()) }
+      return status
+    }
+
+    /**
+     * Starts the command and does not wait for it, for a server or a watcher. Its output goes to the console.
+     *
+     *   try (val api = Proc::command("node", "api.js").start()) { ... }   // stopped at the end
+     */
+    def start(): Running = launch(false)
+
+    /** The same, with `onLine` run on each line of stdout, on another thread. */
+    def start(onLine: String -> ?): Running {
+      val running = launch(true)
+      val reader = new Thread(() -> { running.readLines(onLine) })
+      reader.setDaemon(true)
+      reader.start()
+      return running
+    }
+
     override def toString(): String = "Proc.Command(" + Arrays::toString(words) + ")"
 
   private:
+    def launch(readOutput: Boolean): Running {
+      val b = builder().redirectError(ProcessBuilder.Redirect::INHERIT)
+      if !readOutput { b.redirectOutput(ProcessBuilder.Redirect::INHERIT) }
+      System::out.flush()
+      System::err.flush()
+      try {
+        val process = b.start()
+        val feeder = new Thread(() -> { feed(process) })
+        feeder.setDaemon(true)
+        feeder.start()
+        val running = new Running(process, words)
+        if timeout > 0L {
+          val limit = new Thread(() -> { if !finish(process) { running.markTimedOut() } })
+          limit.setDaemon(true)
+          limit.start()
+          running.watchedBy(limit)
+        }
+        return running
+      } catch e: IOException {
+        throw Proc::failedToRun(words, e)
+      }
+    }
+
     def timeoutText(): String = "did not finish within " + timeout + " ms"
 
     def builder(): ProcessBuilder {
@@ -252,6 +319,88 @@ public:
       process.destroyForcibly()
       process.waitFor()
       return false
+    }
+  }
+
+  /** A command that `start` left running. */
+  final class Running conforms AutoCloseable {
+    val process: Process
+    val words: String[]
+    val expired: AtomicBoolean = new AtomicBoolean()
+    var limit: Thread? = null
+
+    internal def this(process: Process, words: String[]) {
+      this.process = process
+      this.words = words
+    }
+
+  public:
+    /** The number the operating system knows the process by. */
+    def pid(): Long = process.pid()
+
+    def isRunning(): Boolean = process.isAlive()
+
+    /** Whether the command was stopped because its time limit passed. */
+    def timedOut(): Boolean = expired.get()
+
+    /** Waits for the command to end, and returns its exit status. */
+    def await(): Int {
+      try {
+        val status = process.waitFor()
+        // The thread that stops a late command says so after the command has ended.
+        val watching = limit
+        if watching != null { watching.join() }
+        return status
+      } catch e: InterruptedException {
+        throw Proc::interrupted(words, e)
+      }
+    }
+
+    /**
+     * Asks the command, and the processes it started, to end; those that have not after five
+     * seconds are killed. One that has already ended is left as it is.
+     */
+    def stop(): void {
+      val family = new ArrayList[ProcessHandle]()
+      val children = process.descendants().iterator()
+      while children.hasNext() { family.add(children.next()) }
+      family.add(process.toHandle())
+      foreach each: ProcessHandle in family { each.destroy() }
+      try {
+        process.waitFor(5L, TimeUnit::SECONDS)
+      } catch e: InterruptedException {
+        Thread::currentThread().interrupt()
+      }
+      foreach each: ProcessHandle in family { if each.isAlive() { each.destroyForcibly() } }
+    }
+
+    /** The same as `stop`, for `try (val server = command.start()) { ... }`. */
+    override def close(): void { stop() }
+
+    override def toString(): String = "Proc.Running(" + Arrays::toString(words) + ", pid=" + pid() + ")"
+
+    internal def markTimedOut(): void { expired.set(true) }
+
+    internal def watchedBy(thread: Thread): void { limit = thread }
+
+    internal def readLines(action: String -> ?): void {
+      try (val reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets::UTF_8))) {
+        var line: String? = nextLine(reader)
+        while line != null {
+          action(line)
+          line = nextLine(reader)
+        }
+      }
+    }
+
+  private:
+    /** Null at the end, which is also where the pipe closed because the command was stopped. */
+    static def nextLine(reader: BufferedReader): String? {
+      try {
+        return reader.readLine()
+      } catch e: IOException {
+        return null
+      }
     }
   }
 

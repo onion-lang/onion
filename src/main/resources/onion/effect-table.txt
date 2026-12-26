@@ -106,6 +106,9 @@ onion.Proc$Command#*=pure
 onion.Proc$Command#run=exec
 onion.Proc$Command#capture=exec
 onion.Proc$Command#exec=exec
+onion.Proc$Command#eachLine=exec
+onion.Proc$Command#start=exec
+onion.Proc$Running#*=exec
 onion.Proc$Drain#*=exec
 
 # ---- network ---------------------------------------------------------------

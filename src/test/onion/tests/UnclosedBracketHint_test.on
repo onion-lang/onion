@@ -1,0 +1,49 @@
+import { regression.HintSuite }
+
+/** A syntax error caused by a bracket names the bracket, and one mistake gives one error. */
+class UnclosedBracketHintSpec extends HintSuite {
+  def bundle(): java.util.ResourceBundle = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault())
+  def hint(key: String, first: String, second: String, third: String): String =
+    java.text.MessageFormat::format(bundle().getString("error.parsing.hint." + key), first, second, third)
+  def unclosed(image: String, line: Int, column: Int): String = hint("unclosed_bracket", image, "" + line, "" + column)
+
+  /** The one error of `source`. */
+  def only(source: String): String {
+    val found = errors(source, "Brackets.on", 10)
+    assertEquals(1, found.size)
+    return found[0].message()
+  }
+
+public:
+  def this {
+    test("a bracket left open on an earlier line is named with its position") {
+      assert(only("val y = (1 + 2\nprintln(y)\n").contains(unclosed("(", 1, 9)))
+      assert(only("val xs = [1, 2\nprintln(xs)\n").contains(unclosed("[", 1, 10)))
+    }
+    test("a closing bracket of another kind points at the one it leaves open, and nothing follows") {
+      assert(only("foreach i in 0..3 {\n  if i == 2 { println(\"two\" }\n}\n").contains(unclosed("(", 2, 22)))
+    }
+    test("the indentation tells which block was not closed") {
+      assert(only("class A {\npublic:\n  def g(): Int {\n    return 2\n\n  def h(): Int = 3\n}\nprintln(1)\n").contains(unclosed("{", 3, 16)))
+      assert(only("def a(): void {\n  if true {\n    println(1)\n}\ndef b(): void { }\n").contains(unclosed("{", 2, 11)))
+      assert(only("class A {\npublic:\n  def f(): Int = 1\nprintln(1)\n").contains(unclosed("{", 1, 9)))
+    }
+    test("a closing bracket that nothing opened is said to be so") {
+      assert(only("println(1))\n").contains(hint("unopened_bracket", ")", "", "")))
+    }
+    test("a bracket inside a string or a comment does not count") {
+      assert(only("println(\"(\") // (\nprintln(1))\n").contains(hint("unopened_bracket", ")", "", "")))
+    }
+    test("a parameter without a type, after others with one, is named") {
+      assert(only("def f(x: Int, y): Int = x\n").contains(hint("missing_parameter_type", "y", "", "")))
+      assert(only("def f(x: Int, y = 3): Int = x\n").contains(hint("missing_parameter_type", "y", "", "")))
+      assert(only("class A(val x: Int, y) {\n}\n").contains(hint("missing_parameter_type", "y", "", "")))
+    }
+    test("a return type without its colon, and a colon without its type") {
+      assert(only("def f(x: Int) Int = x\n").contains(hint("missing_return_colon", "Int", "", "")))
+      assert(only("val x: = 3\n").contains(hint("type_name_after_colon", "val", "x", "")))
+    }
+  }
+}
+
+new UnclosedBracketHintSpec().run()

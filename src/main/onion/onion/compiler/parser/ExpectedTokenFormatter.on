@@ -20,7 +20,7 @@ final class ExpectedTokenFormatter {
     if n == 0 { return "valid token" }
     if all { return String::join(", ", tokens) }
     if n == 1 { return tokens[0] }
-    if n <= 3 { return String::join(", ", tokens.subList(0, n - 1)) + " or " + tokens[n - 1] }
+    if n <= 4 { return String::join(", ", tokens.subList(0, n - 1)) + " or " + tokens[n - 1] }
     return String::join(", ", tokens.subList(0, 4)) + ", ... (" + (n - 4) + " more)"
   }
 

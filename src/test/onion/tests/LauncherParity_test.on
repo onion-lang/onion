@@ -1,4 +1,5 @@
 import {
+  java.nio.file.Files
   java.nio.file.Path
   regression.ReferenceSuite
 }
@@ -20,6 +21,25 @@ class LauncherParitySpec extends ReferenceSuite {
     command.environment().putAll(env)
     val process = command.start()
     return new String(process.getInputStream().readAllBytes(), "UTF-8")
+  }
+
+  /** What the launcher passes to Java for a command. */
+  def started(command: String): String {
+    val home = Files::createTempDirectory("onion-launcher")
+    val java = Files::createDirectories(home.resolve("bin")).resolve("java")
+    Files::writeString(java, "#!/bin/sh\necho \"$@\"\n")
+    java.toFile().setExecutable(true)
+    val starting = new ProcessBuilder(["sh", "bin/onion", command])
+    starting.directory(Path::of("../../..").toFile())
+    starting.environment().put("JAVA_HOME", home.toString())
+    starting.environment().remove("ONION_JAVA_OPTS")
+    try {
+      return new String(starting.start().getInputStream().readAllBytes(), "UTF-8")
+    } finally {
+      Files::delete(java)
+      Files::delete(home.resolve("bin"))
+      Files::delete(home)
+    }
   }
 
 public:
@@ -67,6 +87,18 @@ public:
 
     test("the POSIX setup starts with a larger heap") {
       check("bin/onion-jvm.sh", "InitialRAMPercentage=4")
+    }
+
+    test("what runs the user's program keeps both of the JVM's compilers") {
+      val flag = "-XX:TieredStopAtLevel=1"
+      foreach command in ["build", "check", "fmt", "doc", "package"] {
+        assert(started(command).contains(flag), command)
+      }
+      foreach command in ["run", "test", "repl", "script.on", "debug"] {
+        assert(!started(command).contains(flag), command)
+      }
+      check("bin/onion.bat", "in (build check fmt doc package) do")
+      check("bin/onion.bat", flag)
     }
 
     test("the POSIX setup names the archive") {

@@ -39,4 +39,10 @@ rem Dispatch to project commands, the REPL, or the script runner
 rem Shared JVM setup: class-data sharing and ONION_JAVA_OPTS.
 if exist "%ONION_HOME%\bin\onion-jvm.bat" call "%ONION_HOME%\bin\onion-jvm.bat"
 
+rem These only compile or read sources, so as in onionc.bat the JVM's first compiler (C1) is faster.
+rem What runs the user's program keeps both compilers.
+for %%C in (build check fmt doc package) do (
+    if "%~1"=="%%C" set "ONION_JVM_ARGS=!ONION_JVM_ARGS! -XX:TieredStopAtLevel=1"
+)
+
 "%JAVA_CMD%" %ONION_JVM_ARGS% %ONION_JAVA_OPTS% -classpath "%CP%" onion.tools.OnionCli %*

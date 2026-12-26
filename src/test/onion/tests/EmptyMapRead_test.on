@@ -1,0 +1,71 @@
+import {
+  regression.WarningSuite
+  onion.compiler.StringInputSource
+}
+
+/** W0036: a value changed in a map nothing has filled yet. W0015 stays quiet after a check on the key. */
+class EmptyMapReadSpec extends WarningSuite {
+  def warned(code: String, program: String): Boolean =
+    fileCodes([new StringInputSource(program, "M.on")]).contains(code)
+
+  def empty(body: String): Boolean =
+    warned("W0036", "def f(words: List[String], k: String): void {\n  val m: Map[String, Int] = [:]\n  " + body + "\n}\n")
+
+  def lists(body: String): Boolean =
+    warned("W0036", "def f(words: List[String], k: String): void {\n  val m = new HashMap[String, List[String]]()\n  " + body + "\n}\n")
+
+  def unboxed(body: String): Boolean =
+    warned("W0015", "def f(m: Map[String, Int], k: String): Int {\n  " + body + "\n}\n")
+
+public:
+  def this {
+    test("counting in an empty map is reported") {
+      foreach body in ["foreach w in words { m[w] += 1 }; println(m)", "foreach w in words { m[w]++ }", "m[k] = m[k] + 1",
+                       "foreach w in words { m[w] = 1 + m[w] }", "words.forEach { w -> m[w] += 1 }", "m[k]--"] {
+        assert(empty(body), body)
+      }
+      assert(warned("W0036", "val m: Map[String, Int] = [:]\nforeach w in [\"a\"] { m[w] += 1 }\nprintln(m)\n"))
+    }
+
+    test("so is adding to a collection that is not there") {
+      foreach body in ["foreach w in words { m[w] << w }", "m[k].add(k)"] { assert(lists(body), body) }
+    }
+
+    test("anything that may fill the map or ask for the key ends it") {
+      foreach body in ["foreach w in words { if w in m { m[w] += 1 } else { m[w] = 1 } }", "m[k] = 0; m[k] += 1",
+                       "foreach w in words { m[w] = (m[w] ?: 0) + 1 }", "m.put(k, 1); m[k]++",
+                       "foreach w in words { if m[w] == null { m[w] = 0 }; m[w] += 1 }",
+                       "foreach w in words { if words.size > 3 { m[w] += 1 }; m[w] = 1 }",
+                       "val fill = () -> { m[k] = 1 }; fill(); m[k] += 1", "val later = () -> { m[k] += 1 }; m[k] = 1; later()",
+                       "foreach w in words { m.getOrPut(w) { 0 } }; m[k] += 1"] {
+        assert(!empty(body), body)
+      }
+      foreach body in ["foreach w in words { m.getOrPut(w) { [] } << w }", "m[k]?.add(k)"] { assert(!lists(body), body) }
+    }
+
+    test("a map that starts with entries, or comes from elsewhere, is not judged") {
+      assert(!warned("W0036", "val m: Map[String, Int] = [\"a\": 0]\nm[\"a\"] += 1\n"))
+      assert(!warned("W0036", "def f(m: Map[String, Int]): void { m[\"a\"] += 1 }\n"))
+      assert(!warned("W0036", "val m: Map[String, String] = [:]\nm[\"a\"] += \"x\"\n"))
+      assert(!warned("W0036", "val m: Map[String, Int] = [:]\ndef fill(): void { m[\"a\"] = 1 }\nfill()\nm[\"a\"] += 1\n"))
+    }
+
+    test("a check on the key settles the lookup") {
+      foreach body in ["if m.containsKey(k) { return m[k] }; return 0", "if k in m { return m[k] }; return 0",
+                       "if m[k] != null { return m[k] }; return 0", "if m[k] == null { return 0 }; return m[k]",
+                       "if !m.containsKey(k) { return 0 }; return m[k]", "if m[\"a\"] != null { return m[\"a\"] }; return 0",
+                       "if k in m { return m.get(k) }; return 0"] {
+        assert(!unboxed(body), body)
+      }
+    }
+
+    test("a check on another key, or on one reassigned since, settles nothing") {
+      foreach body in ["return m[k]", "if \"a\" in m { return m[k] }; return 0", "if k in m { return 0 }; return m[k]",
+                       "var j = k; if j in m { j = \"z\"; return m[j] }; return 0"] {
+        assert(unboxed(body), body)
+      }
+    }
+  }
+}
+
+new EmptyMapReadSpec().run()

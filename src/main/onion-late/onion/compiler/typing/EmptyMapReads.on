@@ -1,0 +1,221 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.AssignedVariableScanner
+  onion.compiler.WarningReporter
+  java.util.ArrayList
+}
+
+/** An empty map in a local, the body it belongs to, and whether its values are numbers. */
+record EmptyMap(name: String, declaration: AST.LocalVariableDeclaration, region: AST.Node, numbers: Boolean)
+
+/** One use of the map: the read when it throws on a missing key, the loop it is in, and its place in the text. */
+record MapUse(at: AST.Node?, loop: AST.Node?, order: Int, later: Boolean)
+
+/**
+ * W0036: a value is taken out of a map that is still empty, where a missing key throws.
+ *
+ *   val counts: Map[String, Int] = [:]
+ *   foreach w in words { counts[w] += 1 }      // throws on the first word
+ *
+ * Reported only when nothing before the read, nor anything in the same loop, mentions the map in
+ * another way: whatever else is done with it may fill it or ask for the key.
+ */
+final class EmptyMapReads(val target: EmptyMap) {
+  static val MAPS: List[String] = ["Map", "HashMap", "LinkedHashMap", "TreeMap",
+    "java.util.Map", "java.util.HashMap", "java.util.LinkedHashMap", "java.util.TreeMap"]
+  static val ARITHMETIC: List[String] = ["+", "-", "*", "/", "%"]
+  static val COMPOUND: List[String] = ["+=", "-=", "*=", "/=", "%="]
+  static val ADDING: List[String] = ["add", "addAll", "addFirst", "addLast", "put"]
+
+  val uses: ArrayList[MapUse] = new ArrayList[MapUse]()
+  val loops: ArrayList[AST.Node] = new ArrayList[AST.Node]()
+  var bindings: Int = 0
+  var depth: Int = -1
+  var closures: Int = 0
+
+  static def leaf(value: Object?): Boolean = value == null || value is String || value is java.lang.Number
+
+  static def mapDescriptor(typeRef: AST.TypeNode?): AST.ParameterizedType? {
+    if typeRef == null || !((typeRef as AST.TypeNode).desc() is AST.ParameterizedType) { return null }
+    val applied = (typeRef as AST.TypeNode).desc() as AST.ParameterizedType
+    if !(applied.component() is AST.ReferenceType) || applied.paramsList().size() != 2 { return null }
+    return if MAPS.contains((applied.component() as AST.ReferenceType).name()) { applied } else { null }
+  }
+
+  static def startsEmpty(init: AST.Expression?): Boolean {
+    if init is AST.MapLiteral { return (init as AST.MapLiteral).entriesList().isEmpty() }
+    if !(init is AST.NewObject) { return false }
+    val made = init as AST.NewObject
+    val desc: Object = made.typeRef().desc()
+    val plain = desc is AST.ReferenceType && MAPS.contains((desc as AST.ReferenceType).name())
+    return made.argsList().isEmpty() && (plain || mapDescriptor(made.typeRef()) != null)
+  }
+
+  static def candidate(node: AST.LocalVariableDeclaration, region: AST.Node): EmptyMap? {
+    if !startsEmpty(node.init()) { return null }
+    val made = if node.typeRef() == null && node.init() is AST.NewObject { (node.init() as AST.NewObject).typeRef() } else { node.typeRef() }
+    val desc = mapDescriptor(made)
+    if desc == null { return null }
+    val held: Object = (desc as AST.ParameterizedType).paramsList().get(1)
+    return new EmptyMap(node.name(), node, region, held is AST.PrimitiveType)
+  }
+
+  static def ownsLocals(node: AST.Node): Boolean =
+    node is AST.FunctionDeclaration || node is AST.MethodDeclaration || node is AST.ConstructorDeclaration
+
+  static def collect(value: Object?, region: AST.Node?, found: ArrayList[EmptyMap]): void {
+    if leaf(value) { return }
+    var inside = region
+    if value is AST.Node {
+      if ownsLocals(value as AST.Node) { inside = value as AST.Node }
+      if value is AST.LocalVariableDeclaration && inside != null {
+        val map = candidate(value as AST.LocalVariableDeclaration, inside as AST.Node)
+        if map != null { found.add(map) }
+      }
+    }
+    val parts = AST::parts(value)
+    if parts == null { return }
+    foreach part: Object in parts as Object[] { collect(part, inside, found) }
+  }
+
+  def names(e: Object?): Boolean = e is AST.Id && (e as AST.Id).name() == target.name()
+
+  /** `counts[k]`, read from the map itself. */
+  def lookup(e: Object?): Boolean = e is AST.Indexing && names((e as AST.Indexing).lhs())
+
+  /** The lookup `e` begins with or does arithmetic on, which throws before anything is stored. */
+  def operand(e: Object?): AST.Expression? {
+    if lookup(e) { return e as AST.Expression }
+    if !(e is AST.BinaryExpression) || !ARITHMETIC.contains((e as AST.BinaryExpression).symbol()) { return null }
+    val sum = e as AST.BinaryExpression
+    val left = operand(sum.lhs())
+    return if left != null { left } else { operand(sum.rhs()) }
+  }
+
+  /** The lookup that throws when `node` runs on a map without the key; null when it does not. */
+  def throwing(node: AST.Node): AST.Expression? {
+    if node is AST.MathLeftShift { return if lookup((node as AST.MathLeftShift).lhs()) { (node as AST.MathLeftShift).lhs() } else { null } }
+    if node is AST.MethodCall {
+      val call = node as AST.MethodCall
+      return if !target.numbers() && ADDING.contains(call.name()) && lookup(call.target()) { call.target() } else { null }
+    }
+    if !target.numbers() { return null }
+    if node is AST.PostIncrement { return if lookup((node as AST.PostIncrement).term()) { (node as AST.PostIncrement).term() } else { null } }
+    if node is AST.PostDecrement { return if lookup((node as AST.PostDecrement).term()) { (node as AST.PostDecrement).term() } else { null } }
+    if node is AST.Assignment {
+      val store = node as AST.Assignment
+      return if lookup(store.lhs()) && store.rhs() is AST.BinaryExpression { operand(store.rhs()) } else { null }
+    }
+    if node is AST.BinaryExpression {
+      val e = node as AST.BinaryExpression
+      return if COMPOUND.contains(e.symbol()) && lookup(e.lhs()) { e.lhs() } else { null }
+    }
+    return null
+  }
+
+  def use(at: AST.Node?): void {
+    val loop = if depth >= 0 && loops.size() > depth { loops.get(depth) } else { null }
+    uses.add(new MapUse(at, loop, uses.size(), closures > 0))
+  }
+
+  def visitAll(parts: Object[]?): void {
+    if parts == null { return }
+    foreach part: Object in parts as Object[] { visit(part) }
+  }
+
+  def visitLoop(node: AST.Node, parts: Object[]?): void {
+    loops.add(node)
+    visitAll(parts)
+    loops.remove(loops.size() - 1)
+  }
+
+  def visitClosure(parts: Object[]?): void {
+    closures += 1
+    visitAll(parts)
+    closures -= 1
+  }
+
+  /** The keys and the other side of a throwing read; the map's own name in it is no other use. */
+  def visitBeside(e: Object?): void {
+    if lookup(e) { visit((e as AST.Indexing).rhs()) }
+    else if e is AST.BinaryExpression && ARITHMETIC.contains((e as AST.BinaryExpression).symbol()) {
+      visitBeside((e as AST.BinaryExpression).lhs())
+      visitBeside((e as AST.BinaryExpression).rhs())
+    } else { visit(e) }
+  }
+
+  def visitThrowing(node: AST.Node, at: AST.Node): void {
+    if node is AST.UnaryExpression { visitBeside((node as AST.UnaryExpression).term()) }
+    else if node is AST.MethodCall {
+      visitBeside((node as AST.MethodCall).target())
+      visitAll((node as AST.MethodCall).argsList().toArray())
+    } else {
+      visitBeside((node as AST.BinaryExpression).lhs())
+      visitBeside((node as AST.BinaryExpression).rhs())
+    }
+    use(at)
+  }
+
+  def visit(value: Object?): void {
+    if leaf(value) { return }
+    if !(value is AST.Node) { visitAll(AST::parts(value)); return }
+    val node = value as AST.Node
+    if names(node) { use(null); return }
+    if node is AST.Argument && (node as AST.Argument).name() == target.name() { bindings += 1 }
+    if node is AST.LocalVariableDeclaration && (node as AST.LocalVariableDeclaration).name() == target.name() {
+      bindings += 1
+      if node === target.declaration() { depth = loops.size() }
+    }
+    val at = throwing(node)
+    if at != null { visitThrowing(node, at as AST.Node); return }
+    val parts = AST::parts(node)
+    if node is AST.ForeachExpression || node is AST.ForExpression || node is AST.WhileExpression || node is AST.DoWhileExpression {
+      visitLoop(node, parts)
+    } else if node is AST.MethodCall && (node as AST.MethodCall).name() == "forEach" && runsOverIt(node as AST.MethodCall) {
+      val call = node as AST.MethodCall
+      visit(call.target())
+      visitLoop(node, AST::parts(call.argsList().get(0)))
+    } else if node !== target.region() && (node is AST.ClosureExpression || node is AST.TypeDeclaration || ownsLocals(node)) {
+      visitClosure(parts)
+    } else { visitAll(parts) }
+  }
+
+  static def runsOverIt(call: AST.MethodCall): Boolean =
+    call.argsList().size() == 1 && call.argsList().get(0) is AST.ClosureExpression
+
+  /** The first read that throws, whatever the program does elsewhere; null when there is none. */
+  def first(): AST.Node? {
+    visit(target.region())
+    if bindings != 1 { return null }
+    foreach read in uses {
+      if read.at() != null && !read.later() && !settled(read) { return read.at() }
+    }
+    return null
+  }
+
+  def settled(read: MapUse): Boolean {
+    foreach other in uses {
+      if other.at() == null || other.later() {
+        if other.later() || other.order() < read.order() { return true }
+        if read.loop() != null && other.loop() === read.loop() { return true }
+      }
+    }
+    return false
+  }
+
+public:
+  static def report(unit: AST.CompilationUnit, alone: Boolean, reporter: WarningReporter): void {
+    val found = new ArrayList[EmptyMap]()
+    // Another file may fill a top-level map before this one runs.
+    collect(unit, if alone { unit as AST.Node } else { null }, found)
+    foreach map in found {
+      val at = new EmptyMapReads(map).first()
+      if at != null {
+        reporter.setSourceFile(unit.sourceFile())
+        reporter.emptyMapRead((at as AST.Node).location(), map.name(), map.numbers())
+      }
+    }
+  }
+}

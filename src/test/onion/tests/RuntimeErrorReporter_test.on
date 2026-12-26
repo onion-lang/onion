@@ -37,6 +37,12 @@ public:
       assert(out.startsWith("a.on:2: error:"), out)
     }
 
+    test("a missing key of a map is named as the cause") {
+      val npe = new NullPointerException("Cannot invoke \"java.lang.Integer.intValue()\" because the return value of \"java.util.Map.get(Object)\" is null")
+      val out = RuntimeErrorReporter::render(withTrace(npe, scriptFrames), "a.on")
+      assert(out.contains(message("runtime.missingKeyNote")), out)
+    }
+
     test("names the failure in the language's vocabulary, not the JVM class") {
       val out = RuntimeErrorReporter::render(
         withTrace(new ArithmeticException("/ by zero"), scriptFrames), "a.on")

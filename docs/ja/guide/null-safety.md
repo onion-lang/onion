@@ -419,12 +419,32 @@ if n != null { f(n) }
 ```
 
 - 「何もない」を null で返す検索は、常に警告します（`map[k]`、`Map.get`、`Deque.poll()`）。
+- キーを確かめると、`map[k]` の警告は出ません。`if k in map { f(map[k]) }`、`map.containsKey(k)`、`map[k] != null` が使えます。Map とキーは、再代入されないものに限ります。
 - 要素の読み出し（`xs[i]`、`List.get`、`Iterator.next`、`Map.Entry.getValue`）は、コレクションの出どころに従います。型注釈を付けても変わりません。`val l: List[Int] = Arrays::asList(..)` は Java が作ったリストのままです。
 - `List[Int]` と宣言した引数、フィールド、メソッドの結果から直接読んだ要素は信頼します。Java のリストは、渡す前に確かめてください。
 - null チェックが効くのはローカル変数です。フィールドやトップレベルの `var` は、先に `val` へ読み出してください。
 - `List[Int]` への `xs.add(null)` はコンパイルできません。ただし、リストを受け取った Java のコードは null を入れられます。その場合、`xs` からの読み出しは警告しません。
 
 詳細は[仕様](../reference/specification.md)を参照してください。
+
+### 空の Map で数える（W0036）
+
+`counts[w] += 1` は、先に前の値を読みます。新しいキーには前の値がないため、例外になります。
+
+```onion
+val counts: Map[String, Int] = [:]
+foreach w in ["a", "b", "a"] {
+  counts[w] = (counts[w] ?: 0) + 1     // `counts[w] += 1` は W0036
+}
+
+val groups: Map[Int, List[String]] = [:]
+foreach w in ["a", "bb"] {
+  groups.getOrPut(w.length) { [] } << w     // `groups[w.length] << w` は W0036
+}
+```
+
+`words.countBy { w -> w }` と `words.groupBy { w -> w.length }` は、同じことを1回の呼び出しで行います。
+警告が出るのは、その Map をまだほかで使っていない場所だけです。
 
 ### null を返し得るライブラリの呼び出し {#library-calls-that-can-return-null}
 

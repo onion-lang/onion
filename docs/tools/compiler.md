@@ -162,6 +162,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0033` | `function-type-spelling` | A function type is written `Function1[A, B]`; write `A -> B` (`onion migrate` rewrites it) |
 | `W0034` | `split-by-pattern` | `split(".")` reads `.` as a regular expression; write `split(re"\.")` |
 | `W0035` | `mismatched-lookup` | `longs.contains(1)` never finds an `Int` in a `List[Long]`; write `contains(1L)` |
+| `W0036` | `empty-map-read` | `counts[w] += 1` on a map that is still empty throws; write `counts[w] = (counts[w] ?: 0) + 1` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

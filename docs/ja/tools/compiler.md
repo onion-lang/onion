@@ -161,6 +161,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0033` | `function-type-spelling` | 関数型を `Function1[A, B]` と書いています。`A -> B` と書いてください（`onion migrate` が書き換えます） |
 | `W0034` | `split-by-pattern` | `split(".")` は `.` を正規表現として読みます。`split(re"\.")` と書いてください |
 | `W0035` | `mismatched-lookup` | `longs.contains(1)` は `List[Long]` から `Int` を見つけられません。`contains(1L)` と書いてください |
+| `W0036` | `empty-map-read` | まだ空の Map への `counts[w] += 1` は例外になります。`counts[w] = (counts[w] ?: 0) + 1` と書いてください |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

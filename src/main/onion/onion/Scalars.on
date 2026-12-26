@@ -3,7 +3,6 @@ module onion
 import {
   java.math.BigDecimal
   java.math.BigInteger
-  java.util.regex.Pattern
 }
 
 /**
@@ -17,17 +16,6 @@ import {
  * with nothing to indicate the data was wrong (issue #349).
  */
 final class Scalars {
-  /**
-   * A plain decimal or scientific-notation number: optional sign, digits with an
-   * optional fraction, optional exponent. Nothing else.
-   *
-   * `Double.valueOf`/`Float.valueOf` also accept `NaN`, `Infinity`/`-Infinity`, a
-   * trailing `d`/`D`/`f`/`F` type suffix, and hex floating-point literals (`0x1.8p3`):
-   * all meaningful in Java source, none of them something a user typed into a form
-   * field, a CSV cell, or a config value (issue #2147).
-   */
-  static val STRICT_DECIMAL: Pattern = Pattern::compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?")
-
   // A parameter typed `T?` is one a caller may pass null for, as the Java class this
   // replaced allowed. `x as T` hands it on to a Java method unchanged: the cast checks nothing.
 
@@ -153,13 +141,45 @@ public:
     return if number.signum() == 0 { JDouble::valueOf(text) } else { number }
   }
 
-  /** True when `text` is a plain decimal or scientific-notation number. */
+  /**
+   * Whether `text` is a plain decimal or scientific-notation number: optional sign, digits with an
+   * optional fraction, optional exponent. Nothing else.
+   *
+   * `Double.valueOf`/`Float.valueOf` also accept `NaN`, `Infinity`/`-Infinity`, a
+   * trailing `d`/`D`/`f`/`F` type suffix, and hex floating-point literals (`0x1.8p3`):
+   * all meaningful in Java source, none of them something a user typed into a form
+   * field, a CSV cell, or a config value (issue #2147).
+   */
   static def isStrictDecimal(text: String?): Boolean {
-    return text != null && STRICT_DECIMAL.matcher(text as String).matches()
+    if text == null { return false }
+    val start = if text.startsWith("+") || text.startsWith("-") { 1 } else { 0 }
+    var at = digitsEnd(text, start)
+    var digits = at - start
+    if at < text.length() && text.charAt(at) == '.' {
+      val end = digitsEnd(text, at + 1)
+      digits += end - at - 1
+      at = end
+    }
+    if digits == 0 { return false }
+    if at < text.length() && (text.charAt(at) == 'e' || text.charAt(at) == 'E') {
+      at++
+      if at < text.length() && (text.charAt(at) == '+' || text.charAt(at) == '-') { at++ }
+      val end = digitsEnd(text, at)
+      if end == at { return false }
+      at = end
+    }
+    return at == text.length()
   }
 
 private:
   def this { }
+
+  // The position after the digits 0 to 9 that start at `from`.
+  static def digitsEnd(text: String, from: Int): Int {
+    var at = from
+    while at < text.length() && text.charAt(at) >= '0' && text.charAt(at) <= '9' { at++ }
+    return at
+  }
 
   static def narrow(tag: String, n: Number): Object {
     tag match {

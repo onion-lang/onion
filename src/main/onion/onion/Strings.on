@@ -14,8 +14,8 @@ import {
  * A `null` string is read as the empty string (or as "not found") rather than thrown on.
  */
 final class Strings {
-  static val LINE_END: Pattern = re"\r?\n"
-  static val SPACES: Pattern = re"\s+"
+  // The one-character texts of ASCII, which `chars` gives out again and again.
+  static val ASCII: List[String] = (0..<128).map { code -> "" + (code as Char) }
 
 public:
   // Splitting and joining
@@ -231,7 +231,22 @@ public:
 
   static def lines(str: String?): List[String] {
     if str == null { return new ArrayList[String]() }
-    return listOf(LINE_END.split(str))
+    val parts = new ArrayList[String]()
+    var from = 0
+    var at = str.indexOf('\n')
+    if at < 0 {
+      parts.add(str)
+      return parts
+    }
+    while at >= 0 {
+      parts.add(str.substring(from, if at > from && str.charAt(at - 1) == '\r' { at - 1 } else { at }))
+      from = at + 1
+      at = str.indexOf('\n', from)
+    }
+    parts.add(str.substring(from))
+    // Empty lines at the end do not count.
+    while !parts.isEmpty() && parts.get(parts.size() - 1).isEmpty() { parts.remove(parts.size() - 1) }
+    return parts
   }
 
   static def reverse(str: String?): String {
@@ -317,7 +332,11 @@ public:
   }
 
   /** How many characters `p` accepts: `"a1b2".count { c -> c.isDigit() }` is 2. */
-  static def count(str: String, p: Char -> Boolean): Int = filter(str, p).length()
+  static def count(str: String, p: Char -> Boolean): Int {
+    var n = 0
+    for var i: Int = 0; i < str.length(); i++ { if p(str.charAt(i)) { n++ } }
+    return n
+  }
 
   /** The characters `p` accepts, as a text: `"a1b2".filter { c -> c.isDigit() }` is "12". */
   static def filter(str: String, p: Char -> Boolean): String {
@@ -328,7 +347,7 @@ public:
 
   /** What `f` gives for each character: `"abc".map { c -> c.toUpperCase() }`. */
   static def map[R](str: String, f: Char -> R): List[R] {
-    val out = new ArrayList[R]()
+    val out = new ArrayList[R](str.length())
     for var i: Int = 0; i < str.length(); i++ { out.add(f(str.charAt(i))) }
     return out
   }
@@ -349,7 +368,10 @@ public:
   static def all(str: String, p: Char -> Boolean): Boolean = firstRefused(str, p) == str.length()
 
   /** Whether `p` accepts at least one character. */
-  static def any(str: String, p: Char -> Boolean): Boolean = filter(str, p).length() > 0
+  static def any(str: String, p: Char -> Boolean): Boolean {
+    for var i: Int = 0; i < str.length(); i++ { if p(str.charAt(i)) { return true } }
+    return false
+  }
 
   // Trimming affixes
 
@@ -410,16 +432,30 @@ public:
   static def words(str: String?): List[String] {
     if str == null { return new ArrayList[String]() }
     val trimmed = str.trim()
-    if trimmed.isEmpty() { return new ArrayList[String]() }
-    return listOf(SPACES.split(trimmed))
+    val parts = new ArrayList[String]()
+    var from = 0
+    for var i: Int = 0; i < trimmed.length(); i++ {
+      if isSpace(trimmed.charAt(i)) {
+        if i > from { parts.add(trimmed.substring(from, i)) }
+        from = i + 1
+      }
+    }
+    if from < trimmed.length() { parts.add(trimmed.substring(from)) }
+    return parts
   }
 
   /** Returns each character as a single-character string; a surrogate pair (an emoji) stays one entry. */
   static def chars(str: String?): List[String] {
-    val result = new ArrayList[String]()
-    if str == null { return result }
+    if str == null { return new ArrayList[String]() }
+    val result = new ArrayList[String](str.length())
     var i = 0
     while i < str.length() {
+      val c = str.charAt(i) as Int
+      if c < 128 {
+        result.add(ASCII.get(c))
+        i += 1
+        continue
+      }
       val n = Character::charCount(str.codePointAt(i))
       result.add(str.substring(i, i + n))
       i += n
@@ -432,8 +468,10 @@ public:
   /** Parses an int, or returns null if `str` is not a valid integer. */
   static def toIntOrNull(str: String?): JInteger? {
     if str == null { return null }
+    val trimmed = str.trim()
+    if !isWhole(trimmed) { return null }
     try {
-      return JInteger::valueOf(str.trim())
+      return JInteger::valueOf(trimmed)
     } catch e: NumberFormatException {
       return null
     }
@@ -442,8 +480,10 @@ public:
   /** Parses a long, or returns null if `str` is not a valid long. */
   static def toLongOrNull(str: String?): JLong? {
     if str == null { return null }
+    val trimmed = str.trim()
+    if !isWhole(trimmed) { return null }
     try {
-      return JLong::valueOf(str.trim())
+      return JLong::valueOf(trimmed)
     } catch e: NumberFormatException {
       return null
     }
@@ -532,6 +572,19 @@ private:
 
   def this { }
 
+  // Digits after at most one sign. Java reports anything else by an exception, which costs a
+  // hundred times as much as reading the number.
+  static def isWhole(text: String): Boolean {
+    val start = if text.startsWith("-") || text.startsWith("+") { 1 } else { 0 }
+    for var i: Int = start; i < text.length(); i++ {
+      if Character::digit(text.charAt(i), 10) < 0 { return false }
+    }
+    return text.length() > start
+  }
+
+  // What `\s` matches in a pattern.
+  static def isSpace(c: Char): Boolean = c == ' ' || (c >= '\t' && c <= '\r')
+
   static def within(str: String, n: Int): Int = Math::max(0, Math::min(n, str.length()))
 
   static def firstRefused(str: String, p: Char -> Boolean): Int {
@@ -543,11 +596,5 @@ private:
   static def quoted(str: String?): String {
     if str == null { return "null" }
     return "\"" + str + "\""
-  }
-
-  static def listOf(parts: String[]): List[String] {
-    val result = new ArrayList[String](parts.length)
-    foreach part: String in parts { result.add(part) }
-    return result
   }
 }

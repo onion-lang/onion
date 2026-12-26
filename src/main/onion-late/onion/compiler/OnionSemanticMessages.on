@@ -988,6 +988,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "range" => return "0..<n"
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
       case "readLine" => return if args.startsWith("String") { "IO::input(prompt)" } else { null }
+      case "println" | "print" => return if args.contains(",") { name + "(\"#" + "{a} #" + "{b}\")" } else { null }
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
       case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"

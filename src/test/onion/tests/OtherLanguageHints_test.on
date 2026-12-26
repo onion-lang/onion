@@ -21,6 +21,26 @@ public:
       assert(text("enum Light(n: Int) { RED(1), GREEN }\nprintln(Light::RED)\n").contains("`(Int)`"))
     }
 
+    test("a value taken apart as another language does") {
+      val p = "record P(a: Int, b: Int)\nval p = new P(1, 2)\n"
+      assert(text(p + "val P(x, y) = p\n").contains("`val (x, y) = ...`"))
+      assert(text(p + "foreach P(x, y) in [p] { }\n").contains("`foreach (x, y) in ...`"))
+      assert(text(p + "if p is P(1, y) { }\n").contains("x match { case P(...)"))
+      assert(text(p + "if val P(1, y) = p { }\n").contains("case P(1, y) =>"))
+      assert(text("val m = [1]\nif val x = m.first { }\n").contains("if x != null"))
+      assert(text("val m = [\"a\": 1]\nif true { for (k, v) in m { } }\n").contains("foreach (k"))
+      assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("val rest = xs.drop(1)"))
+    }
+
+    test("several variables in one statement, and parameters that repeat") {
+      assert(text("var a = 1; var b = 2; a, b = b, a\n").contains("`a = ...; b = ...`"))
+      assert(text("val a = 1, b = 2\n").contains("`val a = 1; val b = 2`"))
+      assert(text("final int x = 1\n").contains("`val x: Int`"))
+      assert(text("def f(xs: Int*): Int = 1\n").contains("`xs: Int...`"))
+      assert(text("def f(vararg xs: Int): Int = 1\n").contains("`xs: T...`"))
+      assert(text("println(1, 2)\n").contains("println(\"#" + "{a} #" + "{b}\")"))
+    }
+
     test("an enum constant without its enum, and `val ... else`") {
       assert(text("enum Level { LOW, OK }\nval l: Level = LOW\nprintln(l)\n").contains("Level::LOW"))
       assert(!text("enum A { LOW }\nenum B { LOW }\nprintln(LOW)\n").contains("A::LOW"))

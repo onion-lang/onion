@@ -24,6 +24,15 @@ final class OtherLanguageForms {
   static val ArrowLambda: Pattern = re"\(([^()]*:[^()]*)\)\s*=>"
   static val TypeFirst: Pattern = re"(?:^|[{;(,])\s*([A-Za-z]\w*(?:\[[\w\[\], ]*\])?)\s+(\w+)\s*(?:=|;|,|\)|\}|$)"
 
+  // Values taken apart: `val P(x, y) =`, `foreach P(x, y) in`, `for (k, v) in m`, `val [x, ...rest] =`, `if val P(x) = p`.
+  static val NamedDestructure: Pattern = re"\b(val|var|foreach)\s+([A-Z][\w.]*)\s*\z"
+  static val PatternParts: Pattern = re"\A\s*\(([^()]*)\)"
+  static val ForPair: Pattern = re"\bfor\s*\(\s*\(?\s*(\w+(?:\s*,\s*\w+)*)\s*\z"
+  static val RestDestructure: Pattern = re"\b(?:val|var)\s*\[\s*(\w+)\s*,\s*(\.\.\.|\*)(\w+)\s*\]\s*=\s*(\w+)?"
+  static val ConditionValue: Pattern = re"\b(?:if|while)\s+(val|var)\s+(?:([A-Z][\w.]*\s*\([^()]*\))|(\w+))\s*="
+  static val ParallelAssignment: Pattern = re"(?:^|[{;])\s*(\w+\s*,\s*\w+)\s*=(?!=)"
+  static val VariableSoFar: Pattern = re"\b(?:val|var)\s+\w+\s*(?::[^=,;]*)?=[^,;]*\z"
+
   static val LocalType: Pattern = re"\b(class|record|interface|enum)\s+[A-Za-z_]\w*"
 
 public:
@@ -33,6 +42,8 @@ public:
       val local = LocalType.matcher(sourceLine)
       if local.find() && local.group(1) == found { return ["error.parsing.hint.local_type", found] }
     }
+    val apart = takenApart(found, expected, before, sourceLine)
+    if apart != null { return apart }
     if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
     if found == "mod" && afterValue { return hint("a mod b", "a % b` / `Math::floorMod(a, b)") }
     if found == "then" && afterValue { return hint("if c then a else b", "if c { a } else { b }") }
@@ -64,6 +75,8 @@ public:
     }
     if found == "*" || found == "**" {
       val rest = StarParameter.matcher(sourceLine)
+      val repeated = re"[(,]\s*(\w+)\s*:\s*([A-Za-z][\w.\[\]?]*)\s*\z".matcher(before)
+      if repeated.find() && expected.contains("\")\"") { return hint(repeated.group(1) + ": " + repeated.group(2) + "*", repeated.group(1) + ": " + repeated.group(2) + "...") }
       if rest.find() { return hint("*" + rest.group(1) + ": " + rest.group(2), rest.group(1) + ": " + rest.group(2) + "...") }
     }
     if expected == "\"->\"" {
@@ -81,6 +94,47 @@ public:
   }
 
 private:
+  static def takenApart(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    if found == "(" {
+      val named = NamedDestructure.matcher(before)
+      val parts = PatternParts.matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length())))
+      if named.find() && parts.find() {
+        val names = "(" + parts.group(1) + ")"
+        val rest = if named.group(1) == "foreach" { " in ..." } else { " = ..." }
+        return hint(named.group(1) + " " + named.group(2) + names + rest, named.group(1) + " " + names + rest)
+      }
+      val tested = re"\b(\w+)\s+is\s+([A-Z][\w.]*)\s*\z".matcher(before)
+      if tested.find() { return hint("x is " + tested.group(2) + "(...)", "x match { case " + tested.group(2) + "(...) => ... }") }
+    }
+    if found == "," {
+      val pair = ForPair.matcher(before)
+      if pair.find() && !before.trim().startsWith("for") { return hint("for (" + pair.group(1) + ", ...) in m", "foreach (" + pair.group(1) + ", ...) in m") }
+      if expected.contains("\";\"") {
+        if VariableSoFar.matcher(before).find() { return hint("val a = 1, b = 2", "val a = 1; val b = 2") }
+        val both = ParallelAssignment.matcher(sourceLine)
+        if both.find() { return hint(both.group(1) + " = ...", "a = ...; b = ...") }
+      }
+    }
+    if found == "[" {
+      val rest = RestDestructure.matcher(sourceLine)
+      if rest.find() {
+        val from = rest.group(4) ?: "xs"
+        return hint("[" + rest.group(1) + ", " + rest.group(2) + rest.group(3) + "] = " + from,
+          "val " + rest.group(1) + " = " + from + "[0]; val " + rest.group(3) + " = " + from + ".drop(1)")
+      }
+    }
+    if found == "val" || found == "var" {
+      val condition = ConditionValue.matcher(sourceLine)
+      if re"\b(?:if|while)\s+\z".matcher(before).find() && condition.find() {
+        val pattern: String? = condition.group(2)
+        if pattern != null { return hint("if val " + pattern + " = x", "x match { case " + pattern + " => ...; case _ => ... }") }
+        val name = condition.group(3)
+        return hint("if val " + name + " = ...", "val " + name + " = ...; if " + name + " != null { ... }")
+      }
+    }
+    return null
+  }
+
   /** `not x`, `await f()`, `except E`: the word just before what was found is the one Onion lacks. */
   static def wordBefore(found: String, before: String): List[String]? {
     val last = re"(\w+)\s*\z".matcher(before)
@@ -100,6 +154,10 @@ private:
     if before.trim().isEmpty() {
       if found == "#" { return hint("# ...", "// ...") }
       if found == "--" && re"^\s*--(?:\s|$)".matcher(sourceLine).find() { return hint("-- ...", "// ...") }
+    }
+    if named(found) != found && re"^\s*final\s+\z".matcher(before).find() {
+      val variable = re"\bfinal\s+\w+\s+(\w+)".matcher(sourceLine)
+      if variable.find() { return hint("final " + found + " " + variable.group(1), "val " + variable.group(1) + ": " + named(found)) }
     }
     if (found == "++" || found == "--") && !expected.contains("\";\"") { return hint(found + "i", "i" + found) }
     if found == "do" && re"^\s*(?:while|for|foreach)\b".matcher(before).find() { return hint("while c do ...", "while c { ... }") }
@@ -123,7 +181,8 @@ private:
     }
     if expected == "\":\"" && re"^\w+$".matcher(found).find() {
       val parameter = re"[(,]\s*([A-Za-z]\w*(?:\[[\w\[\], ]*\])?)\s+\z".matcher(before)
-      if parameter.find() { return hint(parameter.group(1) + " " + found, found + ": " + named(parameter.group(1))) }
+      if parameter.find() && parameter.group(1) == "vararg" { return hint("vararg " + found + ": T", found + ": T...") }
+      if parameter.reset().find() { return hint(parameter.group(1) + " " + found, found + ": " + named(parameter.group(1))) }
     }
     return null
   }

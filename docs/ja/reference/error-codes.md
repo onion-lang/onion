@@ -753,7 +753,8 @@ record Pt(x: Int, y: Int) {
 }
 ```
 
-インラインのパターンを書く場合は `shape name = re"..."` としてください。
+インラインのパターンを書く場合は `shape name = re"..."` としてください。CSV を読む場合は、
+`shape doc = json` と宣言して `Csv::parse(text, Pt::doc())` を呼びます。
 
 ## Capability エラー
 

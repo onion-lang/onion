@@ -72,6 +72,60 @@ public:
   }
 
   /**
+   * Reads CSV text whose first row is a header into records, by the record's JSON shape:
+   *
+   *   record Order(id: Int, orderDate: LocalDate, amount: BigDecimal, note: String?) { shape doc = json }
+   *
+   *   val orders = Csv::parse(text, Order::doc()).get()
+   *
+   * - The component `orderDate` reads the column `orderDate`; without one, the column whose name
+   *   differs only in case, spaces, `_` and `-`, such as `order_date` or `Order Date`.
+   * - An empty cell is null for a `T?` and the default for a component with one.
+   * - Other columns and blank lines are skipped.
+   *
+   * The result is every record, or every cell that does not fit, with its line in the text.
+   * Throws IllegalArgumentException if the shape is not the JSON shape of a record of scalars,
+   * or a quoted field is never closed.
+   */
+  static def parse[T](text: String?, shape: Shape[T]): Outcome[List[T]] = parse(text, shape, "<input>")
+
+  /** The same, for a text whose defects should name `source`, a file for instance. */
+  static def parse[T](text: String?, shape: Shape[T], source: String): Outcome[List[T]] {
+    val reader = rowShape("parse", shape)
+    val rows = new CsvSource(null, (text ?: "").toCharArray())
+    val values: List[T] = new ArrayList[T]()
+    val problems: List[Defect] = new ArrayList[Defect]()
+    val header: List[String] = rows.next() ?: new ArrayList[String]()
+    val columns = new LinkedHashMap[String, Int]()
+    foreach name in reader.componentNames() {
+      val found = columnsNamed(header, name)
+      if found.size > 1 {
+        problems.add(Defect::at(Origin::atLine(source, 1), name, "one column", "" + found.size + " columns"))
+      } else if found.size == 1 {
+        columns.put(name, found[0])
+      } else if reader.isRequired(name) {
+        problems.add(Defect::at(Origin::atLine(source, 1), name, "a column", "absent"))
+      }
+    }
+    if !problems.isEmpty() { return Outcome::bad(problems) }
+    while true {
+      val line = rows.lineNumber()
+      val row: List[String]? = rows.next()
+      if row == null { break }
+      if row.size == 1 && row[0].isEmpty() && header.size > 1 { continue }
+      val cells = new LinkedHashMap[String, String]()
+      foreach column in columns.entrySet() {
+        val at = column.getValue().intValue()
+        cells.put(column.getKey(), if at < row.size { row[at] } else { "" })
+      }
+      val read = reader.readCells(cells, Origin::atLine(source, line))
+      if read.isOk() { values.add(read.get()) } else { problems.addAll(read.defects()) }
+    }
+    if !problems.isEmpty() { return Outcome::bad(problems) }
+    return Outcome::ok(values)
+  }
+
+  /**
    * The rows of a file, read one at a time while `body` asks for them, for a file too large to hold:
    * `Csv::withRows(path) { rows -> rows.count { r -> r[2] == "paid" } }`. Gives what `body` returns,
    * and closes the file then. The rows can be read again inside `body`, not after it.
@@ -148,6 +202,23 @@ public:
     return stringify(rows)
   }
 
+  /** Records as CSV text with a header row: what `parse` with the same shape reads back. A null is an empty cell. */
+  static def stringify[T](values: List[T], shape: Shape[T]): String {
+    val writer = rowShape("stringify", shape)
+    val rows: List[List[String]] = new ArrayList[List[String]]()
+    rows.add(writer.componentNames())
+    foreach value in values {
+      val fields = writer.toTree(value)
+      val row: List[String] = new ArrayList[String]()
+      foreach name in writer.componentNames() {
+        val cell: Object? = fields.get(name)
+        row.add(if cell == null { "" } else { cell.toString() })
+      }
+      rows.add(row)
+    }
+    return stringify(rows)
+  }
+
   /**
    * Extracts a single column (by zero-based index) from parsed rows. A row
    * shorter than `index` contributes "".
@@ -178,6 +249,29 @@ public:
 private:
   def this { }
 
+  static def rowShape[T](caller: String, shape: Shape[T]): MappedShape[T] {
+    val given = shape as Object
+    if !(given is MappedShape) || !(given as MappedShape[T]).isScalar() {
+      throw new IllegalArgumentException(
+        "Csv." + caller + ": needs the JSON shape of a record of scalars, got " + shape.describe())
+    }
+    return given as MappedShape[T]
+  }
+
+  /** Where `name` stands in the header: as it is, or else ignoring case, spaces, `_` and `-`. */
+  static def columnsNamed(header: List[String], name: String): List[Int] {
+    val same = new ArrayList[Int]()
+    val alike = new ArrayList[Int]()
+    val plain = plainName(name)
+    for var c = 0; c < header.size; c += 1 {
+      if header[c] == name { same.add(c) }
+      if plainName(header[c]) == plain { alike.add(c) }
+    }
+    return if same.isEmpty() { alike } else { same }
+  }
+
+  static def plainName(name: String): String = name.replaceAll("[\\s_-]", "").toLowerCase(java.util.Locale::ROOT)
+
   static def quoteIfNeeded(field: String?): String {
     if field == null { return "" }
     val needs = field.indexOf(',') >= 0 || field.indexOf('"') >= 0 ||
@@ -206,6 +300,9 @@ internal final class CsvSource(reader: Reader?, buffer: Char[]) {
   }
 
 public:
+  /** The line, from 1, that the next row starts on. */
+  def lineNumber(): Int = line
+
   /** The next row; null after the last. */
   def next(): List[String]? {
     if !begun {

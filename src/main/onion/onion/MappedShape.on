@@ -269,6 +269,29 @@ public:
     return readFields(doc, place, "")
   }
 
+  /**
+   * Reads the cells of one CSV row by the names of the components. An empty cell counts as one that is
+   * not there, except where the component is a plain `String`.
+   */
+  internal def readCells(cells: Map[String, String], origin: Origin): Outcome[T] {
+    val doc: Map[String, Object] = new LinkedHashMap[String, Object]()
+    for var i = 0; i < kinds.size(); i++ {
+      val cell: String? = cells.get(names[i])
+      if cell == null { continue }
+      val plain = kinds[i].scalar == "String" && !kinds[i].nullable && !kinds[i].defaulted
+      if plain || !cell.isEmpty() { doc[names[i]] = cell }
+    }
+    val quick = readFields(doc, new Where("", origin, null), "")
+    if quick.isOk() { return quick }
+    return readFields(doc, new Where("", origin, new IdentityHashMap[Object, Map[Object, JInteger]]()), "")
+  }
+
+  /** Whether component `name` must be given: neither `T?` nor one with a default. */
+  internal def isRequired(name: String): Boolean {
+    val kind = kinds[names.indexOf(name)]
+    return !kind.nullable && !kind.defaulted
+  }
+
   /** The document a value prints as, before the format renders it to text. */
   def toTree(value: T): Map[String, Object] {
     val split = explode

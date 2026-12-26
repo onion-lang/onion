@@ -287,7 +287,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val parts = (entry as String).split("\\|")
     val args = new ArrayList[String]()
     for var i: Int = 1; i < parts.length; i++ { args.add(argument(parts[i], items)) }
-    return format(message(parts[0]), args)
+    val text = format(message(parts[0]), args)
+    if name == "SHAPE_FORMAT_UNKNOWN" && str(items[0]).equalsIgnoreCase("csv") {
+      return appendSuggestion(text, message("suggestion.csvShape"))
+    }
+    return text
   }
 
   // ---- Types the hints look at ----
@@ -984,6 +988,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "range" => return "0..<n"
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
       case "readLine" => return if args.startsWith("String") { "IO::input(prompt)" } else { null }
+      case "println" | "print" => return if args.contains(",") { name + "(\"#" + "{a} #" + "{b}\")" } else { null }
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
       case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"

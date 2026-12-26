@@ -753,7 +753,8 @@ record Pt(x: Int, y: Int) {
 }
 ```
 
-For an inline pattern, write `shape name = re"..."`.
+For an inline pattern, write `shape name = re"..."`. For CSV, declare `shape doc = json` and call
+`Csv::parse(text, Pt::doc())`.
 
 ## Capability errors
 

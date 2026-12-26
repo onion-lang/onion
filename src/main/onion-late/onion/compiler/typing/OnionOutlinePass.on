@@ -459,6 +459,23 @@ final class OnionOutlinePass {
     return false
   }
 
+  /** The record in `Line`, `Line?`, `List[Line]` or `Map[String, Line]` that lacks the clause it needs to be nested; else null. */
+  static def recordWithoutShape(run: OutlineRun, tp: TypedAST.Type): String? {
+    if tp is TypedAST.NullableType { return recordWithoutShape(run, (tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.AppliedClassType {
+      foreach argument in (tp as TypedAST.AppliedClassType).typeArguments() {
+        val found = recordWithoutShape(run, argument)
+        if found != null { return found }
+      }
+      return null
+    }
+    if !(tp is TypedAST.ClassDefinition) { return null }
+    val ast: Object = run.host.astOf(tp as TypedAST.ClassDefinition)
+    if !(ast is AST.RecordDeclaration) { return null }
+    val rd = ast as AST.RecordDeclaration
+    return if rd.typeParametersList().isEmpty() && !run.host.hasJsonClause(rd) { rd.name() } else { null }
+  }
+
   /**
    * A shape's pattern must compile (E0059) and have one capture group per component (E0060),
    * the checks `from` gets through a regex match pattern; a format must be known (E0072).
@@ -715,8 +732,9 @@ final class OnionOutlinePass {
           val i: Int = unreadableArgs[k]
           val sc = unreadableClauses[k]
           val supported = if isStructuredClause(run, sc) { host.jsonSupportedDescription() } else { JsonShapeComponents::valueDescription() }
+          val unshaped = if isStructuredClause(run, sc) { recordWithoutShape(run, argTypes[i]) } else { null }
           host.report(SemanticError::RECORD_FROM_COMPONENT_UNSUPPORTED, args[i],
-            Items::of(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc)))
+            Items::of(args[i].name(), shownComponentType(run, args[i], argTypes[i]), supported, shapeClauseSyntax(sc), unshaped))
         }
       }
       var badShapes = 0

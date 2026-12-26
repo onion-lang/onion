@@ -1,0 +1,5 @@
+record Line(a: Int)
+record I1(l: Line) { shape doc = json }
+record I2(l: List[Line]) { shape doc = json }
+record I3(l: Map[String, Line?]) { shape doc = yaml }
+enum E { case A(l: Line); shape doc = json }

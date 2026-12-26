@@ -120,11 +120,11 @@ println(xs.map { x -> x * 2 }.filter { x -> x > 2 }.sorted())
 foreach (person, age) in ages { println(person + " " + age) }
 val table = new Table[String, Int]()
 
-// Functions. The last expression is returned only from an expression body and a lambda.
+// Functions. The last expression of a body is its value; `return` gives one earlier.
 def add(a: Int, b: Int = 1): Int = a + b
 def sign(n: Int): String {
   if n < 0 { return "-" }
-  return "+"
+  "+"
 }
 val twice: Int -> Int = x -> x * 2
 println(add(b = 5, a = twice(2)) + sign(-1))

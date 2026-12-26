@@ -491,7 +491,7 @@ sampled is also E0113, never a silent skip.
 Only `ensures result` itself marks a predicate. A `Boolean` function with another
 postcondition, such as `ensures result == (x > 0)`, describes the function and is not run.
 
-A block body ends with `return`; an expression body uses `= expr`:
+The last expression of a block body is its value, and `return` gives one earlier; an expression body uses `= expr`:
 
 ```onion
 record R(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json) {

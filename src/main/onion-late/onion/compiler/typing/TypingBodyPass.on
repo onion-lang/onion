@@ -610,8 +610,12 @@ public:
     new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
   def ifExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeIfExpression(node, context, expected)
-  def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term =
-    new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BottomType::BOTTOM)
+  def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term {
+    val statement = translate(node, context)
+    // A last expression that has no value goes on to the end of the body (E0067).
+    val falls = TailReturns::isImplied(node) && !OnionTypingChecks::definitelyReturns(statement)
+    return new TypedAST.StatementTerm(node.location(), statement, if falls { TypedAST.BasicType::VOID } else { TypedAST.BottomType::BOTTOM })
+  }
   def matchExpression(node: AST.MatchExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     selections.typeMatch(node, context, false, expected)
   def synchronizedExpression(node: AST.SynchronizedExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

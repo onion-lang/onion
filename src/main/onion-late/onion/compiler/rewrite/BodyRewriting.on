@@ -113,7 +113,7 @@ protected:
   }
 
   /**
-   * Like `rewriteBlockOrNull`, but when the body is exactly `return do[M] {...}` (as
+   * Like `rewriteBlockOrNull`, but when the body is exactly `do[M] {...}` or `return do[M] {...}` (as
    * an expression-bodied `def f(): M[E] = do[M] {...}` produces), the declared element
    * type `E` is threaded into the do desugaring, so an under-determined bind (e.g.
    * `Option::none()`) is pinned to `E` instead of defaulting to Object (#279).
@@ -121,6 +121,12 @@ protected:
   def rewriteBlockWithReturnHint(body: AST.BlockExpression?, returnType: AST.TypeNode?): AST.BlockExpression? {
     if body == null { return null }
     val elements = body.elementsList()
+    if elements.size() == 1 && elements.get(0) is AST.DoExpression && returnType != null && !AST::isVoid(returnType as AST.TypeNode) {
+      val doExpr = elements.get(0) as AST.DoExpression
+      val replaced = new ArrayList[AST.BlockElement]()
+      replaced.add(desugarDoExpression(doExpr, elementTypeHintFor(doExpr.monadType(), returnType)))
+      return new AST.BlockExpression(body.location(), replaced, body.assignedNamesSet())
+    }
     if elements.size() == 1 && elements.get(0) is AST.ReturnExpression {
       val ret = elements.get(0) as AST.ReturnExpression
       if ret.result() is AST.DoExpression {

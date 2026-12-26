@@ -339,6 +339,9 @@ final class OnionBlockElements {
     val returned: TypedAST.Term? = host.typed(node.result(), context, returnType)
     if returned == null { return new TypedAST.Return(node.location(), termSlot(null)) }
     val r = returned as TypedAST.Term
+    if TailReturns::isImplied(node) && (r.`type`() == TypedAST.BasicType::VOID || r.`type`().isBottomType()) {
+      return host.termToStatement(node.result(), r)
+    }
     if r.`type`() == TypedAST.BasicType::VOID {
       // For a method that returns nothing, the value is the mistake; else its absence is.
       val body = node.result()

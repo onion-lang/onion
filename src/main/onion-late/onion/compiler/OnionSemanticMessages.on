@@ -779,8 +779,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val hint: String? =
       if isJavaLangVoidClass(returnType) {
         message("suggestion.voidClassReturnType")
-      } else if items.length > 2 && items[2] != null {
-        format1(message("suggestion.returnLastExpression"), items[2].toString())
       } else {
         null
       }

@@ -464,7 +464,7 @@ public:
 述語の印は `ensures result` そのものだけです。`ensures result == (x > 0)` のような別の
 事後条件を持つ `Boolean` の関数は、関数を説明するもので、実行されません。
 
-複数文の本体は最後に `return` を置きます。式の本体は `= expr` です。
+複数文の本体では、最後の式が値になります。途中で返すには `return` を使います。式の本体は `= expr` です。
 
 ```onion
 record R(x: Int, y: Int) from re"(-?\d+),(-?\d+)" derive!(Json) {

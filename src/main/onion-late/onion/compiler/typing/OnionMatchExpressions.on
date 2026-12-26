@@ -1131,7 +1131,11 @@ public:
     if node.elseBlock() == null && !wildcard[0] {
       val verdict = exhaustiveness(node, conditionType, cases, data)
       if verdict == 1 { isExhaustive = true }
-      if verdict == 2 { reportedNonExhaustive = true }
+      if verdict == 2 {
+        reportedNonExhaustive = true
+        // The missing case is one error: what the present ones do decides the rest, so no E0067 follows.
+        if asStatement || discarded { isExhaustive = true }
+      }
     }
 
     var elseTerm: TypedAST.Term? = null

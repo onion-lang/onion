@@ -207,18 +207,6 @@ final class LspQuickFixes(val uri: String, val content: String, val unit: AST.Co
     offer("Add the missing cases", diagnostic, change, true)
   }
 
-  def returnLast(diagnostic: Diagnostic): void {
-    val found = arguments("suggestion.returnLastExpression", 1, diagnostic.getMessage())
-    if found == null { return }
-    val line = Integer::parseInt(found!![0].replaceAll("\\D", "")) - 1
-    val brace = edits.offset(diagnostic.getRange().getStart())
-    var from = edits.offset(new org.eclipse.lsp4j.Position(line, 0))
-    if from <= brace { from = brace + 1 }
-    val start = edits.nextCode(from)
-    if start < 0 || edits.position(start).getLine() != line { return }
-    offer("Add 'return'", diagnostic, edits.insert(start, "return "), true)
-  }
-
   /** How many parameters `a, Map[b, c]` lists. */
   static def countOf(parameters: String): Int {
     if parameters.trim().isEmpty() { return 0 }
@@ -276,7 +264,6 @@ public:
       if code == "E0003" { addImport(d) }
       if code == "E0070" { nullable(d) }
       if code == "E0042" { missingCases(d) }
-      if code == "E0067" { returnLast(d) }
     }
     implementMethods(diagnostics)
     return actions

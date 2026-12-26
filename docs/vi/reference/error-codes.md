@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005` — Không tìm thấy phương thức
 
 Không có phương thức nào khớp với lời gọi. Nếu tên đó tồn tại với kiểu đối số khác, thông báo liệt kê các chữ ký có sẵn. Nếu một phương thức mà lời gọi có thể chạm tới có tên gần giống, thông báo gợi ý tên đó.
+
+Khi chỉ có thể là một chữ ký, gợi ý sẽ nói đối số nào sai kiểu, đối số nào còn thiếu, hoặc có quá nhiều đối số. `E0021` cũng làm vậy với hàm khởi tạo.
 
 <!-- en: 08969cb260 -->
 ### `E0006` — Phương thức mơ hồ

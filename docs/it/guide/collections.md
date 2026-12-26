@@ -107,6 +107,24 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
+<!-- en: 966d928610 -->
+## È lì dentro?
+
+`x in xs` è vero quando `xs` contiene `x`, e `x !in xs` quando non lo contiene:
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true: a map is asked for its keys
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+Significa `xs.contains(x)`, quindi funziona anche con una tua classe, se ha un metodo `contains`.
+
 <!-- en: f87f2d7117 -->
 ## Intervalli
 

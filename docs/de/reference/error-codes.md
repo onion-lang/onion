@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005`: Methode nicht gefunden
 
 Keine Methode passt zum Aufruf. Gibt es den Namen mit anderen Argumenttypen, zählt die Meldung die verfügbaren Signaturen auf. Hat eine zugängliche Methode einen ähnlichen Namen, schlägt die Meldung sie vor.
+
+Wenn nur eine Signatur gemeint sein kann, sagt ein Hinweis, welches Argument den falschen Typ hat, welches fehlt oder dass es zu viele sind. `E0021` tut dasselbe für einen Konstruktor.
 
 <!-- en: 08969cb260 -->
 ### `E0006`: Mehrdeutige Methode

@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` đưa `e` vào làm đối số đầu tiên; vế phải có thể là một tên hàm đơn thuần, một lời gọi không có tiền tố hoặc một lời gọi phương thức/tĩnh. Độ ưu tiên của nó nằm giữa phép gán và `||`.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### Toán tử
 
 Độ ưu tiên (từ cao nhất):
@@ -653,7 +653,7 @@ xs.map { x -> x * 2 }
 5. Cộng trừ: `+` `-`
 6. Dịch bit: `<<` `>>` `>>>` (`<<` trên tập hợp là thêm vào)
 7. Dải: `..` `..<`
-8. Quan hệ: `<` `>` `<=` `>=` `is`
+8. Quan hệ: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Bằng nhau: `==` `!=` (giá trị), `===` `!==` (tham chiếu)
 10. AND theo bit: `&`
 11. XOR theo bit: `^`
@@ -664,7 +664,7 @@ xs.map { x -> x * 2 }
 
 Mỗi dòng liên kết chặt hơn dòng bên dưới: `6 | 1 & 2` là `6 | (1 & 2)`, không phải `(6 | 1) & 2`, và `a || b && c` là `a || (b && c)`, không phải `(a || b) && c`.
 
-`==` trên đối tượng là so sánh bằng giá trị (`equals`), và `null` chỉ bằng `null`; `===` so sánh tham chiếu. Hai số được so sánh theo giá trị bất kể kiểu của chúng, cả khi một số có thể null: một `Long?` chứa `1L` bằng `1`. `<` `<=` `>` `>=` trên một `Comparable` không thể null (String, BigDecimal, LocalDate, một lớp tuân theo `Comparable`) nghĩa là `a.compareTo(b) < 0`, v.v. `+` nối chuỗi khi một trong hai toán hạng là `String`.
+`==` trên đối tượng là so sánh bằng giá trị (`equals`), và `null` chỉ bằng `null`; `===` so sánh tham chiếu. Hai số được so sánh theo giá trị bất kể kiểu của chúng, cả khi một số có thể null: một `Long?` chứa `1L` bằng `1`. `<` `<=` `>` `>=` trên một `Comparable` không thể null (String, BigDecimal, LocalDate, một lớp tuân theo `Comparable`) nghĩa là `a.compareTo(b) < 0`, v.v. `x in xs` nghĩa là `xs.contains(x)`, và `x !in xs` nghĩa là `!xs.contains(x)`; với map, `contains` tìm một khóa. `+` nối chuỗi khi một trong hai toán hạng là `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Nhập và mô-đun

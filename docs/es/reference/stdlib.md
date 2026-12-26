@@ -1618,7 +1618,7 @@ El entorno decide qué se muestra, así que el programa no cambia:
 - Un salto de línea en un mensaje o un campo se escribe `\n`, así que un texto externo no puede falsificar una línea.
 - En JSON, las claves propias de la línea son `time`, `level`, `message` y `error`. Un campo con uno de esos nombres se escribe `field.<name>`.
 
-<!-- en: 4dda70db36 -->
+<!-- en: ba6138c321 -->
 ## Módulo Strings
 
 Utilidades para cadenas (`onion.Strings`, importado automáticamente):
@@ -1636,7 +1636,7 @@ Strings::replace(s, "a", "b")
 Strings::replaceRegex(s, "[0-9]+", "#")
 Strings::startsWith(s, p)
 Strings::endsWith(s, p)
-Strings::contains(s, sub)
+Strings::contains(s, sub)      // sub may be one character
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
@@ -3921,13 +3921,17 @@ m.forEach((k: String, v: Int) -> println(k))   // java.util.Map's own method
 
 Una lambda final no necesita tipos en los parámetros: `m.map { k, v -> k + "=" + v }`.
 
-<!-- en: 4aa4b8ba7c -->
+<!-- en: dd34263ba5 -->
 ### Consulta
 
 ```onion
 m.count((k: String, v: Int) -> v > 0)          // how many entries are accepted
 m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accepted
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
+m.any((k: String, v: Int) -> v < 0)            // `any`, `all` and `none`, as on a list
+m.all((k: String, v: Int) -> v >= 0)
+m.none((k: String, v: Int) -> v < 0)
+m.contains("a")                                // true if the map has the key; also `"a" in m`
 ```
 
 <!-- en: a02ae82f24 -->

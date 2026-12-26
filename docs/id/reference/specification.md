@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` menyisipkan `e` sebagai argumen pertama; sisi kanannya boleh berupa nama fungsi saja, pemanggilan tanpa kualifikasi, atau pemanggilan metode/statis. Prioritasnya di antara penugasan dan `||`.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### Operator
 
 Prioritas (dari yang tertinggi):
@@ -653,7 +653,7 @@ Prioritas (dari yang tertinggi):
 5. Penjumlahan: `+` `-`
 6. Geser: `<<` `>>` `>>>` (`<<` pada koleksi menambahkan elemen)
 7. Rentang: `..` `..<`
-8. Relasional: `<` `>` `<=` `>=` `is`
+8. Relasional: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Kesamaan: `==` `!=` (nilai), `===` `!==` (referensi)
 10. AND bit: `&`
 11. XOR bit: `^`
@@ -664,7 +664,7 @@ Prioritas (dari yang tertinggi):
 
 Setiap baris mengikat lebih erat daripada baris di bawahnya: `6 | 1 & 2` adalah `6 | (1 & 2)`, bukan `(6 | 1) & 2`, dan `a || b && c` adalah `a || (b && c)`, bukan `(a || b) && c`.
 
-`==` pada objek adalah kesamaan nilai (`equals`), dan `null` hanya sama dengan `null`; `===` membandingkan referensi. Dua angka dibandingkan menurut nilainya apa pun tipenya, juga bila salah satunya boleh null: `Long?` yang memuat `1L` sama dengan `1`. `<` `<=` `>` `>=` pada `Comparable` yang tidak boleh null (String, BigDecimal, LocalDate, kelas yang mengikuti `Comparable`) berarti `a.compareTo(b) < 0`, dan seterusnya. `+` menggabungkan string bila salah satu operannya `String`.
+`==` pada objek adalah kesamaan nilai (`equals`), dan `null` hanya sama dengan `null`; `===` membandingkan referensi. Dua angka dibandingkan menurut nilainya apa pun tipenya, juga bila salah satunya boleh null: `Long?` yang memuat `1L` sama dengan `1`. `<` `<=` `>` `>=` pada `Comparable` yang tidak boleh null (String, BigDecimal, LocalDate, kelas yang mengikuti `Comparable`) berarti `a.compareTo(b) < 0`, dan seterusnya. `x in xs` berarti `xs.contains(x)`, dan `x !in xs` berarti `!xs.contains(x)`; pada map, `contains` mencari sebuah kunci. `+` menggabungkan string bila salah satu operannya `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Impor dan Modul

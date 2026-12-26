@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005`: método não encontrado
 
 Nenhum método corresponde à chamada. Se o nome existe com outros tipos de argumentos, a mensagem lista as assinaturas disponíveis. Se há um método acessível com nome parecido, a mensagem o sugere.
+
+Quando só pode se tratar de uma assinatura, uma dica diz qual argumento tem o tipo errado, qual está faltando ou que há argumentos demais. `E0021` faz o mesmo para um construtor.
 
 <!-- en: 08969cb260 -->
 ### `E0006`: método ambíguo

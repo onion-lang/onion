@@ -28,7 +28,7 @@ and: 2
 
 Programı `count.on` olarak kaydedin ve `onion count.on` ile çalıştırın.
 
-<!-- en: 39587205df -->
+<!-- en: 9cbefe46e9 -->
 ## Yazım
 
 | Python | Onion |
@@ -47,6 +47,7 @@ Programı `count.on` olarak kaydedin ve `onion count.on` ile çalıştırın.
 | `and`, `or`, `not` | `&&`, `\|\|`, `!` |
 | `f"{name}: {n}"` | `"#{name}: #{n}"` |
 | `[1, 2]`, `{"a": 1}`, `{}` | `[1, 2]`, `["a": 1]`, `[:]` |
+| `x in xs`, `x not in xs` | `x in xs`, `x !in xs` |
 | `[x * 2 for x in xs if x > 1]` | `xs.filter { x -> x > 1 }.map { x -> x * 2 }` |
 | `lambda x: x * 2` | `x -> x * 2` |
 | `s[1:4]`, `len(s)` | `s[1..<4]`, `s.length` |

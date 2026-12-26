@@ -107,6 +107,24 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
+<!-- en: 966d928610 -->
+## İçinde var mı?
+
+`x in xs`, `xs` içinde `x` varsa doğrudur; `x !in xs` ise yoksa doğrudur:
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true: a map is asked for its keys
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+Anlamı `xs.contains(x)` çağrısıdır; bu yüzden `contains` metodu olan kendi sınıfınızda da çalışır.
+
 <!-- en: f87f2d7117 -->
 ## Aralıklar
 

@@ -107,6 +107,24 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
+<!-- en: 966d928610 -->
+## 在里面吗？
+
+`xs` 包含 `x` 时，`x in xs` 为 true；不包含时，`x !in xs` 为 true：
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true: a map is asked for its keys
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+它的意思就是 `xs.contains(x)`，所以只要你自己的类有 `contains` 方法，也可以这样用。
+
 <!-- en: f87f2d7117 -->
 ## 区间
 

@@ -641,7 +641,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` inserta `e` como primer argumento; el lado derecho puede ser el nombre de una función, una llamada sin calificar o una llamada a un método o a un miembro estático. Su precedencia está entre la asignación y `||`.
 
-<!-- en: e8095584dd -->
+<!-- en: 7854909652 -->
 ### Operadores
 
 Precedencia (de mayor a menor):
@@ -653,7 +653,7 @@ Precedencia (de mayor a menor):
 5. Aditivos: `+` `-`
 6. Desplazamientos: `<<` `>>` `>>>` (`<<` sobre colecciones añade)
 7. Rango: `..` `..<`
-8. Relacionales: `<` `>` `<=` `>=` `is`
+8. Relacionales: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Igualdad: `==` `!=` (valor), `===` `!==` (referencia)
 10. AND de bits: `&`
 11. XOR de bits: `^`
@@ -664,7 +664,7 @@ Precedencia (de mayor a menor):
 
 Cada fila une con más fuerza que la siguiente: `6 | 1 & 2` es `6 | (1 & 2)`, no `(6 | 1) & 2`, y `a || b && c` es `a || (b && c)`, no `(a || b) && c`.
 
-`==` sobre objetos es igualdad de valor (`equals`), y `null` solo es igual a `null`; `===` compara referencias. Dos números se comparan por valor sean cuales sean sus tipos, también cuando uno puede ser null: un `Long?` que contiene `1L` es igual a `1`. `<` `<=` `>` `>=` sobre un `Comparable` no anulable (String, BigDecimal, LocalDate, una clase que cumple `Comparable`) significan `a.compareTo(b) < 0`, etc. `+` concatena cadenas cuando alguno de los operandos es un `String`.
+`==` sobre objetos es igualdad de valor (`equals`), y `null` solo es igual a `null`; `===` compara referencias. Dos números se comparan por valor sean cuales sean sus tipos, también cuando uno puede ser null: un `Long?` que contiene `1L` es igual a `1`. `<` `<=` `>` `>=` sobre un `Comparable` no anulable (String, BigDecimal, LocalDate, una clase que cumple `Comparable`) significan `a.compareTo(b) < 0`, etc. `x in xs` significa `xs.contains(x)`, y `x !in xs` significa `!xs.contains(x)`; en un mapa, `contains` busca una clave. `+` concatena cadenas cuando alguno de los operandos es un `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Importaciones y módulos

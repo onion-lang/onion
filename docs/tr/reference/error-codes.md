@@ -248,10 +248,12 @@ public:
 }
 ```
 
-<!-- en: cc385c4e1a -->
+<!-- en: 913dd27f9e -->
 ### `E0005` — Metot bulunamadı
 
 Çağrıya uyan metot yok. Ad başka argüman tipleriyle varsa, ileti kullanılabilir imzaları listeler. Çağrının ulaşabileceği bir metodun adı benziyorsa, ileti onu önerir.
+
+Yalnızca tek bir imza kastedilmiş olabilirse bir ipucu, hangi argümanın tipinin yanlış olduğunu, hangisinin eksik olduğunu veya argümanların fazla olduğunu söyler. `E0021` aynısını kurucu için yapar.
 
 <!-- en: 08969cb260 -->
 ### `E0006` — Belirsiz metot

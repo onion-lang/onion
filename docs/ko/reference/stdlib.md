@@ -1618,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 메시지나 필드의 줄바꿈은 `\n`으로 쓰이므로, 외부에서 온 텍스트가 로그 줄을 위조할 수 없습니다.
 - JSON에서 줄 자체의 키는 `time`, `level`, `message`, `error`입니다. 이와 이름이 같은 필드는 `field.<name>`으로 씁니다.
 
-<!-- en: e74634bc59 -->
+<!-- en: 4dda70db36 -->
 ## Strings 모듈
 
 문자열 유틸리티입니다(`onion.Strings`, 자동으로 임포트됨).
@@ -1649,6 +1649,10 @@ Strings::times("=", 40)     // the same as "=" * 40
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; also from `user-name`, `user name`, `UserName`
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
@@ -2347,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: d9c0043c4c -->
+<!-- en: 27d3e709b5 -->
 ## Format 모듈
 
 로캘과 관계없이 읽기 좋은 서식입니다(`onion.Format`). 자릿수 구분, 소수, 크기, 시간 길이를 다룹니다. 정수의 천 단위 구분에는 `Format::integer`를 쓰세요. `Format::number`는 `Double`을 자릿수로 구분하고 정해진 소수 자리로 반올림합니다.
@@ -2364,6 +2368,26 @@ Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s",
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
+
+문자열 안에서는 콜론 뒤에 형식을 씁니다. `printf`의 형식에서 `%`를 뺀 것입니다.
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| 문자 | 대상 |
+|---|---|
+| `f`, `e`, `%` | 모든 수. `%`는 100을 곱합니다 |
+| `d`, `x`, `X`, `o` | 정수. 다른 수는 `IllegalArgumentException`을 던집니다 |
+
+`Format::number(price, ",.2f")`는 변수에 담은 형식으로 같은 일을 합니다. 소수점은 로캘과 상관없이 항상 `.`입니다.
 
 각 함수는 해당 숫자 타입의 내장 확장 메서드이기도 합니다(`integer`/`bytes`/`duration`/`ordinal`은 `Long`, `number`/`fixed`/`percent`는 `Double`).
 
@@ -3904,7 +3928,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6792e0f9c3 -->
+<!-- en: a02ae82f24 -->
 ### 리스트로 만들기
 
 ```onion
@@ -3915,6 +3939,8 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
+xs.lastIndex()                          // the last position; -1 for an empty list
 ```
 
 키는 처음 나온 순서대로 놓입니다. 둘 다 배열에도 쓸 수 있습니다.

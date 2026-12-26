@@ -2030,7 +2030,7 @@ Les erreurs de syntaxe n'ont pas de code `E` ; elles indiquent le jeton trouvé 
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: 3fbf03f866 -->
+<!-- en: 4bd6ecef53 -->
 ## Avertissements
 
 Contrairement aux codes `E`, les codes `W` ne font pas échouer la compilation par défaut (`--warn error` en fait des erreurs). On peut les faire taire un par un avec `--Wno` (le nom de chaque code pour `--Wno` est dans [Outils du compilateur](../tools/compiler.md#-wno-codes)).
@@ -2057,7 +2057,7 @@ Un code marqué **(reserved)** (réservé) est déclaré et peut être cité dan
 | `W0016` | une annotation `@TailRecursive` est présente, mais la méthode ou son groupe de récursion mutuelle n'a pas pu être optimisé |
 | `W0017` | le `META-INF/onion/effect-table.txt` d'un jar de bibliothèque est mal formé et a été ignoré en entier (le jar et la ligne sont indiqués) |
 | `W0018` | la table d'effets d'un jar de bibliothèque nomme des classes absentes du jar ; ces entrées ont été ignorées |
-| `W0019` | le résultat d'une méthode de construction immuable (`Http.Request.header`, ...) est jeté en tant qu'instruction : l'appel ne fait rien |
+| `W0019` | le résultat d'une méthode de construction immuable (`Http.Request.header`, ...) est jeté en tant qu'instruction : l'appel ne fait rien. Il en va de même pour la copie modifiée d'une `String`, d'une `List`, d'une valeur de `java.time` ou d'un `BigDecimal` : `xs.sort()` et `s.trim()` laissent `xs` et `s` tels quels |
 | `W0020` | le nom et le nombre de paramètres d'une méthode d'`extension` sont ceux d'un membre existant (propre ou hérité) ; le membre existant gagne toujours, la méthode d'extension n'est donc jamais appelée |
 | `W0021` | une méthode peut violer un `history` : le solveur a trouvé un contre-exemple (c'est un avertissement, car il peut dépendre d'un dépassement d'entier que le programme n'atteint jamais) |
 | `W0022` | le contrat d'un Shape n'a pas été vérifié : son type de valeur ne peut pas être échantillonné |

@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Implementar en el acto
 
 `new L { ... }` implementa una interfaz, o extiende una clase, allí donde se crea el objeto. Úsalo cuando la implementación haga falta una sola vez y una lambda no baste: varios métodos, o estado.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Un campo no puede llamarse como una variable local que lo rodea (E0007). Un campo `protected` de una clase de otro paquete queda fuera de alcance (E0014).
 
 Para una interfaz con un solo método abstracto, una lambda es más corta.
+
+En cambio, una `{` seguida de parámetros y una flecha es una lambda: el último argumento del constructor. `new Handler("log") { event -> println(event) }` significa `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Combinar herencia e interfaces

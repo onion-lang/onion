@@ -2030,7 +2030,7 @@ val limit = duration"5 minutes"   // E0131
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: 3fbf03f866 -->
+<!-- en: 4bd6ecef53 -->
 ## 警告
 
 与 `E` 代码不同，`W` 代码默认不会让编译失败（`--warn error` 会把它们变成错误），并且可以用 `--Wno` 单独关闭（每个代码的 `--Wno` 名字见[编译器工具](../tools/compiler.md#-wno-codes)）。
@@ -2057,7 +2057,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0016` | 有 `@TailRecursive` 注解，但该方法或它的相互递归组无法优化 |
 | `W0017` | 库 jar 的 `META-INF/onion/effect-table.txt` 格式错误，被整体忽略（报告 jar 和行号） |
 | `W0018` | 库 jar 的效果表写了 jar 之外的类，这些条目被忽略 |
-| `W0019` | 不可变构建器方法（`Http.Request.header` 等）的结果作为语句被丢弃，所以这次调用什么也不做 |
+| `W0019` | 不可变构建器方法（`Http.Request.header` 等）的结果作为语句被丢弃，所以这次调用什么也不做。对 `String`、`List`、`java.time` 的值或 `BigDecimal` 的修改副本也是如此：`xs.sort()` 和 `s.trim()` 不会改变 `xs` 和 `s` |
 | `W0020` | `extension` 方法的名字和参数个数与已有成员（自己的或继承的）完全相同；已有成员总是优先，所以扩展方法永远不会被调用 |
 | `W0021` | 方法可能破坏 `history`：求解器找到了反例（只是警告，因为它可能依赖程序永远不会遇到的整数回绕） |
 | `W0022` | 没有检查 Shape 的契约：它的值类型无法取样 |

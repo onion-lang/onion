@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Mengimplementasikan di Tempat
 
 `new L { ... }` mengimplementasikan antarmuka, atau memperluas kelas, di tempat objek dibuat. Gunakan ini jika implementasinya hanya diperlukan sekali dan lambda tidak cukup: beberapa metode, atau ada keadaan.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Field tidak boleh bernama sama dengan variabel lokal di sekitarnya (E0007). Field `protected` dari kelas di paket lain tidak dapat dijangkau (E0014).
 
 Untuk antarmuka dengan satu metode abstrak, lambda lebih pendek.
+
+Sebaliknya, `{` yang diikuti parameter dan panah adalah lambda: argumen terakhir konstruktor. `new Handler("log") { event -> println(event) }` berarti `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Menggabungkan Pewarisan dan Antarmuka

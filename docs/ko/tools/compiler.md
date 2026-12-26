@@ -127,7 +127,7 @@ onionc --profile-compile --profile-format json \
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: c61d2acb5d -->
+<!-- en: 5cc26906b7 -->
 ### `--Wno <codes>`
 
 특정 종류의 경고를 코드나 이름으로 끕니다.
@@ -158,7 +158,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0016` | `ineffective-tail-recursive` | `@TailRecursive` 애너테이션이 있지만 그 메서드나 상호 재귀 그룹을 최적화할 수 없음 |
 | `W0017` | `malformed-effect-table` | 라이브러리 jar의 효과 표 형식이 잘못되어 무시됨 |
 | `W0018` | `foreign-effect-entry` | 라이브러리 jar의 효과 표가 jar 밖의 클래스를 언급해 그 항목이 무시됨 |
-| `W0019` | `discarded-builder-result` | 불변 빌더 메서드의 결과를 버리므로 호출이 아무 효과가 없음 |
+| `W0019` | `discarded-builder-result` | 불변 빌더 메서드의 결과나 `xs.sort()`, `s.trim()` 같은 바뀐 사본을 버려서 호출에 효과가 없음 |
 | `W0020` | `extension-method-shadowed` | 확장 메서드의 이름과 인수 개수가 기존 멤버와 똑같아 확장이 호출되지 않음 |
 | `W0021` | `history-not-proved` | 메서드가 history를 깰 수 있음. 솔버가 반례를 찾음 |
 | `W0022` | `shape-not-sampled` | Shape의 계약을 검사하지 못함: 값 타입의 표본을 만들 수 없음 |

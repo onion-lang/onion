@@ -127,7 +127,7 @@ Steuert Warnungen. `error` behandelt Warnungen als Übersetzungsfehler.
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: c61d2acb5d -->
+<!-- en: 5cc26906b7 -->
 ### `--Wno <codes>`
 
 Schaltet bestimmte Arten von Warnungen nach Code oder Name ab.
@@ -158,7 +158,7 @@ Jeder Code lässt sich als `W####` oder mit dem unten gezeigten Namen für `--Wn
 | `W0016` | `ineffective-tail-recursive` | `@TailRecursive` steht da, aber die Methode oder ihre Gruppe gegenseitiger Rekursion ließ sich nicht optimieren |
 | `W0017` | `malformed-effect-table` | Die Effekttabelle im Jar einer Bibliothek ist fehlerhaft und wurde ignoriert |
 | `W0018` | `foreign-effect-entry` | Die Effekttabelle im Jar einer Bibliothek nennt Klassen außerhalb des Jars; diese Einträge wurden ignoriert |
-| `W0019` | `discarded-builder-result` | Das Ergebnis einer unveränderlichen Builder-Methode wird verworfen, der Aufruf hat also keine Wirkung |
+| `W0019` | `discarded-builder-result` | Das Ergebnis einer Methode eines unveränderlichen Builders oder eine geänderte Kopie wie `xs.sort()` oder `s.trim()` wird verworfen, der Aufruf hat also keine Wirkung |
 | `W0020` | `extension-method-shadowed` | Name und Parameterzahl einer Erweiterungsmethode stimmen genau mit einem vorhandenen Member überein, die Erweiterung wird also nie aufgerufen |
 | `W0021` | `history-not-proved` | Eine Methode kann eine history verletzen; der Solver hat ein Gegenbeispiel gefunden |
 | `W0022` | `shape-not-sampled` | Der Vertrag eines Shape wurde nicht geprüft: Für seinen Werttyp lassen sich keine Stichproben erzeugen |

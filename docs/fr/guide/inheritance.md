@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Implémenter sur place
 
 `new L { ... }` implémente une interface, ou étend une classe, à l'endroit où l'objet est créé. Utilisez cette forme quand l'implémentation ne sert qu'une fois et qu'une lambda ne suffit pas : plusieurs méthodes, ou un état.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Un champ ne peut pas porter le nom d'une variable locale qui l'entoure (E0007). Un champ `protected` d'une classe d'un autre paquet est hors de portée (E0014).
 
 Pour une interface à une seule méthode abstraite, une lambda est plus courte.
+
+En revanche, une `{` suivie de paramètres et d'une flèche est une lambda : le dernier argument du constructeur. `new Handler("log") { event -> println(event) }` signifie `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Combiner héritage et interfaces

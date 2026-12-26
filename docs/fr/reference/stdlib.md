@@ -1618,7 +1618,7 @@ L'environnement décide de ce qui s'affiche ; le programme n'a pas à changer :
 - Un saut de ligne dans un message ou un champ s'écrit `\n` : un texte venu de l'extérieur ne peut donc pas falsifier une ligne.
 - En JSON, les clés propres à la ligne sont `time`, `level`, `message` et `error`. Un champ qui porte l'un de ces noms s'écrit `field.<name>`.
 
-<!-- en: e74634bc59 -->
+<!-- en: 4dda70db36 -->
 ## Module Strings
 
 Utilitaires pour les chaînes (`onion.Strings`, importé automatiquement) :
@@ -1649,6 +1649,10 @@ Casse et vérifications :
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; also from `user-name`, `user name`, `UserName`
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
@@ -2347,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: d9c0043c4c -->
+<!-- en: 27d3e709b5 -->
 ## Module Format
 
 Mise en forme lisible et indépendante des paramètres régionaux (`onion.Format`) : séparateurs de milliers, décimales, tailles et durées. Pour séparer les milliers d'un nombre entier, utilisez `Format::integer` ; `Format::number` sépare ceux d'un `Double` et l'arrondit à un nombre fixe de décimales.
@@ -2364,6 +2368,26 @@ Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s",
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
+
+Dans une chaîne, écrivez le format après un deux-points. C'est celui de `printf`, sans le `%` :
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| Lettre | Pour |
+|---|---|
+| `f`, `e`, `%` | n'importe quel nombre ; `%` multiplie par 100 |
+| `d`, `x`, `X`, `o` | les nombres entiers ; tout autre nombre lève `IllegalArgumentException` |
+
+`Format::number(price, ",.2f")` fait la même chose avec un format contenu dans une variable. Le séparateur décimal est toujours `.`, quels que soient les paramètres régionaux.
 
 Chaque fonction est aussi une méthode d'extension intégrée de son type numérique (`Long` pour `integer`/`bytes`/`duration`/`ordinal`, `Double` pour `number`/`fixed`/`percent`) :
 
@@ -3904,7 +3928,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6792e0f9c3 -->
+<!-- en: a02ae82f24 -->
 ### Construire à partir de listes
 
 ```onion
@@ -3915,6 +3939,8 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
+xs.lastIndex()                          // the last position; -1 for an empty list
 ```
 
 Les clés apparaissent dans l'ordre où elles sont vues la première fois. Les deux méthodes marchent aussi sur un tableau.

@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### 就地实现
 
 `new L { ... }` 在创建对象的地方直接实现接口或扩展类。当实现只用一次、而 lambda 又不够用（需要多个方法或状态）时，可以使用它。
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - 字段不能与外围的局部变量同名（E0007）。其他包中的类的 `protected` 字段无法访问（E0014）。
 
 如果接口只有一个抽象方法，用 lambda 更简短。
+
+如果 `{` 后面是参数和箭头，它就是 lambda，也就是构造函数的最后一个参数。`new Handler("log") { event -> println(event) }` 的意思是 `new Handler("log", (event) -> println(event))`。
 
 <!-- en: d0b831eebc -->
 ## 同时使用继承和接口

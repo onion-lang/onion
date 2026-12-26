@@ -127,7 +127,7 @@ Controla las advertencias. `error` las trata como errores de compilación.
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: c61d2acb5d -->
+<!-- en: 5cc26906b7 -->
 ### `--Wno <codes>`
 
 Silencia categorías concretas de advertencias, por código o por nombre.
@@ -158,7 +158,7 @@ Cada código admite su forma `W####` o el nombre para `--Wno` que aparece abajo.
 | `W0016` | `ineffective-tail-recursive` | Hay una anotación `@TailRecursive`, pero no se pudo optimizar el método o su grupo de recursión mutua |
 | `W0017` | `malformed-effect-table` | La tabla de efectos del jar de una biblioteca está mal formada y se ignoró |
 | `W0018` | `foreign-effect-entry` | La tabla de efectos del jar de una biblioteca nombra clases ajenas al jar; esas entradas se ignoraron |
-| `W0019` | `discarded-builder-result` | Se descarta el resultado de un método constructor inmutable, así que la llamada no tiene efecto |
+| `W0019` | `discarded-builder-result` | Se descarta el resultado de un método constructor inmutable, o una copia modificada como `xs.sort()` o `s.trim()`, así que la llamada no tiene efecto |
 | `W0020` | `extension-method-shadowed` | El nombre y el número de parámetros de un método de extensión coinciden con un miembro existente, así que la extensión nunca se llama |
 | `W0021` | `history-not-proved` | Un método puede romper una history; el solucionador encontró un contraejemplo |
 | `W0022` | `shape-not-sampled` | No se comprobó el contrato de un Shape: no se pueden generar muestras de su tipo de valor |

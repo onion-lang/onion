@@ -127,7 +127,7 @@ onionc --profile-compile --profile-format json \
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: c61d2acb5d -->
+<!-- en: 5cc26906b7 -->
 ### `--Wno <codes>`
 
 按代码或名称屏蔽特定类别的警告。
@@ -158,7 +158,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0016` | `ineffective-tail-recursive` | 写了 `@TailRecursive` 标注，但该方法或它所在的相互递归组无法优化 |
 | `W0017` | `malformed-effect-table` | 库 jar 的效果表格式有误，已忽略 |
 | `W0018` | `foreign-effect-entry` | 库 jar 的效果表列出了 jar 之外的类，这些条目已忽略 |
-| `W0019` | `discarded-builder-result` | 不可变构建器方法的结果被丢弃，所以该调用不起作用 |
+| `W0019` | `discarded-builder-result` | 丢弃了不可变构建器方法的结果，或 `xs.sort()`、`s.trim()` 这类修改副本，因此调用没有效果 |
 | `W0020` | `extension-method-shadowed` | 扩展方法的名称和参数个数与已有成员完全相同，所以该扩展永远不会被调用 |
 | `W0021` | `history-not-proved` | 某个方法可能违反 history；求解器找到了反例 |
 | `W0022` | `shape-not-sampled` | 没有检查 Shape 的契约：它的值类型无法采样 |

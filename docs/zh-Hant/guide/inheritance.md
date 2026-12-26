@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### 就地實作
 
 `new L { ... }` 在建立物件的地方直接實作介面或擴展類別。當實作只需要一次，而 lambda 又不夠用（有多個方法或狀態）時，請使用它。
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - 欄位不能與周圍的區域變數同名（E0007）。來自其他套件的類別，其 `protected` 欄位無法存取（E0014）。
 
 對只有一個抽象方法的介面，lambda 更簡短。
+
+如果 `{` 後面是參數與箭頭，它就是 lambda，也就是建構子的最後一個引數。`new Handler("log") { event -> println(event) }` 的意思是 `new Handler("log", (event) -> println(event))`。
 
 <!-- en: d0b831eebc -->
 ## 結合繼承與介面

@@ -32,7 +32,7 @@ Uma palavra-chave pode ser usada como identificador entre crases: `` `class` ``.
 - Começam com uma letra ou sublinhado, seguidos de letras, dígitos ou sublinhados
 - Diferenciam maiúsculas de minúsculas
 
-<!-- en: 6897ff7c81 -->
+<!-- en: 7fa3884aa1 -->
 ### Literais
 
 **Literais inteiros** (o sublinhado pode agrupar dígitos em qualquer literal numérico):
@@ -45,7 +45,7 @@ O sufixo escolhe o tipo: `B` (Byte), `S` (Short), `L` (Long); inteiros sem sufix
 
 **Ponto flutuante:** `3.14`, `1.23e10`, `1_234.5`. O padrão é `Double`; `f`/`F` dá `Float` e `D` indica `Double` explicitamente.
 
-**Strings:** `"text"` com os escapes habituais; `"""..."""` para várias linhas. A interpolação insere expressões com `#{expr}` (literais de string aninhados são permitidos dentro dela). `#{expr,8}` completa o valor até 8 colunas, alinhado à direita; `#{expr,-8}` alinha à esquerda.
+**Strings:** `"text"` com os escapes habituais; `"""..."""` para várias linhas. A interpolação insere expressões com `#{expr}` (literais de string aninhados são permitidos dentro dela). `#{expr,8}` completa o valor até 8 colunas, alinhado à direita; `#{expr,-8}` alinha à esquerda. `#{expr:.2f}` formata um número: veja [Format](stdlib.md#format-module).
 
 **Caracteres:** `'A'`, `'\n'`. **Booleanos:** `true`, `false`. **Nulo:** `null`.
 

@@ -32,7 +32,7 @@ Ein Schlüsselwort lässt sich als Bezeichner verwenden, wenn es in Backticks st
 - Sie beginnen mit einem Buchstaben oder Unterstrich, gefolgt von Buchstaben, Ziffern und Unterstrichen
 - Groß- und Kleinschreibung wird unterschieden
 
-<!-- en: 6897ff7c81 -->
+<!-- en: 7fa3884aa1 -->
 ### Literale
 
 **Ganzzahlliterale** (Unterstriche dürfen in jedem Zahlenliteral Ziffern gruppieren):
@@ -45,7 +45,7 @@ Suffixe wählen den Typ: `B` (Byte), `S` (Short), `L` (Long); Ganzzahlen ohne Su
 
 **Gleitkomma:** `3.14`, `1.23e10`, `1_234.5`. Der Standardtyp ist `Double`; `f`/`F` steht für `Float`, `D` ausdrücklich für `Double`.
 
-**Strings:** `"text"` mit den üblichen Escapes; `"""..."""` für mehrere Zeilen. Die String-Interpolation bettet Ausdrücke mit `#{expr}` ein (darin sind verschachtelte String-Literale erlaubt). `#{expr,8}` füllt den Wert rechtsbündig auf 8 Spalten auf; `#{expr,-8}` richtet ihn links aus.
+**Strings:** `"text"` mit den üblichen Escapes; `"""..."""` für mehrere Zeilen. Die String-Interpolation bettet Ausdrücke mit `#{expr}` ein (darin sind verschachtelte String-Literale erlaubt). `#{expr,8}` füllt den Wert rechtsbündig auf 8 Spalten auf; `#{expr,-8}` richtet ihn links aus. `#{expr:.2f}` formatiert eine Zahl: siehe [Format](stdlib.md#format-module).
 
 **Zeichen:** `'A'`, `'\n'`. **Wahrheitswerte:** `true`, `false`. **Null:** `null`.
 

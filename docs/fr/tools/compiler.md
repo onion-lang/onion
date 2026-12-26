@@ -127,7 +127,7 @@ Règle les avertissements. `error` les traite comme des erreurs de compilation.
 onionc --warn error MyProgram.on
 ```
 
-<!-- en: c61d2acb5d -->
+<!-- en: 5cc26906b7 -->
 ### `--Wno <codes>`
 
 Désactive certaines catégories d'avertissements, par code ou par nom.
@@ -158,7 +158,7 @@ Chaque code s'écrit sous sa forme `W####` ou avec le nom pour `--Wno` indiqué 
 | `W0016` | `ineffective-tail-recursive` | Annotation `@TailRecursive` présente, mais la méthode ou son groupe de récursivité mutuelle n'a pas pu être optimisé |
 | `W0017` | `malformed-effect-table` | La table des effets du jar d'une bibliothèque est mal formée et a été ignorée |
 | `W0018` | `foreign-effect-entry` | La table des effets du jar d'une bibliothèque nomme des classes extérieures au jar ; ces entrées ont été ignorées |
-| `W0019` | `discarded-builder-result` | Le résultat d'une méthode de construction immuable est abandonné, l'appel n'a donc aucun effet |
+| `W0019` | `discarded-builder-result` | Le résultat d'une méthode de construction immuable, ou une copie modifiée comme `xs.sort()` ou `s.trim()`, est ignoré : l'appel n'a aucun effet |
 | `W0020` | `extension-method-shadowed` | Le nom et le nombre de paramètres d'une méthode d'extension correspondent exactement à un membre existant, l'extension n'est donc jamais appelée |
 | `W0021` | `history-not-proved` | Une méthode peut enfreindre une history ; le solveur a trouvé un contre-exemple |
 | `W0022` | `shape-not-sampled` | Le contrat d'un Shape n'a pas été vérifié : son type de valeur ne peut pas être échantillonné |

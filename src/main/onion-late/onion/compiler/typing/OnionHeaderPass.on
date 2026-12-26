@@ -100,7 +100,45 @@ final class OnionHeaderPass {
       val outer: Object = host.table().loadDottedOrNull(prefix.toString())
       if outer != null { return host.memberClassCandidates(outer as TypedAST.ClassType, prefix.toString()) }
     }
-    return new String[0]
+    return jdkClassesBeside(name)
+  }
+
+  /** The public JDK classes in the package `name` is written in, by their full names. */
+  static def jdkClassesBeside(name: String): String[] {
+    val out = new java.util.ArrayList[String]()
+    val dot = name.lastIndexOf(".")
+    if dot < 0 { return new String[0] }
+    val pkg = name.substring(0, dot)
+    try {
+      val image = java.nio.file.FileSystems::getFileSystem(java.net.URI::create("jrt:/"))
+      val modules = image.getPath("/packages/" + pkg, new String[0])
+      if !java.nio.file.Files::isDirectory(modules, new java.nio.file.LinkOption[0]) { return new String[0] }
+      try (val found = java.nio.file.Files::newDirectoryStream(modules)) {
+        foreach m: java.nio.file.Path in found {
+          val inModule = image.getPath("/modules/" + m.getFileName() + "/" + pkg.replace(".", "/"), new String[0])
+          if java.nio.file.Files::isDirectory(inModule, new java.nio.file.LinkOption[0]) {
+            try (val files = java.nio.file.Files::newDirectoryStream(inModule)) {
+              foreach f: java.nio.file.Path in files {
+                val file = f.getFileName().toString()
+                if file.endsWith(".class") && file.indexOf("$") < 0 {
+                  val named = pkg + "." + file.substring(0, file.length() - 6)
+                  val loaded = Class::forName(named, false, ClassLoader::getPlatformClassLoader())
+                  if java.lang.reflect.Modifier::isPublic(loaded.getModifiers()) { out.add(named) }
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch e: Exception { return new String[0] }
+    return Items::strings(out)
+  }
+
+  /** Where the name `written` stands in the import. */
+  static def placeOf(imports: AST.ImportClause, written: String): onion.compiler.Location {
+    val place: onion.compiler.Location? = imports.places().get(written)
+    if place == null { return imports.location() }
+    return place as onion.compiler.Location
   }
 
   /** `p.*`, `p*` or `p.` written as an on-demand import, as the package `p`. */
@@ -280,7 +318,7 @@ public:
     val pairs = host.importPairs()
     for var i: Int = 0; i < pairs.length; i = i + 2 {
       if pairs[i] != "*" && missing(host, pairs[i + 1]) {
-        host.report(SemanticError::CLASS_NOT_FOUND, imports, Items::of(pairs[i + 1], importCandidates(host, pairs[i + 1])))
+        host.report(SemanticError::CLASS_NOT_FOUND, placeOf(imports, pairs[i + 1]), Items::of(pairs[i + 1], importCandidates(host, pairs[i + 1])))
       }
     }
     // A wildcard import of a package that holds no class compiles silently and every use of
@@ -290,14 +328,14 @@ public:
       if pairs[i] == "*" {
         val pkg = packageOf(pairs[i + 1])
         if !pkg.isEmpty() && !host.declaresPackage(pkg) && !host.table().packageExistsOnClasspath(pkg) {
-          host.warnUnknownImportPackage(imports.location(), pkg)
+          host.warnUnknownImportPackage(placeOf(imports, pairs[i + 1]), pkg)
         }
       }
     }
     val statics = host.staticImportPairs()
     for var i: Int = 0; i < statics.length; i = i + 2 {
       if missing(host, statics[i + 1]) {
-        host.report(SemanticError::CLASS_NOT_FOUND, imports, Items::of(statics[i + 1], importCandidates(host, statics[i + 1])))
+        host.report(SemanticError::CLASS_NOT_FOUND, placeOf(imports, statics[i + 1]), Items::of(statics[i + 1], importCandidates(host, statics[i + 1])))
       }
     }
   }

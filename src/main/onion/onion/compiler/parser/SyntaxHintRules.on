@@ -93,6 +93,7 @@ final class SyntaxHintRules {
   // three-clause counting loop and would suggest adding semicolons that don't belong
   // here), so this must be tried first.
   static val JsStyleForOfLoop: Pattern = re"^\s*for\s*\(\s*(?:const|let|var)?\s*([A-Za-z_]\w*)\s+of\s+(.+?)\s*\)\s*\{?\s*$"
+  static val LambdaWithOldArrow: Pattern = re"\(\s*\w+\s*(?::\s*\w+\s*)?(?:,\s*\w+\s*(?::\s*\w+\s*)?)+\)\s*=>"
   static val InterfaceExtends: Pattern = re"^\s*(?:sealed\s+|internal\s+)*interface\s+([A-Za-z_]\w*)\s*(?:\[.*\])?\s*extends\s+([^{]+?)\s*(?:\{.*)?$"
   static val NotInOperator: Pattern = re"\bnot\s+in\b"
   static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
@@ -406,6 +407,8 @@ public:
     }
     val otherForm = OtherLanguageForms::classify(found, expected, before, sourceLine)
     if otherForm != null { return otherForm }
+    // `(a, b) => a + b`: a lambda with the arrow of another language.
+    if found == "," && has(LambdaWithOldArrow, sourceLine) { return ["error.parsing.hint.old_lambda_arrow"] }
     // `(1, "a")`: a call lists its arguments elsewhere, so only a parenthesized value stops here.
     if found == "," && expected.trim() == "\")\"" && !before.trim().startsWith("for") { return ["error.parsing.hint.tuple"] }
     if found == "for" && expected.contains("\"]\"") { return ["error.parsing.hint.list_comprehension"] }

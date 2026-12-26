@@ -330,7 +330,9 @@ public:
     def declaredName(): String? = name
   }
 
-  record ImportClause(location: Location, mappingList: List[Pair[String, String]], staticImportsList: List[Pair[String, String]]) conforms Node {
+  /** `places` says where each imported name is written. */
+  record ImportClause(location: Location, mappingList: List[Pair[String, String]], staticImportsList: List[Pair[String, String]],
+                      places: java.util.Map[String, Location] = java.util.Collections::emptyMap()) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), mappingList(), staticImportsList())
   }

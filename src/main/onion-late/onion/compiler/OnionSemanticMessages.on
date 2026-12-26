@@ -535,7 +535,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def importFor(name: String): String? {
     val simple = re"[\[?].*".matcher(name).replaceAll("")
     if !simple.matches("[A-Z]\\w*") { return null }
-    foreach p in COMMON_PACKAGES {
+    return classIn(COMMON_PACKAGES, simple)
+  }
+
+  /** The full name of the public JDK class `simple` in the first of `packages` that has one. */
+  static def classIn(packages: List[String], simple: String): String? {
+    foreach p in packages {
       try {
         val found = Class::forName(p + "." + simple, false, ClassLoader::getPlatformClassLoader())
         if java.lang.reflect.Modifier::isPublic(found.getModifiers()) { return found.getName() }
@@ -556,7 +561,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if name == "Colls" || name == "onion.Colls" { return message("error.semantic.collsNotCallable") }
     if isRemovedHelperClass(name) { return format1(message("error.semantic.removedHelperClass"), name) }
     val baseMessage = format1(message("error.semantic.classNotFound"), name)
-    val suggestion: String? = if items.length > 1 { formatSuggestionOf(name, strings(items[1])) } else { null }
+    var suggestion: String? = if items.length > 1 { formatSuggestionOf(name, strings(items[1])) } else { null }
+    // `java.utl.List`: the class is known by its simple name in another package.
+    if name.indexOf(".") > 0 {
+      val simple = name.substring(name.lastIndexOf(".") + 1)
+      val usual = classIn(["java.util", "java.io", "java.lang"], simple)
+      val elsewhere = if usual != null { usual } else { importFor(simple) }
+      if elsewhere != null { suggestion = format1(message("suggestion.didYouMean"), elsewhere as String) }
+    }
     // `extension List[T] { ... }` with `T` undeclared: the base type exists, so name the fix.
     val extensionHint: String? =
       if items.length > 3 && same(items[2], "extensionTypeParam") {

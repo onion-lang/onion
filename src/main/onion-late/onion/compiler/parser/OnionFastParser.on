@@ -186,8 +186,10 @@ protected:
     expect(K::LBRACE)
     val imports = new ArrayList[AST.Pair[String, String]]()
     val statics = new ArrayList[AST.Pair[String, String]]()
+    val places = new java.util.HashMap[String, Location]()
     while kind(1) != K::RBRACE {
       enterSection()
+      val place = p(peek(1))
       val sb = new StringBuilder()
       // (import_id ".")+ : at least one dotted prefix
       var n: Token = importId()
@@ -219,6 +221,7 @@ protected:
         s = c(id())
       }
       eosOrBlockEnd()
+      places.put(sb.toString(), place)
       if staticMethod != null {
         statics.add(AST::pair(c(staticMethod), sb.toString()))
       } else {
@@ -226,7 +229,7 @@ protected:
       }
     }
     expect(K::RBRACE)
-    return new AST.ImportClause(p(t), imports, statics)
+    return new AST.ImportClause(p(t), imports, statics, places)
   }
 
   /** `import syntax { timing.seconds; timing.* }`, any number of them. */

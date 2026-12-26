@@ -1,0 +1,27 @@
+import { regression.CompilerSuite }
+
+/** A wrong name in an `import` is marked where it stands, with the class that was likely meant. */
+class ImportPlaceHintSpec extends CompilerSuite {
+  def text(source: String): String = messages(source, "Imports.on", 10, "\n")
+
+public:
+  def this {
+    test("the error stands at the name, not at the word import") {
+      val found = errorsWith(new onion.compiler.CompilerConfig(["."], null, "UTF-8", "", 10), "import {\n  java.util.ArrayList\n  java.utl.List\n}\nprintln(1)\n", "Imports.on")
+      assertEquals(1, found.size)
+      assertEquals(3, found[0].location()!!.line())
+    }
+    test("a class of another package, or with a similar name, is suggested") {
+      assert(text("import { java.utl.List }\nprintln(1)\n").contains("java.util.List"))
+      assert(text("import { java.nio.Paths }\nprintln(1)\n").contains("java.nio.file.Paths"))
+      assert(text("import { java.util.ArayList }\nprintln(1)\n").contains("java.util.ArrayList"))
+      assert(text("import { java.lang.Mth::* }\nprintln(1)\n").contains("java.lang.Math"))
+    }
+    test("the old arrow in a lambda of two parameters is named") {
+      assert(text("println([1].fold(0, (a, b) => a + b))\n").contains("`->`"))
+      assert(!text("val p = (1, 2)\n").contains("`->`"))
+    }
+  }
+}
+
+new ImportPlaceHintSpec().run()

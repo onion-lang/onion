@@ -1493,6 +1493,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return names
   }
 
+  static def constructible(target: TypedAST.ObjectType, args: TypedAST.Type[]): Boolean {
+    if !(target is TypedAST.ClassType) || Modifier::isAbstract(target.modifier()) || target.isInterface() { return false }
+    foreach c: TypedAST.ConstructorRef in (target as TypedAST.ClassType).constructors() {
+      if !Modifier::isPrivate(c.modifier()) && c.getArgs().length == args.length && acceptsTypes(c.getArgs(), false, args) { return true }
+    }
+    return false
+  }
+
   /** The one method that could be meant: the only one, or the only one with this many arguments. */
   static def methodArgumentHint(target: Object?, methods: List[TypedAST.Method], args: TypedAST.Type[]): String? {
     val sameCount = new ArrayList[TypedAST.Method]()
@@ -1641,6 +1649,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if items.length > 12 && items[12] != null {
       // `Point(1, 2)`: another language makes an object without `new`.
       suggestion = format1(message("suggestion.newForgotten"), str(items[12]))
+    } else if calledStatically && (name == "of" || name == "create") && isObjectType(targetType) && constructible(asObjectType(targetType as Object), argTypes) {
+      // `Pair::of(a, b)` where another library has a factory.
+      suggestion = format1(message("suggestion.newForgotten"), typeName(targetType).replaceAll("\\[.*", ""))
     } else if isUnqualifiedCall && name == "assert" {
       suggestion = message("suggestion.assertFunction")
     } else if isUnqualifiedCall && foreignFunction(name, args) != null {

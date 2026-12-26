@@ -204,7 +204,10 @@ final class OnionOutlinePass {
   static def processField(run: OutlineRun, node: AST.FieldDeclaration): void {
     val host = run.host
     val typeRef: Object = host.mapFrom(node.typeRef())
-    if typeRef == null { return }
+    if typeRef == null {
+      host.currentDefinition().leaveOut(node.name())
+      return
+    }
     val field = new TypedAST.FieldDefinition(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), node.name(), typeRef as TypedAST.Type)
     host.put(node, field)
     host.currentDefinition().add(field)
@@ -253,6 +256,8 @@ final class OnionOutlinePass {
           returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, annotations)
         if !signatureOnly { host.put(node, method) }
         host.currentDefinition().add(method)
+      } else {
+        host.currentDefinition().leaveOut(node.name())
       }
     })
   }
@@ -283,6 +288,8 @@ final class OnionOutlinePass {
           returnType as TypedAST.Type, host.typeParameters(methodTypeParams), throwsTypes, hasVararg, host.noAnnotations())
         host.put(node, method)
         host.currentDefinition().add(method)
+      } else {
+        host.currentDefinition().leaveOut(node.name())
       }
     })
   }
@@ -294,7 +301,10 @@ final class OnionOutlinePass {
     if known != null { return }
     run.constructorCount = run.constructorCount + 1
     val args: Object = host.typesOf(node.argsList())
-    if args == null { return }
+    if args == null {
+      host.currentDefinition().leaveOut("this")
+      return
+    }
     val types = args as TypedAST.Type[]
     val constructor = new TypedAST.ConstructorDefinition(node.location(), withSectionAccess(run, node.modifiers()), host.currentDefinition(), types, null, null)
     if lastIsVararg(node.argsList()) { host.setVararg(constructor) }
@@ -780,7 +790,16 @@ final class OnionOutlinePass {
     definition.setResolutionComplete(true)
     host.withTypeParams(recordTypeParams, true, () -> {
       val argTypes: Object = host.typesOf(node.argsList())
-      if argTypes != null { processRecordComponents(run, node, interfaces, argTypes as TypedAST.Type[]) }
+      if argTypes != null {
+        processRecordComponents(run, node, interfaces, argTypes as TypedAST.Type[])
+      } else {
+        // `copy` and the parsers come from the components too.
+        foreach arg in node.argsList() { definition.leaveOut(arg.name()) }
+        definition.leaveOut("this")
+        definition.leaveOut("copy")
+        definition.leaveOut("parse")
+        definition.leaveOut("parseAll")
+      }
       // The record body's own members, beside the generated accessors.
       foreach section in node.sectionsList() { processSection(run, section) }
     })
@@ -898,10 +917,18 @@ final class OnionOutlinePass {
   static def topLevelAccess(modifiers: Int): Int =
     if Modifier::isInternal(modifiers) { modifiers } else { modifiers | Modifier::PUBLIC }
 
+  static def leaveOutOfTop(host: OutlinePassHost, name: String): void {
+    val top: Object = host.topClass()
+    if top is TypedAST.ClassDefinition { (top as TypedAST.ClassDefinition).leaveOut(name) }
+  }
+
   static def processGlobalVariable(run: OutlineRun, node: AST.GlobalVariableDeclaration): void {
     val host = run.host
     val typeRef: Object = host.mapFrom(node.typeRef())
-    if typeRef == null { return }
+    if typeRef == null {
+      leaveOutOfTop(host, node.name())
+      return
+    }
     // Not final on the JVM: the initializer runs in `start`, and only <clinit> may write a
     // static final field. The type checker still keeps a `val` immutable.
     val withPublic = topLevelAccess(node.modifiers()) | Modifier::STATIC
@@ -949,6 +976,8 @@ final class OnionOutlinePass {
           host.put(node, method)
           container.add(method)
         }
+      } else {
+        leaveOutOfTop(host, node.name())
       }
     })
   }

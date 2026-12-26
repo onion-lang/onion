@@ -18,10 +18,11 @@ final class TypingDiagnostics(val session: TypingSession) {
   var suppressed: Long = 0L
   /** How often something failed that an error tells of already: a name whose own declaration failed, a repeated error. */
   var accounted: Int = 0
-  def enabled(): Boolean = session.currentContext().reportingSuppressed() == 0
   def file(): String = session.currentContext().unit.sourceFile()
 
 public:
+  /** False while a typing is only tried out. */
+  def enabled(): Boolean = session.currentContext().reportingSuppressed() == 0
   def reporter(): SemanticErrorReporter = session.global.diagnostics()
   def warningReporter(): WarningReporter = session.global.warnings()
   def suppressedErrorCount(): Long = suppressed

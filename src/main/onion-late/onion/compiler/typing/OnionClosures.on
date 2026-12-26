@@ -59,10 +59,14 @@ final class OnionClosures {
   /** The lambda's parameters as the hint of E0101 rewrites them: `k, v` for `{ (k, v) -> ... }`, `(a, b)` for `{ a, b -> ... }`. */
   static def otherForm(node: AST.ClosureExpression): String {
     val names = new ArrayList[String]()
-    foreach arg in node.argsList() { names.add(arg.name()) }
+    foreach arg in node.argsList() { names.add(AST::writtenParameter(arg.name())) }
     if names.size() != 1 || !AST::isPartsParameter(names[0]) { return "(" + String::join(", ", names) + ")" }
     return partsForm((node.body() as AST.BlockExpression).elementsList(), names[0])
   }
+
+  /** The parameter `name` as the source writes it: `x`, `_` or `(a, b)`. */
+  static def writtenArgument(node: AST.ClosureExpression, name: String): String =
+    if AST::isPartsParameter(name) { "(" + partsForm((node.body() as AST.BlockExpression).elementsList(), name) + ")" } else { AST::writtenParameter(name) }
 
   /** The names that take the hidden value `of` apart, with a nested pattern as it was written. */
   static def partsForm(elements: List[AST.BlockElement], of: String): String {
@@ -360,7 +364,7 @@ final class OnionClosures {
         return null
       }
       foreach arg in args {
-        if Objects::isNull(arg.typeRef()) { host.report(SemanticError::LAMBDA_PARAM_TYPE_REQUIRED, arg, Items::of(arg.name())) }
+        if Objects::isNull(arg.typeRef()) { host.report(SemanticError::LAMBDA_PARAM_TYPE_REQUIRED, arg, Items::of(writtenArgument(node, arg.name()))) }
       }
       return null
     }

@@ -35,8 +35,23 @@ final class OnionSafeNavigations {
 
   def buildResolved(node: AST.SafeMemberSelection, receiver: TypedAST.Term, r: ResolvedMemberSelection): TypedAST.Term {
     if host.isArrayLengthSelection(r) { return host.safeArrayLength(node.location(), receiver) }
-    if r is ResolvedFieldSelection { return new TypedAST.SafeFieldAccess(node.location(), receiver, (r as ResolvedFieldSelection).field()) }
-    return new TypedAST.SafeCall(node.location(), receiver, (r as ResolvedGetterSelection).method(), new TypedAST.Term[0])
+    if r is ResolvedFieldSelection {
+      val field = (r as ResolvedFieldSelection).field()
+      return asReceiverHas(new TypedAST.SafeFieldAccess(node.location(), receiver, field), field.`type`(), receiver, field.affiliation())
+    }
+    val getter = (r as ResolvedGetterSelection).method()
+    return asReceiverHas(new TypedAST.SafeCall(node.location(), receiver, getter, new TypedAST.Term[0]), getter.returnType(),
+      receiver, getter.affiliation())
+  }
+
+  /** `term`, whose member is declared with the type `declared`, at the receiver's type arguments. */
+  def asReceiverHas(term: TypedAST.Term, declared: TypedAST.Type, receiver: TypedAST.Term, owner: TypedAST.ClassType): TypedAST.Term {
+    val receiverType = nonNull(receiver.`type`()) as TypedAST.Type
+    if !isObjectType(receiverType) { return term }
+    val subst = TypeSubstitution::hierarchySubstitution(asObjectType(receiverType), owner, false)
+    val held = TypeSubst::result(declared, subst, TypeSubstitution::noSubst())
+    if held === declared || held.equals(declared) || isBasic(declared) { return term }
+    return TypeSubst::withCast(term, if isNullable(held) { held } else { TypedAST.NullableType::of(held) })
   }
 
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall {

@@ -61,6 +61,7 @@ println([1, 2].zip(prices).map { (n, (name, _)) -> "#{n}. #{name}" })   // [1. t
 - `{ (a, b) -> ... }` takes **one** value of two parts. `{ a, b -> ... }` takes **two** values, as
   a map's own methods give: `ages.filter { name, age -> age > 20 }`.
 - Using one where the other is needed is E0101, with a hint that shows the right form.
+- `_` also stands for a whole parameter, as often as you like: `pages.map { _, _ -> 1 }`.
 
 In a condition position -- the condition of `if`, `while` and `do ... while`,
 the collection of `foreach ... in`, the scrutinee of `match`, the `for`

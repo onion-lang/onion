@@ -1,0 +1,38 @@
+import { regression.ShellSuite }
+
+/** Two or more parameters of a lambda written `_`. */
+class BlankParametersSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().replace("\r\n", "\n")
+
+public:
+  def this {
+    test("each form of a lambda may leave several parameters unnamed") {
+      assertEquals("[x]\n3\n5\n", output("""
+println(["a": 1].map { _, _ -> "x" })
+val last: (Int, Int, Int) -> Int = (_, _, c) -> c
+println(last(1, 2, 3))
+val typed: (Int, Int) -> Int = (_: Int, _: Int) -> 5
+println(typed(1, 2))
+"""))
+    }
+
+    test("one inside another") {
+      assertEquals("[[9]]\n", output("println([\"a\": 1].map { _, _ -> [\"b\": 2].map { _, _ -> 9 } })"))
+    }
+
+    test("they have no name to read") {
+      assertEquals(["E0002"], errorCodes("val f: (Int, Int) -> Int = (_, _) -> _", "Test.on", 10))
+    }
+
+    test("an error shows them as they are written") {
+      val shown = messages("val f = (_, _) -> 1", "Test.on", 10, "\n")
+      assert(!shown.contains("__"), shown)
+      val pair = messages("[1].map { _, _ -> 1 }", "Test.on", 10, "\n")
+      assert(pair.contains("(_, _)") && !pair.contains("__"), pair)
+      val parts = messages("val f = { (a, b) -> 1 }", "Test.on", 10, "\n")
+      assert(parts.contains("(a, b)") && !parts.contains("__"), parts)
+    }
+  }
+}
+
+new BlankParametersSpec().run()

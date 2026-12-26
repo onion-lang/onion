@@ -1862,11 +1862,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       // `bits.bitCount()`: a static method takes its value as an argument.
       suggestion = format(message("suggestion.staticThroughInstance"), [typeName(targetType), name])
     } else if !sameName.isEmpty() {
-      // A sibling whose name extends this one and takes these very arguments is the likelier fix.
+      // A sibling whose name extends this one, or is `withStatus` for `status`, and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null
       val headStatic = Modifier::isStatic(sameName[0].modifier())
       foreach m in asObjectType(targetType as Object).methods() {
-        if sibling == null && m.name() != name && m.name().startsWith(name) && m.name().indexOf("$") < 0 && !Modifier::isPrivate(m.modifier()) &&
+        if sibling == null && m.name() != name && (m.name().startsWith(name) || m.name().equalsIgnoreCase("with" + name)) && m.name().indexOf("$") < 0 && !Modifier::isPrivate(m.modifier()) &&
             Modifier::isStatic(m.modifier()) == headStatic && m.arguments().length == argTypes.length {
           var fits = true
           for var i: Int = 0; i < argTypes.length; i++ { if !argPassable(m.arguments()[i], argTypes[i]) { fits = false } }

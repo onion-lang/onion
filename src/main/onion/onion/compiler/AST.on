@@ -185,10 +185,15 @@ public:
   /** A local function can refer to its own name in its body. */
   static def M_LOCAL_DEF(): Int = 131072  // A local `val` the parser makes from a `def` in a block; its name is in scope in its own body
   static val PARTS_PREFIX: String = "__parts_"
+  static val BLANK_PREFIX: String = "__blank_"
   static def ForeachEntryName(): String = "__foreach_entry"
   /** The parameter behind `(a, b)` in `{ (a, b) -> ... }`; its place keeps nested ones apart. */
   static def partsParameter(at: Location): String = PARTS_PREFIX + at.line() + "_" + at.column()
   static def isPartsParameter(name: String): Boolean = name.startsWith(PARTS_PREFIX)
+  /** One of several parameters written `_`: a name of its own that no expression can read. */
+  static def blankParameter(at: Location): String = BLANK_PREFIX + at.line() + "_" + at.column()
+  /** The parameter as the source writes it. */
+  static def writtenParameter(name: String): String = if name.startsWith(BLANK_PREFIX) { "_" } else { name }
   /** `foreach (a, b, c) in xs { body }`: `foreach entry in xs { val (a, b, c) = entry; { body } }`. */
   static def foreachNames(location: Location, names: List[String], collection: Expression, body: BlockExpression): ForeachExpression {
     val element = new Argument(location, ForeachEntryName(), null, null, false)

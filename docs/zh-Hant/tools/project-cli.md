@@ -239,7 +239,7 @@ Checked 12 file(s): 1 error(s), 0 warning(s)
 
 - **在專案中**，它會檢查 `src/` 和 `tests/` 下的所有檔案。`onion build` 不會編譯測試。
 - **指定路徑時**，它會檢查那些腳本和目錄。專案的檔案會和整個專案一起檢查，腳本則單獨檢查。
-- **你的程式碼不會執行，**也不會在專案中寫入任何東西。建置時會求值的契約述詞也不會求值：`onion build` 仍可能回報 `E0113`。以路徑或 git 相依的其他 Onion 專案是例外：它們會像建置時一樣先建置。
+- **您的程式碼不會執行，**也不會在專案中寫入任何東西。建置時會求值的契約述詞也不會求值：`onion build` 仍可能回報 `E0113`。以路徑或 git 相依的其他 Onion 專案是例外：它們會像建置時一樣先建置。
 - 有錯誤時，**結束代碼**是 `1`。加上 `--deny-warnings`，有警告時也會是 `1`。
 - **`--hook`** 供程式設計代理程式在編輯之後使用：[搭配 AI 代理程式使用 Onion](ai-agents.md#checking-from-another-agent)。
 
@@ -287,7 +287,7 @@ onion-llm - Calls Claude and reads the answer back as a typed record
 
 - **每個字詞都必須符合**名稱、說明或位址。大小寫視為相同。沒有指定字詞時，會印出整份清單。
 - **只列出 Onion 函式庫。**要找 Java 的函式庫，請到 [central.sonatype.com](https://central.sonatype.com) 搜尋。
-- **要加入你的函式庫**，請開一個 pull request，在 [libraries.toml](https://github.com/onion-lang/onion/blob/main/libraries.toml) 加上幾行。它必須在 Maven Central 上，或在有版本標籤的 git 儲存庫中。列在清單上不代表程式碼經過審查。
+- **要加入您的函式庫**，請開一個 pull request，在 [libraries.toml](https://github.com/onion-lang/onion/blob/main/libraries.toml) 加上幾行。它必須在 Maven Central 上，或在有版本標籤的 git 儲存庫中。列在清單上不代表程式碼經過審查。
 
 <!-- en: 43cd83827d -->
 ### `onion add`
@@ -315,7 +315,7 @@ Added greeter = { path = "../greeter" }
 <!-- en: 3205442b29 -->
 ### `onion outdated`, `onion update`
 
-`outdated` 列出有較新版本的相依套件。`update` 會取用其中不應該破壞你程式碼的版本：
+`outdated` 列出有較新版本的相依套件。`update` 會取用其中不應該破壞您程式碼的版本：
 
 ```text
 $ onion outdated
@@ -327,12 +327,12 @@ Changed com.google.code.gson:gson from 2.10.1 to 2.15.0
 com.google.guava:guava 33.8.0-jre may break your code. To take it: onion update --major com.google.guava:guava
 ```
 
-- **相容**是指第一個數字相同：2.10 到 2.15。在 1.0 之前，則是指前兩個數字相同：0.4.1 到 0.4.9。這只是慣例，函式庫不一定遵守，所以請執行你的測試。
+- **相容**是指第一個數字相同：2.10 到 2.15。在 1.0 之前，則是指前兩個數字相同：0.4.1 到 0.4.9。這只是慣例，函式庫不一定遵守，所以請執行您的測試。
 - **`--major`** 不管數字為何，都取用最新的版本。
 - **名稱**可以限制更新的範圍：`onion update gson`。兩個函式庫的短名稱相同時，請寫 `group:artifact`。
 - **全有或全無。**如果新版本無法一起解析，`onion.toml` 會維持原樣。
 - **git 相依套件**會移到較新的版本標籤。使用 `rev` 或 `path` 的則不會變動。
-- **會跳過預先發行版本**，除非你正在使用。變體不會改變：`-jre` 絕不會變成 `-android`。
+- **會跳過預先發行版本**，除非您正在使用。變體不會改變：`-jre` 絕不會變成 `-android`。
 
 <!-- en: 2a9c845e1d -->
 ### `onion remove`
@@ -448,7 +448,7 @@ Uploaded io.github.someone:greeter:1.0.0 as deployment 2f6c...
 Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release it, for good: https://central.sonatype.com/publishing/deployments
 ```
 
-- **發行是永久的。**既不能修改也不能刪除。所以 `onion publish` 會停在最後一步之前，由你在網頁上按下 Publish。`--release` 會連這一步也一併完成。
+- **發行是永久的。**既不能修改也不能刪除。所以 `onion publish` 會停在最後一步之前，由您在網頁上按下 Publish。`--release` 會連這一步也一併完成。
 - **`--dry-run`** 不需要帳號，也不需要金鑰。之後 `target/publish` 就是一個 Maven 儲存庫：在另一個專案的 [`[[repositories]]`](#repositories) 中寫上它的 `file:` URL，就能試用這個函式庫。
 - **發佈的內容：**類別、包含相依套件的 POM、原始碼，以及 `onion doc` 產生的頁面。使用者可以用名稱呼叫函式庫的頂層函式。
 - **每個檔案都需要 `module`。**沒有的話，類別可能會和其他函式庫的類別衝突。
@@ -517,7 +517,7 @@ Migrated 1 of 4 file(s)
 - **請把同一個程式的檔案一起指定：**`onion migrate src/ tests/`。互不相關的腳本請一次遷移一個。指定目錄時會在其中尋找 `.on` 檔案。
 - **`--check`** 不寫入任何東西，只印出會改變的內容，如果有的話就以 `1` 結束。
 - **只改變程式碼。**字串、註解和空白維持原樣。字串中 `#{...}` 裡的程式碼也會改變。
-- **由編譯器決定。**像 `ret` 或 `self` 這樣的舊字詞可能是你自己取的名稱，這時只有在檔案照原樣無法編譯、修改後可以編譯的情況下才會修改。
+- **由編譯器決定。**像 `ret` 或 `self` 這樣的舊字詞可能是您自己取的名稱，這時只有在檔案照原樣無法編譯、修改後可以編譯的情況下才會修改。
 - **它不會猜測。**它無法決定的部分，會連同行號和編譯器的錯誤一起印出，檔案則維持原樣。這時結束代碼是 `1`。請修正那個錯誤，或手動修改那一行。
 - **`-classpath <path>`** 指定來自別處的類別，例如函式庫的 jar。
 
@@ -593,11 +593,11 @@ version = "0.1.0"
 "com.h2database:h2" = "2.3.232"
 ```
 
-`onion add --test com.h2database:h2` 會幫你寫入這個項目。
+`onion add --test com.h2database:h2` 會幫您寫入這個項目。
 
 - **`onion test` 和 `onion check`** 會將它們用於 `tests/` 中的檔案，編輯器也一樣。
-- **`build`、`run`、`package` 和 `publish`** 會忽略它們。它們不會被下載，不會放進打包的 jar，也不會要求你的函式庫的使用者安裝。
-- **以程式的版本為準。**兩者需要同一個函式庫時，測試會使用程式執行時的版本。如果那不是你寫的版本，第一次執行時會印出提示。
+- **`build`、`run`、`package` 和 `publish`** 會忽略它們。它們不會被下載，不會放進打包的 jar，也不會要求您的函式庫的使用者安裝。
+- **以程式的版本為準。**兩者需要同一個函式庫時，測試會使用程式執行時的版本。如果那不是您寫的版本，第一次執行時會印出提示。
 - **`onion.lock` 會固定它們**，放在自己的部分 `[test]` 中。`[dependencies]` 改變時會丟棄那個部分，所以提交檔案之前請執行 `onion test`。
 - 同一個函式庫同時出現在兩個資料表是錯誤。以路徑或 git 指定的專案也是錯誤：請寫在 `[dependencies]` 中。
 
@@ -646,10 +646,10 @@ Hello, app
 使用方式與[以路徑指定的專案](#another-project-by-path)相同。要以這種方式分享函式庫，請把它推送上去，讓 `onion.toml` 位於儲存庫的最上層，並為提交加上標籤。
 
 - **`tag` 或 `rev`：**擇一指定。`rev` 是完整的提交，共 40 個十六進位數字。不接受分支，因為分支會移動。
-- **URL** 是 `https://`、`ssh://`、`git@host:path` 或 `file://`。私人儲存庫可以搭配你自己的 ssh 金鑰和 git 憑證輔助程式使用。URL 中含有密碼時會被拒絕。
-- **`onion.lock` 會記錄**每個標籤的提交。之後標籤被移動，在你刪除 `onion.lock` 之前也不會有任何改變。
+- **URL** 是 `https://`、`ssh://`、`git@host:path` 或 `file://`。私人儲存庫可以搭配您自己的 ssh 金鑰和 git 憑證輔助程式使用。URL 中含有密碼時會被拒絕。
+- **`onion.lock` 會記錄**每個標籤的提交。之後標籤被移動，在您刪除 `onion.lock` 之前也不會有任何改變。
 - **必須安裝 `git` 命令。**只有在這台電腦還沒有某個提交時才會用到它。檔案保存在 Onion 的快取目錄中，所以 `onion clean` 之後不會重新擷取。
-- **兩個函式庫要求第三個函式庫的不同版本**是錯誤。請把要使用的版本加到你自己的 `[dependencies]`，以你的項目為準。它也可以是 `path`，方便試用你自己的修改。
+- **兩個函式庫要求第三個函式庫的不同版本**是錯誤。請把要使用的版本加到您自己的 `[dependencies]`，以您的項目為準。它也可以是 `path`，方便試用您自己的修改。
 - 函式庫只能以路徑指定自己儲存庫內的其他專案。不會擷取 git 子模組，也不會跟隨符號連結。
 
 <!-- en: 60f921ed58 -->
@@ -674,11 +674,11 @@ URL 是絕對的，以 `http`、`https` 或 `file` 開頭。每個儲存庫寫�
 
 建置時會在 `onion.toml` 旁邊寫入 `onion.lock`。**請提交它**，這樣每個人都會用相同的函式庫建置。
 
-- **它會記錄**每個函式庫的版本和 SHA-256，包括你的函式庫所需要的函式庫。
+- **它會記錄**每個函式庫的版本和 SHA-256，包括您的函式庫所需要的函式庫。
 - 變更 `[dependencies]` 中的版本或儲存庫時，**它會重新寫入**。變更各行的順序則不算。
 - **對於 [git 相依套件](#a-project-from-git)**，它會保存標籤當時所代表的提交。
 - **`onion clean` 不會動它。**
-- 建置找到函式庫之後，**就不需要網路**，直到鎖定檔改變、函式庫檔案遺失，或你執行 `onion clean`。
+- 建置找到函式庫之後，**就不需要網路**，直到鎖定檔改變、函式庫檔案遺失，或您執行 `onion clean`。
 
 檔案的內容與鎖定檔所寫的不同時，建置會停止：
 

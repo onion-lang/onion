@@ -123,7 +123,7 @@ println(5 in 1..10)            // true
 println('e' in "hello")        // true
 ```
 
-它的意思就是 `xs.contains(x)`，所以只要你自己的類別有 `contains` 方法，也可以這樣用。
+它的意思就是 `xs.contains(x)`，所以只要您自己的類別有 `contains` 方法，也可以這樣用。
 
 <!-- en: f87f2d7117 -->
 ## 範圍

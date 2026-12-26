@@ -1,7 +1,7 @@
 <!-- en: 8520e57242 -->
 # LLM 擴充函式庫（`onion-llm`）
 
-`onion-llm` 是 Onion 的第一個*擴充函式庫*（battery）：它是選用的，以自己的 Maven 成品發佈，放在 `onion.jar` 旁邊，而不是裡面。它透過 Anthropic Messages API 呼叫 Claude，並用已經在讀取你的 JSON 檔案的同一個 `Shape`，把回答讀成具有型別的記錄：
+`onion-llm` 是 Onion 的第一個*擴充函式庫*（battery）：它是選用的，以自己的 Maven 成品發佈，放在 `onion.jar` 旁邊，而不是裡面。它透過 Anthropic Messages API 呼叫 Claude，並用已經在讀取您的 JSON 檔案的同一個 `Shape`，把回答讀成具有型別的記錄：
 
 ```onion
 //> using dep "org.onion-lang:onion-llm:<version>"
@@ -63,7 +63,7 @@ Onion 執行階段刻意設為 `provided`。`//> using dep` 和 `[dependencies]`
 ./build.on maven --version 0.135.0-local
 ```
 
-這也會執行擴充函式庫的測試。儲存庫位於原始碼目錄中的 `target/standalone/maven`，只包含你指定的版本。
+這也會執行擴充函式庫的測試。儲存庫位於原始碼目錄中的 `target/standalone/maven`，只包含您指定的版本。
 
 接著在相依套件旁邊，以絕對的 `file:` URL 指定那個儲存庫。在腳本中使用 `//> using repository`，在 `onion.toml` 中使用 `[[repositories]]`：
 
@@ -117,7 +117,7 @@ url = "file:///home/you/onion/target/standalone/maven"
 | 憑證 | `ANTHROPIC_API_KEY`，或 `ant auth login` 的設定檔 | `.apiKey(...)` |
 | 重試 | 由 SDK 決定：對 429、5xx 和連線失敗重試 2 次，並逐漸拉長等待時間 | — |
 
-拒絕後備預設是開啟的。安全分類器拒絕請求時，API 不會把拒絕傳回給你，而是在伺服器端以 Anthropic 為那種拒絕類別所建議的後備模型重新執行。只有在鏈中的每個模型都拒絕時，你才會看到 `LlmError.Refusal`。`.fallbacks(false)` 既不送出 `fallbacks` 欄位，也不送出 beta 標頭，所以被拒絕的請求會直接以拒絕的形式傳回。
+拒絕後備預設是開啟的。安全分類器拒絕請求時，API 不會把拒絕傳回給您，而是在伺服器端以 Anthropic 為那種拒絕類別所建議的後備模型重新執行。只有在鏈中的每個模型都拒絕時，您才會看到 `LlmError.Refusal`。`.fallbacks(false)` 既不送出 `fallbacks` 欄位，也不送出 beta 標頭，所以被拒絕的請求會直接以拒絕的形式傳回。
 
 這個擴充函式庫絕不會送出 `thinking` 參數。Claude Opus 5.5 總是會思考，並且會以 400 拒絕 `thinking: {type: "disabled"}` 和權杖預算兩者。要控制的是投入程度：程度越低，思考越少。請求不使用串流。
 

@@ -640,7 +640,7 @@ val out = r.edit { v -> v.copy(port = 9090) }.render()
 | `shape.parseLossless(text)` | `Lossless[T]`：值，以及它周圍的 `Residue`（註解、空白、鍵的順序） |
 | `r.value()`, `r.residue()` | 這兩個部分 |
 | `r.withValue(v)`, `r.edit { v -> ... }` | 換成另一個值後的結果 |
-| `r.render()` | 還原成文字。只有你修改過的部分會重新寫出 |
+| `r.render()` | 還原成文字。只有您修改過的部分會重新寫出 |
 | `shape.printLossless(value, residue)` | 由這兩者得到的文字。residue 必須來自同一個 shape |
 
 檔案開頭的位元組順序標記（BOM）也會保留。
@@ -1134,7 +1134,7 @@ ys.add(8)                           // ys is [2, 4, 6, 8]; xs is unchanged
 `exists`、`forAll` 和 `foldl` 對所有接收者都相同。
 
 <!-- en: d371f72d27 -->
-### `fold`、`reduce` 和 `foldl` 從你給的值開始
+### `fold`、`reduce` 和 `foldl` 從您給的值開始
 
 `xs.fold(init, f)`、`xs.reduce(init, f)` 和 `foldl` 的結果是初始值，或者 `f` 回傳的值。初始值是非 null 的原始型別，並且 lambda 只回傳原始型別時，結果不會是 null，把它指派給 `Int` 不會出現 `[W0015]`：
 
@@ -1614,7 +1614,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 | `ONION_LOG_FORMAT` | `text`、`json`（每行一個物件） | `text` |
 
 - 在程式中，`Log::setLevel("debug")` 和 `Log::setFormat("json")` 的作用相同，並且優先。
-- `Log::isEnabled("debug")` 告訴你某一行是否會顯示。可以用它跳過耗費資源的處理。
+- `Log::isEnabled("debug")` 告訴您某一行是否會顯示。可以用它跳過耗費資源的處理。
 - 訊息或欄位中的換行會寫成 `\n`，因此來自外部的文字無法偽造日誌行。
 - 在 JSON 中，日誌行自己的鍵是 `time`、`level`、`message` 和 `error`。與它們同名的欄位寫成 `field.<name>`。
 
@@ -1784,7 +1784,7 @@ Files::withExtension("report.txt", "md")   // "report.md"
 <!-- en: d6828b2a70 -->
 ### 監視檔案
 
-`Files::watch(path)` 告訴你哪些檔案有變化：可以是一個目錄及其下的所有內容，也可以是一個檔案：
+`Files::watch(path)` 告訴您哪些檔案有變化：可以是一個目錄及其下的所有內容，也可以是一個檔案：
 
 ```onion
 Files::watch("src") { changes ->       // runs for each group of changes, and does not return
@@ -1792,7 +1792,7 @@ Files::watch("src") { changes ->       // runs for each group of changes, and do
 }
 ```
 
-不給動作時，它給出一個 `FileWatcher`，在你要求時才等待：
+不給動作時，它給出一個 `FileWatcher`，在您要求時才等待：
 
 ```onion
 try (val watcher = Files::watch("src")) {
@@ -1856,7 +1856,7 @@ f.write("new content")                 // replaces the file's contents
 f.append("more\n")                     // appends, creating the file if needed
 ```
 
-上面固定的讀取方法只能把檔案讀成那幾種形式，`read(shape)` 則沒有這個限制：怎樣解析由你傳入的 `Shape[T]` 決定。讀取失敗時，得到的 `Defect` 會帶上這個檔案的路徑，因此能看出是*哪個檔案*：
+上面固定的讀取方法只能把檔案讀成那幾種形式，`read(shape)` 則沒有這個限制：怎樣解析由您傳入的 `Shape[T]` 決定。讀取失敗時，得到的 `Defect` 會帶上這個檔案的路徑，因此能看出是*哪個檔案*：
 
 ```onion
 val o: Outcome[Config] = file"app.json".read(shape)     // Outcome[T], not an exception
@@ -2743,7 +2743,7 @@ Http.HttpFailure                           // a value, never thrown
   - 為 null 的標頭名稱或值
   - 由 JDK 用戶端自己管理的標頭（`Host`、`Content-Length` 等）
   - 不是正數的逾時
-- 來自程式外部的 URL（例如使用者輸入）不算程式設計錯誤。請先檢查：`if !Http::isUrl(text) { ... }`。它只看文字，所以主機仍可能位於你自己的網路內部。
+- 來自程式外部的 URL（例如使用者輸入）不算程式設計錯誤。請先檢查：`if !Http::isUrl(text) { ... }`。它只看文字，所以主機仍可能位於您自己的網路內部。
 - 效果：建立請求是純的。`send()`/`sendOrThrow()` 是 `net`，`download` 是 `net` 和 `write`。`--plan` 會沿著建立步驟找到字面值 URL，並顯示它的主機（`net api.example.com`）。
 
 <!-- en: 8762da3d53 -->
@@ -2794,7 +2794,7 @@ try (val socket = Http::webSocket("wss://example.com/feed", ["Authorization", "B
 - 請求標頭是可選的：名稱與值交替排列。
 - 連線不上時是 `IOException`；伺服器拒絕時帶有狀態碼（`the server answered 404`）。
 - 連線中斷時，`receive()` 拋出 `IOException`。正常結束時給出 null。
-- 訊息按順序等待你取走。等待的訊息達到 1000 條後，傳送方也必須等待。
+- 訊息按順序等待您取走。等待的訊息達到 1000 條後，傳送方也必須等待。
 
 <!-- en: c27a663dfd -->
 ### URL 工具
@@ -2841,7 +2841,7 @@ h.put("body text")                     // PUT, response body as String
 h.delete()                             // DELETE, response body as String
 ```
 
-`read(shape)` 對端點發出 GET 請求，並用你傳入的 `Shape[T]` 解析主體。傳輸或解析失敗時，得到的 `Defect` 會帶上這個 URL，因此能看出是*哪個端點*：
+`read(shape)` 對端點發出 GET 請求，並用您傳入的 `Shape[T]` 解析主體。傳輸或解析失敗時，得到的 `Defect` 會帶上這個 URL，因此能看出是*哪個端點*：
 
 ```onion
 val o: Outcome[Config] = http"https://api.example.com/config".read(shape)   // Outcome[T], not an exception
@@ -3145,7 +3145,7 @@ server.post("/photos") { req ->
 - `req.form()` 讀取 `multipart/form-data` 和 `application/x-www-form-urlencoded`。其他型別回傳 415。
 - **很長的主體不會占滿記憶體。** 超過 1 MiB 時放在暫存檔案中，請求答覆後即刪除。所有請求的檔案合計最多占用一半的可用磁碟空間。
 - `req.open()` 以串流的方式讀取任何主體，`req.size()` 是它的長度。
-- 請用你自己選定的名稱保存上傳的檔案。用戶端給出的名稱可能是任何內容。
+- 請用您自己選定的名稱保存上傳的檔案。用戶端給出的名稱可能是任何內容。
 
 <!-- en: 311acb82b8 -->
 ### 很長的回應
@@ -3224,14 +3224,14 @@ server.redirectHttp(80)          // needed: Let's Encrypt looks here for the pro
 - 設定 `ONION_LOG_FORMAT=json` 後每行是一個 JSON 物件，便於日誌收集器使用。
 - 狀態碼為 500 或以上時是警告，因此 `ONION_LOG=warn` 只顯示這些行。
 - 處理函式拋出的例外是一行錯誤，帶有堆疊追蹤和相同的 `id`。
-- `req.id()` 回傳這個 `id`，可以寫在你自己的日誌裡：`Log::info("paid", ["id": req.id()])`。呼叫 `server.behindProxy(true)` 之後，如果有代理的 `X-Request-Id`，就使用它。
+- `req.id()` 回傳這個 `id`，可以寫在您自己的日誌裡：`Log::info("paid", ["id": req.id()])`。呼叫 `server.behindProxy(true)` 之後，如果有代理的 `X-Request-Id`，就使用它。
 - `cut=true` 表示回應傳送完之前用戶端已經離開。`refused` 行表示連線沒有發來有效的請求。
 - 查詢、標頭和 cookie 不會寫入，因為其中可能有機密。
 
 <!-- en: ef024d7ddd -->
 ### 指標
 
-`server.metrics()` 以 Prometheus 讀取的文字格式回傳計數和耗時。請只讓你的監控系統能存取它，例如放在 `localhost` 上的第二個伺服器：
+`server.metrics()` 以 Prometheus 讀取的文字格式回傳計數和耗時。請只讓您的監控系統能存取它，例如放在 `localhost` 上的第二個伺服器：
 
 ```onion
 Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.metrics()) }
@@ -3272,7 +3272,7 @@ Server::start("localhost", 9100).get("/metrics") { req -> Server::text(server.me
   - `ONION_JAVA_OPTS=-Donion.server.virtualThreads=false` 將其關閉。在 Java 21 到 23 上，`=true` 將其開啟，但這時 `Future::async` 中的計算可能會耽誤伺服器。
 - 用戶端按一個 IPv4 位址或一個 IPv6 /64 網路計算。一個辦公室或行動網路可能共用一個位址，因此請留些餘量。
 - 呼叫 `server.behindProxy(true)` 之後，不再按用戶端統計連線數，`limitRequests` 則依據 `X-Forwarded-For`。
-- 除非你自己設定，否則連線數限制不適用於本機。
+- 除非您自己設定，否則連線數限制不適用於本機。
 
 <!-- en: 5a48f7bf29 -->
 ### 回應
@@ -3335,7 +3335,7 @@ server.webSocket("/rooms/:id") { socket ->
 - 處理函式在連線開啟之前執行，可以拋出 `Server::failure` 來拒絕。
 - 其他來源的頁面會以 403 拒絕，因為使用者的瀏覽器會連同 cookie 一起傳送。
 - 一條訊息的長度不能超過 `maxBodySize` 允許的大小。
-- 要向頁面推送具型別的值，請使用 `WebApi` 的 `events`，它會替你完成這一切。
+- 要向頁面推送具型別的值，請使用 `WebApi` 的 `events`，它會替您完成這一切。
 
 <!-- en: ce1baec548 -->
 ### 過濾器
@@ -3390,7 +3390,7 @@ logins.end(req)                          // signs out
 
 - `new Sessions[String](Sessions::database(db))` 把工作階段保存在資料庫中，因此重啟後仍然有效。
 - `Sessions::database(db, shape)` 保存記錄；第三個引數指定表名。
-- 你自己編寫的 `Sessions.Store` 可以把工作階段保存在任何其他地方。
+- 您自己編寫的 `Sessions.Store` 可以把工作階段保存在任何其他地方。
 
 <!-- en: 45b6797439 -->
 ### RateLimit
@@ -3720,7 +3720,7 @@ migrations.status()                                             // up(), version
 <!-- en: 5283c1715b -->
 ### 資料庫結構與種子資料
 
-`db/schema.on` 中是擴充 `Schema` 的類別 `DbSchema`。`onion db:migrate`、`db:rollback` 和 `db:migrate:redo` 根據資料庫中的表寫出它。`db/seeds.on` 中是你的類別 `DbSeeds`，它擴充 `Seeds`。
+`db/schema.on` 中是擴充 `Schema` 的類別 `DbSchema`。`onion db:migrate`、`db:rollback` 和 `db:migrate:redo` 根據資料庫中的表寫出它。`db/seeds.on` 中是您的類別 `DbSeeds`，它擴充 `Seeds`。
 
 ```onion
 db.loadSchema()                            // the tables of db/schema.on, on a Conn or a Pool

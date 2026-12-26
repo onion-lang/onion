@@ -15,6 +15,30 @@ protected:
   // do-notation and trait method calls, and most units have neither.
   var bodyRewriteNeeded: Boolean = true
 
+  /**
+   * `handlers[name](x)` parses as a call with the type argument `name`. The key it is instead,
+   * when `name` starts with a small letter and no type visible here has that name; or null.
+   */
+  def keyIn(typeArgs: List[AST.TypeNode]): AST.Expression? {
+    if !AST::mayBeKey(typeArgs) { return null }
+    val written = typeArgs[0]
+    val name = (written.desc() as AST.ReferenceType).name()
+    if typeParamsInScope.contains(name) || currentModuleTypeNames.contains(name) || cliAliases.containsKey(name) { return null }
+    foreach imported in currentImports {
+      if imported.first() == name { return null }
+    }
+    var key: AST.Expression? = null
+    foreach part in name.split("\\.") {
+      key = if key == null { new AST.Id(written.location(), part) } else { new AST.MemberSelection(written.location(), key, part) }
+    }
+    return key
+  }
+
+  def callOfElement(table: AST.Expression, key: AST.Expression, args: List[AST.Expression]): AST.Expression {
+    val element = new AST.Indexing(key.location(), table, key)
+    return new AST.MethodCall(table.location(), element, "call", rewriteExpressions(args), new ArrayList[AST.TypeNode]())
+  }
+
   def rewriteClassDeclaration(declaration: AST.ClassDeclaration): AST.ClassDeclaration {
     val savedNames = typeParamsInScope
     val savedDicts = dictScope
@@ -393,6 +417,11 @@ public:
     }
     if expr is AST.MethodCall {
       val m = expr as AST.MethodCall
+      val key: AST.Expression? = keyIn(m.typeArgsList())
+      if key != null {
+        val table = new AST.MemberSelection(m.location(), rewriteNullable(m.target()), m.name())
+        return callOfElement(table, key, m.argsList())
+      }
       return new AST.MethodCall(m.location(), rewriteNullable(m.target()), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
     }
     // Safe call (null-safe)
@@ -427,6 +456,8 @@ public:
     if expr is AST.UnqualifiedFieldReference { return expr }
     if expr is AST.UnqualifiedMethodCall {
       val m = expr as AST.UnqualifiedMethodCall
+      val key: AST.Expression? = keyIn(m.typeArgsList())
+      if key != null { return callOfElement(new AST.Id(m.location(), m.name()), key, m.argsList()) }
       return new AST.UnqualifiedMethodCall(m.location(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
     }
     if expr is AST.NamedArgument {

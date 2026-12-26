@@ -71,16 +71,6 @@ final class OnionAdditions {
     return null
   }
 
-  /** The element type of a `List[E]`, or null when `term` is not a list. */
-  static def elementOfList(term: TypedAST.Term): TypedAST.Type? {
-    val t = term.`type`()
-    if !isApplied(t) { return null }
-    val applied = t as TypedAST.AppliedClassType
-    val args = applied.typeArguments()
-    if asType(applied.raw()).name() != "java.util.List" || args.length != 1 || isWildcard(args[0]) { return null }
-    return args[0]
-  }
-
   /** Every `narrow` value is a `wide` value as it stands; an `Int` is not a `Long`. */
   def holds(wide: TypedAST.Type, narrow: TypedAST.Type): Boolean {
     val target = if isNullable(wide) { asType(innerOf(wide)) } else { wide }
@@ -158,6 +148,16 @@ final class OnionAdditions {
   }
 
 public:
+  /** The element type of a `List[E]`, or null when `term` is not a list. */
+  static def elementOfList(term: TypedAST.Term): TypedAST.Type? {
+    val t = term.`type`()
+    if !isApplied(t) { return null }
+    val applied = t as TypedAST.AppliedClassType
+    val args = applied.typeArguments()
+    if asType(applied.raw()).name() != "java.util.List" || args.length != 1 || isWildcard(args[0]) { return null }
+    return args[0]
+  }
+
   def this(host: BodyHost) {
     this.host = host
     this.stringType = null

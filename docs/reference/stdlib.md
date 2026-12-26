@@ -2516,6 +2516,7 @@ println("#{price:,.2f}")      // 1,234.50
 println("#{price:,}")         // 1,234.5: the decimals stay as they are
 println("#{n:05d}")           // 00042
 println("#{n:x}")             // 2a
+println("#{n:08b}")           // 00101010
 println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
 ```
@@ -2523,7 +2524,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
 | Letter | For |
 |---|---|
 | `f`, `e`, `%` | any number; `%` multiplies by 100 |
-| `d`, `x`, `X`, `o` | whole numbers; any other number throws `IllegalArgumentException` |
+| `d`, `x`, `X`, `o`, `b` (binary) | whole numbers; any other number throws `IllegalArgumentException` |
 
 `Format::number(price, ",.2f")` is the same with a format held in a variable. The decimal point
 is always `.`, whatever the locale.
@@ -2721,6 +2722,7 @@ Each one chains into a pipeline:
 ```onion
 xs.concat(ys)                     // elements of xs followed by elements of ys
 xs + ys                           // same as concat (also xs.plus(ys), xs += ys); a new List
+xs - ys                           // a new List without any element that is in ys (also xs.minus(ys), xs -= ys)
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
@@ -4203,6 +4205,7 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+xs.minus(ys)                            // a new list without the elements of ys; also xs - ys
 foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
 xs.lastIndex()                          // the last position; -1 for an empty list
 ```

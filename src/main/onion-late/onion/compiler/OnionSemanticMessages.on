@@ -1022,8 +1022,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if operator == "|" && sets { return "a.union(b)" }
     if operator == "?:" && types.length == 2 && isNullable(first) && isClassNamed(types[1], "java.lang.String") { return "\"" + "#" + "{a ?: \"none\"}\"" }
     if operator == "%" && isClassNamed(first, "java.lang.String") { return "\"%d\".formatted(n)" }
-    if operator == "+" && types.length == 2 && isListType(types[0]) && !isIterableNotList(types[1]) && !isListType(types[1]) {
-      return "xs + [x]"
+    if (operator == "+" || operator == "-") && types.length == 2 && isListType(types[0]) && !isIterableNotList(types[1]) && !isListType(types[1]) {
+      return "xs " + operator + " [x]"
     }
     if types.length == 2 {
       // `price == 0` would leave open whether `0.00` counts; a Double beside a BigDecimal is not exact.
@@ -1740,6 +1740,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def isFunctionType(t: Object?): Boolean =
     t != null && isClassType(t) && rawName(asClassType(t as Object)).matches("onion\\.Function\\d+")
 
+  /** Whether there are methods, and every one is static. */
+  static def allStatic(methods: List[TypedAST.Method]): Boolean {
+    foreach m in methods { if !Modifier::isStatic(m.modifier()) { return false } }
+    return !methods.isEmpty()
+  }
+
   static def methodNotFound(items: Object[]): String {
     val targetType: Object? = items[0]
     val name = str(items[1])
@@ -1801,6 +1807,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {
       suggestion = format1(message("suggestion.recordPosition"), accessors(componentsOf(targetType)))
+    } else if !calledStatically && !isUnqualifiedCall && allStatic(sameName) {
+      // `bits.bitCount()`: a static method takes its value as an argument.
+      suggestion = format(message("suggestion.staticThroughInstance"), [typeName(targetType), name])
     } else if !sameName.isEmpty() {
       // A sibling whose name extends this one and takes these very arguments is the likelier fix.
       var sibling: TypedAST.Method? = null

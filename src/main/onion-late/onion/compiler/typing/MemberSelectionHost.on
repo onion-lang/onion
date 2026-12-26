@@ -71,6 +71,8 @@ public:
     ArgumentHelpers::untypedClosureIndicesOf(node.argsList()).size() > 0
   def argumentCount(node: AST.SafeMethodCall): Int =
     node.argsList().size()
+  def holdsFunction(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType): Boolean =
+    new MethodCallReach(calls, null, null).heldFunction(plainCall(node), target, targetType) != null
   def plainCall(node: AST.SafeMethodCall): AST.MethodCall =
     new AST.MethodCall(node.location(), node.target(), node.name(), node.argsList(), node.typeArgsList())
   def typeMethodCallOnObject(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

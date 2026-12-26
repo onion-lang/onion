@@ -165,6 +165,7 @@ val name: Type = expr     // immutable
 var name: Type = expr     // mutable
 val inferred = expr       // local type inference
 val (a, b) = recordValue  // destructuring (records / Map.Entry / a List or array by index)
+val (a, (b, c)) = nested  // a part taken apart in its turn; also in foreach and a trailing lambda
 ```
 
 ### Functions

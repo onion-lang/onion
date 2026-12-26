@@ -46,6 +46,7 @@ protected:
       val element = blockElement()
       elements.add(element)
       elements.addAll(LocalFunctionDefaults::hiddenFor(element))
+      takeInnerParts(elements)
       semicolonAfterBlock()
       eols()
     }
@@ -127,7 +128,16 @@ protected:
       new AST.BlockExpression(e.location(), bodyElems, leaveAssignScope()))
   }
 
+  /** The declarations `val (a, (b, c)) = ...` still owes: they stand right after it. */
+  val innerParts: ArrayList[AST.BlockElement] = new ArrayList[AST.BlockElement]()
+
+  def takeInnerParts(elements: JList[AST.BlockElement]): void {
+    elements.addAll(innerParts)
+    innerParts.clear()
+  }
+
   def localVarDeclaration(): AST.BlockElement {
+    innerParts.clear()
     enterSection()
     val keyword = next()
     var declMods: Int = 0
@@ -138,18 +148,16 @@ protected:
     }
     if kind(1) == K::LPAREN {
       next()
-      val names = new ArrayList[String]()
-      names.add(c(id()))
-      if kind(1) != K::COMMA {
-        recordExpected(K::COMMA)
-        throw fail()
-      }
-      while accept(K::COMMA) { names.add(c(id())) }
-      expect(K::RPAREN)
+      val inner = new ArrayList[AST.BlockElement]()
+      val names = partNames(inner)
       expect(K::ASSIGN)
       eols()
       val e = term()
       eosOrBlockEnd()
+      foreach element: AST.BlockElement in inner {
+        val part = element as AST.DestructuringDeclaration
+        innerParts.add(new AST.DestructuringDeclaration(part.location(), declMods, part.namesList(), part.init()))
+      }
       return new AST.DestructuringDeclaration(p(keyword), declMods, names, e)
     }
     val t = id()
@@ -483,26 +491,23 @@ protected:
     return new AST.DoWhileExpression(p(t), b, e)
   }
 
+  def afterParts(inner: ArrayList[AST.BlockElement], body: AST.BlockExpression): AST.BlockExpression {
+    if inner.isEmpty() { return body }
+    inner.add(body)
+    return new AST.BlockExpression(body.location(), inner, null)
+  }
+
   def foreachExpression(): AST.ForeachExpression {
     val t = expect(K::K_FOREACH)
     if kind(1) == K::LPAREN {
       next()
-      val k = id()
-      expect(K::COMMA)
-      val v = id()
-      val names: List[String] = new ArrayList[String]()
-      names.add(c(k))
-      names.add(c(v))
-      while kind(1) == K::COMMA {
-        next()
-        names.add(c(id()))
-      }
-      expect(K::RPAREN)
+      val inner = new ArrayList[AST.BlockElement]()
+      val names = partNames(inner)
       if la("in") { id() }
       val e = conditionTerm()
-      val b = block()
+      val b = afterParts(inner, block())
       if names.size() > 2 { return AST::foreachNames(p(t), names, e, b) }
-      return desugarMapForeach(p(t), c(k), c(v), e, b)
+      return desugarMapForeach(p(t), names[0], names[1], e, b)
     }
     if image(2) == "in" {
       // `foreach x in xs`: no annotation; typing infers x from the collection's type.

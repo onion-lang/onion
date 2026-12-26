@@ -91,7 +91,9 @@ function_decl         ::= modifiers 'def' id type_params?
                          ['(' args? ')'] [':' return_type]
                          (block | '=' term eos | eos)
 global_var_decl       ::= modifiers ('val' | 'var') id ':' type ['=' term] eos
-local_var_decl        ::= ('val' | 'var') id (':' type ['=' term] | '=' term) eos
+local_var_decl        ::= ('val' | 'var') (id (':' type ['=' term] | '=' term) | parts '=' term) eos
+parts                 ::= '(' part (',' part)+ ')'
+part                  ::= id | parts
 local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' term eos)
                           -- in a block only; a top-level 'def' is a fun_decl
 
@@ -120,7 +122,7 @@ pattern               ::= '_' [':' type]
                        | term                                                       (* compared with ==; parenthesize a '|' *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
-foreach_expr          ::= 'foreach' (argument | '(' id (',' id)+ ')') 'in' term block
+foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block
 try_expr              ::= 'try' block ('catch' argument block)* ['finally' block]
 synchronized_expr     ::= 'synchronized' [term] block
 return_expr           ::= 'return' [term] eos
@@ -164,7 +166,7 @@ lambda                ::= '(' [lambda_param (',' lambda_param)*] ')' '->' (block
 lambda_param          ::= id [':' type]
 trailing_lambda       ::= '{' [[trailing_param (',' trailing_param)*] '->'] block_elements? '}'
 trailing_param        ::= id [':' type_no_arrow]
-                       | '(' id (',' id)+ ')'
+                       | parts
 
 list_literal          ::= '[' terms? ']'
 terms                 ::= term (',' term)* ','?

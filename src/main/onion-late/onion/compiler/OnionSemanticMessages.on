@@ -398,6 +398,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if isClassNamed(expected, "java.math.BigDecimal") { return format1(message("suggestion.writeInstead"), "new BigDecimal(\"0.5\")` / `BigDecimal::valueOf(x)") }
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
+    if isClassNamed(expected, "java.util.Set") && isListType(actual) { return format1(message("suggestion.writeInstead"), "xs.toSet") }
     if isArray(expected) && isListType(actual) {
       val element = conversionName(asArray(expected as Object).base())
       if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
@@ -472,7 +473,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     val streamHint = streamToListHint(targetType, name)
+    val constant = foreignNumberConstant(targetType, name)
     val hint = if streamHint != null { streamHint }
+      else if constant != null { format1(message("suggestion.didYouMean"), constant) }
       else if isClassNamed(targetType, "java.lang.Object") { message("suggestion.onlyObject") }
       else { methodAsValueHint(targetType, name) }
     if hint != null { return appendSuggestion(baseMessage, hint) }
@@ -912,6 +915,21 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** `nil`, `None`, `True`: the literal Onion has for it; null for any other name. */
+  /** `Int::MAX`, `Double::INFINITY`: other languages' names for a number type's limits. */
+  static def foreignNumberConstant(t: Object?, name: String): String? {
+    if t == null || !isClassType(t) { return null }
+    val owner = rawName(asClassType(t as Object))
+    if !["java.lang.Integer", "java.lang.Long", "java.lang.Double", "java.lang.Float", "java.lang.Short", "java.lang.Byte"].contains(owner) { return null }
+    name match {
+      case "MAX" | "Max" | "max" | "MaxValue" | "maxValue" => return "MAX_VALUE"
+      case "MIN" | "Min" | "min" | "MinValue" | "minValue" => return "MIN_VALUE"
+      case "INFINITY" | "Infinity" | "INF" | "inf" | "PositiveInfinity" =>
+        return if owner == "java.lang.Double" || owner == "java.lang.Float" { "POSITIVE_INFINITY" } else { null }
+      case "NegativeInfinity" => return if owner == "java.lang.Double" || owner == "java.lang.Float" { "NEGATIVE_INFINITY" } else { null }
+      case _ => return null
+    }
+  }
+
   static def foreignConstant(name: String): String? {
     name match {
       case "nil" | "Nil" | "None" | "NULL" | "Null" | "nullptr" | "undefined" => return "null"
@@ -1046,6 +1064,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "pascalCase" | "upperCamelCase" => return "toPascalCase"
       case "snakeCase" | "underscore" => return "toSnakeCase"
       case "kebabCase" | "dasherize" => return "toKebabCase"
+      case "withIndex" | "enumerate" | "each" | "forEach" => return "toList." + name
       case _ => return null
     }
   }
@@ -1109,6 +1128,28 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def foreignMemberName(t: Object?, name: String): String? {
     if t == null { return null }
     if isNullable(t) { return foreignMemberName(innerOf(t), name) }
+    if t === TypedAST.BasicType::CHAR || isClassNamed(t, "java.lang.Character") {
+      name match {
+        case "upper" | "upcase" | "toUpper" | "uppercaseChar" => return "toUpperCase"
+        case "lower" | "downcase" | "toLower" | "lowercaseChar" => return "toLowerCase"
+        case "isUpper" => return "isUpperCase"
+        case "isLower" => return "isLowerCase"
+        case "isSpace" | "isBlank" => return "isWhitespace"
+        case "isAlpha" | "isAlphabetic" => return "isLetter"
+        case "isAlnum" | "isAlphanumeric" => return "isLetterOrDigit"
+        case "digitToInt" | "getNumericValue" => return "digit"
+        case "toInt" | "ord" => return "code"
+        case _ => return null
+      }
+    }
+    if isWholeNumber(t) {
+      name match {
+        case "times" | "upto" => return "foreach i in 0..<n { ... }"
+        case "isEven" | "even" => return "n % 2 == 0"
+        case "isOdd" | "odd" => return "n % 2 != 0"
+        case _ => return null
+      }
+    }
     if !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
     // `sb << x` is `sb.add(x)`, and a StringBuilder has no `add`.
@@ -1957,6 +1998,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         text.append(")")
       }
       suggestion = text.toString()
+    }
+    if isClassNamed(typeRef, "onion.Rand") && argTypes.length == 1 {
+      suggestion = andThen(suggestion, format1(message("suggestion.writeInstead"), "new Random(seed)"))
     }
     if constructors != null {
       var arrayHint: String? = null

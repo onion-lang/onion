@@ -131,6 +131,14 @@ mx = mx + 1
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
 
+要素も、その場で分解できます。
+
+```onion
+record Line(from: Point, to: Point)
+
+val ((x1, y1), (x2, _)) = new Line(new Point(1, 2), new Point(3, 4))   // x1 = 1, y1 = 2, x2 = 3
+```
+
 `_` は値を使わないという意味で、何度でも書けます: `val (_, _, year) = date.split("/")`。
 `foreach`（[制御構文](control-flow.md)）と[トレイリングラムダ](lambda-expressions.md#トレイリングラムダ)でも、
 同じように分解できます。

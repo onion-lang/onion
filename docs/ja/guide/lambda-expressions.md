@@ -53,6 +53,7 @@ retry(times = 3) { 5 }
 val prices = ["tea", "milk"].zip([300, 200])
 println(prices.map { (name, yen) -> "#{name}: #{yen}" })       // [tea: 300, milk: 200]
 println(prices.fold(0) { total, (_, yen) -> total + yen })     // 500
+println([1, 2].zip(prices).map { (n, (name, _)) -> "#{n}. #{name}" })   // [1. tea, 2. milk]
 ```
 
 - `{ (a, b) -> ... }` は、2つの部分を持つ値を**1つ**受け取ります。`{ a, b -> ... }` は、値を**2つ**
@@ -139,6 +140,16 @@ class Rule(val check: Int -> Boolean) { }
 
 val even = new Rule(n -> n % 2 == 0)
 println(even.check(4))           // true
+```
+
+レコードの要素が関数のときも、`task.run(3)` と書けます。nullかもしれない値には `?.` を使います。
+
+```onion
+record Task(name: String, run: Int -> Int)
+
+def ask(task: Task?): Int? = task?.run(3)
+println(ask(new Task("double", n -> n * 2)))   // 6
+println(ask(null))                             // null
 ```
 
 ## 関数型

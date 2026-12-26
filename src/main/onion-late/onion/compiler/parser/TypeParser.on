@@ -297,7 +297,7 @@ protected:
 
   def trailingLambdaArgHead(): void {
     if accept(K::LPAREN) {
-      partNames()
+      partNames(new ArrayList[AST.BlockElement]())
       return
     }
     id()
@@ -325,15 +325,29 @@ protected:
     trailingLambdaHeadAfterBrace()
   }
 
-  /** `a, b)` after the `(` of a parameter that is taken apart: two names or more. */
-  def partNames(): JList[String] {
+  /**
+   * `a, b)` after the `(` of a value that is taken apart: two names or more. A name may itself be
+   * `(c, d)`: that part gets a hidden name, and the `val (c, d) = ...` for it is added to `inner`.
+   */
+  def partNames(inner: JList[AST.BlockElement]): JList[String] {
     val names = new ArrayList[String]()
-    names.add(c(id()))
+    names.add(partName(inner))
     expect(K::COMMA)
-    names.add(c(id()))
-    while accept(K::COMMA) { names.add(c(id())) }
+    names.add(partName(inner))
+    while accept(K::COMMA) { names.add(partName(inner)) }
     expect(K::RPAREN)
     return names
+  }
+
+  def partName(inner: JList[AST.BlockElement]): String {
+    if kind(1) != K::LPAREN { return c(id()) }
+    val at = p(next())
+    val hidden = AST::partsParameter(at)
+    val deeper = new ArrayList[AST.BlockElement]()
+    val names = partNames(deeper)
+    inner.add(new AST.DestructuringDeclaration(at, AST::M_FINAL(), names, new AST.Id(at, hidden)))
+    inner.addAll(deeper)
+    return hidden
   }
 
   /**
@@ -354,7 +368,9 @@ protected:
     if kind(1) != K::LPAREN { return lambdaArgument(false) }
     val at = p(next())
     val name = AST::partsParameter(at)
-    parts.add(new AST.DestructuringDeclaration(at, AST::M_FINAL(), partNames(), new AST.Id(at, name)))
+    val inner = new ArrayList[AST.BlockElement]()
+    parts.add(new AST.DestructuringDeclaration(at, AST::M_FINAL(), partNames(inner), new AST.Id(at, name)))
+    parts.addAll(inner)
     return new AST.Argument(at, name, null, null, false)
   }
 

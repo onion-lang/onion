@@ -55,6 +55,7 @@ Parentheses mark the parts, and `_` ignores one:
 val prices = ["tea", "milk"].zip([300, 200])
 println(prices.map { (name, yen) -> "#{name}: #{yen}" })       // [tea: 300, milk: 200]
 println(prices.fold(0) { total, (_, yen) -> total + yen })     // 500
+println([1, 2].zip(prices).map { (n, (name, _)) -> "#{n}. #{name}" })   // [1. tea, 2. milk]
 ```
 
 - `{ (a, b) -> ... }` takes **one** value of two parts. `{ a, b -> ... }` takes **two** values, as
@@ -144,6 +145,16 @@ class Rule(val check: Int -> Boolean) { }
 
 val even = new Rule(n -> n % 2 == 0)
 println(even.check(4))           // true
+```
+
+A record's component that is a function is called as `task.run(3)` too. Use `?.` on a value that may be null:
+
+```onion
+record Task(name: String, run: Int -> Int)
+
+def ask(task: Task?): Int? = task?.run(3)
+println(ask(new Task("double", n -> n * 2)))   // 6
+println(ask(null))                             // null
 ```
 
 ## Function Types

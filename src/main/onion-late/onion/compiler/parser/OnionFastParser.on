@@ -104,6 +104,11 @@ protected:
     if s != null { unitAssigned.addAll(s) }
   }
 
+  def takeTopLevelParts(tops: ArrayList[AST.Toplevel]): void {
+    foreach part: AST.BlockElement in innerParts { tops.add(part as AST.Toplevel) }
+    innerParts.clear()
+  }
+
   def takeHoistedTypes(tops: ArrayList[AST.Toplevel]): void {
     for var i: Int = 0; i < hoistedTypes.size(); i += 1 { tops.add(hoistedTypes.get(i)) }
     hoistedTypes.clear()
@@ -150,6 +155,7 @@ protected:
       var failed: Boolean = false
       try {
         tops.add(topLevel())
+        takeTopLevelParts(tops)
         semicolonAfterBlock()
         takeHoistedTypes(tops)
       } catch e: OnionParser.Fail {
@@ -439,6 +445,7 @@ public:
     headerEnd = pos
     while kind(1) != K::EOF {
       tops.add(topLevel())
+      takeTopLevelParts(tops)
       semicolonAfterBlock()
       takeHoistedTypes(tops)
     }

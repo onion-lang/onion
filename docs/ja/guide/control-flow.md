@@ -41,6 +41,7 @@ println(0.5 in 0.0..<1.0)                                // true
 record Point(x: Int, y: Int, z: Int)
 foreach (x, y, z) in [new Point(1, 2, 3)] { println(x + y + z) }   // 6
 foreach (key, value) in ["a=1", "b=2"].map { s -> s.split("=") } { println(key) }
+foreach (i, (key, value)) in ["a": 1, "b": 2].toList.withIndex { println("#{i} #{key}") }
 ```
 
 ## パターンマッチング（match）

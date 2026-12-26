@@ -1,0 +1,66 @@
+import { regression.CompilerSuite }
+
+/** `val (a, (b, c)) = ...`: a part is taken apart in its turn, wherever a value can be taken apart. */
+class NestedDestructuringSpec extends CompilerSuite {
+  record P(x: Int, y: Int)
+  record Line(name: String, from: P, to: P)
+
+public:
+  def this {
+    test("a val, at any depth, with `_`") {
+      val (name, (a, b), (c, _)) = new Line("l", new P(1, 2), new P(3, 4))
+      assertEquals("#{name}#{a}#{b}#{c}", "l123")
+      val (p, (q, (r, s))) = new Pair(1, new Pair("k", new P(5, 6)))
+      assertEquals("#{p}#{q}#{r}#{s}", "1k56")
+      val (_, (_, last)) = new Pair(1, new P(5, 6))
+      assertEquals(last, 6)
+    }
+
+    test("a var stays assignable") {
+      var (a, (b, c)) = new Pair(1, new P(2, 3))
+      b += 10
+      assertEquals(a + b + c, 16)
+    }
+
+    test("foreach and a trailing lambda") {
+      val seen: List[String] = []
+      foreach (i, (k, v)) in ["a", "b"].zip([1, 2]).withIndex { seen.add("#{i}#{k}#{v}") }
+      foreach (n, (x, y), (z, w)) in [new Line("m", new P(1, 2), new P(3, 4))] { seen.add("#{n}#{x}#{y}#{z}#{w}") }
+      assertEquals(seen, ["0a1", "1b2", "m1234"])
+      assertEquals([1, 2].zip(["a", "b"].zip([true, false])).map { (i, (s, t)) -> "#{i}#{s}#{t}" }, ["1atrue", "2bfalse"])
+      assertEquals([new Pair(1, new P(2, 3))].fold(0) { sum, (h, (x, y)) -> sum + h + x + y }, 6)
+    }
+
+    test("a value is worked out once") {
+      var calls = 0
+      val make = () -> { calls += 1; return new Pair(1, new P(2, 3)) }
+      val (a, (b, c)) = make()
+      assertEquals([a, b, c, calls], [1, 2, 3, 1])
+    }
+
+    test("the names of a top-level one are seen by functions") {
+      val source = """
+val (a, (b, c)) = new Pair(1, new Pair(2, 3))
+var (d, (e, _)) = new Pair(4, new Pair(5, 6))
+def bump(): void { e += a + b + c }
+bump()
+if e != 11 || d != 4 { throw new RuntimeException("e is " + e) }
+"""
+      assertEquals(errorCodes(source, "Test.on", 10), [])
+    }
+
+    test("a wrong part is reported at that part") {
+      assertEquals(errorCodes("val (a, (b, c)) = new Pair(1, \"no\")\n", "Test.on", 10), ["E0047"])
+      assertEquals(errorCodes("val (a, (b, c, d)) = new Pair(1, new Pair(2, 3))\n", "Test.on", 10), ["E0046"])
+      assertEquals(errorCodes("val (a, (a, b)) = new Pair(1, new Pair(2, 3))\nprintln(a)\n", "Test.on", 10).size, 1)
+      assert(!errors("val (a, (b)) = new Pair(1, 2)\n", "Test.on", 10).isEmpty())
+    }
+
+    test("E0101 shows the nested parts as they were written") {
+      val text = firstMessage(errors("[\"k\": new Pair(1, 2)].map { (k, (x, y)) -> k }\n", "Test.on", 10), "E0101")
+      assert(text.contains("{ k, (x, y) -> ... }"), text)
+    }
+  }
+}
+
+new NestedDestructuringSpec().run()

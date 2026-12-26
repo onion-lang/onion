@@ -69,6 +69,34 @@ println(new B(x -> x).run(1))
       assertEquals(errorCodes("class D(val f: Int -> Int) { }\nprintln(new D(x -> x).f())\n", "Test.on", 10), ["E0005"])
     }
 
+    test("a record's component that holds a function") {
+      assertEquals(out("""
+record Rule(name: String, check: Int -> Boolean, both: (Int, Int) -> Int)
+val rule = new Rule("even", n -> n % 2 == 0, (a, b) -> a * b)
+println(rule.check(4))
+println([1, 2].filter { n -> rule.check(n) })
+println(rule.both(3, 4))
+println(rule.check()(3))
+record Apply(run: (Int -> Int) -> Int)
+println(new Apply(f -> f(2)).run { x -> x * 5 })
+"""), "true\n[2]\n12\nfalse\n10\n")
+      assertEquals(errorCodes("record R(f: Int -> Int)\nprintln(new R(x -> x).f(\"a\"))\n", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes("record R(f: Int -> Int)\nprintln(new R(x -> x).f(1, 2))\n", "Test.on", 10), ["E0005"])
+    }
+
+    test("a function reached through `?.`") {
+      assertEquals(out("""
+class Task(val run: Int -> Int) { }
+record Rule(check: Int -> Boolean)
+def twice(t: Task?): Int = t?.run(2) ?: -1
+def ask(r: Rule?): Boolean? = r?.check(4)
+println(twice(new Task(x -> x + 1)))
+println(twice(null))
+println(ask(new Rule(n -> n > 3)))
+println(ask(null))
+"""), "3\n-1\ntrue\nnull\n")
+    }
+
     test("a parenthesis on the next line starts a new statement") {
       assertEquals(out("def one(): Int = 1\nval x = one()\n(println(x))\n"), "1\n")
     }

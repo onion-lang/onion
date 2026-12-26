@@ -265,25 +265,45 @@ public:
   /**
    * `parser.run(x)` where `run` is a field that holds a function: the field's value, on which the
    * call is `call(x)`. Null when a method, an extension or a getter could be meant, or the function
-   * takes another number of arguments.
+   * takes another number of arguments. A record's component is read by its accessor.
    */
   def heldFunction(node: AST.MethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
     val name = node.name()
     val count = node.argsList().size()
     if targetType.isArrayType() || !node.typeArgsList().isEmpty() || hasNamedArguments(node.argsList()) { return null }
+    val component = heldByComponent(name, count, target, targetType)
+    if component != null { return if takesArguments(component as TypedAST.Term, count) { component } else { null } }
     val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
     if field == null { return null }
     val f = field as TypedAST.FieldRef
     if (f.modifier() & AST::M_STATIC()) != 0 || !isAccessibleVia(f, definition(), target.`type`()) { return null }
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), f.affiliation(), TypeSubstitution::isSelfReceiver(target))
     val held = TypeSubst::withCast(new TypedAST.RefField(target, f), TypeSubst::result(f.`type`(), subst, TypeSubstitution::noSubst()))
-    val t = held.`type`()
-    if !(t is TypedAST.ClassType) || !(t as TypedAST.ClassType).name().startsWith("onion.Function") { return null }
-    val calls = (t as TypedAST.ClassType).methods("call")
-    if calls.length == 0 || calls[0].arguments().length != count { return null }
+    if !takesArguments(held, count) { return null }
     if candidatesOf(targetType, name).length > 0 || this.calls.extensions().collect(targetType, name, target).length > 0 { return null }
     if count == 0 && (candidatesOf(targetType, getter(name)).length > 0 || candidatesOf(targetType, getterBoolean(name)).length > 0) { return null }
     return held
+  }
+
+  /** Whether `held` is a function of `count` parameters. */
+  static def takesArguments(held: TypedAST.Term, count: Int): Boolean {
+    val t = held.`type`()
+    if !(t is TypedAST.ClassType) || !(t as TypedAST.ClassType).name().startsWith("onion.Function") { return false }
+    val calls = (t as TypedAST.ClassType).methods("call")
+    return calls.length > 0 && calls[0].arguments().length == count
+  }
+
+  /** `handler.run(x)` on a `record Handler(run: (String) -> Int)`: `handler.run()`, whose value takes `x`. */
+  def heldByComponent(name: String, count: Int, target: TypedAST.Term, targetType: TypedAST.ObjectType): TypedAST.Term? {
+    if count == 0 || !(targetType is TypedAST.ClassType) { return null }
+    val owner: Object = if targetType is TypedAST.AppliedClassType { (targetType as TypedAST.AppliedClassType).raw() } else { targetType }
+    val names: String[]? = CallParts::componentNames(owner as TypedAST.ClassType)
+    if names == null || !java.util.Arrays::asList(names as String[]).contains(name) { return null }
+    val accessors = candidatesOf(targetType, name)
+    if accessors.length != 1 || accessors[0].arguments().length > 0 { return null }
+    if this.calls.extensions().collect(targetType, name, target).length > 0 { return null }
+    val read = new TypedAST.Call(target, accessors[0], new TypedAST.Term[0])
+    return TypeSubst::withCast(read, TypeSubst::withClassOnly(accessors[0].returnType(), target.`type`()))
   }
 
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = calls.normalizeMethodCallTarget(node, target)

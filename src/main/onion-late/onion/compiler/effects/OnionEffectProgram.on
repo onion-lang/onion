@@ -1,0 +1,137 @@
+module onion.compiler.effects
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.IdentityHashMap
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/** All that library code holding one of many classes can call back: one step for the fixed point. */
+final class HandOff(val callbacks: List[EffectInference.Callback]) {}
+
+/**
+ * What the walks over a program's bodies ask about the program as a whole: its classes by name,
+ * the subclasses of a type, the overrides of a method. Each answer is worked out once and shared by
+ * all the walks; asked again for every body, a program of 100,000 lines took over a minute.
+ */
+final class OnionEffectProgram {
+  val units: Set[Object]
+  val byName: HashMap[String, TypedAST.ClassDefinition] = new HashMap[String, TypedAST.ClassDefinition]()
+  val overrides: HashMap[String, List[TypedAST.MethodDefinition]] = new HashMap[String, List[TypedAST.MethodDefinition]]()
+  var bySupertype: HashMap[String, List[TypedAST.ClassDefinition]]?
+  var callbacks: Map[String, List[TypedAST.MethodDefinition]]?
+  val handOffs: IdentityHashMap[Object, HandOff] = new IdentityHashMap[Object, HandOff]()
+  val operatorHandOffs: IdentityHashMap[Object, HandOff] = new IdentityHashMap[Object, HandOff]()
+
+  /** Adds the erased names of `cls` and of everything it extends or conforms to. */
+  static def addSupertypes(cls: Object?, names: HashSet[String]): void {
+    if cls == null { return }
+    val c = cls as TypedAST.ClassType
+    if !names.add(nameOf(c)) { return }
+    addSupertypes(c.superClass(), names)
+    foreach i in c.interfaces() { addSupertypes(i, names) }
+  }
+
+  def supertypes(): HashMap[String, List[TypedAST.ClassDefinition]] {
+    val known = bySupertype
+    if known != null { return known }
+    val found = new HashMap[String, List[TypedAST.ClassDefinition]]()
+    foreach cd in classes {
+      val names = new HashSet[String]()
+      addSupertypes(cd, names)
+      foreach name in names { found.computeIfAbsent(name, (n) -> new ArrayList[TypedAST.ClassDefinition]()).add(cd) }
+    }
+    bySupertype = found
+    return found
+  }
+
+public:
+  static val OBJECT: String = "java.lang.Object"
+  val classes: List[TypedAST.ClassDefinition]
+
+  /** `units` are the bodies whose effects are inferred; only they count as the program's own. */
+  def this(units: Set[Object], classes: List[TypedAST.ClassDefinition]) {
+    this.units = units
+    this.classes = classes
+    this.bySupertype = null
+    this.callbacks = null
+    foreach cd in classes { byName.put(nameOf(cd), cd) }
+  }
+
+  def isUnit(x: Object?): Boolean = x != null && units.contains(x)
+
+  def classNamed(name: String): TypedAST.ClassDefinition? = byName.get(name)
+
+  /** The classes that are `name`, or extend or conform to it, in the program's order. The caller must not change the list. */
+  def subclasses(name: String): List[TypedAST.ClassDefinition] {
+    if name == OBJECT { return classes }
+    return supertypes().get(name) ?: new ArrayList[TypedAST.ClassDefinition]()
+  }
+
+  /** Per class name, the methods library code can call back on an instance. */
+  def libraryCallbacks(): Map[String, List[TypedAST.MethodDefinition]] {
+    val known = callbacks
+    if known != null { return known }
+    val found = EffectInference::libraryCallbacks(classes, units)
+    callbacks = found
+    return found
+  }
+
+  /** What library code can call back on an instance of one of `owners`, of the methods named in `only` when it is given. */
+  def callbacksOf(owners: List[TypedAST.ClassDefinition], only: Set[String]?): List[EffectInference.Callback] {
+    val out = new ArrayList[EffectInference.Callback]()
+    foreach cd in owners {
+      val methods = libraryCallbacks().get(nameOf(cd))
+      if methods != null {
+        foreach md in methods {
+          if only == null || only.contains(md.name()) { out.add(new EffectInference.Callback(md)) }
+        }
+      }
+    }
+    return out
+  }
+
+  /** `callbacksOf` as one callee, the same one for the same list. `only` is null or the operators' callbacks. */
+  def handOff(owners: List[TypedAST.ClassDefinition], only: Set[String]?): HandOff {
+    val known = if only == null { handOffs } else { operatorHandOffs }
+    val found = known.get(owners)
+    if found != null { return found }
+    val made = new HandOff(callbacksOf(owners, only))
+    known.put(owners, made)
+    return made
+  }
+
+  /**
+   * The program's own methods a virtual call to `m` can run instead of `m`: those of the
+   * same name and arity in a class that extends or conforms to `m`'s class (#2601).
+   */
+  def overridesOf(m: TypedAST.Method): List[TypedAST.MethodDefinition] {
+    val affiliation: Object? = m.affiliation()
+    if affiliation == null || Modifier::isStatic(m.modifier()) || Modifier::isPrivate(m.modifier()) {
+      return new ArrayList[TypedAST.MethodDefinition]()
+    }
+    val owner = nameOf(affiliation)
+    val arity = m.arguments().length
+    val key = owner + "#" + m.name() + "/" + arity
+    val known = overrides.get(key)
+    if known != null { return known }
+    val out = new ArrayList[TypedAST.MethodDefinition]()
+    // Object's name is not recorded above every class, so this asks for what is.
+    foreach cd in supertypes().get(owner) ?: new ArrayList[TypedAST.ClassDefinition]() {
+      if nameOf(cd) != owner {
+        foreach om in cd.methods() {
+          if om is TypedAST.MethodDefinition && om !== m && isUnit(om) && om.name() == m.name() &&
+             om.arguments().length == arity && !Modifier::isStatic(om.modifier()) {
+            out.add(om as TypedAST.MethodDefinition)
+          }
+        }
+      }
+    }
+    overrides.put(key, out)
+    return out
+  }
+}

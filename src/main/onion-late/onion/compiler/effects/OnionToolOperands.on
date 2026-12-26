@@ -63,12 +63,13 @@ public:
               table: EffectTable.Table, sink: StaticOperands): void {
     val seen = new HashSet[Object]()
     val queue = new LinkedList[Object]()
+    val program = new OnionEffectProgram(units, classes)
     seen.add(tool)
     queue.add(tool)
     while !queue.isEmpty() {
       val unit = queue.removeFirst()
       val facts = new EffectWalkState()
-      OnionEffectWalks::walkInto(facts, unit, units, classes, table, false)
+      OnionEffectWalks::walkInto(facts, unit, program, table, false)
       val locals = singleAssignmentVals(unit, facts)
       foreach effect in facts.unsitedEffects() { sink.unresolved(effect.name()) }
       foreach site in facts.rawSites() {

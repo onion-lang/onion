@@ -573,6 +573,9 @@ val lengths = new Loader((k: String) -> k.length())     // Loader[String, Int]
 
 class Grid[T](val rows: Int, val cols: Int, val fill: (Int, Int) -> T) {}
 val grid = new Grid(2, 3, (r, c) -> r * 3 + c)          // Grid[Int]
+
+def size(s: String): Int = s.length()
+val sizes = new Loader(size)                            // Loader[String, Int]
 ```
 
 Argument inference requires every type parameter to be pinned by an argument.

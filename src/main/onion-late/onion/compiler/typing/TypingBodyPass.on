@@ -171,6 +171,14 @@ public:
   /** Whether neither a variable nor a function of this name is in reach. */
   def isFreeName(name: String, context: LocalContext): Boolean =
     !references.isVariable(name, context) && references.functionsNamed(name, context).isEmpty()
+  /** What the function takes whose name the lambda `node` stands for; null when that is not one function. */
+  def functionParameters(node: AST.ClosureExpression, context: LocalContext): TypedAST.Type[]? = references.parametersOf(node, context)
+  /** Whether the lambda says itself what it takes: a parameter has a type, or it stands for one function's name. */
+  def saysParameters(node: AST.Expression, context: LocalContext): Boolean {
+    if !(node is AST.ClosureExpression) { return false }
+    foreach p in (node as AST.ClosureExpression).argsList() { if p.typeRef() != null { return true } }
+    return functionParameters(node as AST.ClosureExpression, context) != null
+  }
   def namesFunction(node: AST.Id, context: LocalContext): Boolean = references.namesFunction(node, context)
 
   /** The type parameters of `method` that the arguments in `given` settle; a null slot says nothing. */

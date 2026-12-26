@@ -217,6 +217,20 @@ public:
     return if call is AST.UnqualifiedMethodCall { (call as AST.UnqualifiedMethodCall).name() } else { null }
   }
 
+  /**
+   * What the function behind the lambda `node` takes, when `node` stands for a function's name and just
+   * one function has it. Null for a lambda that was written, an overload and a generic function.
+   */
+  def parametersOf(node: AST.ClosureExpression, context: LocalContext): TypedAST.Type[]? {
+    val name = functionIn(node)
+    if name == null { return null }
+    val found = functionsNamed(name as String, context)
+    if found.size() != 1 { return null }
+    val only = found.get(0)
+    if only.typeParameters().length > 0 || only.arguments().length != node.argsList().size() || only.isVararg() { return null }
+    return only.arguments()
+  }
+
   /** What E0002 says of a function's name where no function is expected. */
   static def notAValue(name: String, inReach: String[]): Object[] {
     val items = new Object[6]

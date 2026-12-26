@@ -37,6 +37,23 @@ public:
       assert(output(conv + "println(new Conv(\"abc\", s -> s.length(), n -> \"n\" + (n + 1)).run())") == "n4")
     }
 
+    test("a function's name says what it takes") {
+      val machine = "class Machine[S, E](val now: S, val step: (S, E) -> S?) {\npublic:\n  def after(e: E): S? = this.step.call(now, e)\n}\n" +
+        "enum State { DRAFT, LIVE }\ndef step(s: State, e: String): State? = if s == State::DRAFT && e == \"go\" { State::LIVE } else { null }\n"
+      assert(output(machine + "val m = new Machine(State::DRAFT, step)\nval s: State? = m.after(\"go\")\nprintln(s)") == "LIVE")
+      assert(output(machine + "val m = new Machine(State::DRAFT, (s, e: String) -> step(s, e))\nprintln(m.after(\"no\"))") == "null")
+      assert(codes(machine + "println(new Machine(State::DRAFT, step).after(1))").size() == 1)
+    }
+
+    test("so it does for a generic function") {
+      val f = "def size(s: String): Int = s.length()\ndef made[A, B](f: A -> B, a: A): B = f(a)\ndef kept[A, B](f: A -> B): A -> B = f\n" +
+        "def fold2[S, E](s: S, f: (S, E) -> S): (S, E) -> S = f\ndef add(n: Int, s: String): Int = n + s.length()\n"
+      assert(output(f + "println(made(size, \"abc\") + 1)\nval g = kept(size)\nprintln(g(\"ab\") + 1)") == "4\n3")
+      assert(output(f + "val h = fold2(1, add)\nprintln(h(1, \"abc\") + 1)") == "5")
+      // Nothing says which of two is meant.
+      assert(codes(f + "def two(s: String): Int = 1\ndef two(n: Int): Int = 2\nprintln(kept(two))") == ["E0005"])
+    }
+
     test("an error in such a lambda is the only one reported") {
       assert(codes("class G[T](val n: Int, val f: Int -> T) {}\nprintln(new G(3, x -> x.foo()))") == ["E0005"])
     }

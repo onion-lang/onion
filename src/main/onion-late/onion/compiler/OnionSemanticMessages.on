@@ -745,7 +745,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
 
   /** The `public:` advice only helps an owner that is Onion source; a Java class has no section (#2764). */
   static def privateAccessHintKey(owner: Object): String =
-    if owner is TypedAST.ClassDefinition { "suggestion.privateAccessHint" } else { "suggestion.privateAccessHintExternal" }
+    if (if isApplied(owner) { asApplied(owner).raw() as Object } else { owner }) is TypedAST.ClassDefinition { "suggestion.privateAccessHint" } else { "suggestion.privateAccessHintExternal" }
 
   static def missingReturn(items: Object[]): String {
     val returnType = items[1]

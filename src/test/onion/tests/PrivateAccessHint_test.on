@@ -41,6 +41,11 @@ IO::println(b.v)
       assert(msgs.contains("public:"), msgs.toString())
     }
 
+    test("a generic class of the program is Onion source too") {
+      val msgs = String::join("\n", messages("class Box[T] {\n  val n: Int = 1\n}\nprintln(new Box[Int]().n)\n"))
+      assert(msgs.contains("E0014") && msgs.contains("public:"), msgs)
+    }
+
     // a private member of a class that is not Onion source (#2764)
     test("E0014 on a stdlib field gives no `public:` advice, since the user cannot edit that class") {
       val msgs = String::join("\n", messages("""

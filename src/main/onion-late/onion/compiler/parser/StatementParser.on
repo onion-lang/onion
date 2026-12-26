@@ -369,7 +369,7 @@ protected:
         while accept(K::COMMA) { names.add(c(id())) }
         expect(K::RPAREN)
       }
-      return new AST.RegexPattern(p(t), t.image.substring(3, t.image.length() - 1), names)
+      return new AST.RegexPattern(p(t), schemeBody(t, 2), names)
     }
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }

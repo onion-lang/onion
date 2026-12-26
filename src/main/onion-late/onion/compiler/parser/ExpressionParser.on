@@ -253,7 +253,8 @@ protected:
       eols()
       val t = expect(K::PIPELINE)
       eols()
-      val b = logicalOr()
+      val b: AST.Expression =
+        if kind(1) == K::LBRACE && looksLike(() -> { trailingLambdaHead() }) { trailingLambda() } else { logicalOr() }
       a = pipeInto(p(t), a, b)
     }
     return a
@@ -280,6 +281,8 @@ protected:
         return new AST.StaticMethodCall(loc, call.typeRef(), call.name(), prepend(call.argsList(), value), call.typeArgsList())
       case s: AST.StaticMemberSelection =>
         return new AST.StaticMethodCall(loc, s.typeRef(), s.name(), one(value), NO_TYPES)
+      case lambda: AST.ClosureExpression =>
+        return new AST.MethodCall(loc, lambda, "call", one(value), NO_TYPES)
       case _ =>
         throw fail() // a semantic check on the already-parsed rhs shape, not a token expectation
     }

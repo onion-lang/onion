@@ -22,15 +22,22 @@ public:
   }
 
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    val target: TypedAST.Term? = host.typed(node.target(), context, Absent::noType())
-    if target == null { return Absent::noTerm() }
     val args = node.argsList()
     val untyped = host.untypedClosureIndicesOf(args)
+    var params: TypedAST.Term[]? = null
+    // `value |> { x -> ... }`: the values come first, as they say what the lambda takes.
+    var slot = Absent::noType()
+    if host.isCalledLambda(node) && host.isEmptySet(untyped) {
+      params = host.typedTerms(args, context)
+      if params == null { return Absent::noTerm() }
+      slot = host.calledLambdaType(params as TypedAST.Term[])
+    }
+    val target: TypedAST.Term? = host.typed(node.target(), context, slot)
+    if target == null { return Absent::noTerm() }
     // A named lambda is typed against its parameter by the named-argument path (#2799).
     val deferred = !host.isEmptySet(untyped) || host.hasNamedUntypedClosure(args)
-    var params: TypedAST.Term[]? = null
     var branching: Object? = null
-    if !deferred {
+    if !deferred && params == null {
       val problemsBefore = host.problemCount()
       params = host.typedTerms(args, context)
       if params == null {

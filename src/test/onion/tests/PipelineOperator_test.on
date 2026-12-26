@@ -58,6 +58,37 @@ public:
 """, "None")
       assertSuccess(9, result)
     }
+
+    test("a lambda on the spot takes the value, with the value's type") {
+      assertEquals(captureScript("""
+def half(n: Int): Int? = if n % 2 == 0 { n / 2 } else { null }
+println(5 |> { n -> n + 1 })
+println("a,b" |> { t -> t.split(",") } |> { p -> p[1] + p[0] })
+println(half(8) |> { h -> if h == null { return "odd" }; "half " + (h + 1) })
+println([1, 2, 3]
+  .map { x -> x * 2 }
+  |> { xs -> xs.sumBy { x -> x } * 10 }
+  |> { n -> n.toString().length })
+if 3 |> { n -> n > 2 } { println("yes") }
+println(5 |> ((n) -> n * 3))
+println(((x) -> x + 1)(41))
+val m = ["a": 1]
+println(m["b"] |> { v -> if v == null { "none" } else { "v" + (v + 1) } })
+5 |> { n -> println(n) }
+println([1, 2] |> { xs: List[Int] -> xs.size })
+""", "None", []).output().trim(), "6\nba\nhalf 5\n3\nyes\n15\n42\nnone\n5\n2")
+    }
+
+    test("a long chain of lambdas compiles at once") {
+      assertEquals(captureScript("println(0" + " |> { n -> n + 1 }".repeat(60) + ")", "None", []).output().trim(), "60")
+    }
+
+    test("an error in or before the lambda is reported once") {
+      assertEquals(errorCodes("println(3 |> { n -> n.foo() })", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes("println(nope |> { a -> a })", "Test.on", 10), ["E0002"])
+      assertEquals(errorCodes("println(3 |> { a, b -> a })", "Test.on", 10), ["E0101"])
+      assertEquals(errorCodes("val m = [\"a\": 1]\nprintln(m[\"a\"] |> { v -> v + 1 })", "Test.on", 10), ["E0070"])
+    }
   }
 }
 

@@ -51,6 +51,7 @@ integers are `Int`.
 `f`/`F` for `Float`, `D` for explicit `Double`.
 
 **Strings:** `"text"` with the usual escapes; `"""..."""` for multi-line.
+A triple-quoted string may end with a quote of its own: `"""say "hi""""`.
 String interpolation embeds expressions with `#{expr}` (nested string
 literals inside the interpolation are allowed). `#{expr,8}` pads the value to
 8 columns, right-aligned; `#{expr,-8}` left-aligns it. `#{expr:.2f}` formats a
@@ -773,6 +774,7 @@ prefix: `sql"SELECT ..."` calls `sql("SELECT ...")`. For a value that is not a l
 function: `file(path)`.
 
 - The body is raw: a backslash stands for itself. `\"` is a quote, and keeps its backslash.
+- `prefix"""raw"""` may span lines and hold quotes: `sql"""SELECT "id" FROM t"""`. Nothing is interpolated.
 - No space may stand between the prefix and the quote.
 - A keyword is never a prefix: `return"x"` means `return "x"`.
 - An undefined prefix is the usual "method not found" error.
@@ -804,10 +806,12 @@ defect too, not an exception.
 5 |> add(3)               // add(5, 3) — first-argument injection
 xs.map { x -> x * 2 }
   |> println              // a newline before |> continues the pipeline
+"7" |> { s -> s + "!" }   // a lambda on the spot; `s` takes the value's type
 ```
 
 `e |> f(args...)` injects `e` as the first argument; the right-hand side
-may be a bare function name, an unqualified or method/static call. Sits
+may be a bare function name, an unqualified or method/static call, or a
+lambda, which is called with `e`. After `m[key] |>` the parameter is a `T?`. Sits
 between assignment and `||` in precedence.
 
 ### Operators

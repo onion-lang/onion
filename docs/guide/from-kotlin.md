@@ -54,6 +54,7 @@ bob left: no reason
 | `object Registry { ... }` | A class with `static` members, or top-level functions |
 | `throw`, `try` and `if` as values | the same |
 | `x.let { f(it) }` | `x \|> f` |
+| `x.let { it.a + it.b }` | `x \|> { v -> v.a + v.b }` |
 | `import a.b.C as D` | `import { a.b.C as D }` |
 
 ## Extensions

@@ -54,6 +54,7 @@ bob left: no reason
 | `object Registry { ... }` | `static` メンバを持つクラスか、トップレベルの関数 |
 | 値としての `throw`、`try`、`if` | 同じ |
 | `x.let { f(it) }` | `x \|> f` |
+| `x.let { it.a + it.b }` | `x \|> { v -> v.a + v.b }` |
 | `import a.b.C as D` | `import { a.b.C as D }` |
 
 ## 拡張

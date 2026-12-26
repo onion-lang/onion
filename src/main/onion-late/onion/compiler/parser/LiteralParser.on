@@ -244,9 +244,19 @@ protected:
     }
   }
 
+  /** What stands between the quotes of `re"..."` or `sql"""..."""`, with no escape read. */
+  static def schemeBody(t: Token, prefixLen: Int): String {
+    val image = t.image
+    val open = prefixLen + 3
+    if image.length() >= open + 3 && image.startsWith("\"\"\"", prefixLen) {
+      return normalizeMultiLineEol(image.substring(open, image.length() - 3))
+    }
+    return image.substring(prefixLen + 1, image.length() - 1)
+  }
+
   def schemeCall(t: Token, prefixLen: Int): AST.Expression {
     val name = t.image.substring(0, prefixLen)
-    val raw = t.image.substring(prefixLen + 1, t.image.length() - 1)
+    val raw = schemeBody(t, prefixLen)
     return new AST.UnqualifiedMethodCall(p(t), name, one(new AST.StringLiteral(p(t), raw)), NO_TYPES)
   }
 

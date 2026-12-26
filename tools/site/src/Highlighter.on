@@ -36,7 +36,7 @@ final class Highlighter {
   static def scan(code: String, inside: Boolean): List[Lexeme] {
     // The scanner decodes `\u3042` to one character; doubling the backslash in place keeps
     // every image the length of its spelling, which is how a token's offset is found.
-    val source = code.replaceAll("(?<!\\\\)((?:\\\\\\\\)*)\\\\u", "$1\\\\n")
+    val source = oneLine(code).replaceAll("(?<!\\\\)((?:\\\\\\\\)*)\\\\u", "$1\\\\n")
     val lexer = new OnionLexer(source)
     val found = new ArrayList[Lexeme]()
     var at = 0
@@ -71,6 +71,22 @@ final class Highlighter {
       }
     }
     return found
+  }
+
+  /**
+   * `code` with each `prefix"""raw"""` written as a `prefix"xxx"` of the same length: the seed's
+   * scanner may be older than the triple-quoted form. The page still shows `code`.
+   */
+  static def oneLine(code: String): String {
+    val matcher = java.util.regex.Pattern::compile("\\b([A-Za-z_]\\w*)\"{3}(?s:.*?)\"{3,5}").matcher(code)
+    val out = new StringBuilder()
+    var done = 0
+    while matcher.find() {
+      out.append(code.substring(done, matcher.end(1)))
+      out.append("\"").append("x".repeat(matcher.end() - matcher.end(1) - 2)).append("\"")
+      done = matcher.end()
+    }
+    return out.append(code.substring(done)).toString()
   }
 
   static def excerpt(code: String, at: Int): String {

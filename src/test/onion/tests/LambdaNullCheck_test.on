@@ -1,0 +1,33 @@
+import { regression.ShellSuite }
+
+/** What an early `return` settles about a lambda's parameter ends with the lambda. */
+class LambdaNullCheckSpec extends ShellSuite {
+public:
+  def this {
+    test("a lambda of a number that may be null returns early") {
+      assertEquals(captureScript("""
+val r = (x: Int?) -> { if x == null { return "none" }; "v" + (x + 1) }
+println(r(null) + r(3))
+def g(): void {
+  val f = (x: Int?) -> { val y = x; if y == null { return 0 }; y + 1 }
+  val x: Int? = if f(1) == 2 { null } else { 1 }
+  println(f(null) + " " + (x ?: "none".length))
+  println(x == null)
+}
+g()
+""", "None", []).output().trim(), "nonev4\n0 4\ntrue")
+    }
+
+    test("a check in a lambda settles nothing about a variable of the same name after it") {
+      assertEquals(errorCodes("""
+def g(s: String?): Int {
+  val f = (x: String?) -> { if x == null { return 0 }; x.length }
+  val x: String? = s
+  return x.length + f(s)
+}
+""", "Test.on", 10), ["E0070"])
+    }
+  }
+}
+
+new LambdaNullCheckSpec().run()

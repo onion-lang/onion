@@ -1,0 +1,48 @@
+import { regression.ShellSuite }
+
+/** `prefix"""raw"""`: a scheme literal over several lines, with quotes that need no backslash. */
+class TripleQuotedSchemeSpec extends ShellSuite {
+  /** The program, with `'''` standing for the triple quote it can't hold here. */
+  def output(program: String): String =
+    captureScript(program.replace("'''", "\"\"\""), "None", []).output().replace("\r\n", "\n")
+
+public:
+  def this {
+    test("a prefix takes a triple-quoted text as it is written") {
+      assertEquals("SELECT \"id\", '\\d'\nFROM t\n", output("""
+def sql(q: String): String = q.trimIndent()
+println(sql'''
+  SELECT "id", '\d'
+  FROM t
+  ''')
+"""))
+    }
+
+    test("nothing is interpolated") {
+      assertEquals("\#{x}\n", output("def raw(s: String): String = s\nprintln(raw'''\#{x}''')"))
+    }
+
+    test("a regex holds a quote, as a value, a pattern and a record's clause") {
+      assertEquals("true\nhi\n1\n", output("""
+record KV(k: String, v: Int) from re'''(\w+)="(\d+)"'''
+println(re'''"\w+"'''.matcher("\"a\"").matches())
+println("say \"hi\"" match { case re'''say "(\w+)"''' (w) => w; case _ => "no" })
+println(KV::parse("a=\"1\"")?.v())
+"""))
+    }
+
+    test("a quote right before the closing ones is text") {
+      assertEquals("say \"hi\"\n||\n", output("""
+def raw(s: String): String = s
+println('''say "hi"''')
+println(raw'''''' + "|" + '''''' + "|" + raw"")
+"""))
+    }
+
+    test("a keyword is still no prefix") {
+      assertEquals("a\n", output("def f(): String { return'''a''' }\nprintln(f())"))
+    }
+  }
+}
+
+new TripleQuotedSchemeSpec().run()

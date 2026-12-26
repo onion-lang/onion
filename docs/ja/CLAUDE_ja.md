@@ -461,6 +461,7 @@ val body = http"https://api.example.com/x".get()
 // `prefix("raw")` に展開されるので、その名前の関数を定義するだけで自作できる（sql"..."、
 // money"... など）。キーワードセーフ: `return"x"`（スペースなし）は `return "x"` のままで、
 // 呼び出しにはならない。
+// `sql"""..."""` は複数行にわたって書け、引用符もそのまま含められる。
 // スペースは不可: 識別子と文字列は1つのトークンとして結合するため、
 // `sql "SELECT 1"`（スペースあり）は `sql("SELECT 1")` にはならず構文エラーになる —
 // `{` の前の空白を許容する末尾ラムダとは異なる。
@@ -710,7 +711,7 @@ try {
 | `Pattern.compile("\\d+")` | `re"\d+"` - 生の正規表現リテラル（二重エスケープ不要） |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - リソースリテラル（動的には`file(p)`） |
 | `x not in xs`（Python） | `x in xs`、`x !in xs` - `contains` と同じ意味。Mapではキーを調べ、範囲や文字列にも使えます |
-| `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す |
+| `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す。`x \|> { v -> v + 1 }` はラムダを`x`で呼ぶ |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - 正規表現のmatchパターン。コンパイル時にチェックされる |
 | main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する。`files: List[String]` は残りの引数を、`tags: List[String] = []` は繰り返し指定できるフラグを受け取る（`tool` も同じ） |
 

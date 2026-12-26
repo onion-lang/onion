@@ -109,6 +109,18 @@ sql"SELECT * FROM users WHERE id = 5"   // -> sql("SELECT ...")
 money"$19.99"                            // -> money("$19.99") -> 19.99
 ```
 
+引用符を3つにすると、複数行にわたって書け、引用符もそのまま含められます。これも RAW です：
+
+```onion
+def sql(query: String): String = query.trimIndent()
+
+val query = sql"""
+  SELECT "id", name
+  FROM users
+  """
+val quoted = re""""(\w+)""""            // 引用符に囲まれた単語
+```
+
 識別子は引用符に直接隣接している必要があります（`prefix"..."`）。空白があると
 （`prefix "..."`）通常の識別子＋文字列になります。予約語に直接続く文字列は影響を
 受けません（`return"x"` は `return "x"` のままでスキーム呼び出しになりません）。
@@ -172,6 +184,15 @@ public:
 
 ```onion
 xs.map { x -> x * 2 } |> println
+```
+
+途中の値を何度も使うときや、名前を付けたいときは、その場でラムダに渡せます。
+
+```onion
+val initials = "Ada Lovelace"
+  |> { name -> name.split(" ") }
+  |> { parts -> parts[0][0..<1] + parts[1][0..<1] }
+println(initials)   // AL
 ```
 
 ## auto-CLI

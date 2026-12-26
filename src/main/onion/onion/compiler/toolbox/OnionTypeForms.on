@@ -132,7 +132,8 @@ public:
       return "? extends " + sourceForm(w.upperBound())
     }
     if tp is TypedAST.BasicType { return (tp as TypedAST.BasicType).displayName() }
-    if tp is TypedAST.TypeVariableType { return nameOf(tp) }
+    // A question of the compiler's own, such as the result of a lambda called on the spot.
+    if tp is TypedAST.TypeVariableType { return if nameOf(tp).startsWith("open$") { "?" } else { nameOf(tp) } }
     return sourceClassName(nameOf(tp))
   }
 

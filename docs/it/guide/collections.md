@@ -107,7 +107,7 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — sliding windows
 nums.slice(1, 4)     // [2, 3, 4]                — bounds-clamping sublist
 ```
 
-<!-- en: 48d05d79bf -->
+<!-- en: f87f2d7117 -->
 ## Intervalli
 
 `a..b` (fine compresa) e `a..<b` (fine esclusa) creano intervalli di interi percorribili:
@@ -121,7 +121,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-Un intervallo usato come indice prende una parte di una `String` o di una `List`:
+Un intervallo usato come indice prende una parte di una `String`, di una `List` o di un array:
 
 ```onion
 val s = "hello"
@@ -130,6 +130,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 Una posizione fuori dai limiti lancia `IndexOutOfBoundsException`, come `s[9]`. Per limitarti invece ai bordi, usa `xs.slice(from, to)` o `Strings::substring(s, from, to)`.

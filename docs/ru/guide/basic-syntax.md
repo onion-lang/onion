@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### Оператор добавления в список
 
 Оператор `<<` добавляет элементы в список:
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+Для `StringBuilder` запись `sb << "text"` означает `sb.append("text")`.
 
 <!-- en: 370d505098 -->
 ## Списки и словари

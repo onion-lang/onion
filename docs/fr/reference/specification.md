@@ -636,7 +636,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` insère `e` comme premier argument ; le côté droit peut être un simple nom de fonction, un appel non qualifié, ou un appel de méthode ou de membre statique. Sa priorité se situe entre l'affectation et `||`.
 
-<!-- en: 8ef5f4a744 -->
+<!-- en: e8095584dd -->
 ### Opérateurs
 
 Priorité (de la plus forte à la plus faible) :
@@ -659,7 +659,7 @@ Priorité (de la plus forte à la plus faible) :
 
 Chaque ligne lie plus fort que la suivante : `6 | 1 & 2` est `6 | (1 & 2)`, pas `(6 | 1) & 2`, et `a || b && c` est `a || (b && c)`, pas `(a || b) && c`.
 
-`==` sur des objets est l'égalité de valeur (`equals`), et `null` n'est égal qu'à `null` ; `===` compare les références. `<` `<=` `>` `>=` sur un `Comparable` non nullable (String, BigDecimal, LocalDate, une classe conforme à `Comparable`) signifient `a.compareTo(b) < 0`, etc. `+` concatène des chaînes quand l'un des opérandes est une `String`.
+`==` sur des objets est l'égalité de valeur (`equals`), et `null` n'est égal qu'à `null` ; `===` compare les références. Deux nombres sont comparés par valeur quels que soient leurs types, même quand l'un peut être null : un `Long?` qui contient `1L` est égal à `1`. `<` `<=` `>` `>=` sur un `Comparable` non nullable (String, BigDecimal, LocalDate, une classe conforme à `Comparable`) signifient `a.compareTo(b) < 0`, etc. `+` concatène des chaînes quand l'un des opérandes est une `String`.
 
 <!-- en: 1fd3a8c68a -->
 ## Imports et modules

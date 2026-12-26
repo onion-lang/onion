@@ -636,7 +636,7 @@ xs.map { x -> x * 2 }
 
 `e |> f(args...)` setzt `e` als erstes Argument ein; rechts darf ein bloßer Funktionsname, ein unqualifizierter Aufruf oder ein Methoden- bzw. statischer Aufruf stehen. Der Vorrang liegt zwischen Zuweisung und `||`.
 
-<!-- en: 8ef5f4a744 -->
+<!-- en: e8095584dd -->
 ### Operatoren
 
 Vorrang (höchster zuerst):
@@ -659,7 +659,7 @@ Vorrang (höchster zuerst):
 
 Jede Zeile bindet stärker als die darunter: `6 | 1 & 2` ist `6 | (1 & 2)`, nicht `(6 | 1) & 2`, und `a || b && c` ist `a || (b && c)`, nicht `(a || b) && c`.
 
-`==` auf Objekten ist Wertgleichheit (`equals`), und `null` ist nur gleich `null`; `===` vergleicht Referenzen. `<` `<=` `>` `>=` auf einem nicht nullbaren `Comparable` (String, BigDecimal, LocalDate, eine Klasse mit `conforms Comparable`) bedeuten `a.compareTo(b) < 0` usw. `+` verkettet Strings, wenn einer der Operanden ein `String` ist.
+`==` auf Objekten ist Wertgleichheit (`equals`), und `null` ist nur gleich `null`; `===` vergleicht Referenzen. Zwei Zahlen werden unabhängig von ihren Typen nach Wert verglichen, auch wenn eine null sein kann: Ein `Long?`, das `1L` enthält, ist gleich `1`. `<` `<=` `>` `>=` auf einem nicht nullbaren `Comparable` (String, BigDecimal, LocalDate, eine Klasse mit `conforms Comparable`) bedeuten `a.compareTo(b) < 0` usw. `+` verkettet Strings, wenn einer der Operanden ein `String` ist.
 
 <!-- en: 1fd3a8c68a -->
 ## Importe und Module

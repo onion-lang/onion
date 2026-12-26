@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### Operator zum Anhängen an Listen
 
 Der Operator `<<` hängt Elemente an eine Liste an:
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+Bei einem `StringBuilder` ist `sb << "text"` dasselbe wie `sb.append("text")`.
 
 <!-- en: 370d505098 -->
 ## Listen und Maps

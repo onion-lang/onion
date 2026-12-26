@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### Listeye Ekleme İşleci
 
 `<<` işleci listelere öğe ekler:
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+Bir `StringBuilder` üzerinde `sb << "text"`, `sb.append("text")` demektir.
 
 <!-- en: 370d505098 -->
 ## Listeler ve Map'ler

@@ -577,6 +577,18 @@ println(a.zip(b) { p, q -> p + q }.defects().size)   // 2, not 1
 
 `bind` stops at the first error, since the next step may need the value. `do[Outcome]` uses `bind`.
 
+### Taking the value out
+
+The names are those of `Result`:
+
+| Method | For an `Ok` | For a `Bad` |
+|---|---|---|
+| `o.get()` / `o.getOrThrow()` | the value | throws, with every defect in the message |
+| `o.getOrThrow { ds -> new MyError(ds) }` | the value | throws what the lambda makes |
+| `o.getOrElse(v)` / `o.orElseGet { v }` / `o.orNull()` | the value | `v`, or `null` |
+| `o.recover { ds -> v }` | itself | an `Ok` of `v` |
+| `o.forEach { v -> }` / `o.exists { v -> }` / `o.toList()` | uses the value | does nothing, `false`, `[]` |
+
 ### Reading many values
 
 `all` gives every value, or every defect. When the good values are useful on their own, as in a log file, use
@@ -1231,7 +1243,8 @@ Provided via `onion.Option`.
 - `Option::some(value)` / `Option::none()` / `Option::of(value)`
 - `opt.isDefined()` / `opt.isEmpty()` / `opt.get()` — `get()` throws `NoSuchElementException` on `None`
 - `opt.getOrElse(defaultValue)` / `opt.orElseGet(() -> default)` / `opt.orNull()`
-- `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)`
+- `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)` / `opt.getOrThrow()`
+- `opt.toResult(error)` — an `Ok` of the value, or an `Err` of `error` when there is none
 - `opt.orElse(otherOption)`
 - `opt.map(f)` / `opt.flatMap(f)` / `opt.filter(predicate)` / `opt.forEach(action)`
 - `opt.contains(value)` / `opt.exists(predicate)`

@@ -99,6 +99,12 @@ sealed interface Option[T] {
   /** The value. Throws what `exceptionSupplier` makes when there is none. */
   def orElseThrow[E extends Throwable](exceptionSupplier: () -> E): T throws E
 
+  /** The value. The same as `orElseThrow`, under the name `Result` and `Outcome` use. */
+  def getOrThrow(): T = orElseThrow()
+
+  /** The value as an Ok, or `ifEmpty` as the error of an Err. */
+  def toResult[E](ifEmpty: E): Result[T, E] = if isDefined() { Result::ok(get()) } else { Result::err(ifEmpty) }
+
   /** The value, or the result of `supplier`, which runs only when there is none. */
   def orElseGet(supplier: () -> T): T = if isDefined() { get() } else { supplier.call() }
 

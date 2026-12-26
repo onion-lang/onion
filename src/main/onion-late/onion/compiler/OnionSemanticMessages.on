@@ -2603,6 +2603,10 @@ public:
         if items.length > 4 && !java.util.Objects::isNull(items[4]) {
           return appendSuggestion(fromTable(name, items), format(message("suggestion.nestedRecordShape"), [str(items[4]), str(items[3])]))
         }
+      case "RAW_TYPE_NOT_ALLOWED" =>
+        if items.length > 1 {
+          return appendSuggestion(fromTable(name, items), format(message("suggestion.constructorTypeArguments"), [str(items[0]), str(items[1])]))
+        }
       case "INCOMPATIBLE_OPERAND_TYPE" =>
         val operands = typeArray(items[1])
         if str(items[0]) == "?:" && operands.length > 0 && (operands[0] as TypedAST.Type).isBasicType() {

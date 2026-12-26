@@ -517,6 +517,18 @@ println(a.zip(b) { p, q -> p + q }.defects().size)   // 1 ではなく 2
 
 `bind` は最初のエラーで止まります。次の処理が前の値を使うことがあるためです。`do[Outcome]` は `bind` を使います。
 
+### 値を取り出す
+
+名前は `Result` と同じです。
+
+| メソッド | `Ok` のとき | `Bad` のとき |
+|---|---|---|
+| `o.get()` / `o.getOrThrow()` | 値 | すべての欠陥をメッセージに入れて例外を投げる |
+| `o.getOrThrow { ds -> new MyError(ds) }` | 値 | ラムダが作った例外を投げる |
+| `o.getOrElse(v)` / `o.orElseGet { v }` / `o.orNull()` | 値 | `v`、または `null` |
+| `o.recover { ds -> v }` | そのまま | `v` を持つ `Ok` |
+| `o.forEach { v -> }` / `o.exists { v -> }` / `o.toList()` | 値を使う | 何もしない、`false`、`[]` |
+
 ### まとめて読む
 
 `all` は、すべての値か、すべての欠陥を返します。ログファイルのように、読めた値だけでも役に立つときは、`values` と `defects` を使います。
@@ -1166,7 +1178,8 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 - `Option::some(value)` / `Option::none()` / `Option::of(value)`
 - `opt.isDefined()` / `opt.isEmpty()` / `opt.get()` — `get()` は `None` の場合 `NoSuchElementException` を投げる
 - `opt.getOrElse(defaultValue)` / `opt.orElseGet(() -> default)` / `opt.orNull()`
-- `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)`
+- `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)` / `opt.getOrThrow()`
+- `opt.toResult(error)` — 値があれば `Ok`、なければ `error` を持つ `Err`
 - `opt.orElse(otherOption)`
 - `opt.map(f)` / `opt.flatMap(f)` / `opt.filter(predicate)` / `opt.forEach(action)`
 - `opt.contains(value)` / `opt.exists(predicate)`

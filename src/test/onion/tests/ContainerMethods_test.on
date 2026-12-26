@@ -1,0 +1,58 @@
+import {
+  regression.WarningSuite
+}
+
+/** `Option`, `Result` and `Outcome` hand their value out under the same names; E0066 names what `new` could not settle. */
+class ContainerMethodsSpec extends WarningSuite {
+  static val OUTCOMES: String = """
+val good: Outcome[Int] = Outcome::ok(3)
+val bad: Outcome[Int] = Outcome::bad([Defect::of("x", "Int", "p"), Defect::of("y", "Int", "q")])
+"""
+
+  def printed(source: String): String {
+    val shell = captureScript(source, "None", [])
+    assert(shell.result().succeeded(), source)
+    return shell.output().replace("\r", "").trim()
+  }
+
+public:
+  def this {
+    test("an Outcome gives its value or a replacement") {
+      assertEquals("3 3 7 7 2", printed(OUTCOMES +
+        "println([good.getOrThrow(), good.orElseGet { 9 }, bad.orElseGet { 7 }, bad.getOrElse(7), bad.recover { ds -> ds.size }.get()].join(\" \"))"))
+      assertEquals("[3] [] true false", printed(OUTCOMES +
+        "println([good.toList(), bad.toList(), good.exists { v -> v > 2 }, bad.exists { v -> true }].join(\" \"))"))
+    }
+
+    test("a supplier and an action run only where they are needed") {
+      assertEquals("3", printed(OUTCOMES + "good.orElseGet { println(\"no\"); 1 }\nbad.forEach { v -> println(v) }\ngood.forEach { v -> println(v) }"))
+    }
+
+    test("a Bad throws what the caller makes of its defects") {
+      assertEquals("2 defects", printed(OUTCOMES +
+        "try { bad.getOrThrow { ds -> new IllegalStateException(ds.size + \" defects\") } } catch e: IllegalStateException { println(e.message()) }"))
+      assertEquals("true", printed(OUTCOMES +
+        "try { bad.getOrThrow() } catch e: java.util.NoSuchElementException { println(e.message().contains(\"y\")) }"))
+    }
+
+    test("an Option turns into a Result") {
+      assertEquals("Ok(value=1) Err(error=none) 1", printed(
+        "val n: Option[Int] = Option::none()\nprintln([Option::some(1).toResult(\"none\"), n.toResult(\"none\"), Option::some(1).getOrThrow()].join(\" \"))"))
+    }
+
+    test("the value of an Outcome or an Option is not a platform value") {
+      val result = compileWarnings(OUTCOMES + "val a: Int = good.getOrThrow()\nval b: Int = good.get()\nval c: Int = Option::some(1).getOrThrow()\nprintln(a + b + c)")
+      assert(!result.hasErrors())
+      assertEquals(0, warnings(result, "W0015").size())
+    }
+
+    test("E0066 at a new names the type parameters and shows the form") {
+      val text = messages("record P2[A, B](a: A, b: B)\nval x = new P2([1], [])", "Test.on", 10, "\n")
+      assertEquals(["E0066"], errorCodes("record P2[A, B](a: A, b: B)\nval x = new P2([1], [])", "Test.on", 10))
+      assert(text.contains("`new P2[A, B](...)`"), text)
+      assertEquals(["E0066"], errorCodes("val xs: List = [1]", "Test.on", 10))
+    }
+  }
+}
+
+new ContainerMethodsSpec().run()

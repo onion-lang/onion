@@ -73,6 +73,18 @@ sealed interface Outcome[T] {
 
   def getOrElse(defaultValue: T): T = if isOk() { get() } else { defaultValue }
 
+  /** The value, or what `supplier` gives; it is called only for a Bad. */
+  def orElseGet(supplier: () -> T): T = if isOk() { get() } else { supplier.call() }
+
+  /** The value. Throws on a Bad, with every defect in the message. */
+  def getOrThrow(): T = get()
+
+  /** The value. Throws what `exceptionMapper` makes of the defects of a Bad. */
+  def getOrThrow[X extends Throwable](exceptionMapper: List[Defect] -> X): T throws X {
+    if isOk() { return get() }
+    throw exceptionMapper.call(defects())
+  }
+
   def orNull(): T? = if isOk() { get() } else { null }
 
   // ----- combinators -----
@@ -97,6 +109,23 @@ sealed interface Outcome[T] {
   }
 
   def orElse(other: Outcome[T]): Outcome[T] = if isOk() { this } else { other }
+
+  /** The value a Bad is replaced with, worked out from its defects. */
+  def recover(f: List[Defect] -> T): Outcome[T] = if isOk() { this } else { ok(f.call(defects())) }
+
+  def forEach(action: T -> ?): void { if isOk() { action.call(get()) } }
+
+  def exists(predicate: T -> Boolean): Boolean {
+    if !isOk() { return false }
+    return predicate.call(get())
+  }
+
+  /** One element for an Ok, none for a Bad. */
+  def toList(): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    if isOk() { out.add(get()) }
+    return out
+  }
 
   def fold[R](ifBad: List[Defect] -> R, ifOk: T -> R): R = if isOk() { ifOk.call(get()) } else { ifBad.call(defects()) }
 

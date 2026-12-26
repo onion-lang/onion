@@ -236,6 +236,10 @@ private:
   /** Extra context worth saying once, where the plain message leaves a user stuck. */
   static def note(t: Throwable): String? {
     if t is StackOverflowError { return bundleText("runtime.stackOverflowNote") }
+    val message = t.getMessage()
+    if t is NullPointerException && message != null && message.contains("the return value of \"java.util.Map.get(Object)\" is null") {
+      return bundleText("runtime.missingKeyNote")
+    }
     if t is NullPointerException { return bundleText("runtime.nullReferenceNote") }
     return null
   }

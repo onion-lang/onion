@@ -15,6 +15,8 @@ interface NarrowingQuestions {
   def fieldFlowNarrowed(name: String): TypedAST.Type
   /** The path `e` reads, such as `task.due()`, with its type; null when a second read may differ. */
   def stablePath(e: AST.Expression, context: LocalContext): StablePath?
+  /** The same for a lookup `m[k]`. A check on it settles that the key is there, and leaves its type. */
+  def checkedLookup(e: AST.Expression, context: LocalContext): StablePath?
 }
 
 /** A read that gives the same value each time, and what the facts about it go by. */
@@ -38,6 +40,7 @@ public:
  *   !a                   what `a` tells, the other way round
  *   t.due() != null      the same for a path that gives one value each time (StablePaths)
  *   a?.b() != null       neither `a` nor `a.b()` is null where it holds
+ *   k in m               `m[k]` was found where it holds; so do `m.containsKey(k)` and `m[k] != null`
  *
  * A `val` is narrowed for the whole branch. A `var` is reported apart: the caller narrows
  * it only while nothing assigns it (#288, #289).
@@ -132,7 +135,7 @@ final class OnionNarrowings {
   }
 
   static def mayBeChecked(e: Object): Boolean =
-    checkedName(e) != null || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
+    checkedName(e) != null || e is AST.Indexing || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
 
   static def both(positive: Boolean, first: TypeNarrowingAnalysis.NarrowingInfo, second: TypeNarrowingAnalysis.NarrowingInfo): TypeNarrowingAnalysis.NarrowingInfo =
     if positive {
@@ -155,6 +158,7 @@ final class OnionNarrowings {
   /** `e != null`, or `e == null` when not `positive`. `a?.b()` is not null only when `a` is not. */
   def checked(e: AST.Expression, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     if checkedName(e) != null { return nullCheck(e, context, positive, ask) }
+    if e is AST.Indexing { return found(e, context, positive, ask) }
     val on = receiver(e)
     if on == null {
       val path = ask.stablePath(e, context)
@@ -166,6 +170,11 @@ final class OnionNarrowings {
     val known = if positive { first.positive() } else { first.negative() }
     val rest = knowing(known, context, () -> checked(unsafe(e), context, positive, ask))
     return both(positive, first, rest)
+  }
+
+  def found(lookup: AST.Expression, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
+    val read = ask.checkedLookup(lookup, context)
+    return if read == null { nothing() } else { holding(positive, read.fact(), read.tp()) }
   }
 
   def nullCheck(operand: Object, context: LocalContext, positive: Boolean, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
@@ -233,6 +242,12 @@ public:
       return new TypeNarrowingAnalysis.NarrowingInfo(
         none(), merged(left.negative(), right.negative()),
         none(), merged(left.mutableNegative(), right.mutableNegative()))
+    }
+    if condition is AST.MethodCall {
+      val call = condition as AST.MethodCall
+      val asks = call.name() == "containsKey" || call.name() == "contains"
+      if !asks || call.argsList().size() != 1 { return nothing() }
+      return found(new AST.Indexing(call.location(), call.target(), call.argsList().get(0)), context, true, ask)
     }
     if condition is AST.Not {
       val negated = extract((condition as AST.Not).term(), context, ask)

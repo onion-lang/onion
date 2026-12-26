@@ -37,6 +37,54 @@ public:
     return if path == null { null } else { LocalContext::pathFact(path as String) }
   }
 
+  /**
+   * What a check on `m[k]` goes by, for a map and a key that are not reassigned; null for anything else.
+   * It settles only that the key was there: the type of the read stays what it is.
+   */
+  static def lookupFact(node: AST.Expression, term: TypedAST.Term, context: LocalContext): String? {
+    if term is TypedAST.AsInstanceOf { return lookupFact(node, (term as TypedAST.AsInstanceOf).target(), context) }
+    if !(term is TypedAST.Call) { return null }
+    val call = term as TypedAST.Call
+    val held: Object = call.method().returnType()
+    if call.method().name() != "get" || call.parameters().length != 1 ||
+       !(held is TypedAST.TypeVariableType) || (held as TypedAST.TypeVariableType).name() != "V" { return null }
+    val from: Object = if node is AST.Indexing { (node as AST.Indexing).lhs() } else { (node as AST.MethodCall).target() }
+    val by: Object = if node is AST.Indexing { (node as AST.Indexing).rhs() } else { (node as AST.MethodCall).argsList().get(0) }
+    val map = keptLocal(from, call.target(), context) ?: pathOf(call.target(), context)
+    val key = keptLocal(by, call.parameters()[0], context) ?: keyOf(call.parameters()[0], context)
+    return if map == null || key == null { null } else { LocalContext::pathFact((map as String) + "[" + key + "]") }
+  }
+
+  /** A parameter or a `var` that nothing in the body reassigns. */
+  static def keptLocal(node: Object, term: TypedAST.Term, context: LocalContext): String? {
+    if !(node is AST.Id) || context.isReassigned((node as AST.Id).name()) { return null }
+    val local = localOf(term)
+    return if local == null { null } else { "#" + (context.depth() - local.frame()) + ":" + local.index() }
+  }
+
+  static def localOf(term: TypedAST.Term): TypedAST.RefLocal? {
+    if term is TypedAST.RefLocal { return term as TypedAST.RefLocal }
+    if term is TypedAST.AsInstanceOf { return localOf((term as TypedAST.AsInstanceOf).target()) }
+    if term is TypedAST.CallStatic && (term as TypedAST.CallStatic).parameters().length == 1 {
+      val box = term as TypedAST.CallStatic
+      return if box.method().name() == "valueOf" && box.parameters()[0].isBasicType() { localOf(box.parameters()[0]) } else { null }
+    }
+    return null
+  }
+
+  static def keyOf(term: TypedAST.Term, context: LocalContext): String? {
+    if term is TypedAST.StringValue { return "\"" + (term as TypedAST.StringValue).value() + "\"" }
+    if term is TypedAST.IntValue { return "" + (term as TypedAST.IntValue).value() }
+    if term is TypedAST.AsInstanceOf { return keyOf((term as TypedAST.AsInstanceOf).target(), context) }
+    if term is TypedAST.CallStatic {
+      val box = term as TypedAST.CallStatic
+      return if box.method().name() == "valueOf" && box.parameters().length == 1 && box.parameters()[0].isBasicType() {
+        keyOf(box.parameters()[0], context)
+      } else { null }
+    }
+    return pathOf(term, context)
+  }
+
   static def pathOf(term: TypedAST.Term, context: LocalContext): String? {
     if term is TypedAST.AsInstanceOf { return pathOf((term as TypedAST.AsInstanceOf).target(), context) }
     if term is TypedAST.This || term is TypedAST.OuterThis { return "this" }

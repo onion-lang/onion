@@ -49,8 +49,11 @@ final class TypingBodyPass {
   val declarations: DeclarationBodySupport
   val typeBodies: OnionTypeBodies
   val top: TopLevelHost
+  val checkedLookups: java.util.IdentityHashMap[Object, Boolean] = new java.util.IdentityHashMap[Object, Boolean]()
 
 public:
+  def lookupWasChecked(term: TypedAST.Term): Boolean = checkedLookups.containsKey(term)
+
   def this(typing: Typing, unitContext: TypingUnitContext) {
     this.typing = typing
     unit = unitContext.unit
@@ -121,7 +124,10 @@ public:
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
     val mark = typing.mutedBoundErrorMark()
     var result: TypedAST.Term? = dispatch.typed(node, context, expected)
-    if result != null { result = controlHost.narrowedPath(node, result as TypedAST.Term, context) }
+    if result != null {
+      if controlHost.lookupChecked(node, result as TypedAST.Term, context) { checkedLookups.put(result, true) }
+      result = controlHost.narrowedPath(node, result as TypedAST.Term, context)
+    }
     if result != null { typing.put(node, result) }
     // A muted bound error belongs to this result. Report it only when the term is kept (#2538).
     typing.claimMutedBoundErrors(mark, node, result)

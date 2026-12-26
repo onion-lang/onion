@@ -256,6 +256,7 @@ public:
     AssignabilitySupport::fitsWithoutConversion(expected, actual, table())
   def primitiveOfBoxName(name: String): TypedAST.Type =
     OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
+  def lookupWasChecked(term: TypedAST.Term): Boolean = body.lookupWasChecked(term)
   def warnPlatformUnboxing(location: Location, from: String, to: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)

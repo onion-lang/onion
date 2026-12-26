@@ -106,6 +106,7 @@ public:
     foreach unit in units { header.checkImports(typing, session.activate(unit)) }
     outline(units)
     bodies(units, contracts)
+    foreach unit in units { EmptyMapReads::report(unit, units.length == 1, typing.warningReporter_()) }
     foreach unit in units { duplication.run(typing, session.activate(unit)) }
 
     // Effects are inferred across units and erased before optimization and code generation.

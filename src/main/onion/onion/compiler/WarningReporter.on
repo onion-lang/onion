@@ -141,6 +141,12 @@ public:
     report(WarningCategory::MismatchedLookup, location, MessageBundle::apply("warning.W0035", [methodName, given, held].toArray()), null)
   }
 
+  /** `counts[w] += 1` on a map nothing has filled yet. */
+  def emptyMapRead(location: Location?, name: String, numbers: Boolean): void {
+    val key = if numbers { "warning.W0036" } else { "warning.W0036.collection" }
+    report(WarningCategory::EmptyMapRead, location, MessageBundle::apply(key, name), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

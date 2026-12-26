@@ -645,6 +645,8 @@ if n != null { f(n) }
 ```
 
 - Always warned: a lookup that answers null for "nothing here" (`map[k]`, `Map.get`, `Deque.poll()`).
+- A check on the key settles `map[k]`: `if k in map { f(map[k]) }`, `map.containsKey(k)` or `map[k] != null`.
+  The map and the key must not be reassigned.
 - An element read (`xs[i]`, `List.get`, `Iterator.next`, `Map.Entry.getValue`)
   follows the collection. An annotation does not change that:
   `val l: List[Int] = Arrays::asList(..)` is still a Java-made list.
@@ -653,6 +655,25 @@ if n != null { f(n) }
 - A check settles a local. Read a field or a top-level `var` into a `val` first.
 - `xs.add(null)` on a `List[Int]` does not compile. Java code that is handed the
   list can still put a null in it, and a read from `xs` does not warn about that.
+
+### Counting in an empty map (W0036)
+
+`counts[w] += 1` reads the old value first. On a new key there is none, so it throws:
+
+```onion
+val counts: Map[String, Int] = [:]
+foreach w in ["a", "b", "a"] {
+  counts[w] = (counts[w] ?: 0) + 1     // `counts[w] += 1` is W0036
+}
+
+val groups: Map[Int, List[String]] = [:]
+foreach w in ["a", "bb"] {
+  groups.getOrPut(w.length) { [] } << w     // `groups[w.length] << w` is W0036
+}
+```
+
+`words.countBy { w -> w }` and `words.groupBy { w -> w.length }` do the same in one call.
+The warning appears only where nothing else has touched the map yet.
 
 ### Library calls that can return null
 

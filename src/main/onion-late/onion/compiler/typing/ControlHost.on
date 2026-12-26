@@ -64,6 +64,20 @@ public:
     return if fact == null { null } else { new StablePath(fact, term.`type`()) }
   }
 
+  def checkedLookup(e: AST.Expression, context: LocalContext): StablePath? {
+    val term: TypedAST.Term? = typedQuietly(e, context, Absent::noType())
+    if term == null { return null }
+    val fact = StablePaths::lookupFact(e, term, context)
+    return if fact == null { null } else { new StablePath(fact, term.`type`()) }
+  }
+
+  /** Whether `m[k]` was found not to be null, or `k` to be in `m`, on the way here. */
+  def lookupChecked(node: AST.Expression, term: TypedAST.Term, context: LocalContext): Boolean {
+    if !context.hasPathFacts() || !(node is AST.Indexing || node is AST.MethodCall) { return false }
+    val fact = StablePaths::lookupFact(node, term, context)
+    return fact != null && context.getPathNarrowing(fact) != null
+  }
+
   /** `term`, at the type a check on the same path gave it. */
   def narrowedPath(node: AST.Expression, term: TypedAST.Term, context: LocalContext): TypedAST.Term {
     if !context.hasPathFacts() || !StablePaths::mayBe(node) { return term }

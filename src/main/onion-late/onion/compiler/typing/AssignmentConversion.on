@@ -370,7 +370,7 @@ public:
       }
       val target = expected as TypedAST.BasicType
       if TypedAST.TypeRules::isAssignable(asType(host.boxedType(target)), actual) {
-        if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), OnionTypeForms::sourceForm(actual), OnionTypeForms::sourceForm(target)) }
+        if !knownNonNullBoxed(term) && !host.lookupWasChecked(term) { host.warnPlatformUnboxing(node.location(), OnionTypeForms::sourceForm(actual), OnionTypeForms::sourceForm(target)) }
         return host.unboxing(term, target)
       }
     }

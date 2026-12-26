@@ -14,7 +14,17 @@ final class GenericMethodTypeArguments {
   static def constraints(typing: Typing, callNode: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                          classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type,
                          reportErrors: Boolean, joins: Boolean): OnionConstraints =
-    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, classSubst, expectedReturn), method, args, joins)
+    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, unshadowed(classSubst, method), expectedReturn), method, args, joins)
+
+  /** A method's own `T` hides its class's: `static def some[T](value: T)` in `Option[T]`. */
+  static def unshadowed(classSubst: Subst[String, TypedAST.Type], method: TypedAST.Method): Subst[String, TypedAST.Type] {
+    var hidden = false
+    foreach p in method.typeParameters() { if classSubst.containsKey(p.name()) { hidden = true } }
+    if !hidden { return classSubst }
+    val result = new LinkedHashMap[String, TypedAST.Type](classSubst)
+    foreach p in method.typeParameters() { result.remove(p.name()) }
+    return result
+  }
 
   static def mismatch(typing: Typing, node: AST.Node, method: TypedAST.Method, count: Int): void {
     val generic = method.typeParameters().length != 0

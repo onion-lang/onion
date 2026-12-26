@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  java.util.ArrayList
   java.util.HashMap
   java.util.HashSet
   java.util.LinkedHashMap
@@ -26,6 +27,8 @@ final class OnionConstraints {
   val typeParams: TypedAST.TypeParameter[]
   val rootClass: TypedAST.ClassType
   val paramNames: HashSet[String]
+  // Type variables that share a name with one of the method's own, but are the caller's.
+  val foreign: ArrayList[TypedAST.TypeVariableType]
   val bounds: HashMap[String, TypedAST.Type]
   val inferred: HashMap[String, TypedAST.Type]
   val upperConstraints: HashMap[String, TypedAST.Type]
@@ -201,7 +204,45 @@ final class OnionConstraints {
     else { lowerConstraints.put(name, asType(rootClass)) }
   }
 
-  def isOwnParam(t: TypedAST.Type): Boolean = isTypeVariable(t) && paramNames.contains(asTypeVariable(t).name())
+  def isOwnParam(t: TypedAST.Type): Boolean {
+    if !isTypeVariable(t) || !paramNames.contains(asTypeVariable(t).name()) { return false }
+    foreach other in foreign { if other === asTypeVariable(t).declared() { return false } }
+    return true
+  }
+
+  /** The type variables in `t` that are named like one of this method's own. */
+  static def addSameNamed(t: TypedAST.Type, names: Set[String], out: ArrayList[TypedAST.TypeVariableType]): void {
+    if isTypeVariable(t) {
+      if names.contains(asTypeVariable(t).name()) { out.add(asTypeVariable(t).declared()) }
+    } else if isApplied(t) {
+      foreach a in argumentsOf(asApplied(t)) { addSameNamed(a, names, out) }
+    } else if isArray(t) {
+      addSameNamed(asArray(t).base(), names, out)
+    } else if isNullable(t) {
+      addSameNamed(innerOf(t), names, out)
+    } else if isWildcard(t) {
+      addSameNamed(asWildcard(t).upperBound(), names, out)
+      val lower = asWildcard(t).lowerBoundOrNull()
+      if lower != null { addSameNamed(lower as TypedAST.Type, names, out) }
+    }
+  }
+
+  /**
+   * The caller's `B`, where a method `map[B]` is called on a `Box[Pair[A, B]]`: another variable of
+   * the same name, which this call does not settle.
+   */
+  static def foreignVariables(host: InferenceHost, method: TypedAST.Method, names: Set[String]): ArrayList[TypedAST.TypeVariableType] {
+    val out = new ArrayList[TypedAST.TypeVariableType]()
+    if names.isEmpty() { return out }
+    foreach t in host.classArguments() { addSameNamed(t, names, out) }
+    if out.isEmpty() { return out }
+    // A method that calls itself: there the two are one.
+    val own = new ArrayList[TypedAST.TypeVariableType]()
+    foreach t in method.arguments() { addSameNamed(t, names, own) }
+    addSameNamed(method.returnType(), names, own)
+    out.removeAll(own)
+    return out
+  }
 
   /** The type a type variable binds to for `actual`: boxed, widened, or `Int?` boxed inside (#2666). */
   def bindingFor(name: String, actual: TypedAST.Type, returnContext: Boolean): TypedAST.Type {
@@ -566,6 +607,7 @@ public:
       val upper = if upper0 == null { asType(rootClass) } else { upper0 as TypedAST.Type }
       bounds.put(tp.name(), host.substituteClass(upper, true))
     }
+    this.foreign = foreignVariables(host, method, paramNames)
   }
 
   def limitsConflict(): Boolean = conflict

@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/** A generic method called where another type parameter of the same name is in scope. */
+class SameNamedTypeParameterSpec extends ShellSuite {
+public:
+  def this {
+    test("the caller's B and the method's B are two variables") {
+      assertSuccess("x 1 (x, 1)", runScript("""record P[A, B](first: A, second: B)
+class Box[A](val v: A) {
+public:
+  def map[B](f: A -> B): Box[B] = new Box[B](f(v))
+  def pair[B](b: B): Box[P[A, B]] = new Box[P[A, B]](new P(v, b))
+  def keep[B](b: B): Box[A] = pair(b).map { p -> p.first() }
+  def other[B](b: B): Box[B] = pair(b).map { p -> p.second() }
+  def text[B](b: B): Box[String] = pair(b).map { p -> "(" + p.first() + ", " + p.second() + ")" }
+}
+class M {
+public:
+  static def main(args: String[]): String =
+    new Box("x").keep(1).v + " " + new Box("x").other(1).v + " " + new Box("x").text(1).v
+}
+""", "None"))
+    }
+
+    test("a method that calls itself, and a method's T beside its class's") {
+      assertSuccess("3 7", runScript("""class Chain[T](val head: T, val tail: Chain[T]?) {
+public:
+  static def of[T](value: T): Chain[T] = new Chain[T](value, null)
+  static def from[T](xs: List[T], at: Int): Chain[T]? =
+    if at == xs.size { null } else { new Chain[T](xs[at], from(xs, at + 1)) }
+  def length: Int = 1 + (tail?.length ?: 0)
+}
+class M {
+public:
+  static def main(args: String[]): String =
+    "" + Chain::from([1, 2, 3], 0)!!.length + " " + Chain::of(7).head
+}
+""", "None"))
+    }
+  }
+}
+
+new SameNamedTypeParameterSpec().run()

@@ -1,0 +1,65 @@
+import { regression.ShellSuite }
+
+/** Keywords as names, where nothing else could be meant. */
+class SoftKeywordNamesSpec extends ShellSuite {
+public:
+  def this {
+    test("type, record, instance and forward are names of components, fields, parameters and locals") {
+      assertSuccess("NUM 2 [3] b1 forward", runScript("""type Name = String
+enum Kind { NUM, SYM }
+record Token(type: Kind, record: Int)
+class Box { public: var type: Name = "b" }
+class M {
+public:
+  static def show(type: String, instance: Int = 1): String = type + instance
+  static def main(args: String[]): String {
+    val type = new Token(Kind::NUM, 2)
+    var record: List[Int] = [1]
+    record = [3]
+    val forward = "forward"
+    return "" + type.type() + " " + type.record + " " + record + " " + show(type = new Box().type) + " " + forward
+  }
+}
+""", "None"))
+    }
+
+    test("a keyword after a dot or `def` is a member's name") {
+      assertSuccess("true true 7 x", runScript("""import { java.util.function.Predicate }
+class Box {
+public:
+  def is(n: Int): Boolean = n == 1
+  def or[T](other: T): T = other
+  def yield: Int = 7
+}
+def main(args: String[]): String {
+  val big: Predicate[Int] = (x) -> x > 3
+  val b: Box? = new Box()
+  Thread::yield()
+  return "" + big.or((x: Int) -> x == 1).test(1) + " " + b?.is(1) + " " + new Box().yield + " " + new Box().or("x")
+}
+""", "None"))
+    }
+
+    test("foreach, match and a pattern read them too") {
+      assertSuccess("1 2 five 9", runScript("""record P(type: Int)
+def main(args: String[]): String {
+  val out = new StringBuilder()
+  foreach type in [1, 2] { out << type << " " }
+  val type = 5
+  out << (type match { case 5 => "five" case _ => "" }) << " "
+  out << (new P(9) match { case P(record) => record })
+  return out.toString()
+}
+""", "None"))
+    }
+
+    test("the declarations keep their keywords") {
+      def errors(source: String): String = messages(source, "Test.on", 10, "|")
+      assertEquals(errors("type A = Int\nrecord R(a: A)\ninterface Show[T] { def show(x: T): String }\nval r = new R(1)\nprintln(r)\n"), "")
+      assert(!errors("val or = 1\n").isEmpty())
+      assert(!errors("val while = 1\n").isEmpty())
+    }
+  }
+}
+
+new SoftKeywordNamesSpec().run()

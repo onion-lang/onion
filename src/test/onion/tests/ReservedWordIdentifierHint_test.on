@@ -1,7 +1,7 @@
 import { regression.ShellSuite }
 
 /**
- * A hard keyword token (`class`, `type`, `case`, ...) used where an identifier is
+ * A hard keyword token (`class`, `case`, `while`, ...) used where an identifier is
  * expected, e.g. `val class = 5`. Onion lets a reserved word be used as an
  * identifier by escaping it with backticks (`` `class` ``), but the raw
  * expected-token dump (`<ID>, <QUOTED_ID>`) never mentions that. A *soft* keyword
@@ -20,18 +20,18 @@ IO::println(class)
       assert(msgs.contains("`class`"), "expected a hint mentioning backtick-escaped `class`, got: " + msgs)
     }
 
-    test("hints at backtick-escaping for a `type` local inside a method body") {
+    test("hints at backtick-escaping for a `case` local inside a method body") {
       val msgs = messages("""
 class Test {
 public:
   static def main(args: String[]): Int {
-    val type = 5
-    IO::println(type)
+    val case = 5
+    IO::println(case)
     return 0
   }
 }
 """, "test.on", 10, "\n")
-      assert(msgs.contains("`type`"), "expected a hint mentioning backtick-escaped `type`, got: " + msgs)
+      assert(msgs.contains("`case`"), "expected a hint mentioning backtick-escaped `case`, got: " + msgs)
     }
 
     test("does not fire for the correct backtick-escaped form") {

@@ -99,9 +99,9 @@ val s = do[Option] { x <- a; val y = x + 1; yield y }
 
     test("keeps the reserved-word hint outside a do block, even after one") {
       val msgs = messages("""val a = do[Option] { x <- Option::some(1); yield x }
-val type = 5
+val case = 5
 """)
-      assert(msgs.contains("`type`") && !msgs.contains("<-"), msgs)
+      assert(msgs.contains("`case`") && !msgs.contains("<-"), msgs)
     }
   }
 }

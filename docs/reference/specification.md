@@ -22,6 +22,13 @@ yield
 
 Keywords can be used as identifiers by escaping with backticks: `` `class` ``.
 
+Two groups need no backticks where they cannot be keywords:
+
+- `type`, `record`, `instance` and `forward` are names unless a declaration follows: `val type = 1`,
+  `record Token(type: Kind)`, `foreach record in rows { }`.
+- Any keyword but `class`, `this`, `super` and `new` is a name after `.`, `?.` or `::`, and after `def` with a
+  signature: `p.or(q)`, `token.type()`, `Thread::yield()`, `def is(kind: Kind): Boolean`.
+
 `self` is reserved but retired: it is error E0117. Write `this` for the current instance.
 
 ### Identifiers

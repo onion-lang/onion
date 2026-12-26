@@ -1,0 +1,79 @@
+import { regression.ShellSuite }
+
+/** `m[k] = v`, `xs[i] = v` and `xs << v` read the value against what the collection holds. */
+class ElementAssignmentTargetSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("a lambda needs no parameter type") {
+      assertEquals(out("""
+val table: Map[String, (Int) -> Int] = [:]
+table["square"] = x -> x * x
+val steps: List[(Int) -> Int] = []
+steps << (x -> x + 1)
+steps << (x -> x * 10)
+steps[0] = x -> x - 1
+println(table["square"]!!(7))
+println(steps.map { f -> f(5) })
+val compare: java.util.Comparator[String][] = new java.util.Comparator[String][1]
+compare[0] = (a, b) -> a.length - b.length
+println(compare[0].compare("ab", "c"))
+"""), "49\n[4, 50]\n1\n")
+    }
+
+    test("a lambda becomes the Java interface the collection holds") {
+      assertEquals(out("""
+val jobs: Map[String, Runnable] = [:]
+jobs["hello"] = () -> println("hello")
+jobs["hello"]!!.run()
+"""), "hello\n")
+    }
+
+    test("numbers in a list become what the inner list holds") {
+      assertEquals(out("""
+val rows: List[List[Double]] = []
+rows << [1, 2.5]
+val first: Double = rows[0][0]
+println(first + 0.5)
+val ids: List[List[Long]] = []
+ids << [1, 2]
+val id: Long = ids[0][1]
+println(id)
+"""), "1.5\n2\n")
+    }
+
+    test("a generic value takes its type arguments from the collection") {
+      assertEquals(out("""
+class Shape { public: def name(): String = "shape" }
+class Circle extends Shape { public: override def name(): String = "circle" }
+val placed: Map[String, Pair[Shape, Int]] = [:]
+placed["a"] = new Pair(new Circle(), 1)
+val found: List[Option[Shape]] = []
+found << Option::some(new Circle())
+found << Option::none()
+println(placed["a"]!!.first().name())
+println(found.map { o -> o.isDefined() })
+"""), "circle\n[true, false]\n")
+    }
+
+    test("a collection of Object keeps its values as they are") {
+      assertEquals(out("""
+val m: Map[String, Object] = [:]
+m["row"] = [1, 2.5]
+val xs: List[Object] = []
+xs << [1, 2.5]
+xs << 'c'
+println(m)
+println(xs)
+"""), "{row=[1, 2.5]}\n[[1, 2.5], c]\n")
+    }
+
+    test("a value that does not fit is still refused") {
+      assertFailure(-1, runScript("val m: Map[String, List[Int]] = [:]\nm[\"x\"] = \"s\"", "None"))
+      assertFailure(-1, runScript("val xs: List[List[Long]] = []\nxs << [\"s\"]", "None"))
+      assertFailure(-1, runScript("val xs: List[List[Long]] = []\nval ys = [1, 2]\nxs << ys", "None"))
+    }
+  }
+}
+new ElementAssignmentTargetSpec().run()

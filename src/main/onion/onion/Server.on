@@ -95,15 +95,18 @@ public:
     /** The raw query string, or "" when there is none. */
     def query(): String = exchange.getRequestURI().getRawQuery() ?: ""
 
+    /** One query parameter, decoded, or null when the address has none: `req.query("page")` for `?page=2`. */
+    def query(name: String): String? = params().get(name)
+
     /**
      * What `:name` in the route's path matched, decoded: `req.param("id")` under `/todos/:id`.
-     * For the query string, see `params()`.
+     * For the query string, see `query(name)`.
      *
      * Throws IllegalArgumentException if the route has no such name.
      */
     def param(name: String): String {
       if !captured.containsKey(name) {
-        throw new IllegalArgumentException("Server.Request.param: the route has no :" + name)
+        throw new IllegalArgumentException("Server.Request.param: the route has no :" + name + "; for ?" + name + "=..., call query(\"" + name + "\")")
       }
       return captured.get(name)
     }

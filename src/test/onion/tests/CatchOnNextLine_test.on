@@ -1,0 +1,40 @@
+import { regression.ShellSuite }
+
+/** `catch` and `finally` may start the line after the block's `}`, as `else` may. */
+class CatchOnNextLineSpec extends ShellSuite {
+  def out(program: String): String = captureScript(program, "None", []).output()
+
+public:
+  def this {
+    test("in a value, a statement and a method") {
+      assertEquals(out("""
+val port = try { "80x".toInt() }
+  catch e: NumberFormatException { 8080 }
+println(port)
+try { throw new RuntimeException("a") }
+catch e: IllegalStateException { println("state") }
+catch e: RuntimeException { println(e.message) }
+
+finally { println("done") }
+def read(s: String): Int {
+  try { return s.toInt() }
+  // a comment between them
+  catch e: Exception { return -1 }
+}
+println(read("x") + read("5"))
+"""), "8080\na\ndone\n4\n")
+    }
+
+    test("the statement after a try stands on its own") {
+      assertEquals(out("""
+try { println("a") } catch e: Exception { println("b") }
+println("c")
+val xs = [1, 2]
+try { println("d") }
+finally { println("e") }
+[3].forEach { x -> println(x) }
+"""), "a\nc\nd\ne\n3\n")
+    }
+  }
+}
+new CatchOnNextLineSpec().run()

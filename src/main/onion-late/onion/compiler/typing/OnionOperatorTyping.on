@@ -406,7 +406,8 @@ public:
 
   def processShiftExpression(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
     val l0 = typed(node.lhs(), context)
-    val r0 = typed(node.rhs(), context)
+    val slot: TypedAST.Type? = if l0 == null { null } else { host.slotOf(l0 as TypedAST.Term, "add", 1, 0) }
+    val r0 = host.typed(node.rhs(), context, slot as TypedAST.Type)
     if l0 == null || r0 == null { return Absent::noTerm() }
     // Unbox first; an object that does not unbox (`list << elem`) takes the method path.
     var left = host.tryUnboxToInteger(l0 as TypedAST.Term)

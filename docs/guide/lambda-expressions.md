@@ -94,6 +94,15 @@ When the target function type is known, parameter types can be omitted:
 val add: (Int, Int) -> Int = (x, y) -> { return x + y; }
 ```
 
+A collection's element type counts as the target too, in `m[key] = ...`, `xs[i] = ...` and `xs << ...`:
+
+```onion
+val commands: Map[String, (Int) -> Int] = [:]
+commands["square"] = x -> x * x
+val steps: List[(Int) -> Int] = []
+steps << (x -> x + 1)
+```
+
 If the lambda has no explicit function type, the return type is inferred from its body:
 
 ```onion

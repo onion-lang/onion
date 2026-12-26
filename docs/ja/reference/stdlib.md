@@ -3370,6 +3370,7 @@ server.use { req, next ->
 | `param(name)` | `:name` に一致した値。ルートにその名前がなければエラーです |
 | `longParam(name)` | 同じ値を `Long` で返します。整数でなければ 404 です |
 | `params(shape)` | クエリパラメータを record として読みます。record の `json` の shape を渡します。合わなければ 422 です |
+| `query(name)` | クエリパラメータ 1 つ（なければ null）。`?page=2` なら `query("page")` は `2` です |
 | `params()`、`query()` | クエリパラメータの `Map`。生のクエリ文字列（なければ `""`） |
 | `body()`、`bytes()` | UTF-8 テキストとしての本文。送られたままの本文 |
 | `header(name)`、`headers()` | ヘッダー 1 つ（なければ null）。全ヘッダーの `Map` |

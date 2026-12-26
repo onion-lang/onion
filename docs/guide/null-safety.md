@@ -153,6 +153,19 @@ def lenOrDefault(s: String?, default: Int): Int {
 }
 ```
 
+In a loop, `continue` skips a missing value and `break` ends the loop:
+
+```onion
+def total(prices: List[Int?]): Int {
+  var sum = 0
+  foreach p in prices {
+    val price = p ?: continue
+    sum += price
+  }
+  return sum
+}
+```
+
 ## Null Checking with `if`
 
 You can check for `null` using standard `if` statements:

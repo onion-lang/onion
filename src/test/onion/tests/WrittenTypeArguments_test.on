@@ -1,0 +1,53 @@
+import { regression.ShellSuite }
+
+/** `x.ask[Boolean] { f -> ... }`: the written type argument is what the lambda's parameter sees. */
+class WrittenTypeArgumentsSpec extends ShellSuite {
+  val source: String = """import { java.util.concurrent.CompletableFuture }
+record Query(n: Int, reply: CompletableFuture[Boolean])
+class Asker {
+public:
+  def ask[R](make: CompletableFuture[R] -> Query): R {
+    val f = new CompletableFuture[R]()
+    make(f).reply.complete(true)
+    return f.get()
+  }
+  def own: Boolean = ask[Boolean] { f -> new Query(1, f) }
+}
+class Loud extends Asker {
+public:
+  override def ask[R](make: CompletableFuture[R] -> Query): R = super.ask[R]({ f -> make(f) })
+}
+extension Asker { def please[R](make: CompletableFuture[R] -> Query): R = this.ask[R](make) }
+extension[T] List[T] {
+  def into[R](seed: List[R], f: (List[R], T) -> Boolean): List[R] { foreach x in this { f(seed, x) }; return seed }
+  def beside[R](r: R): String = this + " " + r
+}
+"""
+  def result(expression: String): String =
+    successText(runScript(source + "def main(args: String[]): String = \"\" + (" + expression + ")\n", "None"))
+
+public:
+  def this {
+    test("on an instance, through this, super and ?.") {
+      assertEquals("true", result("new Asker().ask[Boolean] { f -> new Query(1, f) }"))
+      assertEquals("true", result("new Asker().ask[Boolean]((f) -> new Query(1, f))"))
+      assertEquals("true", result("new Loud().own"))
+      assertEquals("true", result("(new Asker() as Asker?)?.ask[Boolean] { f -> new Query(1, f) }"))
+    }
+
+    test("on an extension method, whose block's own parameters come from the receiver") {
+      assertEquals("true", result("new Asker().please[Boolean] { f -> new Query(1, f) }"))
+      assertEquals("[s1, s2]", result("[1, 2].into[String]([]) { acc, x -> acc.add(\"s\" + x) }"))
+      assertEquals("[1] a", result("[1].beside[String](\"a\")"))
+      assertEquals("[1] a", result("[1].beside[Int, String](\"a\")"))
+    }
+
+    test("one that does not fit is an error") {
+      assertEquals(["E0034"], allCodes(source + "new Asker().ask[Int, Int] { f -> new Query(1, f) }\n", "T.on", 10))
+      assertEquals(["E0003"], allCodes(source + "new Asker().ask[Strin] { f -> new Query(1, f) }\n", "T.on", 10))
+      assertEquals(["E0003"], allCodes(source + "[1].into[Strin]([]) { acc, x -> acc.add(\"a\") }\n", "T.on", 10))
+    }
+  }
+}
+
+new WrittenTypeArgumentsSpec().run()

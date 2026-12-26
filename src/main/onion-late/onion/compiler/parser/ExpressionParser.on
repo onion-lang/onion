@@ -301,6 +301,8 @@ protected:
         val b: AST.Expression =
           if k2 == K::K_THROW { throwExpression() }
           else if k2 == K::K_RETURN { returnExpression() }
+          else if k2 == K::K_BREAK { breakExpression() }
+          else if k2 == K::K_CONTINUE { continueExpression() }
           else { logicalAnd() }
         a = new AST.Elvis(span(a, b), a, b)
       } else {

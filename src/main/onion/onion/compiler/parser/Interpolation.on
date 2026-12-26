@@ -8,7 +8,7 @@ import {
 /** Both parsers lower interpolation widths to the same padding call (#1966). */
 final class Interpolation {
   static val NUMBER_FORMAT: java.util.regex.Pattern =
-    java.util.regex.Pattern::compile("(?<!:):(?=[-,+ (0]*([1-9]\\d*)?(\\.\\d+)?[dxXofeE%]\\s*$)")
+    java.util.regex.Pattern::compile("(?<!:):(?=(,|[-,+ (0]*([1-9]\\d*)?(\\.\\d+)?[dxXofeE%])\\s*$)")
 
 public:
   static def isDecimal(image: String): Boolean {

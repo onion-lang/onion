@@ -2358,6 +2358,7 @@ val price = 1234.5
 val n = 42
 println("#{price:.2f}")       // 1234.50
 println("#{price:,.2f}")      // 1,234.50
+println("#{price:,}")         // 1,234.5: the decimals stay as they are
 println("#{n:05d}")           // 00042
 println("#{n:x}")             // 2a
 println("#{0.1256:.1%}")      // 12.6%

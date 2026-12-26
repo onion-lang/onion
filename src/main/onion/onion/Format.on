@@ -38,9 +38,10 @@ public:
    * A number by a format as `printf` has it, without the `%`: `",.2f"`, `"05d"`, `"x"`, and `".1%"` for a
    * ratio. `#{x:.2f}` in a string means `Format::number(x, ".2f")`. The letter is `d`, `x`, `X` or `o` for
    * a whole number, and `f`, `e`, `E` or `%` for any. Null gives "null"; a format that does not fit the
-   * number is an `IllegalArgumentException`.
+   * number is an `IllegalArgumentException`. `","` alone groups the digits and keeps the decimals there are.
    */
   static def number(value: Number?, spec: String): String {
+    if spec == "," { return withCommas(value) }
     val parts = NUMBER_SPEC.matcher(spec)
     if !parts.matches() { throw new IllegalArgumentException("not a number format: \"" + spec + "\" (such as \".2f\", \",d\", \"05d\", \"x\", \".1%\")") }
     val width = parts.group(2) ?: ""
@@ -173,6 +174,17 @@ public:
   }
 
 private:
+  static def withCommas(value: Number?): String {
+    if value == null { return "null" }
+    val special = (value is JDouble || value is JFloat) && !JDouble::isFinite(value.doubleValue())
+    if special { return value.toString() }
+    val text = new java.math.BigDecimal(value.toString()).toPlainString()
+    val negative = text.startsWith("-")
+    val body = if negative { text.substring(1) } else { text }
+    val dot = body.indexOf(".")
+    return if dot < 0 { group(body, negative) } else { group(body.substring(0, dot), negative) + body.substring(dot) }
+  }
+
   static val NUMBER_SPEC: java.util.regex.Pattern = java.util.regex.Pattern::compile("([-,+ (0]*)([1-9]\\d*)?(\\.\\d+)?([dxXofeE%])")
 
   /** Whether a formatted number has no digit but 0. */

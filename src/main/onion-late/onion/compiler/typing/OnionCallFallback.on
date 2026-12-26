@@ -45,6 +45,14 @@ final class OnionCallFallback {
     return slots
   }
 
+  static def writtenTypeArguments(node: AST.Node): List[AST.TypeNode] {
+    if node is AST.MethodCall { return (node as AST.MethodCall).typeArgsList() }
+    if node is AST.SafeMethodCall { return (node as AST.SafeMethodCall).typeArgsList() }
+    if node is AST.UnqualifiedMethodCall { return (node as AST.UnqualifiedMethodCall).typeArgsList() }
+    if node is AST.SuperMethodCall { return (node as AST.SuperMethodCall).typeArgsList() }
+    return new ArrayList[AST.TypeNode]()
+  }
+
 public:
   def this(typing: Typing, calls: CallTyping, extensions: OnionExtensionCalls?, overloads: OnionApplicability?) {
     this.host = new CallReach(typing, calls, extensions, overloads)
@@ -138,12 +146,21 @@ public:
     val classSubst = host.hierarchySubstitution(target, method)
     // Resolved arguments keep their positions, so each unifies against its own formal (#256); a
     // lambda like `() -> Option::none()` takes its result type from the call's target type (#3067).
-    val positionalKnownParams = host.retypeTargetTypedClosures(node, method, argList, pre, classSubst, context, expected)
-    val preliminaryMethodSubst = host.inferWithoutDefaults(node, method, positionalKnownParams, classSubst, expected)
+    // Type arguments the call writes settle the lambda's parameters, as for a static call (#233).
+    val typeArgs = writtenTypeArguments(node)
+    val written: Object? = if typeArgs.isEmpty() { null } else { host.explicitSubst(node, method, typeArgs, classSubst) }
+    if written == null && !typeArgs.isEmpty() { return Absent::noTerm() }
+    val positionalKnownParams = if written != null { pre } else {
+      host.retypeTargetTypedClosures(node, method, argList, pre, classSubst, context, expected)
+    }
+    val preliminaryMethodSubst = if written != null { written as Object } else {
+      host.inferWithoutDefaults(node, method, positionalKnownParams, classSubst, expected)
+    }
     val formals = method.arguments()
     val preliminaryExpectedArgs = slotsUnder(formals, classSubst, preliminaryMethodSubst)
     val completed: TypedAST.Term[]? = LambdaArguments::complete(method, positionalKnownParams, CallReachParts::indices(untyped), preliminaryExpectedArgs,
-      (given: TypedAST.Term[]) -> slotsUnder(formals, classSubst, host.inferWithoutDefaults(node, method, given, classSubst, expected)),
+      (given: TypedAST.Term[]) -> slotsUnder(formals, classSubst,
+        if written != null { written as Object } else { host.inferWithoutDefaults(node, method, given, classSubst, expected) }),
       (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))
     if completed == null { return Absent::noTerm() }
     val finalParams = completed as TypedAST.Term[]
@@ -153,7 +170,7 @@ public:
       return Absent::noTerm()
     }
 
-    val finalMethodSubst = host.infer(node, method, finalParams, classSubst, expected)
+    val finalMethodSubst = if written != null { written as Object } else { host.infer(node, method, finalParams, classSubst, expected) }
     val finalExpectedArgs = host.paramArgs(method, classSubst, finalMethodSubst)
     val prepared: TypedAST.Term[]? = host.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
     if prepared == null { return Absent::noTerm() }

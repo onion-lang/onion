@@ -1,0 +1,43 @@
+import { regression.ShellSuite }
+
+/** `x ?: continue` and `x ?: break`, also in the middle of an expression. */
+class ElvisLoopExitSpec extends ShellSuite {
+public:
+  def this {
+    test("skips or ends the loop, with operands already on the stack") {
+      assertSuccess("[111, 122] <a><b> 1 644", runScript("""def three(a: Int, b: Int, c: Int): Int = a * 100 + b * 10 + c
+def skip(xs: List[Int?]): List[Int] {
+  val out: List[Int] = []
+  foreach x in xs { val y = x ?: continue; out << three(1, y, x ?: break) }
+  return out
+}
+def angle(names: List[String?]): String {
+  var s = ""
+  for var i: Int = 0; i < names.size; i++ { s = s + "<" + (names[i] ?: continue) + ">" }
+  return s
+}
+def before(names: List[String?]): Int {
+  var k = 0
+  while true { val t = names[k] ?: break; k++ }
+  return k
+}
+def labelled(xs: List[Int?]): Int {
+  var n = 0
+  outer: foreach i in 0..3 {
+    foreach x in xs { n += three(i, x ?: continue outer, 1) }
+    n += 100000
+  }
+  return n
+}
+def main(args: String[]): String =
+  skip([1, null, 2]) + " " + angle(["a", null, "b"]) + " " + before(["a", null]) + " " + labelled([1, null, 2])
+""", "None"))
+    }
+
+    test("outside a loop it is an error") {
+      assert(!allCodes("def f(x: Int?): Int { return x ?: continue }\n", "Test.on", 10).isEmpty())
+    }
+  }
+}
+
+new ElvisLoopExitSpec().run()

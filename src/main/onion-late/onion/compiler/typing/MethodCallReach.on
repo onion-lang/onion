@@ -180,8 +180,10 @@ public:
   def hierarchySubstitution(receiver: Object, owner: TypedAST.ClassType, selfReceiver: Boolean): Object =
     TypeSubstitution::hierarchySubstitution(receiver as TypedAST.Type, owner, selfReceiver)
   /** Explicit method type arguments; null when they are wrong (reported). */
-  def explicitSubst(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], classSubst: Object): Object {
-    val found = GenericMethodTypeArguments::explicit(typing, node, method, typeArgs, CallReachParts::subst(classSubst))
+  def explicitSubst(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], classSubst: Object): Object =
+    explicitSubstWith(node, method, typeArgs, new TypedAST.Term[0], classSubst)
+  def explicitSubstWith(node: AST.Node, method: TypedAST.Method, typeArgs: java.util.List[AST.TypeNode], args: TypedAST.Term[], classSubst: Object): Object {
+    val found = GenericMethodTypeArguments::explicitWith(typing, node, method, typeArgs, args, CallReachParts::subst(classSubst))
     if found != null { return found }
     return nothing()
   }

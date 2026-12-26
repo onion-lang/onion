@@ -150,10 +150,23 @@ public:
     return TypeSubst::withCast(new TypedAST.CallStatic(asObjectType(container), method, processed as TypedAST.Term[]),
       TypeSubst::result(method.returnType(), cs, methodSubst))
   }
-  /** The formals of a lambda call's static, with what the known arguments pin substituted. */
-  def preliminaryFormals(node: AST.Node, method: TypedAST.Method, knownStatic: TypedAST.Term[], expected: TypedAST.Type?): TypedAST.Type[] {
+  /** The type arguments of a lambda call: the written ones (`xs.to[String] { .. }`), else inferred. A
+   *  method of the library infers them also where some are written. */
+  def lambdaCallSubst(node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[], expected: TypedAST.Type?, last: Boolean): java.util.Map[String, TypedAST.Type]? {
     val cs = classSubst(method.affiliation())
-    val subst = GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, knownStatic, cs, expected as TypedAST.Type)
+    if node is AST.MethodCall && !(node as AST.MethodCall).typeArgsList().isEmpty() && !ExtensionContainers::isBuiltin(method.affiliation().name()) {
+      return GenericMethodTypeArguments::explicitWith(typing, node, method, (node as AST.MethodCall).typeArgsList(), args, cs)
+    }
+    if last { return GenericMethodTypeArguments::infer(typing, node, method, args, cs, expected as TypedAST.Type, true) }
+    return GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, args, cs, expected as TypedAST.Type)
+  }
+  /** The formals of a lambda call's static, with what the known arguments pin substituted. Null when a
+   *  written type argument is wrong (reported). */
+  def preliminaryFormals(node: AST.Node, method: TypedAST.Method, knownStatic: TypedAST.Term[], expected: TypedAST.Type?): TypedAST.Type[]? {
+    val cs = classSubst(method.affiliation())
+    val known = lambdaCallSubst(node, method, knownStatic, expected, false)
+    if known == null { return null }
+    val subst = known as java.util.Map[String, TypedAST.Type]
     val formals = method.arguments()
     val result = new TypedAST.Type[formals.length]
     for var i: Int = 0; i < formals.length; i++ { result[i] = TypeSubstitution::substituteType(formals[i], cs, subst, false) }
@@ -164,7 +177,8 @@ public:
                        dictionaries: Int, argCount: Int): RankedAttempt? {
     val container = method.affiliation()
     val cs = classSubst(container)
-    val finalSubst = GenericMethodTypeArguments::infer(typing, node, method, staticArgs, cs, expected as TypedAST.Type, true)
+    val finalSubst = lambdaCallSubst(node, method, staticArgs, expected, true)
+    if finalSubst == null { return null }
     val finalExpectedArgs = AppliedTypeViews::paramArgs(method, cs, finalSubst)
     val processed: TypedAST.Term[]? = calls.processParamsWithExpected(node, staticArgs, finalExpectedArgs, null)
     if processed == null { return null }

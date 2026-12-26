@@ -208,11 +208,13 @@ final class OnionExtensionCalls {
     val method = host.byReceiverSpecificity(pool.toArray(new TypedAST.Method[0]))[0]
     // Closure slots stay null and are skipped when the known arguments pin the formals (#256).
     val knownStatic = prepend(staticReceiver(target, ext), preliminaryParams)
-    val formals = startingFromEmpty(host.preliminaryFormals(node, method, knownStatic, asType(expected)), method, args, preliminaryParams, untyped, context)
+    val slots: TypedAST.Type[]? = host.preliminaryFormals(node, method, knownStatic, asType(expected))
+    if slots == null { return null }
+    val formals = startingFromEmpty(slots as TypedAST.Type[], method, args, preliminaryParams, untyped, context)
     val lambdas = new ArrayList[Integer]()
     foreach i in untyped { lambdas.add(i + 1) }
     val completed: TypedAST.Term[]? = LambdaArguments::complete(method, knownStatic, lambdas, formals,
-      (given: TypedAST.Term[]) -> host.preliminaryFormals(node, method, given, asType(expected)),
+      (given: TypedAST.Term[]) -> host.preliminaryFormals(node, method, given, asType(expected)) as TypedAST.Type[],
       (i: Int, slot: TypedAST.Type) -> termSlot(host.typed(args[i - 1], context, slot)))
     if completed == null { return null }
     val staticArgs = completed as TypedAST.Term[]

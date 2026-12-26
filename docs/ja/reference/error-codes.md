@@ -2131,6 +2131,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0032` | 現在は報告されません。トップレベルの `val` を読むクラスは、どのファイルから始まっても、設定済みの値を読みます。 |
 | `W0033` | 関数型を型の位置で `Function1[A, B]`（`Function0[R]`、`Function2[A, B, R]` なども）と書いています。`A -> B`、`() -> R`、`(A, B) -> R` と同じ型です。矢印の形で書いてください。`onion migrate` がすべての箇所を書き換えます。`onion.Function1[...]` のような修飾名や `import` では報告しません。 |
 | `W0034` | `String` の `split` は正規表現を受け取りますが、特別な意味を持つ 1 文字を渡しています。`path.split(".")` の結果は空になり、`split("\|")` は 1 文字ごとに分けます。文字そのもので分けるには `path.split(re"\.")` と書きます。結果も `List` になります。 |
+| `W0035` | コレクションに入り得ない値を探しています。`List[Long]` の `longs.contains(1)`、`Map[Int, V]` の `byId.get("7")`、`"a" in numbers` などです。答えはいつも「ない」になります。要素の型の値で探してください（`longs.contains(1L)`） |
 
 ## 診断コード一覧
 

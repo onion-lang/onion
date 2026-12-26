@@ -1,0 +1,77 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  onion.compiler.toolbox.OnionBoxingRules
+  onion.compiler.toolbox.OnionTypeForms
+}
+
+/**
+ * W0035: `longs.contains(1)`, `byId.get("7")` where the keys are `Int`. The Java methods take any
+ * `Object`, so the call compiles and always answers "not there".
+ *
+ * Only a value type is judged: a `String` or an `Integer` equals nothing but its own class, while
+ * two unrelated classes may still call each other equal.
+ */
+final class MismatchedLookup {
+  static val VALUE_TYPES: List[String] = [
+    "java.lang.String", "java.lang.Integer", "java.lang.Long", "java.lang.Short", "java.lang.Byte",
+    "java.lang.Character", "java.lang.Boolean", "java.lang.Double", "java.lang.Float",
+    "java.math.BigDecimal", "java.math.BigInteger"
+  ]
+
+  static val WIDER: List[String] = ["java.lang.Object", "java.lang.Number", "java.lang.Comparable",
+    "java.io.Serializable", "java.lang.constant.Constable", "java.lang.constant.ConstantDesc"]
+
+public:
+  /** The type looked for and the type held, as they are written; null when they may be equal. */
+  static def of(method: TypedAST.Method, params: TypedAST.Term[], subst: java.util.Map[String, TypedAST.Type]): String[]? {
+    if params.length == 0 || !nameOf(method.affiliation()).startsWith("java.util.") { return null }
+    val formals = method.arguments()
+    // `list.remove(1)` takes an index, and `map.put(k, v)` has checked its key.
+    if formals.length == 0 || nameOf(formals[0]) != "java.lang.Object" { return null }
+    val held = heldBy(method.name(), subst)
+    if held == null { return null }
+    val given = params[0].`type`()
+    val looked = valueName(given)
+    val kept = valueName(held)
+    if looked == null || kept == null || looked == kept { return null }
+    // One of them may be a class or an interface that the other is, such as `Object` or `Number`.
+    if !VALUE_TYPES.contains(looked!!) && !VALUE_TYPES.contains(kept!!) { return null }
+    if related(given, held) { return null }
+    val shown = new String[2]
+    shown[0] = OnionTypeForms::sourceForm(given)
+    shown[1] = OnionTypeForms::sourceForm(held)
+    return shown
+  }
+
+private:
+  static def heldBy(name: String, subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type? {
+    if subst.containsKey("K") {
+      if ["get", "containsKey", "remove", "getOrDefault"].contains(name) { return subst.get("K") }
+      return if name == "containsValue" { subst.get("V") } else { null }
+    }
+    return if ["contains", "indexOf", "lastIndexOf", "remove"].contains(name) { subst.get("E") } else { null }
+  }
+
+  /** The class a value of `tp` has when it is boxed; null where the type leaves it open. */
+  static def valueName(tp: TypedAST.Type): String? {
+    if tp is TypedAST.NullableType { return valueName((tp as TypedAST.NullableType).innerType()) }
+    if tp is TypedAST.BasicType { return OnionBoxingRules::boxedClassName(tp as TypedAST.BasicType) }
+    if tp is TypedAST.ClassType && !(tp is TypedAST.TypeVariableType) { return nameOf(tp) }
+    return null
+  }
+
+  static def related(a: TypedAST.Type, b: TypedAST.Type): Boolean {
+    val left = bare(a)
+    val right = bare(b)
+    // A primitive and what its box is: `Comparable`, `Number`, `Object`.
+    if left is TypedAST.BasicType { return WIDER.contains(valueName(right) as String) }
+    if right is TypedAST.BasicType { return WIDER.contains(valueName(left) as String) }
+    return TypedAST.TypeRules::isSuperType(left, right) || TypedAST.TypeRules::isSuperType(right, left)
+  }
+
+  static def bare(tp: TypedAST.Type): TypedAST.Type =
+    if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+}

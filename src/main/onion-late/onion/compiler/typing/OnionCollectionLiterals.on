@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.Items
@@ -126,7 +127,7 @@ final class OnionCollectionLiterals {
     val s = slot as TypedAST.Type
     if s.isBasicType() || s.isNullable() || s.isNullType() || s is TypedAST.WildcardType { return }
     if TypeRelations::isBareNullableTypeVariable(s) || TypeCheckingHelpers::containsTypeVariable(s) { return }
-    host.warnNullToNonNullable(node.location(), s.displayName())
+    host.warnNullToNonNullable(node.location(), OnionTypeForms::sourceForm(s))
   }
 
   /** A primitive element of a literal that adopted `slot`: widened to the slot's own

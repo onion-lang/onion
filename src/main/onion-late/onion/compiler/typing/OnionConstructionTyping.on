@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.Items
@@ -687,7 +688,7 @@ public:
     }
     val targetType = target.`type`()
     if host.isNullableTypeVariable(targetType) {
-      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node.lhs(), Items::of((targetType as TypedAST.TypeVariableType).displayName()))
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node.lhs(), Items::of(OnionTypeForms::sourceForm(targetType as TypedAST.TypeVariableType)))
       return Absent::noTerm()
     }
     if targetType is TypedAST.ObjectType {
@@ -700,11 +701,12 @@ public:
         return Absent::noTerm()
       }
       val m = method as TypedAST.Method
+      host.checkLookup(node, m, params, targetType)
       val elementType = TypeSubst::withClassOnly(m.returnType(), asType(targetType))
       return TypeSubst::withCast(new TypedAST.Call(target, m, host.widenedArguments(target, m, params)), elementType)
     }
     if targetType is TypedAST.NullableType {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.lhs(), Items::of((targetType as TypedAST.NullableType).displayName(), "indexing"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.lhs(), Items::of(OnionTypeForms::sourceForm(targetType as TypedAST.NullableType), "indexing"))
       return Absent::noTerm()
     }
     host.report(SemanticError::INVALID_METHOD_CALL_TARGET, node.lhs(), Items::of(targetType))
@@ -769,7 +771,7 @@ public:
     for var i: Int = 0; i < params.length; i++ {
       val t = params[i].`type`()
       if t is TypedAST.NullableType {
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, untypedArgs[i], Items::of((t as TypedAST.NullableType).displayName(), "arraySize"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, untypedArgs[i], Items::of(OnionTypeForms::sourceForm(t as TypedAST.NullableType), "arraySize"))
         return Absent::noTerm()
       }
     }
@@ -903,7 +905,7 @@ public:
       val f = formals[i]
       if p != null && arg != null && (p as TypedAST.Term).`type`().isNullType() && !f.isBasicType() && !f.isNullable() && !f.isNullType() &&
           !TypeRelations::isBareNullableTypeVariable(f) {
-        host.warnNullToNonNullable((arg as AST.Node).location(), f.displayName())
+        host.warnNullToNonNullable((arg as AST.Node).location(), OnionTypeForms::sourceForm(f))
       }
     }
   }
@@ -1459,7 +1461,7 @@ public:
       else if parameters0[1].`type`() is TypedAST.NullableType { nullableBound = 1 }
       if nullableBound >= 0 {
         val nullable = parameters0[nullableBound].`type`() as TypedAST.NullableType
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, args[nullableBound], Items::of(nullable.displayName(), "rangeBound"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, args[nullableBound], Items::of(OnionTypeForms::sourceForm(nullable), "rangeBound"))
         return Absent::noTerm()
       }
       if parameters0.length == 3 && !(countsInInts(parameters0[0]) && countsInInts(parameters0[1])) {

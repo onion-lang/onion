@@ -61,9 +61,16 @@ public:
   def isTypeVariable(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.TypeVariableType)
   def displayName(tp: TypedAST.Type): String =
-    tp.displayName()
+    onion.compiler.toolbox.OnionTypeForms::sourceForm(tp)
   def ensureTypeAccessible(node: AST.Node, target: TypedAST.ObjectType): Boolean =
     MemberAccess::ensureTypeAccessible(bodyContext, node, target, bodyContext.definition())
+  /** W0035 for `m[k]`, as `m.get(k)` has it. */
+  def checkLookup(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], receiver: TypedAST.Type): void {
+    val mismatch = MismatchedLookup::of(method, params, TypeSubstitution::hierarchySubstitution(receiver, method.affiliation()))
+    if mismatch == null { return }
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().mismatchedLookup(node.location(), method.name(), mismatch[0], mismatch[1])
+  }
   def warnUnreachable(location: Location): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().unreachableCode(location)

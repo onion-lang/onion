@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.SemanticError
@@ -360,7 +361,7 @@ public:
     }
     if actual.isNullType() && !expected.isBasicType() && !expected.isNullable() && !expected.isNullType() &&
        !TypeRelations::isBareNullableTypeVariable(expected) && !suppress {
-      host.warnNullToNonNullable(node.location(), expected.displayName())
+      host.warnNullToNonNullable(node.location(), OnionTypeForms::sourceForm(expected))
     }
     if expected.isBasicType() && !actual.isBasicType() {
       if actual.isNullType() || host.isVoid(expected) {
@@ -369,7 +370,7 @@ public:
       }
       val target = expected as TypedAST.BasicType
       if TypedAST.TypeRules::isAssignable(asType(host.boxedType(target)), actual) {
-        if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), actual.displayName(), target.displayName()) }
+        if !knownNonNullBoxed(term) { host.warnPlatformUnboxing(node.location(), OnionTypeForms::sourceForm(actual), OnionTypeForms::sourceForm(target)) }
         return host.unboxing(term, target)
       }
     }
@@ -424,7 +425,7 @@ private:
       else { fits = TypeRelations::isAssignableWithBoxing(expected, inner, host.table(), true) }
       if fits {
         val items = new Object[2]
-        items[0] = actual.displayName()
+        items[0] = OnionTypeForms::sourceForm(actual)
         items[1] = "assignment"
         host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, items)
         return

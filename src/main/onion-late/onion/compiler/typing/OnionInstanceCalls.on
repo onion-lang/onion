@@ -179,6 +179,7 @@ public:
     }
     val classSubst = host.hierarchySubstitution(target.`type`(), m.affiliation(), TypeSubstitution::isSelfReceiver(target))
     host.checkSplit(m, args)
+    host.checkLookup(node, m, params, classSubst)
     // `() -> Option::none()` takes its result type from the target type (#3067).
     var targetTyped = params
     if host.isEmptyTypeArgs(node.typeArgsList()) {

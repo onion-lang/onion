@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Items
   onion.compiler.LocalContext
@@ -104,7 +105,7 @@ final class OnionConstructorBodies {
       val p: TypedAST.Term? = params[i]
       val f = formals[i]
       if p != null && (p as TypedAST.Term).`type`().isNullType() && !f.isBasicType() && !admitsNull(f) {
-        host.warnNullToNonNullable(args[i].location(), f.displayName())
+        host.warnNullToNonNullable(args[i].location(), OnionTypeForms::sourceForm(f))
       }
     }
   }

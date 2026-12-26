@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.ClosureLocalBinding
@@ -342,7 +343,7 @@ final class OnionBlockElements {
       val expected = host.load("java.lang.Throwable")
       val detected = (expression as TypedAST.Term).`type`()
       if isNullable(detected) {
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(asNullable(detected).displayName(), "throw"))
+        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(OnionTypeForms::sourceForm(asNullable(detected)), "throw"))
       } else if !TypedAST.TypeRules::isSuperType(asType(expected), detected) {
         host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(expected, detected))
       }
@@ -355,7 +356,7 @@ final class OnionBlockElements {
     if lock0 == null { return new TypedAST.NOP(node.location()) }
     val lock = lock0 as TypedAST.Term
     if isNullable(lock.`type`()) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(asNullable(lock.`type`()).displayName(), "synchronized"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.condition(), Items::of(OnionTypeForms::sourceForm(asNullable(lock.`type`())), "synchronized"))
       return new TypedAST.NOP(node.location())
     }
     if lock.isBasicType() {
@@ -607,7 +608,7 @@ final class OnionBlockElements {
     }
     if isNullable(collection.`type`()) {
       // Iterating dereferences the receiver: E0070, as `b.field` and `b[i]` get.
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.collection(), Items::of(asNullable(collection.`type`()).displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.collection(), Items::of(OnionTypeForms::sourceForm(asNullable(collection.`type`()))))
       return new TypedAST.NOP(node.location())
     }
     val elementVar0: ClosureLocalBinding? = context.lookupOnlyCurrentScope(arg.name())
@@ -688,7 +689,7 @@ final class OnionBlockElements {
           val index = context.add(resource.name(), rt, false)
           val binding = new onion.compiler.ClosureLocalBinding(0, index, rt, false, false)
           if isNullable(rt) {
-            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(asNullable(rt).displayName(), "resource"))
+            host.report(SemanticError::NULLABLE_MEMBER_ACCESS, resource, Items::of(OnionTypeForms::sourceForm(asNullable(rt)), "resource"))
           } else if TypedAST.TypeRules::isSuperType(asType(autoCloseable), rt) {
             bindings.add(binding)
             inits.add(initTerm)
@@ -722,7 +723,7 @@ final class OnionBlockElements {
     catchTypes[i] = argType
     val expected = host.load("java.lang.Throwable")
     if isNullable(argType) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(asNullable(argType).displayName(), "catchType"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, argument, Items::of(OnionTypeForms::sourceForm(asNullable(argType)), "catchType"))
       valid[i] = false
     } else if !TypedAST.TypeRules::isSuperType(asType(expected), argType) {
       host.report(SemanticError::INCOMPATIBLE_TYPE, argument, Items::of(expected, argType))
@@ -801,7 +802,7 @@ final class OnionBlockElements {
     val initType = initTerm.`type`()
     if isNullable(initType) {
       // The same null-safety error `p.x` and `b[i]` get, not E0074.
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.init(), Items::of(asNullable(initType).displayName()))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node.init(), Items::of(OnionTypeForms::sourceForm(asNullable(initType))))
       return failedDestructuring(node, context)
     }
     val names = node.namesList()
@@ -810,12 +811,12 @@ final class OnionBlockElements {
     if initType.isArrayType() { return destructureArray(node, context, initTerm, initType) }
     val found: ArrayList[TypedAST.Method]? = accessors(initType)
     if found == null {
-      host.report(SemanticError::NOT_A_RECORD_TYPE, node.init(), Items::of(initType.displayName()))
+      host.report(SemanticError::NOT_A_RECORD_TYPE, node.init(), Items::of(OnionTypeForms::sourceForm(initType)))
       return failedDestructuring(node, context)
     }
     val methods = found as ArrayList[TypedAST.Method]
     if methods.size() != names.size() {
-      host.report(SemanticError::WRONG_BINDING_COUNT, node, Items::of(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), initType.displayName()))
+      host.report(SemanticError::WRONG_BINDING_COUNT, node, Items::of(JInteger::valueOf(methods.size()), JInteger::valueOf(names.size()), OnionTypeForms::sourceForm(initType)))
       return failedDestructuring(node, context)
     }
     val lowered = new ArrayList[TypedAST.ActionStatement]()

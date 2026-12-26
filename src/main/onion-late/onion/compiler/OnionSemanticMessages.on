@@ -445,6 +445,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         null
       }
+    // `i = 1` with no name like it: in some languages the first assignment declares.
+    if suggestion == null && items.length > 6 && isTrue(items[6]) {
+      return appendSuggestion(baseMessage, format1(message("suggestion.declareFirst"), name))
+    }
     return appendSuggestion(baseMessage, suggestion)
   }
 
@@ -590,10 +594,30 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if name == "Array" || name.startsWith("Array[") {
       return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Int[]` / `List[Int]"))
     }
+    val foreign = foreignTypeName(name)
+    if foreign != null { suggestion = format1(message("suggestion.didYouMean"), foreign as String) }
     if name == "Env" { return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Config::getEnv(\"NAME\", \"default\")` / `System::getenv(\"NAME\")")) }
     val missingImport = if extensionHint == null { importFor(name) } else { null }
     val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
     return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
+  }
+
+  /** Other languages' names for a type, mapped to Onion's; null for any other name. */
+  static def foreignTypeName(name: String): String? {
+    name match {
+      case "bool" | "Bool" => return "Boolean"
+      case "str" => return "String"
+      case "integer" | "i32" | "int32" => return "Int"
+      case "i64" | "int64" => return "Long"
+      case "f64" | "float64" | "number" => return "Double"
+      case "Any" | "any" | "AnyRef" => return "Object"
+      case "Unit" | "unit" => return "void"
+      case "dict" | "Dict" | "Dictionary" => return "Map"
+      case "Seq" | "Vec" | "MutableList" => return "List"
+      case "MutableMap" => return "Map"
+      case "MutableSet" => return "Set"
+      case _ => return null
+    }
   }
 
   static def overrideTargetNotFound(items: Object[]): String {
@@ -902,9 +926,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
-      case "listOf" | "mutableListOf" | "arrayOf" => return "[1, 2]"
-      case "mapOf" | "mutableMapOf" => return "[\"a\": 1]"
-      case "setOf" => return "[1, 2].toSet"
+      case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"
+      case "mapOf" | "mutableMapOf" | "Map" => return "[\"a\": 1]"
+      case "setOf" | "Set" => return "[1, 2].toSet"
       case "r" => return if args == "String" { "\"\"\"...\"\"\"` / `re\"...\"" } else { null }
       case _ => return null
     }
@@ -1672,9 +1696,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         suggestion = format1(message("suggestion.didYouMean"), signature("", sibling as TypedAST.Method))
       } else {
         val signatures = new StringBuilder()
-        for var i: Int = 0; i < sameName.size() && i < 3; i++ {
+        val nearest = nearestByCount(sameName, argTypes.length)
+        for var i: Int = 0; i < nearest.size() && i < 3; i++ {
           if i > 0 { signatures.append(", ") }
-          signatures.append(signature("", sameName[i]))
+          signatures.append(signature("", nearest[i]))
         }
         val candidates = format1(message("error.suggestion.candidates"), signatures.toString())
         signaturesListed = true
@@ -1819,6 +1844,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** `16` for `toHexString`: the base a Java conversion names. */
+  /** The overloads, those that take about as many arguments as were given first. */
+  static def nearestByCount(overloads: List[TypedAST.Method], given: Int): List[TypedAST.Method] {
+    val ordered = new ArrayList[TypedAST.Method](overloads)
+    ordered.sort((a: TypedAST.Method, b: TypedAST.Method) ->
+      Math::abs(a.arguments().length - given) - Math::abs(b.arguments().length - given))
+    return ordered
+  }
+
   static def radixOf(name: String): String? = name match {
     case "toHexString" | "toHex" => "16"
     case "toOctalString" => "8"

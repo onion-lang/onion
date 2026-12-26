@@ -136,6 +136,11 @@ public:
     report(WarningCategory::SplitByPattern, location, MessageBundle::apply("warning.W0034", separator), null)
   }
 
+  /** `longs.contains(1)`: a value of `given` never equals one of `held`, so the lookup finds nothing. */
+  def mismatchedLookup(location: Location?, methodName: String, given: String, held: String): void {
+    report(WarningCategory::MismatchedLookup, location, MessageBundle::apply("warning.W0035", [methodName, given, held].toArray()), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

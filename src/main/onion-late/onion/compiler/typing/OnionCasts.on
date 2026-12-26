@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Absent
   onion.compiler.Items
@@ -260,7 +261,7 @@ public:
     if src is AST.ListLiteral { emptyLiteral = (src as AST.ListLiteral).elementsList().isEmpty() }
     if src is AST.MapLiteral { emptyLiteral = (src as AST.MapLiteral).entriesList().isEmpty() }
     if !node.synthetic() && !emptyLiteral && isUncheckedCast(term.`type`(), destination) {
-      host.warnUncheckedCast(node.location(), term.`type`().displayName(), destination.displayName())
+      host.warnUncheckedCast(node.location(), OnionTypeForms::sourceForm(term.`type`()), OnionTypeForms::sourceForm(destination))
     }
     return castTerm(term, destination)
   }

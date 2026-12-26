@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.lang.Boolean as JBoolean
   onion.compiler.AST
   onion.compiler.Items
@@ -63,7 +64,7 @@ final class OnionMemberSelections {
     if isNullable(targetType) {
       // `?.`, `?:`, `!!` or a null check. A top-level script `var` is never narrowed by a
       // null check (#2026): its message names the real way out instead.
-      val displayName = (targetType as TypedAST.NullableType).displayName()
+      val displayName = OnionTypeForms::sourceForm(targetType as TypedAST.NullableType)
       if host.readsTopLevelVar(target) {
         host.report(SemanticError::NULLABLE_MEMBER_ACCESS, targetNode, Items::of(displayName, "topLevelVar"))
       } else {
@@ -84,7 +85,7 @@ public:
     val targetType = target.`type`()
     // A bare [T] ranges over nullable types: plain member access needs a null check first.
     if host.isNullableTypeVariable(targetType) {
-      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of((targetType as TypedAST.TypeVariableType).displayName()))
+      host.report(SemanticError::TYPE_PARAMETER_MAY_BE_NULL, node, Items::of(OnionTypeForms::sourceForm(targetType as TypedAST.TypeVariableType)))
       return noTarget()
     }
     return normalizeTarget(node.target(), target, targetType, false)

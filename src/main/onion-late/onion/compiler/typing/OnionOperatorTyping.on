@@ -28,7 +28,7 @@ import {
 final class OnionOperatorTyping {
   val host: BodyHost
 
-  static def displayOf(x: Object): String = (x as TypedAST.NullableType).displayName()
+  static def displayOf(x: Object): String = onion.compiler.toolbox.OnionTypeForms::sourceForm(x as TypedAST.NullableType)
   static def pair(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term[] {
     val xs = new TypedAST.Term[2]
     xs[0] = a

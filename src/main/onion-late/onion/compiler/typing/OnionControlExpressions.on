@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionTypeForms
   java.util.ArrayList
   onion.compiler.AST
   onion.compiler.Absent
@@ -33,7 +34,7 @@ final class OnionControlExpressions {
 
   def reportNonBooleanCondition(node: AST.Node, actual: TypedAST.Type): void {
     if isNullable(actual) {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(asNullable(actual).displayName(), "condition"))
+      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(OnionTypeForms::sourceForm(asNullable(actual)), "condition"))
     } else {
       host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(TypedAST.BasicType::BOOLEAN, actual))
     }

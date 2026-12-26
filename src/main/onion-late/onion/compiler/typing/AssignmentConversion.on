@@ -361,7 +361,7 @@ public:
       }
     }
     if actual.isNullType() && !expected.isBasicType() && !expected.isNullable() && !expected.isNullType() &&
-       !TypeRelations::isBareNullableTypeVariable(expected) && !suppress {
+       !TypeRelations::isBareNullableTypeVariable(expected) && !(expected is TypedAST.WildcardType) && !suppress {
       host.warnNullToNonNullable(node.location(), OnionTypeForms::sourceForm(expected))
     }
     if expected.isBasicType() && !actual.isBasicType() {

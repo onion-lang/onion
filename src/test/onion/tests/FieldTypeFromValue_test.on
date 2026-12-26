@@ -24,6 +24,33 @@ public:
 println(new C().go())""") == "[z]46k")
     }
 
+    test("a re, duration, file or http literal") {
+      assert(output("""class C {
+  static val DIGITS = re"\d+"
+  val wait = duration"1h30m"
+  val notes = file"notes.txt"
+  val site = http"https://example.com"
+public:
+  def go(): String = "" + DIGITS.matcher("12").matches() + wait.toMinutes() + (notes == null || site == null)
+}
+println(new C().go())""") == "true90false")
+      assert(messages("class C {\n  val p = sql\"SELECT 1\"\n}", "Test.on", 10, "\n").contains("`val p: Type = ...`"))
+    }
+
+    test("a list or map literal of one kind of value") {
+      assert(output("""class C {
+  static val POWER = ["<": 1, "+": 2]
+  val names = ["a", "bc"]
+  val grid = [[1, 2], [3]]
+public:
+  def go(): String {
+    val n: Int = grid[1][0] + 1
+    return names[1].length() + " " + n + " " + POWER["+"]
+  }
+}
+println(new C().go())""") == "2 4 2")
+    }
+
     test("a literal, a negative one too, and an interpolated string") {
       assert(output("""class C {
   var n = 0
@@ -47,7 +74,7 @@ println(new C().go())""") == "1-11.52.5a1truec1")
     }
 
     test("any other value needs the type") {
-      foreach value in ["foo()", "1 + 2", "[1]", "null", "new String(\"a\").length()", "(a: Int) -> a"] {
+      foreach value in ["foo()", "1 + 2", "[]", "[:]", "[1, 2.5]", "[1, foo()]", "null", "new String(\"a\").length()", "(a: Int) -> a"] {
         val found = messages("class C {\n  val n = " + value + "\n}", "Test.on", 10, "\n")
         assert(found.contains("`val n: Type = ...`"), value + ": " + found)
       }

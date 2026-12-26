@@ -53,6 +53,18 @@ ages["alice"] += 1                    // 添字を介した複合代入
 foreach k: String in ages.keySet() { println(k) }
 ```
 
+## セット
+
+セットは、リストに `toSet` を付けて書きます。要素の型は、セットに期待される型に合わせます。
+
+```onion
+val primes = [2, 3, 5].toSet          // Set[Int]。この順序を保つ
+val ids: Set[Long] = [1, 2].toSet
+val seen: Set[String] = [].toSet      // 空のセット。後から追加できる
+seen << "a"
+println(3 in primes)                  // true
+```
+
 ## 空リテラル
 
 `[]` と `[:]` は自身の要素型を持たないため、コンパイラは周囲の文脈から型を決定します。これは `val` 宣言・戻り値・フィールド初期化子ではすでに機能していましたが、**引数位置**でも動作するようになりました。期待される引数の型が要素型を与えます：

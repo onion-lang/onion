@@ -90,7 +90,7 @@ public:
           val text = context.syntaxText((on as AST.Id).name())
           if text != null { return host.simple(new AST.StringLiteral(n.location(), text), context, expected) }
         }
-        return host.memberSelection(n, context)
+        return host.memberSelection(n, context, expected)
       case n: AST.StaticMethodCall => return host.staticMethodCall(n, context, expected)
       case n: AST.StringInterpolation => return host.stringInterpolation(n, context)
       case n: AST.Addition => return host.addition(n, context)

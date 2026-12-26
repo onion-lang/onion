@@ -94,6 +94,28 @@ final class OnionAdditions {
     return host.tryOperatorMethod(node, "+", new TypedAST.AsInstanceOf(left, both), new TypedAST.AsInstanceOf(right, both))
   }
 
+  /**
+   * `tokens + [new At(new End(), i)]`: a literal beside a list, map or set is typed as that one,
+   * as it is where the type is written down.
+   */
+  def literalBeside(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    if isLiteral(node.rhs()) && sameCollection(left, right) {
+      val fitted: TypedAST.Term? = host.typedQuietly(node.rhs(), context, left.`type`())
+      return if fitted == null { null } else { host.tryOperatorMethod(node, "+", left, fitted as TypedAST.Term) }
+    }
+    if isLiteral(node.lhs()) && sameCollection(right, left) {
+      val fitted: TypedAST.Term? = host.typedQuietly(node.lhs(), context, right.`type`())
+      return if fitted == null { null } else { host.tryOperatorMethod(node, "+", fitted as TypedAST.Term, right) }
+    }
+    return null
+  }
+
+  static def isLiteral(e: AST.Expression): Boolean =
+    e is AST.ListLiteral || e is AST.MapLiteral || OnionArgumentRetyping::setLiteral(e) != null
+
+  static def sameCollection(a: TypedAST.Term, b: TypedAST.Term): Boolean =
+    isApplied(a.`type`()) && isApplied(b.`type`()) && asApplied(a.`type`()).raw().name() == asApplied(b.`type`()).raw().name()
+
   /** A primitive boxed for concatenation; null (E0021 reported) for `void`. */
   def boxForConcat(node: AST.Expression, term: TypedAST.Term): TypedAST.Term? {
     if !term.isBasicType() { return term }
@@ -174,6 +196,7 @@ public:
     var result: TypedAST.Term? = numericAddition(node, l, r)
     if result == null { result = plusOperator(node, l, r) }
     if result == null { result = listsOfSubtype(node, l, r) }
+    if result == null { result = literalBeside(node, l, r, context) }
     if result == null { result = concatenationOrReport(node, l, r) }
     if result == null { return Absent::noTerm() }
     return result as TypedAST.Term

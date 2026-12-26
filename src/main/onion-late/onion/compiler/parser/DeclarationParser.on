@@ -2,6 +2,7 @@ module onion.compiler.parser
 
 import {
   java.util.ArrayList
+  java.util.Arrays
   java.util.Collections
   java.util.List as JList
   onion.compiler.AST
@@ -889,10 +890,55 @@ protected:
     if init is AST.StringLiteral || init is AST.StringInterpolation {
       return new AST.TypeNode(init.location(), new AST.ReferenceType("java.lang.String", true), false)
     }
+    if init is AST.UnqualifiedMethodCall {
+      val made = schemeType(init as AST.UnqualifiedMethodCall)
+      return if made == null { null } else { new AST.TypeNode(init.location(), new AST.ReferenceType(made as String, true), false) }
+    }
+    if init is AST.ListLiteral {
+      val element = sharedDescriptor((init as AST.ListLiteral).elementsList())
+      return if element == null { null } else { collectionType(init, "java.util.List", Collections::singletonList(element as AST.TypeDescriptor)) }
+    }
+    if init is AST.MapLiteral {
+      val keys = new ArrayList[AST.Expression]()
+      val values = new ArrayList[AST.Expression]()
+      foreach entry in (init as AST.MapLiteral).entriesList() { keys.add(entry.first()); values.add(entry.second()) }
+      val key = sharedDescriptor(keys)
+      val value = sharedDescriptor(values)
+      if key == null || value == null { return null }
+      return collectionType(init, "java.util.Map", Arrays::asList(key as AST.TypeDescriptor, value as AST.TypeDescriptor))
+    }
     val value = if init is AST.Negate { (init as AST.Negate).term() } else { init }
     val kind = literalKind(value)
     if kind == null { return null }
     return new AST.TypeNode(init.location(), new AST.PrimitiveType(kind as AST.PrimitiveTypeKind), false)
+  }
+
+  static def collectionType(init: AST.Expression, name: String, args: JList[AST.TypeDescriptor]): AST.TypeNode =
+    new AST.TypeNode(init.location(), new AST.ParameterizedType(new AST.ReferenceType(name, true), args), false)
+
+  /** The type every one of `values` names, such as `Int` in `[1, 2]`; null when one names none or another. */
+  static def sharedDescriptor(values: JList[AST.Expression]): AST.TypeDescriptor? {
+    var shared: AST.TypeDescriptor? = null
+    foreach value in values {
+      val named = namedType(value)
+      if named == null { return null }
+      val desc = (named as AST.TypeNode).desc()
+      if shared != null && shared.toString() != desc.toString() { return null }
+      shared = desc
+    }
+    return shared
+  }
+
+  /** The class `re"..."` and the other built-in literals make; null for a call, `re(text)` included. */
+  static def schemeType(call: AST.UnqualifiedMethodCall): String? {
+    val args = call.argsList()
+    // The prefix and the text of a literal are one token, so they stand at one place.
+    if args.size() != 1 || !(args.get(0) is AST.StringLiteral) || args.get(0).location() != call.location() { return null }
+    val name = call.name()
+    if name == "re" { return "java.util.regex.Pattern" }
+    if name == "file" { return "onion.FileResource" }
+    if name == "http" { return "onion.HttpResource" }
+    return if name == "duration" { "java.time.Duration" } else { null }
   }
 
   static def literalKind(e: AST.Expression): AST.PrimitiveTypeKind? {

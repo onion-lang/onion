@@ -8,6 +8,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.SemanticError
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
   onion.compiler.typing.session.TypingUnitContext
@@ -50,6 +51,7 @@ final class TypingBodyPass {
   val typeBodies: OnionTypeBodies
   val top: TopLevelHost
   val notFound: java.util.IdentityHashMap[AST.Node, Boolean] = new java.util.IdentityHashMap[AST.Node, Boolean]()
+  val settled: java.util.IdentityHashMap[AST.Expression, TypedAST.Type] = new java.util.IdentityHashMap[AST.Expression, TypedAST.Type]()
   val checkedLookups: java.util.IdentityHashMap[Object, Boolean] = new java.util.IdentityHashMap[Object, Boolean]()
 
 public:
@@ -373,8 +375,28 @@ public:
     return true
   }
 
+  /**
+   * What `typeIt` makes of `[1, 2].toSet`. Where a `Set[Long]` is expected, the list in it is a `List[Long]`,
+   * as `[1, 2]` itself is where a `List[Long]` is expected.
+   */
+  def setOf(node: AST.Expression, context: LocalContext, expected: TypedAST.Type, typeIt: () -> TypedAST.Term): TypedAST.Term {
+    val list = OnionArgumentRetyping::setLiteral(node)
+    if list == null || java.util.Objects::isNull(expected) { return typeIt.call() }
+    val wanted: TypedAST.Type = if expected is TypedAST.NullableType { (expected as TypedAST.NullableType).innerType() } else { expected }
+    if !Types::isApplied(wanted) || Types::asApplied(wanted).raw().name() != "java.util.Set" { return typeIt.call() }
+    settled.put(list, host.listOf(Types::asApplied(wanted).typeArguments()[0]))
+    val fitted = typing.withSuppressedReporting(() -> typeIt.call())
+    if fitted == null { settled.remove(list) }
+    val made = typeIt.call()
+    settled.remove(list)
+    return made
+  }
+
   // Expression rules used by OnionExpressionDispatch.
   def methodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    return setOf(node, context, expected, () -> plainMethodCall(node, context, expected))
+  }
+  def plainMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     val made: TypedAST.Term? = withFunctionValues(node, node.argsList(), context, () -> calls.typeMethodCall(node, context, expected))
     return if made == null { Absent::noTerm() } else { calls.throughAccessor(made as TypedAST.Term) }
@@ -384,8 +406,8 @@ public:
     references.trailingLambda(node, context)
     return withFunctionValues(node, node.argsList(), context, () -> calls.typeUnqualifiedMethodCall(node, context, expected)) as TypedAST.Term
   }
-  def memberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
-    calls.typeMemberSelection(node, context)
+  def memberSelection(node: AST.MemberSelection, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
+    setOf(node, context, expected, () -> calls.typeMemberSelection(node, context))
   def staticMethodCall(node: AST.StaticMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     references.trailingLambda(node)
@@ -495,7 +517,9 @@ public:
       case n: AST.DoubleLiteral => return new TypedAST.DoubleValue(n.location(), n.value())
       case n: AST.BooleanLiteral => return new TypedAST.BoolValue(n.location(), n.value())
       case n: AST.NullLiteral => return new TypedAST.NullValue(n.location())
-      case n: AST.ListLiteral => return literals.typeListLiteral(n, context, expected)
+      case n: AST.ListLiteral =>
+        val fixed = settled.get(n)
+        return literals.typeListLiteral(n, context, if fixed == null { expected } else { fixed as TypedAST.Type })
       case n: AST.MapLiteral => return literals.typeMapLiteral(n, context, expected)
       case n: AST.CurrentInstance => return names.typeCurrentInstance(n, context)
       case n: AST.Id => return identifier(n, context, expected)

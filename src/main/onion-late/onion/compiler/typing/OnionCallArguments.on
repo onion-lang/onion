@@ -148,6 +148,25 @@ public:
     return helpers.fillDefaultArguments(processed as TypedAST.Term[], method)
   }
 
+  /** The error items of a call that leaves out a parameter: the types it gives, and the one given for each parameter. */
+  static def missingArgument(method: TypedAST.Method, params: TypedAST.MethodArgument[], given: TypedAST.Term[]): Object[] {
+    val slots = new TypedAST.Type[given.length]
+    val written = new java.util.ArrayList[TypedAST.Type]()
+    for var i: Int = 0; i < given.length; i++ {
+      val term: TypedAST.Term? = given[i]
+      if term != null {
+        slots[i] = (term as TypedAST.Term).`type`()
+        written.add(slots[i])
+      }
+    }
+    val items = new Object[15]
+    items[0] = method.affiliation()
+    items[1] = method.name()
+    items[2] = written.toArray(new TypedAST.Type[written.size()])
+    items[14] = Items::of(params, slots)
+    return items
+  }
+
   /** Whether `value` is a lambda whose parameter types the other arguments of a generic method may give. */
   static def waitsForTypes(value: AST.Expression, method: TypedAST.Method): Boolean {
     if method.typeParameters().length == 0 || !(value is AST.ClosureExpression) { return false }
@@ -232,11 +251,12 @@ public:
     if missingRequired {
       // A held-back default is not typed yet (#3261): report what the call gave, so the error
       // carries the hint that names the later `val` the default waits for.
-      var count = withDefaults.length
-      if host.defaultsPending(method) {
-        count = 0
-        while count < withDefaults.length && filled[count] { count++ }
+      if !host.defaultsPending(method) {
+        host.report(SemanticError::METHOD_NOT_FOUND, node, missingArgument(method, withDefaults, result))
+        return Absent::noTerms()
       }
+      var count = 0
+      while count < withDefaults.length && filled[count] { count++ }
       val reported = new TypedAST.Type[count]
       for var i: Int = 0; i < count; i++ { reported[i] = withDefaults[i].argType() }
       host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(method.affiliation(), method.name(), reported))

@@ -9,6 +9,7 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Types::*
   onion.compiler.toolbox.MessageBundle
+  onion.compiler.typing.TypeSubstitution
   onion.compiler.toolbox.Similarity
   onion.compiler.toolbox.Systems
   onion.compiler.toolbox.OnionTypeForms
@@ -1424,6 +1425,80 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return null
   }
 
+  /**
+   * What is wrong with the arguments of a call that one method or constructor could take: too many, one
+   * missing, or the first of the wrong type. Null when they all look right, or their types are not known.
+   */
+  static def argumentHint(params: TypedAST.Type[], names: String[]?, required: Int, args: TypedAST.Type[]): String? {
+    foreach a: Object? in args { if a == null { return null } }
+    if args.length > params.length {
+      return format(message("suggestion.argumentsTooMany"), [String::valueOf(params.length), String::valueOf(args.length)])
+    }
+    for var i: Int = 0; i < args.length; i++ {
+      if !argPassable(params[i], args[i]) {
+        val at = if names != null { (i + 1) + " (`" + (names as String[])[i] + "`)" } else { String::valueOf(i + 1) }
+        return format(message("suggestion.argumentType"), [at, typeName(args[i]), typeName(params[i])])
+      }
+    }
+    if args.length < required {
+      val next = typeName(params[args.length])
+      val shown = if names != null { "`" + (names as String[])[args.length] + ": " + next + "`" } else { (args.length + 1) + " (`" + next + "`)" }
+      return format1(message("suggestion.argumentMissing"), shown)
+    }
+    return null
+  }
+
+  /** The same for a call matched by parameter: `slots` holds the type given for each one, null where none is. */
+  static def slotHint(params: TypedAST.MethodArgument[], slots: TypedAST.Type[]): String? {
+    if params.length != slots.length { return null }
+    for var i: Int = 0; i < params.length; i++ {
+      val given: Object? = slots[i]
+      // By name: a position would be the parameter's, not the argument's (#3410).
+      val at = "`" + params[i].name() + "`"
+      if given != null && !argPassable(params[i].argType(), given) {
+        return format(message("suggestion.argumentType"), [at, typeName(given as Object), typeName(params[i].argType())])
+      }
+    }
+    for var i: Int = 0; i < params.length; i++ {
+      val given: Object? = slots[i]
+      if given == null && params[i].defaultValue().isEmpty() {
+        return format1(message("suggestion.argumentMissing"), "`" + params[i].name() + ": " + typeName(params[i].argType()) + "`")
+      }
+    }
+    return null
+  }
+
+  static def parameterNames(definition: Object, count: Int): String[]? {
+    var arguments: TypedAST.MethodArgument[]? = null
+    if definition is TypedAST.MethodDefinition { arguments = (definition as TypedAST.MethodDefinition).argumentsWithDefaults() }
+    if definition is TypedAST.ConstructorDefinition { arguments = (definition as TypedAST.ConstructorDefinition).argumentsWithDefaults() }
+    if arguments == null || (arguments as TypedAST.MethodArgument[]).length < count { return null }
+    val names = new String[count]
+    for var i: Int = 0; i < count; i++ {
+      names[i] = (arguments as TypedAST.MethodArgument[])[i].name()
+      if names[i].matches("arg\\d+") { return null }
+    }
+    return names
+  }
+
+  /** The one method that could be meant: the only one, or the only one with this many arguments. */
+  static def methodArgumentHint(target: Object?, methods: List[TypedAST.Method], args: TypedAST.Type[]): String? {
+    val sameCount = new ArrayList[TypedAST.Method]()
+    foreach m in methods { if shownArguments(m).length == args.length { sameCount.add(m) } }
+    val meant = if methods.size() == 1 { methods } else { sameCount }
+    if meant.size() != 1 || meant[0].isVararg() { return null }
+    val written = shownArguments(meant[0])
+    var params = written
+    if isApplied(target) && !Modifier::isStatic(meant[0].modifier()) {
+      // `add(E)` of a `List[Int]` takes an `Int`.
+      val none = TypeSubstitution::noSubst()
+      val known = TypeSubstitution::hierarchySubstitution(asType(target as Object), meant[0].affiliation())
+      params = new TypedAST.Type[written.length]
+      for var i: Int = 0; i < params.length; i++ { params[i] = TypeSubstitution::substituteType(written[i], known, none, false) }
+    }
+    return argumentHint(params, parameterNames(meant[0], params.length), meant[0].minArguments(), args)
+  }
+
   static def nullableArgumentHint(found: Object[]): String =
     format(message("suggestion.nullableArgument"), [String::valueOf((found[0] as JInteger).intValue() + 1), typeName(found[2]), typeName(found[1])])
 
@@ -1500,10 +1575,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       var sibling: TypedAST.Method? = null
       val headStatic = Modifier::isStatic(sameName[0].modifier())
       foreach m in asObjectType(targetType as Object).methods() {
-        if sibling == null && m.name() != name && m.name().startsWith(name) && !Modifier::isPrivate(m.modifier()) &&
+        if sibling == null && m.name() != name && m.name().startsWith(name) && m.name().indexOf("$") < 0 && !Modifier::isPrivate(m.modifier()) &&
             Modifier::isStatic(m.modifier()) == headStatic && m.arguments().length == argTypes.length {
           var fits = true
           for var i: Int = 0; i < argTypes.length; i++ { if !argPassable(m.arguments()[i], argTypes[i]) { fits = false } }
+          // `xs.add("x")` is not mended by `addLast`, which takes the same.
+          foreach own in sameName { if erasedArguments(own) == erasedArguments(m) { fits = false } }
           if fits { sibling = m }
         }
       }
@@ -1530,6 +1607,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         if signatures.size() < 3 && seen.add(erasedArguments(m)) { signatures.add(signature("", m)) }
       }
       suggestion = format1(message("error.suggestion.candidates"), String::join(", ", signatures))
+      if signatures.size() == 1 && argTypes.length > 0 {
+        val params = shownArguments(extensions[0])
+        val found = argumentHint(params, null, params.length, argTypes)
+        if found != null { suggestion = andThen(suggestion, found as String) }
+      }
     } else if !extensionCandidates.isEmpty() {
       val signatures = new StringBuilder()
       for var i: Int = 0; i < extensionCandidates.size() && i < 3; i++ {
@@ -1619,6 +1701,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     var listWanted: String? = null
     foreach m in sameName { if listWanted == null { listWanted = arrayForList(m.arguments(), argTypes) } }
     if listWanted != null { withListHint = andThen(withListHint, listWanted as String) }
+    // A call matched by parameter name says which one it left out.
+    if items.length > 14 && items[14] != null {
+      val found = slotHint(objects(items[14])[0] as TypedAST.MethodArgument[], objects(items[14])[1] as TypedAST.Type[])
+      if found != null { return appendSuggestion(baseMessage, andThen(withListHint, found as String)) }
+    }
+    // The arguments themselves, unless a more precise hint names one or the call has another shape.
+    val argumentsTyped = !(items.length > 10 && items[10] != null)
+    if argumentsTyped && nullableArg == null && listWanted == null && listHint == null {
+      val found = methodArgumentHint(targetType, if sameName.isEmpty() { extensionCandidates } else { sameName }, argTypes)
+      if found != null { withListHint = andThen(withListHint, found as String) }
+    }
     var roots: List[String]? = null
     var via: List[String]? = null
     foreach m in sameName {
@@ -1748,7 +1841,29 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         }
       }
     }
-    val withNullable = if nullableHint != null { andThen(suggestion, nullableHint as String) } else { suggestion }
+    var withNullable = if nullableHint != null { andThen(suggestion, nullableHint as String) } else { suggestion }
+    if constructors != null && nullableHint == null && slotTypes == null {
+      val all = constructors as TypedAST.ConstructorRef[]
+      var meant: TypedAST.ConstructorRef? = if all.length == 1 { all[0] } else { null }
+      if all.length > 1 {
+        var count = 0
+        foreach c: TypedAST.ConstructorRef in all { if c.getArgs().length == argTypes.length { count++; meant = c } }
+        if count != 1 { meant = null }
+      }
+      if meant != null && !(meant as TypedAST.ConstructorRef).isVararg() && arrayForList((meant as TypedAST.ConstructorRef).getArgs(), argTypes) == null {
+        val c = meant as TypedAST.ConstructorRef
+        val params = c.getArgs()
+        val found = argumentHint(params, parameterNames(c, params.length), c.minArguments(), argTypes)
+        if found != null { withNullable = andThen(withNullable, found as String) }
+      }
+    }
+    if constructors != null && nullableHint == null && slotTypes != null && (constructors as TypedAST.ConstructorRef[]).length == 1 {
+      val only: Object = (constructors as TypedAST.ConstructorRef[])[0]
+      if only is TypedAST.ConstructorDefinition {
+        val found = slotHint((only as TypedAST.ConstructorDefinition).argumentsWithDefaults(), slotTypes as TypedAST.Type[])
+        if found != null { withNullable = andThen(withNullable, found as String) }
+      }
+    }
     return appendSuggestion(baseMessage, withHeldBackDefault(withNullable, "class " + typeName(typeRef), roots, via))
   }
 

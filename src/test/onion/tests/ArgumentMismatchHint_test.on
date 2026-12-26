@@ -1,0 +1,46 @@
+import { regression.CompilerSuite }
+
+/** A call whose arguments do not fit says which one, and what it wants. */
+class ArgumentMismatchHintSuite extends CompilerSuite {
+  def text(source: String): String = messages(source, "Args.on", 10, "\n")
+
+public:
+  def this {
+    test("the argument of the wrong type is named with its parameter") {
+      val m = text("record User(name: String, age: Int)\nnew User(\"a\", \"b\")\n")
+      assert(m.contains("2 (`age`)"))
+      assert(m.contains("`Int`"))
+      val f = text("class Repo { public: def find(id: Long, deep: Boolean): String = \"\" }\nnew Repo().find(1, 1)\n")
+      assert(f.contains("2 (`deep`)"))
+    }
+    test("a missing argument is named with its type") {
+      assert(text("def g(a: Int, b: String = \"z\"): String = b * a\nprintln(g())\n").contains("`a: Int`"))
+      assert(text("def g(a: Int, b: String = \"z\"): String = b * a\nprintln(g(b = \"q\"))\n").contains("`a: Int`"))
+      assert(text("class P(val a: Int, val b: String = \"x\") {}\nnew P(b = \"q\")\n").contains("`a: Int`"))
+    }
+    test("a constructor with a default names the wrong argument") {
+      assert(text("class Repo(val url: String, val n: Int = 3) {}\nnew Repo(1)\n").contains("`url`"))
+    }
+    test("too many arguments are counted") {
+      val m = text("def g(a: Int, b: String = \"z\"): String = b * a\nprintln(g(1, \"a\", 2))\n")
+      assert(m.contains(format("suggestion.argumentsTooMany", "2", "3")))
+    }
+    test("an element of the wrong type is told the list's own type") {
+      val m = text("val xs = [1]\nxs.add(\"x\")\n")
+      assert(m.contains(format("suggestion.argumentType", "1", "String", "Int")))
+      assert(!m.contains("addLast"))
+    }
+    test("several candidates that could be meant get no guess") {
+      val m = text("println(Math::abs(\"x\"))\n")
+      assert(!m.contains(format("suggestion.argumentType", "1", "String", "Int")))
+    }
+  }
+
+  def format(key: String, first: String, second: String): String = format(key, first, second, "")
+  def format(key: String, first: String, second: String, third: String): String {
+    val bundle = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault())
+    return java.text.MessageFormat::format(bundle.getString(key), first, second, third)
+  }
+}
+
+new ArgumentMismatchHintSuite().run()

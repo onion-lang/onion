@@ -247,6 +247,9 @@ public:
 No method matches the call. If the name exists with other argument types, the message lists the
 available signatures. If a method that the call could reach has a similar name, the message suggests it.
 
+When only one signature could be meant, a hint says which argument has the wrong type, which one is
+missing, or that there are too many. `E0021` does the same for a constructor.
+
 ### `E0006` — Ambiguous method
 
 Two overloads are equally applicable to the call and neither is more specific than

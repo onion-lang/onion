@@ -1,0 +1,43 @@
+import {
+  regression.ShellSuite
+}
+
+/** The cause of an exception may be null, as `Throwable` documents. */
+class ExceptionCauseSpec extends ShellSuite {
+public:
+  def printed(source: String): String = captureScript(source, "None", []).output().trim()
+
+  def this {
+    test("an exception of one's own leaves its cause out") {
+      assertEquals("no disk null", printed("""
+class DeployFailed(msg: String, cause: Throwable? = null) extends RuntimeException(msg, cause)
+val e = new DeployFailed("no disk")
+println(e.getMessage() + " " + e.getCause())
+"""))
+    }
+
+    test("an exception of one's own hands its cause on") {
+      assertEquals("io", printed("""
+class DeployFailed(msg: String, cause: Throwable? = null) extends RuntimeException(msg, cause)
+val e = new DeployFailed("no disk", new java.io.IOException("io"))
+println(e.getCause()!!.getMessage())
+"""))
+    }
+
+    test("a nullable cause goes to a Java exception") {
+      assertEquals("java.io.IOException: x", printed("""
+def wrap(cause: Throwable?): Exception = new java.io.IOException("x", cause)
+println(wrap(null))
+"""))
+    }
+
+    test("a class that is not an exception still refuses null") {
+      assertFailure(-1, runScript("""
+class Holder(cause: Throwable) { public: def show(): String = "x" }
+def hold(cause: Throwable?): Holder = new Holder(cause)
+""", "None"))
+    }
+  }
+}
+
+new ExceptionCauseSpec().run()

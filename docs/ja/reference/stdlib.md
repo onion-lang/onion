@@ -2519,6 +2519,7 @@ Files::joinPath("a/b", "c.txt")        // "a/b/c.txt"
 Files::ext("report.txt")               // "txt"（拡張子。予約語を避けた名前）
 Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
+Files::relativeName("site", "site/css/a.css")   // "css/a.css"。区切りは常に /
 ```
 
 ### ファイルの監視
@@ -2818,6 +2819,7 @@ xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys �
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる
 xs.toMap { x -> new Pair(k, v) }  // 組から作る Map。同じキーは後が残る
+xs.toMap({ x -> k }, { x -> v })  // 同じ Map を、キーの関数と値の関数から作る
 xs.indexOfFirst { x -> x > 6 }    // 条件に合う最初の位置。無ければ -1
 xs.maxOrNull()  // max()/min() と同じだが、空の List では null
 xs.minOrNull()
@@ -2869,6 +2871,7 @@ xs.size()                         // 要素数
 m.get("key")                      // "key" に対応する値、なければ null
 m.containsKey("key")              // "key" というエントリがあれば true
 args.toList                       // Java配列（例: main の String[]）を List に変換
+arr.fill(0)                       // 配列のすべての要素を 0 にする
 xs.toIntArray                     // List[Int] を Int[] に変換。toLongArray、toDoubleArray、toByteArray もある
 ```
 

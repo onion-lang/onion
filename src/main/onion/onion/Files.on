@@ -407,6 +407,10 @@ public:
     return if dot <= 0 { "" } else { name.substring(dot + 1) }
   }
 
+  /** `path` as seen from `base`, always written with /: `Files::relativeName("site", "site/css/a.css")` is `css/a.css`. */
+  static def relativeName(base: String, path: String): String =
+    relativeName(Paths::get(base), Paths::get(path))
+
   /**
    * The file name without its directory or extension, e.g. "file" for
    * "dir/file.txt". A leading-dot name like ".gitignore" is returned as-is.

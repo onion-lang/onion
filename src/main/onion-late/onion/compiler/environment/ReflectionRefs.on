@@ -23,6 +23,19 @@ public:
     return result
   }
 
+  /**
+   * The parameters of a Java constructor. An exception's cause may be null, as `Throwable` itself
+   * documents, so a class of one's own can hand its `cause: Throwable?` on.
+   */
+  static def withCauses(owner: String, types: TypedAST.Type[]): TypedAST.Type[] {
+    if !(owner.endsWith("Exception") || owner.endsWith("Error") || owner == "java.lang.Throwable") { return types }
+    val result = types.clone() as TypedAST.Type[]
+    for var i: Int = 0; i < result.length; i++ {
+      if result[i].name() == "java.lang.Throwable" { result[i] = TypedAST.NullableType::of(result[i]) }
+    }
+    return result
+  }
+
   static def names(classes: Class[?][]?): List[String] {
     val result = new ArrayList[String]()
     if classes != null {
@@ -184,7 +197,7 @@ public:
     this.constructor = ctor
     this.owner = owner
     this.info = mapper.typeParametersFrom(ctor.getTypeParameters() as Type[], env)
-    this.types = ReflectionRefs::parameters(ctor.getGenericParameterTypes(), mapper, info.env())
+    this.types = ReflectionRefs::withCauses(owner.name(), ReflectionRefs::parameters(ctor.getGenericParameterTypes(), mapper, info.env()))
   }
 
   def affiliation(): TypedAST.ClassType = owner

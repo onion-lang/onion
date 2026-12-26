@@ -311,6 +311,13 @@ extension[T] Iterable[T] {
     return out
   }
 
+  // The same from two functions: `users.toMap({ u -> u.id() }, { u -> u.name() })`.
+  def toMap[K, V](keyOf: T -> K, valueOf: T -> V): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach x in this { out.put(keyOf.call(x), valueOf.call(x)) }
+    return out
+  }
+
   // The elements in the order of their keys.
   def sortedBy(key: T -> ?): List[T] = this.toList().sortedBy { x -> key.call(x) }
 
@@ -1118,7 +1125,15 @@ extension Iterable[Byte] {
   }
 }
 
+extension[T] T[] {
+  // Puts `value` in every place.
+  def fill(value: T): void { java.util.Arrays::fill(this, value) }
+}
+
 extension Int[] {
+  // Puts `value` in every place.
+  def fill(value: Int): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Int] {
     val out: List[Int] = []
     foreach x in this { out.add(x) }
@@ -1127,6 +1142,9 @@ extension Int[] {
 }
 
 extension Long[] {
+  // Puts `value` in every place.
+  def fill(value: Long): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Long] {
     val out: List[Long] = []
     foreach x in this { out.add(x) }
@@ -1135,6 +1153,9 @@ extension Long[] {
 }
 
 extension Double[] {
+  // Puts `value` in every place.
+  def fill(value: Double): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Double] {
     val out: List[Double] = []
     foreach x in this { out.add(x) }
@@ -1143,6 +1164,9 @@ extension Double[] {
 }
 
 extension Float[] {
+  // Puts `value` in every place.
+  def fill(value: Float): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Float] {
     val out: List[Float] = []
     foreach x in this { out.add(x) }
@@ -1151,6 +1175,9 @@ extension Float[] {
 }
 
 extension Boolean[] {
+  // Puts `value` in every place.
+  def fill(value: Boolean): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Boolean] {
     val out: List[Boolean] = []
     foreach x in this { out.add(x) }
@@ -1159,6 +1186,9 @@ extension Boolean[] {
 }
 
 extension Char[] {
+  // Puts `value` in every place.
+  def fill(value: Char): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Char] {
     val out: List[Char] = []
     foreach x in this { out.add(x) }
@@ -1167,6 +1197,9 @@ extension Char[] {
 }
 
 extension Byte[] {
+  // Puts `value` in every place.
+  def fill(value: Byte): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Byte] {
     val out: List[Byte] = []
     foreach x in this { out.add(x) }
@@ -1175,6 +1208,9 @@ extension Byte[] {
 }
 
 extension Short[] {
+  // Puts `value` in every place.
+  def fill(value: Short): void { java.util.Arrays::fill(this, value) }
+
   def toList(): List[Short] {
     val out: List[Short] = []
     foreach x in this { out.add(x) }

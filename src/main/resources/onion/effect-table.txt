@@ -66,6 +66,7 @@ onion.Files#move=read,write
 # path-string helpers never touch the filesystem
 onion.Files#ext=pure
 onion.Files#stem=pure
+onion.Files#relativeName=pure
 onion.Files#joinPath=pure
 onion.Files#getFileName=pure
 onion.Files#getParent=pure

@@ -7,10 +7,10 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | 領域 | モジュール |
 |------|-----------|
 | **I/O・システム** | `IO`（コンソール）, `Terminal`（質問・色・進み具合）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
-| **ネットワーク** | `Http`（HTTPクライアント）, `Url`（アドレスの部品）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限） |
+| **ネットワーク** | `Http`（HTTPクライアント）, `Url`（アドレスの部品）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限）, `Mail`（メールの送信） |
 | **データストア** | `Db`（JDBC経由のSQL） |
 | **アーカイブ** | `Archive`（zip・gzip） |
-| **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル） |
+| **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル）, `Cron`（決まった時刻の実行） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), [`Lazy`](#lazy)（1つずつ計算する値）, `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
 | **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
@@ -3024,6 +3024,7 @@ Http::request(method, url): Http.Request   // メソッドは書いたとおり�
   .headers(pairs)                          // ["Name1", "Value1", ...] を追加
   .body(text)                              // UTF-8 のボディ。指定しなければボディなし
   .bodyBytes(bytes)                        // テキストではないボディ
+  .form(form)                              // フォーム。Content-Type も付く（下を参照）
   .timeoutSeconds(n) / .timeoutMillis(n)   // リクエスト単位のタイムアウト（既定: なし）
   .send(): Result[Http.Response, Http.HttpFailure]
   .sendOrThrow(): Http.Response            // 応答がなければ例外
@@ -3035,6 +3036,20 @@ Http.HttpFailure                           // 値であり、投げられるこ�
   .method() / .url() / .message(): String
   .cause(): Throwable                      // 元になった例外
 ```
+
+**フォームとアップロード。** `Http::form()` は、ブラウザがフォームで送る内容を組み立てます。
+
+```onion
+Http::request("POST", "https://example.com/cats")
+  .form(Http::form().field("title", "Cat").file("photo", "cat.png"))
+  .send()
+```
+
+- ファイルがあれば `multipart/form-data`、なければ `application/x-www-form-urlencoded` で送ります。
+- `file(name, path)` は、その場でファイルを読み、名前から種類を決めます。
+  手元のバイト列は `file(name, fileName, contentType, bytes)` で渡します。
+- 同じ名前のフィールドを二度書くと、二つ送ります。呼ぶたびに新しいフォームを返すので、共通部分を使い回せます。
+- フォームの内容はメモリに置きます。
 
 - `kind` は次のいずれか:
   - `"timeout"`: リクエスト単位のタイムアウトが経過した。
@@ -3269,6 +3284,36 @@ IO::println("明日: " + DateTime::format(tomorrow));
 val birthday: Long = DateTime::of(1990, 5, 15);
 val age: Int = DateTime::diffDays(now, birthday) / 365;
 ```
+
+---
+
+## Mail
+
+SMTPサーバーを通してメールを送ります。
+
+```onion
+val mail = Mail::server("smtp.example.com", 587).login("shop@example.com", password)
+
+mail.send(Mail::message("Shop <shop@example.com>", "ann@example.org", "ご注文", "発送しました。")
+  .html("<p><b>発送</b>しました。</p>")
+  .attach("invoice.pdf"))
+```
+
+| メッセージのメソッド | |
+|---|---|
+| `to(a)`、`cc(a)`、`bcc(a)` | 宛先を1つ足す。`bcc` はほかの人に見えない |
+| `replyTo(a)`、`header(name, value)` | 返信先、そのほかのヘッダー |
+| `html(text)` | 同じ内容のHTML。プレーンテキストと並べて送る |
+| `attach(path)`、`attach(name, contentType, bytes)` | 添付ファイル |
+| `source()` | 送る内容そのもの。テストに使う |
+
+- **暗号化できなければ、何も送りません。** ポート465では最初から、ほかのポートではSTARTTLSで暗号化します。
+  証明書は、そのホストのものでなければなりません。自前の証明書は `trust(sslContext)` で受け入れます。
+- `unencrypted()` は、テスト用のサーバーのためのものです。その場合、パスワードはこのマシンにだけ送ります。
+- `loginWithToken(user, token)` は、OAuthのアクセストークンでログインします。GmailやMicrosoft 365で使います。
+- `send` は、サーバーが受け取ると戻ります。失敗すると、サーバーの返事が入った `IOException` を投げます。
+  やり直すには `Retry` を使います。`sendAll(messages)` は、1つの接続で何通も送ります。
+- アドレス、件名、ヘッダーに改行があると `IllegalArgumentException` です。フォームの入力で宛先を足されることはありません。
 
 ---
 
@@ -3816,6 +3861,35 @@ cleanup.close()                                             // 実行中の回�
   処理が終わったかを返します。
 - 本体から `close()` を呼ぶこともできます。その回が最後になります。
 - `isClosed()` は、閉じたかどうかを返します。スレッドはデーモンなので、プログラムの終了を妨げません。
+
+### Cron
+
+決まった時刻に処理を実行します。書き方はcrontabと同じで、分・時・日・月・曜日の順です。
+
+```onion
+val nightly = Cron::run("30 3 * * *") { backup() }     // 毎晩3時半
+nightly.close()
+
+Cron::run("0 9 * * MON-FRI", java.time.ZoneId::of("Asia/Tokyo")) { sendReport() }
+
+Cron::of("@weekly").next(java.time.ZonedDateTime::now())         // 次の時刻（ZonedDateTime）
+Cron::parse(text)                                      // 書き方が違えば null
+```
+
+| 書き方 | 意味 |
+|---|---|
+| `*` | すべて |
+| `1-5`、`1,15` | 範囲、並び |
+| `*/10`、`8-18/2` | 10ごと、範囲の中で2ごと |
+| `JAN`、`MON` | 月と曜日の名前。日曜は `0`、`7`、`SUN` |
+| `@hourly` `@daily` `@weekly` `@monthly` `@yearly` | 1行全体の代わり |
+
+- `Cron::run` の結果は `Concurrent::every` と同じものです。同時に2回は動かず、例外が出た回はログに残ります。
+  `close()` は実行中の回を待ちます。実行中に来た時刻は飛ばします。
+- 日と曜日を両方書くと、cronと同じく、どちらかが合えば実行します。`0 0 13 * FRI` は毎月13日と毎週金曜日です。
+- 夏時間で時計が進んで飛ばされる時刻は、同じ日にその分だけ遅れて実行します。時計が戻る日も `30 2 * * *` は1回だけです。
+  毎時（`*`）の処理は、実際の時間どおりに続きます。
+- `Cron::of` は、間違った欄の名前が入った `IllegalArgumentException` を投げます。`matches(time)` は、その分が合うかを調べます。
 
 ### Counter・Lock・Channel
 

@@ -1,0 +1,204 @@
+import {
+  java.io.*
+  java.net.*
+  java.security.KeyStore
+  java.util.concurrent.CopyOnWriteArrayList
+  javax.net.ssl.*
+  onion.*
+  onion.test.FunSuite
+}
+
+/** A mail server for one connection that notes every line it gets. It refuses lines with `refuse` in them. */
+class FakeMailServer(tls: SSLContext?, offers: List[String], refuse: String) {
+  val lines: List[String] = new CopyOnWriteArrayList[String]()
+  val socket: ServerSocket = new ServerSocket(0, 5, InetAddress::getLoopbackAddress())
+  val tls: SSLContext? = tls
+  val offers: List[String] = offers
+  val refuse: String = refuse
+  val worker: Thread = new Thread(() -> serve())
+  var input: BufferedReader? = null
+  var output: OutputStream? = null
+
+  def use(client: Socket): void {
+    input = new BufferedReader(new InputStreamReader(client.getInputStream(), "UTF-8"))
+    output = client.getOutputStream()
+  }
+
+  def say(text: String): void {
+    val out = output!!
+    out.write((text + "\r\n").getBytes("UTF-8"))
+    out.flush()
+  }
+
+  def hear(): String? {
+    val line = input!!.readLine()
+    if line != null { lines << line }
+    return line
+  }
+
+  def serve(): void {
+    try (val client = socket.accept()) {
+      use(client)
+      say("220-hello\r\n220 there")
+      while true {
+        val line = hear()
+        if line == null { break }
+        if line.contains(refuse) { say("550 5.1.1 no such user") }
+        else if line.startsWith("EHLO") { say("250-me\r\n" + offers.map { o -> "250-" + o + "\r\n" }.join("") + "250 8BITMIME") }
+        else if line == "STARTTLS" {
+          say("220 go")
+          val safe = tls!!.getSocketFactory().createSocket(client, null, client.getPort(), true) as SSLSocket
+          safe.setUseClientMode(false)
+          safe.startHandshake()
+          use(safe)
+        }
+        else if line.startsWith("AUTH XOAUTH2") { say("334 e30="); hear(); say("535 token expired") }
+        else if line == "AUTH LOGIN" { say("334 VXNlcg=="); hear(); say("334 UGFzcw=="); hear(); say("235 ok") }
+        else if line.startsWith("AUTH") { say("235 ok") }
+        else if line == "DATA" {
+          say("354 go")
+          while hear() != "." { }
+          say("250 taken")
+        }
+        else if line == "QUIT" { say("221 bye"); break }
+        else { say("250 ok") }
+      }
+    } catch e: IOException { }
+  }
+
+public:
+  def this {
+    worker.setDaemon(true)
+    worker.start()
+  }
+  def port: Int = socket.getLocalPort()
+  def stop(): void { socket.close() }
+  /** What it was told, once the connection has ended. */
+  def heard: List[String] {
+    worker.join(10000L)
+    socket.close()
+    return lines
+  }
+}
+
+/** `onion.Mail` against a server in this process. */
+class MailSpec extends FunSuite {
+  val message: Mail.Message = Mail::message("Shop <shop@example.com>", "ann@example.org", "Hello", "hi")
+
+  def plainServer(offers: List[String], refuse: String = "no such line"): FakeMailServer = new FakeMailServer(null, offers, refuse)
+
+  def failure(body: () -> void): String = intercept(IOException::class) { body() }.getMessage()
+
+  /** Keys for `localhost`, trusted by the same context. */
+  def certificate(): SSLContext {
+    val dir = Files::createTempDir("mail")
+    try {
+      val file = dir + "/keys.p12"
+      Proc::run(System::getProperty("java.home") + "/bin/keytool", "-genkeypair", "-alias", "a", "-keyalg", "EC", "-dname", "CN=localhost",
+        "-ext", "san=dns:localhost", "-storepass", "changeit", "-keystore", file, "-storetype", "PKCS12")
+      val keys = KeyStore::getInstance("PKCS12")
+      try (val in = new FileInputStream(file)) { keys.load(in, "changeit".toCharArray()) }
+      val own = KeyManagerFactory::getInstance(KeyManagerFactory::getDefaultAlgorithm())
+      own.init(keys, "changeit".toCharArray())
+      val trusted = TrustManagerFactory::getInstance(TrustManagerFactory::getDefaultAlgorithm())
+      trusted.init(keys)
+      val context = SSLContext::getInstance("TLS")
+      context.init(own.getKeyManagers(), trusted.getTrustManagers(), null)
+      return context
+    } finally { Files::deleteDir(dir) }
+  }
+
+  def decoded(source: String, after: String): String {
+    val rest = source.substring(source.indexOf(after))
+    return Codec::base64Decode(rest.split("\r\n\r\n")[1].split("--")[0].replaceAll("\\s", ""))
+  }
+
+public:
+  def this {
+    test("everyone gets the message, and a blind copy is not named in it") {
+      val server = plainServer([])
+      Mail::server("localhost", server.port).unencrypted().send(message.cc("b@example.org").bcc("c@example.org"))
+      val heard = server.heard
+      assertEquals(heard.filter { l -> l.startsWith("MAIL") || l.startsWith("RCPT") },
+        ["MAIL FROM:<shop@example.com>", "RCPT TO:<ann@example.org>", "RCPT TO:<b@example.org>", "RCPT TO:<c@example.org>"])
+      assert("From: Shop <shop@example.com>" in heard && "Cc: b@example.org" in heard)
+      assertEquals(heard.count { l -> l.contains("c@example.org") }, 1)
+      assertEquals(heard.last, "QUIT")
+    }
+
+    test("the text, the HTML and a file arrive as they were") {
+      val source = message.html("<b>hé</b>").attach("résumé.csv", "text/csv", "ä,b".getBytes("UTF-8")).source()
+      assertEquals(decoded(source, "text/plain"), "hi")
+      assertEquals(decoded(source, "text/html"), "<b>hé</b>")
+      assertEquals(decoded(source, "Content-Type: text/csv"), "ä,b")
+      assert(source.contains("filename*=UTF-8''r%C3%A9sum%C3%A9.csv"))
+      assertEquals(decoded(Mail::message("a@b.c", "a@b.c", "s", "one\ntwo").source(), "text/plain"), "one\r\ntwo")
+    }
+
+    test("a subject that is not ASCII is sent as short encoded words") {
+      val subject = "Grüße aus 東京 " + "x" * 80 + " 😀"
+      val source = Mail::message("Zoë <a@b.c>", "a@b.c", subject, "t").source()
+      assert(source.chars().allMatch((c: Int) -> c < 128))
+      assert(source.split("\r\n").toList.all { l -> l.length() <= 85 }, source)
+      val words = source.substring(source.indexOf("Subject: ") + 9).split("\r\n(?! )")[0].split("\r\n ").toList
+      assertEquals(words.map { w -> Codec::base64Decode(w.replace("=?UTF-8?B?", "").replace("?=", "")) }.join(""), subject)
+    }
+
+    test("a line break can not add a header or a receiver") {
+      foreach text in ["a@b.c\r\nBcc: x@y.z", "a@b.c>\nRCPT TO:<x@y.z", "not an address", "@b.c", "a@", "a b@c.d", "a@b.c>"] {
+        intercept(IllegalArgumentException::class) { Mail::message(text, "a@b.c", "s", "t") }
+        intercept(IllegalArgumentException::class) { message.to(text) }
+        intercept(IllegalArgumentException::class) { message.replyTo(text) }
+      }
+      intercept(IllegalArgumentException::class) { Mail::message("a@b.c", "a@b.c", "s\r\nBcc: x@y.z", "t") }
+      intercept(IllegalArgumentException::class) { message.header("X-A", "1\n2") }
+      intercept(IllegalArgumentException::class) { message.header("X-A: 1\r\nBcc", "1") }
+      intercept(IllegalArgumentException::class) { message.attach("a\r\nX: 1", "text/plain", new Byte[0]) }
+      intercept(IllegalArgumentException::class) { message.attach("a", "text/plain\r\nX: 1", new Byte[0]) }
+    }
+
+    test("nothing is sent without encryption unless that is asked for") {
+      val server = plainServer(["AUTH PLAIN"])
+      assert(failure(() -> Mail::server("localhost", server.port).login("u", "pw").send(message)).contains("STARTTLS"))
+      assertEquals(server.heard.size, 1)
+    }
+
+    test("the connection is encrypted before the login") {
+      val keys = certificate()
+      val server = new FakeMailServer(keys, ["STARTTLS", "AUTH LOGIN PLAIN"], "no such line")
+      Mail::server("localhost", server.port).trust(keys).login("u", "pw").sendAll([message, message])
+      val heard = server.heard
+      assertEquals(heard[1], "STARTTLS")
+      assertEquals(heard[3], "AUTH PLAIN " + Codec::base64Encode("\u0000u\u0000pw"))
+      assertEquals(heard.count { l -> l == "DATA" }, 2)
+
+      val unknown = new FakeMailServer(keys, ["STARTTLS"], "no such line")
+      assert(failure(() -> Mail::server("localhost", unknown.port).send(message)).contains("no safe connection"))
+      val other = new FakeMailServer(keys, ["STARTTLS"], "no such line")
+      assert(failure(() -> Mail::server("127.0.0.1", other.port).trust(keys).send(message)).contains("no safe connection"))
+      assert(!(other.heard + unknown.heard).any { l -> l.startsWith("MAIL") })
+    }
+
+    test("a server that knows only LOGIN is told name and password in turn") {
+      val server = plainServer(["AUTH LOGIN"])
+      Mail::server("localhost", server.port).unencrypted().login("u", "pw").send(message)
+      assertEquals(server.heard.subList(1, 4), ["AUTH LOGIN", "dQ==", "cHc="])
+    }
+
+    test("a refusal says what the server said") {
+      val server = plainServer([], "ann@")
+      assertEquals(failure(() -> Mail::server("localhost", server.port).unencrypted().send(message)),
+        "Mail: localhost refused RCPT TO:<ann@example.org>: 550 5.1.1 no such user")
+      assert(!("DATA" in server.heard))
+      val expired = plainServer(["AUTH XOAUTH2"])
+      val why = failure(() -> Mail::server("localhost", expired.port).unencrypted().loginWithToken("u", "tok").send(message))
+      assertEquals(why, "Mail: localhost refused the login: 535 token expired")
+      val closed = plainServer([])
+      val port = closed.port
+      closed.stop()
+      assert(failure(() -> Mail::server("localhost", port).send(message)).contains("can not reach localhost"))
+    }
+  }
+}
+
+new MailSpec().run()

@@ -309,6 +309,13 @@ public:
     def bodyBytes(body: Byte[]?): Request = new Request(verb, address, headerPairs, body, timeout)
 
     /**
+     * Sets a form as the body, with its `Content-Type`:
+     *
+     *   Http::request("POST", url).form(Http::form().field("title", "Cat").file("photo", "cat.png")).send()
+     */
+    def form(form: Form): Request = header("Content-Type", form.contentType()).bodyBytes(form.bytes())
+
+    /**
      * Sets a per-request timeout: if no response arrives in time, `send()`
      * returns an `Err` whose `kind()` is `"timeout"`.
      * Without one, a request waits as long as the server takes (connecting is always
@@ -392,6 +399,91 @@ public:
       if timeout > 0L { builder.timeout(Duration::ofMillis(timeout)) }
       return builder
     }
+  }
+
+  /** An empty form, to fill with `field` and `file` and send with `Request.form`. */
+  static def form(): Form = new Form([], "onion" + java.util.UUID::randomUUID().toString().replace("-", ""))
+
+  /**
+   * What a browser sends for a form: `multipart/form-data` when it holds a file, and
+   * `application/x-www-form-urlencoded` otherwise. Every method returns a new form.
+   */
+  final class Form {
+    val parts: List[FormPart]
+    val boundary: String
+
+    internal def this(parts: List[FormPart], boundary: String) {
+      this.parts = parts
+      this.boundary = boundary
+    }
+
+  public:
+    /** Adds a field. A name given twice is sent twice, as for a list of checkboxes. */
+    def field(name: String, value: String): Form =
+      plus(new FormPart(name, null, null, value.getBytes(StandardCharsets::UTF_8)))
+
+    /** Adds a file, read now. Its type is found by its name. */
+    def file(name: String, path: String): Form throws IOException {
+      val file = Path::of(path)
+      val kind: String? = JFiles::probeContentType(file)
+      return file(name, file.getFileName().toString(), kind ?: "application/octet-stream", JFiles::readAllBytes(file))
+    }
+
+    /** Adds bytes as a file: `file("photo", "cat.png", "image/png", bytes)`. */
+    def file(name: String, fileName: String, contentType: String, bytes: Byte[]): Form {
+      // Checked as a header is, so that a type can not bring a header of its own.
+      HttpRequest::newBuilder().header("Content-Type", contentType)
+      return plus(new FormPart(name, fileName, contentType, bytes))
+    }
+
+    /** The `Content-Type` it is sent with. */
+    def contentType(): String =
+      if hasFile() { "multipart/form-data; boundary=" + boundary } else { "application/x-www-form-urlencoded" }
+
+    /** The body it is sent as. */
+    def bytes(): Byte[] {
+      val out = new java.io.ByteArrayOutputStream()
+      if !hasFile() {
+        foreach part in parts {
+          if out.size() > 0 { out.write(38) }
+          val value = new String(part.bytes(), StandardCharsets::UTF_8)
+          out.writeBytes((Codec::urlEncode(part.name()) + "=" + Codec::urlEncode(value)).getBytes(StandardCharsets::US_ASCII))
+        }
+        return out.toByteArray()
+      }
+      foreach part in parts {
+        out.writeBytes(("--" + boundary + "\r\n" + part.headers() + "\r\n").getBytes(StandardCharsets::UTF_8))
+        out.writeBytes(part.bytes())
+        out.writeBytes("\r\n".getBytes(StandardCharsets::US_ASCII))
+      }
+      out.writeBytes(("--" + boundary + "--\r\n").getBytes(StandardCharsets::US_ASCII))
+      return out.toByteArray()
+    }
+
+  private:
+    def hasFile(): Boolean {
+      foreach part in parts { if part.fileName() != null { return true } }
+      return false
+    }
+
+    def plus(part: FormPart): Form {
+      val next = new ArrayList[FormPart](parts)
+      next.add(part)
+      return new Form(next, boundary)
+    }
+  }
+
+  internal record FormPart(name: String, fileName: String?, contentType: String?, bytes: Byte[]) {
+  public:
+    def headers(): String {
+      val file = fileName()
+      val about = "Content-Disposition: form-data; name=\"" + quoted(name()) + "\""
+      return if file == null { about + "\r\n" }
+        else { about + "; filename=\"" + quoted(file as String) + "\"\r\nContent-Type: " + contentType() + "\r\n" }
+    }
+
+    /** As browsers write a name: a quote or a line break in it can not end it. */
+    def quoted(text: String): String = text.replace("\"", "%22").replace("\r", "%0D").replace("\n", "%0A")
   }
 
   /**

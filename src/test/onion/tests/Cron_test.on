@@ -1,0 +1,85 @@
+import {
+  java.time.*
+  onion.*
+  onion.test.FunSuite
+}
+
+/** `onion.Cron`: which times a crontab line stands for, also where clocks change. */
+class CronSpec extends FunSuite {
+  def times(line: String, from: String, count: Int): List[String] {
+    var time = LocalDateTime::parse(from).atZone(ZoneId::of("Europe/Berlin"))
+    val out: List[String] = []
+    foreach _ in 1..count {
+      time = Cron::of(line).next(time)
+      out << time.toOffsetDateTime().toString()
+    }
+    return out
+  }
+
+  def refusal(line: String): String {
+    try { Cron::of(line); return "none" } catch e: IllegalArgumentException { return e.getMessage() }
+  }
+
+public:
+  def this {
+    test("a line stands for the times that fit all its fields") {
+      assertEquals(times("30 3 * * *", "2026-12-26T03:30", 2), ["2026-12-27T03:30+01:00", "2026-12-28T03:30+01:00"])
+      assertEquals(times("0 9 * * MON-FRI", "2026-12-24T09:00", 2), ["2026-12-25T09:00+01:00", "2026-12-28T09:00+01:00"])
+      assertEquals(times("*/40 8-9 1,15 * *", "2026-12-26T10:00", 5),
+        ["2027-01-01T08:00+01:00", "2027-01-01T08:40+01:00", "2027-01-01T09:00+01:00", "2027-01-01T09:40+01:00", "2027-01-15T08:00+01:00"])
+      assertEquals(times("5/20 * * * *", "2026-12-26T10:06", 3), ["2026-12-26T10:25+01:00", "2026-12-26T10:45+01:00", "2026-12-26T11:05+01:00"])
+      assertEquals(times("0 0 1 jan *", "2026-12-26T10:06", 1), ["2027-01-01T00:00+01:00"])
+      assertEquals(times("0 0 29 2 *", "2026-01-01T00:00", 1), ["2028-02-29T00:00+01:00"])
+    }
+
+    test("either day is enough when both are given") {
+      assertEquals(times("0 0 13 * FRI", "2027-01-08T00:00", 2), ["2027-01-13T00:00+01:00", "2027-01-15T00:00+01:00"])
+    }
+
+    test("Sunday is 0 and 7") {
+      val sundays = ["2026-12-27T00:00+01:00", "2027-01-03T00:00+01:00"]
+      foreach day in ["0", "7", "SUN", "SUN-SUN", "0-0"] { assertEquals(times("0 0 * * " + day, "2026-12-24T00:00", 2), sundays) }
+      assertEquals(times("@weekly", "2026-12-24T00:00", 2), sundays)
+      assertEquals(times("0 0 * * SAT-SUN", "2026-12-24T00:00", 3), ["2026-12-26T00:00+01:00", "2026-12-27T00:00+01:00", "2027-01-02T00:00+01:00"])
+    }
+
+    test("a time that a clock change skips comes later that day, and once where it comes twice") {
+      assertEquals(times("30 2 * * *", "2027-03-27T10:00", 2), ["2027-03-28T03:30+02:00", "2027-03-29T02:30+02:00"])
+      assertEquals(times("30 2 * * *", "2026-10-24T12:00", 2), ["2026-10-25T02:30+02:00", "2026-10-26T02:30+01:00"])
+    }
+
+    test("work of every hour goes on by real time where the clock is changed") {
+      assertEquals(times("0 * * * *", "2027-03-28T00:30", 3), ["2027-03-28T01:00+01:00", "2027-03-28T03:00+02:00", "2027-03-28T04:00+02:00"])
+      assertEquals(times("*/30 * * * *", "2026-10-25T01:40", 5),
+        ["2026-10-25T02:00+02:00", "2026-10-25T02:30+02:00", "2026-10-25T02:00+01:00", "2026-10-25T02:30+01:00", "2026-10-25T03:00+01:00"])
+    }
+
+    test("a wrong line is refused, with the field that is wrong") {
+      assert(refusal("* * * *").contains("5 fields"))
+      assert(refusal("60 * * * *").contains("minute"))
+      assert(refusal("* * 0 * *").contains("day of the month"))
+      assert(refusal("* * * FOO *").contains("month in"))
+      assert(refusal("5-1 * * * *").contains("backwards"))
+      assert(refusal("0 0 31 2 *").contains("never comes"))
+      foreach line in ["", "*/0 * * * *", "1,,2 * * * *", "-1 * * * *", "* * * * 8", "@never"] { assert(refusal(line).startsWith("Cron: "), line) }
+      assert(Cron::parse("60 * * * *") == null && Cron::parse(null) == null)
+      assertEquals(Cron::parse("@daily")?.toString(), "@daily")
+    }
+
+    test("matches a minute, whatever its seconds") {
+      val noon = LocalDateTime::of(2026, 12, 26, 12, 0, 59)
+      assert(Cron::of("0 12 * * SAT").matches(noon) && !Cron::of("0 12 * * SUN").matches(noon))
+    }
+
+    test("repeated work waits for its time, and closes at once") {
+      var runs = 0
+      val work = Cron::run("0 0 29 2 *", ZoneId::of("UTC")) { runs++ }
+      val started = System::nanoTime()
+      work.close()
+      assert(work.isClosed() && runs == 0 && System::nanoTime() - started < 5000000000L)
+      intercept(IllegalArgumentException::class) { Cron::run("bad") { runs++ } }
+    }
+  }
+}
+
+new CronSpec().run()

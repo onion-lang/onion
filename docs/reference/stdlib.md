@@ -7,10 +7,10 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | Area | Modules |
 |------|---------|
 | **I/O & system** | `IO` (console), `Terminal` (questions, colours, progress), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
-| **Network** | `Http` (HTTP client), `Url` (addresses, part by part), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried) |
+| **Network** | `Http` (HTTP client), `Url` (addresses, part by part), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried), `Mail` (sending mail) |
 | **Data stores** | `Db` (SQL over JDBC) |
 | **Archives** | `Archive` (zip, gzip) |
-| **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels) |
+| **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels), `Cron` (work at given times) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), [`Lazy`](#lazy) (one value at a time), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
 | **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
@@ -2921,6 +2921,7 @@ Http::request(method, url): Http.Request   // method sent as written: "GET", "PU
   .headers(pairs)                          // adds ["Name1", "Value1", ...]
   .body(text)                              // UTF-8 body; without one, no body is sent
   .bodyBytes(bytes)                        // a body that is not text
+  .form(form)                              // a form, with its Content-Type (see below)
   .timeoutSeconds(n) / .timeoutMillis(n)   // per-request timeout (default: none)
   .send(): Result[Http.Response, Http.HttpFailure]
   .sendOrThrow(): Http.Response            // throws on no response
@@ -2932,6 +2933,20 @@ Http.HttpFailure                           // a value, never thrown
   .method() / .url() / .message(): String
   .cause(): Throwable                      // the underlying exception
 ```
+
+**Forms and uploads.** `Http::form()` builds what a browser sends for a form:
+
+```onion
+Http::request("POST", "https://example.com/cats")
+  .form(Http::form().field("title", "Cat").file("photo", "cat.png"))
+  .send()
+```
+
+- With a file it is sent as `multipart/form-data`, without one as `application/x-www-form-urlencoded`.
+- `file(name, path)` reads the file at once and finds its type by its name.
+  `file(name, fileName, contentType, bytes)` takes bytes you already have.
+- A field given twice is sent twice. Each call returns a new form, so a common part can be shared.
+- The form is held in memory.
 
 - `kind` is one of:
   - `"timeout"`: the per-request timeout elapsed.
@@ -3167,6 +3182,37 @@ IO::println("Tomorrow: " + DateTime::format(tomorrow));
 val birthday: Long = DateTime::of(1990, 5, 15);
 val age: Int = DateTime::diffDays(now, birthday) / 365;
 ```
+
+---
+
+## Mail
+
+Sends mail through an SMTP server.
+
+```onion
+val mail = Mail::server("smtp.example.com", 587).login("shop@example.com", password)
+
+mail.send(Mail::message("Shop <shop@example.com>", "ann@example.org", "Your order", "It is on its way.")
+  .html("<p>It is <b>on its way</b>.</p>")
+  .attach("invoice.pdf"))
+```
+
+| On a message | |
+|---|---|
+| `to(a)`, `cc(a)`, `bcc(a)` | one more receiver; the others do not see a `bcc` |
+| `replyTo(a)`, `header(name, value)` | where an answer goes, any other header |
+| `html(text)` | the same in HTML, beside the plain text |
+| `attach(path)`, `attach(name, contentType, bytes)` | a file |
+| `source()` | the message as it is sent, for a test |
+
+- **The connection is encrypted, or nothing is sent:** from the start on port 465, by STARTTLS on any other. The
+  certificate must be valid for the host. `trust(sslContext)` accepts a certificate of your own.
+- `unencrypted()` is for a test server. A password is then sent only to this machine.
+- `loginWithToken(user, token)` signs in with an OAuth access token, as Gmail and Microsoft 365 ask for.
+- `send` returns once the server has taken the message. It throws an `IOException` that holds the server's answer.
+  To try again, use `Retry`. `sendAll(messages)` sends several over one connection.
+- A line break in an address, a subject or a header is an `IllegalArgumentException`, so text from a form can not add
+  receivers.
 
 ---
 
@@ -3716,6 +3762,35 @@ cleanup.close()                                             // waits for the run
   returns whether the work has ended.
 - The body may call `close()` itself: that run is then the last.
 - `isClosed()` tells whether it was closed. The thread is a daemon and does not keep the program alive.
+
+### Cron
+
+Work at given times, written as in a crontab: minute, hour, day of the month, month, day of the week.
+
+```onion
+val nightly = Cron::run("30 3 * * *") { backup() }     // every night at 3:30
+nightly.close()
+
+Cron::run("0 9 * * MON-FRI", java.time.ZoneId::of("Asia/Tokyo")) { sendReport() }
+
+Cron::of("@weekly").next(java.time.ZonedDateTime::now())         // the next one, as a ZonedDateTime
+Cron::parse(text)                                      // null when the text is wrong
+```
+
+| Field | Means |
+|---|---|
+| `*` | every one |
+| `1-5`, `1,15` | a range, a list |
+| `*/10`, `8-18/2` | every tenth, every second of a range |
+| `JAN`, `MON` | names of months and days; Sunday is `0`, `7` or `SUN` |
+| `@hourly` `@daily` `@weekly` `@monthly` `@yearly` | the whole line |
+
+- `Cron::run` returns the same thing as `Concurrent::every`: runs never overlap, a run that throws is logged, and
+  `close()` waits for the run in progress. A time that comes during a run is left out.
+- When both days are given, either one is enough, as in cron: `0 0 13 * FRI` is every 13th and every Friday.
+- Where clocks go forward, a time that is skipped comes that much later the same day. Where they go back, `30 2 * * *`
+  runs once, and work of every hour (`*`) goes on by real time.
+- `Cron::of` throws an `IllegalArgumentException` that names the wrong field. `matches(time)` tests one minute.
 
 ### Counter, Lock, Channel
 

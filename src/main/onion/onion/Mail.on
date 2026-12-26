@@ -1,0 +1,512 @@
+module onion
+
+import {
+  java.io.BufferedOutputStream
+  java.io.ByteArrayOutputStream
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.net.IDN
+  java.net.InetSocketAddress
+  java.net.Socket
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  java.time.ZonedDateTime
+  java.time.format.DateTimeFormatter
+  java.util.ArrayList
+  java.util.Base64
+  javax.net.ssl.SSLContext
+  javax.net.ssl.SSLSocket
+}
+
+/**
+ * Sends mail through an SMTP server.
+ *
+ *   val mail = Mail::server("smtp.example.com", 587).login("shop@example.com", password)
+ *
+ *   mail.send(Mail::message("Shop <shop@example.com>", "ann@example.org", "Your order", "It is on its way.")
+ *     .attach("invoice.pdf"))
+ *
+ * The connection is encrypted, or nothing is sent: from the start on port 465, and by STARTTLS on any other.
+ * `unencrypted()` is for a test server on this machine.
+ */
+final class Mail {
+  internal static val LINE: String = "\r\n"
+
+public:
+  /** Describes the server to send through; nothing is connected before `send`. Port 587 is the usual one. */
+  static def server(host: String, port: Int): Sender {
+    if host.isBlank() { throw new IllegalArgumentException("Mail.server: the host is empty") }
+    if port < 1 || port > 65535 { throw new IllegalArgumentException("Mail.server: no such port: " + port) }
+    return new Sender(host, port, null, null, false, true, SSLContext::getDefault())
+  }
+
+  /**
+   * A message of plain text. An address is `ann@example.org` or `Ann <ann@example.org>`.
+   *
+   * Throws IllegalArgumentException for a wrong address, or for a line break in one or in the subject:
+   * text from a form can not add a header of its own.
+   */
+  static def message(from: String, to: String, subject: String, text: String): Message {
+    val made = new Message(new Address(from), Mail::one(new Address(to)), [], [], [], text, null, [])
+    return made.header("Subject", subject)
+  }
+
+  /** One message. Every method gives a new one and leaves the old one as it was. */
+  final class Message {
+    val from: Address
+    val to: List[Address]
+    val cc: List[Address]
+    val bcc: List[Address]
+    val headers: List[String]
+    val plain: String
+    val rich: String?
+    val files: List[Attachment]
+
+    internal def this(from: Address, to: List[Address], cc: List[Address], bcc: List[Address], headers: List[String],
+                      plain: String, rich: String?, files: List[Attachment]) {
+      this.from = from
+      this.to = to
+      this.cc = cc
+      this.bcc = bcc
+      this.headers = headers
+      this.plain = plain
+      this.rich = rich
+      this.files = files
+    }
+
+  public:
+    /** Adds someone it goes to. */
+    def to(address: String): Message =
+      new Message(from, Mail::plus(to, new Address(address)), cc, bcc, headers, plain, rich, files)
+
+    /** Adds someone who gets a copy. */
+    def cc(address: String): Message =
+      new Message(from, to, Mail::plus(cc, new Address(address)), bcc, headers, plain, rich, files)
+
+    /** Adds someone who gets a copy that the others do not see. */
+    def bcc(address: String): Message =
+      new Message(from, to, cc, Mail::plus(bcc, new Address(address)), headers, plain, rich, files)
+
+    /** Where an answer goes, when that is not the sender. */
+    def replyTo(address: String): Message = header("Reply-To", new Address(address).written())
+
+    /** Adds a header, such as `List-Unsubscribe`. */
+    def header(name: String, value: String): Message {
+      if !name.matches("[A-Za-z0-9-]+") { throw new IllegalArgumentException("Mail: not a header name: '" + name + "'") }
+      Mail::requireOneLine(name, value)
+      val next = new ArrayList[String](headers)
+      next.add(name + ": " + (if name.equalsIgnoreCase("Reply-To") { value } else { Mail::encoded(value) }))
+      return new Message(from, to, cc, bcc, next, plain, rich, files)
+    }
+
+    /** The same message in HTML. A reader that does not show HTML shows the plain text. */
+    def html(html: String): Message = new Message(from, to, cc, bcc, headers, plain, html, files)
+
+    /** Attaches a file, read now. Its type is found by its name. */
+    def attach(path: String): Message throws IOException {
+      val file = Path::of(path)
+      val kind: String? = JFiles::probeContentType(file)
+      return attach(file.getFileName().toString(), kind ?: "application/octet-stream", JFiles::readAllBytes(file))
+    }
+
+    /** Attaches bytes under a name: `attach("report.csv", "text/csv", bytes)`. */
+    def attach(name: String, contentType: String, bytes: Byte[]): Message {
+      Mail::requireOneLine("the name of an attachment", name)
+      if !contentType.matches("[\\w.+-]+/[\\w.+-]+(; ?[\\w-]+=[\\w.+-]+)*") {
+        throw new IllegalArgumentException("Mail: not a content type: '" + contentType + "'")
+      }
+      val next = new ArrayList[Attachment](files)
+      next.add(new Attachment(name, contentType, bytes))
+      return new Message(from, to, cc, bcc, headers, plain, rich, next)
+    }
+
+    /** The message as it is sent, headers first. Those of `bcc` are not in it. */
+    def source(): String {
+      val out = new StringBuilder()
+      out.append("Date: " + DateTimeFormatter::RFC_1123_DATE_TIME.format(ZonedDateTime::now())).append(Mail::LINE)
+      out.append("Message-ID: <" + java.util.UUID::randomUUID() + "@" + from.domain() + ">").append(Mail::LINE)
+      out.append("From: " + from.written()).append(Mail::LINE)
+      out.append("To: " + Mail::list(to)).append(Mail::LINE)
+      if !cc.isEmpty() { out.append("Cc: " + Mail::list(cc)).append(Mail::LINE) }
+      foreach header in headers { out.append(header).append(Mail::LINE) }
+      out.append("MIME-Version: 1.0").append(Mail::LINE)
+      if files.isEmpty() { out.append(body()) } else {
+        val parts = new ArrayList[String]()
+        parts.add(body())
+        foreach file in files { parts.add(file.written()) }
+        out.append(Mail::together("mixed", parts))
+      }
+      return out.toString()
+    }
+
+    internal def sender(): Address = from
+
+    internal def receivers(): List[Address] {
+      val all = new ArrayList[Address](to)
+      all.addAll(cc)
+      all.addAll(bcc)
+      return all
+    }
+
+  private:
+    def body(): String {
+      val html = rich
+      if html == null { return Mail::textPart("plain", plain) }
+      val parts = new ArrayList[String]()
+      parts.add(Mail::textPart("plain", plain))
+      parts.add(Mail::textPart("html", html!!))
+      return Mail::together("alternative", parts)
+    }
+  }
+
+  /** How to reach a server, made by `Mail::server`. It holds no connection, and threads may share it. */
+  final class Sender {
+    val host: String
+    val port: Int
+    val user: String?
+    val proof: String?
+    val isToken: Boolean
+    val encrypted: Boolean
+    val trust: SSLContext
+
+    internal def this(host: String, port: Int, user: String?, proof: String?, isToken: Boolean, encrypted: Boolean, trust: SSLContext) {
+      this.host = host
+      this.port = port
+      this.user = user
+      this.proof = proof
+      this.isToken = isToken
+      this.encrypted = encrypted
+      this.trust = trust
+    }
+
+  public:
+    /** Signs in with a name and a password before sending. */
+    def login(user: String, password: String): Sender = new Sender(host, port, user, password, false, encrypted, trust)
+
+    /** Signs in with an OAuth access token (XOAUTH2), as Gmail and Microsoft 365 ask for. */
+    def loginWithToken(user: String, token: String): Sender = new Sender(host, port, user, token, true, encrypted, trust)
+
+    /**
+     * Sends in the clear, for a test server on this machine or in a closed network.
+     * A password is still sent only to this machine.
+     */
+    def unencrypted(): Sender = new Sender(host, port, user, proof, isToken, false, trust)
+
+    /** Whose certificates to trust, for a server with a certificate of your own. */
+    def trust(context: SSLContext): Sender = new Sender(host, port, user, proof, isToken, encrypted, context)
+
+    /**
+     * Sends one message, and returns once the server has taken it.
+     *
+     * Throws IOException when the server can not be reached, or refuses: the message holds its answer.
+     * When it refuses one of several receivers, nothing is sent to any.
+     */
+    def send(message: Message): void throws IOException { sendAll([message]) }
+
+    /** Sends several messages over one connection, in order. The first failure ends it. */
+    def sendAll(messages: List[Message]): void throws IOException {
+      if messages.isEmpty() { return }
+      val open = new Exchange(host, port, trust, encrypted)
+      try {
+        open.greet()
+        if user != null { open.login(user as String, proof as String, isToken) }
+        foreach message in messages { open.deliver(message) }
+        open.quit()
+      } finally { open.close() }
+    }
+
+    override def toString(): String = "smtp://" + host + ":" + port
+  }
+
+  /** One connection to a server. */
+  internal final class Exchange {
+    val host: String
+    val trust: SSLContext
+    val encrypted: Boolean
+    var socket: Socket
+    var input: InputStream
+    var output: OutputStream
+    var offers: List[String] = new ArrayList[String]()
+
+    internal def this(host: String, port: Int, trust: SSLContext, encrypted: Boolean) {
+      this.host = host
+      this.trust = trust
+      this.encrypted = encrypted
+      val plain = new Socket()
+      try {
+        plain.connect(new InetSocketAddress(host, port), 30000)
+        plain.setSoTimeout(60000)
+        socket = if encrypted && port == 465 { secured(plain) } else { plain }
+        input = socket.getInputStream()
+        output = new BufferedOutputStream(socket.getOutputStream())
+      } catch e: IOException {
+        plain.close()
+        throw new IOException("Mail: can not reach " + host + ":" + port + ": " + (e.getMessage() ?: e.toString()), e)
+      }
+    }
+
+    def secured(plain: Socket): Socket {
+      val out = trust.getSocketFactory().createSocket(plain, host, plain.getPort(), true) as SSLSocket
+      val wanted = out.getSSLParameters()
+      // The certificate must be for this host, which a plain SSLSocket does not check.
+      wanted.setEndpointIdentificationAlgorithm("HTTPS")
+      out.setSSLParameters(wanted)
+      try {
+        out.startHandshake()
+      } catch e: IOException {
+        throw new IOException("no safe connection: " + (e.getMessage() ?: e.toString()), e)
+      }
+      return out
+    }
+
+    internal def greet(): void {
+      answer("the greeting", 220)
+      hello()
+      if !encrypted || socket is SSLSocket { return }
+      if !offers.contains("STARTTLS") {
+        throw new IOException("Mail: " + host + " offers no encryption (STARTTLS), so nothing was sent")
+      }
+      ask("STARTTLS", 220)
+      // Nothing is read ahead, so what came in the clear can not pass for a later answer.
+      try {
+        socket = secured(socket)
+      } catch e: IOException {
+        throw new IOException("Mail: " + host + ": " + (e.getMessage() ?: e.toString()), e)
+      }
+      input = socket.getInputStream()
+      output = new BufferedOutputStream(socket.getOutputStream())
+      hello()
+    }
+
+    def hello(): void {
+      val address = socket.getLocalAddress().getHostAddress()
+      offers = ask("EHLO [" + (if address.contains(":") { "IPv6:" + address.replaceAll("%.*", "") } else { address }) + "]", 250)
+    }
+
+    internal def login(user: String, proof: String, isToken: Boolean): void {
+      if !(socket is SSLSocket) && !socket.getInetAddress().isLoopbackAddress() {
+        throw new IOException("Mail: a password is not sent to " + host + " without encryption")
+      }
+      var ways = ""
+      foreach offer in offers { if offer.startsWith("AUTH ") { ways = offer + " " } }
+      if isToken {
+        // A refusal comes as a 334 with the reason; an empty line then gets the final answer.
+        send("AUTH XOAUTH2 " + Mail::base64("user=" + user + "\u0001auth=Bearer " + proof + "\u0001\u0001"))
+        val first = answered()
+        if first.first() != 235 {
+          if first.first() != 334 { throw refused("the login", first.first(), first.second()) }
+          send("")
+          answer("the login", 235)
+        }
+      } else if ways.contains(" PLAIN ") || !ways.contains(" LOGIN ") {
+        send("AUTH PLAIN " + Mail::base64("\u0000" + user + "\u0000" + proof))
+        answer("the login", 235)
+      } else {
+        send("AUTH LOGIN")
+        answer("the login", 334)
+        send(Mail::base64(user))
+        answer("the login", 334)
+        send(Mail::base64(proof))
+        answer("the login", 235)
+      }
+    }
+
+    internal def deliver(message: Message): void {
+      ask("MAIL FROM:<" + message.sender().mailbox() + ">", 250)
+      foreach receiver in message.receivers() { ask("RCPT TO:<" + receiver.mailbox() + ">", 250) }
+      ask("DATA", 354)
+      foreach line in message.source().split("\r\n", -1) { write(if line.startsWith(".") { "." + line } else { line }) }
+      send(".")
+      answer("the message", 250)
+    }
+
+    /** The message is taken by now, so a server that hangs up here is no failure. */
+    internal def quit(): void {
+      try { send("QUIT"); answered() } catch e: IOException { }
+    }
+
+    internal def close(): void {
+      try { socket.close() } catch e: IOException { }
+    }
+
+    def ask(command: String, wanted: Int): List[String] {
+      send(command)
+      return answer(command, wanted)
+    }
+
+    def write(line: String): void {
+      output.write(line.getBytes(StandardCharsets::US_ASCII))
+      output.write(13)
+      output.write(10)
+    }
+
+    def send(line: String): void {
+      write(line)
+      output.flush()
+    }
+
+    def answer(what: String, wanted: Int): List[String] {
+      val (code, lines) = answered()
+      // 251 and 252 take a receiver too.
+      if code != wanted && !(wanted == 250 && (code == 251 || code == 252)) { throw refused(what, code, lines) }
+      return lines
+    }
+
+    def refused(what: String, code: Int, lines: List[String]): IOException =
+      new IOException("Mail: " + host + " refused " + what + ": " + code + " " + String::join(" ", lines))
+
+    def answered(): Pair[Int, List[String]] {
+      val lines = new ArrayList[String]()
+      while true {
+        val line = readLine()
+        if !line.matches("\\d{3}([ -].*)?") || lines.size() > 1000 {
+          throw new IOException("Mail: " + host + " does not speak SMTP: " + line)
+        }
+        lines.add(if line.length() > 4 { line.substring(4) } else { "" })
+        if line.length() == 3 || line.charAt(3) == ' ' { return new Pair[Int, List[String]](JInteger::parseInt(line.substring(0, 3)), lines) }
+      }
+      throw new IllegalStateException()
+    }
+
+    def readLine(): String {
+      val out = new ByteArrayOutputStream()
+      while true {
+        val b = input.read()
+        if b < 0 { throw new IOException("Mail: " + host + " closed the connection") }
+        if b == 10 { break }
+        if b != 13 { out.write(b) }
+        if out.size() > 8192 { throw new IOException("Mail: " + host + " sent an answer that is too long") }
+      }
+      return out.toString(StandardCharsets::UTF_8)
+    }
+  }
+
+  /** `ann@example.org`, with the name before it if there is one. */
+  internal final class Address {
+    val name: String
+    val box: String
+
+    internal def this(text: String) {
+      Mail::requireOneLine("an address", text)
+      val open = text.lastIndexOf("<")
+      var address = text.trim()
+      var label = ""
+      if open >= 0 && address.endsWith(">") {
+        label = text.substring(0, open).trim()
+        if label.length() > 1 && label.startsWith("\"") && label.endsWith("\"") { label = label.substring(1, label.length() - 1) }
+        address = text.substring(open + 1, text.lastIndexOf(">")).trim()
+      }
+      val at = address.lastIndexOf("@")
+      var domain = ""
+      if at > 0 {
+        try { domain = IDN::toASCII(address.substring(at + 1)) } catch e: IllegalArgumentException { }
+      }
+      if at < 1 || !address.substring(0, at).matches("[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+") || !domain.matches("[A-Za-z0-9.-]+|\\[[0-9A-Fa-f.:]+\\]") {
+        throw new IllegalArgumentException("Mail: not an address: '" + text + "'")
+      }
+      this.name = label
+      this.box = address.substring(0, at) + "@" + domain
+    }
+
+    internal def mailbox(): String = box
+    internal def domain(): String = box.substring(box.lastIndexOf("@") + 1)
+    internal def written(): String {
+      if name.isEmpty() { return box }
+      val label = if name.matches("[A-Za-z0-9 ]+") { name }
+        else if Mail::isPlain(name) { "\"" + name.replace("\\", "\\\\").replace("\"", "\\\"") + "\"" }
+        else { Mail::encoded(name) }
+      return label + " <" + box + ">"
+    }
+  }
+
+  internal final class Attachment {
+    val name: String
+    val kind: String
+    val bytes: Byte[]
+
+    internal def this(name: String, kind: String, bytes: Byte[]) {
+      this.name = name
+      this.kind = kind
+      this.bytes = bytes
+    }
+
+    internal def written(): String {
+      val quoted = name.replaceAll("[^ -~]", "_").replaceAll("[\"\\\\]", "_")
+      val exact = if quoted == name { "" } else { ";" + Mail::LINE + " filename*=UTF-8''" + Codec::urlEncode(name).replace("+", "%20").replace("*", "%2A") }
+      return "Content-Type: " + kind + Mail::LINE +
+        "Content-Disposition: attachment; filename=\"" + quoted + "\"" + exact + Mail::LINE +
+        "Content-Transfer-Encoding: base64" + Mail::LINE + Mail::LINE + Mail::folded(bytes)
+    }
+  }
+
+  internal static def one(address: Address): List[Address] {
+    val out = new ArrayList[Address]()
+    out.add(address)
+    return out
+  }
+
+  internal static def plus(list: List[Address], address: Address): List[Address] {
+    val out = new ArrayList[Address](list)
+    out.add(address)
+    return out
+  }
+
+  internal static def list(addresses: List[Address]): String {
+    val out = new ArrayList[String]()
+    foreach address in addresses { out.add(address.written()) }
+    return String::join("," + Mail::LINE + " ", out)
+  }
+
+  internal static def requireOneLine(what: String, value: String): void {
+    for var i = 0; i < value.length(); i++ {
+      if Character::isISOControl(value.charAt(i)) && value.charAt(i) != '\t' {
+        throw new IllegalArgumentException("Mail: " + what + " must be one line, without control characters")
+      }
+    }
+  }
+
+  internal static def isPlain(text: String): Boolean = text.matches("[ -~\\t]*")
+
+  /** A header's text; what is not ASCII is written as RFC 2047 words of at most 75 characters. */
+  internal static def encoded(text: String): String {
+    if isPlain(text) && text.length() < 900 && !text.contains("=?") { return text }
+    val words = new ArrayList[String]()
+    var word = new StringBuilder()
+    var size = 0
+    var i = 0
+    while i < text.length() {
+      val character = new String(Character::toChars(text.codePointAt(i)))
+      val length = character.getBytes(StandardCharsets::UTF_8).length
+      if size + length > 45 {
+        words.add(word.toString())
+        word = new StringBuilder()
+        size = 0
+      }
+      word.append(character)
+      size += length
+      i += character.length()
+    }
+    words.add(word.toString())
+    val out = new ArrayList[String]()
+    foreach part in words { out.add("=?UTF-8?B?" + base64(part) + "?=") }
+    return String::join(Mail::LINE + " ", out)
+  }
+
+  internal static def base64(text: String): String = Base64::getEncoder().encodeToString(text.getBytes(StandardCharsets::UTF_8))
+
+  internal static def folded(bytes: Byte[]): String =
+    Base64::getMimeEncoder(76, Mail::LINE.getBytes(StandardCharsets::US_ASCII)).encodeToString(bytes)
+
+  internal static def textPart(kind: String, text: String): String =
+    "Content-Type: text/" + kind + "; charset=utf-8" + Mail::LINE + "Content-Transfer-Encoding: base64" + Mail::LINE + Mail::LINE +
+      folded(text.replaceAll("\r\n|\r|\n", "\r\n").getBytes(StandardCharsets::UTF_8))
+
+  internal static def together(kind: String, parts: List[String]): String {
+    val boundary = "=_" + java.util.UUID::randomUUID().toString().replace("-", "")
+    val out = new StringBuilder("Content-Type: multipart/" + kind + "; boundary=\"" + boundary + "\"" + Mail::LINE + Mail::LINE)
+    foreach part in parts { out.append("--" + boundary + Mail::LINE).append(part).append(Mail::LINE) }
+    return out.append("--" + boundary + "--").toString()
+  }
+}

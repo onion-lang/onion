@@ -94,7 +94,7 @@ public:
 
   // ========== Repeating ==========
 
-  /** Work that repeats until it is closed. Made by `Concurrent::every`. */
+  /** Work that repeats until it is closed. Made by `Concurrent::every` and `Cron::run`. */
   final class Repeating conforms AutoCloseable {
     val closing: CountDownLatch = new CountDownLatch(1)
     val worker: Thread
@@ -106,18 +106,48 @@ public:
       worker.start()
     }
 
+    internal def this(times: Cron, zone: java.time.ZoneId, body: () -> void) {
+      this.worker = new Thread(() -> follow(times, zone, body), "onion-cron")
+      worker.setDaemon(true)
+      worker.start()
+    }
+
+    def follow(times: Cron, zone: java.time.ZoneId, body: () -> void): void {
+      while !isClosed() {
+        if waitUntil(times.next(java.time.ZonedDateTime::now(zone)).toInstant().toEpochMilli()) { attempt(body) }
+      }
+    }
+
+    /** Whether the time came before the work was closed. Looks at the clock each minute: it may be set. */
+    def waitUntil(millis: Long): Boolean {
+      while !isClosed() {
+        val left = millis - System::currentTimeMillis()
+        if left <= 0L { return true }
+        pause(Math::min(left, 60000L))
+      }
+      return false
+    }
+
+    def attempt(body: () -> void): void {
+      try {
+        body.call()
+      } catch e: Throwable {
+        Log::error("repeated work failed", e)
+      }
+      // An interrupt is the body's own: it must neither end the work nor skip the pause.
+      Thread::interrupted()
+    }
+
+    def pause(millis: Long): void {
+      try {
+        closing.await(millis, TimeUnit::MILLISECONDS)
+      } catch e: InterruptedException { }
+    }
+
     def repeat(pauseMillis: Long, body: () -> void): void {
       while closing.getCount() > 0L {
-        try {
-          body.call()
-        } catch e: Throwable {
-          Log::error("repeated work failed", e)
-        }
-        // An interrupt is the body's own: it must neither end the work nor skip the pause.
-        Thread::interrupted()
-        try {
-          closing.await(pauseMillis, TimeUnit::MILLISECONDS)
-        } catch e: InterruptedException { }
+        attempt(body)
+        pause(pauseMillis)
       }
     }
 

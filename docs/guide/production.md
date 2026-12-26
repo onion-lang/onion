@@ -217,6 +217,7 @@ true
 - A run that throws is logged as an error, and the work goes on.
 - `close()` waits for the run in progress. In a server, stop the work before the database:
   `server.onStop { cleanup.close() }`, then `server.onStop { db.close() }`.
+- For given times, write them as in a crontab: `Cron::run("30 3 * * *") { backup() }`. It is closed the same way.
 - With several copies of the service, each one runs it. Let the database decide who does the work, with
   `select ... for update` in a transaction.
 

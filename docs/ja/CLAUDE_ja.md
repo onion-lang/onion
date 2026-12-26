@@ -198,6 +198,8 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Retry` - `new Retry(3).run { download(url) }`。待ち時間を延ばしながらやり直します。`onlyIf { e -> }`、`runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`。`get(key) { load }` は、複数のスレッドからでも1つのキーを1度だけ読み込みます。`find`、`put`、`remove`
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル。`xs.parallelMap(16) { x -> }` は複数の要素を同時に処理します
+- `Cron` - `Cron::run("30 3 * * *") { backup() }`: crontabと同じ書き方の時刻に実行します。`Cron::of(line).next(time)`
+- `Mail` - `Mail::server(host, 587).login(user, password).send(Mail::message(from, to, subject, text).attach(path))`。暗号化できなければ送りません
 - `Net` - TCPソケット (connect, listen)
 - `Server` - HTTPサーバー (ルーティング、リクエスト/レスポンス、`webSocket(path) { socket -> }`、`req.params(shape)`でクエリをrecordとして読む)
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）

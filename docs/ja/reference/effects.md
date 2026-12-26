@@ -67,7 +67,7 @@ onion.Cli#parse=console,exec
 - **標準ライブラリのすべて。** 効果を持つクラスは `Files`、`FileWatcher`、`FileResource`、`Csv`、`Proc`、`Http`、
   `HttpResource`、`Config`、`IO`、`Terminal`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、`Archive`、
   `Db`、`Migration`、`Migrations`、`Schema`、`Seeds`、`Net`、`Server`、`WebApi`、`Sessions`、
-  `RateLimit`、`Hash`、`Crypt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Log`、`ToolCli` です。
+  `RateLimit`、`Hash`、`Crypt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Cron`、`Mail`、`Log`、`ToolCli` です。
   組み込みの拡張メソッドでは、`Map` の `getOrPut`
   （`onion.prelude.Extension$Map_K_V`）が `mutate` です。
 - **よく使う JDK の値とコレクション**、そして `java.time`。`java.time` の `now` は `clock` です。

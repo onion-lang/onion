@@ -217,6 +217,8 @@ Source Files (.on)
 - `Retry` - `new Retry(3).run { download(url) }`: tries again with growing waits; `onlyIf { e -> }`, `runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`: `get(key) { load }` loads a key once, also across threads; `find`, `put`, `remove`
 - `Concurrent` - Thread pools, counters, locks, channels; `xs.parallelMap(16) { x -> }` works on several elements at once
+- `Cron` - `Cron::run("30 3 * * *") { backup() }`: work at given times, written as in a crontab; `Cron::of(line).next(time)`
+- `Mail` - `Mail::server(host, 587).login(user, password).send(Mail::message(from, to, subject, text).attach(path))`; encrypted or not sent
 - `Net` - TCP sockets (connect, listen)
 - `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)
 - `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one

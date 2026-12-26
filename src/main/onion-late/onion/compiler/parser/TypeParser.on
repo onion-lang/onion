@@ -287,7 +287,23 @@ protected:
     val args = new ArrayList[AST.Argument]()
     args.add(lambdaArgument(parenthesized))
     while accept(K::COMMA) { args.add(lambdaArgument(parenthesized)) }
-    return args
+    return unnamed(args)
+  }
+
+  /** Two or more parameters written `_` have no name: each gets one that no source can spell. */
+  static def unnamed(args: ArrayList[AST.Argument]): JList[AST.Argument] {
+    var blanks = 0
+    foreach arg in args { if arg.name() == "_" { blanks += 1 } }
+    if blanks < 2 { return args }
+    val named = new ArrayList[AST.Argument]()
+    foreach arg in args {
+      if arg.name() == "_" {
+        named.add(new AST.Argument(arg.location(), AST::blankParameter(arg.location()), arg.typeRef(), arg.defaultValue(), arg.isVararg()))
+      } else {
+        named.add(arg)
+      }
+    }
+    return named
   }
 
   def lambdaArgHead(): void {
@@ -361,7 +377,7 @@ protected:
       eols()
       args.add(trailingLambdaArgument(parts))
     }
-    return args
+    return unnamed(args)
   }
 
   def trailingLambdaArgument(parts: JList[AST.BlockElement]): AST.Argument {

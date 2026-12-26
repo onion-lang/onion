@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** `r?.name` has the type the receiver's type arguments give it, as `r.name` does. */
+class SafeAccessTypeArgumentsSpec extends ShellSuite {
+  static val BOX: String = """
+class Box[N](val items: List[N], val one: N) {
+public:
+  def first: N = one
+  def getAll(): List[N] = items
+}
+class Names(xs: List[String]) extends Box[String](xs, xs[0]) { }
+def box(): Box[String]? = new Box(["ab", "c"], "xyz")
+val b = box()
+"""
+
+  def output(program: String): String = captureScript(BOX + program, "None", []).output().replace("\r\n", "\n")
+
+public:
+  def this {
+    test("a field") {
+      assertEquals("[2, 1]\n3\n", output("println(b?.items?.map { s -> s.length })\nval n: Int? = b?.one?.length\nprintln(n)"))
+    }
+
+    test("a method without parentheses, and a getter") {
+      assertEquals("xyz\n[2, 1]\n", output("val s: String? = b?.first\nprintln(s)\nprintln(b?.all?.map { s -> s.length })"))
+    }
+
+    test("a member of a generic superclass") {
+      assertEquals("2\n", output("val names: Names? = new Names([\"ab\"])\nprintln(names?.one?.length)"))
+    }
+
+    test("a null receiver still gives null") {
+      assertEquals("null\n", output("val none: Box[String]? = null\nprintln(none?.one?.length)"))
+    }
+
+    test("a wrong type is an error") {
+      assertEquals(["E0000"], errorCodes(BOX + "val n: Int? = b?.one", "Test.on", 10))
+    }
+  }
+}
+
+new SafeAccessTypeArgumentsSpec().run()

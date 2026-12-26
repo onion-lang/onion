@@ -21,6 +21,11 @@ println(Csv::stringify(rows))
       assert(msgs.contains("E0005") && msgs.contains("stringifyWithHeader"), msgs)
     }
 
+    test("a reader called like a setter names the `with` method") {
+      val msgs = messagesOf("println(Server::json(\"{}\").status(201))")
+      assert(msgs.contains("E0005") && msgs.contains("withStatus(Int)"), msgs)
+    }
+
     test("still lists the same-name signatures when no sibling fits") {
       val msgs = messagesOf("println(Csv::stringify(42))")
       assert(msgs.contains("E0005") && msgs.contains("stringify(List") && !msgs.contains("stringifyWithHeader"), msgs)

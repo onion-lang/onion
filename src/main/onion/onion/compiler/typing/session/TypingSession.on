@@ -42,6 +42,8 @@ final class TypingUnitContext(val unit: AST.CompilationUnit, val initial: TypePa
   var deferring: Int = 0
 public:
   /** The top-level values whose own declaration has an error: the bodies below that read them stay silent. */
+  /** The type of each `if` or `match` whose branches left a type argument open, with a variable there. */
+  val openForms: java.util.IdentityHashMap[TypedAST.Term, TypedAST.Type] = new java.util.IdentityHashMap[TypedAST.Term, TypedAST.Type]()
   val failedGlobals: java.util.HashSet[String] = new java.util.HashSet[String]()
   val deferredBoundChecks: ArrayList[Runnable] = new ArrayList[Runnable]()
   val mutedBoundErrors: ArrayList[AST.Pair[AST.Node, Runnable]] = new ArrayList[AST.Pair[AST.Node, Runnable]]()
@@ -146,6 +148,7 @@ interface BodyTypingContext {
   def load(name: String): TypedAST.ClassType
   def loadOption(name: String): TypedAST.ClassType?
   def topLevelClass(): TypedAST.ClassType?
+  def openForms(): java.util.IdentityHashMap[TypedAST.Term, TypedAST.Type]
   def isFailedGlobal(name: String): Boolean
   def isDeclaredBelow(name: String, line: Int): Boolean
   def enumConstantNamed(name: String): String?

@@ -1,0 +1,128 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/**
+ * What a generic call has left open.
+ *
+ * `Result::ok(1)` says what `T` is and nothing about `E`, so on its own it is a `Result[Int, Object]`.
+ * Side by side with `Result::err("no")`, a `Result[Object, String]`, the two are a `Result[Int, String]`:
+ * no value of a type that no argument mentions can be inside. This reads a call's type with fresh
+ * variables in those places, for `OpenTypeVariables` to settle.
+ */
+final class OpenResults {
+  /** The declared result type of the call behind `term`, whose own type is `made`; null when there is no such call. */
+  static def methodOf(term: TypedAST.Term): TypedAST.Method? {
+    var inner = term
+    while inner is TypedAST.AsInstanceOf { inner = (inner as TypedAST.AsInstanceOf).target() }
+    if inner is TypedAST.CallStatic { return (inner as TypedAST.CallStatic).method() }
+    if inner is TypedAST.Call { return (inner as TypedAST.Call).method() }
+    return null
+  }
+
+  static def parameterNames(method: TypedAST.Method): ArrayList[String] {
+    val names = new ArrayList[String]()
+    foreach parameter in method.typeParameters() { names.add(parameter.name()) }
+    return names
+  }
+
+  static def mentions(t: TypedAST.Type, name: String): Boolean {
+    if isTypeVariable(t) { return asTypeVariable(t).name() == name }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() { if mentions(argument, name) { return true } }
+      return false
+    }
+    if isNullable(t) { return mentions(asType(innerOf(t)), name) }
+    if isArray(t) { return mentions(asArray(t).component(), name) }
+    if isWildcard(t) {
+      val wildcard = asWildcard(t)
+      return wildcard.hasLowerBound() || mentions(wildcard.upperBound(), name)
+    }
+    return false
+  }
+
+  /** What a call left open, as no other variable is named. */
+  static def isLeft(t: TypedAST.Type): Boolean = isTypeVariable(t) && asTypeVariable(t).name().startsWith("left$")
+
+public:
+  static def lastOf(term: TypedAST.Term): TypedAST.Term {
+    var last = term
+    while last is TypedAST.Begin && (last as TypedAST.Begin).terms().length > 0 {
+      val terms = (last as TypedAST.Begin).terms()
+      last = terms[terms.length - 1]
+    }
+    return last
+  }
+
+  /** Whether a place that a call left open is still in `t`. */
+  static def hasLeft(t: TypedAST.Type): Boolean {
+    if !isApplied(t) { return isLeft(t) }
+    foreach argument in asApplied(t).typeArguments() { if hasLeft(argument) { return true } }
+    return false
+  }
+
+  /** The type of `term` with a variable in each place its call left open; null when nothing is open. */
+  static def openForm(term: TypedAST.Term, known: java.util.Map[TypedAST.Term, TypedAST.Type], rootClass: TypedAST.ClassType): TypedAST.Type? {
+    val last = lastOf(term)
+    val noted: TypedAST.Type? = known.get(last)
+    if noted != null { return noted }
+    val made = last.`type`()
+    val method = methodOf(last)
+    if method == null || !isApplied(made) { return null }
+    val m = method as TypedAST.Method
+    if m.typeParameters().length == 0 || !isApplied(m.returnType()) { return null }
+    val declared = asApplied(m.returnType())
+    val written = declared.typeArguments()
+    val given = asApplied(made).typeArguments()
+    if !TypeRelations::sameClass(declared.raw(), asApplied(made).raw()) || written.length != given.length { return null }
+    val names = parameterNames(m)
+    val variables = new HashMap[String, TypedAST.Type]()
+    val arguments = new TypedAST.Type[given.length]
+    var open = false
+    for var i: Int = 0; i < given.length; i++ {
+      arguments[i] = given[i]
+      if !isTypeVariable(written[i]) { continue }
+      val name = asTypeVariable(written[i]).name()
+      if !names.contains(name) || !(given[i] === rootClass) { continue }
+      var fixed = false
+      foreach formal in m.arguments() { if mentions(formal, name) { fixed = true } }
+      if fixed { continue }
+      if !variables.containsKey(name) { variables.put(name, asType(new TypedAST.TypeVariableType("left$" + variables.size(), rootClass, TypedAST.Nullability::valueOf("Platform")))) }
+      arguments[i] = variables.get(name) as TypedAST.Type
+      open = true
+    }
+    return if open { asType(AppliedTypeViews::appliedType(declared.raw(), arguments)) } else { null }
+  }
+
+  /** `t` with `Object` where a variable is still open. */
+  static def closed(t: TypedAST.Type, rootClass: TypedAST.ClassType): TypedAST.Type {
+    if isLeft(t) { return asType(rootClass) }
+    if !isApplied(t) || !hasLeft(t) { return t }
+    val written = asApplied(t).typeArguments()
+    val arguments = new TypedAST.Type[written.length]
+    for var i: Int = 0; i < written.length; i++ { arguments[i] = closed(written[i], rootClass) }
+    return asType(AppliedTypeViews::appliedType(asApplied(t).raw(), arguments))
+  }
+
+  /**
+   * What `types` agree on once the open places are filled, with a variable where none fills it. Null
+   * when they differ in anything else, or when nothing was open. What never completes has no say.
+   */
+  static def agreement(types: List[TypedAST.Type], scope: TypeParamScope): TypedAST.Type? {
+    var agreed: TypedAST.Type? = null
+    var open = false
+    foreach t: TypedAST.Type in types {
+      if t.isBottomType() { continue }
+      if !isApplied(t) { return null }
+      if hasLeft(t) { open = true }
+      agreed = if agreed == null { t } else { OpenTypeVariables::agreed(agreed as TypedAST.Type, t, scope) }
+      if agreed == null { return null }
+    }
+    return if open { agreed } else { null }
+  }
+}

@@ -355,6 +355,13 @@ public:
         elementType = merged
       }
     }
+    if expectedElem == null || host.mentionsOpenVariable(expectedElem as TypedAST.Type) {
+      val settled = new java.util.ArrayList[TypedAST.Term](java.util.Arrays::asList(typedElements))
+      val agreed = host.settleOpen(settled)
+      if agreed != null {
+        return new TypedAST.ListLiteral(settled.toArray(new TypedAST.Term[0]), host.listOf(host.closedForm(agreed as TypedAST.Type)))
+      }
+    }
     val elementFinal = finalType(expectedElem, typedElements, elementType, sawNull)
     var out = typedElements
     if elementFinal !== expectedElem && isRootClass(elementFinal) {

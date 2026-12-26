@@ -71,6 +71,8 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `class Mid[U] extends Box[U]` の中の `get().toString()` | E0057。`U` は null かもしれません | `get()?.toString()` |
 | `if t.due() != null` のあとの `val l = [t.due()]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 | `case null =>` のあとの `case k =>` で、`val l = [k]` を `List[Int?]` として使う | E0000。`List[Int]` です | `val l: List[Int?] = ...` |
+| `var r = if b { Result::ok(1) } else { Result::err("no") }` のあとの `r = Result::ok("x")` | E0000。`Result[Int, String]` です | `var r: Result[Object, String] = ...` |
+| `val rs = [Result::ok(1), Result::err("no")]` を `List[Object]` として使う | E0000。`List[Result[Int, String]]` です | `val rs: List[Object] = ...` |
 | `w match { case W(s: String) => 5 }` で、`W` がほかの値も持てる | E0129。sealed な型では E0042 | 残りのケース、または `case _ =>` |
 
 ## クラス・レコード・enum

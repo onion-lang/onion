@@ -1155,6 +1155,15 @@ public:
       if elseBlock != null { elseTerm = terms[caseTerms.size()] }
     }
 
+    var openForm: TypedAST.Type? = null
+    if branchExpected == null || host.mentionsOpenVariable(branchExpected as TypedAST.Type) {
+      val terms: List[TypedAST.Term] = new ArrayList[TypedAST.Term](caseTerms)
+      if elseBlock != null { terms.add(elseTerm as TypedAST.Term) }
+      openForm = host.settleOpen(terms)
+      for var i: Int = 0; i < caseTerms.size(); i++ { caseTerms[i] = terms[i] }
+      if elseBlock != null { elseTerm = terms[caseTerms.size()] }
+    }
+
     var resultType: TypedAST.Type? = null
     if elseBlock == null && !isExhaustive {
       // A value with no default has nothing to yield when no case matches (#3945). A match
@@ -1241,6 +1250,8 @@ public:
     val parts = new TypedAST.Term[2]
     parts[0] = host.statementTerm(statement, TypedAST.BasicType::VOID, node.location())
     parts[1] = new TypedAST.ResultRefLocal(resultVar as ClosureLocalBinding)
-    return new TypedAST.Begin(node.location(), parts)
+    val whole = new TypedAST.Begin(node.location(), parts)
+    host.noteOpen(whole, openForm)
+    return whole
   }
 }

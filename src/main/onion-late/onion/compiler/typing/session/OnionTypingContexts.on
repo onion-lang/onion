@@ -44,6 +44,7 @@ public:
   def load(name: String): TypedAST.ClassType = typing.loadRequired(name)
   def loadOption(name: String): TypedAST.ClassType? = typing.table_().loadOrNull(name)
   def topLevelClass(): TypedAST.ClassType? = typing.loadTopClass()
+  def openForms(): IdentityHashMap[TypedAST.Term, TypedAST.Type] = ctx.openForms
   /** Whether a top-level value called `name` has an error of its own. */
   def isFailedGlobal(name: String): Boolean = ctx.failedGlobals.contains(name)
   /** Whether `name` is a top-level value declared below `line`. */

@@ -141,6 +141,16 @@ final class OnionControlExpressions {
       if pinnedThen != null { thenTerm = pinnedThen as TypedAST.Term }
     }
 
+    var openForm: TypedAST.Type? = null
+    if expected == null || host.mentionsOpenVariable(expected as TypedAST.Type) {
+      val branches = new java.util.ArrayList[TypedAST.Term]()
+      branches.add(thenTerm)
+      branches.add(elseTerm)
+      openForm = host.settleOpen(branches)
+      thenTerm = branches.get(0)
+      elseTerm = branches.get(1)
+    }
+
     // Where nothing takes the value (a void lambda's tail) branches that do not join are no error.
     val discarded = expected != null && (expected as TypedAST.Type) == TypedAST.BasicType::VOID
     val joined: TypedAST.Type? = if discarded {
@@ -177,7 +187,9 @@ final class OnionControlExpressions {
     val sequence = new TypedAST.Term[2]
     sequence[0] = host.statementTerm(new TypedAST.IfStatement(node.location(), cond, thenStmt, elseStmt), TypedAST.BasicType::VOID, node.location())
     sequence[1] = new TypedAST.ResultRefLocal(resultVar)
-    return new TypedAST.Begin(node.location(), sequence)
+    val whole = new TypedAST.Begin(node.location(), sequence)
+    host.noteOpen(whole, openForm)
+    return whole
   }
 
   /** An empty `[]` or `[:]`, or a call without arguments: typed the same wherever it stands. */

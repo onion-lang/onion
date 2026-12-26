@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Dùng `===` khi bạn cần so sánh danh tính tham chiếu thay vì giá trị.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Chỉ mục an toàn (`?[]`) và khẳng định khác null (`!!`)
 
 `xs?[i]` lấy phần tử từ một đối tượng nhận có thể null: cho null khi `xs` là null, ngược lại cho phần tử (với kiểu mở rộng thành có thể null). Dùng được với mảng, `List` và map, và nối tiếp được với `?.`:
@@ -480,6 +480,7 @@ Dùng `===` khi bạn cần so sánh danh tính tham chiếu thay vì giá trị
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

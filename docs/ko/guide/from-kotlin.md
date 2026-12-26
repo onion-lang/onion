@@ -24,7 +24,7 @@ ann joined
 bob left: no reason
 ```
 
-<!-- en: ee41d2d0b4 -->
+<!-- en: 7d46ae9b62 -->
 ## 표기
 
 | Kotlin | Onion |
@@ -45,6 +45,7 @@ bob left: no reason
 | `0..9`, `0 until 10` | `0..9`, `0..<10` |
 | `listOf(1, 2)`, `mapOf("a" to 1)` | `[1, 2]`, `["a": 1]`. 둘 다 변경할 수 있습니다 |
 | `xs.map { it * 2 }` | `xs.map { x -> x * 2 }` |
+| `xs.asSequence().map { f(it) }`, `generateSequence(1) { it * 2 }` | `xs.lazy.map { x -> f(x) }`, `Lazy::iterate(1) { n -> n * 2 }` |
 | `pairs.map { (a, b) -> a + b }` | 같습니다. 맵에서는 괄호 없이 `m.map { k, v -> ... }`라고 씁니다 |
 | `val (a, b) = pair` | 같음. 레코드, 리스트, 맵 항목에 쓸 수 있습니다 |
 | `a?.b()`, `a ?: b`, `a!!` | 같음 |

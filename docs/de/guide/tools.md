@@ -79,7 +79,7 @@ Die Effekte einer Closure werden der Funktion angerechnet, die sie *erzeugt*, ni
 
 Außerdem sind `tool` und `requires` kontextabhängige Schlüsselwörter: Nur `tool name(` beginnt eine Deklaration und nur `requires {` die Klausel. Beide bleiben in vorhandenem Code als gewöhnliche Bezeichner verwendbar.
 
-<!-- en: e072ff2738 -->
+<!-- en: 724fefb8fb -->
 ## Von der Deklaration zur Kommandozeile
 
 Ein Skript, das auf oberster Ebene Tools deklariert und weder ein eigenes `main` noch Anweisungen auf oberster Ebene hat, *ist* ein Kommandozeilenprogramm. Der Compiler leitet alles aus den Deklarationen ab. Hier nimmt `ingest` zusätzlich `count: Int = 3` und `loud: Boolean = false` entgegen und deklariert `console`:
@@ -133,7 +133,7 @@ tool count(path: String): Int requires { read(path), console } {
 }
 ```
 
-Jeder Parameter jedes `tool` muss einen Typ haben, der sich aus der Kommandozeile umwandeln lässt (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte` oder ein Enum), denn es gibt keinen allgemeinen Weg, einen beliebigen Typ aus einer Zeichenkette zu lesen. Ein `tool` mit einem Parameter eines anderen Typs (etwa eines Records) lässt sich nicht kompilieren. Die Meldung nennt das Tool und den Parameter, statt stillschweigend ein Skript zu erzeugen, das es nie aufruft.
+Jeder Parameter jedes `tool` muss einen Typ haben, der sich aus der Kommandozeile umwandeln lässt (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, ein Enum oder eine `List` davon), denn es gibt keinen allgemeinen Weg, einen beliebigen Typ aus einer Zeichenkette zu lesen. Ein `tool` mit einem Parameter eines anderen Typs (etwa eines Records) lässt sich nicht kompilieren. Die Meldung nennt das Tool und den Parameter, statt stillschweigend ein Skript zu erzeugen, das es nie aufruft.
 
 Ein Enum-Parameter nimmt den Namen einer seiner Konstanten, in Groß- oder Kleinbuchstaben:
 
@@ -153,6 +153,23 @@ option `--order`: `color` is not a valid Order (SIZE, NAME, AGE).
 ```
 
 Das Enum muss im Modul des Tools deklariert sein, in einer beliebigen seiner Dateien, und seine Konstanten dürfen keine `case` sein. `--help` zählt die Konstanten auf, und der Vertrag enthält sie als `"choices"`.
+
+Eine `List` nimmt mehrere Werte auf. Ohne Standardwert nimmt sie alle übrigen Argumente; mit einem ist sie eine Option, die sich wiederholen lässt:
+
+```onion
+tool lines(paths: List[String], skip: List[String] = []) requires { read(paths), console } {
+  foreach p in paths {
+    if p !in skip { println("#{p}: #{Files::readLines(p).size}") }
+  }
+}
+```
+
+```bash
+$ onion lines.on a.txt b.txt c.txt --skip b.txt --skip c.txt
+a.txt: 12
+```
+
+Eine Liste ohne Standardwert muss der letzte Pflichtparameter sein. Ihr Eintrag im Vertrag enthält neben dem Typ `"element":"String","repeated":true`.
 
 Die Zeile mit den Berechtigungen in `--help` und das Feld `capabilities` im Vertrag sind keine Dokumentation, sondern die geprüfte Deklaration aus dem Abschnitt oben. Was das Tool laut Vertrag tun darf, ist das, was es nachweislich nicht überschreiten kann.
 

@@ -37,7 +37,7 @@ Deux groupes se passent d'accents graves là où ils ne peuvent pas être des mo
 - Ils commencent par une lettre ou un tiret bas, suivi de lettres, de chiffres ou de tirets bas
 - Ils distinguent majuscules et minuscules
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### Littéraux
 
 **Littéraux entiers** (le tiret bas peut grouper les chiffres dans tout littéral numérique) :
@@ -56,7 +56,7 @@ Le suffixe choisit le type : `B` (Byte), `S` (Short), `L` (Long) ; un entier san
 
 **Littéraux de collection :** `[1, 2, 3]` crée une `List` ; `["a": 1, "b": 2]` crée une `Map` qui garde l'ordre d'insertion ; `[:]` est la map vide.
 
-**Intervalles :** `a..b` (borne incluse) et `a..<b` (borne exclue), que `foreach` parcourt sans créer de collection.
+**Intervalles :** `a..b` (borne incluse) et `a..<b` (borne exclue), que `foreach` parcourt sans créer de collection. Deux `Int` forment un `onion.Range` ; les intervalles dont les bornes sont des `Long`, `Char` ou `LocalDate` se parcourent aussi, et ceux de tout autre type ordonné ne répondent qu'à `in` : voir [les intervalles d'autres valeurs](stdlib.md#ranges-of-other-values).
 
 <!-- en: 81438b58a8 -->
 ## Système de types
@@ -82,13 +82,13 @@ Les noms à majuscule initiale désignent les primitifs ; les classes enveloppes
 - **Types nullables** : `T?`, décrits plus bas
 - **Type nul** (le type de `null`) et **type vide** (expressions qui ne rendent pas la main, comme `return`/`throw`/`break`/`continue`)
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### Types nullables et sûreté face à null
 
 `T` ne peut pas contenir `null` ; `T?` le peut. `T → T?` s'élargit implicitement ; `T? → T` demande d'extraire la valeur :
 
 - `x?.member` : appel sûr, dont le résultat devient nullable
-- `xs?[i]` : indexation sûre
+- `xs?[i]`, `xs?[1..3]` : indexation sûre
 - `x ?: default` : Elvis ; quand la valeur de repli ne peut pas être null, le résultat n'est plus nullable
 - `x!!` : assertion de non-nullité (lève `NullPointerException` si la valeur est null)
 - Conversions intelligentes : `if x != null { ... }` restreint les variables locales immuables et les paramètres jamais réaffectés ; les tests `is` restreignent de la même façon, et `!(cond)` échange la branche restreinte
@@ -694,7 +694,7 @@ Quand plusieurs imports offrent le même nom simple, le premier de cette liste e
 
 Pour `onion`/`runScript`, le point d'entrée est, dans l'ordre : une classe explicite qui a une méthode `main` ; la méthode `main` de la première classe ; sinon, la première instruction de premier niveau. Les instructions de premier niveau, les fonctions `def` et les déclarations `val`/`var` forment des scripts implicites ; `args: String[]` y est disponible.
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### CLI automatique
 
 Un `main` de premier niveau dont les paramètres ont des types convertibles depuis la ligne de commande (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`, ou un enum du même module, lu par nom de constante) est appelé automatiquement avec les arguments lus sur celle-ci :
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - Un `String[]` unique reçoit la ligne de commande telle quelle.
 - Un `String[]` à la fin recueille tous les arguments qui suivent les obligatoires.
 - L'un et l'autre peuvent s'écrire `List[String]`, et c'est alors une liste.
-- Un tel paramètre ailleurs, ou avec une valeur par défaut, donne **E0095**.
+- Un tel `String[]` ailleurs, ou avec une valeur par défaut, donne **E0095**.
+
+Une `List[T]` de n'importe quel type convertible peut aussi côtoyer des options, dans un `main` et dans un `tool` :
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- Sans valeur par défaut, elle prend tous les arguments positionnels restants, éventuellement aucun. Elle doit être le dernier paramètre sans valeur par défaut, sinon c'est **E0095** (`main`) ou **E0081** (`tool`).
+- Avec une valeur par défaut, c'est une option qui peut être répétée. Les valeurs données remplacent la valeur par défaut.
 
 <!-- en: 5a3be1b8df -->
 ## Fichiers de classe

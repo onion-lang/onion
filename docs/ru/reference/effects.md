@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Конструктор, который заполняет собственный `this`, ничего не изменяет, потому что объект ещё никому больше не доступен. Поэтому `new Counter(1)` — это `pure`.
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## Откуда берутся сведения
 
 С компилятором поставляется таблица `onion/effect-table.txt`. Каждая строка описывает один метод или, со знаком `*`, целый класс. Строка для метода важнее строки для его класса:
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 Таблица охватывает:
 
-- **Всю стандартную библиотеку.** Классы с эффектами: `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` и `ToolCli`. Среди встроенных методов расширения `getOrPut` у `Map` (`onion.prelude.Extension$Map_K_V`) — это `mutate`.
+- **Всю стандартную библиотеку.** Классы с эффектами: `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` и `ToolCli`. Среди встроенных методов расширения `getOrPut` у `Map` (`onion.prelude.Extension$Map_K_V`) — это `mutate`.
 - **Распространённые значения и коллекции JDK**, а также `java.time`, где методы `now` — это `clock`.
 - **Доступ к файлам в JDK**: файловые потоки и `File` из `java.io`, а также `java.nio.file.Files`. Обёртки вроде `BufferedReader` остаются `unknown`, потому что могут оборачивать сокет или `System.in`.
 - **Известные вызовы JDK с эффектами**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep` и `PrintStream` — тип `System::out`.

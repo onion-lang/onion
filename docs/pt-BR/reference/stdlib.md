@@ -3,17 +3,17 @@
 
 A biblioteca padrão do Onion reúne módulos e interfaces embutidos para as tarefas comuns.
 
-<!-- en: 6d70a9d8c0 -->
+<!-- en: 614d36526c -->
 ## Os módulos em resumo
 
 | Área | Módulos |
 |------|---------|
-| **E/S e sistema** | `IO` (console), `Files` (arquivos e caminhos), `FileResource` (o literal `file"…"`), `Resources` (os literais `file"…"`/`http"…"`/`re"…"` como funções comuns), `System`, `Proc` (subprocessos), `Args` (linha de comando), `Cli` (suporte em execução da CLI automática) |
+| **E/S e sistema** | `IO` (console), `Terminal` (perguntas, cores, progresso), `Files` (arquivos e caminhos), `FileResource` (o literal `file"…"`), `Resources` (os literais `file"…"`/`http"…"`/`re"…"` como funções comuns), `System`, `Proc` (subprocessos), `Args` (linha de comando), `Cli` (suporte em execução da CLI automática) |
 | **Rede** | `Http` (cliente HTTP), `Url` (endereços, parte por parte), `HttpResource` (o literal `http"…"`), `Net` (sockets TCP), `Server` (servidor HTTP), `WebApi` (API JSON com tipos para um aplicativo de página única), `Sessions` (quem está conectado), `RateLimit` (com que frequência algo pode ser tentado) |
 | **Armazenamento de dados** | `Db` (SQL sobre JDBC) |
 | **Arquivos compactados** | `Archive` (zip, gzip) |
 | **Concorrência** | `Future`, `Concurrent` (pools, trabalho repetido, contadores, travas, canais) |
-| **Coleções** | [métodos das coleções](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [métodos de `Iterable`](#iterable-methods), [métodos de `Map`](#map-methods), [métodos de `Set`](#set-methods), `Range` (o tipo dos literais `a..b`/`a..<b`), `Pair` (dois valores, cada um com seu tipo) |
+| **Coleções** | [métodos das coleções](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [métodos de `Iterable`](#iterable-methods), [métodos de `Map`](#map-methods), [métodos de `Set`](#set-methods), `Range` (o tipo dos literais `a..b`/`a..<b`), [`Lazy`](#lazy) (um valor de cada vez), `Pair` (dois valores, cada um com seu tipo) |
 | **Texto** | `Strings` (maiúsculas, divisão, preenchimento, leitura), `Text` (quebra de linha/recuo/tabelas), `Regex` |
 | **Números** | [métodos dos números](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (trigonometria hiperbólica, `clamp`, `hypot`), `Stats` (soma/média/mediana/desvio padrão), `Format` (separador de milhares, bytes, durações) |
 | **Formatos de dados** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (configuração com caminhos separados por pontos) |
@@ -147,6 +147,60 @@ IO::flush()    // flushes standard output
 IO::newline()  // prints a blank line
 IO::clear()    // clears the terminal screen (ANSI escape codes)
 ```
+
+<!-- en: 47446c8cba -->
+## Módulo Terminal
+
+Para um comando que conversa com a pessoa que o executa: perguntas, cores e progresso (`onion.Terminal`).
+
+```onion
+val name = Terminal::ask("Project name?", "demo")            // an empty answer is "demo"
+val port = Terminal::ask("Port?") { s -> s.toIntOrNull() }   // Int; asks again until it is one
+val plan = Terminal::choose("Which plan?", ["free", "pro"])  // by number or by text
+if Terminal::confirm("Delete 3 files?", false) { println("deleted") }
+val key = Terminal::password("API key?")                     // not shown while typing
+```
+
+| Pergunta | Dá |
+|---|---|
+| `Terminal::ask(q)` | um texto que não é vazio |
+| `Terminal::ask(q, preset)` | o texto, ou `preset` |
+| `Terminal::ask(q) { s -> ... }` | o que o bloco dá. Com `null` ou uma `IllegalArgumentException`, pergunta de novo |
+| `Terminal::confirm(q)`, `Terminal::confirm(q, preset)` | um `Boolean`, a partir de `y`/`yes`/`n`/`no` |
+| `Terminal::choose(q, choices)`, `Terminal::choose(q, choices) { c -> label }` | uma das escolhas |
+| `Terminal::password(q)` | o texto, como foi digitado |
+
+- As perguntas e o progresso vão para a saída de erro, então `tool > out.txt` guarda só os resultados.
+- Também funcionam a partir de um pipe: `yes | tool`. Quando a entrada termina, uma pergunta com resposta predefinida a usa. As outras lançam `UncheckedIOException`.
+- `Terminal::isInteractive()` é false quando a entrada ou a saída é um pipe ou um arquivo.
+
+<!-- en: 9351fd6a07 -->
+### Cores
+
+```onion
+println(Terminal::green("ok") + " " + Terminal::bold("3 files") + " " + Terminal::gray("(1.2 s)"))
+println(Text::table([[Terminal::red("failed"), "2"], [Terminal::green("passed"), "40"]]))   // columns still line up
+```
+
+- `Terminal::red`, `Terminal::green`, `Terminal::yellow`, `Terminal::blue`, `Terminal::magenta`, `Terminal::cyan`, `Terminal::gray`, `Terminal::bold`, `Terminal::dim`, `Terminal::underline` recebem qualquer valor e dão uma `String`.
+- Eles só dão cor em um terminal. `NO_COLOR=1` desliga as cores, e `FORCE_COLOR=1` as liga em um pipe.
+- `Terminal::useColor(false)` serve para uma opção `--no-color` sua; `Terminal::useColor(null)` volta ao que o ambiente define. `Terminal::usesColor()` diz qual é o caso.
+- `Terminal::plain(text)` tira as cores de novo.
+
+<!-- en: 6a4e21f2b6 -->
+### Progresso
+
+```onion
+val files = ["a.txt", "b.txt"]
+Terminal::progress("Copying", files) { f -> Thread::sleep(10L) }
+
+try (val bar = Terminal::progress("Fetching", files.size)) {
+  files.parallelMap(8) { f -> bar.step(); f.length() }
+  bar.println("all fetched")              // a line above the bar
+}
+```
+
+`Terminal::progress` desenha uma barra com o tempo restante. Sem um terminal, como na CI, não desenha nada. Várias threads podem chamar `step()` ou `step(n)`. `done()` é a contagem até o momento.
 
 <!-- en: 3ab4d7333a -->
 ## Módulo System
@@ -990,6 +1044,54 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+<!-- en: 50f8371691 -->
+### Intervalos de outros valores
+
+Limites que não são ambos `Int` dão uma classe de `onion.Interval`:
+
+| Escrito | Tipo | No `foreach` |
+|---|---|---|
+| `1L..n` (um `Int` ao lado de um `Long` é ampliado) | `Interval.Longs` | sim |
+| `'a'..'z'` | `Interval.Chars` | sim |
+| `from..to`, dois `LocalDate` | `Interval.Days` | sim, um dia de cada vez |
+| `0.0..<1.0` | `Interval.Doubles` | não |
+| dois valores de qualquer outro `Comparable` | `Interval[T]` | não |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- Todos têm `start()`, `end()`, `isInclusive()`, `isEmpty()` e `contains(x)`, que é o que `in` chama.
+- Os que o `foreach` aceita têm também `size`, `step(n)` e os métodos abaixo.
+- Limites que não têm ordem entre si, como `1.."x"`, são E0000.
+- Para eles, o compilador chama `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` e `Interval::of`. `Interval::of(a, b, true)` é `a..b`, e `false` deixa o fim de fora.
+
+<!-- en: a485820ff8 -->
+## Lazy
+
+`xs.lazy` dá os valores de qualquer `Iterable` um de cada vez, quando algo pede o próximo (`onion.Lazy`). Use quando uma etapa é lenta, quando há muitos valores ou quando eles não têm fim:
+
+```onion
+val hit = (1..1000).lazy.map { id -> id * id }.find { n -> n > 50 }   // 64, after 8 steps
+Lazy::iterate(1) { n -> n * 2 }.takeWhile { n -> n < 100 }.toList     // [1, 2, 4, 8, 16, 32, 64]
+val fib = Lazy::iterate(new Pair(0, 1)) { (a, b) -> new Pair(b, a + b) }.map { (a, _) -> a }
+fib.take(6).toList                                                    // [0, 1, 1, 2, 3, 5]
+
+var page = 0
+val rows = Lazy::generate { page++; if page > 3 { null } else { [page, page * 10] } }.flatMap { p -> p }
+rows.toList                                                           // [1, 10, 2, 20, 3, 30]
+```
+
+- Etapas que dão outro `Lazy` e ainda não fazem trabalho nenhum: `map`, `filter`, `filterNot`, `mapNotNull`, `flatMap`, `take`, `drop`, `takeWhile`, `dropWhile`, `distinct`, `chunked`, `zip`, `onEach`.
+- `foreach` e todos os outros métodos de um `Iterable` fazem o trabalho, sempre desde o início. `toList` guarda o resultado.
+- `Lazy::iterate(first) { x -> next }` não tem fim. `Lazy::generate { ... }` termina no primeiro `null`. `Lazy::of(xs)` é `xs.lazy`.
+- De um sem fim, peça só o que tem resposta: `take(n)`, `find`, `first`, `any`. `toList` ou `sum` nunca retornariam.
+
 <!-- en: cd2c65da63 -->
 ## Métodos de Iterable
 
@@ -1010,7 +1112,7 @@ r.forAll((x: Int) -> x > 0)                 // true if every element is accepted
 - Um predicado que devolve `null` conta como `false` em `filter`, `exists` e `forAll`.
 - Uma lambda final também funciona: `r.map { x -> x * 2 }`, `r.foldl(0) { acc, x -> acc + x }`.
 
-<!-- en: e0a58e0db6 -->
+<!-- en: 02b1369ce9 -->
 ### Agrupar, ordenar e o restante
 
 Fazem o mesmo que o método de `List` com o mesmo nome. O receptor não muda.
@@ -1058,6 +1160,7 @@ r.mapIndexed((i, x) -> i * x)                       // [0, 2, 6, 12, 20]
 r.forEachIndexed((i, x) -> println(i + ": " + x))
 r.onEach(x -> println(x))                           // calls the function, then gives the elements on
 r.indexOfFirst(x -> x > 3)                          // 3
+r.lazy()                                            // the same values, one at a time: see Lazy above
 r.indexOfLast(x -> x < 3)                           // 1; -1 when no element is accepted
 r.findLast(x -> x < 3)                              // 2; null when no element is accepted
 r.reverse()                                         // [5, 4, 3, 2, 1]
@@ -2440,13 +2543,14 @@ Cada função também é um método de extensão embutido do seu receptor (`Stri
 [["Name", "Dept"], ["Alice", "Eng"]].table()
 ```
 
-<!-- en: f1900b0b6f -->
+<!-- en: 0033bf8ce0 -->
 ## Módulo Proc
 
 Execução de processos em scripts (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2471,6 +2575,21 @@ val sorted = Proc::command("sort", "-r")
 - Cada passo devolve um novo comando, então é possível guardar um e executá-lo de novo.
 - Um comando que passa do seu limite de tempo é interrompido, junto com os processos que iniciou. `run()` e `exec()` então lançam uma exceção, e `capture()` devolve um resultado cujo `timedOut()` é true.
 
+Há mais duas formas de executá-lo que não esperam pelo fim:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` executa o bloco em cada linha da saída padrão à medida que ela chega, e retorna o status de saída. Uma exceção do bloco interrompe o comando.
+- `start()` retorna um `Proc.Running`: `isRunning()`, `pid()`, `await()` (o status de saída), `stop()` e `timedOut()`. `stop()` encerra também os processos que ele iniciou e, após cinco segundos, mata os que restarem.
+- `start { line -> ... }` também executa o bloco em cada linha da saída padrão, em outra thread: espere ali pelo "listening" de um servidor.
+- A saída de erro vai para o console, assim como a saída padrão de `start()`.
+
 <!-- en: a8fa4fa521 -->
 ## Módulo Args
 
@@ -2487,7 +2606,7 @@ parsed.positional()                     // List of non-option arguments
 
 Chame `flag`/`option` antes de `positional()`: `--name value` pode ser uma opção, ou um sinalizador mais um argumento posicional, e isso é decidido na consulta. Um `positional()` lido antes não tem esse valor.
 
-<!-- en: f40ef2d932 -->
+<!-- en: 15efa2a1fc -->
 ## Módulo Cli
 
 O que um `def main(...)` de nível superior e uma `tool` usam para ler seus argumentos (`onion.Cli`; veja [Tools e capacidades](../guide/tools.md)). Para ler argumentos à mão, use `Args`, acima. `Cli` é para um script que quer as mesmas regras do código gerado:
@@ -2497,6 +2616,11 @@ import { onion.Cli; }
 
 // spec entries: "name" (positional), "name=" (--name VALUE), "name?" (--name switch)
 val args: String[] = Cli::parse(rawArgs, "path,top=,verbose?")
+
+// "name*" takes every argument left, "name*=" is a flag that may be repeated
+val more: String[] = Cli::parse(rawArgs, "files*,tag*=")
+val files = Cli::listOf("<files>", "String", more[0])       // a List of its values
+val levels = Cli::constants("tag", Level::class, Cli::listOf("tag", "String", more[1]))  // of an enum
 
 Cli::parseInt("count", "5")             // typed conversion; exits with a usage
 Cli::parseLong("size", "100")           // message (not an exception) on a bad value

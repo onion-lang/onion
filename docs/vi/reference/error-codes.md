@@ -856,7 +856,7 @@ if s != null {
 
 Hãy chép nó vào một `val` trước (`val t = s`), rồi kiểm tra `t`.
 
-<!-- en: 95fb035c61 -->
+<!-- en: 3efb4700d6 -->
 ### `E0081` — Không đọc được tham số của tool từ dòng lệnh
 
 Dòng lệnh của `tool` lấy từ các tham số của nó, nên mỗi tham số phải đọc được từ một đối số.
@@ -867,18 +867,16 @@ record P(x: Int)
 tool takeRec(p: P): Int requires { console } { IO::println("" + p.x()); return 0 }
 // E0081: parameter `p` has type P, which cannot be read from an argument.
 //        Supported: String, Int, Long, Double, Float, Boolean, Short, Byte,
-//        or an enum of the same module.
+//        an enum of the same module, or a List of these.
 ```
 
-`tool` chưa nhận được `List[String]` hay `String[]`. Hãy nhận một cờ rồi tách nó:
+`String[]` cũng là E0081: hãy viết `List[String]`. Danh sách không có giá trị mặc định lấy mọi đối số còn lại, nên phải là tham số bắt buộc cuối cùng. Có giá trị mặc định, nó là một cờ có thể lặp lại:
 
 ```onion
-tool greet(csv: String = "") requires { console } {
-  if csv != "" {
-    foreach n: String in Strings::split(csv, ",") { IO::println("Hello, " + n) }
-  }
+tool greet(names: List[String], titles: List[String] = []) requires { console } {
+  foreach n in names { println("Hello, " + (titles + [n]).join(" ")) }
 }
-// $ onion greet.on --csv ann,bob
+// $ onion greet.on ann bob --titles Dr.
 ```
 
 <!-- en: 0fed4b0d9c -->
@@ -905,10 +903,10 @@ def main(parseURL: Int = 1, parseUrl: Int = 2): void { IO::println(parseURL + pa
 
 Hãy đổi tên một tham số. Tham số theo vị trí (không có giá trị mặc định) không có cờ và không được kiểm tra.
 
-<!-- en: 282963cbf5 -->
+<!-- en: e855469fd9 -->
 ### `E0094` — Tham số của `main` có kiểu mà CLI tự động không đọc được
 
-Kiểu của một tham số trong `main` cấp cao nhất dùng CLI tự động không phải kiểu vô hướng được hỗ trợ (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), không phải enum của cùng mô-đun, cũng không phải `String[]` hay `List[String]` ở vị trí cuối để gom phần còn lại.
+Kiểu của một tham số trong `main` cấp cao nhất dùng CLI tự động không phải kiểu vô hướng được hỗ trợ (`String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`), không phải enum của cùng mô-đun, cũng không phải `List` của những kiểu này. `String[]` được chấp nhận làm tham số cuối cùng.
 
 ```onion
 def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
@@ -918,24 +916,30 @@ def main(name: String, count: Int = 3, opts: Map[String, String] = [:]): Int {
 //        Map[String,String], which cannot be read from an argument.
 ```
 
-Hãy dùng một kiểu vô hướng, hoặc dùng `String[]` hay `List[String]` làm tham số cuối để gom các đối số ở cuối (ví dụ `def main(cmd: String, files: List[String])`).
+Hãy dùng một kiểu vô hướng, hoặc `List[String]` để gom các đối số ở cuối (ví dụ `def main(cmd: String, files: List[String])`).
 
 Tham số varargs (`files: String...`) cũng là E0094: hãy viết `files: String[]`. `tool` báo cùng lỗi này là `E0081`.
 
-<!-- en: 620156dad2 -->
-### `E0095` — Tham số `String[]` hoặc `List[String]` của `main` đặt sai chỗ
+<!-- en: bc27e069e1 -->
+### `E0095` — Tham số `String[]` hoặc `List` của `main` đặt sai chỗ
 
-Một `main` cấp cao nhất dùng CLI tự động có tham số `String[]` hoặc `List[String]` ở vị trí không được hỗ trợ: không phải tham số duy nhất (dòng lệnh thô) và không phải tham số cuối (gom phần còn lại, phía trước chỉ có các kiểu vô hướng bắt buộc).
+`String[]` hoặc `List` không có giá trị mặc định lấy mọi đối số còn lại. Ở đây một tham số khác vẫn cần đối số, hoặc một `String[]` đứng cạnh một cờ.
 
 ```onion
 def main(args: String[], flag: Boolean = false): void {
   IO::println("BODY RAN")
 }
-// E0095: `main` has a String[] parameter, `args`, that is not in a supported
-//        position.
+// E0095: `main` has a String[] or List parameter, `args`, that is not in a
+//        supported position.
 ```
 
-Tham số như vậy phải là tham số duy nhất, hoặc là tham số cuối không có giá trị mặc định và phía trước chỉ có các tham số vô hướng bắt buộc (không có mặc định). `List[String]` có giá trị mặc định (`tags: List[String] = []`) cũng là E0095: hãy bỏ giá trị mặc định, vì khi không còn đối số nào thì nó vốn đã là danh sách rỗng.
+| Tham số | Có thể đứng ở đâu |
+|---|---|
+| `args: String[]` | một mình, hoặc cuối cùng sau các tham số bắt buộc |
+| `files: List[String]` | cuối cùng trong các tham số bắt buộc; có thể có cờ bên cạnh |
+| `tags: List[String] = []` | bất cứ đâu: nó là một cờ có thể lặp lại |
+
+Ví dụ này biên dịch được với `args: List[String]`.
 
 <!-- en: b00b3a1a24 -->
 ## Lỗi try/catch
@@ -2075,7 +2079,7 @@ Mã đánh dấu **(reserved)** (dành riêng) đã được khai báo và có t
 | `W0033` | một kiểu hàm được viết là `Function1[A, B]` (hoặc `Function0[R]`, `Function2[A, B, R]`, ...) ở vị trí của kiểu. Nó cùng kiểu với `A -> B`, `() -> R`, `(A, B) -> R`; hãy viết dạng mũi tên. `onion migrate` viết lại mọi chỗ. Không báo với dạng đầy đủ `onion.Function1[...]` hoặc trong `import`. |
 | `W0034` | `split` của `String` nhận biểu thức chính quy, nhưng ở đây nó nhận một ký tự đặc biệt duy nhất: `path.split(".")` không cho phần nào, còn `split("\|")` cắt giữa hai chữ cái bất kỳ. Để tách tại chính ký tự đó, hãy viết `path.split(re"\.")`, cách này cũng cho một `List`. |
 
-<!-- en: 126f1e6607 -->
+<!-- en: bf2566f419 -->
 ## Mọi mã chẩn đoán
 
 Các phần trên giải thích, kèm ví dụ, những mã bạn dễ gặp nhất. Bảng này liệt kê mọi mã `E` và `I`, nên mã nào thấy trong nhật ký biên dịch cũng tra được; với mã `W`, xem [Cảnh báo](#warnings) ở trên.
@@ -2170,7 +2174,7 @@ Các phần trên giải thích, kèm ví dụ, những mã bạn dễ gặp nh�
 | `E0092` | không thể tạo thực thể của kiểu nguyên thủy … bằng `new` |
 | `E0093` | các tham số `…` và `…` của `…` đều ứng với cờ dòng lệnh `--…` |
 | `E0094` | tham số `…` của `main` có kiểu … không đọc được từ một đối số |
-| `E0095` | `main` có tham số String[] hoặc List[String], `…`, ở vị trí không được hỗ trợ |
+| `E0095` | `main` có tham số String[] hoặc List, `…`, ở vị trí không được hỗ trợ |
 | `E0096` | phương thức trừu tượng … không thể riêng tư |
 | `E0097` | thực thể … đã được định nghĩa (mỗi (trait, kiểu) chỉ được có tối đa một thực thể) |
 | `E0098` | enum … trộn tham số dùng chung với các trường hợp `case` |

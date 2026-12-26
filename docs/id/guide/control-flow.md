@@ -127,7 +127,7 @@ do {
 } while i < 3
 ```
 
-<!-- en: 1a09990074 -->
+<!-- en: aa9b70dd48 -->
 ### Perulangan Foreach
 
 Telusuri list, array, karakter-karakter sebuah String, atau apa pun yang memiliki `iterator()`:
@@ -164,6 +164,15 @@ val ages = ["alice": 30, "bob": 25]
 foreach (name, age) in ages {
   println(name + " is " + age)
 }
+```
+
+Tanggal, `Long`, dan karakter juga punya rentang, dan `in` menanyakan apakah sebuah nilai ada di dalamnya:
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 2026-01-31, 2026-02-01
+foreach c in 'a'..'e' { print(c) }                       // abcde
+println(0.5 in 0.0..<1.0)                                // true
 ```
 
 Elemen lain juga diuraikan, jika berupa record, entri, list, atau array:

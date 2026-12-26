@@ -472,7 +472,7 @@ println(ages["bob"] != 30)        // true
 
 Usa `===` quando ti serve l'identità del riferimento invece dell'uguaglianza di valore.
 
-<!-- en: 9c5734659a -->
+<!-- en: 8ead6d8f65 -->
 ## Indicizzazione sicura (`?[]`) e asserzione di non null (`!!`)
 
 `xs?[i]` indicizza un ricevente che ammette null: dà null quando `xs` è null, altrimenti l'elemento (con il tipo ampliato per ammettere null). Funziona con array, `List` e mappe, e si concatena con `?.`:
@@ -480,6 +480,7 @@ Usa `===` quando ti serve l'identità del riferimento invece dell'uguaglianza di
 ```onion
 val xs: List[String]? = loadOrNull()
 val first = xs?[0]
+val rest = xs?[1..]       // a slice works the same way
 val len = names?[0]?.length()
 ```
 

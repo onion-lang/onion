@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Konstruktor yang mengisi `this` miliknya sendiri tidak mengubah apa pun, karena belum ada pihak lain yang memegang objek itu. Jadi `new Counter(1)` adalah `pure`.
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## Dari mana informasinya
 
 Kompilator menyertakan sebuah tabel, `onion/effect-table.txt`. Setiap baris mengklasifikasikan satu metode, atau seluruh kelas dengan `*`. Baris untuk satu metode mengalahkan baris untuk kelasnya:
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 Tabel itu mencakup:
 
-- **Seluruh pustaka standar.** Kelas yang memiliki efek adalah `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log`, dan `ToolCli`. Di antara metode ekstensi bawaan, `getOrPut` pada `Map` (`onion.prelude.Extension$Map_K_V`) adalah `mutate`.
+- **Seluruh pustaka standar.** Kelas yang memiliki efek adalah `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log`, dan `ToolCli`. Di antara metode ekstensi bawaan, `getOrPut` pada `Map` (`onion.prelude.Extension$Map_K_V`) adalah `mutate`.
 - **Nilai dan koleksi JDK yang umum**, serta `java.time`, yang metode `now`-nya adalah `clock`.
 - **Akses berkas JDK**: aliran berkas dan `File` di `java.io`, serta `java.nio.file.Files`. Pembungkus seperti `BufferedReader` tetap `unknown`, karena mungkin membungkus soket atau `System.in`.
 - **Pemanggilan JDK yang terkenal dan memiliki efek**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep`, dan `PrintStream`, tipe dari `System::out`.

@@ -44,7 +44,7 @@ Counter#<init>(int): pure
 
 Hàm khởi tạo điền vào `this` của chính nó thì không làm biến đổi gì, vì chưa ai khác giữ đối tượng đó. Vì vậy `new Counter(1)` là `pure`.
 
-<!-- en: 4c2e7eabdc -->
+<!-- en: 69fa931ead -->
 ## Thông tin đến từ đâu
 
 Trình biên dịch đi kèm một bảng, `onion/effect-table.txt`. Mỗi dòng phân loại một phương thức, hoặc cả một lớp với `*`. Dòng cho một phương thức thắng dòng cho lớp của nó:
@@ -58,7 +58,7 @@ onion.Cli#parse=console,exec
 
 Bảng bao gồm:
 
-- **Toàn bộ thư viện chuẩn.** Các lớp có hiệu ứng là `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` và `ToolCli`. Trong các phương thức mở rộng dựng sẵn, `getOrPut` trên `Map` (`onion.prelude.Extension$Map_K_V`) là `mutate`.
+- **Toàn bộ thư viện chuẩn.** Các lớp có hiệu ứng là `Files`, `FileWatcher`, `FileResource`, `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`, `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`, `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`, `Log` và `ToolCli`. Trong các phương thức mở rộng dựng sẵn, `getOrPut` trên `Map` (`onion.prelude.Extension$Map_K_V`) là `mutate`.
 - **Các giá trị và collection thông dụng của JDK**, cùng `java.time`, với các phương thức `now` là `clock`.
 - **Truy cập tệp của JDK**: các luồng tệp và `File` trong `java.io`, cùng `java.nio.file.Files`. Các lớp bọc như `BufferedReader` vẫn là `unknown`, vì chúng có thể bọc một socket hoặc `System.in`.
 - **Các lời gọi JDK quen thuộc có hiệu ứng**: `System::getenv`, `System::exit`, `Runtime::exec`, `Thread::sleep`, và `PrintStream`, kiểu của `System::out`.

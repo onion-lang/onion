@@ -37,7 +37,7 @@ yield
 - 以字母或底線開頭，後面接字母、數字、底線
 - 區分大小寫
 
-<!-- en: 7fa3884aa1 -->
+<!-- en: 4149cd9a83 -->
 ### 字面值
 
 **整數字面值**（所有數字字面值都可以用底線分組）：
@@ -56,7 +56,7 @@ yield
 
 **集合字面值：**`[1, 2, 3]` 建立 `List`；`["a": 1, "b": 2]` 建立依插入順序排列的 `Map`；`[:]` 是空的 map。
 
-**範圍：**`a..b`（包含結尾）和 `a..<b`（不包含結尾）。可以在 `foreach` 中逐一處理，不必先產生集合。
+**範圍：**`a..b`（包含結尾）和 `a..<b`（不包含結尾）。可以在 `foreach` 中逐一處理，不必先產生集合。兩個 `Int` 構成 `onion.Range`；以 `Long`、`Char` 和 `LocalDate` 為端點的範圍也能逐一處理，其他有順序的型別作端點時只能用於 `in`：請參閱[其他值的範圍](stdlib.md#ranges-of-other-values)。
 
 <!-- en: 81438b58a8 -->
 ## 型別系統
@@ -82,13 +82,13 @@ yield
 - **可為 null 的型別**：`T?`，見下文
 - **Null 型別**（`null` 的型別）和**底部型別**（不會傳回的運算式，例如 `return`/`throw`/`break`/`continue`）
 
-<!-- en: 58b277bcc9 -->
+<!-- en: 2d97681940 -->
 ### 可為 null 的型別與 null 安全
 
 `T` 不能持有 `null`；`T?` 可以。`T → T?` 會隱含地放寬；`T? → T` 則需要解開：
 
 - `x?.member`：安全呼叫，結果放寬為可為 null
-- `xs?[i]`：安全索引
+- `xs?[i]`、`xs?[1..3]`：安全索引
 - `x ?: default`：Elvis 運算子；後備值不可能是 null 時，結果型別就不再可為 null
 - `x!!`：非 null 斷言（是 null 時拋出 `NullPointerException`）
 - 智慧轉型：`if x != null { ... }` 會窄化不可變的區域變數和從未被指派的參數；`is` 檢查也會同樣窄化，而 `!(cond)` 會對調哪個分支被窄化
@@ -694,7 +694,7 @@ import {
 
 對於 `onion`/`runScript`，進入點依序是：具有 `main` 方法的明確類別；最上面的類別的 `main` 方法；否則是第一個頂層陳述式。頂層陳述式、`def` 函式和 `val`/`var` 宣告會形成隱含的腳本；可以使用 `args: String[]`。
 
-<!-- en: 5d3ad7f3de -->
+<!-- en: 884d62f8fd -->
 ### 自動 CLI
 
 頂層的 `main` 若參數都是可由 CLI 轉換的型別（`String`、`Int`、`Long`、`Double`、`Float`、`Boolean`、`Short`、`Byte`，或同一模組中以常數名稱讀取的列舉），就會以從命令列剖析出的引數自動呼叫：
@@ -720,7 +720,17 @@ def main(cmd: String, files: String[]): void { ... } // scalar prefix + rest col
 - 單獨的 `String[]` 會原樣接收命令列。
 - 結尾的 `String[]` 會收集必要引數之後的所有引數。
 - 兩者都可以寫成 `List[String]`，這時得到的是清單。
-- 這種參數出現在其他位置，或具有預設值，是 **E0095**。
+- 這樣的 `String[]` 出現在其他位置，或具有預設值，是 **E0095**。
+
+元素為任何可轉換型別的 `List[T]` 還可以與旗標並列，在 `main` 和 `tool` 中都行：
+
+```onion
+def main(files: List[String], tags: List[String] = [], depth: Int = 3): void { ... }
+// $ onion index.on a.md b.md --tags x --tags y
+```
+
+- 沒有預設值時，它接收剩下的所有位置引數，也可能一個都沒有。它必須是最後一個沒有預設值的參數，否則是 **E0095**（`main`）或 **E0081**（`tool`）。
+- 有預設值時，它是可以重複的旗標。給出的值會取代預設值。
 
 <!-- en: 5a3be1b8df -->
 ## 類別檔

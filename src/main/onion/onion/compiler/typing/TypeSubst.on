@@ -18,8 +18,12 @@ public:
   static def result(tp: TypedAST.Type, cls: Map[String, TypedAST.Type], method: Map[String, TypedAST.Type]): TypedAST.Type =
     TypeSubstitution::substituteType(tp, cls, method, false)
 
-  static def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term =
-    if target === term.`type`() { term } else { new TypedAST.AsInstanceOf(term, target) }
+  static def withCast(term: TypedAST.Term, target: TypedAST.Type): TypedAST.Term {
+    if target === term.`type`() { return term }
+    // An element of a `List[? extends Shape]` is a `Shape`.
+    if target is TypedAST.WildcardType { return withCast(term, (target as Object as TypedAST.WildcardType).upperBound()) }
+    return new TypedAST.AsInstanceOf(term, target)
+  }
 
   /** A raw self reference is the current class applied to its own type parameters (#311). */
   static def specializeFromScrutinee(matched: TypedAST.Type, scrutinee: TypedAST.Type,

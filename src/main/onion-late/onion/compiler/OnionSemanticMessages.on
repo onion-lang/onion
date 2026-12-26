@@ -1848,6 +1848,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         format(message("error.semantic.methodNotFound"), [typeName(targetType), name, args])
       }
+    val noValue = voidArgument(argTypes)
+    if noValue != null { return appendSuggestion(baseMessage, noValue) }
     // Same-named methods; the ones the call site cannot access are left out (#3564).
     val sameName = new ArrayList[TypedAST.Method]()
     if isObjectType(targetType) {
@@ -2125,6 +2127,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val baseMessage = format(message("error.semantic.constructorNotFound"), [typeName(typeRef), typeNames(argTypes)])
     val constructors: TypedAST.ConstructorRef[]? = if items.length > 2 { items[2] as TypedAST.ConstructorRef[] } else { null }
     var suggestion: String? = null
+    val noValue = voidArgument(argTypes)
+    if noValue != null { return appendSuggestion(baseMessage, noValue) }
     if typeRef is TypedAST.ClassDefinition && Modifier::isEnum((typeRef as TypedAST.ClassDefinition).modifier()) && constructors != null {
       return appendSuggestion(baseMessage, enumValuesHint(typeRef as TypedAST.ClassDefinition, constructors as TypedAST.ConstructorRef[], argTypes))
     }
@@ -2404,6 +2408,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val ev = e as TypedAST.TypeVariableType
     val av = a as TypedAST.TypeVariableType
     return ev.name() == av.name() && ev.declared() !== av.declared()
+  }
+
+  /** The hint for an argument that is a call returning `void`: no signature can take it. */
+  static def voidArgument(argTypes: Object[]): String? {
+    val none: Object = TypedAST.BasicType::VOID
+    for var i: Int = 0; i < argTypes.length; i++ {
+      if argTypes[i] === none { return format1(message("suggestion.voidArgument"), String::valueOf(i + 1)) }
+    }
+    return null
   }
 
   /** Whether the error is that something returning `void` stands where a value is wanted. */

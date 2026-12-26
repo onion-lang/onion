@@ -1063,7 +1063,9 @@ public:
     }
     val typedCondition = typed(node.condition(), context)
     if typedCondition == null { return Absent::noTerm() }
-    val condition = typedCondition as TypedAST.Term
+    var condition = typedCondition as TypedAST.Term
+    // `null match { case null => ... }`: a type a case can bind and compare.
+    if condition.`type`().isNullType() { condition = new TypedAST.AsInstanceOf(condition, new TypedAST.NullableType(asType(host.rootClass()))) }
     val conditionType = condition.`type`()
     if host.isVoid(conditionType) {
       // A void call has no value to match on (#2891).

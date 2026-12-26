@@ -1,0 +1,67 @@
+import {
+  onion.*
+  regression.ShellSuite
+}
+
+/** What a run of rewrites that keep the meaning found: `id(e)` or `[e][0]` in place of `e` changed or broke a program. */
+class RewrittenProgramsSpec extends ShellSuite {
+  def output(source: String): String {
+    val captured = captureScript(source, "None", [])
+    assert(captured.result().succeeded(), captured.output())
+    return captured.output().trim()
+  }
+
+public:
+  def this {
+    test("a number out of a generic call keeps its type when overloads are tried") {
+      assertEquals(output("def id[T](x: T): T = x\nprintln(Math::max(id(1), 2))\nprintln(Math::abs(id(-1)))\nprintln(Math::max(1, Math::max(id(1), 1)))").lines().toList().filter { l -> l.length < 5 }, ["2", "1", "1"])
+      assertEquals(output("def id[T](x: T): T = x\nprintln(Math::max(id(1), 2.5))").lines().toList().last, "2.5")
+    }
+
+    test("a number inside a generic value keeps its type too") {
+      assertEquals(output("def f(x: Double, y: Option[Double]): String = \"double\"\ndef f(x: Int, y: Option[Int]): String = \"int\"\nprintln(f(1, Option::some(1)))\nprintln(f(1.0, Option::some(1)))").lines().toList().takeLast(2), ["int", "double"])
+      assertEquals(output("def s(x: List[Long]): String = \"list\"\ndef s(x: Object): String = \"object\"\nprintln(s([]) + s(Collections::emptyList()))").lines().toList().last, "listlist")
+    }
+
+    test("the element of a `[null]` fits every type that takes null") {
+      assertEquals(output("class T(val a: String?) {}\nval xs = [null]\nprintln(new T(xs[0]).a)\nforeach z in xs { println(new T(z).a) }"), "null\nnull")
+    }
+
+    test("an element of one of two lists goes through a match") {
+      assertEquals(output("""
+        |class A {} class B extends A {} class C extends A {}
+        |val c = true
+        |val l = if c { val b: List[B] = [new B()]; b } else { val d: List[C] = [new C()]; d }
+        |var x = (l[0] match { case z => z })
+        |println(x is B)
+        |""".trimMargin()), "true")
+    }
+
+    test("a call tried twice reads a pattern's name from the slot it has now") {
+      assertEquals(output("""
+        |enum Tok { case Num(v: Double); case End }
+        |record At[T](value: T, pos: Int)
+        |def id[T](x: T): T = x
+        |val s: Set[At[Tok]] = [].toSet
+        |println((s + [new At(new End(), (3 match { case q => (q |> id) }))].toSet).size)
+        |""".trimMargin()).lines().toList().last, "1")
+    }
+
+    test("`null match` is a match like another") {
+      assertEquals(output("null match { case null => println(1); case _ => println(2) }"), "1")
+      assertEquals(output("val x = null match { case z => z }\nprintln(x)"), "null")
+      assertEquals(output("println(null match { case s: String => 1; case _ => 2 })").lines().toList().last, "2")
+    }
+
+    test("a call that returns nothing is no argument, whatever takes it") {
+      val header = "def f(): void { }\ndef id[T](x: T): T = x\n"
+      foreach use in ["println(f())", "id(f())", "f() |> id", "new StringBuilder(f())", "Option::some(f())"] {
+        val text = codedMessages(header + use, "Test.on", 10).toString()
+        assert(text.contains("E0005") || text.contains("E0021"), use + ": " + text)
+        assert(text.contains("`void`"), use + ": " + text)
+      }
+    }
+  }
+}
+
+new RewrittenProgramsSpec().run()

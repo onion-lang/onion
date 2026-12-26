@@ -97,7 +97,8 @@ final class OnionExtensionCandidates {
     isArray(t) && asArray(t).dimension() == 1 && asArray(t).component().isBasicType()
 
   /** A `T[]` receiver cannot bind `T` to a primitive (#2458). */
-  def arrayReceiverAccepts(receiverType: TypedAST.Type, actual: TypedAST.ArrayType): Boolean {
+  def arrayReceiverAccepts(declared: TypedAST.Type, actual: TypedAST.ArrayType): Boolean {
+    val receiverType = if isNullable(declared) { asType(innerOf(declared)) } else { declared }
     if primitiveArray(asType(actual)) || primitiveArray(receiverType) {
       if !isArray(receiverType) { return false }
       val a = asArray(receiverType)
@@ -110,6 +111,11 @@ final class OnionExtensionCandidates {
   def collectInto(currentType: TypedAST.ObjectType?, name: String, result: LinkedHashSet[TypedAST.ExtensionMethodDefinition]): void {
     if currentType == null { return }
     val current = currentType as TypedAST.ObjectType
+    // A `T` has what its bound has.
+    if isTypeVariable(asType(current)) {
+      collectInto(asTypeVariable(asType(current)).upperBound(), name, result)
+      return
+    }
     if isClassType(current) {
       val classType = asClassType(current)
       foreach m in host.lookupExtensionMethods(nameOf(classType)) {
@@ -152,11 +158,21 @@ public:
 
   def isBuiltinExtension(m: TypedAST.ExtensionMethodDefinition): Boolean = host.isBuiltinContainer(nameOf(m.containerClass()))
 
+  /** Whether the block's methods run on a null, too: `extension String?`, or a `T` with no bound. */
+  static def takesNull(receiver: TypedAST.Type): Boolean =
+    isNullable(receiver) || (isTypeVariable(receiver) && asTypeVariable(receiver).acceptsNullable())
+
+  /** The type a receiver ranks as: a `T` as its bound. */
+  static def ranked(receiver: TypedAST.Type): TypedAST.Type {
+    val held = if isNullable(receiver) { asType(innerOf(receiver)) } else { receiver }
+    return if isTypeVariable(held) { asType(asTypeVariable(held).upperBound()) } else { held }
+  }
+
   /** `a` is a strict subtype of `b`, comparing raw classes (`Set[T]` is below `Iterable[T]`). */
   def isMoreSpecificReceiver(a0: TypedAST.Type, b0: TypedAST.Type): Boolean {
     // `List[T]?` is a receiver that takes null, too: its class ranks as without the `?`.
-    val a = if isNullable(a0) { asType(innerOf(a0)) } else { a0 }
-    val b = if isNullable(b0) { asType(innerOf(b0)) } else { b0 }
+    val a = ranked(a0)
+    val b = ranked(b0)
     if !isClassType(a) || !isClassType(b) { return false }
     val ar = rawOf(asClassType(a))
     val br = rawOf(asClassType(b))

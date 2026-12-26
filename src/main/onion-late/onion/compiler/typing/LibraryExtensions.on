@@ -27,6 +27,7 @@ final class CompiledExtensions {
   static def receiver(tp: TypedAST.Type): String? {
     if tp is TypedAST.NullableType { return receiver((tp as TypedAST.NullableType).innerType()) }
     if tp is TypedAST.AppliedClassType { return (tp as TypedAST.AppliedClassType).raw().name() }
+    if tp is TypedAST.TypeVariableType { return receiver((tp as TypedAST.TypeVariableType).upperBound()) }
     if tp is TypedAST.ClassType { return tp.name() }
     if tp is TypedAST.ArrayType { return Typing::ArrayExtensionReceiver() }
     if tp is TypedAST.BasicType && tp !== TypedAST.BasicType::VOID {

@@ -47,7 +47,7 @@ public:
         branching = found
       }
     }
-    val resolved: ResolvedMethodTarget? = host.normalizeTarget(node, target as TypedAST.Term)
+    val resolved: ResolvedMethodTarget? = host.takingNull(node, target as TypedAST.Term) ?: host.normalizeTarget(node, target as TypedAST.Term)
     if resolved == null { return Absent::noTerm() }
     val r = resolved as ResolvedMethodTarget
     val held = host.heldFunction(node, r.term(), r.targetType())

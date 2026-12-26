@@ -318,6 +318,24 @@ public:
     this.failedAt = new IdentityHashMap[AST.MethodCall, HashSet[Object]]()
   }
 
+  /**
+   * The type to look `name` up on when `target` may be null and every `name` it could mean is an
+   * extension that takes null: `extension String?`, or `extension[T] T`. Null for any other value.
+   */
+  def takingNull(target: TypedAST.Term, name: String): TypedAST.ObjectType? {
+    val given = target.`type`()
+    if !OnionExtensionCandidates::takesNull(given) || given.isNullType() { return null }
+    val held = withoutNull(given)
+    val receiver: TypedAST.ObjectType? =
+      if isBasic(held) { host.boxedType(held as TypedAST.BasicType) as Object as TypedAST.ObjectType }
+      else if isObjectType(held) { asObjectType(held) }
+      else { null }
+    if receiver == null || host.hasMethod(receiver as TypedAST.ObjectType, name) { return null }
+    val found = collect(receiver as TypedAST.ObjectType, name, null)
+    foreach m in found { if !OnionExtensionCandidates::takesNull(m.receiverType()) { return null } }
+    return if found.length == 0 { null } else { receiver }
+  }
+
   /** One block that applies declares two `name`s with one erased signature: E0084, so its calls add no errors (#2475). */
   def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): Boolean {
     val byContainer = new HashMap[String, ArrayList[TypedAST.ExtensionMethodDefinition]]()

@@ -162,6 +162,25 @@ val name: String? = ages.firstKey()   // K is String
 - A library's extensions arrive with its module: `import { geo.text.* }`. A project's tests see
   those of its `src/` without an import, unless `src/` declares a module.
 
+A receiver that is a type parameter stands for every value. One written with `?` also takes a null:
+
+```onion
+extension[T] T {
+  def also(act: (T) -> void): T { act(this); return this }
+}
+extension String? {
+  def orText(text: String): String = if this == null { text } else { "" + this }
+}
+
+val sorted = [3, 1].also { xs -> xs.sort() }.size   // still a List[Int] after `also`
+val nick: String? = null
+println(nick.orText("none"))                        // none
+```
+
+- A bound narrows the values: `extension[C extends Comparable[C]] C`. With `[T extends Object]`, a
+  value that may be null needs its check first.
+- A method that the class has itself wins, and still needs the null check.
+
 These extension methods ship with Onion and need no import. They are written in Onion
 (`src/main/onion/onion/prelude/Prelude.on`):
 

@@ -598,6 +598,10 @@ extension[T extends Object] List[T?] {     // a list whose elements may be null
 }
 ```
 
+The receiver may be a type parameter itself: `extension[T] T` applies to every value its bound
+takes. A receiver written with `?`, or a type parameter without a bound, also takes a null, so
+`x.m()` needs no null check when `x` may be null and only such extensions declare `m`.
+
 The files compiled together see each other's extensions. Those of a compiled library reach a file
 that imports its module with a wildcard, or that belongs to the same module:
 

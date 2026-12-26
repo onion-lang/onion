@@ -215,6 +215,8 @@ public:
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term {
     val target: TypedAST.Term? = host.typed(node.target(), context)
     if target == null { return nothing() }
+    val onNull: TypedAST.Term? = host.extensionTakingNull(node, target as TypedAST.Term, context)
+    if onNull != null { return onNull as TypedAST.Term }
     val resolved: ResolvedMemberSelectionTarget? = host.normalize(node, target as TypedAST.Term)
     if resolved == null { return nothing() }
     val rs = resolved as ResolvedMemberSelectionTarget

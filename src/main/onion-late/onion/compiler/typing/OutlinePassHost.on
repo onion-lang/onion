@@ -187,6 +187,9 @@ public:
   def isObjectType(tp: TypedAST.Type): Boolean =
     (tp is TypedAST.ObjectType)
   def receiverName(receiverType: TypedAST.Type): String {
+    // `extension[T] T`: every value its bound takes.
+    if receiverType is TypedAST.TypeVariableType { return receiverName((receiverType as TypedAST.TypeVariableType).upperBound()) }
+    if receiverType is TypedAST.NullableType { return receiverName((receiverType as TypedAST.NullableType).innerType()) }
     if receiverType is TypedAST.ClassType { return receiverType.name() }
     if receiverType is TypedAST.ArrayType { return Typing::ArrayExtensionReceiver() }
     if receiverType is TypedAST.BasicType && receiverType != TypedAST.BasicType::VOID {

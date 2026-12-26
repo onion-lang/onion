@@ -1,0 +1,66 @@
+import { regression.ShellSuite }
+
+/** `extension[T] T { ... }` is for every value, and `extension String? { ... }` for a null, too. */
+class ExtensionOfAnyTypeSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("a method for every value keeps the value's type") {
+      assertEquals("3|4|A|2|<P(a=1)>", output("""extension[T] T {
+  def also(act: (T) -> void): T { act(this); return this }
+  def into[R](f: (T) -> R): R = f(this)
+  def me(): T = this
+  def tag(): String = "<" + this + ">"
+}
+record P(a: Int)
+println([3, 1].also { xs -> xs.add(2) }.size + "|" + ("abc".into { s -> s.length } + 1) + "|" +
+  "a".me().toUpperCase() + "|" + new Int[2].me().length + "|" + new P(1).tag())"""))
+    }
+
+    test("a bound narrows the values, and a type of its own wins") {
+      val block = """extension[C extends Comparable[C]] C { def atLeast(o: C): C = if this < o { o } else { this } }
+extension Object { def name0(): String = "any" }
+extension String { def name0(): String = "text" }
+"""
+      assertEquals("b3 text any", output(block + "println(\"a\".atLeast(\"b\") + 3.atLeast(2) + \" \" + \"x\".name0() + \" \" + 1.name0())"))
+      assertEquals(["E0005"], codes(block + "println(new Object().atLeast(new Object()))"))
+    }
+
+    test("a value of a type parameter has the methods of its bound") {
+      assertEquals("<q> <3>", output("""extension Object { def tag(): String = "<" + this + ">" }
+def f[T](x: T): String = x?.tag() ?: "none"
+def g[T extends Object](x: T): String = x.tag()
+println(f("q") + " " + g(3))"""))
+    }
+
+    test("a receiver written with ? runs on a null") {
+      assertEquals("none y a 5 0 1", output("""extension String? { def orText(d: String): String = if this == null { d } else { "" + this } }
+extension Int? { def orZero(): Int = this ?: 0 }
+extension Int[]? { def count0(): Int = if this == null { 0 } else { this.length } }
+val z: String? = null
+val y: String? = "y"
+val n: Int? = null
+val m: Int? = 4
+val a: Int[]? = null
+println(z.orText("none") + " " + y.orText("none") + " " + "a".orText("b") + " " + (n.orZero() + m.orZero() + 1.orZero()) +
+  " " + a.count0() + " " + new Int[1].count0())"""))
+    }
+
+    test("a method for every value takes a null, unless its bound says no") {
+      assertEquals("nil null", output("""extension[T] T { def into[R](f: (T) -> R): R = f(this) }
+val z: String? = null
+println(z.into { s -> s ?: "nil" } + " " + z?.into { s -> s.length })"""))
+      assertEquals(["E0070"], codes("extension[T extends Object] T { def solid(): Int = 1 }\nval z: String? = null\nprintln(z.solid())"))
+    }
+
+    test("a method of the class, or a receiver without ?, still needs the null check") {
+      val block = "extension String { def shout(): String = this + \"!\" }\nextension[T] T { def trim(): String = \"mine\" }\nval z: String? = null\n"
+      assertEquals(["E0070"], codes(block + "println(z.shout())"))
+      assertEquals(["E0070"], codes(block + "println(z.trim())"))
+      assertEquals(["E0070"], codes(block + "println(z.length)"))
+    }
+  }
+}
+new ExtensionOfAnyTypeSpec().run()

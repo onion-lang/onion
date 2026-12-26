@@ -13,6 +13,7 @@ class ConcurrentForeignNameHintSpec extends ShellSuite {
   def program(stmt: String): String = """import { onion.Concurrent }
 val ch = Concurrent::channel(4)
 val pool = Concurrent::pool(1)
+val timer = Concurrent::every(1000L) { }
 #{stmt}
 """
 
@@ -21,7 +22,8 @@ val pool = Concurrent::pool(1)
 public:
   def this {
     // a Java collection/executor name on Concurrent
-    foreach (call, expected) in ["ch.take()": "receive", "ch.put(1)": "send", "ch.offer(1)": "trySend", "pool.shutdown()": "close", "pool.shutdownNow()": "close"] {
+    foreach (call, expected) in ["ch.take()": "receive", "ch.put(1)": "send", "ch.offer(1)": "trySend", "pool.shutdown()": "close", "pool.shutdownNow()": "close",
+        "timer.stop()": "close", "timer.cancel()": "close"] {
       test("hints at #{expected} for #{call}") {
         val msgs = messagesOf(program(call))
         assert(hinted(msgs, expected), "expected #{expected}, got: #{msgs}")
@@ -33,6 +35,15 @@ public:
 println(ch.receive())
 println(ch.trySend(2))
 pool.close()""")).isEmpty)
+    }
+
+    test("a type nested in a library class is named with it") {
+      assert(hinted(messagesOf("import { onion.Concurrent }\nval c: Channel[Int]? = null"), "Concurrent.Channel"))
+      assert(hinted(messagesOf("def f(c: Conn): Int = 1"), "Db.Conn, Net.Conn"))
+      assert(messagesOf("import { onion.Concurrent }\nval c: Concurrent.Channel[Int]? = null").isEmpty)
+      // A class of the JDK keeps its import, and an unknown name gets neither.
+      assert(messagesOf("val d: LocalDate? = null").contains("java.time.LocalDate"))
+      assert(!messagesOf("val d: Nowhere? = null").contains("."  + "Nowhere"))
     }
 
     test("leaves the same name on another class alone") {

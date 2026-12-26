@@ -63,7 +63,7 @@ record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['fro
                          ['{' default_section? access_section* '}']
                          -- 'shape' clauses and contract clauses may stand between the members
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
-                         '{' (enum_constant (',' enum_constant)* ','? default_section?
+                         '{' (enum_constant (',' enum_constant)* ','? ';'? default_section?
                          | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
 enum_constant         ::= id ['(' terms? ')']
 
@@ -84,7 +84,7 @@ method_decl           ::= 'def' modifiers id type_params?
                          ['(' args? ')'] [':' return_type] [throws_clause]
                          (block | '=' term eos | eos)
 constructor_decl      ::= 'def' 'this'
-                         ['(' args? ')'] [':' 'this' '(' terms? ')'] [throws_clause] block
+                         ['(' args? ')'] [':' 'this' '(' terms? ')'] [throws_clause] block ';'?
 throws_clause         ::= 'throws' (id | fqcn) (',' (id | fqcn))*
 
 function_decl         ::= modifiers 'def' id type_params?

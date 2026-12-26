@@ -364,10 +364,10 @@ IO::println(#{inner})
 
     test("gives this path's E0006 a hint at the fix") {
       val src = """extension String {
-  def c(n: Long, g: (Long) -> Long): String = "long:" + g(n)
-  def c(n: Object, g: (Long) -> Long): String = "obj"
+  def c(n: Long, m: Object, g: (Long) -> Long): String = "long:" + g(n)
+  def c(n: Object, m: Long, g: (Long) -> Long): String = "obj"
 }
-IO::println("a".c(5, (x: Long) -> x * 2L))
+IO::println("a".c(5, 5, (x: Long) -> x * 2L))
 """
       val errs = errors(src, "h.on", 10)
       assert(!errs.isEmpty(), "expected E0006")

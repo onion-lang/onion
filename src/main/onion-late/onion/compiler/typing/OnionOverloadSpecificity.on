@@ -15,7 +15,7 @@ import {
  *   fixed arity first      `List::of(1, 2, 3)` takes of(E, E, E) over of(E...)
  *   null avoids primitives `f(null)` takes f(String) over f(int) (#2876)
  *   most specific wins     by the instantiated, then the declared parameter types
- *   boxing tie-break       an `Int` argument favours `int`, an `Integer` one `Object`
+ *   boxing tie-break       an `Int` argument favours `int` or `long`, an `Integer` one `Object`
  */
 final class OnionOverloadSpecificity {
 
@@ -62,6 +62,9 @@ final class OnionOverloadSpecificity {
     if a1.length != actuals.length || a2.length != actuals.length { return 0 }
     var oneBetter = false
     var twoBetter = false
+    // As in Java, widening to another primitive comes before boxing.
+    var oneWidens = false
+    var twoWidens = false
     for var i: Int = 0; i < actuals.length; i++ {
       val actual: TypedAST.Type? = actuals[i]
       val f1 = a1[i]
@@ -69,13 +72,17 @@ final class OnionOverloadSpecificity {
       if actual != null {
         val t = actual as TypedAST.Type
         if t.isBasicType() {
-          if f1 === t && !(f2 === t) && !f2.isBasicType() { oneBetter = true }
-          else if f2 === t && !(f1 === t) && !f1.isBasicType() { twoBetter = true }
+          if f1.isBasicType() && !f2.isBasicType() { if f1 === t { oneBetter = true } else { oneWidens = true } }
+          else if f2.isBasicType() && !f1.isBasicType() { if f2 === t { twoBetter = true } else { twoWidens = true } }
         } else if !t.isNullType() && !t.isBottomType() {
           if !f1.isBasicType() && f2.isBasicType() { oneBetter = true }
           else if !f2.isBasicType() && f1.isBasicType() { twoBetter = true }
         }
       }
+    }
+    if !oneBetter && !twoBetter {
+      oneBetter = oneWidens
+      twoBetter = twoWidens
     }
     if oneBetter && !twoBetter { return -1 }
     if twoBetter && !oneBetter { return 1 }

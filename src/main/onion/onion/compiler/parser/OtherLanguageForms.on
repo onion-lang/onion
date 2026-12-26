@@ -17,7 +17,6 @@ final class OtherLanguageForms {
   static val BarLambda: Pattern = re"\|\s*(\w+(?:\s*,\s*\w+)*)\s*\|"
   static val BackslashLambda: Pattern = re"\\\s*\(?\s*(\w+(?:\s*,\s*\w+)*)\s*\)?\s*->"
   static val FunLambda: Pattern = re"[=(,]\s*(fun|func|fn|function)\s*\(([^()]*)\)"
-  static val EnumLine: Pattern = re"\benum\s+\w+"
   static val Operand: Pattern = re"[\w)\]\"'}]\s*\z"
   static val VoidMethod: Pattern = re"^\s*(?:.*\{\s*)?void\s+(\w+)\s*\(([^()]*)\)"
 
@@ -32,9 +31,6 @@ public:
     if before.trim().endsWith("++") && (found.startsWith("\"") || found == "[") { return hint("a ++ b", "a + b") }
     if found == "=" && before.endsWith(":") && re"^\s*(?:val|var)\b".matcher(before).find() { return hint(":=", "=") }
     if found == ":" && BraceMap.matcher(before).find() { return hint("{\"key\": value}", "[\"key\": value]") }
-    if found == ";" && expected == "\"}\"" && EnumLine.matcher(sourceLine).find() {
-      return hint("enum E { A, B; def ... }", "enum E { A, B public: def ... }")
-    }
     if found == "," && TupleAssignment.matcher(sourceLine).find() {
       return hint("(a, b) = ...", "val (a, b) = ...` / `a = ...; b = ...")
     }

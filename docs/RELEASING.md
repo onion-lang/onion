@@ -245,7 +245,8 @@ A store that already has the version is left alone. To publish a change, raise `
    the owner `onion-lang`, the repository `onion` and the workflow `publish-extension.yml`.
 2. Open VSX: follow steps 1 to 3 of
    [its guide](https://github.com/eclipse/openvsx/wiki/Publishing-Extensions), and save the token as
-   the repository secret `OVSX_PAT`.
+   the repository secret `OVSX_PAT`. Create the namespace `onion-lang` on
+   [its page](https://open-vsx.org/user-settings/namespaces): a token for publishing only cannot.
 
 To publish by hand, run the workflow from a release tag:
 

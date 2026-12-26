@@ -1,0 +1,58 @@
+import { regression.ShellSuite }
+
+/** `if x == null { return }` settles a `var` that is assigned more than once, until its next assignment. */
+class ReassignedVarGuardSpec extends ShellSuite {
+  static val HEAD: String = "def g(): String? = \"xy\"\n"
+
+  def output(body: String): String =
+    captureScript(HEAD + "def f(): Int {\n  var n: String? = null\n  n = g()\n" + body + "\n}\nprintln(f())", "None", []).output().replace("\r\n", "\n")
+
+  def codes(body: String): List[String] =
+    errorCodes(HEAD + "def f(): Int {\n  var n: String? = null\n  n = g()\n" + body + "\n}", "Test.on", 10)
+
+public:
+  def this {
+    test("after an early return") {
+      assertEquals("2\n", output("if n == null { return 0 }\nreturn n.length"))
+      assertEquals("2\n", output("if n == null || n.length > 5 { return 0 }\nreturn n.length"))
+      assertEquals("xy\n2\n", output("if n != null { println(n) } else { return 0 }\nreturn n.length"))
+    }
+
+    test("in a loop that moves on") {
+      assertEquals("3\n", output("""
+  var count = 0
+  while true {
+    if n == null { break }
+    count += n.length
+    n = if n.length > 1 { "z" } else { null }
+  }
+  return count"""))
+    }
+
+    test("a local function in between does not end it") {
+      assertEquals("2\n", output("if n == null { return 0 }\ndef size(s: String): Int = s.length\nreturn size(n)"))
+    }
+
+    test("the next assignment ends it") {
+      assertEquals(["E0070"], codes("if n == null { return 0 }\nn = g()\nreturn n.length"))
+      assertEquals(["E0070"], codes("if n == null { return 0 }\nif n.length > 1 { n = null }\nreturn n.length"))
+      assertEquals(["E0070"], codes("if n == null { return 0 }\nfor var i = 0; i < 2; i++ { println(n.length); n = null }\nreturn 0"))
+    }
+
+    test("the branch that goes on may have changed it") {
+      assertEquals(["E0070"], codes("if n != null { n = null } else { return 0 }\nreturn n.length"))
+    }
+
+    test("a lambda that assigns it, and a branch that goes on") {
+      assertEquals(["E0070"], codes("val clear = () -> { n = null }\nif n == null { return 0 }\nclear()\nreturn n.length"))
+      assertEquals(["E0070"], codes("if n == null { println(\"none\") }\nreturn n.length"))
+    }
+
+    test("a top-level variable") {
+      val r = captureScript(HEAD + "var n: String? = null\nn = g()\nforeach i in 1..2 {\n  if n == null { continue }\n  println(n.length)\n}", "None", [])
+      assertEquals("2\n2\n", r.output().replace("\r\n", "\n"))
+    }
+  }
+}
+
+new ReassignedVarGuardSpec().run()

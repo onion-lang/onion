@@ -24,6 +24,9 @@ protected:
   val typeHosts: ArrayList[String] = new ArrayList[String]()
   val hoistedTypes: ArrayList[AST.TypeDeclaration] = new ArrayList[AST.TypeDeclaration]()
 
+  // The parameters after the name of the class being parsed, which a field may take its type from.
+  var classParameters: JList[AST.Argument] = Collections::emptyList[AST.Argument]()
+
   // The `invariant` and `history` clauses of the type body being parsed.
   var invariantClauses: ArrayList[AST.Expression] = new ArrayList[AST.Expression]()
   var historyClauses: ArrayList[AST.Expression] = new ArrayList[AST.Expression]()
@@ -424,6 +427,8 @@ protected:
     var sec1: AST.AccessSection? = null
     val sec2s = new ArrayList[AST.AccessSection]()
     beginTypeClauses()
+    val outerParameters = classParameters
+    classParameters = if primaryParams == null { Collections::emptyList[AST.Argument]() } else { primaryParams as JList[AST.Argument] }
     if kind(1) == K::LBRACE {
       next()
       // A body that is only clauses (or opens with them, then `public:`) has no default section.
@@ -438,6 +443,7 @@ protected:
     } else {
       recordExpected2(K::LBRACE, K::SEMI)
     }
+    classParameters = outerParameters
     val hasPrimary = primaryParams != null || superArgs != null
     val ctorParams: ArrayList[AST.Argument]? =
       if primaryParams == null && superArgs != null { new ArrayList[AST.Argument]() } else { primaryParams }
@@ -960,6 +966,8 @@ protected:
       next()
       next()
     }
+    val outerParameters = classParameters
+    classParameters = Collections::emptyList[AST.Argument]()
     val fields = new ArrayList[AST.FieldDeclaration]()
     val methods = new ArrayList[AST.AnonymousMethod]()
     while kind(1) == K::K_VAL || kind(1) == K::K_VAR || kind(1) == K::K_DEF || kind(1) == K::K_OVERRIDE {
@@ -967,6 +975,7 @@ protected:
     }
     recordExpected4(K::K_VAL, K::K_VAR, K::K_DEF, K::K_OVERRIDE)
     expect(K::RBRACE)
+    classParameters = outerParameters
     leaveCondition()
     leaveDefault()
     return new AST.AnonymousObject(p(t), ty, args, fields, methods)
@@ -989,11 +998,21 @@ protected:
       new AST.ClosureExpression(method.location(), functionTypeNode(at, params.size()), "call", params, null, body as AST.BlockExpression))
   }
 
+  /** The type of a field with no type written: what its value names, or that of the constructor parameter it is. */
+  def fieldType(init: AST.Expression): AST.TypeNode? {
+    if init is AST.Id {
+      foreach param in classParameters {
+        if param.name() == (init as AST.Id).name() && !param.isVararg() { return param.typeRef() }
+      }
+    }
+    return namedType(init)
+  }
+
   /** Whether `= value` follows, with a value that names its type. */
   def typedByValue(): Boolean =
     kind(1) == K::ASSIGN && looksLike(() -> {
       val init = initializerOpt()
-      if init == null || namedType(init as AST.Expression) == null { throw fail() }
+      if init == null || fieldType(init as AST.Expression) == null { throw fail() }
     })
 
   def fieldDecl(modifiers: Int): AST.FieldDeclaration {
@@ -1007,7 +1026,7 @@ protected:
     }
     val init = initializerOpt()
     eosOrBlockEnd()
-    val ty = if written != null { written as AST.TypeNode } else { namedType(init as AST.Expression) as AST.TypeNode }
+    val ty = if written != null { written as AST.TypeNode } else { fieldType(init as AST.Expression) as AST.TypeNode }
     val mods = if keyword.kind == K::K_VAL { modifiers | AST::M_FINAL() } else { modifiers }
     return new AST.FieldDeclaration(p(keyword), mods, c(name), ty, slot(init))
   }

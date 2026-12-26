@@ -292,6 +292,7 @@ class Cache {
 
 - A list or map literal counts when its values are all of one kind: `val weights = ["a": 1, "b": 2]`.
 - Any other value, such as a call or an empty list, needs the type: `val history: List[Int] = []`.
+- A field that keeps a constructor parameter takes its type: `class Lru(limit: Int) { val max = limit }`.
 - `new T(...)` gives exactly `T`. Write the type to keep a wider one: `val seen: Set[String] = ...`.
 
 ### Checked Exceptions

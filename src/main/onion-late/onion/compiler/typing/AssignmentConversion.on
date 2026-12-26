@@ -294,6 +294,8 @@ public:
   }
 
   def knownNonNullBoxed(term: TypedAST.Term): Boolean {
+    // `x!!` has already thrown when `x` is null.
+    if term is TypedAST.NonNullAssert { return true }
     if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).knownNonNull() }
     if term is TypedAST.BinaryTerm { return (term as TypedAST.BinaryTerm).kind().toString() == "ELVIS" }
     if term is TypedAST.AsInstanceOf {

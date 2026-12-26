@@ -393,6 +393,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
     if isClassNamed(expected, "java.lang.String") && conversionName(strip(actual)) != null { return message("suggestion.numberToText") }
     if conversionName(strip(actual)) != null {
+      // What `foreach i in n` reports for a number.
+      if isClassNamed(expected, "java.util.Collection") && isWholeNumber(actual) { return format1(message("suggestion.writeInstead"), "foreach i in 0..<n { ... }") }
       if isClassNamed(expected, "java.math.BigDecimal") { return format1(message("suggestion.writeInstead"), "new BigDecimal(\"0.5\")` / `BigDecimal::valueOf(x)") }
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
@@ -1640,6 +1642,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
       suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
+    } else if !calledStatically && name == "iterator" && argTypes.length == 0 && sameName.isEmpty() && isClassType(targetType) {
+      suggestion = message("suggestion.notIterable")
     } else if mapValueRead(targetType, name) != null {
       suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {

@@ -3754,6 +3754,25 @@ chan.send("work")                   // chan.send(42) はコンパイルエラー
 val item = chan.receiveTimeout(1000) // String?。永久にブロックせず null を返す
 ```
 
+チャネルを `foreach` で回すと、閉じられて空になるまで受信します。作業スレッドは1つのループで書けます。
+
+```onion
+val jobs = Concurrent::channel[Int](4)
+val workers = (1..3).map { w ->
+  Future::async {
+    var done = 0
+    foreach job in jobs {         // 3つのループでジョブを分け合う
+      println(job * job)
+      done++
+    }
+    done
+  }
+}
+foreach i in 1..20 { jobs.send(i) }
+jobs.close()                      // ジョブはもう来ないので、ループが終わる
+println(Future::all(workers).await().sum)   // 20
+```
+
 - `acquire` と `release` より `withLock` を使ってください。2つの間で例外が出るとロックが残り、ほかのスレッドが
   永久に待ちます。
 - チャネルには必ず上限があります。送る側が速くてもメモリを使い切りません。`null` は「何も来なかった」を表すので、
@@ -3778,6 +3797,7 @@ API 一覧:
   (クローズ済みで空になったら null) / タイムアウト後は null を返す
 - `chan.size()` / `chan.isEmpty()`
 - `chan.close()` / `chan.isClosed()` - 以降の送信を拒否する。空きを待っている送信も拒否する。既にキューにあるものは受信でき、その後 `receive()` は null を返す
+- `foreach item in chan` - 閉じられて空になるまで、1件ずつ受信する。`chan.iterator()` は同じことを手で行う
 - `chan.drain()` - 現在キューにあるもの全てを取り出し、チャネルを空にする
 
 ---

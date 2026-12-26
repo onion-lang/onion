@@ -57,6 +57,11 @@ public:
       assert(text("val a = [1, 2].asSequence()\n").contains("lazy"))
     }
 
+    test("a loop over a number shows a range, over a class what it lacks") {
+      assert(text("foreach i in 5 { println(i) }\n").contains("foreach i in 0..<n"))
+      assert(text("class B { }\nforeach x in new B() { println(x) }\n").contains("conforms Iterable[T]"))
+    }
+
     test("Java's conversions to a base point at toRadix") {
       assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))

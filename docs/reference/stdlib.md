@@ -3661,6 +3661,25 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
+`foreach` over a channel receives until it is closed and empty, so a worker is one loop:
+
+```onion
+val jobs = Concurrent::channel[Int](4)
+val workers = (1..3).map { w ->
+  Future::async {
+    var done = 0
+    foreach job in jobs {         // the three loops share the jobs
+      println(job * job)
+      done++
+    }
+    done
+  }
+}
+foreach i in 1..20 { jobs.send(i) }
+jobs.close()                      // no more jobs: the loops end
+println(Future::all(workers).await().sum)   // 20
+```
+
 - Prefer `withLock` to `acquire` and `release`. When the body between those two throws, the lock stays taken
   and the other threads wait forever.
 - A channel always has a limit, so a fast sender cannot fill the memory. It refuses `null`, which means
@@ -3686,6 +3705,7 @@ Full API:
 - `chan.size()` / `chan.isEmpty()`
 - `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can
   still be received, then `receive()` returns null
+- `foreach item in chan` - receives each item until the channel is closed and empty; `chan.iterator()` does the same by hand
 - `chan.drain()` - everything queued right now, leaving the channel empty
 
 ---

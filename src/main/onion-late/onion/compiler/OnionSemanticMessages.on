@@ -799,8 +799,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def nullableMemberAccess(items: Object[]): String {
     val how: Object? = if items.length > 1 { items[1] } else { null }
     val key = if how is String { nullableKey(how as String) } else { nullableKey(null) }
-    // A top-level script `var` is never narrowed by a null check (#2026): name the workaround.
-    val hint: String? = if same(how, "topLevelVar") { message("suggestion.topLevelVarNotNarrowed") } else { null }
+    // A null check does not settle these: name the workaround.
+    val hint: String? =
+      if same(how, "topLevelVar") { format1(message("suggestion.topLevelVarNotNarrowed"), str(items[2])) }
+      else if same(how, "varField") { format1(message("suggestion.varFieldNotNarrowed"), str(items[2])) }
+      else { null }
     return appendSuggestion(format1(message(key), str(items[0])), hint)
   }
 

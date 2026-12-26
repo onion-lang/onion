@@ -684,6 +684,7 @@ final class OnionBlockElements {
     for var r: Int = 0; r < resources.size(); r++ {
       val resource = resources.get(r)
       val init: TypedAST.Term? = host.typed(resource.init(), context, null)
+      if init == null { context.recordFailedDeclaration(resource.name()) }
       if init != null {
         val initTerm = init as TypedAST.Term
         val typeRef: Object? = resource.typeRef()

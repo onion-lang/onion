@@ -233,7 +233,7 @@ println(new Person(null).nameLength())     // -1
 ```
 
 A mutable (`var`) field is **not** narrowed, because its value could change
-between the check and the use (E0041 if you try). Snapshot it into a local
+between the check and the use (E0070 if you try). Snapshot it into a local
 `val` first — locals are always narrowed:
 
 ```onion

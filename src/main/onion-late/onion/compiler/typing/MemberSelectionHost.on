@@ -33,11 +33,6 @@ public:
   def getterLookup(node: AST.Node, targetType: TypedAST.ObjectType, name: String): Object {
     return calls.tryFindMethod(node, targetType, name, new TypedAST.Term[0], targetType)
   }
-  def readsTopLevelVar(target: TypedAST.Term): Boolean {
-    if !(target is TypedAST.RefStaticField) { return false }
-    val field = (target as TypedAST.RefStaticField).field()
-    return !Modifier::isFinal(field.modifier()) && bodyContext.topLevelClass() === field.affiliation()
-  }
   def arrayLengthSelection(): ResolvedMemberSelection =
     new ResolvedArrayLengthSelection()
   def isArrayLengthSelection(r: ResolvedMemberSelection): Boolean =

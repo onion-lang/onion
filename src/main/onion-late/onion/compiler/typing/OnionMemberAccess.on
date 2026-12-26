@@ -138,7 +138,7 @@ public:
       return none()
     }
     if t is TypedAST.NullableType {
-      host.report(SemanticError::NULLABLE_MEMBER_ACCESS, node, Items::of(OnionTypeForms::sourceForm(t)))
+      host.reportNullableTarget(node, target)
       return none()
     }
     return resolve(node, node.name(), target, t, false)

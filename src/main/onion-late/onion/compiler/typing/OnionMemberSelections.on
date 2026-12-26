@@ -62,14 +62,7 @@ final class OnionMemberSelections {
       return noTarget()
     }
     if isNullable(targetType) {
-      // `?.`, `?:`, `!!` or a null check. A top-level script `var` is never narrowed by a
-      // null check (#2026): its message names the real way out instead.
-      val displayName = OnionTypeForms::sourceForm(targetType as TypedAST.NullableType)
-      if host.readsTopLevelVar(target) {
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, targetNode, Items::of(displayName, "topLevelVar"))
-      } else {
-        host.report(SemanticError::NULLABLE_MEMBER_ACCESS, targetNode, Items::of(displayName))
-      }
+      host.reportNullableTarget(targetNode, target)
       return noTarget()
     }
     host.report(SemanticError::INCOMPATIBLE_TYPE, targetNode, Items::of(host.rootClass(), targetType))

@@ -1,0 +1,77 @@
+import {
+  java.io.File
+  java.util.concurrent.CountDownLatch
+  java.util.concurrent.TimeUnit
+  onion.test.FunSuite
+}
+
+/** `Proc.Command.eachLine` and `start`: output as it arrives, and a command that keeps running. */
+class ProcRunningSpec extends FunSuite {
+  val windows: Boolean = File::separatorChar == '\\'
+
+  /** The scenario in the shell of this system. */
+  def shell(posix: String, cmd: String): Proc.Command =
+    if windows { Proc::command("cmd.exe", "/c", cmd) } else { Proc::command("sh", "-c", posix) }
+
+  /** Prints a line and then stays for half a minute. */
+  def lasting(): Proc.Command = shell("echo ready; sleep 30", "echo ready& ping -n 30 127.0.0.1 >nul")
+
+public:
+  def this {
+    test("lines() splits stdout") {
+      assertEquals(shell("echo a; echo b", "echo a&echo b").capture().lines(), ["a", "b"])
+      assertEquals(shell("exit 0", "exit 0").capture().lines(), [])
+    }
+
+    test("eachLine hands over each line and returns the exit status") {
+      val seen: List[String] = []
+      val status = shell("echo a; echo b; exit 4", "echo a&echo b&exit 4").eachLine { l -> seen.add(l) }
+      assertEquals(status, 4)
+      assertEquals(seen, ["a", "b"])
+    }
+
+    test("eachLine passes the line on before the command ends") {
+      val started = System::nanoTime()
+      try {
+        lasting().eachLine { l -> throw new IllegalStateException(l.trim()) }
+        fail("the exception was lost")
+      } catch e: IllegalStateException {
+        assertEquals(e.message(), "ready")
+      }
+      assert((System::nanoTime() - started) / 1000000L < 20000L)
+    }
+
+    test("eachLine throws at the time limit") {
+      try {
+        lasting().timeoutMillis(300L).eachLine { l -> l }
+        fail("no timeout")
+      } catch e: RuntimeException {
+        assert((e.message() ?: "").contains("300 ms"), "" + e.message())
+      }
+    }
+
+    test("start runs beside the program until stop") {
+      val ready = new CountDownLatch(1)
+      val running = lasting().start { l -> if l.trim() == "ready" { ready.countDown() } }
+      assert(ready.await(20L, TimeUnit::SECONDS))
+      assert(running.isRunning())
+      assert(running.pid() > 0L)
+      running.stop()
+      assert(!running.isRunning())
+      assert(running.await() != 0)
+      assert(!running.timedOut())
+      running.stop()
+    }
+
+    test("a try closes a running command, and a time limit ends it") {
+      var kept: Proc.Running? = null
+      try (val running = lasting().start { l -> l }) { kept = running }
+      assert(!kept!!.isRunning())
+      val limited = lasting().timeoutMillis(200L).start { l -> l }
+      limited.await()
+      assert(limited.timedOut())
+    }
+  }
+}
+
+new ProcRunningSpec().run()

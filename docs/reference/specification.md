@@ -62,7 +62,9 @@ number: see [Format](stdlib.md#format-module).
 builds an insertion-ordered `Map`; `[:]` is the empty map.
 
 **Ranges:** `a..b` (inclusive) and `a..<b` (exclusive) — iterable in
-`foreach` without materializing a collection.
+`foreach` without materializing a collection. Two `Int`s make an `onion.Range`; `Long`, `Char` and
+`LocalDate` bounds are iterable too, and bounds of any other ordered type only answer `in`:
+see [ranges of other values](stdlib.md#ranges-of-other-values).
 
 ## Type System
 

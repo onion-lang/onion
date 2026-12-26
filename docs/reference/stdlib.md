@@ -939,6 +939,33 @@ val evens = (1..10).filter { x -> x % 2 == 0 }   // a List[Int]: [2, 4, 6, 8, 10
 evens.size                   // 5
 ```
 
+### Ranges of other values
+
+Bounds that are not both `Int` give a class of `onion.Interval`:
+
+| Written | Type | In `foreach` |
+|---|---|---|
+| `1L..n` (an `Int` beside a `Long` widens) | `Interval.Longs` | yes |
+| `'a'..'z'` | `Interval.Chars` | yes |
+| `from..to`, two `LocalDate`s | `Interval.Days` | yes, one day at a time |
+| `0.0..<1.0` | `Interval.Doubles` | no |
+| two values of any other `Comparable` | `Interval[T]` | no |
+
+```onion
+val from = java.time.LocalDate::of(2026, 1, 30)
+foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 02-01
+(from..<from.plusDays(15)).step(7)      // once a week: a List of 01-30, 02-06, 02-13
+(from..<from.plusDays(15)).size         // 15
+0.5 in 0.0..<1.0                        // true
+"m" in "a".."n"                         // true: any Comparable
+```
+
+- All have `start()`, `end()`, `isInclusive()`, `isEmpty()` and `contains(x)`, which `in` calls.
+- Those that `foreach` takes also have `size`, `step(n)` and the methods below.
+- Bounds that have no order between them, such as `1.."x"`, are E0000.
+- The compiler calls `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` and
+  `Interval::of` for these. `Interval::of(a, b, true)` is `a..b`, and `false` leaves the end out.
+
 ## Iterable Methods
 
 The methods every `Iterable` has: a range, a `Deque`, `m.values()`, a `List`, a `Set`.
@@ -2434,6 +2461,7 @@ Process execution for scripting (`onion.Proc`):
 
 ```onion
 val r = Proc::capture("git", "status")  // r.status() / r.stdout() / r.stderr() / r.succeeded() / r.failed()
+r.lines()                               // stdout as a List[String]
 Proc::run("ls", "-la")                  // stdout as String (throws on failure)
 Proc::exec("make", "build")             // exit code, output passes through
 Proc::run(["git", "log"] + options)     // each of them also takes the command as a List
@@ -2460,6 +2488,24 @@ val sorted = Proc::command("sort", "-r")
 - Each step returns a new command, so one can be kept and run again.
 - A command that passes its time limit is stopped, together with the processes it started.
   `run()` and `exec()` then throw. `capture()` returns a result whose `timedOut()` is true.
+
+Two more ways to run it do not wait for the end:
+
+```onion
+val status = Proc::command("make", "test").eachLine { line -> println("> " + line) }
+
+try (val api = Proc::command("node", "api.js").start()) {
+  println(Http::get("http://localhost:3000/health"))
+}                                       // stopped here
+```
+
+- `eachLine` runs the block on each line of stdout as it arrives, and returns the exit status. An
+  exception from the block stops the command.
+- `start()` returns a `Proc.Running`: `isRunning()`, `pid()`, `await()` (the exit status), `stop()` and
+  `timedOut()`. `stop()` ends the processes it started too, and kills what is left after five seconds.
+- `start { line -> ... }` also runs the block on each line of stdout, on another thread: wait there for a
+  server's "listening".
+- Stderr goes to the console, and so does the stdout of `start()`.
 
 ## Args Module
 

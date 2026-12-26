@@ -1,0 +1,36 @@
+module onion.compiler
+
+import { java.util.regex.Pattern }
+
+/** Reads a format in another language's order, such as `#{name:<10}` or `#{x:.2f,8}`, for the error that shows Onion's. */
+final class InterpolationSpecs {
+  // `:`, then an alignment, a width, a comma to group digits, and the number format: Python, Rust, C++.
+  static val WIDTH_IN_FORMAT: Pattern = Pattern::compile("(?s):([<>]?)([1-9]\\d*)(,?)((?:\\.\\d+)?[dfxXeEos%]?)\\}.*")
+  // `:`, then the number format, then the width.
+  static val FORMAT_FIRST: Pattern = Pattern::compile("(?s):([^\\s,}]+),(-?[1-9]\\d*)\\}.*")
+
+public:
+  /**
+   * The interpolation at `context`, which starts at its `:`, written with the width first, or null when
+   * it is not such a format. `sourceLine` is the whole line.
+   */
+  static def rewritten(context: String, sourceLine: String): String? {
+    val newline = context.indexOf("\n")
+    val rest = if newline < 0 { context } else { context.substring(0, newline) }
+    if !sourceLine.endsWith(rest) { return null }
+    val before = sourceLine.substring(0, sourceLine.length() - rest.length())
+    val open = before.lastIndexOf("#" + "{")
+    if open < 0 { return null }
+    val expression = before.substring(open)
+    val swapped = FORMAT_FIRST.matcher(rest)
+    if swapped.matches() { return expression + "," + swapped.group(2) + ":" + swapped.group(1) + "}" }
+    val aligned = WIDTH_IN_FORMAT.matcher(rest)
+    if !aligned.matches() { return null }
+    val width = (if aligned.group(1) == "<" { "-" } else { "" }) + aligned.group(2)
+    val number = aligned.group(3) + aligned.group(4)
+    return expression + "," + width + (if number.isEmpty() || number == "s" { "" } else { ":" + number }) + "}"
+  }
+
+private:
+  def this { }
+}

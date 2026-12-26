@@ -119,6 +119,8 @@ final class OnionSourceParsing {
       base = message("error.parsing.interpolation_width")
     } else if f == OnionParser::InterpolationFormatMarker() {
       base = message("error.parsing.interpolation_format")
+      val rewritten = InterpolationSpecs::rewritten(context, sourceLine)
+      if rewritten != null { base = message("error.parsing.interpolation_format_order", Items::of(rewritten as String)) }
     } else if f == OnionParser::InvalidStringEscapeMarker() {
       base = message("error.parsing.invalid_string_escape")
     } else if f == OnionParser::IntLiteralOutOfRangeMarker() {

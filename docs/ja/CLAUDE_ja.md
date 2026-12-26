@@ -202,7 +202,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `WebApi` - SPA向けの型付きJSON API（recordからTypeScriptクライアントを生成）
 - `Sessions` - Cookieによるログイン状態の管理
 - `RateLimit` - キーごとの試行回数の制限
-- `Proc` - サブプロセス実行 (run, capture)
+- `Proc` - サブプロセス実行 (run, capture。`Proc::command(..).eachLine { l -> }` は出力が届くたび、`.start()` は動かし続けるコマンド)
 - `Args` - コマンドライン引数のパース
 - `Cli` - auto-CLI を支える低レベルランタイム（spec文字列のパース、型変換、usage テキスト生成）
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
@@ -225,6 +225,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Shape`, `Shapes` - 外部テキストと型付きの値との双方向対応
 - `Scalars` - 境界導出のための厳密なスカラー値パース
 - `Range` - `a..b`/`a..<b` 範囲リテラルの実体型、`Iterable[Int]`
+- `Interval` - ほかの値の `a..b`: `foreach day in from..to`（LocalDate）、`1L..n`、`'a'..'z'`。`x in 0.0..<1.0` や任意の `Comparable` も
 - `FileResource`, `HttpResource` - `file"…"`/`http"…"` リテラルの実体: パス/URLと読み書き・リクエスト操作を束ねる
 - `Resources` - `file"…"`/`http"…"`/`re"…"`/`duration"1h30m"` リテラルを支えるデフォルトインポート済みのファクトリ関数（`file`, `http`, `re`, `duration`）。リテラルと素の関数呼び出しは完全に等価
 - `Lossless`, `Residue` - ロスレスなshapeパース (`parseLossless`/`printLossless`) のための往復変換レンズ

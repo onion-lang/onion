@@ -1310,6 +1310,57 @@ public:
     return typeNewObject(node, context, expected)
   }
 
+  /** The primitive a bound of a range is or unboxes to, or null. */
+  def primitiveOf(bound: TypedAST.Term): TypedAST.BasicType? {
+    val type_ = bound.`type`()
+    return if type_.isBasicType() { type_ as TypedAST.BasicType } else { host.unboxedType(type_) }
+  }
+
+  def countsInInts(bound: TypedAST.Term): Boolean {
+    val kind = primitiveOf(bound)
+    return kind === TypedAST.BasicType::INT || kind === TypedAST.BasicType::SHORT || kind === TypedAST.BasicType::BYTE
+  }
+
+  /** `a..b` whose bounds are not both `Int`: an `onion.Interval`, or E0000 for bounds without an order. */
+  def otherRange(node: AST.NewObject, args: AST.Expression[], bounds: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val low = primitiveOf(bounds[0])
+    val high = primitiveOf(bounds[1])
+    val bool = TypedAST.BasicType::BOOLEAN
+    if low === bool {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, args[0], Items::of(host.load("java.lang.Comparable"), bounds[0].`type`()))
+      return Absent::noTerm()
+    }
+    var factory: String? = null
+    if low != null && high != null && high !== bool {
+      val char = TypedAST.BasicType::CHAR
+      if low === char && high === char {
+        factory = "chars"
+      } else if low === TypedAST.BasicType::DOUBLE || low === TypedAST.BasicType::FLOAT || high === TypedAST.BasicType::DOUBLE || high === TypedAST.BasicType::FLOAT {
+        factory = "doubles"
+      } else {
+        factory = "longs"
+      }
+    } else if low == null && high == null {
+      val start = bounds[0].`type`()
+      val end = bounds[1].`type`()
+      if start.isClassType() && TypedAST.TypeRules::isSuperType(asType(host.load("java.lang.Comparable")), start) {
+        val shared = TypedAST.TypeRules::isAssignable(start, end) || TypedAST.TypeRules::isAssignable(end, start)
+        if shared { factory = if start.name() == "java.time.LocalDate" { "days" } else { "of" } }
+      } else {
+        host.report(SemanticError::INCOMPATIBLE_TYPE, args[0], Items::of(host.load("java.lang.Comparable"), start))
+        return Absent::noTerm()
+      }
+    }
+    if factory == null {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, args[1], Items::of(bounds[0].`type`(), bounds[1].`type`()))
+      return Absent::noTerm()
+    }
+    val loc = node.location()
+    val interval = new AST.TypeNode(loc, new AST.ReferenceType("onion.Interval", true), false)
+    val made = host.typed(new AST.StaticMethodCall(loc, interval, factory as String, node.argsList(), java.util.Collections::emptyList[AST.TypeNode]()), context, expected)
+    return if made == null { Absent::noTerm() } else { made as TypedAST.Term }
+  }
+
   def typeNewObject(node: AST.NewObject, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     var typeRefOrNull: TypedAST.ClassType? = diamondType(node, expected)
     if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
@@ -1392,6 +1443,9 @@ public:
         val nullable = parameters0[nullableBound].`type`() as TypedAST.NullableType
         host.report(SemanticError::NULLABLE_MEMBER_ACCESS, args[nullableBound], Items::of(nullable.displayName(), "rangeBound"))
         return Absent::noTerm()
+      }
+      if parameters0.length == 3 && !(countsInInts(parameters0[0]) && countsInInts(parameters0[1])) {
+        return otherRange(node, args, parameters0, context, expected)
       }
     }
     val fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]] = (c, p) -> typeVariableSlotsFit(typeRef, c, p)

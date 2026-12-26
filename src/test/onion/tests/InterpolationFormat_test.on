@@ -44,6 +44,18 @@ public:
       }
     }
 
+    test("a width in another language's place is shown where it goes") {
+      val hash = "#"
+      foreach (bad, good) in [["name:<10", "name,-10"], ["name:>10", "name,10"], ["x:10", "x,10"], ["x:>10,", "x,10:,"], ["x:12.2f", null], ["x:<12,.2f", "x,-12:,.2f"], ["x:.1f,10", "x,10:.1f"]] {
+        val found = errorMessages("val x = 5.0\nval name = \"n\"\nIO::println(\"total " + hash + "{" + bad + "} " + hash + "{x}\")\n", "F.on", 10)
+        if good == null {
+          assertEquals(found, [])
+        } else {
+          assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format_order", [hash + "{" + good + "}"].toArray(new Object[0]))])
+        }
+      }
+    }
+
     test("a string has no number format") {
       assertFailure(-1, value("${\"a\":.2f}"))
     }

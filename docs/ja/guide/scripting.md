@@ -48,7 +48,9 @@ if r.failed() { println(r.stderr()) }
 val code = Proc::exec("make", "build")                     // コンソールを継承、終了コードを返す
 ```
 
-`Proc::runIn(dir, ...)` は作業ディレクトリを指定できるバリアントです。
+`Proc::runIn(dir, ...)` は作業ディレクトリを指定できるバリアントです。`Proc::command("make").eachLine { l -> ... }`
+は出力を届くたびに渡し、`Proc::command("node", "api.js").start()` はコマンドを
+[スクリプトと並べて](../reference/stdlib.md#proc-モジュール) 動かします。
 
 ## ファイルと glob
 

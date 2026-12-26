@@ -1,0 +1,233 @@
+module onion
+
+import {
+  java.lang.Character as JCharacter
+  java.lang.Comparable as JComparable
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+  java.time.LocalDate
+  java.util.ArrayList
+  java.util.Iterator
+  java.util.List
+  java.util.NoSuchElementException
+}
+
+/**
+ * What `a..b` and `a..<b` make of bounds that are not `Int`: the values from `start()` to `end()`.
+ *
+ *   price in 0.0..<10.0                       // Doubles
+ *   now in opens..<closes                     // Interval[LocalTime]: any Comparable
+ *   foreach id in 1L..5L { ... }              // Longs
+ *   foreach day in from..to { ... }           // Days: LocalDate
+ *   foreach c in 'a'..'z' { ... }             // Chars
+ *
+ * An `Interval` only tells whether a value lies in it. `Longs`, `Chars` and `Days` also
+ * give their values in order. It is empty when the end comes before the start.
+ */
+final class Interval[T extends Object] {
+  val low: T
+  val high: T
+  val closed: Boolean
+
+public:
+  internal def this(start: T, end: T, inclusive: Boolean) {
+    this.low = start
+    this.high = end
+    this.closed = inclusive
+  }
+
+  def start(): T = low
+
+  def end(): T = high
+
+  /** Whether `end()` belongs to it: true for `a..b`, false for `a..<b`. */
+  def isInclusive(): Boolean = closed
+
+  def isEmpty(): Boolean = !Interval::before(low, high, closed)
+
+  def contains(value: T): Boolean = Interval::compare(low, value) <= 0 && Interval::before(value, high, closed)
+
+  /** Two are equal when their bounds are, and both have their end or both do not. */
+  override def equals(o: Object?): Boolean {
+    if !(o is Interval) { return false }
+    val other = o as Interval[Object]
+    return low == other.start() && high == other.end() && closed == other.isInclusive()
+  }
+
+  override def hashCode(): Int = 31 * (31 * low.hashCode() + high.hashCode()) + (if closed { 1 } else { 0 })
+
+  override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+
+  /** `a..b` of any other `Comparable`. */
+  static def of[E extends Object](start: E, end: E, inclusive: Boolean): Interval[E] = new Interval[E](start, end, inclusive)
+
+  /** `1L..5L`. */
+  static def longs(start: Long, end: Long, inclusive: Boolean): Longs = new Longs(start, end, inclusive)
+
+  /** `0.0..1.0`. */
+  static def doubles(start: Double, end: Double, inclusive: Boolean): Doubles = new Doubles(start, end, inclusive)
+
+  /** `'a'..'z'`. */
+  static def chars(start: Char, end: Char, inclusive: Boolean): Chars = new Chars(start, end, inclusive)
+
+  /** `from..to` of two `LocalDate`s. */
+  static def days(start: LocalDate, end: LocalDate, inclusive: Boolean): Days = new Days(start, end, inclusive)
+
+  /** The numbers between two `Long`s. */
+  final class Longs conforms Iterable[JLong] {
+    val low: Long
+    val high: Long
+    val closed: Boolean
+
+  public:
+    internal def this(start: Long, end: Long, inclusive: Boolean) {
+      this.low = start
+      this.high = end
+      this.closed = inclusive
+    }
+
+    def start(): Long = low
+    def end(): Long = high
+    def isInclusive(): Boolean = closed
+    def isEmpty(): Boolean = if closed { low > high } else { low >= high }
+    def contains(value: Long): Boolean = value >= low && (if closed { value <= high } else { value < high })
+    /** How many there are, `Int::MAX_VALUE` at most. */
+    def size(): Int = Interval::count(low, high, closed)
+    /** Every n-th value, starting with the first. */
+    def step(n: Int): List[JLong] = Interval::every[JLong](iterator(), n)
+    override def iterator(): Iterator[JLong] = new Steps[JLong](low, high, closed, (n) -> JLong::valueOf(n))
+    override def equals(o: Object?): Boolean = o is Longs && toString() == o.toString()
+    override def hashCode(): Int = toString().hashCode()
+    override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+  }
+
+  /** The numbers between two `Double`s; there is no next one, so it is not `Iterable`. */
+  final class Doubles {
+    val low: Double
+    val high: Double
+    val closed: Boolean
+
+  public:
+    internal def this(start: Double, end: Double, inclusive: Boolean) {
+      this.low = start
+      this.high = end
+      this.closed = inclusive
+    }
+
+    def start(): Double = low
+    def end(): Double = high
+    def isInclusive(): Boolean = closed
+    def isEmpty(): Boolean = !(if closed { low <= high } else { low < high })
+    def contains(value: Double): Boolean = value >= low && (if closed { value <= high } else { value < high })
+    override def equals(o: Object?): Boolean = o is Doubles && toString() == o.toString()
+    override def hashCode(): Int = toString().hashCode()
+    override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+  }
+
+  /** The characters between two `Char`s. */
+  final class Chars conforms Iterable[JCharacter] {
+    val low: Char
+    val high: Char
+    val closed: Boolean
+
+  public:
+    internal def this(start: Char, end: Char, inclusive: Boolean) {
+      this.low = start
+      this.high = end
+      this.closed = inclusive
+    }
+
+    def start(): Char = low
+    def end(): Char = high
+    def isInclusive(): Boolean = closed
+    def isEmpty(): Boolean = if closed { low > high } else { low >= high }
+    def contains(value: Char): Boolean = value >= low && (if closed { value <= high } else { value < high })
+    def size(): Int = Interval::count(low as Long, high as Long, closed)
+    /** Every n-th character, starting with the first. */
+    def step(n: Int): List[JCharacter] = Interval::every[JCharacter](iterator(), n)
+    override def iterator(): Iterator[JCharacter] =
+      new Steps[JCharacter](low as Long, high as Long, closed, (n) -> JCharacter::valueOf((n as Int) as Char))
+    override def equals(o: Object?): Boolean = o is Chars && toString() == o.toString()
+    override def hashCode(): Int = toString().hashCode()
+    override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+  }
+
+  /** The days between two dates. */
+  final class Days conforms Iterable[LocalDate] {
+    val low: LocalDate
+    val high: LocalDate
+    val closed: Boolean
+
+  public:
+    internal def this(start: LocalDate, end: LocalDate, inclusive: Boolean) {
+      this.low = start
+      this.high = end
+      this.closed = inclusive
+    }
+
+    def start(): LocalDate = low
+    def end(): LocalDate = high
+    def isInclusive(): Boolean = closed
+    def isEmpty(): Boolean = !Interval::before(low, high, closed)
+    def contains(value: LocalDate): Boolean = !value.isBefore(low) && Interval::before(value, high, closed)
+    /** The number of days: nights of a stay are `(arrival..<departure).size`. */
+    def size(): Int = Interval::count(low.toEpochDay(), high.toEpochDay(), closed)
+    /** Every n-th day, starting with the first: `step(7)` is once a week. */
+    def step(n: Int): List[LocalDate] = Interval::every[LocalDate](iterator(), n)
+    override def iterator(): Iterator[LocalDate] =
+      new Steps[LocalDate](low.toEpochDay(), high.toEpochDay(), closed, (n) -> LocalDate::ofEpochDay(n))
+    override def equals(o: Object?): Boolean = o is Days && toString() == o.toString()
+    override def hashCode(): Int = toString().hashCode()
+    override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+  }
+
+  /** Counts in Longs, stopping before the last one would overflow. */
+  internal final class Steps[E] conforms Iterator[E] {
+    var next: Long
+    val last: Long
+    val value: Long -> E
+    var more: Boolean
+
+  public:
+    def this(start: Long, end: Long, inclusive: Boolean, value: Long -> E) {
+      this.next = start
+      this.more = if inclusive { start <= end } else { start < end }
+      this.last = if inclusive || !more { end } else { end - 1L }
+      this.value = value
+    }
+    def hasNext(): Boolean = more
+    def next(): E {
+      if !more { throw new NoSuchElementException() }
+      val given = next
+      if given == last { more = false } else { next = given + 1L }
+      return value(given)
+    }
+  }
+
+  internal static def compare(a: Object, b: Object): Int = (a as JComparable[Object]).compareTo(b)
+
+  internal static def before(value: Object, end: Object, inclusive: Boolean): Boolean {
+    val order = Interval::compare(value, end)
+    return order < 0 || inclusive && order == 0
+  }
+
+  internal static def count(low: Long, high: Long, inclusive: Boolean): Int {
+    if low > high || !inclusive && low == high { return 0 }
+    val distance = high - low
+    // Negative when the distance itself overflows.
+    if distance < 0L || distance >= JInteger::MAX_VALUE as Long { return JInteger::MAX_VALUE }
+    return (distance as Int) + (if inclusive { 1 } else { 0 })
+  }
+
+  internal static def every[E extends Object](values: Iterator[E], n: Int): List[E] {
+    if n <= 0 { throw new IllegalArgumentException("step must be positive, but was " + n) }
+    val out = new ArrayList[E]()
+    var i = 0
+    while values.hasNext() {
+      val value = values.next()
+      if i % n == 0 { out.add(value) }
+      i += 1
+    }
+    return out
+  }
+}

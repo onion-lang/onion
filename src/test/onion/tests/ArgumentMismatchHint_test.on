@@ -30,6 +30,9 @@ public:
       assert(m.contains(format("suggestion.argumentType", "1", "String", "Int")))
       assert(!m.contains("addLast"))
     }
+    test("a call with a better suggestion gets no word on its arguments") {
+      assert(!text("val x = 5L\nprintln(x.toBinaryString())\n").contains("(`Long`)"))
+    }
     test("several candidates that could be meant get no guess") {
       val m = text("println(Math::abs(\"x\"))\n")
       assert(!m.contains(format("suggestion.argumentType", "1", "String", "Int")))

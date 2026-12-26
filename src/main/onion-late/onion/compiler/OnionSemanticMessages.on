@@ -1564,6 +1564,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val memberName = foreignMemberName(targetType, name)
     val collectionName = foreignCollectionName(name)
     var suggestion: String? = null
+    // Whether the suggestion only lists the signatures, so that a word on the arguments helps.
+    var signaturesListed = false
     if streamHint != null {
       suggestion = streamHint
     } else if enclosingStaticOwner != null {
@@ -1605,6 +1607,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
           signatures.append(signature("", sameName[i]))
         }
         val candidates = format1(message("error.suggestion.candidates"), signatures.toString())
+        signaturesListed = true
         suggestion =
           if iterablePassedForList(targetType, name, argTypes) { candidates + Systems::lineSeparator() + "  " + message("suggestion.iterableToList") }
           else { candidates }
@@ -1630,6 +1633,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         if i > 0 { signatures.append(", ") }
         signatures.append(signature("this.", extensionCandidates[i]))
       }
+      signaturesListed = true
       suggestion = format1(message("error.suggestion.candidates"), signatures.toString())
     } else if name == "f" && args == "String" {
       // A Python f-string prefix reads as a call to a function `f`.
@@ -1720,7 +1724,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     }
     // The arguments themselves, unless a more precise hint names one or the call has another shape.
     val argumentsTyped = !(items.length > 10 && items[10] != null)
-    if argumentsTyped && nullableArg == null && listWanted == null && listHint == null {
+    if signaturesListed && argumentsTyped && nullableArg == null && listWanted == null && listHint == null {
       val found = methodArgumentHint(targetType, if sameName.isEmpty() { extensionCandidates } else { sameName }, argTypes)
       if found != null { withListHint = andThen(withListHint, found as String) }
     }

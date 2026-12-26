@@ -1,0 +1,45 @@
+import {
+  java.lang.ref.WeakReference
+  onion.compiler.CompilerConfig
+  onion.compiler.InputSource
+  onion.compiler.OnionCompiler
+  onion.compiler.StringInputSource
+  onion.compiler.TypedAST
+  regression.CompilerSuite
+}
+
+/** An editor compiles the program after each change, in one process that lives all day. */
+class CompilerMemorySpec extends CompilerSuite {
+  def compiled(): WeakReference[Object] {
+    val source = """class Item {
+public:
+  var next: Item? = null
+  var parts: List[Item] = []
+  def names(byName: Map[String, Item]): List[String] = byName.toList.map { e -> e.getKey() }
+  def count(): Object = parts.size()
+  def boxed(n: Int): Long? = if n > 0 { n } else { null }
+  def longest(xs: List[Item?]): Item? = xs.fold(next) { a, b -> b ?: a }
+}
+"""
+    val inputs: List[InputSource] = [new StringInputSource(source, "Item.on")]
+    val result = new OnionCompiler(new CompilerConfig(["."], null, "UTF-8", "", 10)).compileDetailed(inputs)
+    assert(!result.hasErrors(), result.allErrors().toString())
+    val classes: List[TypedAST.ClassDefinition] = result.debugArtifacts().typedClassesOrNull()!!
+    return new WeakReference[Object](classes[0])
+  }
+
+public:
+  def this {
+    test("a finished compile leaves none of its classes behind") {
+      val item = compiled()
+      foreach i in 1..50 {
+        if item.get() == null { break }
+        System::gc()
+        Thread::sleep(20L)
+      }
+      assert(item.get() == null, "the class of a finished compile is still in memory")
+    }
+  }
+}
+
+new CompilerMemorySpec().run()

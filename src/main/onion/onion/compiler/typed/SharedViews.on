@@ -1,0 +1,42 @@
+module onion.compiler.typed
+
+import {
+  java.lang.ref.WeakReference
+  java.util.WeakHashMap
+}
+
+/**
+ * The one view of each key, for as long as somebody uses it: `T?` of a `T`, `List[T]` of a `T`.
+ *
+ * Types are compared by identity, so two compiles in one process must get the same view of a
+ * library type. But a compile's own classes must go with it: an editor compiles the program
+ * after each change, and a table that kept every version filled the memory.
+ *
+ * A view must hold its key. Then a key can only go once its view is gone.
+ */
+final class SharedViews[K extends Object, V extends Object] {
+  val views: WeakHashMap[K, WeakReference[V]] = new WeakHashMap[K, WeakReference[V]]()
+
+public:
+  def this { }
+
+  def find(key: K): V? {
+    synchronized (views) {
+      val found = views.get(key)
+      return if found == null { null } else { found.get() }
+    }
+  }
+
+  /** Keeps `view` for `key`, unless there is one already; answers the one that is kept. */
+  def keep(key: K, view: V): V {
+    synchronized (views) {
+      val found = views.get(key)
+      val known: V? = if found == null { null } else { found.get() }
+      if known != null { return known }
+      // A view that is gone may have left its key, and the map would keep that one, not `key`.
+      views.remove(key)
+      views.put(key, new WeakReference[V](view))
+      return view
+    }
+  }
+}

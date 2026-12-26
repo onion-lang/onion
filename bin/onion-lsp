@@ -42,4 +42,7 @@ if [ -n "$USER_CLASSPATH" ]; then
 fi
 
 # Run the Onion Language Server
-exec "$JAVA_CMD" $ONION_JVM_ARGS $ONION_JAVA_OPTS -classpath "$CLASSPATH" onion.tools.lsp.OnionLanguageServer "$@"
+# An editor keeps this open all day, so what a check leaves behind may only take 300 MB before it
+# is collected; the JVM alone would let it take a twelfth of the machine's memory. The JVM's own
+# warnings go to stderr, as stdout belongs to the protocol.
+exec "$JAVA_CMD" $ONION_JVM_ARGS -XX:MaxNewSize=300m -Xlog:disable -Xlog:all=warning:stderr $ONION_JAVA_OPTS -classpath "$CLASSPATH" onion.tools.lsp.OnionLanguageServer "$@"

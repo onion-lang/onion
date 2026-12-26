@@ -4,9 +4,10 @@ import {
   java.util.ArrayList
   java.util.HashMap
   java.util.Arrays
-  java.util.concurrent.ConcurrentHashMap
   java.util.Collections
   java.util.Optional
+  java.util.WeakHashMap
+  onion.compiler.typed.SharedViews
 }
 
 /** Typed trees, shared by the type checker, optimizations and bytecode generator.
@@ -1008,11 +1009,11 @@ public:
   }
 
   final class NullableType(val inner: Type) conforms Type {
-    static val cache: ConcurrentHashMap[Type, NullableType] = new ConcurrentHashMap[Type, NullableType]()
+    static val views: SharedViews[Type, NullableType] = new SharedViews[Type, NullableType]()
   public:
     static def of(tp: Type): Type {
       if tp == null || tp is NullableType || tp.isNullType() || tp === BasicType::VOID { return tp }
-      return cache.computeIfAbsent(tp, { t -> new NullableType(t) })
+      return views.find(tp) ?: views.keep(tp, new NullableType(tp))
     }
     def name(): String = inner.name() + "?"
     def displayName(): String = inner.displayName() + "?"
@@ -1080,7 +1081,11 @@ public:
       TypedAST::lookup().findConstructor(this, params, prefer)
   }
 
+  /** A class table's boxes, by the primitive's number: the class, its `valueOf` and its `xxxValue()`. */
+  final class Boxes(val types: ClassType[], val valueOfMethods: Method[], val unboxMethods: Method[]) {}
+
   interface ArrayLoader {
+    def boxes(): Boxes
     def loadRequired(name: String): ClassType
     def loadArray(component: Type, dimension: Int): ArrayType
   }
@@ -1178,10 +1183,21 @@ public:
    *  so canonicalization must keep the winning instance on a racing insertion. */
   final class AppliedClassType(val original: ClassType, val args: Type[]) extends AbstractClassType() {
     // Separate single-argument instantiations so the common case hashes in O(1).
-    static val single: ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]] =
-      new ConcurrentHashMap[ClassType, ConcurrentHashMap[Type, AppliedClassType]]()
-    static val many: ConcurrentHashMap[ClassType, ConcurrentHashMap[List[Type], AppliedClassType]] =
-      new ConcurrentHashMap[ClassType, ConcurrentHashMap[List[Type], AppliedClassType]]()
+    static val single: WeakHashMap[ClassType, SharedViews[Type, AppliedClassType]] =
+      new WeakHashMap[ClassType, SharedViews[Type, AppliedClassType]]()
+    static val many: WeakHashMap[ClassType, SharedViews[List[Type], AppliedClassType]] =
+      new WeakHashMap[ClassType, SharedViews[List[Type], AppliedClassType]]()
+
+    static def singleOf(raw: ClassType): SharedViews[Type, AppliedClassType] {
+      synchronized (single) { return single.computeIfAbsent(raw, { _ -> new SharedViews[Type, AppliedClassType]() }) }
+    }
+
+    static def manyOf(raw: ClassType): SharedViews[List[Type], AppliedClassType] {
+      synchronized (many) { return many.computeIfAbsent(raw, { _ -> new SharedViews[List[Type], AppliedClassType]() }) }
+    }
+
+    /** The list this view is found by, which must live as long as the view. */
+    var key: List[Type]? = null
 
     var base: ClassType? = null
     var parents: List[ClassType]? = null
@@ -1229,25 +1245,23 @@ public:
   public:
     static def apply(raw: ClassType, arguments: List[Type]): AppliedClassType {
       if arguments.size() == 1 {
-        val perClass = single.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[Type, AppliedClassType]() })
+        val perClass = singleOf(raw)
         val arg = arguments.get(0)
-        val cached = perClass.get(arg)
+        val cached = perClass.find(arg)
         if cached != null { return cached }
         val items = new Type[1]
         items[0] = arg
-        val fresh = new AppliedClassType(raw, items)
-        val winner = perClass.putIfAbsent(arg, fresh)
-        return if winner == null { fresh } else { winner }
+        return perClass.keep(arg, new AppliedClassType(raw, items))
       }
-      val all = many.computeIfAbsent(raw, { _ -> new ConcurrentHashMap[List[Type], AppliedClassType]() })
-      val cached = all.get(arguments)
+      val all = manyOf(raw)
+      val cached = all.find(arguments)
       if cached != null { return cached }
       // A caller may reuse its argument buffer. The cache key must not change
       // after insertion, even if that buffer or the exposed argument array does.
       val key = new ArrayList[Type](arguments)
       val fresh = new AppliedClassType(raw, key.toArray(new Type[0]))
-      val winner = all.putIfAbsent(key, fresh)
-      return if winner == null { fresh } else { winner }
+      fresh.key = key
+      return all.keep(key, fresh)
     }
 
     def raw(): ClassType = original

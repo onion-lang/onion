@@ -1549,6 +1549,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.writeInstead"), foreignFunction(name, args) as String)
     } else if name == "let" && !calledStatically && !isUnqualifiedCall {
       suggestion = format1(message("suggestion.writeInstead"), "f(x)` / `x |> f")
+    } else if (name == "downTo" || name == "downto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
+      suggestion = format1(message("suggestion.writeInstead"), "(0..n).reversed()")
+    } else if (name == "until" || name == "upto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
+      suggestion = format1(message("suggestion.writeInstead"), "a..<b` / `a..b")
     } else if isUnqualifiedCall && name == "puts" {
       suggestion = message("suggestion.rubyPuts")
     } else if name == "randomInt" && argTypes.length == 2 &&

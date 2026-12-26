@@ -57,6 +57,10 @@ final class AssignmentConversion(val host: BodyHost) {
     if (get || (name == "getOrThrow" || name == "getError") && count == 0) && receiverIs(call, "onion.Result") { return true }
     if (name == "get" && count == 1 || (name == "getFirst" || name == "getLast") && count == 0) &&
        receiverIs(call, "java.util.List") { return true }
+    // On an empty list, queue or stack these throw; they give no null.
+    val takes = name == "removeFirst" || name == "removeLast" || name == "pop" || name == "element" || name == "remove" || name == "getFirst" || name == "getLast"
+    if takes && count == 0 && receiverIs(call, "java.util.Collection") { return true }
+    if name == "remove" && count == 1 && call.method().arguments()[0] === TypedAST.BasicType::INT && receiverIs(call, "java.util.List") { return true }
     if name == "next" && count == 0 && receiverIs(call, "java.util.Iterator") { return true }
     return (name == "getKey" || name == "getValue") && count == 0 && receiverIs(call, "java.util.Map" + "$" + "Entry")
   }

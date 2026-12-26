@@ -79,6 +79,12 @@ public:
         return view.getValue().typeArguments()[0]
       }
     }
+    // A Java stream is walked by its `iterator()`: `foreach line in text.lines()`.
+    foreach view in views.entrySet() {
+      if Types::asType(view.getKey()).name() == "java.util.stream.BaseStream" && view.getValue().typeArguments().length > 0 {
+        return view.getValue().typeArguments()[0]
+      }
+    }
     return Absent::noType()
   }
   def isNullableTypeVariable(tv: TypedAST.TypeVariableType): Boolean =

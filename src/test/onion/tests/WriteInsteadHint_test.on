@@ -54,6 +54,8 @@ public:
         "val x = [\"a\": 1].hasKey(\"a\")": "containsKey",
         "val x = Files::lines(\"a\")": "readLines",
         "5.let { v -> v }": "x |> f",
+        "foreach i in 9.downTo(0) { println(i) }": "(0..n).reversed()",
+        "foreach i in 0.until(9) { println(i) }": "a..<b",
         "throw \"a\"": "new RuntimeException",
         "val x = 1 as String": "\"\" + n"
       ])

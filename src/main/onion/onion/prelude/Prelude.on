@@ -1034,6 +1034,62 @@ extension Double {
   }
 }
 
+extension Iterable[Int] {
+  // The elements in a new array, for a Java method that takes `int[]`.
+  def toIntArray(): Int[] {
+    val all = this.toList()
+    val out = new Int[all.size()]
+    var i = 0
+    foreach x: Int in all {
+      out[i] = x
+      i += 1
+    }
+    return out
+  }
+}
+
+extension Iterable[Long] {
+  // The elements in a new array, for a Java method that takes `long[]`.
+  def toLongArray(): Long[] {
+    val all = this.toList()
+    val out = new Long[all.size()]
+    var i = 0
+    foreach x: Long in all {
+      out[i] = x
+      i += 1
+    }
+    return out
+  }
+}
+
+extension Iterable[Double] {
+  // The elements in a new array, for a Java method that takes `double[]`.
+  def toDoubleArray(): Double[] {
+    val all = this.toList()
+    val out = new Double[all.size()]
+    var i = 0
+    foreach x: Double in all {
+      out[i] = x
+      i += 1
+    }
+    return out
+  }
+}
+
+extension Iterable[Byte] {
+  // The elements in a new array, for a Java method that takes `byte[]`.
+  def toByteArray(): Byte[] {
+    val all = this.toList()
+    val out = new Byte[all.size()]
+    var i = 0
+    foreach x: Byte in all {
+      out[i] = x
+      i += 1
+    }
+    return out
+  }
+}
+
 extension Int[] {
   def toList(): List[Int] {
     val out: List[Int] = []

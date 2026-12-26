@@ -120,7 +120,7 @@ r.size()       // 3
 r.contains(3)  // true
 ```
 
-範囲を添字にすると、`String` や `List` の一部を取り出せます：
+範囲を添字にすると、`String`、`List`、配列の一部を取り出せます：
 
 ```onion
 val s = "hello"
@@ -129,6 +129,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo"（最後まで）
 s[..1]               // "he"（先頭から）
 [10, 20, 30][1..2]   // [20, 30]（新しい List）
+s.getBytes()[0..3]   // 4要素の新しい Byte[]
 ```
 
 範囲外の位置は、`s[9]` と同じく `IndexOutOfBoundsException` になります。はみ出した分を

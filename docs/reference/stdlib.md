@@ -1717,6 +1717,7 @@ Strings::matches("a1", re"\w+")                       // true: the whole text; a
 Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
 Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"; `$1` is the first group
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
+"a1b22".replace(re"\d+", "#")                        // "a#b#": the same; also `Strings::replace`
 ```
 
 Characters have their own checks: `c.isDigit()`, `c.isLetter()`, `c.isLetterOrDigit()`,
@@ -1766,6 +1767,8 @@ Strings::toIntOrNull("42")               // 42, or null if not an int
 Strings::toLongOrNull("100")
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
+Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
+"19.99".toBigDecimal() * 3               // 59.97; Strings::toBigDecimal throws on bad text
 ```
 
 `toDoubleOrNull` accepts only a plain decimal or scientific-notation number (`3.14`, `-2.5e10`); Java literal forms such as `1d`, `0x1p3`, `NaN` and `Infinity` give `null`.

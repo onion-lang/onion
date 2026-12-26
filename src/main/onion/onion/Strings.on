@@ -1,6 +1,7 @@
 module onion
 
 import {
+  java.math.BigDecimal
   java.util.ArrayList
   java.util.List
   java.util.Locale
@@ -361,6 +362,12 @@ public:
   /** Every part of the text that matches: `"a1b22".findAll(re"\d+")` is ["1", "22"]. */
   static def findAll(str: String, pattern: Pattern): List[String] = Regex::findAll(str, pattern)
 
+  /** `replaceAll` by the name Java's `replace` has: `"a1b22".replace(re"\d+", "#")` is `a#b#`. */
+  static def replace(str: String, pattern: Pattern, replacement: String): String = Regex::replace(str, pattern, replacement)
+
+  /** Replaces each match with what `replacement` returns for its groups; index 0 is the whole match. */
+  static def replace(str: String, pattern: Pattern, replacement: List[String] -> String): String = Regex::replace(str, pattern, replacement)
+
   /** Each match replaced; `$1` stands for the first group. */
   static def replaceAll(str: String, pattern: Pattern, replacement: String): String = Regex::replace(str, pattern, replacement)
 
@@ -506,6 +513,25 @@ public:
     } catch e: NumberFormatException {
       return null
     }
+  }
+
+  /** Reads an exact decimal, such as an amount of money, by the rules of `toDoubleOrNull`; null if `str` is not one. */
+  static def toBigDecimalOrNull(str: String?): BigDecimal? {
+    if str == null { return null }
+    val trimmed = str.trim()
+    if !Scalars::isStrictDecimal(trimmed) { return null }
+    try {
+      return new BigDecimal(trimmed)
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
+  /** Reads an exact decimal by the rules of `toBigDecimalOrNull`, throwing like `toDouble`. */
+  static def toBigDecimal(str: String?): BigDecimal {
+    val v = toBigDecimalOrNull(str)
+    if v == null { throw new NumberFormatException("not a number: " + quoted(str)) }
+    return v
   }
 
   /**

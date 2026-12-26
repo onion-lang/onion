@@ -2466,6 +2466,12 @@ public:
       val takesApart = intOf(items[0]) == 1 && !str(items[3]).startsWith("(")
       if takesApart && intOf(items[2]) > 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaSeparateParameters"), str(items[3]))) }
       if intOf(items[0]) > 1 && intOf(items[2]) == 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaTakeApart"), str(items[3]))) }
+      // `m.maxBy { e -> e.value }`: a map's methods hand over the key and the value.
+      if intOf(items[0]) == 1 && intOf(items[2]) > 1 && intOf(items[2]) < 10 {
+        val names = new ArrayList[String]()
+        for var i = 0; i < intOf(items[2]); i++ { names.add(String::valueOf(("abcdefghi".charAt(i)))) }
+        return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaNameEach"), String::join(", ", names)))
+      }
     }
     return fromTable(name, items)
   }

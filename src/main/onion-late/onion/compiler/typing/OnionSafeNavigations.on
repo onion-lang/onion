@@ -199,6 +199,12 @@ public:
     val listed = host.safeArrayAsList(node, typedTarget as TypedAST.Term, context)
     val target = if listed != null { listed!! } else { typedTarget as TypedAST.Term }
     val wanted: TypedAST.Type? = expected
+    // `task?.run(x)` where `run` is a field that holds a function: `(task?.run)?.call(x)`.
+    val receiver: TypedAST.ObjectType? = lambdaReceiverView(target)
+    if receiver != null && host.holdsFunction(node, target, receiver as TypedAST.ObjectType) {
+      val field = new AST.SafeMemberSelection(node.location(), node.target(), node.name())
+      return typeSafeMethodCall(new AST.SafeMethodCall(node.location(), field, "call", node.argsList(), node.typeArgsList()), context, expected)
+    }
 
     // An untyped lambda takes its parameter types from the method, so it cannot be typed
     // before the method is chosen (#3007).

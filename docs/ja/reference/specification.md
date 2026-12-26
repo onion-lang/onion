@@ -155,6 +155,7 @@ val name: Type = expr     // 不変
 var name: Type = expr     // 可変
 val inferred = expr       // ローカル型推論
 val (a, b) = recordValue  // 分解（records / Map.Entry / List と配列は添字順）
+val (a, (b, c)) = nested  // 要素もさらに分解できます。foreach と末尾のラムダでも同じです
 ```
 
 ### 関数

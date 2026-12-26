@@ -61,8 +61,24 @@ final class OnionClosures {
     val names = new ArrayList[String]()
     foreach arg in node.argsList() { names.add(arg.name()) }
     if names.size() != 1 || !AST::isPartsParameter(names[0]) { return "(" + String::join(", ", names) + ")" }
-    val body = node.body() as AST.BlockExpression
-    return String::join(", ", (body.elementsList()[0] as AST.DestructuringDeclaration).namesList())
+    return partsForm((node.body() as AST.BlockExpression).elementsList(), names[0])
+  }
+
+  /** The names that take the hidden value `of` apart, with a nested pattern as it was written. */
+  static def partsForm(elements: List[AST.BlockElement], of: String): String {
+    val names = new ArrayList[String]()
+    foreach element: AST.BlockElement in elements {
+      if element is AST.DestructuringDeclaration {
+        val parts = element as AST.DestructuringDeclaration
+        if parts.init() is AST.Id && (parts.init() as AST.Id).name() == of {
+          foreach name: String in parts.namesList() {
+            names.add(if AST::isPartsParameter(name) { "(" + partsForm(elements, name) + ")" } else { name })
+          }
+          break
+        }
+      }
+    }
+    return String::join(", ", names)
   }
 
   def typeClosureOrNull(node: AST.ClosureExpression, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term? {

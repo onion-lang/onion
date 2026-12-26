@@ -308,6 +308,14 @@ A `List` and an array are taken apart by index. One that is shorter than the nam
 val (key, value) = "name=Alice".split("=", 2)   // key = "name", value = "Alice"
 ```
 
+A part can be taken apart in its turn:
+
+```onion
+record Line(from: Point, to: Point)
+
+val ((x1, y1), (x2, _)) = new Line(new Point(1, 2), new Point(3, 4))   // x1 = 1, y1 = 2, x2 = 3
+```
+
 `_` ignores a value, as often as needed: `val (_, _, year) = date.split("/")`. A `foreach`
 ([Control Flow](control-flow.md)) and a [trailing lambda](lambda-expressions.md#trailing-lambdas)
 take a value apart in the same way.

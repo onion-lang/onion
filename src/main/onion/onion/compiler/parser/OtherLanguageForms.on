@@ -23,9 +23,15 @@ final class OtherLanguageForms {
   static val ArrowLambda: Pattern = re"\(([^()]*:[^()]*)\)\s*=>"
   static val TypeFirst: Pattern = re"(?:^|[{;(,])\s*([A-Za-z]\w*(?:\[[\w\[\], ]*\])?)\s+(\w+)\s*(?:=|;|,|\)|\}|$)"
 
+  static val LocalType: Pattern = re"\b(class|record|interface|enum)\s+[A-Za-z_]\w*"
+
 public:
   static def classify(found: String, expected: String, before: String, sourceLine: String): List[String]? {
     val afterValue = Operand.matcher(before).find()
+    if expected.contains("<ID>") && re"(?:^|[{;])\s*\z".matcher(before).find() {
+      val local = LocalType.matcher(sourceLine)
+      if local.find() && local.group(1) == found { return ["error.parsing.hint.local_type", found] }
+    }
     if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
     if found == "mod" && afterValue { return hint("a mod b", "a % b` / `Math::floorMod(a, b)") }
     if found == "then" && afterValue { return hint("if c then a else b", "if c { a } else { b }") }
@@ -98,6 +104,11 @@ private:
     if found == "," && re"^\s*(?:val|var)\s+\w+\s*\z".matcher(before).find() { return hint("val a, b = ...", "val a = ...; val b = ...") }
     if (found == ";" || found == "\n" || found == "\\n" || found == "<EOL>") && expected == "\"=\"" && re"\b(?:val|var)\s+\w+\s*\z".matcher(before).find() {
       return hint("var x", "var x: Int = 0")
+    }
+    // `val a = 1 println(a)`: two statements on one line.
+    if expected.contains("\";\"") && re"^[A-Za-z_]\w*$".matcher(found).find() && re"^\s*(?:val|var)\s.*=.*\S\s+\z".matcher(before).find() &&
+        sourceLine.substring(Math::min(before.length(), sourceLine.length())).startsWith(found + "(") {
+      return hint("... " + found + "(...)", "...; " + found + "(...)")
     }
     // A member of a class: what may start one is `val`, `var`, `def`.
     if expected.contains("\"forward\"") {

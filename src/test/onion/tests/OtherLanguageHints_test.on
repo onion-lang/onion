@@ -27,6 +27,28 @@ public:
       assert(!text("abstract class B { }\nval c = B()\n").contains("new B"))
     }
 
+    test("a number's limits, a character's methods, a counting loop") {
+      assert(text("println(Int::MAX)\n").contains("MAX_VALUE"))
+      assert(text("println(Double::INFINITY)\n").contains("POSITIVE_INFINITY"))
+      assert(text("val c = 'a'\nprintln(c.isUpper())\n").contains("isUpperCase"))
+      assert(text("val c = 'a'\nprintln(c.toInt())\n").contains("code"))
+      assert(text("3.times { println(1) }\n").contains("foreach i in 0..<n"))
+      assert(text("println(5.isEven())\n").contains("n % 2 == 0"))
+      assert(text("println(\"abc\".withIndex)\n").contains("toList.withIndex"))
+      assert(text("val r = new Rand(42L)\n").contains("new Random(seed)"))
+      assert(text("val s: Set[Int] = [1, 2]\n").contains("xs.toSet"))
+    }
+
+    test("a type declared inside a function, two statements on one line") {
+      foreach declaration in ["record P(x: Int)", "class P { }", "enum E { A }", "interface I { }"] {
+        val key = "error.parsing.hint.local_type"
+        val word = declaration.split(" ")[0]
+        val said = text("def f(): Int { " + declaration + "; return 1 }\n")
+        assert(said.contains(formatMessage(english(), key, [word])) || said.contains(formatMessage(japanese(), key, [word])), said)
+      }
+      assert(text("val a = 1 println(a)\n").contains("...; println(...)"))
+    }
+
     test("`x not in xs` points at `!in`") {
       assert(membership("val xs = [1]\nif 3 not in xs { }\n"))
     }

@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/** A number out of a list or a map goes where a wider one is wanted, as the same number written there does. */
+class WidenedFromBoxSpec extends ShellSuite {
+  def output(program: String): String = captureScript("val xs = [1, 2]\n" + program, "None", []).output().trim()
+
+  def shows(expected: String, program: String): void {
+    assert(output(program) == expected, program + " gave " + output(program))
+  }
+
+public:
+  def this {
+    test("an argument") {
+      shows("1", "def f(n: Long): Long = n\nprintln(f(xs[0]))")
+      shows("1.0", "def f(n: Double): Double = n\nxs.take(1).forEach { x -> println(f(x)) }")
+      shows("1.0", "def f(n: Double?): Double? = n\nprintln(f(xs[0]))")
+      shows("3", "class A { public: def g(n: Long): Long = n + 2L }\nprintln(new A().g(xs[0]))")
+      shows("1", "class A(val n: Long) { }\nprintln(new A(xs[0]).n)")
+      shows("3", "extension Int { def h(n: Long): Long = this + n }\nprintln(2.h(xs[0]))")
+      shows("3.5", "def f(ns: Double...): Double = ns[0] + ns[1]\nprintln(f(xs[0], 2.5))")
+      shows("4", "val f: (Long) -> Long = n -> n + 3L\nprintln(f(xs[0]))")
+    }
+
+    test("a variable, a result and an element") {
+      shows("3", "var t: Long = xs[0]\nt = xs[1]\nval a = new Long[1]\na[0] = xs[0]\nprintln(t + a[0])")
+      shows("1.0", "def g(): Double = xs[0]\nprintln(g())")
+      shows("97", "val n: Int = ['a'][0]\nprintln(n)")
+    }
+
+    test("a collection of the wider number holds the wider number") {
+      shows("[1.0, 2.5]", "val ds: List[Double] = [xs[0], 2.5]\nprintln(ds)")
+      shows("[1.0, 2.0]", "val ds: List[Double] = []\nds << xs[0]\nds.add(xs[1])\nprintln(ds)")
+      shows("{1=2.0}", "val m: Map[Long, Double] = [xs[0]: xs[1]]\nprintln(m)")
+      shows("{a=1.0}", "val m: Map[String, Double] = [:]\nm[\"a\"] = xs[0]\nprintln(m)")
+      shows("[1.0, null]", "val ds: List[Double?] = [xs[0], null]\nprintln(ds)")
+    }
+
+    test("a method that takes the box as it is comes first") {
+      shows("object", "class A { public: def f(o: Object): String = \"object\"; def f(n: Long): String = \"long\" }\nprintln(new A().f(xs[0]))")
+      shows("long", "class A { public: def f(n: Double): String = \"double\"; def f(n: Long): String = \"long\" }\nprintln(new A().f(xs[0]))")
+    }
+
+    test("a narrower slot still needs a conversion") {
+      assertFailure(-1, runScript("val ls = [1L]\nval n: Int = ls[0]\nprintln(n)\n", "None"))
+      assertFailure(-1, runScript("def f(n: Int): Int = n\nval ds = [1.5]\nprintln(f(ds[0]))\n", "None"))
+    }
+  }
+}
+
+new WidenedFromBoxSpec().run()

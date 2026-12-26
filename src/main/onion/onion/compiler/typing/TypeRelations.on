@@ -263,6 +263,25 @@ public:
     return TypedAST.TypeRules::isAssignable(asType(primitive), actual)
   }
 
+  /** The primitive in the box `actual`, when a slot of type `expected` takes it only widened: `xs[0]` of a
+   *  `List[Int]` for a `Long`. Null when it fits as it is, or not at all. */
+  static def widenedOutOfBox(expected: TypedAST.Type, actual: TypedAST.Type): TypedAST.Type? {
+    if actual.isBasicType() || !isClassType(actual) || isTypeVariable(actual) || isNullable(actual) { return null }
+    val held = onion.compiler.toolbox.OnionBoxingRules::primitiveOfBoxName(nameOf(actual))
+    if held == null { return null }
+    val primitive = asType(held)
+    val slot = if isNullable(expected) { innerOf(expected) } else { expected }
+    if slot.isBasicType() {
+      if slot === primitive || slot === TypedAST.BasicType::VOID { return null }
+      return if TypedAST.TypeRules::isAssignable(slot, primitive) { primitive } else { null }
+    }
+    return if widensIntoBox(expected, primitive) { primitive } else { null }
+  }
+
+  /** Whether a number goes into a slot for a wider one, in a box or out of one. */
+  static def widens(expected: TypedAST.Type, actual: TypedAST.Type): Boolean =
+    widensIntoBox(expected, actual) || widenedOutOfBox(expected, actual) != null
+
   static def isBareNullableTypeVariable(tp: TypedAST.Type): Boolean =
     isTypeVariable(tp) && asTypeVariable(tp).nullability() == TypedAST.Nullability::valueOf("Nullable")
 

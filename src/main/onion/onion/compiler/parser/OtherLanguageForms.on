@@ -10,7 +10,8 @@ import { java.util.regex.Pattern }
 final class OtherLanguageForms {
   static val KEY: String = "error.parsing.hint.write_instead"
 
-  static val TupleType: Pattern = re":\s*\((\s*[A-Za-z_][\w.\[\]?]*\s*,\s*[A-Za-z_][\w.\[\]?]*\s*)\)\s*(?:=|\{|\))"
+  static val TupleType: Pattern = re":\s*\((\s*[A-Za-z_][\w.\[\]?]*\s*,\s*[A-Za-z_][\w.\[\]?]*\s*)\)\s*(\??)\s*(?:=|\{|\))"
+  static val StarParameter: Pattern = re"[(,]\s*\*(\w+)\s*:\s*([A-Za-z_][\w.\[\]?]*)"
   static val LambdaReturnType: Pattern = re"\(([^()]*:[^()]*)\)\s*:\s*[A-Za-z_][\w.\[\]?]*\s*->"
   static val TupleAssignment: Pattern = re"^\s*\(\s*\w+(?:\s*,\s*\w+)+\s*\)\s*=(?!=)"
   static val BraceMap: Pattern = re"[=(,]\s*\{\s*(?:\"[^\"]*\"|'[^']*'|\w+)\s*$"
@@ -61,9 +62,13 @@ public:
       val function = FunLambda.matcher(sourceLine)
       if function.find() { return hint(function.group(1) + "(" + function.group(2) + ")", "(" + function.group(2) + ") -> ...") }
     }
+    if found == "*" || found == "**" {
+      val rest = StarParameter.matcher(sourceLine)
+      if rest.find() { return hint("*" + rest.group(1) + ": " + rest.group(2), rest.group(1) + ": " + rest.group(2) + "...") }
+    }
     if expected == "\"->\"" {
       val tuple = TupleType.matcher(sourceLine)
-      if tuple.find() { return hint("(" + tuple.group(1).trim() + ")", "Pair[" + tuple.group(1).trim() + "]") }
+      if tuple.find() { return hint("(" + tuple.group(1).trim() + ")", "Pair[" + tuple.group(1).trim() + "]" + tuple.group(2)) }
     }
     return null
   }

@@ -269,8 +269,8 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     if writesIntoUnknown(formal, actual) { return false }
     if assignable(formal, actual) || TypedAST.TypeRules::emptyCollectionLiteralAccepts(formal, params[index]) { return true }
     if !narrowConstants { return false }
-    if isBasic(formal) { return OnionTypingChecks::fitsLiteral(asBasic(formal), params[index]) }
-    return TypeRelations::widensIntoBox(formal, actual) || literalAdopts(formal, params[index])
+    if isBasic(formal) && OnionTypingChecks::fitsLiteral(asBasic(formal), params[index]) { return true }
+    return TypeRelations::widens(formal, actual) || literalAdopts(formal, params[index])
   }
 
   /** A list or map literal whose elements each fit the slot's: `[1, 2.5]` for a `List[Double]`. */
@@ -293,7 +293,7 @@ final class OverloadCheck conforms Comparator[TypedAST.Method] {
     for var i: Int = 0; i < elements.length; i++ {
       val tp = elements[i].`type`()
       if (tp.isNullType() || isNullable(tp)) && !isNullable(slot) { return false }
-      if !assignable(slot, tp) && !TypeRelations::widensIntoBox(slot, tp) && !literalAdopts(slot, elements[i]) { return false }
+      if !assignable(slot, tp) && !TypeRelations::widens(slot, tp) && !literalAdopts(slot, elements[i]) { return false }
     }
     return true
   }
@@ -383,11 +383,11 @@ public:
         val last = typeOf(params.length - 1)
         if last.isArrayType() && TypedAST.TypeRules::isSuperType(varargType, last) { return true }
         if inferred { return matches(component, last, own, false) && agreeOverSlots(expected, component, fixed, own) }
-        return assignable(component, last)
+        return assignable(component, last) || (narrowConstants && TypeRelations::widens(component, last))
       }
       if params.length > expected.length {
         for var j: Int = fixed; j < params.length; j++ {
-          val fits = if inferred { matches(component, typeOf(j), own, false) } else { assignable(component, typeOf(j)) }
+          val fits = if inferred { matches(component, typeOf(j), own, false) } else { assignable(component, typeOf(j)) || (narrowConstants && TypeRelations::widens(component, typeOf(j))) }
           if !fits { return false }
         }
         return agreeOverSlots(expected, component, fixed, own)

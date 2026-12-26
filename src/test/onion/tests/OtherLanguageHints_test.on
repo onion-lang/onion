@@ -105,6 +105,22 @@ public:
       assert(!text("val n: Int = 1\nprintln(n ?: \"none\")\n").contains("{a ?: \"none\"}"))
     }
 
+    test("an argument that one call converts") {
+      assert(text("def f(s: Set[Int]): Int = s.size\nprintln(f([1, 2]))\n").contains("`xs.toSet`"))
+      assert(text("def f(n: Int): Int = n\nprintln(f(\"1\"))\n").contains("`s.toInt()`"))
+      assert(text("def f(n: Int[]): Int = n.length\nprintln(f([1, 2]))\n").contains("`xs.toIntArray()`"))
+      assert(text("def f(s: String): String = s\nprintln(f(1))\n").contains("`x.toString()`"))
+      assert(text("def f(n: Int): Int = n\nprintln(f(1L))\n").contains("`x.toInt()`"))
+      assert(text("val a: Int[] = [1, 2].toArray()\n").contains("xs.toIntArray()"))
+      assert(text("def f(n: Short): Short = n\nprintln(f(1L))\n").contains("`(x as Short)`"))
+      assert(text("println(\"abc\".toByteArray())\n").contains("getBytes()"))
+    }
+
+    test("Python's *rest and a nullable tuple type") {
+      assert(text("def f(n: Int, *rest: Int): Int = n\n").contains("rest: Int..."))
+      assert(text("def f(): (Int, String)? = null\n").contains("Pair[Int, String]?"))
+    }
+
     test("other names for the database, the server, HTTP and a map's forEach") {
       assert(text("val db = Db::open(\"jdbc:h2:mem:x\")\n").contains("connect"))
       assert(text("Db::connect(\"jdbc:h2:mem:x\").execute(\"select 1\")\n").contains("update"))

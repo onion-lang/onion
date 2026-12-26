@@ -184,7 +184,7 @@ public:
     return Absent::noMethod()
   }
 
-  def isApplicable(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {
+  def isApplicable(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[], widening: Boolean): Boolean {
     val expectedArgs = extMethod.arguments()
     var countFits = params.length == expectedArgs.length
     if !countFits && params.length < expectedArgs.length {
@@ -193,7 +193,8 @@ public:
     }
     if !countFits { return false }
     for var i: Int = 0; i < params.length; i++ {
-      if !host.isAssignableWithBoxing(expectedArgs[i], params[i].`type`()) { return false }
+      val given = params[i].`type`()
+      if !host.isAssignableWithBoxing(expectedArgs[i], given) && !(widening && TypeRelations::widens(expectedArgs[i], given)) { return false }
     }
     return true
   }
@@ -210,7 +211,14 @@ public:
       }
       return new TypedAST.Method[0]
     }
-    return extMethod.containerClass().findMethod(name, staticArgs)
+    val found = extMethod.containerClass().findMethod(name, staticArgs)
+    if found.length > 0 { return found }
+    // Chosen for a number it takes only widened: the caller converts the argument.
+    val backing: TypedAST.Method? = backingStaticMethod(extMethod)
+    if backing == null { return found }
+    val only = new TypedAST.Method[1]
+    only[0] = backing as TypedAST.Method
+    return only
   }
 
   def choose(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], widen: Boolean): TypedAST.ExtensionMethodDefinition[] {
@@ -218,7 +226,12 @@ public:
     if !isClassType(targetType) && !isArray(targetType) { return new TypedAST.ExtensionMethodDefinition[0] }
     val applicableAll = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in host.collect(targetType, name, widen) {
-      if m.name() == name && isApplicable(m, params) { applicableAll.add(m) }
+      if m.name() == name && isApplicable(m, params, false) { applicableAll.add(m) }
+    }
+    if applicableAll.isEmpty() {
+      foreach m in host.collect(targetType, name, widen) {
+        if m.name() == name && isApplicable(m, params, true) { applicableAll.add(m) }
+      }
     }
     // An overload taking exactly the arguments written outranks one needing a default (#2401).
     val exactArity = new ArrayList[TypedAST.ExtensionMethodDefinition]()

@@ -399,11 +399,34 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return format1(message("suggestion.writeInstead"), "xs.toSet") }
-    if isArray(expected) && isListType(actual) {
+    if isArray(expected) && (isListType(actual) || isArray(actual) && isClassNamed(asArray(actual as Object).base(), "java.lang.Object")) {
       val element = conversionName(asArray(expected as Object).base())
       if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
     }
     return null
+  }
+
+  /** How an argument of type `actual` is turned into the `expected` one; null when no single call does it. */
+  static def argumentForm(expected: Object?, actual: Object?): String? {
+    if expected == null || actual == null { return null }
+    if isClassNamed(expected, "java.util.Set") && isListType(actual) { return "xs.toSet" }
+    val number = conversionName(strip(expected))
+    if isClassNamed(actual, "java.lang.String") {
+      return if number == "Int" || number == "Long" || number == "Double" { "s.to" + number + "()" } else { null }
+    }
+    if isArray(expected) && isListType(actual) {
+      val element = conversionName(asArray(expected as Object).base())
+      return if ["Int", "Long", "Double", "Byte"].contains(element) { "xs.to" + element + "Array()" } else { null }
+    }
+    if conversionName(strip(actual)) == null { return null }
+    if number != null { return if ["Int", "Long", "Double"].contains(number) { "x.to" + number + "()" } else { "(x as " + number + ")" } }
+    return if isClassNamed(expected, "java.lang.String") { "x.toString()" } else { null }
+  }
+
+  static def argumentType(at: String, expected: TypedAST.Type, actual: TypedAST.Type): String {
+    val form = argumentForm(expected, actual)
+    if form == null { return format(message("suggestion.argumentType"), [at, typeName(actual), typeName(expected)]) }
+    return format(message("suggestion.argumentTypeConvert"), [at, typeName(actual), typeName(expected), form as String])
   }
 
   static def conversionName(t: Object?): String? {
@@ -1057,6 +1080,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "find" => return "indexOf"
       case "json" | "parseJson" | "fromJson" => return "Json::parse(text)"
       case "includes" => return "contains"
+      case "toByteArray" | "toBytes" | "encodeToByteArray" => return "getBytes()"
       case "title" | "titleCase" | "toTitleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
       case "gsub" => return "replaceAll"
@@ -1608,7 +1632,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     for var i: Int = 0; i < args.length; i++ {
       if !argPassable(params[i], args[i]) {
         val at = if names != null { (i + 1) + " (`" + (names as String[])[i] + "`)" } else { String::valueOf(i + 1) }
-        return format(message("suggestion.argumentType"), [at, typeName(args[i]), typeName(params[i])])
+        return argumentType(at, params[i], args[i])
       }
     }
     if args.length < required {
@@ -1627,7 +1651,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       // By name: a position would be the parameter's, not the argument's (#3410).
       val at = "`" + params[i].name() + "`"
       if given != null && !argPassable(params[i].argType(), given) {
-        return format(message("suggestion.argumentType"), [at, typeName(given as Object), typeName(params[i].argType())])
+        return argumentType(at, params[i].argType(), slots[i])
       }
     }
     for var i: Int = 0; i < params.length; i++ {

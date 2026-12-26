@@ -142,6 +142,10 @@ Smaller numeric types automatically widen to larger ones:
 val i: Int = 42
 val l: Long = i  // Int → Long (automatic)
 val d: Double = l  // Long → Double (automatic)
+
+val xs = [1, 2]
+val n: Long = xs[0]          // so does a number out of a list or a map
+println(Math::sqrt(xs[1]))
 ```
 
 ### Explicit Narrowing

@@ -107,7 +107,7 @@ final class OnionCollectionLiterals {
       }
     }
     // `[1, 2.5]` as a `List[Double]`, `[100]` as a `List[Byte]`: what `val d: Double = 1` takes.
-    if TypeRelations::widensIntoBox(slot, t.`type`()) { return true }
+    if TypeRelations::widens(slot, t.`type`()) { return true }
     val primitive = host.unboxedType(nonNull) as Object? as TypedAST.Type?
     return primitive != null && OnionTypingChecks::fitsLiteral(primitive as TypedAST.BasicType, t)
   }
@@ -137,6 +137,8 @@ final class OnionCollectionLiterals {
     * primitive first, so `[1, 2]` as a `List[Long?]` holds Longs (#2698). */
   def widenToSlot(element: TypedAST.Term, slot: TypedAST.Type): TypedAST.Term {
     val from = element.`type`()
+    val unwrapped = onion.compiler.toolbox.OnionBoxingRules::widenedFromBox(host.table(), element, slot)
+    if unwrapped != null { return unwrapped as TypedAST.Term }
     if !from.isBasicType() || host.isVoid(from) || host.isBoolean(from) { return element }
     var slotType = slot
     if slot is TypedAST.NullableType { slotType = (slot as TypedAST.NullableType).innerType() }

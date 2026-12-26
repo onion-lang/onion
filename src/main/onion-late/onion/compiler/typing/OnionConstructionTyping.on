@@ -311,7 +311,7 @@ final class OnionConstructionTyping {
     // A supplied argument must fit its formal; a class type variable slot takes the assignment rule.
     for var i: Int = 0; i < params.length; i++ {
       if filled[i] {
-        if !((formalAccepts(formals[i], result[i]) || TypeRelations::widensIntoBox(formals[i], result[i].`type`())) && host.typeVariableSlotFits(formals[i], result[i]) &&
+        if !((formalAccepts(formals[i], result[i]) || TypeRelations::widens(formals[i], result[i].`type`())) && host.typeVariableSlotFits(formals[i], result[i]) &&
              !primitiveIntoTypeVariable(typeRef, formals[i], result[i])) {
           host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(affiliation, typesOf(written), affiliation.constructors(), slotTypes))
           return null
@@ -596,7 +596,7 @@ final class OnionConstructionTyping {
                 nonNullCore(actual) is TypedAST.TypeVariableType {
         ok = TypedAST.TypeRules::isSuperTypeByIdentity((f as TypedAST.NullableType).innerType(), nonNullCore(actual))
       } else {
-        ok = host.isConstructorArgAssignable(f, actual) || TypeRelations::widensIntoBox(f, actual)
+        ok = host.isConstructorArgAssignable(f, actual) || TypeRelations::widens(f, actual)
       }
       if !ok { return false }
     }
@@ -931,7 +931,7 @@ public:
       val formals = host.substitutedFormals(typeRef, c)
       var fits = formals.length == parameters.length
       for var i: Int = 0; fits && i < formals.length; i++ {
-        fits = (formalAccepts(formals[i], parameters[i]) || (widening && TypeRelations::widensIntoBox(formals[i], parameters[i].`type`()))) &&
+        fits = (formalAccepts(formals[i], parameters[i]) || (widening && TypeRelations::widens(formals[i], parameters[i].`type`()))) &&
           !primitiveIntoTypeVariable(typeRef, formals[i], parameters[i])
       }
       if fits { found.add(c) }

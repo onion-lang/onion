@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.toolbox.OnionBoxingRules
   onion.compiler.toolbox.OnionTypeForms
   onion.compiler.AST
   onion.compiler.Absent
@@ -373,6 +374,14 @@ public:
         if !knownNonNullBoxed(term) && !host.lookupWasChecked(term) { host.warnPlatformUnboxing(node.location(), OnionTypeForms::sourceForm(actual), OnionTypeForms::sourceForm(target)) }
         return host.unboxing(term, target)
       }
+    }
+    // `val n: Long = xs[0]` for a `List[Int]`, as `val n: Long = 1`.
+    val widened = OnionBoxingRules::widenedFromBox(host.table(), term, expected)
+    if widened != null {
+      if !knownNonNullBoxed(term) && !host.lookupWasChecked(term) {
+        host.warnPlatformUnboxing(node.location(), OnionTypeForms::sourceForm(actual), OnionTypeForms::sourceForm(expected))
+      }
+      return widened as TypedAST.Term
     }
     if !AssignabilitySupport::fitsWithoutConversion(expected, actual, host.table()) {
       mismatch(node, expected, term)

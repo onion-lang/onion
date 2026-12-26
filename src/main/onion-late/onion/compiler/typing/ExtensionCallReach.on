@@ -90,6 +90,9 @@ public:
     for var i: Int = 0; i < args.size(); i++ { result[i] = args[i] }
     return result
   }
+  def boxedType(bt: TypedAST.BasicType): TypedAST.ClassType = OnionBoxingRules::boxedType(typing.table_(), bt)
+  def hasMethod(target: TypedAST.ObjectType, name: String): Boolean =
+    MethodResolution::candidatesOf(target, name, typing.table_()).length > 0
   def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = OnionBoxingRules::unboxing(typing.table_(), term, bt)
   /** `List[?, ?]` read at the wildcards' upper bounds (#3255); null unless every argument is a `?` with no lower bound. */
   def atWildcardBounds(targetType: TypedAST.ObjectType): TypedAST.ObjectType? {

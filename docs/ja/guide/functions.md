@@ -132,6 +132,24 @@ val name: String? = ages.firstKey()   // K は String
 - `extension[T] List[T]` と `extension List[Int]` を並べると、`List[Int]` への呼び出しは曖昧になります（E0006）。`extension List` と並べた場合と同じです。
 - ライブラリの拡張は、そのモジュールと一緒に取り込みます：`import { geo.text.* }`。プロジェクトのテストは、`src/` の拡張をimportなしで使えます。`src/` がモジュールを宣言しているときは、importが必要です。
 
+型パラメータをそのままレシーバーにすると、すべての値にメソッドを足せます。レシーバーの型に `?` を付けると、null にも使えます：
+
+```onion
+extension[T] T {
+  def also(act: (T) -> void): T { act(this); return this }
+}
+extension String? {
+  def orText(text: String): String = if this == null { text } else { "" + this }
+}
+
+val sorted = [3, 1].also { xs -> xs.sort() }.size   // also の後も List[Int] のまま
+val nick: String? = null
+println(nick.orText("none"))                        // none
+```
+
+- 上限を付けると、対象の値を絞れます：`extension[C extends Comparable[C]] C`。`[T extends Object]` と書くと、null があり得る値には先に確認が必要です。
+- クラス自身が持つメソッドが優先されます。その場合も、null の確認が必要です。
+
 Onionには、importなしで使える次の拡張メソッドが付いています。Onion自身で書かれています（`src/main/onion/onion/prelude/Prelude.on`）：
 
 | 呼び出し | 結果 |

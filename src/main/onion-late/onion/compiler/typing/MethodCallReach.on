@@ -341,6 +341,11 @@ public:
   }
 
   def normalizeTarget(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget = calls.normalizeMethodCallTarget(node, target)
+  /** The target as it is, when only extensions that take null have the method; else null. */
+  def takingNull(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget? {
+    val receiver = calls.extensions().takingNull(target, node.name())
+    return if receiver == null { null } else { new ResolvedMethodTarget(target, receiver as TypedAST.ObjectType) }
+  }
   def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term): Boolean =
     calls.extensions().hasErasureTwinExtension(targetType, name, target)
   /** After a call to an erasure-twin extension name: drop the call's own resolution errors (#2475, #2550). */

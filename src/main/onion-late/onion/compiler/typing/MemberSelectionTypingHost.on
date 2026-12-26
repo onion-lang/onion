@@ -26,6 +26,12 @@ public:
     if r is ResolvedGetterSelection { (r as ResolvedGetterSelection).method() } else { null }
   def zeroArgExtension(node: AST.MemberSelection, term: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =
     calls.tryZeroArgExtensionAccess(node, node.name(), term, targetType, context, null)
+  /** `s.name` on a value that may be null, when only an extension that takes null has it. */
+  def extensionTakingNull(node: AST.MemberSelection, term: TypedAST.Term, context: LocalContext): TypedAST.Term? {
+    val receiver = calls.extensions().takingNull(term, node.name())
+    if receiver == null || resolve(node, receiver as TypedAST.ObjectType, node.name(), false) != null { return null }
+    return zeroArgExtension(node, term, receiver as TypedAST.ObjectType, context)
+  }
   def reportIllegalMethodCall(node: AST.MemberSelection, method: TypedAST.Method): void =
     calls.reportIllegalMethodCall(node, method, node.name())
   def fieldNarrowing(context: LocalContext, name: String): TypedAST.Type? =

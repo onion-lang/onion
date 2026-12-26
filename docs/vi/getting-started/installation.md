@@ -169,12 +169,12 @@ Daemon tự dừng sau 30 phút không có việc; `java -cp onion.jar onion.too
 <!-- en: 663008ccfa -->
 ## Thiết lập IDE
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Tìm "Onion Language" trong mục Extensions, hoặc mở [trang Marketplace của nó](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Khi bạn mở một tệp `.on`, tiện ích cũng đề nghị cài Onion.
+Tìm "Onion Language" trong mục Extensions, hoặc mở [trang Marketplace của nó](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). VSCodium, Cursor và Windsurf tìm thấy nó trên [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang). Khi bạn mở một tệp `.on`, tiện ích cũng đề nghị cài Onion.
 
-Từ terminal, `--vscode` khiến trình cài đặt thêm luôn tiện ích. Nó cũng dùng được cho Cursor, VSCodium và Windsurf.
+Từ terminal, `--vscode` khiến trình cài đặt thêm cả tiện ích, trong bất kỳ trình soạn thảo nào kể trên.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

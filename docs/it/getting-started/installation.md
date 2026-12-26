@@ -169,12 +169,12 @@ Il daemon si ferma da solo dopo 30 minuti senza lavoro; `java -cp onion.jar onio
 <!-- en: 663008ccfa -->
 ## Configurare l'IDE
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Cerca "Onion Language" nella vista Estensioni, oppure apri [la sua pagina sul Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Quando apri un file `.on`, l'estensione propone di installare anche Onion.
+Cerca "Onion Language" nella vista Estensioni, oppure apri [la sua pagina sul Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). VSCodium, Cursor e Windsurf la trovano su [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang). Quando apri un file `.on`, l'estensione propone di installare anche Onion.
 
-Da un terminale, `--vscode` fa aggiungere anche l'estensione. Funziona pure per Cursor, VSCodium e Windsurf.
+Da un terminale, `--vscode` fa aggiungere all'installer anche l'estensione, in uno qualsiasi di questi editor.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

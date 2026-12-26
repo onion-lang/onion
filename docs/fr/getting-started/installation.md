@@ -169,12 +169,12 @@ Le démon s'arrête seul après 30 minutes d'inactivité ; `java -cp onion.jar o
 <!-- en: 663008ccfa -->
 ## Configurer l'IDE
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Cherchez « Onion Language » dans la vue des extensions, ou ouvrez [sa page sur le Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Ouvrez un fichier `.on`, et l'extension propose d'installer aussi Onion.
+Cherchez « Onion Language » dans la vue des extensions, ou ouvrez [sa page sur le Marketplace](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). VSCodium, Cursor et Windsurf la trouvent sur [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang). Ouvrez un fichier `.on`, et l'extension propose d'installer aussi Onion.
 
-Depuis un terminal, avec `--vscode`, l'installateur ajoute aussi l'extension. Cela fonctionne également avec Cursor, VSCodium et Windsurf.
+Depuis un terminal, `--vscode` demande à l'installateur d'ajouter aussi l'extension, dans n'importe lequel de ces éditeurs.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

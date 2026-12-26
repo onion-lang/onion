@@ -169,12 +169,12 @@ onionc Hello.on            # starts the daemon the first time, then reuses it
 <!-- en: 663008ccfa -->
 ## 設定 IDE
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-在擴充功能檢視中搜尋「Onion Language」，或開啟[它的 Marketplace 頁面](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)。開啟 `.on` 檔案時，擴充功能也會詢問是否要安裝 Onion。
+在擴充功能檢視中搜尋「Onion Language」，或開啟[它的 Marketplace 頁面](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang)。VSCodium、Cursor 與 Windsurf 可在 [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang) 上找到它。開啟 `.on` 檔案時，擴充功能也會詢問是否要安裝 Onion。
 
-在終端機中，`--vscode` 會讓安裝程式一併加裝擴充功能。它也適用於 Cursor、VSCodium 與 Windsurf。
+在終端機中，`--vscode` 會讓安裝程式一併加入擴充功能，上述任何編輯器都適用。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

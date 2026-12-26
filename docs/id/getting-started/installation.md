@@ -169,12 +169,12 @@ Daemon berhenti sendiri setelah 30 menit tanpa pekerjaan; `java -cp onion.jar on
 <!-- en: 663008ccfa -->
 ## Menyiapkan IDE
 
-<!-- en: 060facffeb -->
+<!-- en: 0ea7605785 -->
 ### Visual Studio Code
 
-Cari "Onion Language" di tampilan Extensions, atau buka [halaman Marketplace-nya](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). Buka sebuah berkas `.on`, dan ekstensi akan menawarkan untuk memasang Onion juga.
+Cari "Onion Language" di tampilan Extensions, atau buka [halaman Marketplace-nya](https://marketplace.visualstudio.com/items?itemName=onion-lang.onion-lang). VSCodium, Cursor, dan Windsurf menemukannya di [Open VSX](https://open-vsx.org/extension/onion-lang/onion-lang). Buka sebuah berkas `.on`, dan ekstensi akan menawarkan untuk memasang Onion juga.
 
-Dari terminal, `--vscode` membuat pemasang sekaligus menambahkan ekstensinya. Ini juga berlaku untuk Cursor, VSCodium, dan Windsurf.
+Dari terminal, `--vscode` membuat pemasang menambahkan ekstensinya juga, di editor mana pun di atas.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/onion-lang/onion/main/install.sh | sh -s -- --vscode

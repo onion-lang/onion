@@ -587,6 +587,23 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return classIn(COMMON_PACKAGES, simple)
   }
 
+  /** The standard library's classes that hold others: `Concurrent.Channel`, `Db.Conn`. */
+  static val LIBRARY_HOSTS: List[String] = ["Concurrent", "Config", "Db", "Http", "Net", "Proc", "Server", "Terminal", "Xml"]
+
+  /** `Http.Request, Server.Request` for `Request`: the library's nested classes of that name; null when there is none. */
+  static def nestedInLibrary(name: String): String? {
+    val simple = re"[\[?].*".matcher(name).replaceAll("")
+    if !simple.matches("[A-Z]\\w*") { return null }
+    val found = new ArrayList[String]()
+    foreach host in LIBRARY_HOSTS {
+      try {
+        val nested = Class::forName("onion." + host + DOLLAR + simple, false, OnionSemanticMessages::class.getClassLoader())
+        if java.lang.reflect.Modifier::isPublic(nested.getModifiers()) { found.add(host + "." + simple) }
+      } catch e: ClassNotFoundException { }
+    }
+    return if found.isEmpty() { null } else { String::join(", ", found) }
+  }
+
   /** The full name of the public JDK class `simple` in the first of `packages` that has one. */
   static def classIn(packages: List[String], simple: String): String? {
     foreach p in packages {
@@ -639,6 +656,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val foreign = foreignTypeName(name)
     if foreign != null { suggestion = format1(message("suggestion.didYouMean"), foreign as String) }
     if name == "Env" { return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Config::getEnv(\"NAME\", \"default\")` / `System::getenv(\"NAME\")")) }
+    if extensionHint == null && suggestion == null {
+      val nested = nestedInLibrary(name)
+      if nested != null { suggestion = format1(message("suggestion.didYouMean"), nested as String) }
+    }
     val missingImport = if extensionHint == null { importFor(name) } else { null }
     val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
     return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
@@ -1225,6 +1246,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "poll" => return "receiveTimeout"
         case "put" => return "send"
         case "offer" => return "trySend"
+        case _ => return null
+      }
+    }
+    if owner == "onion.Concurrent" + DOLLAR + "Repeating" {
+      name match {
+        case "stop" | "cancel" | "shutdown" | "dispose" => return "close"
         case _ => return null
       }
     }

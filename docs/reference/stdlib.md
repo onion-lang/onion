@@ -340,6 +340,7 @@ val e: Double = Math::E         // 2.71828...
 2.pow(10)               // 1024, an Int
 255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
 12.gcd(18)              // 6, the greatest common divisor
+(-1).floorMod(5)        // 4: wraps around, where -1 % 5 is -1
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -2500,6 +2501,7 @@ Console text layout (`onion.Text`): word wrapping, indenting, and aligned tables
 ```onion
 Text::wrap("a long sentence ...", 40)   // List of wrapped lines
 Text::indent("a\nb", "> ")              // "> a\n> b"
+Text::indent("a\nb", 4)                 // every line by four spaces
 Text::dedent("    a\n    b")            // "a\nb"
 
 Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
@@ -3661,6 +3663,25 @@ chan.send("work")                   // chan.send(42) is a compile error
 val item = chan.receiveTimeout(1000) // a String?, null rather than blocking forever
 ```
 
+`foreach` over a channel receives until it is closed and empty, so a worker is one loop:
+
+```onion
+val jobs = Concurrent::channel[Int](4)
+val workers = (1..3).map { w ->
+  Future::async {
+    var done = 0
+    foreach job in jobs {         // the three loops share the jobs
+      println(job * job)
+      done++
+    }
+    done
+  }
+}
+foreach i in 1..20 { jobs.send(i) }
+jobs.close()                      // no more jobs: the loops end
+println(Future::all(workers).await().sum)   // 20
+```
+
 - Prefer `withLock` to `acquire` and `release`. When the body between those two throws, the lock stays taken
   and the other threads wait forever.
 - A channel always has a limit, so a fast sender cannot fill the memory. It refuses `null`, which means
@@ -3686,6 +3707,7 @@ Full API:
 - `chan.size()` / `chan.isEmpty()`
 - `chan.close()` / `chan.isClosed()` - refuses further sends, also one that waits for room; what is already queued can
   still be received, then `receive()` returns null
+- `foreach item in chan` - receives each item until the channel is closed and empty; `chan.iterator()` does the same by hand
 - `chan.drain()` - everything queued right now, leaving the channel empty
 
 ---

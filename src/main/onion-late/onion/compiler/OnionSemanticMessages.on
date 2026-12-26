@@ -393,6 +393,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
     if isClassNamed(expected, "java.lang.String") && conversionName(strip(actual)) != null { return message("suggestion.numberToText") }
     if conversionName(strip(actual)) != null {
+      // What `foreach i in n` reports for a number.
+      if isClassNamed(expected, "java.util.Collection") && isWholeNumber(actual) { return format1(message("suggestion.writeInstead"), "foreach i in 0..<n { ... }") }
       if isClassNamed(expected, "java.math.BigDecimal") { return format1(message("suggestion.writeInstead"), "new BigDecimal(\"0.5\")` / `BigDecimal::valueOf(x)") }
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
@@ -588,6 +590,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if name == "Array" || name.startsWith("Array[") {
       return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Int[]` / `List[Int]"))
     }
+    if name == "Env" { return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Config::getEnv(\"NAME\", \"default\")` / `System::getenv(\"NAME\")")) }
     val missingImport = if extensionHint == null { importFor(name) } else { null }
     val fix: String? = if missingImport == null { suggestion } else { format1(message("suggestion.importClass"), missingImport as String) }
     return appendSuggestion(appendSuggestion(baseMessage, fix), extensionHint)
@@ -1044,7 +1047,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "rename" { return "move" }
       if name == "extension" || name == "extname" || name == "getExtension" { return "ext" }
     }
+    if owner == "onion.Config" && name == "parse" { return "parseJson" }
     if owner == "onion.Rand" && ["pick", "element", "choose"].contains(name) { return "choice" }
+    if owner == "onion.Rand" && ["int", "integer", "randint", "randInt", "between"].contains(name) { return "nextInt(min, max)" }
+    if owner == "onion.Rand" && ["double", "float", "random"].contains(name) { return "nextDouble" }
+    if owner == "onion.Proc" && ["sh", "shell", "bash", "system"].contains(name) { return "run(\"sh\", \"-c\", \"a | b\")" }
+    if owner == "onion.Assert" && ["throws", "assertThrows", "raises"].contains(name) { return "intercept(E::class) { ... } (onion.test.FunSuite)" }
     if owner == "onion.Stats" && (name == "mean" || name == "avg") { return "average" }
     return null
   }
@@ -1640,6 +1648,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.didYouMean"), memberName as String)
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
       suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
+    } else if !calledStatically && name == "iterator" && argTypes.length == 0 && sameName.isEmpty() && isClassType(targetType) {
+      suggestion = message("suggestion.notIterable")
     } else if mapValueRead(targetType, name) != null {
       suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {
@@ -2278,6 +2288,8 @@ public:
         val called = items[1] as String
         // `"%d".format(n)` is Kotlin's and Scala's spelling of `formatted`.
         val hint = if owner == "String" && called == "format" { message("suggestion.stringFormat") }
+          // `n.toString(16)`, which Java writes `Integer.toString(n, 16)`.
+          else if (owner == "Int" || owner == "Long") && called == "toString" { format1(message("suggestion.toRadix"), "16") }
           else { format(message("suggestion.staticThroughInstance"), [owner, called]) }
         return appendSuggestion(format(message("error.semantic.illegalMethodCall"), [owner, called]), hint)
       case "LVALUE_REQUIRED" =>

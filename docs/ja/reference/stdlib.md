@@ -283,6 +283,7 @@ val e: Double = Math::E         // 2.71828...
 2.pow(10)               // 1024。Int のまま
 255.toRadix(16)         // "ff"。逆は "ff".toInt(16)
 12.gcd(18)              // 6。最大公約数
+(-1).floorMod(5)        // 4。一周して戻る。-1 % 5 は -1
 2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
@@ -2120,6 +2121,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 ```onion
 Text::wrap("長い文章 ...", 40)          // 折り返した行のリスト
 Text::indent("a\nb", "> ")              // "> a\n> b"
+Text::indent("a\nb", 4)                 // どの行も4文字下げる
 Text::dedent("    a\n    b")            // "a\nb"
 
 Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
@@ -3754,6 +3756,25 @@ chan.send("work")                   // chan.send(42) はコンパイルエラー
 val item = chan.receiveTimeout(1000) // String?。永久にブロックせず null を返す
 ```
 
+チャネルを `foreach` で回すと、閉じられて空になるまで受信します。作業スレッドは1つのループで書けます。
+
+```onion
+val jobs = Concurrent::channel[Int](4)
+val workers = (1..3).map { w ->
+  Future::async {
+    var done = 0
+    foreach job in jobs {         // 3つのループでジョブを分け合う
+      println(job * job)
+      done++
+    }
+    done
+  }
+}
+foreach i in 1..20 { jobs.send(i) }
+jobs.close()                      // ジョブはもう来ないので、ループが終わる
+println(Future::all(workers).await().sum)   // 20
+```
+
 - `acquire` と `release` より `withLock` を使ってください。2つの間で例外が出るとロックが残り、ほかのスレッドが
   永久に待ちます。
 - チャネルには必ず上限があります。送る側が速くてもメモリを使い切りません。`null` は「何も来なかった」を表すので、
@@ -3778,6 +3799,7 @@ API 一覧:
   (クローズ済みで空になったら null) / タイムアウト後は null を返す
 - `chan.size()` / `chan.isEmpty()`
 - `chan.close()` / `chan.isClosed()` - 以降の送信を拒否する。空きを待っている送信も拒否する。既にキューにあるものは受信でき、その後 `receive()` は null を返す
+- `foreach item in chan` - 閉じられて空になるまで、1件ずつ受信する。`chan.iterator()` は同じことを手で行う
 - `chan.drain()` - 現在キューにあるもの全てを取り出し、チャネルを空にする
 
 ---

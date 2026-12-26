@@ -303,6 +303,8 @@ protected:
           else if k2 == K::K_RETURN { returnExpression() }
           else if k2 == K::K_BREAK { breakExpression() }
           else if k2 == K::K_CONTINUE { continueExpression() }
+          // A block computes the value to use instead; in a condition `{` opens the body.
+          else if k2 == K::LBRACE && !inCondition() { expression() }
           else { logicalAnd() }
         a = new AST.Elvis(span(a, b), a, b)
       } else {

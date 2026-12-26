@@ -1,0 +1,51 @@
+import { regression.ShellSuite }
+
+/** `x ?: { ... }`: the fallback worked out in a block. */
+class ElvisBlockSpec extends ShellSuite {
+public:
+  def this {
+    test("the block runs only for null, and its last expression is the value") {
+      assertEquals("7,1", captureOutput { runScript("""
+var runs = 0
+def port(given: Int?): Int = given ?: {
+  runs++
+  val base = 6
+  base + 1
+}
+val a = port(null)
+val b = port(1)
+println(a + "," + (if runs == 1 { b } else { -1 }))
+      """, "None") }.text().trim())
+    }
+    test("a block may leave the method instead of giving a value") {
+      assertEquals("none", captureOutput { runScript("""
+def name(s: String?): String {
+  val n = s ?: { return "none" }
+  return n.trim()
+}
+println(name(null))
+      """, "None") }.text().trim())
+    }
+    test("in a condition the brace opens the body") {
+      assertEquals("yes", captureOutput { runScript("""
+val a: Boolean? = null
+val b = true
+if a ?: b { println("yes") } else { println("no") }
+      """, "None") }.text().trim())
+    }
+    test("a lambda is a fallback too") {
+      assertEquals("4", captureOutput { runScript("""
+val f: (Int -> Int)? = null
+val g: Int -> Int = f ?: { x -> x * 2 }
+println("" + g(2))
+      """, "None") }.text().trim())
+    }
+    test("methods with a body may be separated by a semicolon") {
+      assertEquals("3", captureOutput { runScript("""
+class P { public: def a(): Int { return 1 }; def b(): Int { return 2 }; }
+println("" + (new P().a() + new P().b()))
+      """, "None") }.text().trim())
+    }
+  }
+}
+new ElvisBlockSpec().run()

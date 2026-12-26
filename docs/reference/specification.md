@@ -99,7 +99,8 @@ requires unwrapping:
 - `x?.member` — safe call, result widened to nullable
 - `xs?[i]`, `xs?[1..3]` — safe indexing
 - `x ?: default` — Elvis; when the fallback cannot be null the result type
-  loses its nullability
+  loses its nullability. The fallback may be a block, `x ?: { ... }`,
+  whose last expression is the value
 - `x!!` — non-null assertion (throws `NullPointerException` when null)
 - Smart casts: `if x != null { ... }` narrows immutable locals and
   never-assigned parameters; `is`-checks narrow similarly, and `!(cond)`

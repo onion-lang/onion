@@ -338,6 +338,23 @@ public:
       assertSuccess("total=10 after=null", result)
     }
 
+    test("a loop over a channel receives until it is closed and drained") {
+      val result = runScript("""
+def main(args: String[]): String {
+  val jobs = Concurrent::channel[Int](2)
+  val workers = (1..2).map { w -> Future::async {
+    var sum = 0
+    foreach job in jobs { sum += job }
+    sum
+  } }
+  foreach i in 1..50 { jobs.send(i) }
+  jobs.close()
+  val totals = Future::all(workers).awaitTimeout(20000L)
+  return totals.sum + "," + jobs.toList
+}
+""", "ConcurrentChannelLoop.on")
+      assertSuccess("1275,[]", result)
+    }
     test("closing a channel stops a send that waits for room") {
       val result = runScript("""
 def main(args: String[]): String {

@@ -57,6 +57,20 @@ public:
       assert(text("val a = [1, 2].asSequence()\n").contains("lazy"))
     }
 
+    test("a loop over a number shows a range, over a class what it lacks") {
+      assert(text("foreach i in 5 { println(i) }\n").contains("foreach i in 0..<n"))
+      assert(text("class B { }\nforeach x in new B() { println(x) }\n").contains("conforms Iterable[T]"))
+    }
+
+    test("an octal literal, a number in a base, and names of other libraries") {
+      assert(text("println(0o17)\n").contains("\"17\".toInt(8)"))
+      assert(text("println(255.toString(16))\n").contains("toRadix(16)"))
+      assert(text("println(Env::get(\"HOME\"))\n").contains("Config::getEnv"))
+      assert(text("println(Rand::int(1, 6))\n").contains("nextInt(min, max)"))
+      assert(text("println(Proc::sh(\"ls\"))\n").contains("run(\"sh\", \"-c\""))
+      assert(text("println(Config::parse(\"{}\"))\n").contains("parseJson"))
+    }
+
     test("Java's conversions to a base point at toRadix") {
       assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))

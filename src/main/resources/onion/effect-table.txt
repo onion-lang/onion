@@ -432,6 +432,7 @@ onion.Concurrent$Pool#awaitClose=clock
 onion.Concurrent$Counter#*=pure
 onion.Concurrent$Lock#*=pure
 onion.Concurrent$Channel#*=pure
+onion.Concurrent$Arrivals#*=pure
 onion.Concurrent$Channel#receiveTimeout=clock
 
 onion.Future#*=pure

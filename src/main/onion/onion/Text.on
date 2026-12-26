@@ -70,6 +70,9 @@ public:
     return lines
   }
 
+  /** Moves every line of `text` to the right by `spaces`. */
+  static def indent(text: String?, spaces: Int): String = indent(text, " ".repeat(spaces))
+
   /** Prefixes every line of `text` with `prefix`. */
   static def indent(text: String?, prefix: String?): String {
     if text == null { return "" }

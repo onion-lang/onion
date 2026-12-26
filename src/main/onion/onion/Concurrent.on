@@ -2,7 +2,9 @@ module onion
 
 import {
   java.util.ArrayList
+  java.util.Iterator
   java.util.List
+  java.util.NoSuchElementException
   java.util.concurrent.CompletableFuture
   java.util.concurrent.CountDownLatch
   java.util.concurrent.ExecutorService
@@ -31,6 +33,7 @@ import {
  *   val chan = Concurrent::channel[String](16)
  *   chan.send("work")
  *   val item = chan.receive()
+ *   foreach job in chan { handle(job) }   // until it is closed and empty
  *
  *   val cleanup = Concurrent::every(60000L) { store.purge() }
  *   cleanup.close()
@@ -303,8 +306,32 @@ public:
 
   // ========== Channel ==========
 
-  /** A bounded hand-off queue between threads. */
-  final class Channel[T] {
+  /** What a loop over a channel reads: `hasNext` waits for an item and keeps it for `next`. */
+  final class Arrivals[T] conforms Iterator[T] {
+    val from: Channel[T]
+    var waiting: T? = null
+
+    internal def this(from: Channel[T]) { this.from = from }
+
+  public:
+    def hasNext(): Boolean {
+      if waiting == null { waiting = from.receive() }
+      return waiting != null
+    }
+
+    def next(): T {
+      if !hasNext() { throw new NoSuchElementException("Concurrent: the channel is closed") }
+      val item = waiting as T
+      waiting = null
+      return item
+    }
+  }
+
+  /**
+   * A bounded hand-off queue between threads. `foreach job in jobs { ... }` receives until the
+   * channel is closed and drained; several loops over one channel share its items.
+   */
+  final class Channel[T] conforms Iterable[T] {
     /** How often `linger` looks: a few microseconds. With one processor nothing changes meanwhile. */
     static val LOOKS: Int = if Runtime::getRuntime().availableProcessors() > 1 { 200 } else { 0 }
     val lock: ReentrantLock = new ReentrantLock()
@@ -455,6 +482,9 @@ public:
     }
 
     def isClosed(): Boolean = closed
+
+    /** Receives one item per step, so it takes what it gives out of the channel. */
+    def iterator(): Iterator[T] = new Arrivals[T](this)
 
     /** Everything queued right now, leaving the channel empty. */
     def drain(): List[T] {

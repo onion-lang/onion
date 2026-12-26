@@ -1,0 +1,38 @@
+import {
+  java.net.ConnectException
+  java.net.ServerSocket
+  onion.test.FunSuite
+}
+
+/** A request that reaches nobody says where it tried to go. */
+class HttpNoConnectionSpec extends FunSuite {
+  /** A port nobody listens on: taken for a moment, then given back. */
+  def freePort(): Int {
+    try (val socket = new ServerSocket(0)) { return socket.getLocalPort() }
+  }
+
+public:
+  def this {
+    test("the exception names the host and the port, and keeps the cause") {
+      val port = freePort()
+      val e = intercept(ConnectException::class) { Http::get("http://127.0.0.1:#{port}/x?token=1") }
+      assertEquals("could not connect to 127.0.0.1:#{port}", e.getMessage())
+      assert(e.getCause() is ConnectException)
+    }
+    test("a Result carries the same words, still of the kind connect") {
+      val port = freePort()
+      val failure = Http::request("GET", "http://127.0.0.1:#{port}/").send() match {
+        case Result.Err(f) => f
+        case Result.Ok(_) => null
+      }
+      assertEquals("connect", failure?.kind())
+      assertEquals("could not connect to 127.0.0.1:#{port}", failure?.message())
+    }
+    test("floorMod wraps around, and indent takes a width") {
+      assertEquals([4, 0, 1], [-1, 5, 6].map { n -> n.floorMod(5) })
+      assertEquals(4L, (-1L).floorMod(5L))
+      assertEquals("  a\n  b", Text::indent("a\nb", 2))
+    }
+  }
+}
+new HttpNoConnectionSpec().run()

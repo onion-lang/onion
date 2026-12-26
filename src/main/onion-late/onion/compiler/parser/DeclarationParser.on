@@ -790,6 +790,7 @@ protected:
     if k == K::LBRACE {
       leaveSection()
       val b = block()
+      accept(K::SEMI)
       return new AST.MethodDeclaration(p(t), mset, c(t), args, slot(ty), b, tparams, throwsTypes, anns, reqs, enss)
     }
     eosOrBlockEnd()

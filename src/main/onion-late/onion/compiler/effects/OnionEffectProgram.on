@@ -23,9 +23,23 @@ final class OnionEffectProgram {
   val byName: HashMap[String, TypedAST.ClassDefinition] = new HashMap[String, TypedAST.ClassDefinition]()
   val overrides: HashMap[String, List[TypedAST.MethodDefinition]] = new HashMap[String, List[TypedAST.MethodDefinition]]()
   var bySupertype: HashMap[String, List[TypedAST.ClassDefinition]]?
+  val everyNamed: HashMap[String, List[TypedAST.MethodDefinition]] = new HashMap[String, List[TypedAST.MethodDefinition]]()
   var callbacks: Map[String, List[TypedAST.MethodDefinition]]?
   val handOffs: IdentityHashMap[Object, HandOff] = new IdentityHashMap[Object, HandOff]()
   val operatorHandOffs: IdentityHashMap[Object, HandOff] = new IdentityHashMap[Object, HandOff]()
+
+  def collectNamed(owners: List[TypedAST.ClassDefinition], name: String, arity: Int): List[TypedAST.MethodDefinition] {
+    val out = new ArrayList[TypedAST.MethodDefinition]()
+    foreach cd in owners {
+      foreach m in cd.methods() {
+        if m is TypedAST.MethodDefinition && m.name() == name && m.arguments().length == arity &&
+           !Modifier::isStatic(m.modifier()) && isUnit(m) {
+          out.add(m as TypedAST.MethodDefinition)
+        }
+      }
+    }
+    return out
+  }
 
   /** Adds the erased names of `cls` and of everything it extends or conforms to. */
   static def addSupertypes(cls: Object?, names: HashSet[String]): void {
@@ -70,6 +84,12 @@ public:
   def subclasses(name: String): List[TypedAST.ClassDefinition] {
     if name == OBJECT { return classes }
     return supertypes().get(name) ?: new ArrayList[TypedAST.ClassDefinition]()
+  }
+
+  /** The program's own instance methods of this name and arity in `owners`. */
+  def methodsNamed(owners: List[TypedAST.ClassDefinition], name: String, arity: Int): List[TypedAST.MethodDefinition] {
+    if owners !== classes { return collectNamed(owners, name, arity) }
+    return everyNamed.computeIfAbsent(name + "/" + arity, (k) -> collectNamed(classes, name, arity))
   }
 
   /** Per class name, the methods library code can call back on an instance. */

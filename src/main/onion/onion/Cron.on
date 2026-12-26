@@ -1,0 +1,199 @@
+module onion
+
+import {
+  java.time.LocalDate
+  java.time.LocalDateTime
+  java.time.ZoneId
+  java.time.ZonedDateTime
+}
+
+/**
+ * Times that come again, written as in a crontab: minute, hour, day of the month, month, day of the week.
+ *
+ *   val nightly = Cron::run("30 3 * * *") { backup() }       // every night at 3:30
+ *   server.onStop { nightly.close() }
+ *
+ *   Cron::of("0 9 * * MON-FRI").next(ZonedDateTime::now())   // the next working day at 9:00
+ *
+ * A field is `*`, a value, a range `1-5`, a list `1,15` or a step `0-59/10`; months and days have names too
+ * (`JAN`, `MON`; 0 and 7 are Sunday). `@hourly`, `@daily`, `@weekly`, `@monthly` and `@yearly` are short for the usual ones.
+ * When both days are given, either one is enough, as in cron.
+ */
+final class Cron {
+  static val MONTHS: List[String] = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
+  static val DAYS: List[String] = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
+  /** 29 February is the rarest day, up to eight years away. */
+  static val LONGEST_WAIT: Int = 366 * 9
+
+  val text: String
+  val minutes: Boolean[]
+  val hours: Boolean[]
+  val monthDays: Boolean[]
+  val months: Boolean[]
+  val weekDays: Boolean[]
+  val anyMonthDay: Boolean
+  val anyWeekDay: Boolean
+  /** Whether it goes by real time where the clock is changed, instead of by the hour on the clock. */
+  val everyHour: Boolean
+
+  internal def this(text: String) {
+    this.text = text
+    val fields = Cron::written(text).trim().split("\\s+")
+    if fields.length != 5 {
+      throw new IllegalArgumentException("Cron: expected 5 fields (minute, hour, day, month, weekday), got " +
+        fields.length + " in '" + text + "'")
+    }
+    minutes = Cron::field(text, "minute", fields[0], 0, 59, null)
+    hours = Cron::field(text, "hour", fields[1], 0, 23, null)
+    monthDays = Cron::field(text, "day of the month", fields[2], 1, 31, null)
+    months = Cron::field(text, "month", fields[3], 1, 12, MONTHS)
+    weekDays = Cron::field(text, "day of the week", fields[4], 0, 7, DAYS)
+    if weekDays[7] { weekDays[0] = true }
+    anyMonthDay = fields[2].startsWith("*")
+    anyWeekDay = fields[4].startsWith("*")
+    everyHour = fields[1].startsWith("*")
+    if nextLocal(LocalDateTime::of(2000, 1, 1, 0, 0)) == null {
+      throw new IllegalArgumentException("Cron: '" + text + "' never comes: no month in it has such a day")
+    }
+  }
+
+public:
+  /** The times that `text` describes. Throws IllegalArgumentException, saying which field is wrong. */
+  static def of(text: String): Cron = new Cron(text)
+
+  /** The same, or null when `text` is not right: for text that comes from outside. */
+  static def parse(text: String?): Cron? {
+    if text == null { return null }
+    try { return new Cron(text) } catch e: IllegalArgumentException { return null }
+  }
+
+  /**
+   * Runs the body at each of these times, by the clock of this machine, until the result is closed.
+   *
+   * One run at a time: a time that comes during a run is left out. A run that throws is logged as an error.
+   * It runs on a thread of its own, which does not keep the program going.
+   */
+  static def run(text: String, body: () -> void): Concurrent.Repeating = run(text, ZoneId::systemDefault(), body)
+
+  /** The same, by the clock of `zone`: `Cron::run("0 9 * * *", ZoneId::of("Asia/Tokyo")) { ... }`. */
+  static def run(text: String, zone: ZoneId, body: () -> void): Concurrent.Repeating =
+    new Concurrent.Repeating(of(text), zone, body)
+
+  /**
+   * The first of these times after `after`, in its time zone.
+   *
+   * Where clocks go forward, a time that is skipped comes that much later. Where they go back, a given
+   * hour comes once, and `*` hours go on by real time.
+   */
+  def next(after: ZonedDateTime): ZonedDateTime = if everyHour { nextByTime(after) } else { nextByClock(after) }
+
+  /** Whether the minute of `time` is one of these times. */
+  def matches(time: LocalDateTime): Boolean =
+    isDay(time.toLocalDate()) && hours[time.getHour()] && minutes[time.getMinute()]
+
+  /** The text it was made from. */
+  override def toString(): String = text
+
+  override def equals(other: Object?): Boolean = other is Cron && (other as Cron).toString() == text
+  override def hashCode(): Int = text.hashCode()
+
+private:
+  def nextByClock(after: ZonedDateTime): ZonedDateTime {
+    var clock = after.toLocalDateTime()
+    while true {
+      clock = nextLocal(clock) as LocalDateTime
+      val found = clock.atZone(after.getZone())
+      if found.isAfter(after) { return found }
+    }
+    throw new IllegalStateException()
+  }
+
+  def nextByTime(after: ZonedDateTime): ZonedDateTime {
+    val zone = after.getZone()
+    val rules = zone.getRules()
+    var from = after
+    while true {
+      val offset = from.getOffset()
+      val found = (nextLocal(from.toLocalDateTime()) as LocalDateTime).toInstant(offset)
+      val change = rules.nextTransition(from.toInstant())
+      if change == null || found.isBefore(change.getInstant()) { return found.atZone(zone) }
+      from = change.getInstant().atZone(zone)
+      if from.getSecond() == 0 && matches(from.toLocalDateTime()) { return from }
+    }
+    throw new IllegalStateException()
+  }
+
+  def nextLocal(after: LocalDateTime): LocalDateTime? {
+    val start = after.withSecond(0).withNano(0).plusMinutes(1L)
+    var day: LocalDate = start.toLocalDate()
+    var from = start.getHour() * 60 + start.getMinute()
+    for var i = 0; i < LONGEST_WAIT; i++ {
+      if isDay(day) {
+        for var minute = from; minute < 1440; minute++ {
+          if hours[minute / 60] && minutes[minute % 60] { return day.atTime(minute / 60, minute % 60) }
+        }
+      }
+      day = day.plusDays(1L)
+      from = 0
+    }
+    return null
+  }
+
+  def isDay(day: LocalDate): Boolean {
+    if !months[day.getMonthValue()] { return false }
+    val inMonth = monthDays[day.getDayOfMonth()]
+    val inWeek = weekDays[day.getDayOfWeek().getValue() % 7]
+    return if anyMonthDay || anyWeekDay { inMonth && inWeek } else { inMonth || inWeek }
+  }
+
+  static def written(text: String): String {
+    val name = text.trim().toLowerCase(java.util.Locale::ROOT)
+    if name == "@hourly" { return "0 * * * *" }
+    if name == "@daily" || name == "@midnight" { return "0 0 * * *" }
+    if name == "@weekly" { return "0 0 * * 0" }
+    if name == "@monthly" { return "0 0 1 * *" }
+    if name == "@yearly" || name == "@annually" { return "0 0 1 1 *" }
+    return text
+  }
+
+  static def field(text: String, what: String, written: String, least: Int, most: Int, names: List[String]?): Boolean[] {
+    val out = new Boolean[most + 1]
+    foreach item in written.split(",", -1) {
+      val slash = item.indexOf("/")
+      val span = if slash < 0 { item } else { item.substring(0, slash) }
+      var step = 1
+      if slash >= 0 { step = number(text, what, item.substring(slash + 1), 1, most, null) }
+      var first = least
+      var last = most
+      if span != "*" {
+        val dash = span.indexOf("-")
+        first = number(text, what, if dash < 0 { span } else { span.substring(0, dash) }, least, most, names)
+        if dash >= 0 { last = number(text, what, span.substring(dash + 1), least, most, names) }
+        else if slash < 0 { last = first }
+        // SUN is 0, and 7 at the end of a range: FRI-SUN.
+        if last == 0 && first > 0 && most == 7 { last = 7 }
+        if last < first { throw wrong(text, what, "the range '" + span + "' runs backwards") }
+      }
+      for var i = first; i <= last; i += step { out[i] = true }
+    }
+    return out
+  }
+
+  static def number(text: String, what: String, written: String, least: Int, most: Int, names: List[String]?): Int {
+    if names != null {
+      val place = names.indexOf(written.toUpperCase(java.util.Locale::ROOT))
+      if place >= 0 { return place + least }
+    }
+    var value = -1
+    if written.length() > 0 && written.length() < 5 && written.chars().allMatch((c: Int) -> c >= 48 && c <= 57) {
+      value = JInteger::parseInt(written)
+    }
+    if value < least || value > most {
+      throw wrong(text, what, "'" + written + "' is not a number from " + least + " to " + most)
+    }
+    return value
+  }
+
+  static def wrong(text: String, what: String, why: String): IllegalArgumentException =
+    new IllegalArgumentException("Cron: " + what + " in '" + text + "': " + why)
+}

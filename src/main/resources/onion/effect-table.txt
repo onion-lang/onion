@@ -152,10 +152,22 @@ onion.Http$Response#*=pure
 # The request builder: describing a request is pure; only sending it is `net`.
 # An HttpFailure (why send() got no response) is a plain value.
 onion.Http#request=pure
+onion.Http#form=pure
+onion.Http$FormPart#*=pure
 onion.Http$Request#*=pure
 onion.Http$Request#send=net
 onion.Http$Request#sendOrThrow=net
 onion.Http$Request#download=net,write
+onion.Http$Form#*=pure
+onion.Http$Form#file=read
+
+onion.Mail#*=pure
+onion.Mail$Message#*=pure
+onion.Mail$Message#attach=read
+onion.Mail$Message#source=clock,rand
+onion.Mail$Sender#*=pure
+onion.Mail$Sender#send=net
+onion.Mail$Sender#sendAll=net
 onion.Http$HttpFailure#*=pure
 onion.Http#webSocket=net
 onion.Http$WebSocket#*=pure
@@ -427,6 +439,8 @@ onion.Timing#formatNanos=pure
 # Future::async. Only the waits touch the clock.
 onion.Concurrent#*=pure
 onion.Concurrent#every=clock,console
+onion.Cron#*=pure
+onion.Cron#run=clock,console
 onion.Concurrent$Repeating#*=pure
 onion.Concurrent$Repeating#awaitClose=clock
 onion.Concurrent$Pool#*=pure

@@ -1,0 +1,55 @@
+import {
+  onion.*
+  onion.test.FunSuite
+}
+
+/** `Http::form()`: what a program sends as a form arrives as a browser's form does. */
+class HttpFormSpec extends FunSuite {
+  def sent(form: Http.Form): String {
+    val server = Server::start("127.0.0.1", 0)
+    try {
+      server.post("/") { req ->
+        val got = req.form()
+        val file = got.file("photo")
+        val about = if file == null { "none" } else { file.fileName() + "|" + file.contentType() + "|" + Codec::hexEncodeBytes(file.bytes()) }
+        Server::text(req.header("Content-Type")!!.split(";")[0] + "|" + got.values("title").join(",") + "|" + about)
+      }
+      return Http::request("POST", "http://127.0.0.1:#{server.port()}/").timeoutSeconds(20).form(form).sendOrThrow().body()
+    } finally { server.stop() }
+  }
+
+public:
+  def this {
+    test("fields alone are sent as a plain form") {
+      assertEquals(sent(Http::form().field("title", "a&b=c +ü").field("title", "2")), "application/x-www-form-urlencoded|a&b=c +ü,2|none")
+    }
+
+    test("a file makes it multipart, and its bytes arrive as they are") {
+      val bytes = Codec::hexDecodeBytes("000d0a2d2dff")
+      assertEquals(sent(Http::form().field("title", "Zoë\r\nx").file("photo", "cat.png", "image/png", bytes)),
+        "multipart/form-data|Zoë\r\nx|cat.png|image/png|000d0a2d2dff")
+    }
+
+    test("a file is read from its path") {
+      val dir = Files::createTempDir("form")
+      try {
+        Files::writeText(dir + "/a.txt", "hello")
+        assertEquals(sent(Http::form().file("photo", dir + "/a.txt")), "multipart/form-data||a.txt|text/plain|68656c6c6f")
+      } finally { Files::deleteDir(dir) }
+    }
+
+    test("a name can not add a header, and neither can a type") {
+      val body = new String(Http::form().file("a\"\r\nX: 1", "b\"\r\nY: 2", "text/plain", new Byte[0]).bytes(), "UTF-8")
+      assert(!body.contains("\nX: 1") && !body.contains("\nY: 2"), body)
+      intercept(IllegalArgumentException::class) { Http::form().file("a", "b", "text/plain\r\nX: 1", new Byte[0]) }
+    }
+
+    test("a form is a value: adding to it leaves the first as it was") {
+      val base = Http::form().field("a", "1")
+      base.field("b", "2")
+      assertEquals(new String(base.bytes(), "UTF-8"), "a=1")
+    }
+  }
+}
+
+new HttpFormSpec().run()

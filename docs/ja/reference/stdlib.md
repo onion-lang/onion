@@ -1746,6 +1746,8 @@ Strings::toIntOrNull("42")
 Strings::toLongOrNull("100")
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
+Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います
+"19.99".toBigDecimal() * 3               // 59.97。Strings::toBigDecimal は、読めなければ例外を投げます
 ```
 
 正規表現リテラルを受け取るメソッドもあります。
@@ -1755,6 +1757,7 @@ Strings::matches("a1", re"\w+")                       // true。全体が一致�
 Strings::findAll("a1b22", re"\d+")                    // ["1", "22"]
 Strings::replaceAll("a1b22", re"\d+", "#")            // "a#b#"。`$1` は最初のグループ
 Strings::replaceAll("a1b22", re"\d+", (m) -> "<" + m[0] + ">")   // "a<1>b<22>"
+"a1b22".replace(re"\d+", "#")                        // "a#b#"。同じです。`Strings::replace` とも書けます
 ```
 
 文字にも判定用のメソッドがあります。`c.isDigit()`、`c.isLetter()`、`c.isLetterOrDigit()`、

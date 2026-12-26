@@ -25,6 +25,21 @@ public:
 
 public:
   def this {
+    test("replace takes a pattern, as replaceAll does") {
+      assertEquals(onion.Strings::replace("a1b22", re"\d+", "<$0>"), "a<1>b<22>")
+      assertEquals("a1b22".replace(re"\d+") { m -> "" + m[0].length }, "a1b2")
+      assertEquals("aba".replace("a", "x"), "xbx")
+    }
+
+    test("toBigDecimal reads an exact decimal and refuses what toDouble refuses") {
+      assertEquals(" 19.99 ".toBigDecimal().toString(), "19.99")
+      assertEquals("0.10".toBigDecimalOrNull()?.toString(), "0.10")
+      foreach bad in ["", "x", "1d", "NaN", "1,000"] {
+        assertEquals(bad.toBigDecimalOrNull(), null)
+        assert(intercept(NumberFormatException::class) { bad.toBigDecimal() }.message.contains("not a number"))
+      }
+    }
+
     test("capitalize and capitalizeWords adjust case") {
       run("return Strings::capitalize(\"hello\") + \"|\" + Strings::capitalizeWords(\"a b c\")", "Hello|A B C")
     }

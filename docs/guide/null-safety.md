@@ -652,6 +652,9 @@ if n != null { f(n) }
   `val l: List[Int] = Arrays::asList(..)` is still a Java-made list.
 - A parameter, a field or a method result declared `List[Int]` is trusted when an
   element is read straight from it. Check a Java list before you pass it on.
+- A generic function or class written in Onion is trusted when it hands on what it was given:
+  `def locked[T](body: () -> T): T = body()` gives no warning for `locked { 1 }`. One that may return `null` or
+  `map[k]` still warns. Declare its result `T?`.
 - A check settles a local. Read a field or a top-level `var` into a `val` first.
 - `xs.add(null)` on a `List[Int]` does not compile. Java code that is handed the
   list can still put a null in it, and a read from `xs` does not warn about that.

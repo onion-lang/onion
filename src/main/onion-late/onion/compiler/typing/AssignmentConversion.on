@@ -13,6 +13,7 @@ import {
 
 /** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
 final class AssignmentConversion(val host: BodyHost) {
+  val handed: HandedOn = new HandedOn((method: TypedAST.Method) -> host.sourceOf(method))
 
   // Empty literals take their element types from the slot. Applied types are interned.
   // Another literal takes the slot's when it does not fit as it is and its elements do.
@@ -119,6 +120,68 @@ final class AssignmentConversion(val host: BodyHost) {
     return arg != null && nonNullArgument(arg)
   }
 
+  /** The `T` of a method in this source, which hands on what it is given, and is given no null here (`locked { 1 }`). */
+  def handedOn(method: TypedAST.Method, target: TypedAST.Term?, args: TypedAST.Term[]): Boolean {
+    if !(method is TypedAST.MethodDefinition) || !(method.returnType() is TypedAST.TypeVariableType) { return false }
+    val name = method.returnType().name()
+    var own = false
+    foreach p in method.typeParameters() { if p.name() == name { own = true } }
+    if own {
+      val declared = method.arguments()
+      if declared.length != args.length { return false }
+      var given = false
+      for var i = 0; i < args.length; i++ {
+        val tp = declared[i]
+        if TypeCheckingHelpers::containsTypeVariable(tp) && mentions(tp, name) {
+          if !givesNoNull(tp, name, args[i]) { return false }
+          given = true
+        }
+      }
+      return given && handed.handsOn(method)
+    }
+    return target != null && holdsNoNull((target as TypedAST.Term).`type`(), method.affiliation(), name) && handed.handsOn(method)
+  }
+
+  /** `box.value` of a class in this source, for a `Box[Int]`. */
+  def heldNonNull(read: TypedAST.RefField): Boolean =
+    read.field() is TypedAST.FieldDefinition && read.field().`type`() is TypedAST.TypeVariableType &&
+      holdsNoNull(read.target().`type`(), read.field().affiliation(), read.field().`type`().name())
+
+  def holdsNoNull(receiver: TypedAST.Type, owner: TypedAST.ClassType, name: String): Boolean {
+    val arg: TypedAST.Type? = TypeSubstitution::hierarchySubstitution(receiver, owner, false).get(name)
+    return arg != null && nonNullArgument(arg)
+  }
+
+  static def mentions(tp: TypedAST.Type, name: String): Boolean {
+    if tp is TypedAST.TypeVariableType { return tp.name() == name }
+    if tp is TypedAST.NullableType { return mentions((tp as TypedAST.NullableType).innerType(), name) }
+    if tp is TypedAST.ArrayType { return mentions((tp as TypedAST.ArrayType).component(), name) }
+    if tp is TypedAST.AppliedClassType {
+      foreach part in (tp as TypedAST.AppliedClassType).typeArguments() { if mentions(part, name) { return true } }
+    }
+    return false
+  }
+
+  def givesNoNull(declared: TypedAST.Type, name: String, given: TypedAST.Term): Boolean {
+    var term = given
+    if declared is TypedAST.TypeVariableType {
+      if knownNonNullBoxed(term) { return true }
+      while term is TypedAST.AsInstanceOf { term = (term as TypedAST.AsInstanceOf).target() }
+      return term.isBasicType() || knownNonNullBoxed(term)
+    }
+    if !(declared is TypedAST.AppliedClassType) { return false }
+    while term is TypedAST.AsInstanceOf { term = (term as TypedAST.AsInstanceOf).target() }
+    val app = declared as TypedAST.AppliedClassType
+    if app.raw().name().startsWith("onion.Function") {
+      val parts = app.typeArguments()
+      // A function that only takes a `T` gives none.
+      if !mentions(parts[parts.length - 1], name) { return true }
+      if term is TypedAST.NewClosure { return primitiveReturns((term as TypedAST.NewClosure).block()) }
+      return false
+    }
+    return !javaMadeCollection(term)
+  }
+
   // sum and sumBy use a standard Numeric zero. min/max return an element of the input.
   def primitiveAggregate(call: TypedAST.CallStatic): Boolean {
     val owner = asType(call.method().affiliation()).name()
@@ -179,12 +242,15 @@ final class AssignmentConversion(val host: BodyHost) {
 
   // These methods return precisely the value of their final lambda (#3512, #3570).
   def primitiveBody(term: TypedAST.Term): Boolean {
+    if term is TypedAST.RefField { return heldNonNull(term as TypedAST.RefField) }
     if term is TypedAST.Call {
       val call = term as TypedAST.Call
+      if handedOn(call.method(), call.target(), call.parameters()) { return true }
       return primitiveBody(call.method(), call.parameters())
     }
     if term is TypedAST.CallStatic {
       val call = term as TypedAST.CallStatic
+      if handedOn(call.method(), null, call.parameters()) { return true }
       return primitiveBody(call.method(), call.parameters())
     }
     return false

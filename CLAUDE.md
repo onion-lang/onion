@@ -778,6 +778,7 @@ These are frequently confused with other languages. **Always check these:**
 | `println("Hi")` | ✓ correct - top-level function, or `IO::println` |
 | `Pattern.compile("\\d+")` | `re"\d+"` - raw regex literal (no double escaping) |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - resource literal (dynamic: `file(p)`) |
+| `xs.contains(x)` only? / `x not in xs` (Python) | `x in xs`, `x !in xs` - means `contains`; on a map it asks for the key, also works on ranges and strings |
 | `x.let { f(it) }` (Kotlin) | `x \|> f` - pipeline injects x as f's first argument |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - regex match pattern, compile-time checked |
 | manual `args` parsing in main | `def main(name: String, n: Int = 1)` - auto-CLI derives flags/usage from the signature |

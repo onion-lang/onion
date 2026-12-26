@@ -1551,6 +1551,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.writeInstead"), "f(x)` / `x |> f")
     } else if (name == "downTo" || name == "downto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.writeInstead"), "(0..n).reversed()")
+    } else if name == "removeAt" && !calledStatically && !isUnqualifiedCall && argTypes.length == 1 {
+      suggestion = format1(message("suggestion.writeInstead"), "xs.remove(i)")
     } else if (name == "until" || name == "upto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.writeInstead"), "a..<b` / `a..b")
     } else if isUnqualifiedCall && name == "puts" {

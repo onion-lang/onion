@@ -548,7 +548,8 @@ protected:
   def forExpression(): AST.ForExpression {
     val t = expect(K::K_FOR)
     enterCondition()
-    val init = forInitializer()
+    inForHeader = true
+    val init = try { forInitializer() } finally { inForHeader = false }
     val e1: AST.Expression? = if kind(1) != K::SEMI { term() } else { null }
     expect(K::SEMI)
     val e2: AST.Expression? = if !la("{") { term() } else { null }

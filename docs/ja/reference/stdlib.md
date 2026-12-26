@@ -1628,7 +1628,7 @@ Strings::replace(s, "a", "b")
 Strings::replaceRegex(s, "[0-9]+", "#")
 Strings::startsWith(s, p)
 Strings::endsWith(s, p)
-Strings::contains(s, sub)
+Strings::contains(s, sub)      // 1文字でも調べられます
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
 Strings::repeat(s, 3)
@@ -1769,6 +1769,10 @@ m.forEach((k: String, v: Int) -> println(k))   // java.util.Map 自身のメソ�
 m.count((k: String, v: Int) -> v > 0)          // 条件を満たすエントリの数
 m.anyEntry((k: String, v: Int) -> v < 0)       // 1つでも満たせば true
 m.allEntries((k: String, v: Int) -> v >= 0)    // すべて満たせば true（空なら true）
+m.any((k: String, v: Int) -> v < 0)            // リストと同じ名前でも書けます
+m.all((k: String, v: Int) -> v >= 0)
+m.none((k: String, v: Int) -> v < 0)
+m.contains("a")                                // キーがあれば true。`"a" in m` とも書けます
 ```
 
 ### リストから作る

@@ -107,6 +107,23 @@ nums.windowed(3)     // [[1,2,3], [2,3,4], ...]  — スライディングウィ
 nums.slice(1, 4)     // [2, 3, 4]                — 範囲をクランプする部分リスト
 ```
 
+## 含まれるかを調べる
+
+`x in xs` は、`xs` に `x` が含まれるときに true です。`x !in xs` はその逆です。
+
+```onion
+val fruits = ["apple", "fig"]
+val prices = ["apple": 120]
+
+println("fig" in fruits)       // true
+println("pear" !in fruits)     // true
+println("apple" in prices)     // true。Mapではキーを調べる
+println(5 in 1..10)            // true
+println('e' in "hello")        // true
+```
+
+`xs.contains(x)` と同じ意味です。自分のクラスでも、`contains` メソッドがあれば使えます。
+
 ## 範囲（Range）
 
 `a..b`（両端含む）と `a..<b`（末端を含まない）で整数範囲を作成できます：

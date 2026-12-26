@@ -377,6 +377,23 @@ protected:
     return a
   }
 
+  /** At `in xs` or `!in xs`, after a value on the same line. */
+  def startsMembership(): Boolean =
+    !inForHeader && (la("in") && kind(1) == K::ID || kind(1) == K::NOT && kind(2) == K::ID && image(2) == "in")
+
+  /** `x in xs` is `xs.contains(x)`, and `x !in xs` its opposite. */
+  def membership(element: AST.Expression): AST.Expression {
+    val negated = accept(K::NOT)
+    next()
+    eols()
+    val container = rangeExpr()
+    val loc = span(element, container)
+    val args = new ArrayList[AST.Expression]()
+    args.add(element)
+    val call = new AST.MethodCall(loc, container, "contains", args, new ArrayList[AST.TypeNode]())
+    return if negated { new AST.Not(loc, call) } else { call }
+  }
+
   def comparative(): AST.Expression {
     var a: AST.Expression = rangeExpr()
     while true {
@@ -386,6 +403,8 @@ protected:
         eols()
         val ty = typ()
         a = new AST.IsInstance(p(t), a, ty)
+      } else if startsMembership() {
+        a = membership(a)
       } else if k == K::LTEQ || k == K::GTEQ || k == K::LT || k == K::GT {
         next()
         eols()

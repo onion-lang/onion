@@ -27,10 +27,7 @@ public:
       assert(!text("abstract class B { }\nval c = B()\n").contains("new B"))
     }
 
-    test("`x in xs` points at contains") {
-      assert(membership("val xs = [1]\nif 3 in xs { }\n"))
-      assert(membership("val xs = [1]\nif true { } else if 3 in xs { }\n"))
-      assert(membership("val xs = [1]\nval b = 3 in xs\n"))
+    test("`x not in xs` points at `!in`") {
       assert(membership("val xs = [1]\nif 3 not in xs { }\n"))
     }
 

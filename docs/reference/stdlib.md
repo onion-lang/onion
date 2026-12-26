@@ -340,6 +340,7 @@ val e: Double = Math::E         // 2.71828...
 2.pow(10)               // 1024, an Int
 255.toRadix(16)         // "ff"; the other way is "ff".toInt(16)
 12.gcd(18)              // 6, the greatest common divisor
+(-1).floorMod(5)        // 4: wraps around, where -1 % 5 is -1
 2.345.round(2)          // 2.35, a half away from zero
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
@@ -2500,6 +2501,7 @@ Console text layout (`onion.Text`): word wrapping, indenting, and aligned tables
 ```onion
 Text::wrap("a long sentence ...", 40)   // List of wrapped lines
 Text::indent("a\nb", "> ")              // "> a\n> b"
+Text::indent("a\nb", 4)                 // every line by four spaces
 Text::dedent("    a\n    b")            // "a\nb"
 
 Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])

@@ -452,6 +452,8 @@ final class OnionSyntaxResolution {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxNotImported", [form, found.qualified()])
     } else if use.callName() != null {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownCall", [form, use.callName() as String])
+    } else if form.matches("o[0-7]+") {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "noOctalLiteral", [form.substring(1)])
     } else {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownWord", [form])
     }

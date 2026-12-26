@@ -375,7 +375,7 @@ public:
      * A timeout covers the wait for the response to start, not the transfer.
      */
     def download(path: String): Long throws IOException, InterruptedException {
-      val response = Http::client.send(builder().build(), HttpResponse.BodyHandlers::ofInputStream())
+      val response = Http::exchange(builder().build(), HttpResponse.BodyHandlers::ofInputStream())
       try (val body = response.body()) {
         Http::requireSuccess(verb, address, response.statusCode())
         return Http::save(body, Path::of(path))
@@ -796,7 +796,27 @@ private:
   internal static def text(body: String): HttpRequest.BodyPublisher = HttpRequest.BodyPublishers::ofString(body)
 
   internal static def fetch(request: HttpRequest.Builder): HttpResponse[Byte[]] =
-    client.send(request.build(), HttpResponse.BodyHandlers::ofByteArray())
+    exchange(request.build(), HttpResponse.BodyHandlers::ofByteArray())
+
+  /** Sends the request. The JDK's ConnectException often has no message: this one names the host. */
+  internal static def exchange[T](request: HttpRequest, reader: HttpResponse.BodyHandler[T]): HttpResponse[T] {
+    try {
+      return client.send(request, reader)
+    } catch e: ConnectException {
+      val given = e.getMessage()
+      if given != null && !given.isEmpty() { throw e }
+      val uri = request.uri()
+      val unknown = e.getCause() is UnresolvedAddressException || e.getCause()?.getCause() is UnresolvedAddressException
+      val named = new ConnectException(
+        if unknown { "cannot find the host " + uri.getHost() }
+        else { "could not connect to " + uri.getHost() + ":" + portOf(uri) })
+      named.initCause(e)
+      throw named
+    }
+  }
+
+  static def portOf(uri: URI): Int =
+    if uri.getPort() >= 0 { uri.getPort() } else if "https".equalsIgnoreCase(uri.getScheme()) { 443 } else { 80 }
 
   static def fetchText(request: HttpRequest.Builder): String = toResponse(fetch(request)).body()
 

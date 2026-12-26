@@ -283,6 +283,7 @@ val e: Double = Math::E         // 2.71828...
 2.pow(10)               // 1024。Int のまま
 255.toRadix(16)         // "ff"。逆は "ff".toInt(16)
 12.gcd(18)              // 6。最大公約数
+(-1).floorMod(5)        // 4。一周して戻る。-1 % 5 は -1
 2.345.round(2)          // 2.35。ちょうど半分なら 0 から遠いほう
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
@@ -2120,6 +2121,7 @@ println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 ```onion
 Text::wrap("長い文章 ...", 40)          // 折り返した行のリスト
 Text::indent("a\nb", "> ")              // "> a\n> b"
+Text::indent("a\nb", 4)                 // どの行も4文字下げる
 Text::dedent("    a\n    b")            // "a\nb"
 
 Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])

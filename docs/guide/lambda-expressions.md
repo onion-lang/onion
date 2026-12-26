@@ -237,11 +237,12 @@ For a method of another class, write `Type::method`:
 ```onion
 val nums = ["1", "2"].map(Json::parse)       // s -> Json::parse(s)
 val names = [" a ", "b "].map(String::trim)  // (s: String) -> s.trim()
+val ages = ["31", "7"].map(String::toInt)    // built-in and your own extension methods too
 ["x", "y"].forEach(IO::println)
 val larger: (Int, Int) -> Int = Math::max
 ```
 
-- A static method takes the function's arguments. An instance method takes its receiver first.
+- A static method takes the function's arguments. An instance or extension method takes its receiver first.
 - A static method is chosen when both kinds have the name.
 - As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.
 - A static field, or a function that returns a value without arguments, is still that value.

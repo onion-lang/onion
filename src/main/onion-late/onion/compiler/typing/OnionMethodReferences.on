@@ -20,6 +20,7 @@ import {
  *
  *   xs.map(Json::parse)      xs.map { a -> Json::parse(a) }              a static method
  *   xs.map(String::trim)     xs.map { a: String -> a.trim() }            an instance method
+ *   xs.map(String::toInt)    xs.map { a: String -> a.toInt() }           an extension method, built in or not
  *   xs.map(parse)            xs.map { a -> parse(a) }                    a function or method in reach
  *
  * A static field, and a static method that gives a value for no arguments, keep the meaning
@@ -40,6 +41,7 @@ final class OnionMethodReferences {
 
   def ownerOf(typeRef: AST.TypeNode): TypedAST.ClassType? {
     val found: Object? = typing.withSuppressedReporting(() -> typing.mapFrom(typeRef))
+    if found is TypedAST.BasicType && found !== TypedAST.BasicType::VOID { return typing.boxedClass(found as TypedAST.BasicType) }
     if found is TypedAST.ClassType { return found as TypedAST.ClassType }
     return null
   }
@@ -64,6 +66,8 @@ final class OnionMethodReferences {
         return result
       }
     }
+    // `String::toInt`, `List::sort`, or one of the program's own: an extension takes its receiver first too.
+    foreach m in calls.extensions().collect(target as TypedAST.ObjectType, node.name(), null) { instances.add(m.arguments().length + 1) }
     val isStatic = !statics.isEmpty()
     val counts = if isStatic { statics } else { instances }
     // `List::size`: the receiver's type arguments are not written, so its type comes from the target.

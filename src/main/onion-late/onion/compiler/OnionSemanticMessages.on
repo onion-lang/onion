@@ -969,9 +969,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "str" => return "\"#" + "{x}\"` / `x.toString()"
       case "int" => return "s.toInt()` / `x as Int"
       case "float" => return "s.toDouble()` / `x as Double"
-      case "input" | "gets" => return "IO::readLine()"
+      case "input" | "gets" => return if args.startsWith("String") { "IO::input(prompt)" } else { "IO::readLine()" }
       case "range" => return "0..<n"
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
+      case "readLine" => return if args.startsWith("String") { "IO::input(prompt)" } else { null }
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
       case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"
@@ -1106,6 +1107,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def foreignStaticName(t: Object?, name: String): String? {
     if t == null || !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
+    if owner == "java.lang.System" && name == "env" { return "getenv" }
     if owner == "onion.Result" && ["of", "attempt", "catching", "runCatching", "try", "from"].contains(name) { return "trying" }
     if owner == "onion.Result" && ["sequence", "combine", "collect", "traverse"].contains(name) { return "all" }
     if owner == "onion.Config" && ["load", "read", "fromFile"].contains(name) { return "loadJson" }
@@ -2478,7 +2480,11 @@ public:
       case "INCOMPATIBLE_TYPE" =>
         return incompatibleType(items)
       case "INCOMPATIBLE_OPERAND_TYPE" =>
-        val instead = foreignOperator(str(items[0]), typeArray(items[1]))
+        val operands = typeArray(items[1])
+        if str(items[0]) == "?:" && operands.length > 0 && (operands[0] as TypedAST.Type).isBasicType() {
+          return appendSuggestion(fromTable(name, items), format1(message("suggestion.neverNull"), OnionTypeForms::sourceForm(operands[0])))
+        }
+        val instead = foreignOperator(str(items[0]), operands)
         if instead != null { return appendSuggestion(fromTable(name, items), format1(message("suggestion.writeInstead"), instead)) }
     }
     // `xs.sort { x -> key }`: a comparator takes two elements, so the key wants `sortedBy`.
@@ -2489,7 +2495,7 @@ public:
     if name == "LAMBDA_ARITY_MISMATCH" && items.length > 3 {
       val takesApart = intOf(items[0]) == 1 && !str(items[3]).startsWith("(")
       if takesApart && intOf(items[2]) > 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaSeparateParameters"), str(items[3]))) }
-      if intOf(items[0]) > 1 && intOf(items[2]) == 1 { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaTakeApart"), str(items[3]))) }
+      if intOf(items[0]) > 1 && intOf(items[2]) == 1 && !str(items[3]).contains("symbol#") { return appendSuggestion(fromTable(name, items), format1(message("suggestion.lambdaTakeApart"), str(items[3]))) }
       // `m.maxBy { e -> e.value }`: a map's methods hand over the key and the value.
       if intOf(items[0]) == 1 && intOf(items[2]) > 1 && intOf(items[2]) < 10 {
         val names = new ArrayList[String]()

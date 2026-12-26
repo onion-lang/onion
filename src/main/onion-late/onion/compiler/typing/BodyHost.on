@@ -164,6 +164,8 @@ public:
     (owner as TypedAST.ClassType).field(name)
   def isFailedGlobal(name: String): Boolean = bodyContext.isFailedGlobal(name)
   def isDeclaredBelow(name: String, line: Int): Boolean = bodyContext.isDeclaredBelow(name, line)
+  /** `Level::LOW` for `LOW`, when just one enum of this file has that constant. */
+  def enumConstantNamed(name: String): String? = bodyContext.enumConstantNamed(name)
   def topLevelClass(): Object =
     bodyContext.topLevelClass()
   /** The class and field of the top-level value called `name` in another file, if one has it. */

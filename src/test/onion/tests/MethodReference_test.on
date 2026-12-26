@@ -78,6 +78,22 @@ public:
       assert(codes("return \"\" + [\"a\"].map(Q::hidden)").contains("E0013"))
     }
 
+    test("an extension method, built in or of this file, takes its receiver first") {
+      gives("[1, 2]", "return \"\" + [\"1\", \"2\"].map(String::toInt)")
+      gives("[1, null]", "return \"\" + [\"1\", \"x\"].map(String::toIntOrNull)")
+      gives("[2, 3]", "return \"\" + [1.5, 2.5].map(Double::round)")
+      gives("[[1, 2], [3]]", "return \"\" + [[2, 1], [3]].map(List::sort)")
+      gives("3", "val f: String -> Int = String::toInt\nreturn \"\" + f(\"3\")")
+      assert(captureScript("extension String { def shout(): String = this + \"!\" }\nprintln([\"a\"].map(String::shout))\n", "None", []).output().contains("[a!]"))
+    }
+
+    test("a primitive's static and instance methods") {
+      gives("[1]", "return \"\" + [\"1\"].map(Int::parseInt)")
+      gives("3", "return \"\" + [1, 2].fold(0, Int::sum)")
+      gives("[false]", "return \"\" + [1.0].map(Double::isNaN)")
+      gives("2147483647", "return \"\" + Int::MAX_VALUE")
+    }
+
     test("without a function type it is E0004, with a hint") {
       assert(codes("val f = String::trim\nreturn \"\"").contains("E0004"))
       val messages = errorMessages(program("val f = String::trim\nreturn \"\""), "Test.on", 10).join("; ")

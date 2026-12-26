@@ -57,7 +57,7 @@ final class OnionBlockElements {
   }
 
   /** A box class itself (`Integer`), not `Integer?` or a type variable. */
-  static def isBoxType(tp: Object?): Boolean {
+  internal static def isBoxType(tp: Object?): Boolean {
     if !(tp is TypedAST.ClassType) || tp is TypedAST.AppliedClassType { return false }
     val name = (tp as TypedAST.Type).name()
     for var i: Int = 0; i < BOX_NAMES.length; i++ {

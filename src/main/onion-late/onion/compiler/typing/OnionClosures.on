@@ -221,8 +221,9 @@ final class OnionClosures {
     // The lambda's own parameter types, so a primitive stays primitive; the bridge method
     // converts at the erased interface signature.
     val typedMethod = new ClosureMethod(method, argTypes, ret)
+    val openNull = producesOnlyNull && (samReturnTemplate == null || TypeCheckingHelpers::containsTypeVariable(samReturnTemplate as TypedAST.Type))
     val result: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, expectedArgs, ret, method,
-      typedMethod, inferredReturnType, useExpressionBody, staticType, producesOnlyNull))
+      typedMethod, inferredReturnType, useExpressionBody, staticType, producesOnlyNull, openNull))
     if result == null { return null }
     return result as TypedAST.Term
   }
@@ -246,7 +247,7 @@ final class OnionClosures {
   def closureBody(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], expectedArgs: TypedAST.Type[],
                   expectedRet: TypedAST.Type, method: TypedAST.Method, typedMethod: TypedAST.Method,
                   inferredReturnType: TypedAST.Type?, useExpressionBody: Boolean, staticType: TypedAST.ClassType,
-                  producesOnlyNull: Boolean): Object {
+                  producesOnlyNull: Boolean, openNull: Boolean): Object {
     val args = host.arguments(node)
     val bound: ArrayList[TypedAST.ActionStatement]? = addClosureArguments(args, argTypes, context, node.body())
     if bound == null { return nothing() }
@@ -282,11 +283,11 @@ final class OnionClosures {
         // The body's last expression is typed against the expected result, so a generic call
         // there takes its type arguments from it (#230).
         val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
-        if bodyTerm != null { baseBlock = buildReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
+        if bodyTerm != null { baseBlock = buildReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk, openNull) }
       } else if hasValueTail(node.body()) {
         // With an early `return`, the last expression is one more `return` (#3025).
         val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
-        if bodyTerm != null { baseBlock = buildTailReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk) }
+        if bodyTerm != null { baseBlock = buildTailReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk, openNull) }
       } else {
         baseBlock = host.translate(node.body(), context)
       }
@@ -710,7 +711,7 @@ final class OnionClosures {
     return current
   }
 
-  def buildReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean): TypedAST.ActionStatement? {
+  def buildReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean, openNull: Boolean): TypedAST.ActionStatement? {
     val terms = host.terms(bodyTerm)
     if terms.length == 0 { return host.returnBlock(node.location(), host.defaultValue(returnType)) }
     val locations = elementLocations(node, terms.length)
@@ -731,11 +732,17 @@ final class OnionClosures {
       host.report(SemanticError::INCOMPATIBLE_TYPE, tailNode(node), Items::of(returnType, TypedAST.BasicType::VOID))
       return null
     } else {
-      val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
+      val assigned: TypedAST.Term? = resultOf(node, returnType, last, openNull)
       if assigned == null { return null }
       statements.add(returnAt(lastAt, assigned as TypedAST.Term))
     }
     return new TypedAST.StatementBlock(statements)
+  }
+
+  /** The last value as the result; a `null` alone needs no W0012 where nobody named a type, as in `xs.map { _ -> null }`. */
+  def resultOf(node: AST.BlockExpression, returnType: TypedAST.Type, last: TypedAST.Term, openNull: Boolean): TypedAST.Term? {
+    if last.`type`().isNullType() && openNull { return last }
+    return host.processAssignable(node, returnType, last)
   }
 
   /**
@@ -762,7 +769,7 @@ final class OnionClosures {
    * A block lambda with an early `return` and a value tail: the tail becomes one more `return`.
    * A tail with no value stays a statement, and the caller appends the default return.
    */
-  def buildTailReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean): TypedAST.ActionStatement? {
+  def buildTailReturnBlock(node: AST.BlockExpression, bodyTerm: TypedAST.Term, returnType: TypedAST.Type, voidTailOk: Boolean, openNull: Boolean): TypedAST.ActionStatement? {
     val terms = host.terms(bodyTerm)
     val locations = elementLocations(node, terms.length)
     val statements = new ArrayList[TypedAST.ActionStatement]()
@@ -778,7 +785,7 @@ final class OnionClosures {
         host.report(SemanticError::INCOMPATIBLE_TYPE, tailNode(node), Items::of(returnType, TypedAST.BasicType::VOID))
         return null
       } else {
-        val assigned: TypedAST.Term? = host.processAssignable(node, returnType, last)
+        val assigned: TypedAST.Term? = resultOf(node, returnType, last, openNull)
         if assigned == null { return null }
         statements.add(returnAt(lastAt, assigned as TypedAST.Term))
       }
@@ -867,7 +874,7 @@ public:
     val typedMethod = new ClosureMethod(call, argTypes, result)
     val inferred: TypedAST.Type? = if isVoid { TypedAST.BasicType::VOID } else { null }
     val term: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, substitutedArgs(call, subst), result, call,
-      typedMethod, inferred, !host.containsReturn(node.body()), function, false))
+      typedMethod, inferred, !host.containsReturn(node.body()), function, false, false))
     return if term == null { null } else { term as TypedAST.Term }
   }
 

@@ -56,6 +56,7 @@ final class AssignmentConversion(val host: BodyHost) {
     val count = call.method().arguments().length
     val get = name == "get" && count == 0 || name == "getOrElse" && count == 1
     if (get || name == "orElseThrow" && count == 0) && receiverIs(call, "onion.Option") { return true }
+    if (name == "await" && count == 0 || name == "awaitTimeout") && receiverIs(call, "onion.Future") { return true }
     if (get || (name == "getOrThrow" || name == "getError") && count == 0) && receiverIs(call, "onion.Result") { return true }
     if (name == "get" && count == 1 || (name == "getFirst" || name == "getLast") && count == 0) &&
        receiverIs(call, "java.util.List") { return true }
@@ -63,6 +64,10 @@ final class AssignmentConversion(val host: BodyHost) {
     val takes = name == "removeFirst" || name == "removeLast" || name == "pop" || name == "element" || name == "remove" || name == "getFirst" || name == "getLast"
     if takes && count == 0 && receiverIs(call, "java.util.Collection") { return true }
     if name == "remove" && count == 1 && call.method().arguments()[0] === TypedAST.BasicType::INT && receiverIs(call, "java.util.List") { return true }
+    // A cast (`Json::parse(s) as Map[String, Int]`) promises nothing about the values.
+    if name == "getOrDefault" && count == 2 && receiverIs(call, "java.util.Map") {
+      return boxed(call.parameters()[1]) && !(call.target() is TypedAST.AsInstanceOf)
+    }
     if name == "next" && count == 0 && receiverIs(call, "java.util.Iterator") { return true }
     return (name == "getKey" || name == "getValue") && count == 0 && receiverIs(call, "java.util.Map" + "$" + "Entry")
   }
@@ -135,6 +140,9 @@ final class AssignmentConversion(val host: BodyHost) {
                             owner == "onion.prelude.Extension" + "$" + "Iterable_T" && name == "foldl") {
       return boxed(args[1]) && args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
     }
+    if args.length == 3 && owner == "onion.prelude.Extension" + "$" + "Map_K_V" && name == "fold" {
+      return boxed(args[1]) && args[2] is TypedAST.NewClosure && primitiveReturns((args[2] as TypedAST.NewClosure).block())
+    }
     // `m.getOrPut(key) { 2L }` gives a value of the map or the lambda's.
     if args.length == 3 && owner == "onion.prelude.Extension" + "$" + "Map_K_V" && (name == "getOrPut" || name == "getOrElse") {
       val tp: Object = args[0].`type`()
@@ -187,6 +195,8 @@ final class AssignmentConversion(val host: BodyHost) {
     if !(owner == "onion.Concurrent" + "$" + "Lock" && method.name() == "withLock" ||
          owner == "onion.Db" + "$" + "Session" && method.name() == "transaction" ||
          owner == "onion.Db" + "$" + "Pool" && method.name() == "withConnection" ||
+         owner == "onion.Retry" && method.name() == "run" ||
+         owner == "onion.Cache" && method.name() == "get" ||
          owner == "onion.Timing" && method.name() == "measure") { return false }
     val last = args[args.length - 1]
     return last is TypedAST.NewClosure && primitiveReturns((last as TypedAST.NewClosure).block())
@@ -219,7 +229,7 @@ final class AssignmentConversion(val host: BodyHost) {
       stmt is TypedAST.Return || stmt is TypedAST.Break || stmt is TypedAST.Continue
   }
 
-  static def madeByJava(method: TypedAST.Method): Boolean = method.isJavaOrigin() && !libraryMethod(method)
+  internal static def madeByJava(method: TypedAST.Method): Boolean = method.isJavaOrigin() && !libraryMethod(method)
 
   static def rejectsNull(method: TypedAST.Method): Boolean {
     val owner = asType(method.affiliation()).name()

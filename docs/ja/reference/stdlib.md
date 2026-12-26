@@ -1854,6 +1854,7 @@ xs.addLast(item)
 xs.removeFirst()                        // 要素を返します。xs が空なら NoSuchElementException
 xs.removeLast()
 xs.getOrNull(9)                         // リストの外では null。xs[9] は例外になります
+xs.times(3)                             // 要素を 3 回くり返した新しいリスト。xs * 3 でも同じ
 xs.minus(ys)                            // ys の要素を除いた新しいリスト。xs - ys でも同じ
 foreach i in xs.indices() { ... }       // 位置。0..<xs.size と同じです
 xs.lastIndex()                          // 最後の位置。空のリストでは -1
@@ -2824,6 +2825,7 @@ people.sortedBy { p -> [-p.age(), p.name()] }   // 年齢の降順、同じな�
 ```onion
 xs.concat(ys)                     // xs の要素に続けて ys の要素
 xs + ys                           // concat と同じ（xs.plus(ys)、xs += ys も可）。新しい List
+xs * 3                            // 要素を 3 回くり返した新しい List。[0] * 9 は 0 が 9 個（xs.times(3) も可）
 xs - ys                           // ys にある要素をすべて除いた新しい List（xs.minus(ys)、xs -= ys も可）
 xs.associateBy { x -> key(x) }    // キー -> 要素 の Map。同じキーなら後の要素が残る
 xs.associateWith { x -> f(x) }    // 要素 -> f(要素) の Map。順序は保たれる

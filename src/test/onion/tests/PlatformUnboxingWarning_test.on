@@ -208,6 +208,37 @@ public:
       assert(w15.isEmpty())
     }
 
+    test("does not warn for a value a pattern takes out, a Future, a Retry, a Cache or a default") {
+      val result = compileWarnings("""
+import { onion.Result; onion.Option; onion.Future; onion.Retry; onion.Cache; }
+record Box[T](v: T)
+val r: Result[Int, String] = Result::ok(1)
+val a: Int = r match { case Ok(v) => v; case Err(_) => 0 }
+val o = Option::some(1)
+val b: Int = o match { case Some(v) if v > 0 => v; case _ => 0 }
+val c: Int = new Box(1) match { case Box(q) => q }
+val d: Int = Future::async { 4 }.await()
+val e: Int = new Retry(2).run { 4 }
+val f: Int = new Cache[String, Int](10, 100L).get("a") { 5 }
+val g: Int = ["a": 1].getOrDefault("a", 3)
+val h: Int = ["a": 1].fold(0) { acc, _, v -> acc + v }
+println(a + b + c + d + e + f + g + h)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assertEquals(0, warnings(result, "W0015").size())
+    }
+
+    test("still warns for a Retry or a Cache whose lambda gives a platform value") {
+      val result = compileWarnings("""
+import { onion.Retry; onion.Cache; }
+val e: Int = new Retry(2).run { JInteger::getInteger("x") }
+val f: Int = new Cache[String, Int](10, 100L).get("a") { JInteger::getInteger("x") }
+println(e + f)
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assertEquals(2, warnings(result, "W0015").size())
+    }
+
     test("does not warn for getOrPut and getOrElse whose lambda gives a primitive") {
       val result = compileWarnings("""
 val memo: Map[Int, Long] = [:]

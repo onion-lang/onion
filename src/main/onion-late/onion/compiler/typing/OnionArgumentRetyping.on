@@ -226,7 +226,7 @@ final class OnionArgumentRetyping {
     // parameter's type, as a typed `val` would (#3255).
     val malleable = new ArrayList[Integer]()
     for var i: Int = 0; i < args.length && i < ps.length; i++ {
-      if isMalleable(args[i]) || isBranching(args[i]) { malleable.add(i) }
+      if isMalleable(args[i]) || isBranching(args[i]) || isCallWithLambda(args[i]) { malleable.add(i) }
     }
     if malleable.isEmpty() { return null }
     val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, ps.length, filter)
@@ -465,7 +465,22 @@ public:
    */
   def isMalleable(e: AST.Expression): Boolean =
     e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall || e is AST.NewObject || e is AST.ListLiteral || e is AST.MapLiteral ||
-      setLiteral(e) != null
+      setLiteral(e) != null || isRepeatedLiteral(e)
+
+  /** `[null] * 9`. */
+  static def isRepeatedLiteral(e: AST.Expression): Boolean = e is AST.Multiplication && (e as AST.Multiplication).lhs() is AST.ListLiteral
+
+  /**
+   * `rows.map { _ -> [] }`: the result of the lambda may say less than the parameter does. Such a
+   * call is typed again only when nothing takes it as it is.
+   */
+  static def isCallWithLambda(e: AST.Expression): Boolean {
+    if !(e is AST.MethodCall) { return false }
+    foreach a in (e as AST.MethodCall).argsList() {
+      if OnionConstructionTyping::closureOf(a) != null { return true }
+    }
+    return false
+  }
 
   /** The list of `[1, 2].toSet`, which is how a set is written down; null for anything else. */
   static def setLiteral(e: AST.Expression): AST.ListLiteral? {

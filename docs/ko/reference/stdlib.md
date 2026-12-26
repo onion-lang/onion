@@ -1276,13 +1276,14 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 - `opt.fold(() -> ifEmpty, v -> ifPresent)`: 하나의 값으로 만듭니다
 - `opt.toList()`: 요소가 없거나 하나인 리스트
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Result 모듈
 
 `onion.Result`가 제공합니다.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: 모든 값을 순서대로 담은 `Ok`, 또는 첫 번째 `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()`: `get()`은 `Err`에서, `getError()`는 `Ok`에서 예외를 던집니다
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 
 `Cli::tryParse(args, specString)`은 `Outcome[String[]]`을 반환합니다. 아무것도 출력하지 않고 종료하지도 않습니다.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## 컬렉션 메서드
 
 리스트, 집합, 맵, 배열에는 임포트 없이 쓸 수 있는 다음 메서드가 있습니다.
@@ -2645,7 +2646,10 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+키가 List나 `Pair`이면 부분별로 차례로 비교합니다. null 키가 맨 앞에 옵니다.
 
 배열도 `List`를 돌려주며, `Int[]`나 `Byte[]`도 그렇습니다. `bytes.map { b -> b & 0xff }`는 `List[Int]`입니다.
 

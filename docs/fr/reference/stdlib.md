@@ -1276,13 +1276,14 @@ Fourni par `onion.Option`.
 - `opt.fold(() -> ifEmpty, v -> ifPresent)` : ramène à une seule valeur
 - `opt.toList()` : liste de zéro ou un élément
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Module Result
 
 Fourni par `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)` : un `Ok` avec toutes les valeurs dans l'ordre, ou le premier `Err` : `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` : `get()` lève une exception sur `Err`, `getError()` sur `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Une entrée d'indicateur correspond à son propre nom et à sa forme kebab-case 
 
 `Cli::tryParse(args, specString)` renvoie un `Outcome[String[]]`. Il n'affiche rien et ne termine pas le programme.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Méthodes des collections
 
 Une liste, un ensemble, une map et un tableau ont ces méthodes sans aucun import :
@@ -2645,7 +2646,10 @@ Une liste, un ensemble, une map et un tableau ont ces méthodes sans aucun impor
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+Une List ou un `Pair` servant de clé se compare élément par élément. Une clé null vient en premier.
 
 Un tableau rend une `List`, y compris un `Int[]` ou un `Byte[]` : `bytes.map { b -> b & 0xff }` est une `List[Int]`.
 

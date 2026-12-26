@@ -1276,13 +1276,14 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 - `opt.fold(() -> ifEmpty, v -> ifPresent)` — tek bir değere indirger
 - `opt.toList()` — sıfır veya bir elemanlı liste
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Result modülü
 
 `onion.Result` ile sağlanır.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: bütün değerleri sırayla içeren `Ok` veya ilk `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()`, `Err` üzerinde; `getError()`, `Ok` üzerinde istisna fırlatır
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Bir bayrak girdisi hem kendi adıyla hem kebab-case yazımıyla eşleşir; böyl
 
 `Cli::tryParse(args, specString)` bir `Outcome[String[]]` döndürür. Ne bir şey yazar ne de programdan çıkar.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Koleksiyon metotları
 
 Bir liste, küme, map ve dizi şu metotlara import olmadan sahiptir:
@@ -2645,7 +2646,10 @@ Bir liste, küme, map ve dizi şu metotlara import olmadan sahiptir:
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+Anahtar bir List veya `Pair` ise parça parça karşılaştırılır. null anahtar en başta gelir.
 
 Bir dizi `List` verir; `Int[]` veya `Byte[]` da öyle: `bytes.map { b -> b & 0xff }` bir `List[Int]` olur.
 

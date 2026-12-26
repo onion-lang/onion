@@ -1276,13 +1276,14 @@ Lo ofrece `onion.Option`.
 - `opt.fold(() -> ifEmpty, v -> ifPresent)`: lo reduce a un solo valor
 - `opt.toList()`: lista de cero o un elemento
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Módulo Result
 
 Lo ofrece `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: un `Ok` con todos los valores en orden, o el primer `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()`: `get()` lanza una excepción con `Err`, `getError()` la lanza con `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Una entrada de indicador coincide con su propio nombre y con su forma kebab-case
 
 `Cli::tryParse(args, specString)` devuelve un `Outcome[String[]]`. No escribe nada ni termina el programa.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Métodos de las colecciones
 
 Una lista, un conjunto, un mapa y un array tienen estos métodos sin importar nada:
@@ -2645,7 +2646,10 @@ Una lista, un conjunto, un mapa y un array tienen estos métodos sin importar na
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+Una List o un `Pair` como clave se compara parte por parte. Una clave null va primero.
 
 Un array devuelve una `List`, también un `Int[]` o un `Byte[]`: `bytes.map { b -> b & 0xff }` es una `List[Int]`.
 

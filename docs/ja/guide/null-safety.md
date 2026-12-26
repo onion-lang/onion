@@ -415,7 +415,7 @@ if n != null { f(n) }
 
 詳細は[仕様](../reference/specification.md)を参照してください。
 
-### null を返し得るライブラリの呼び出し
+### null を返し得るライブラリの呼び出し {#library-calls-that-can-return-null}
 
 「何もない」を null で答える標準ライブラリの呼び出しは、nullable な型を返します。
 結果を確かめずに使うと E0070 になります。

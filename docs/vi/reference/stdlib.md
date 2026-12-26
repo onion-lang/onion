@@ -1276,13 +1276,14 @@ Có trong `onion.Option`.
 - `opt.fold(() -> ifEmpty, v -> ifPresent)` — gộp thành một giá trị
 - `opt.toList()` — danh sách có không hoặc một phần tử
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Module Result
 
 Có trong `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: `Ok` chứa mọi giá trị theo thứ tự, hoặc `Err` đầu tiên: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` ném ngoại lệ khi là `Err`, `getError()` ném ngoại lệ khi là `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Một mục cờ khớp với cả tên của nó lẫn cách viết kebab-case,
 
 `Cli::tryParse(args, specString)` trả về một `Outcome[String[]]`. Nó không in gì và cũng không thoát chương trình.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Phương thức của tập hợp
 
 Danh sách, tập, map và mảng có các phương thức này mà không cần import:
@@ -2645,7 +2646,10 @@ Danh sách, tập, map và mảng có các phương thức này mà không cần
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+Khóa là một List hoặc `Pair` được so sánh từng phần. Khóa null đứng đầu.
 
 Mảng cho lại một `List`, kể cả `Int[]` hoặc `Byte[]`: `bytes.map { b -> b & 0xff }` là một `List[Int]`.
 

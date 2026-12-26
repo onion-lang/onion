@@ -1276,13 +1276,14 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 - `opt.fold(() -> ifEmpty, v -> ifPresent)`: сводит к одному значению
 - `opt.toList()`: список без элементов или из одного элемента
 
-<!-- en: b644eb2294 -->
+<!-- en: 49fd21b570 -->
 ## Модуль Result
 
 Предоставляется `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::all(results)`: `Ok` со всеми значениями по порядку или первый `Err`: `Result::all(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()`: `get()` бросает исключение для `Err`, `getError()` — для `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
 - `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
@@ -2637,7 +2638,7 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 
 `Cli::tryParse(args, specString)` возвращает `Outcome[String[]]`. Он ничего не выводит и не завершает программу.
 
-<!-- en: b804f4e13b -->
+<!-- en: 33da8b06c7 -->
 ## Методы коллекций
 
 У списка, множества, отображения и массива есть эти методы без импорта:
@@ -2645,7 +2646,10 @@ Cli::kebab("makeSample")                // "make-sample": the flag spelling usag
 ```onion
 xs.map { x -> x * 2 }.filter { x -> x > 0 }
 people.sortedBy { p -> p.age() }        // a new List, youngest first
+people.sortedBy { p -> [-p.age(), p.name()] }   // oldest first, then by name
 ```
+
+List или `Pair` в роли ключа сравнивается по частям. Ключ null идёт первым.
 
 Массив тоже возвращает `List`, в том числе `Int[]` и `Byte[]`: `bytes.map { b -> b & 0xff }` — это `List[Int]`.
 

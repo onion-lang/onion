@@ -247,13 +247,14 @@ public:
 
   class AsmConstructorRef(val node: MethodNode, val owner: AsmClassType, val types: MemberTypes) conforms TypedAST.ConstructorRef {
     var named: TypedAST.MethodArgument[]? = null
+    val formals: TypedAST.Type[] = if owner.isOnionOrigin() { types.args } else { ReflectionRefs::withCauses(owner.name(), types.args) }
   public:
     override def isOnionOrigin(): Boolean = owner.isOnionOrigin()
     override synchronized def argumentsWithDefaults(): TypedAST.MethodArgument[] {
       if named == null {
         named = if isOnionOrigin() {
           new RecordedParameters(owner, DefaultNames::CONSTRUCTOR, types.args).read(owner.namesOf(node), null)
-        } else { TypedAST::positional(types.args) }
+        } else { TypedAST::positional(formals) }
       }
       return named!!
     }
@@ -262,7 +263,7 @@ public:
     def name(): String = "<init>"
     override def isVararg(): Boolean = (node.access & Opcodes::ACC_VARARGS) != 0
     override def typeParameters(): TypedAST.TypeParameter[] = types.parameters
-    def getArgs(): TypedAST.Type[] = types.args.clone() as TypedAST.Type[]
+    def getArgs(): TypedAST.Type[] = formals.clone() as TypedAST.Type[]
     def underlying(): MethodNode = node
   }
 

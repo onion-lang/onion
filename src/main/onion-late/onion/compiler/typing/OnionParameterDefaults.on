@@ -172,7 +172,7 @@ public:
     if extMethod == null { return }
     val ext = extMethod as TypedAST.ExtensionMethodDefinition
     host.withMethodTypeParams(node, () -> {
-      val staticMethod: TypedAST.MethodDefinition? = findStaticExtensionMethod(definition, node, ext, receiverType)
+      val staticMethod: TypedAST.MethodDefinition? = findStaticExtensionMethod(definition, node, ext)
       if staticMethod != null && !host.hasPredefined(staticMethod as TypedAST.MethodDefinition) {
         val sm = staticMethod as TypedAST.MethodDefinition
         val used = new UsedNameSet()
@@ -204,13 +204,17 @@ public:
     }
   }
 
+  /**
+   * The static method the outline made for `extMethod`. The two share their type objects, so they
+   * are compared by the receiver type of `extMethod`: `T[]` resolved again is another object.
+   * There is always one. Its body would be left empty without a word otherwise.
+   */
   def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration,
-                                extMethod: TypedAST.ExtensionMethodDefinition, receiverType: TypedAST.Type): TypedAST.MethodDefinition {
+                                extMethod: TypedAST.ExtensionMethodDefinition): TypedAST.MethodDefinition {
     foreach m in host.methodsNamed(definition, node.name()) {
-      if host.isStatic(m.modifier()) && sameArguments(m, extMethod, receiverType) { return m as TypedAST.MethodDefinition }
+      if host.isStatic(m.modifier()) && sameArguments(m, extMethod, extMethod.receiverType()) { return m as TypedAST.MethodDefinition }
     }
-    val absent: TypedAST.MethodDefinition? = null
-    return absent as TypedAST.MethodDefinition
+    throw new IllegalStateException("no static method for the extension method " + node.name())
   }
 
   def buildArgumentsWithDefaults(args: AST.Argument[], argTypes: TypedAST.Type[], recordUsage: java.util.function.Consumer[String],

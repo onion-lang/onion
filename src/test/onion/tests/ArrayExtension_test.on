@@ -1,0 +1,61 @@
+import {
+  regression.ShellSuite
+}
+
+/** An extension block over `T[]`, and the methods the library adds to arrays. */
+class ArrayExtensionSpec extends ShellSuite {
+public:
+  def printed(source: String): String = captureScript(source, "None", []).output().trim()
+
+  def this {
+    test("the body of a method over T[] runs") {
+      assertEquals("7", printed("""
+extension[T] T[] { def answer(): Int = 7 }
+println(new String[1].answer())
+"""))
+    }
+
+    test("a method over T[] writes into the array") {
+      assertEquals("[a, z]", printed("""
+extension[T] T[] {
+  def putLast(v: T): T { this[this.length - 1] = v; return this[this.length - 1] }
+}
+val xs = new String[2]
+xs[0] = "a"
+xs.putLast("z")
+println(xs.toList)
+"""))
+    }
+
+    test("a method over T[] takes a default argument") {
+      assertEquals("6", printed("""
+extension[T] T[] { def sizeAnd(n: Int = 5): Int = this.length + n }
+println(new String[1].sizeAnd())
+"""))
+    }
+
+    test("a mistake in the body of a method over T[] is reported") {
+      assertFailure(-1, runScript("extension[T] T[] { def bad(): String = \"x\" + nowhere }", "None"))
+    }
+
+    test("fill puts a value in every place") {
+      assertEquals("[4, 4] [x, x] [1.5] [true]", printed("""
+val ns = new Int[2]; ns.fill(4)
+val ss = new String[2]; ss.fill("x")
+val ds = new Double[1]; ds.fill(1.5)
+val bs = new Boolean[1]; bs.fill(true)
+println(ns.toList.toString() + " " + ss.toList + " " + ds.toList + " " + bs.toList)
+"""))
+    }
+
+    test("toMap takes a function for the key and one for the value") {
+      assertEquals("{a=1, bb=2}", printed("""println(["a", "bb"].toMap({ s -> s }, { s -> s.length }))"""))
+    }
+
+    test("relativeName gives a path as seen from a directory") {
+      assertEquals("css/a.css", printed("""println(Files::relativeName("site", "site/css/a.css"))"""))
+    }
+  }
+}
+
+new ArrayExtensionSpec().run()

@@ -307,6 +307,20 @@ public:
 }
 ```
 
+### An Exception of Your Own
+
+Hand the message and the cause on to the superclass. The cause may be left out:
+
+```onion
+class DeployFailed(msg: String, cause: Throwable? = null) extends RuntimeException(msg, cause)
+
+try {
+  throw new DeployFailed("no space left")
+} catch e: DeployFailed {
+  println(e.getMessage())
+}
+```
+
 ### What a Constructor's Arguments May Not Do
 
 The object does not exist yet while its delegation arguments are being evaluated,

@@ -1835,6 +1835,7 @@ Files::joinPath("a/b", "c.txt")        // "a/b/c.txt"
 Files::ext("report.txt")               // "txt"   (extension, keyword-safe name)
 Files::stem("report.txt")              // "report"
 Files::withExtension("report.txt", "md")   // "report.md"
+Files::relativeName("site", "site/css/a.css")   // "css/a.css", always with /
 ```
 
 ### Watching Files
@@ -2723,6 +2724,7 @@ xs + ys                           // same as concat (also xs.plus(ys), xs += ys)
 xs.associateBy { x -> key(x) }    // Map key -> element; a later element wins a shared key
 xs.associateWith { x -> f(x) }    // Map element -> f(element), in order
 xs.toMap { x -> new Pair(k, v) }  // Map of the pairs, in order; the later one wins
+xs.toMap({ x -> k }, { x -> v })  // the same, from one function for the key and one for the value
 xs.indexOfFirst { x -> x > 6 }    // index of the first match, or -1
 xs.maxOrNull()  // like max()/min(), but null for an empty list
 xs.minOrNull()
@@ -2774,6 +2776,7 @@ xs.size()                         // element count
 m.get("key")                      // value for "key", or null if absent
 m.containsKey("key")              // true if the map has a "key" entry
 args.toList                       // a Java array (e.g. main's String[]) as a List
+arr.fill(0)                       // puts 0 in every place of an array
 xs.toIntArray                     // a List[Int] as an Int[]; also toLongArray, toDoubleArray, toByteArray
 ```
 

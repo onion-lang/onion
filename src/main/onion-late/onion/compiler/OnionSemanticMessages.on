@@ -1047,6 +1047,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "sortByDescending" => return "sortedByDescending"
       case "sorted" | "sortWith" | "toSorted" => return "sortedWith"
       case "forall" => return "all"
+      case "keyBy" | "indexBy" => return "associateBy"
       case "joinToString" => return "join"
       case "foldLeft" => return "fold"
       case "inject" => return "fold"
@@ -1151,12 +1152,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "join" || name == "path" { return "joinPath" }
       if name == "baseName" || name == "nameWithoutExtension" { return "stem" }
       if name == "tempDir" || name == "createTempDirectory" || name == "tempDirectory" { return "createTempDir" }
-      if name == "mkdir" || name == "createDirectories" || name == "createDirectory" { return "mkdirs" }
+      if name == "mkdir" || name == "createDirs" || name == "makeDirs" || name == "createDirectories" || name == "createDirectory" { return "mkdirs" }
       if name == "lines" || name == "readAllLines" { return "readLines" }
       if name == "remove" || name == "unlink" { return "delete" }
+      if ["deleteRecursively", "deleteRecursive", "removeDir", "rmtree", "deleteDirectory", "removeAll"].contains(name) { return "deleteDir" }
+      if name == "relativize" || name == "relativePath" { return "relativeName" }
+      if name == "listDir" || name == "listdir" || name == "readDir" { return "list" }
       if name == "rename" { return "move" }
       if name == "extension" || name == "extname" || name == "getExtension" { return "ext" }
     }
+    if owner == "onion.Archive" && ["list", "listEntries", "names"].contains(name) { return "entries" }
+    if owner == "onion.Archive" && ["extract", "unpack", "extractAll"].contains(name) { return "unzip" }
     if owner == "onion.Config" && name == "parse" { return "parseJson" }
     if owner == "onion.Rand" && ["pick", "element", "choose"].contains(name) { return "choice" }
     if owner == "onion.Rand" && ["int", "integer", "randint", "randInt", "between"].contains(name) { return "nextInt(min, max)" }

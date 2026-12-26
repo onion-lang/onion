@@ -275,9 +275,8 @@ public:
     (node is AST.ReturnExpression)
   def extensionBlockOf(node: AST.MethodDeclaration): AST.BlockExpression =
     node.block()
-  def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration, extMethod: TypedAST.ExtensionMethodDefinition,
-                                receiverType: TypedAST.Type): TypedAST.MethodDefinition =
-    pass.parameterDefaults().findStaticExtensionMethod(definition, node, extMethod, receiverType)
+  def findStaticExtensionMethod(definition: TypedAST.ClassDefinition, node: AST.MethodDeclaration, extMethod: TypedAST.ExtensionMethodDefinition): TypedAST.MethodDefinition =
+    pass.parameterDefaults().findStaticExtensionMethod(definition, node, extMethod)
   def assignedNames(args: AST.Argument[], body: AST.Node): Object =
     if body == null { namesSet(args) } else { bodyContext.assignedNames(body) }
   def namesContain(names: Object, name: String): Boolean =

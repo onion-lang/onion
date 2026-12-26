@@ -213,6 +213,20 @@ public:
 }
 ```
 
+### 自作の例外
+
+メッセージと原因を、親クラスにそのまま渡します。原因は省略できます。
+
+```onion
+class DeployFailed(msg: String, cause: Throwable? = null) extends RuntimeException(msg, cause)
+
+try {
+  throw new DeployFailed("no space left")
+} catch e: DeployFailed {
+  println(e.getMessage())
+}
+```
+
 ### コンストラクタ引数の中でできないこと
 
 委譲引数を評価している時点ではオブジェクトがまだ存在しないので、`: this(...)` や

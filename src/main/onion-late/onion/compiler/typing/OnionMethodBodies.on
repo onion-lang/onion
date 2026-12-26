@@ -263,10 +263,7 @@ public:
     if extMethod == null { return }
     val ext = extMethod as TypedAST.ExtensionMethodDefinition
     host.withMethodTypeParams(node) {
-      val staticMethod: TypedAST.MethodDefinition? = host.findStaticExtensionMethod(definition, node, ext, receiverType)
-      if staticMethod != null {
-        processExtensionMethodBody(ext, staticMethod as TypedAST.MethodDefinition, node, receiverType)
-      }
+      processExtensionMethodBody(ext, host.findStaticExtensionMethod(definition, node, ext), node, receiverType)
     }
   }
 

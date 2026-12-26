@@ -2597,6 +2597,7 @@ f.csv()                                // List of List of String（Csv::parse �
 f.xml()                                // ファイルを Xml::parseBytes したもの
 f.toml()                               // テキストを Toml::parse したもの
 f.yaml()                               // テキストを Yaml::parse したもの
+f.csv(Order::doc())                    // Outcome[List[Order]]（Csv::parse を参照）
 f.csvRows()                            // List of Map、ヘッダー -> 値（Csv::parseWithHeader を参照）
 
 f.write("new content")                 // ファイルの内容を置き換える
@@ -2641,6 +2642,28 @@ Csv::columnByName(recs, "age")                // ヘッダー名で1列取得
 val out  = Csv::stringify(rows)               // rows -> CSV テキスト
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeader の逆）
 ```
+
+行を自分のレコードとして読むには、レコードの JSON の shape を渡します：
+
+```onion
+enum Kind { FOOD, RENT }
+record Order(id: Int, orderDate: java.time.LocalDate, amount: java.math.BigDecimal, kind: Kind, note: String?) {
+  shape doc = json
+}
+
+Csv::parse(text, Order::doc()) match {
+  case Ok(orders) => println(orders.map { o -> o.amount() }.sum)
+  case Bad(defects) => println(defects.join("\n"))   // <input>:3: amount: expected a decimal number, found "x"
+}
+print(Csv::stringify(orders, Order::doc()))          // 逆方向。ヘッダー行も付く
+val fromFile = file"orders.csv".csv(Order::doc())    // defect がファイル名を示す
+```
+
+- `orderDate` は、列 `orderDate` を読みます。その列がなければ、大文字小文字、空白、`_`、`-` だけが違う列（`order_date` や `Order Date`）を読みます。
+- 空のセルは、`T?` なら null、既定値のある成分なら既定値になります。
+- ほかの列と空行は読み飛ばします。
+- 合わないセルは、最初の1つだけでなく、すべて報告します。
+- 成分に書けるのは、スカラー、日付、enum、`BigDecimal` です。リストとレコードは書けません。
 
 メモリに収まらない大きなファイルは、1行ずつ読みます：
 

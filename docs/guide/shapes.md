@@ -372,7 +372,11 @@ for a component name the shape does not have.
 val one  = file"person.json".read(Person::doc())
 val many = file"access.log".eachLine(Access::common())
 val api  = http"https://example.com/p".read(Person::doc())
+val rows = file"people.csv".csv(Person::doc())      // a List[Person], one for each row
 ```
+
+A CSV file is read through a `json` shape whose components are single values; see
+[the Csv module](../reference/stdlib.md#csv-module).
 
 Every defect carries the path or URL, so a failure says *which* resource. An unreadable
 file is a defect too, not an exception — reading something that might not be there is the

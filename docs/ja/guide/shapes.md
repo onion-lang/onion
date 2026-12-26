@@ -369,7 +369,11 @@ val schema = Summary::doc()
 val one  = file"person.json".read(Person::doc())
 val many = file"access.log".eachLine(Access::common())
 val api  = http"https://example.com/p".read(Person::doc())
+val rows = file"people.csv".csv(Person::doc())      // List[Person]。1 行につき 1 つ
 ```
+
+CSV は、成分がどれも単独の値である `json` の shape で読みます。詳しくは
+[Csv モジュール](../reference/stdlib.md#csv-モジュール)を見てください。
 
 すべての defect がパスまたは URL を持つので、失敗が*どの*リソースのものか分かります。
 読めないファイルも例外ではなく defect です。存在しないかもしれないものを読むのは、

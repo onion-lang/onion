@@ -533,6 +533,8 @@ final class OnionOutlinePass {
     // and by a config shape (a missing key reads as null) (#1967, #1969).
     val valueReadable = JsonShapeComponents::isValue(argType)
     foreach sc in shapes {
+      // A clause of an unknown format has its own error (E0076).
+      if sc.source() is AST.FormatSource && !ShapeFormats::isSupported((sc.source() as AST.FormatSource).format()) { continue }
       val readable = (jsonReadable && isStructuredClause(run, sc)) || (valueReadable && (isRegexClause(sc) || isConfigClause(sc)))
       if !readable { return sc }
     }

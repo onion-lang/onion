@@ -1912,6 +1912,7 @@ f.csv()                                // List of List of String (see Csv::parse
 f.xml()                                // Xml::parseBytes of the file
 f.toml()                               // Toml::parse of the text
 f.yaml()                               // Yaml::parse of the text
+f.csv(Order::doc())                    // Outcome[List[Order]] (see Csv::parse)
 f.csvRows()                            // List of Map, header -> value (see Csv::parseWithHeader)
 
 f.write("new content")                 // replaces the file's contents
@@ -2286,6 +2287,28 @@ Csv::columnByName(recs, "age")                // one header-named column
 val out  = Csv::stringify(rows)               // rows -> CSV text
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
+
+To read the rows as records of your own, pass the record's JSON shape:
+
+```onion
+enum Kind { FOOD, RENT }
+record Order(id: Int, orderDate: java.time.LocalDate, amount: java.math.BigDecimal, kind: Kind, note: String?) {
+  shape doc = json
+}
+
+Csv::parse(text, Order::doc()) match {
+  case Ok(orders) => println(orders.map { o -> o.amount() }.sum)
+  case Bad(defects) => println(defects.join("\n"))   // <input>:3: amount: expected a decimal number, found "x"
+}
+print(Csv::stringify(orders, Order::doc()))          // the other way, with a header row
+val fromFile = file"orders.csv".csv(Order::doc())    // the defects name the file
+```
+
+- `orderDate` reads the column `orderDate`. Without one, it reads the column that differs only in case, spaces, `_` and `-`, such as `order_date` or `Order Date`.
+- An empty cell is null for a `T?`, and the default for a component with one.
+- Other columns and blank lines are skipped.
+- Every cell that does not fit is reported, not only the first.
+- A component is a scalar, a date, an enum or a `BigDecimal`, not a list or a record.
 
 For a file too large to hold, read it row by row:
 

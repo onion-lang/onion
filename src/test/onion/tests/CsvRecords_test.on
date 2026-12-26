@@ -1,0 +1,74 @@
+import {
+  java.math.BigDecimal
+  java.time.LocalDate
+  onion.Csv
+  onion.Files
+  onion.test.FunSuite
+}
+
+enum Spending { FOOD, RENT }
+record Order(id: Int, orderDate: LocalDate, amount: BigDecimal, kind: Spending, note: String?, qty: Int = 1) { shape doc = json }
+record Note(title: String, tags: List[String]) { shape doc = json }
+record Word(text: String) { shape doc = json }
+
+/** CSV rows as records, through the record's JSON shape. */
+class CsvRecordsSpec extends FunSuite {
+  val text: String = "id,Order Date,amount,kind,note,extra\n" +
+    "1,2026-01-02,12.50,FOOD,\"a, b\",x\n2,2026-01-03,7,RENT,,\n\n3,2026-02-01,3,FOOD\n"
+
+  def defects(csv: String): List[String] = Csv::parse(csv, Order::doc()).defects().map { d -> d.toString() }
+
+public:
+  def this {
+    test("a row is a record; an empty cell is null or the default") {
+      val orders = Csv::parse(text, Order::doc()).get()
+      assertEquals(3, orders.size)
+      assertEquals(new Order(1, LocalDate::of(2026, 1, 2), new BigDecimal("12.50"), Spending::FOOD, "a, b", 1), orders[0])
+      assertEquals(null, orders[1].note())
+      assertEquals(null, orders[2].note())
+      assertEquals(1, orders[1].qty())
+    }
+
+    test("what stringify writes, parse reads back") {
+      val orders = Csv::parse(text, Order::doc()).get()
+      val written = Csv::stringify(orders, Order::doc())
+      assertEquals("id,orderDate,amount,kind,note,qty", written.lines().toList()[0])
+      assertEquals(orders, Csv::parse(written, Order::doc()).get())
+      assertEquals("id,orderDate,amount,kind,note,qty\n", Csv::stringify([], Order::doc()))
+    }
+
+    test("every bad cell is reported with the line its row starts on") {
+      val found = defects("id,order_date,amount,kind\n1,2026-13-01,x,FOOD\n\"2\n\",2026-01-01,1,GAS\n,2026-01-01,1,RENT\n")
+      assertEquals(["<input>:2: orderDate", "<input>:2: amount", "<input>:3: id", "<input>:3: kind", "<input>:5: id"],
+        found.map { d -> d.split(": expected")[0] })
+    }
+
+    test("a missing column is reported once, an ambiguous one too, and an exact name wins") {
+      assertEquals(["<input>:1: orderDate: expected a column, found absent"], defects("id,amount,kind\n1,1,FOOD\n2,1,FOOD\n"))
+      assertEquals(["<input>:1: id: expected one column, found 2 columns"], defects("ID,Id,orderDate,amount,kind\n"))
+      val row = "ID,id,orderDate,amount,kind\n7,8,2026-01-01,1,FOOD\n"
+      assertEquals(8, Csv::parse(row, Order::doc()).get()[0].id())
+    }
+
+    test("an empty cell of a String is an empty text, and a single column keeps blank lines") {
+      assertEquals(["a", "", "b"], Csv::parse("text\na\n\nb\n", Word::doc()).get().map { w -> w.text() })
+    }
+
+    test("a shape with a list is refused") {
+      intercept(IllegalArgumentException::class) { Csv::parse("title,tags\n", Note::doc()) }
+      intercept(IllegalArgumentException::class) { Csv::stringify([new Note("a", [])], Note::doc()) }
+    }
+
+    test("a file names itself, and a missing one is a defect") {
+      val dir = Files::createTempDir("csv-records")
+      val path = dir + "/orders.csv"
+      Files::writeText(path, text)
+      assertEquals(3, file(path).csv(Order::doc()).get().size)
+      Files::writeText(path, "id,orderDate,amount,kind\nx,2026-01-01,1,FOOD\n")
+      assert(file(path).csv(Order::doc()).defects()[0].toString().startsWith(path + ":2: id"))
+      assertEquals(1, file(dir + "/none.csv").csv(Order::doc()).defects().size)
+    }
+  }
+}
+
+new CsvRecordsSpec().run()

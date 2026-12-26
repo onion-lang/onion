@@ -287,7 +287,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val parts = (entry as String).split("\\|")
     val args = new ArrayList[String]()
     for var i: Int = 1; i < parts.length; i++ { args.add(argument(parts[i], items)) }
-    return format(message(parts[0]), args)
+    val text = format(message(parts[0]), args)
+    if name == "SHAPE_FORMAT_UNKNOWN" && str(items[0]).equalsIgnoreCase("csv") {
+      return appendSuggestion(text, message("suggestion.csvShape"))
+    }
+    return text
   }
 
   // ---- Types the hints look at ----

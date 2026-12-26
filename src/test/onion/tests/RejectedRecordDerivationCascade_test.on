@@ -72,6 +72,10 @@ println(T::doc().parse("x"))
 """, "E0076")
     }
 
+    test("an unknown shape format says nothing of the components, a date among them") {
+      assertOnly("record T(day: java.time.LocalDate, note: String?) { shape row = csv }\nprintln(1)\n", "E0076")
+    }
+
     // from re"..."
     test("an unsupported component leaves parse/parseAll callable: one E0061") {
       assertOnly(

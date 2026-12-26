@@ -67,7 +67,7 @@ Save it as `count.on` and run it with `onion count.on`.
 |---|---|
 | `Path(p).read_text()` | `file(p).text()` |
 | `for line in open(p):` | `Files::eachLine(p) { line -> ... }` |
-| `csv.DictReader(open(p))` | `file(p).csvRows()`, or `Csv::withRecords(p) { rows -> ... }` for a large file |
+| `csv.DictReader(open(p))` | `file(p).csvRows()`, `file(p).csv(Order::doc())` for records, or `Csv::withRecords(p) { rows -> ... }` for a large file |
 | `json.loads(s)` | `Json::parse(s)`, or a record with `shape doc = json` |
 | `requests.get(url).text` | `Http::get(url)` |
 | `subprocess.run([...])` | `Proc::run("git", "status")` |

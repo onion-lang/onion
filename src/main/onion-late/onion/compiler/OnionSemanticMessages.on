@@ -346,12 +346,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
    * to convert first (`toList()`, or `boxed().toList()` for a primitive stream).
    */
   static def streamToListHint(t: Object, name: String): String? {
-    if !isListOnlyName(name) || !isClassType(t) { return null }
+    if !(isListOnlyName(name) || name == "toList") || !isClassType(t) { return null }
     val ct = asClassType(t)
     if !implementsType(ct, "java.util.stream.BaseStream") { return null }
     val primitive = implementsType(ct, "java.util.stream.IntStream") || implementsType(ct, "java.util.stream.LongStream") ||
       implementsType(ct, "java.util.stream.DoubleStream")
     val conversion = if primitive { "boxed().toList()" } else { "toList()" }
+    // A stream of numbers has no `toList()` of its own.
+    if name == "toList" { return if primitive { format1(message("suggestion.didYouMean"), conversion) } else { null } }
     return format1(message("suggestion.didYouMean"), conversion + "." + name)
   }
 

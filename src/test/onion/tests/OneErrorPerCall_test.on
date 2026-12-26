@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** A call that failed for a reason already told is not reported a second time as "not found". */
+class OneErrorPerCallSpec extends ShellSuite {
+  def reported(source: String): String = String::valueOf(errorCodes(source, "Test.on", 10))
+
+public:
+  def this {
+    test("an element type without a Numeric instance is one error") {
+      assertEquals("[E0119]", reported("println([\"a\", \"b\"].sum)\n"))
+      assertEquals("[E0119]", reported("println([\"a\", \"b\"].sum())\n"))
+    }
+
+    test("an element type that does not fit is one error, and names the whole types") {
+      assertEquals("[E0000]", reported("println([\"a\", \"b\"].average)\n"))
+      assert(messages("println([\"a\", \"b\"].average)\n", "Test.on", 10, "\n").contains("List[Number]"))
+    }
+
+    test("errors at other places all stay") {
+      assertEquals("[E0119, E0119, E0002]", reported("println([\"a\"].sum)\nprintln([\"b\"].sum)\nprintln(nope)\n"))
+    }
+
+    test("a function in a record or a field, called with the wrong number of arguments, is named by its type") {
+      val inRecord = "record P(run: (Int) -> Int)\nval p = new P((x: Int) -> x + 1)\nprintln(p.run(1, 2))\n"
+      val inField = "class P { public: val run: (Int) -> Int = (x: Int) -> x + 1 }\nprintln(new P().run(1, 2))\n"
+      val safe = "record P(run: (Int) -> Int)\ndef f(p: P?): void { println(p?.run(1, 2)) }\n"
+      foreach source in [inRecord, inField, safe] {
+        assertEquals("[E0005]", reported(source))
+        assert(messages(source, "Test.on", 10, "\n").contains("Int -> Int"), source)
+      }
+    }
+
+    test("a primitive stream says how it becomes a list") {
+      assert(messages("println(\"abc\".chars().toList())\n", "Test.on", 10, "\n").contains("boxed().toList()"))
+    }
+  }
+}
+
+new OneErrorPerCallSpec().run()

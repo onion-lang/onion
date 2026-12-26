@@ -272,17 +272,25 @@ public:
     val count = node.argsList().size()
     if targetType.isArrayType() || !node.typeArgsList().isEmpty() || hasNamedArguments(node.argsList()) { return null }
     val component = heldByComponent(name, count, target, targetType)
-    if component != null { return if takesArguments(component as TypedAST.Term, count) { component } else { null } }
+    // With another number of arguments too: "a function of type Int -> Int does not take (Int, Int)".
+    if component != null { return if isFunction(component as TypedAST.Term) { component } else { null } }
     val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
     if field == null { return null }
     val f = field as TypedAST.FieldRef
     if (f.modifier() & AST::M_STATIC()) != 0 || !isAccessibleVia(f, definition(), target.`type`()) { return null }
     val subst = TypeSubstitution::hierarchySubstitution(target.`type`(), f.affiliation(), TypeSubstitution::isSelfReceiver(target))
     val held = TypeSubst::withCast(new TypedAST.RefField(target, f), TypeSubst::result(f.`type`(), subst, TypeSubstitution::noSubst()))
-    if !takesArguments(held, count) { return null }
+    if !isFunction(held) { return null }
     if candidatesOf(targetType, name).length > 0 || this.calls.extensions().collect(targetType, name, target).length > 0 { return null }
     if count == 0 && (candidatesOf(targetType, getter(name)).length > 0 || candidatesOf(targetType, getterBoolean(name)).length > 0) { return null }
+    // `p.run()` may also be meant as a read of the field: that has a hint of its own.
+    if count == 0 && !takesArguments(held, 0) { return null }
     return held
+  }
+
+  static def isFunction(held: TypedAST.Term): Boolean {
+    val t = held.`type`()
+    return t is TypedAST.ClassType && (t as TypedAST.ClassType).name().startsWith("onion.Function")
   }
 
   /** Whether `held` is a function of `count` parameters. */

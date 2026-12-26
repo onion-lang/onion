@@ -166,7 +166,7 @@ public:
     test("sort() needs Comparable elements: a compile error otherwise") {
       val codes = errorCodes(program("""    val objs: List[Object] = [new Object()]
     return "" + objs.sort()"""))
-      assert(codes.contains("E0005"))
+      assert(codes.contains("E0000"))
     }
 
     test("sort(comparator) is java.util.List's own: in place, as a statement") {

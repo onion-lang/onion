@@ -134,6 +134,8 @@ public:
   }
   def addFlowNarrowing(context: LocalContext, name: String, tp: TypedAST.Type): void =
     context.addFlowNarrowing(name, tp)
+  /** The non-null type of a nullable top-level `var` a check can settle; null for any other name. */
+  def topLevelNonNull(name: String): TypedAST.Type = body.topLevelNonNull(name)
   def block(statements: TypedAST.ActionStatement[]): TypedAST.ActionStatement =
     new TypedAST.StatementBlock(null, statements)
   def setLocal(location: Location, index: Int, tp: TypedAST.Type, value: TypedAST.Term): TypedAST.ActionStatement =

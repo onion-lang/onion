@@ -368,12 +368,17 @@ final class OnionBlockElements {
 
   // ------------------------------------------------------------------ while, do-while, for
 
-  /** `v` of `(v = e) != null` when `v` is a mutable nullable local, with its non-null type (#289). */
+  /** `v` of `(v = e) != null` when `v` is a mutable nullable variable, with its non-null type (#289). */
   def assignInConditionNarrowing(condition: AST.Expression, context: LocalContext): void {
     val name: String? = host.assignInConditionTarget(condition)
     if name == null { return }
     val binding: Object? = context.lookup(name as String)
-    if binding == null { return }
+    if binding == null {
+      // A top-level `var` that only the script's own statements write counts as a local.
+      val settled: TypedAST.Type? = host.topLevelNonNull(name as String)
+      if settled != null { host.addFlowNarrowing(context, name as String, settled as TypedAST.Type) }
+      return
+    }
     val b = binding as ClosureLocalBinding
     if !b.isMutable() { return }
     val tp: Object = b.tp()

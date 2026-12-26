@@ -149,12 +149,38 @@ public:
       problems.add(new CompileError(file, position, message, error.errorCode(), ctx))
     }
     if problems.size() >= threshold {
-      throw new CompilationException(java.util.List::copyOf(problems))
+      throw new CompilationException(java.util.List::copyOf(withoutEchoes()))
     }
   }
 
   def getProblems(): CompileError[] = problems.toArray(new CompileError[0])
   def problemCount(): Int = problems.size()
+
+  /**
+   * The problems to show. A call that failed for a reason already told is not also "not found",
+   * and one mismatch at a place is enough: the last one, which names the whole types.
+   */
+  def withoutEchoes(): ArrayList[CompileError] {
+    val failed = new HashSet[Site]()
+    val shown = new ArrayList[CompileError]()
+    foreach e in problems {
+      val at = e.location()
+      val code = e.errorCodeOrNull()
+      if at != null {
+        val echo = !failed.add(new Site(e.sourceFile(), at!!))
+        if echo && (code == "E0004" || code == "E0005") { continue }
+        if echo && code == "E0000" {
+          for var i: Int = 0; i < shown.size(); i++ {
+            val earlier = shown[i]
+            if earlier.errorCodeOrNull() == "E0000" && earlier.location() == at && earlier.sourceFile() == e.sourceFile() { shown[i] = e }
+          }
+          continue
+        }
+      }
+      shown.add(e)
+    }
+    return shown
+  }
 
   /** A later E0037 explains both candidates of the E0006 at each matching call (#3494). */
   def dropAmbiguityExplainedBy(abstractOwner: Object, implOwner: Object, name: String, implArgs: TypedAST.Type[]): void {

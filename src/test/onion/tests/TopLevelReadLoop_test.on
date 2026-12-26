@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/** `while (line = r.readLine()) != null` settles a script's own variable, as it does a local. */
+class TopLevelReadLoopSpec extends ShellSuite {
+  val head: String = "val r = new java.io.BufferedReader(new java.io.StringReader(\"a\\nbcd\"))\nvar line: String? = null\n"
+
+public:
+  def this {
+    test("the body reads the variable as not null") {
+      assertEquals("1\n3\n", captureScript(head + "while (line = r.readLine()) != null { println(line.length()) }\n", "None", []).output().replace("\r", ""))
+    }
+
+    test("an assignment in the body ends it") {
+      val source = head + "while (line = r.readLine()) != null { line = null; println(line.length()) }\n"
+      assertEquals("[E0070]", String::valueOf(errorCodes(source, "Test.on", 10)))
+    }
+
+    test("a variable that a function assigns stays nullable") {
+      val source = head + "def clear(): void { line = null }\nwhile (line = r.readLine()) != null { clear(); println(line.length()) }\n"
+      assertEquals("[E0070]", String::valueOf(errorCodes(source, "Test.on", 10)))
+    }
+  }
+}
+
+new TopLevelReadLoopSpec().run()

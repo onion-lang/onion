@@ -53,8 +53,8 @@ println(none.average() + " " + none.averageBy { x -> x } + " " + none.isEmpty() 
     }
 
     test("the elements must be comparable, or numbers") {
-      assert(codes("val s: Set[Object] = [new Object()].toSet()\nprintln(s.min())").contains("E0005"))
-      assert(codes("val s: Set[String] = [\"a\"].toSet()\nprintln(s.average())").contains("E0005"))
+      assert(codes("val s: Set[Object] = [new Object()].toSet()\nprintln(s.min())").contains("E0000"))
+      assert(codes("val s: Set[String] = [\"a\"].toSet()\nprintln(s.average())").contains("E0000"))
     }
   }
 }

@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.Absent
   onion.compiler.AST
   onion.compiler.LocalContext
   onion.compiler.TypedAST
@@ -23,6 +24,7 @@ final class ConstructionHost(val typing: Typing, bodyContext: BodyTypingContext,
   // A vararg failure reported here must not produce a second not-found diagnostic.
   val sentinel: Object = new Object()
 public:
+  def triesAgain(node: AST.Node): Boolean = body.triesAgain(node)
   def reported(): Object =
     sentinel
   def typedQuietly(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
@@ -131,6 +133,32 @@ public:
       result[i] = bindings.get(name)
     }
     return result
+  }
+  /**
+   * `args` with the gaps at `lambdas` filled: `(r, c) -> r * 3 + c` typed against what the other
+   * arguments of `new Matrix(2, 3, ..)` leave of its parameter. Null when a lambda waits for a type
+   * nothing gives, has an error, or leaves its result open.
+   */
+  def withWaitingLambdas(node: AST.NewObject, raw: TypedAST.ClassType, candidate: TypedAST.ConstructorRef, formals: TypedAST.Type[],
+                         args: TypedAST.Term[], lambdas: java.util.List[Integer], nodes: AST.Expression[], context: LocalContext, quietly: Boolean): TypedAST.Term[]? {
+    val synthetic = new TypedAST.MethodDefinition(node.location(), candidate.modifier(), raw, "<init>", formals, raw, null, raw.typeParameters())
+    val names = new java.util.HashSet[String]()
+    foreach p in raw.typeParameters() { names.add(p.name()) }
+    val none = TypeSubstitution::noSubst()
+    val slotsUnder = (given: TypedAST.Term[]) -> {
+      val known = GenericMethodTypeArguments::inferWithoutDefaults(typing, node, synthetic, given, none, null)
+      val slots = new TypedAST.Type[formals.length]
+      for var i: Int = 0; i < slots.length; i++ { slots[i] = TypeSubstitution::substituteType(formals[i], none, known, false) }
+      return slots
+    }
+    val completed = () ->
+      LambdaArguments::complete(synthetic, args, lambdas, slotsUnder.call(args), slotsUnder, (i: Int, slot: TypedAST.Type) -> {
+        if LambdaArguments::waits(slot, names) { return Absent::noTerm() }
+        val term: TypedAST.Term? = body.typed(nodes[i], context, slot)
+        if term != null && OpenTypeVariables::mentions((term as TypedAST.Term).`type`(), bodyContext.typeParams()) { return Absent::noTerm() }
+        return term as TypedAST.Term
+      })
+    return if quietly { typing.withSuppressedReporting(() -> completed.call()) } else { completed.call() }
   }
   def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =
     typing.checkInferredTypeArgumentBounds(node.typeRef(), applied as TypedAST.AppliedClassType)

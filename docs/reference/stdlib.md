@@ -1245,9 +1245,10 @@ Provided via `onion.Result`.
 - `Result::ok(value)` / `Result::err(error)`
 - `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
 - `Result::all(results)` — `Ok` with every value in order, or the first `Err`: `Result::all(lines.map(parse))`
+- `Result::partition(results)` — every value and every error: `val (rows, problems) = Result::partition(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` throws on `Err`, `getError()` throws on `Ok`
 - `res.map(f)` / `res.mapError(f)` / `res.flatMap(f)` / `res.toOption()`
-- `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()`
+- `res.getOrElse(default)` / `res.orElseGet(() -> default)` / `res.orNull()` / `res.errorOrNull()`
 - `res.getOrThrow()` / `res.getOrThrow(e -> customException)` — throws the error (wrapped if not a `Throwable`) or a mapped exception
 - `res.forEach(action)` / `res.forEachError(action)`
 - `res.fold(e -> ifErr, v -> ifOk)` — collapse to a single value

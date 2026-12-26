@@ -29,6 +29,18 @@ public:
       assert(codes("println(new Lru(2, (k: String) -> { throw new Exception(\"no\") }))") == ["E0066"])
     }
 
+    test("a lambda without parameter types takes them from the other arguments") {
+      val grid = "class Grid[T](val rows: Int, val cols: Int, val fill: (Int, Int) -> T) {\npublic:\n  def at(r: Int, c: Int): T = this.fill.call(r, c)\n}\n"
+      assert(output(grid + "val g = new Grid(2, 3, (r, c) -> r * 3 + c)\nval n: Int = g.at(1, 2) + 1\nprintln(n)") == "6")
+      assert(output(grid + "println(new Grid(rows = 1, cols = 1, fill = (r, c) -> \"z\").at(0, 0).length())") == "1")
+      val conv = "class Conv[A, B](val a: A, val f: A -> B, val g: B -> String) {\npublic:\n  def run(): String = this.g.call(this.f.call(a))\n}\n"
+      assert(output(conv + "println(new Conv(\"abc\", s -> s.length(), n -> \"n\" + (n + 1)).run())") == "n4")
+    }
+
+    test("an error in such a lambda is the only one reported") {
+      assert(codes("class G[T](val n: Int, val f: Int -> T) {}\nprintln(new G(3, x -> x.foo()))") == ["E0005"])
+    }
+
     test("an error inside an argument is the one reported") {
       assert(codes("println(new Lru(2, (k: String) -> k.nope()))") == ["E0005"])
       assert(codes("println(new Lru(cap = 2, load = (k: String) -> k.nope()))") == ["E0005"])

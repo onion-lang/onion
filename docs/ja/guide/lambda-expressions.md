@@ -252,6 +252,17 @@ Collections::sort(xs, cmp)
 Collections::sort(xs, (a, b) -> (a as Int) - (b as Int))
 ```
 
+関数を入れた変数も、同じように変換されます。
+
+```onion
+val size: String -> Int = s -> s.length()
+val sizes: Map[String, Int] = [:]
+sizes.computeIfAbsent("abc", size)
+val asJava: java.util.function.Function[String, Int] = size
+```
+
+変数は、`val` か、一度も代入しない引数に限ります。`var` のときは `s -> f(s)` と書きます。
+
 ### プリミティブな型引数
 
 Onionはジェネリックインターフェースの型引数をボックス化するため、

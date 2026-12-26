@@ -201,9 +201,11 @@ public:
     else { extensionCalls.collect(targetType as TypedAST.ObjectType, name, null) }
   def reportMethodNotFound(node: AST.Node, targetType: Object, name: String, argTypes: TypedAST.Type[],
       isUnqualifiedCall: Boolean, extensionReceiverHint: TypedAST.ObjectType, calledStatically: Boolean,
-      argDisplay: String): void =
+      argDisplay: String): void {
+    if pass.triesAgain(node) { return }
     errors.reportMethodNotFound(node, targetType, name, argTypes, isUnqualifiedCall, extensionReceiverHint, calledStatically, argDisplay,
       extensionsNamed(targetType, name, isUnqualifiedCall || calledStatically))
+  }
   def untypedArgumentDisplay(args: java.util.List[AST.Expression],
       pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]): String =
     errors.untypedArgumentDisplay(args, pretyped)

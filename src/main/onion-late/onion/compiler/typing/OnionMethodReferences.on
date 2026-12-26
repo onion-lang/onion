@@ -11,6 +11,7 @@ import {
   onion.compiler.Location
   onion.compiler.Modifier
   onion.compiler.TypedAST
+  onion.compiler.Types
   onion.compiler.Typing
   onion.compiler.typing.session.BodyTypingContext
 }
@@ -119,6 +120,25 @@ final class OnionMethodReferences {
     foreach count in counts { result.add(lambda(node, count.intValue())) }
     if none { result.add(lambda(node, 0)) }
     return result
+  }
+
+  /** The type of `name` when it is a variable that never changes; null for any other name. */
+  def fixedType(name: String, context: LocalContext): TypedAST.Type? {
+    val local = context.lookup(name)
+    if local != null { return if local.isMutable() { null } else { local.tp() } }
+    var field: TypedAST.FieldRef? = bodyContext.definition().findField(name)
+    val top = bodyContext.topLevelClass()
+    if field == null && top != null { field = top!!.field(name) }
+    if field == null { return null }
+    val found = field as TypedAST.FieldRef
+    return if Modifier::isFinal(found.modifier()) { found.`type`() } else { null }
+  }
+
+  /** How many arguments `tp` takes when it is a function type such as `String -> Int`; -1 when it is none. */
+  static def arityOf(tp: TypedAST.Type?): Int {
+    if tp == null || !Types::isApplied(tp) { return -1 }
+    val applied = Types::asApplied(tp)
+    return if applied.raw().name().startsWith("onion.Function") { applied.typeArguments().length - 1 } else { -1 }
   }
 
   def lambda(node: AST.Id, count: Int): AST.ClosureExpression {
@@ -239,6 +259,35 @@ public:
   /** The same for a bare name. */
   def forTarget(node: AST.Id, expected: TypedAST.Type?, context: LocalContext): AST.ClosureExpression =
     fitting(expected, () -> lambdas(node, context))
+
+  /**
+   * `f`, a variable that holds a function, where a Java interface such as `Runnable` is expected:
+   * the lambda `(a) -> f(a)`. Null when the interface does not take one, or `f` may change.
+   */
+  def asInterface(node: AST.Id, expected: TypedAST.Type?, context: LocalContext): AST.ClosureExpression {
+    if expected == null { return absent() }
+    val target: Object = if expected is TypedAST.NullableType { (expected as TypedAST.NullableType).innerType() } else { expected }
+    if !(target is TypedAST.ClassType) || !(target as TypedAST.ClassType).isInterface() || arityOf(target as TypedAST.Type) >= 0 { return absent() }
+    val arity = arityOf(fixedType(node.name(), context))
+    if arity < 0 || !closures.takes(target as TypedAST.ClassType, arity) { return absent() }
+    return lambda(node, arity)
+  }
+
+  /** `args` with each such variable written as its lambda; null when there is none. */
+  def functionValues(args: JList[AST.Expression], context: LocalContext): JList[AST.Expression]? {
+    var found: ArrayList[AST.Expression]? = null
+    for var i: Int = 0; i < args.size(); i++ {
+      val arg = args.get(i)
+      if arg is AST.Id {
+        val arity = arityOf(fixedType((arg as AST.Id).name(), context))
+        if arity >= 0 {
+          if found == null { found = new ArrayList[AST.Expression](args) }
+          found!!.set(i, lambda(arg as AST.Id, arity))
+        }
+      }
+    }
+    return found
+  }
 
   def fitting(expected: TypedAST.Type?, candidates: () -> ArrayList[AST.ClosureExpression]): AST.ClosureExpression {
     if expected == null { return absent() }

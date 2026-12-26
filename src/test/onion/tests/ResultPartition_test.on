@@ -1,0 +1,37 @@
+import { regression.ShellSuite }
+
+/** `Result::partition` keeps every error where `Result::all` stops at the first. */
+class ResultPartitionSpec extends ShellSuite {
+  static val PARSE: String = """
+def parse(s: String): Result[Int, String] {
+  val n = s.toIntOrNull()
+  return if n == null { Result::err("bad " + s) } else { Result::ok(n) }
+}
+"""
+
+public:
+  def this {
+    test("gives the values and the errors, in order and with their types") {
+      assertEquals("6 [bad x, bad y]\n", captureScript(PARSE + """
+val (ns, problems) = Result::partition(["1", "x", "5", "y"].map(parse))
+println(ns.sum + " " + problems)
+""", "None", []).output())
+    }
+
+    test("both lists may be empty") {
+      assertEquals("[] []\n", captureScript("""
+val none: List[Result[Int, String]] = []
+val (a, b) = Result::partition(none)
+println(a + " " + b)
+""", "None", []).output())
+    }
+
+    test("errorOrNull is the error, or null") {
+      assertEquals("bad x\nnull\n", captureScript(PARSE + """
+println(parse("x").errorOrNull())
+println(parse("1").errorOrNull())
+""", "None", []).output())
+    }
+  }
+}
+new ResultPartitionSpec().run()

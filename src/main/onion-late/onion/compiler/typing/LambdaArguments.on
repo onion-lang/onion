@@ -20,20 +20,6 @@ import {
  * Only the order of typing changes: arguments still run in the order they are written.
  */
 final class LambdaArguments {
-  /** Whether a type the lambda takes is still one of the method's own parameters. Its result may be. */
-  static def waits(slot: TypedAST.Type?, names: Set[String]): Boolean {
-    if slot == null { return false }
-    val t: TypedAST.Type = if isNullable(slot) { asType(innerOf(slot)) } else { slot as TypedAST.Type }
-    if !isApplied(t) { return false }
-    val arguments = asApplied(t).typeArguments()
-    for var i: Int = 0; i < arguments.length - 1; i++ {
-      if mentions(arguments[i], names) { return true }
-    }
-    // `T -> Boolean` ends in what it returns; `Comparator[T]` in what it takes.
-    return arguments.length > 0 && !asApplied(t).raw().name().startsWith("onion.Function") &&
-      mentions(arguments[arguments.length - 1], names)
-  }
-
   static def mentions(t: TypedAST.Type, names: Set[String]): Boolean {
     if isTypeVariable(t) { return names.contains(asTypeVariable(t).name()) }
     if isApplied(t) {
@@ -55,6 +41,20 @@ final class LambdaArguments {
   }
 
 public:
+  /** Whether a type the lambda takes is still one of the method's own parameters. Its result may be. */
+  static def waits(slot: TypedAST.Type?, names: Set[String]): Boolean {
+    if slot == null { return false }
+    val t: TypedAST.Type = if isNullable(slot) { asType(innerOf(slot)) } else { slot as TypedAST.Type }
+    if !isApplied(t) { return false }
+    val arguments = asApplied(t).typeArguments()
+    for var i: Int = 0; i < arguments.length - 1; i++ {
+      if mentions(arguments[i], names) { return true }
+    }
+    // `T -> Boolean` ends in what it returns; `Comparator[T]` in what it takes.
+    return arguments.length > 0 && !asApplied(t).raw().name().startsWith("onion.Function") &&
+      mentions(arguments[arguments.length - 1], names)
+  }
+
   /**
    * `given` with every null slot filled: those are the lambdas. Null when one failed. A lambda whose
    * parameters nothing settles is typed all the same, so its own error shows.

@@ -1,0 +1,85 @@
+import { regression.ShellSuite }
+
+/** A variable that holds a function goes where a Java interface with one method is expected. */
+class FunctionValueAsInterfaceSpec extends ShellSuite {
+  def output(source: String): String = captureScript(source, "None", []).output().trim()
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("as an argument of a Java method or constructor") {
+      assertEquals("{abc=3}", output("""
+val size: String -> Int = s -> s.length()
+val m: Map[String, Int] = [:]
+m.computeIfAbsent("abc", size)
+println(m)
+"""))
+      assertEquals("ran", output("""
+val job: () -> Object = () -> { println("ran"); null }
+val t = new Thread(job)
+t.start()
+t.join()
+"""))
+    }
+
+    test("where a declared type or a result expects it") {
+      assertEquals("3 4", output("""
+import { java.util.function.* }
+def asJava(f: String -> Int): ToIntFunction[String] = f
+val size: String -> Int = s -> s.length()
+val g: Function[String, Int] = size
+println(g.apply("abc") + " " + asJava(size).applyAsInt("four"))
+"""))
+    }
+
+    test("a field and a parameter work as a local does") {
+      assertEquals("{a=1}", output("""
+class Sizes(val work: String -> Int) {
+public:
+  def of(x: String): Map[String, Int] {
+    val m: Map[String, Int] = [:]
+    m.computeIfAbsent(x, work)
+    return m
+  }
+}
+println(new Sizes(s -> s.length()).of("a"))
+"""))
+    }
+
+    test("an overload that takes the function itself still wins, and gets the same object") {
+      assertEquals("function\ntrue", output("""
+def pick(r: Runnable): String = "runnable " + r
+def pick(f: () -> Object): String = if f == null { "" } else { "function" }
+def same(f: String -> Int, g: String -> Int): Boolean = f === g
+val f: () -> Object = () -> "x"
+val size: String -> Int = s -> s.length()
+println(pick(f))
+println(same(size, size))
+"""))
+    }
+
+    test("a function that does not fit is refused as before") {
+      assertEquals(["E0005"], codes("""
+val f: (Int, Int) -> Int = (a, b) -> a + b
+val m: Map[String, Int] = [:]
+m.computeIfAbsent("a", f)
+"""))
+      assertEquals(["E0005"], codes("""
+val f: Int -> Int = a -> a
+val m: Map[String, Int] = [:]
+m.computeIfAbsent("a", f)
+"""))
+    }
+
+    test("a variable that changes is refused, since the interface would see the later value") {
+      assertEquals(["E0005"], codes("""
+var f: String -> Int = s -> s.length()
+f = s -> 0
+val m: Map[String, Int] = [:]
+m.computeIfAbsent("a", f)
+"""))
+    }
+  }
+}
+
+new FunctionValueAsInterfaceSpec().run()

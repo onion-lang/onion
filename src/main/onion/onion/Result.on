@@ -95,6 +95,20 @@ sealed interface Result[T, E] {
     return ok(values)
   }
 
+  /**
+   * Every value and every error, in order, when one `Err` should not hide the others:
+   *
+   *   val (orders, problems) = Result::partition(lines.map { line -> parse(line) })
+   */
+  static def partition[T, E](results: Iterable[Result[T, E]]): Pair[List[T], List[E]] {
+    val values: List[T] = new ArrayList[T]()
+    val errors: List[E] = new ArrayList[E]()
+    foreach r in results {
+      if r.isOk() { values.add(r.get()) } else { errors.add(r.getError()) }
+    }
+    return new Pair[List[T], List[E]](values, errors)
+  }
+
   // ----- operations -----
 
   /** Whether this is a success. */
@@ -160,6 +174,9 @@ sealed interface Result[T, E] {
 
   /** The value, or null on an Err. */
   def orNull(): T? = if isOk() { get() } else { null }
+
+  /** The error, or null on an Ok. */
+  def errorOrNull(): E? = if isErr() { getError() } else { null }
 
   /** Whether this is Ok and the value satisfies `predicate`. */
   def exists(predicate: T -> Boolean): Boolean {

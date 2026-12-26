@@ -1,0 +1,49 @@
+import { regression.ShellSuite }
+
+/** `flatMap` takes whatever `Iterable` the function makes. */
+class FlatMapIterableSpec extends ShellSuite {
+  def value(body: String): onion.tools.ShellOutcome =
+    runScript("import { java.util.TreeSet }\ndef main(args: String[]): String {\n" + body + "\n}\n", "None")
+
+public:
+  def this {
+    test("a range") {
+      assertSuccess("[2, 2, 4]", value("  return \"\" + [1, 2].flatMap { x -> 1..x }.map { n -> n * 2 }"))
+    }
+
+    test("a set, and a Java collection") {
+      assertSuccess("[1, 2] [2, 11]", value("""  val xs = [1]
+  return "" + xs.flatMap { x -> new TreeSet[Int]([x, x + 1]) } + " " + xs.flatMap { x -> [x, x * 10].toSet }.map { n -> n + 1 }"""))
+    }
+
+    test("on a range and on a set too") {
+      assertSuccess("4 [1, 2, 3]", value("""  return "" + (1..3).flatMap { x -> 0..<x }.sum + " " + [1].toSet.flatMap { x -> x..3 }"""))
+    }
+
+    test("a list in one branch and a range in the other") {
+      assertSuccess("[1, 2, 7]", value("""  return "" + [1, 2].flatMap { x -> if x == 1 { 1..2 } else { [7] } }"""))
+    }
+
+    test("lists, function values and declared targets work as before") {
+      assertSuccess("[1, 1] [2] [1.5, 2.0]", value("""  val twice: Int -> List[Int] = x -> [x, x]
+  val m: Map[Int, List[Int]] = [1: [2]]
+  val d: List[Double] = [1].flatMap { x -> [1.5, 2] }
+  return "" + [1].flatMap(twice) + " " + [1, 9].flatMap { x -> m[x] ?: [] } + " " + d"""))
+    }
+
+    test("your own method with an Iterable result takes any of them") {
+      assertSuccess("3 2", runScript("""class M {
+public:
+  static def count[R](f: Int -> Iterable[R]): Int { var n = 0; foreach r in f(3) { n += 1 }; return n }
+  static def main(args: String[]): String = "" + M::count { x -> 1..x } + " " + M::count { x -> [x, 9].toSet }
+}
+""", "None"))
+    }
+
+    test("a single value is still an error") {
+      assertFailure(-1, value("  return \"\" + [1].flatMap { x -> x }"))
+    }
+  }
+}
+
+new FlatMapIterableSpec().run()

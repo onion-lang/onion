@@ -140,7 +140,7 @@ final class OnionClosures {
       // A lambda whose only value is `null` widens to Object. A throw-only one keeps its
       // bottom result here, so generic inference sees it produces nothing (#314).
       if inferred != null {
-        val t = inferred as TypedAST.Type
+        val t = seenAs(inferred as TypedAST.Type, samReturnTemplate)
         producesOnlyNull = t.isNullType()
         if t.isNullType() { inferredReturnType = asType(host.rootClass()) } else { inferredReturnType = t }
       }
@@ -204,6 +204,20 @@ final class OnionClosures {
   }
 
   def typeSlot(t: TypedAST.Type?): TypedAST.Type = t as TypedAST.Type
+
+  /**
+   * A result as the interface the target asks for: a lambda for `T -> Iterable[R]` whose value is a
+   * `Range` gives an `Iterable[Int]`. A function type's arguments must match exactly.
+   */
+  def seenAs(result: TypedAST.Type, template: TypedAST.Type?): TypedAST.Type {
+    if template == null || !host.isApplied(template as TypedAST.Type) || !TypeCheckingHelpers::containsTypeVariable(template as TypedAST.Type) { return result }
+    if !isClassType(result) || isTypeVariable(result) { return result }
+    val wanted = asApplied(template).raw()
+    val own = if isApplied(result) { asApplied(result).raw() } else { asClassType(result) }
+    if TypeRelations::sameClass(own, wanted) { return result }
+    val view: TypedAST.AppliedClassType? = AppliedTypeViews::viewByClassOrName(asClassType(result), wanted)
+    return if view == null { result } else { asType(view) }
+  }
 
   def closureBody(node: AST.ClosureExpression, context: LocalContext, argTypes: TypedAST.Type[], expectedArgs: TypedAST.Type[],
                   expectedRet: TypedAST.Type, method: TypedAST.Method, typedMethod: TypedAST.Method,

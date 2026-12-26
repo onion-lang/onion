@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### Operator Penambahan List
 
 Operator `<<` menambahkan elemen ke list:
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+Pada `StringBuilder`, `sb << "text"` sama dengan `sb.append("text")`.
 
 <!-- en: 370d505098 -->
 ## List dan Map

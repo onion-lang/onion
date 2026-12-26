@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### 列表追加运算符
 
 `<<` 运算符向列表追加元素：
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+对于 `StringBuilder`，`sb << "text"` 就是 `sb.append("text")`。
 
 <!-- en: 370d505098 -->
 ## 列表与映射

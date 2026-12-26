@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### Opérateur d'ajout à une liste
 
 L'opérateur `<<` ajoute des éléments à une liste :
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+Sur un `StringBuilder`, `sb << "text"` équivaut à `sb.append("text")`.
 
 <!-- en: 370d505098 -->
 ## Listes et maps

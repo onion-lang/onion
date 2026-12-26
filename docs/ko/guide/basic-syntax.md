@@ -201,7 +201,7 @@ val btn: Object = getButton()
 val text: String = (btn as JButton).getText()
 ```
 
-<!-- en: 041151ae06 -->
+<!-- en: 2bbb3ae3c8 -->
 ### 리스트 추가 연산자
 
 `<<` 연산자는 리스트에 요소를 추가합니다.
@@ -214,6 +214,8 @@ list << "First"
 list << "Second"
 list << "Third"
 ```
+
+`StringBuilder`에서 `sb << "text"`는 `sb.append("text")`입니다.
 
 <!-- en: 370d505098 -->
 ## 리스트와 맵

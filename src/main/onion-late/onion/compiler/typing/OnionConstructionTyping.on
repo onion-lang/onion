@@ -675,6 +675,8 @@ public:
     val indexRaw = host.typed(node.rhs(), context, null)
     if indexRaw == null { return Absent::noTerm() }
     if target.isArrayType() {
+      val part = host.arraySlice(target, indexRaw)
+      if part != null { return part }
       val index = host.tryUnboxToInteger(indexRaw)
       if badArrayIndex(node, index) { return Absent::noTerm() }
       return new TypedAST.RefArray(target, index)

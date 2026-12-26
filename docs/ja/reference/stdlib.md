@@ -2680,6 +2680,7 @@ xs.size()                         // 要素数
 m.get("key")                      // "key" に対応する値、なければ null
 m.containsKey("key")              // "key" というエントリがあれば true
 args.toList                       // Java配列（例: main の String[]）を List に変換
+xs.toIntArray                     // List[Int] を Int[] に変換。toLongArray、toDoubleArray、toByteArray もある
 ```
 
 `contains`、`isEmpty`、`size`、`get`、`containsKey`、`forEach` は、コレクション自身の Java のメソッドです。

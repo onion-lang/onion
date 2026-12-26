@@ -130,7 +130,7 @@ r.size()        // 3
 r.contains(3)   // true
 ```
 
-A range as an index takes a part of a `String` or a `List`:
+A range as an index takes a part of a `String`, a `List` or an array:
 
 ```onion
 val s = "hello"
@@ -139,6 +139,7 @@ s[0..<2]             // "he"
 s[2..]               // "llo": to the end
 s[..1]               // "he": from the start
 [10, 20, 30][1..2]   // [20, 30], a new List
+s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
 A position outside throws `IndexOutOfBoundsException`, as `s[9]` does. To clamp instead, use

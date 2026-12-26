@@ -1,0 +1,55 @@
+import { regression.WarningSuite }
+
+/** Parts of an array, typed arrays from a list, and the element types of streams and queues. */
+class ArraySliceSpec extends WarningSuite {
+  def value(body: String): onion.tools.ShellOutcome =
+    runScript("def main(args: String[]): String {\n" + body + "\n}\n", "None")
+
+public:
+  def this {
+    test("a range takes a part of an array, of the same type") {
+      assertSuccess("[2, 3] [1, 2] [b] 0 1", value("""  val a: Int[] = [1, 2, 3].toIntArray
+  val end: Int[] = a[1..]
+  val s: String[] = "a b".split(" ")
+  val t: String[] = s[1..1]
+  val grid = new Int[2][3]
+  return "" + end.toList + " " + a[0..<2].toList + " " + t.toList + " " + a[2..1].length + " " + grid[..0].length"""))
+    }
+
+    test("a position outside the array throws") {
+      assertSuccess("outside outside", value("""  def part(from: Int, to: Int): String {
+    try { return "" + [1, 2].toIntArray[from..to].length } catch e: IndexOutOfBoundsException { return "outside" }
+  }
+  return part(0, 2) + " " + part(-1, 1)"""))
+    }
+
+    test("a list of numbers gives an array for Java") {
+      assertSuccess("6 1.5 2 hel 3", value("""  val b: Byte[] = "hello".getBytes().take(3).toByteArray
+  return "" + java.util.Arrays::stream([1, 2, 3].toIntArray).sum() + " " + [1.5].toDoubleArray[0] + " " +
+    [2L].toLongArray[0] + " " + new String(b) + " " + (1..3).toIntArray.length"""))
+    }
+
+    test("foreach over a Java stream knows its elements") {
+      assertSuccess("1 2 98 99 ", value("""  val out = new StringBuilder()
+  foreach line in "a\nbb".lines() { out << line.length() << " " }
+  foreach c in "ab".chars() { out << (c + 1) << " " }
+  return out.toString()"""))
+    }
+
+    test("an element taken out of a list or a queue needs no null check") {
+      val source = """val st: List[Long] = [1L]
+val x: Long = st.removeLast()
+val queue = new java.util.ArrayDeque[Int]()
+queue.push(3)
+val y: Int = queue.pop()
+val z: Int = [4].remove(0)
+println(x + y + z)
+"""
+      assertEquals(warnings(compileWarnings(source), "W0015").size, 0)
+      val polled = "val queue = new java.util.ArrayDeque[Int]()\nval y: Int = queue.poll()\nprintln(y)\n"
+      assertEquals(warnings(compileWarnings(polled), "W0015").size, 1)
+    }
+  }
+}
+
+new ArraySliceSpec().run()

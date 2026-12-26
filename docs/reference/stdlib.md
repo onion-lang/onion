@@ -2591,6 +2591,7 @@ xs.size()                         // element count
 m.get("key")                      // value for "key", or null if absent
 m.containsKey("key")              // true if the map has a "key" entry
 args.toList                       // a Java array (e.g. main's String[]) as a List
+xs.toIntArray                     // a List[Int] as an Int[]; also toLongArray, toDoubleArray, toByteArray
 ```
 
 `contains`, `isEmpty`, `size`, `get`, `containsKey` and `forEach` are the collection's own Java methods.

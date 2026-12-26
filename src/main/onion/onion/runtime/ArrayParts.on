@@ -1,0 +1,27 @@
+module onion.runtime
+
+import {
+  java.lang.reflect.Array
+  onion.Range
+}
+
+/** Behind `a[1..3]` on an array. */
+final class ArrayParts {
+public:
+  /**
+   * A new array of the same type with the elements at the positions in `range`. As with `xs[1..3]`
+   * on a List, a position outside the array throws, and an empty range gives an empty array.
+   */
+  static def slice(array: Object, range: Range): Object {
+    val length = Array::getLength(array)
+    val from = range.start()
+    val end = if range.isOpen() { length } else { range.endExclusive() }
+    val component = array.getClass().getComponentType()
+    if !range.isOpen() && range.isEmpty() { return Array::newInstance(component, 0) }
+    if from < 0 || from > length { throw new ArrayIndexOutOfBoundsException("Index " + from + " out of bounds for length " + length) }
+    if end > length { throw new ArrayIndexOutOfBoundsException("Index " + (end - 1) + " out of bounds for length " + length) }
+    val part = Array::newInstance(component, end - from)
+    System::arraycopy(array, from, part, 0, end - from)
+    return part
+  }
+}

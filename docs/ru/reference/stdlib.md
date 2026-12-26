@@ -1618,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - Перевод строки в сообщении или поле записывается как `\n`, поэтому текст извне не может подделать строку журнала.
 - В JSON собственные ключи строки — `time`, `level`, `message` и `error`. Поле с одним из этих имён записывается как `field.<name>`.
 
-<!-- en: e74634bc59 -->
+<!-- en: 4dda70db36 -->
 ## Модуль Strings
 
 Функции для строк (`onion.Strings`, импортируется автоматически):
@@ -1649,6 +1649,10 @@ Strings::times("=", 40)     // the same as "=" * 40
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; also from `user-name`, `user name`, `UserName`
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
@@ -2347,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: d9c0043c4c -->
+<!-- en: 27d3e709b5 -->
 ## Модуль Format
 
 Удобное для чтения форматирование, не зависящее от локали (`onion.Format`): разделение разрядов, десятичные знаки, размеры и длительности. Чтобы разделить разряды целого числа, используйте `Format::integer`; `Format::number` разделяет разряды `Double` и округляет его до заданного числа знаков.
@@ -2364,6 +2368,26 @@ Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s",
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
+
+Внутри строки формат пишется после двоеточия. Он такой же, как у `printf`, но без `%`:
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| Буква | Для чего |
+|---|---|
+| `f`, `e`, `%` | любое число; `%` умножает на 100 |
+| `d`, `x`, `X`, `o` | целые числа; для любого другого числа бросается `IllegalArgumentException` |
+
+`Format::number(price, ",.2f")` делает то же с форматом из переменной. Десятичный разделитель всегда `.`, независимо от локали.
 
 Каждая функция — также встроенный метод-расширение своего числового типа (`Long` для `integer`/`bytes`/`duration`/`ordinal`, `Double` для `number`/`fixed`/`percent`):
 
@@ -3904,7 +3928,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6792e0f9c3 -->
+<!-- en: a02ae82f24 -->
 ### Построение из списков
 
 ```onion
@@ -3915,6 +3939,8 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
+xs.lastIndex()                          // the last position; -1 for an empty list
 ```
 
 Ключи идут в том порядке, в каком встретились впервые. Оба метода работают и для массива.

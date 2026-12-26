@@ -2030,7 +2030,7 @@ Syntaxfehler tragen keinen `E`-Code; sie nennen das gefundene Token und die erwa
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: 3fbf03f866 -->
+<!-- en: 4bd6ecef53 -->
 ## Warnungen
 
 Anders als `E`-Codes lassen `W`-Codes die Kompilierung standardmäßig nicht scheitern (`--warn error` macht sie zu Fehlern). Sie lassen sich einzeln mit `--Wno` abschalten (den `--Wno`-Namen jedes Codes finden Sie unter [Compiler-Werkzeuge](../tools/compiler.md#-wno-codes)).
@@ -2057,7 +2057,7 @@ Ein mit **(reserved)** (reserviert) markierter Code ist deklariert und kann bei 
 | `W0016` | eine Annotation `@TailRecursive` ist vorhanden, aber die Methode oder ihre Gruppe wechselseitiger Rekursion ließ sich nicht optimieren |
 | `W0017` | die Datei `META-INF/onion/effect-table.txt` eines Bibliotheks-Jars ist fehlerhaft und wurde ganz ignoriert (Jar und Zeile werden genannt) |
 | `W0018` | die Effekttabelle eines Bibliotheks-Jars nennt Klassen, die nicht im Jar sind; diese Einträge wurden ignoriert |
-| `W0019` | das Ergebnis einer unveränderlichen Builder-Methode (`Http.Request.header`, ...) wird als Anweisung verworfen, der Aufruf bewirkt also nichts |
+| `W0019` | das Ergebnis einer unveränderlichen Builder-Methode (`Http.Request.header`, ...) wird als Anweisung verworfen, der Aufruf bewirkt also nichts. Dasselbe gilt für die geänderte Kopie eines `String`, einer `List`, eines Werts aus `java.time` oder eines `BigDecimal`: `xs.sort()` und `s.trim()` lassen `xs` und `s` unverändert |
 | `W0020` | Name und Parameterzahl einer `extension`-Methode stimmen mit einem vorhandenen Mitglied überein (eigen oder geerbt); das vorhandene Mitglied gewinnt immer, die Erweiterungsmethode wird also nie aufgerufen |
 | `W0021` | eine Methode kann ein `history` verletzen: Der Solver fand ein Gegenbeispiel (eine Warnung, weil es auf einem Ganzzahlüberlauf beruhen kann, den das Programm nie erreicht) |
 | `W0022` | der Vertrag eines Shape wurde nicht geprüft: Aus seinem Werttyp lassen sich keine Stichproben ziehen |

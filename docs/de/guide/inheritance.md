@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### An Ort und Stelle implementieren
 
 `new L { ... }` implementiert ein Interface oder erweitert eine Klasse genau dort, wo das Objekt entsteht. Verwenden Sie es, wenn die Implementierung nur einmal gebraucht wird und ein Lambda nicht reicht, also bei mehreren Methoden oder bei Zustand.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Ein Feld darf nicht so heißen wie eine lokale Variable der Umgebung (E0007). Ein `protected`-Feld einer Klasse aus einem anderen Paket ist nicht erreichbar (E0014).
 
 Für ein Interface mit nur einer abstrakten Methode ist ein Lambda kürzer.
+
+Folgen auf `{` Parameter und ein Pfeil, ist es dagegen ein Lambda: das letzte Argument des Konstruktors. `new Handler("log") { event -> println(event) }` bedeutet `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Vererbung und Interfaces kombinieren

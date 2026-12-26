@@ -32,7 +32,7 @@ Una palabra clave se puede usar como identificador entre acentos graves: `` `cla
 - Empiezan por una letra o un guion bajo, seguidos de letras, dígitos o guiones bajos
 - Distinguen mayúsculas y minúsculas
 
-<!-- en: 6897ff7c81 -->
+<!-- en: 7fa3884aa1 -->
 ### Literales
 
 **Literales enteros** (el guion bajo puede agrupar dígitos en cualquier literal numérico):
@@ -45,7 +45,7 @@ El sufijo elige el tipo: `B` (Byte), `S` (Short), `L` (Long); los enteros sin su
 
 **Coma flotante:** `3.14`, `1.23e10`, `1_234.5`. Por defecto son `Double`; `f`/`F` da `Float` y `D` indica `Double` de forma explícita.
 
-**Cadenas:** `"text"` con los escapes habituales; `"""..."""` para varias líneas. La interpolación inserta expresiones con `#{expr}` (dentro se admiten literales de cadena anidados). `#{expr,8}` rellena el valor hasta 8 columnas, alineado a la derecha; `#{expr,-8}` lo alinea a la izquierda.
+**Cadenas:** `"text"` con los escapes habituales; `"""..."""` para varias líneas. La interpolación inserta expresiones con `#{expr}` (dentro se admiten literales de cadena anidados). `#{expr,8}` rellena el valor hasta 8 columnas, alineado a la derecha; `#{expr,-8}` lo alinea a la izquierda. `#{expr:.2f}` da formato a un número: consulta [Format](stdlib.md#format-module).
 
 **Caracteres:** `'A'`, `'\n'`. **Booleanos:** `true`, `false`. **Nulo:** `null`.
 

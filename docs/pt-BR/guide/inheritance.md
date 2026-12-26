@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Implementando na hora
 
 `new L { ... }` implementa uma interface, ou estende uma classe, no lugar em que o objeto é criado. Use quando a implementação é necessária uma única vez e uma lambda não basta: vários métodos, ou estado.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Um campo não pode ter o nome de uma variável local ao redor (E0007). Um campo `protected` de uma classe de outro pacote fica fora de alcance (E0014).
 
 Para uma interface com um único método abstrato, uma lambda é mais curta.
+
+Já uma `{` seguida de parâmetros e uma seta é uma lambda: o último argumento do construtor. `new Handler("log") { event -> println(event) }` significa `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Combinando herança e interfaces

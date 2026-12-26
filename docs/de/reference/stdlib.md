@@ -1618,7 +1618,7 @@ Die Umgebung legt fest, was angezeigt wird; das Programm muss dafür nicht geän
 - Ein Zeilenumbruch in einer Meldung oder einem Feld wird als `\n` geschrieben; Text von außen kann also keine Zeile fälschen.
 - In JSON sind die eigenen Schlüssel der Zeile `time`, `level`, `message` und `error`. Ein Feld mit einem dieser Namen wird als `field.<name>` geschrieben.
 
-<!-- en: e74634bc59 -->
+<!-- en: 4dda70db36 -->
 ## Modul Strings
 
 Hilfsfunktionen für Strings (`onion.Strings`, automatisch importiert):
@@ -1649,6 +1649,10 @@ Groß-/Kleinschreibung und Prüfungen:
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; also from `user-name`, `user name`, `UserName`
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
@@ -2347,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: d9c0043c4c -->
+<!-- en: 27d3e709b5 -->
 ## Modul Format
 
 Gut lesbare, vom Gebietsschema unabhängige Formatierung (`onion.Format`): Tausendertrennung, Nachkommastellen, Größen und Zeitdauern. Für die Tausendertrennung einer ganzen Zahl verwenden Sie `Format::integer`; `Format::number` trennt die Tausender eines `Double` und rundet auf eine feste Zahl von Nachkommastellen.
@@ -2364,6 +2368,26 @@ Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s",
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
+
+Innerhalb eines Strings steht das Format nach einem Doppelpunkt. Es ist das von `printf`, ohne das `%`:
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| Buchstabe | Für |
+|---|---|
+| `f`, `e`, `%` | jede Zahl; `%` multipliziert mit 100 |
+| `d`, `x`, `X`, `o` | ganze Zahlen; jede andere Zahl wirft `IllegalArgumentException` |
+
+`Format::number(price, ",.2f")` tut dasselbe mit einem Format aus einer Variablen. Das Dezimalzeichen ist immer `.`, unabhängig vom Gebietsschema.
 
 Jede Funktion ist auch eine eingebaute Erweiterungsmethode ihres Zahlentyps (`Long` für `integer`/`bytes`/`duration`/`ordinal`, `Double` für `number`/`fixed`/`percent`):
 
@@ -3904,7 +3928,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6792e0f9c3 -->
+<!-- en: a02ae82f24 -->
 ### Aus Listen aufbauen
 
 ```onion
@@ -3915,6 +3939,8 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
+xs.lastIndex()                          // the last position; -1 for an empty list
 ```
 
 Die Schlüssel stehen in der Reihenfolge ihres ersten Auftretens. Beide Methoden funktionieren auch auf einem Array.

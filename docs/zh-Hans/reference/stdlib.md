@@ -1618,7 +1618,7 @@ Log::debug("cache: " + cache)              // hidden unless asked for
 - 消息或字段中的换行会写成 `\n`，因此来自外部的文本无法伪造日志行。
 - 在 JSON 中，日志行自己的键是 `time`、`level`、`message` 和 `error`。与它们同名的字段写成 `field.<name>`。
 
-<!-- en: e74634bc59 -->
+<!-- en: 4dda70db36 -->
 ## Strings 模块
 
 字符串工具（`onion.Strings`，自动导入）：
@@ -1649,6 +1649,10 @@ Strings::times("=", 40)     // the same as "=" * 40
 Strings::capitalize("hello")             // "Hello"
 Strings::decapitalize("Hello")           // "hello"
 Strings::capitalizeWords("a b c")        // "A B C"
+Strings::toCamelCase("user_name")        // "userName"; also from `user-name`, `user name`, `UserName`
+Strings::toPascalCase("user_name")       // "UserName"
+Strings::toSnakeCase("HTTPServerPort")   // "http_server_port"
+Strings::toKebabCase("userName")         // "user-name"
 Strings::equalsIgnoreCase(a, b)
 Strings::containsIgnoreCase(s, sub)
 Strings::count("banana", "a")            // 3
@@ -2347,7 +2351,7 @@ xs.min()             // 10   (Int — the list's own min, not onion.Stats::min)
 Stats::min(xs)       // 10.0 (Double, and 0.0 rather than a throw for [])
 ```
 
-<!-- en: d9c0043c4c -->
+<!-- en: 27d3e709b5 -->
 ## Format 模块
 
 与区域设置无关、便于阅读的格式化（`onion.Format`）：千位分隔、小数、大小和时长。整数的千位分隔请使用 `Format::integer`；`Format::number` 对 `Double` 分隔千位，并舍入到固定的小数位数。
@@ -2364,6 +2368,26 @@ Format::parseDuration("1h30m")    // a java.time.Duration; also "2d 4h", "1.5s",
 Format::ordinal(21)               // "21st"
 Format::format(java.time.LocalDate::of(2026, 12, 24), "d MMM yyyy")   // "24 Dec 2026"; any java.time value; also date.format("...")
 ```
+
+在字符串中，把格式写在冒号后面。它与 `printf` 的格式相同，只是不写 `%`：
+
+```onion
+val price = 1234.5
+val n = 42
+println("#{price:.2f}")       // 1234.50
+println("#{price:,.2f}")      // 1,234.50
+println("#{n:05d}")           // 00042
+println("#{n:x}")             // 2a
+println("#{0.1256:.1%}")      // 12.6%
+println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
+```
+
+| 字母 | 用于 |
+|---|---|
+| `f`, `e`, `%` | 任何数字；`%` 会乘以 100 |
+| `d`, `x`, `X`, `o` | 整数；其他数字会抛出 `IllegalArgumentException` |
+
+`Format::number(price, ",.2f")` 的作用相同，格式可以放在变量里。无论区域设置如何，小数点始终是 `.`。
 
 每个函数也是对应数值类型的内置扩展方法（`integer`/`bytes`/`duration`/`ordinal` 属于 `Long`，`number`/`fixed`/`percent` 属于 `Double`）：
 
@@ -3904,7 +3928,7 @@ m.anyEntry((k: String, v: Int) -> v < 0)       // true if at least one is accept
 m.allEntries((k: String, v: Int) -> v >= 0)    // true if every one is accepted (true when empty)
 ```
 
-<!-- en: 6792e0f9c3 -->
+<!-- en: a02ae82f24 -->
 ### 由列表构造
 
 ```onion
@@ -3915,6 +3939,8 @@ xs.addLast(item)
 xs.removeFirst()                        // gives the element; NoSuchElementException when xs is empty
 xs.removeLast()
 xs.getOrNull(9)                         // null outside the list, where xs[9] throws
+foreach i in xs.indices() { ... }       // the positions, 0..<xs.size
+xs.lastIndex()                          // the last position; -1 for an empty list
 ```
 
 键按首次出现的顺序排列。两者也都能用于数组。

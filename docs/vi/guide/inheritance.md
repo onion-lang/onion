@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Hiện thực tại chỗ
 
 `new L { ... }` hiện thực một interface, hoặc mở rộng một lớp, ngay nơi tạo đối tượng. Hãy dùng nó khi chỉ cần bản hiện thực một lần mà lambda không đủ: nhiều phương thức, hoặc có trạng thái.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Trường không được trùng tên với biến cục bộ xung quanh (E0007). Không truy cập được trường `protected` của lớp thuộc package khác (E0014).
 
 Với interface chỉ có một phương thức trừu tượng, lambda ngắn hơn.
+
+Còn `{` theo sau là tham số và mũi tên thì là lambda: đối số cuối cùng của hàm khởi tạo. `new Handler("log") { event -> println(event) }` có nghĩa là `new Handler("log", (event) -> println(event))`.
 
 <!-- en: d0b831eebc -->
 ## Kết hợp kế thừa và interface

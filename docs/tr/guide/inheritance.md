@@ -168,7 +168,7 @@ class Student conforms Serializable, Comparable[Object] {
 }
 ```
 
-<!-- en: 32674fd695 -->
+<!-- en: 167c206c12 -->
 ### Yerinde Gerçekleştirme
 
 `new L { ... }`, nesnenin oluşturulduğu yerde bir arayüzü gerçekleştirir veya bir sınıfı genişletir. Gerçekleştirme bir kez gerektiğinde ve lambda yetmediğinde (birden çok metot veya durum) kullanın.
@@ -200,6 +200,8 @@ println(c.total())   // 15
 - Bir alan, çevresindeki yerel bir değişkenin adını taşıyamaz (E0007). Başka paketteki bir sınıfın `protected` alanına erişilemez (E0014).
 
 Tek soyut metodu olan bir arayüz için lambda daha kısadır.
+
+Parametreler ve bir okla devam eden `{` ise bir lambda'dır: kurucunun son argümanı. `new Handler("log") { event -> println(event) }`, `new Handler("log", (event) -> println(event))` demektir.
 
 <!-- en: d0b831eebc -->
 ## Kalıtım ile Arayüzleri Birleştirme

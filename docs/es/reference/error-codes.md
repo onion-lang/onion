@@ -2030,7 +2030,7 @@ Los errores de sintaxis no llevan código `E`; indican el token encontrado y los
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: 3fbf03f866 -->
+<!-- en: 4bd6ecef53 -->
 ## Advertencias
 
 A diferencia de los códigos `E`, los `W` no hacen fallar la compilación por defecto (`--warn error` los convierte en errores). Se pueden silenciar uno a uno con `--Wno` (el nombre de cada código para `--Wno` está en [Herramientas del compilador](../tools/compiler.md#-wno-codes)).
@@ -2057,7 +2057,7 @@ Un código marcado como **(reserved)** (reservado) está declarado y se puede no
 | `W0016` | hay una anotación `@TailRecursive`, pero no se pudo optimizar el método o su grupo de recursión mutua |
 | `W0017` | el `META-INF/onion/effect-table.txt` de un jar de biblioteca está mal formado y se ignoró entero (se indican el jar y la línea) |
 | `W0018` | la tabla de efectos de un jar de biblioteca nombra clases que no están en el jar; esas entradas se ignoraron |
-| `W0019` | el resultado de un método constructor inmutable (`Http.Request.header`, ...) se descarta como instrucción, así que la llamada no hace nada |
+| `W0019` | el resultado de un método constructor inmutable (`Http.Request.header`, ...) se descarta como instrucción, así que la llamada no hace nada. Lo mismo ocurre con la copia modificada de un `String`, una `List`, un valor de `java.time` o un `BigDecimal`: `xs.sort()` y `s.trim()` dejan `xs` y `s` como están |
 | `W0020` | el nombre y el número de parámetros de un método de `extension` coinciden con los de un miembro existente (propio o heredado); siempre gana el miembro existente, así que el de extensión nunca se llama |
 | `W0021` | un método puede romper un `history`: el solucionador encontró un contraejemplo (es una advertencia porque puede depender de un desbordamiento de enteros al que el programa nunca llega) |
 | `W0022` | no se comprobó el contrato de un Shape: no se pueden tomar muestras de su tipo de valor |

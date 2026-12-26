@@ -32,7 +32,7 @@ Un mot-clé peut servir d'identificateur entre accents graves : `` `class` ``.
 - Ils commencent par une lettre ou un tiret bas, suivi de lettres, de chiffres ou de tirets bas
 - Ils distinguent majuscules et minuscules
 
-<!-- en: 6897ff7c81 -->
+<!-- en: 7fa3884aa1 -->
 ### Littéraux
 
 **Littéraux entiers** (le tiret bas peut grouper les chiffres dans tout littéral numérique) :
@@ -45,7 +45,7 @@ Le suffixe choisit le type : `B` (Byte), `S` (Short), `L` (Long) ; un entier san
 
 **Virgule flottante :** `3.14`, `1.23e10`, `1_234.5`. Par défaut, c'est un `Double` ; `f`/`F` donne un `Float`, et `D` indique explicitement un `Double`.
 
-**Chaînes :** `"text"` avec les échappements habituels ; `"""..."""` pour plusieurs lignes. L'interpolation insère des expressions avec `#{expr}` (des littéraux de chaîne imbriqués y sont permis). `#{expr,8}` complète la valeur à 8 colonnes, alignée à droite ; `#{expr,-8}` l'aligne à gauche.
+**Chaînes :** `"text"` avec les échappements habituels ; `"""..."""` pour plusieurs lignes. L'interpolation insère des expressions avec `#{expr}` (des littéraux de chaîne imbriqués y sont permis). `#{expr,8}` complète la valeur à 8 colonnes, alignée à droite ; `#{expr,-8}` l'aligne à gauche. `#{expr:.2f}` met en forme un nombre : voir [Format](stdlib.md#format-module).
 
 **Caractères :** `'A'`, `'\n'`. **Booléens :** `true`, `false`. **Nul :** `null`.
 

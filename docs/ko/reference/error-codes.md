@@ -2030,7 +2030,7 @@ val limit = duration"5 minutes"   // E0131
 Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 ```
 
-<!-- en: 3fbf03f866 -->
+<!-- en: 4bd6ecef53 -->
 ## 경고
 
 `E` 코드와 달리 `W` 코드는 기본적으로 컴파일을 실패시키지 않습니다(`--warn error`로 오류로 바꿀 수 있습니다). `--Wno`로 하나씩 끌 수 있습니다(각 코드의 `--Wno` 이름은 [컴파일러 도구](../tools/compiler.md#-wno-codes)에 있습니다).
@@ -2057,7 +2057,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `W0016` | `@TailRecursive` 애너테이션이 있지만 메서드나 그 상호 재귀 그룹을 최적화하지 못함 |
 | `W0017` | 라이브러리 jar의 `META-INF/onion/effect-table.txt` 형식이 잘못되어 전체를 무시함(jar와 줄을 알려 줍니다) |
 | `W0018` | 라이브러리 jar의 효과 테이블에 그 jar에 없는 클래스가 있어 해당 항목을 무시함 |
-| `W0019` | 불변 빌더 메서드(`Http.Request.header` 등)의 결과를 문장으로 버려서 호출이 아무 일도 하지 않음 |
+| `W0019` | 불변 빌더 메서드(`Http.Request.header` 등)의 결과를 문장으로 버려서 호출이 아무 일도 하지 않음. `String`, `List`, `java.time` 값, `BigDecimal`의 바뀐 사본도 마찬가지입니다. `xs.sort()`와 `s.trim()`은 `xs`와 `s`를 그대로 둡니다 |
 | `W0020` | `extension` 메서드의 이름과 매개변수 개수가 기존 멤버(자체 또는 상속)와 같음. 언제나 기존 멤버가 우선하므로 확장 메서드는 결코 호출되지 않습니다 |
 | `W0021` | 메서드가 `history`를 깨뜨릴 수 있음: 솔버가 반례를 찾았습니다(프로그램이 결코 이르지 않는 정수 오버플로에 기댄 것일 수 있어 경고입니다) |
 | `W0022` | Shape의 계약을 검사하지 않음: 값 타입의 표본을 만들 수 없습니다 |

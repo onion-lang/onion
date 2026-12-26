@@ -42,7 +42,7 @@ Two groups need no backticks where they cannot be keywords:
 - Decimal: `42`, `1_000_000`
 - Hexadecimal: `0xFF`, `0xFF_FF`
 - Binary: `0b1010`, `0b1010_1010`
-- Octal: `077`
+- A leading zero changes nothing: `077` is 77, with warning W0039. For octal write `"77".toInt(8)`
 
 Suffixes select the type: `B` (Byte), `S` (Short), `L` (Long); unsuffixed
 integers are `Int`.

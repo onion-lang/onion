@@ -8,6 +8,7 @@
 if condition { doThis() } else { doThat() }
 
 val max = if a > b { a } else { b }      // if は式
+val fare = 100 + if adult { 50 } else { 0 }   // 演算の途中にも書ける。条件の中ではかっこで囲む
 ```
 
 `else if` のチェーンも書けます。条件内での代入は括弧で囲みます（`while (x = read()) != null`）。

@@ -10,6 +10,7 @@ Control-flow forms are expressions. Blocks evaluate to the last expression, and 
 
 ```onion
 val label: String = if age >= 18 { "Adult" } else { "Minor" }
+val fare: Int = 100 + if age >= 18 { 50 } else { 0 }   // an operand too; in a condition, parenthesize it
 
 val word: String = {
   val base = "a"

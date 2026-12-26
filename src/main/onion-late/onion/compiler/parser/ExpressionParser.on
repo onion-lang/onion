@@ -947,6 +947,8 @@ protected:
   }
 
   def primary(): AST.Expression {
+    // `total + if c { 1 } else { 0 }`, `x ?: if c { a } else { b }`: an operand. In a condition its `{` would open the body.
+    if kind(1) == K::K_IF && !inCondition() { return ifExpression() }
     if kind(1) == K::K_SUPER {
       if looksLike(() -> { expect(K::K_SUPER); eols(); expect(K::DOT); eols(); id(); typeArguments(); parenOrLambdaAhead() }) {
         val t = next()

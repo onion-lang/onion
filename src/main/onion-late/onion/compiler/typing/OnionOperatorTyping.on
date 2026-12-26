@@ -9,7 +9,10 @@ import {
   onion.compiler.SemanticError
   onion.compiler.TypedAST
   onion.compiler.Types::*
+  onion.compiler.ClosureLocalBinding
   java.lang.Boolean as JBoolean
+  java.util.ArrayList
+  java.util.IdentityHashMap
 }
 
 /**
@@ -27,6 +30,8 @@ import {
  */
 final class OnionOperatorTyping {
   val host: BodyHost
+  /** Each `xs << 1 << 2`, with the hidden local that holds `xs`. */
+  val chains: IdentityHashMap[TypedAST.Term, ClosureLocalBinding]
 
   static def displayOf(x: Object): String = onion.compiler.toolbox.OnionTypeForms::sourceForm(x as TypedAST.NullableType)
   static def pair(a: TypedAST.Term, b: TypedAST.Term): TypedAST.Term[] {
@@ -296,6 +301,7 @@ final class OnionOperatorTyping {
 public:
   def this(host: BodyHost) {
     this.host = host
+    this.chains = new IdentityHashMap[TypedAST.Term, ClosureLocalBinding]()
   }
 
   /**
@@ -431,15 +437,59 @@ public:
     return primitiveEquals(kind, node, left, right) ?: Absent::noTerm()
   }
 
+  /**
+   * `xs << 1 << 2` on a collection, whose `add` gives a Boolean: every value goes into `xs`. The
+   * collection is kept in a hidden local, so it is worked out once.
+   */
+  def chainedAdd(node: AST.BinaryExpression, before: TypedAST.Term, kind: Object, context: LocalContext): TypedAST.Term? {
+    var bind: ClosureLocalBinding? = chains.get(before)
+    val terms = new ArrayList[TypedAST.Term]()
+    if bind == null {
+      val first = before as TypedAST.Call
+      val tp = first.target().`type`()
+      val made = new ClosureLocalBinding(0, context.add(context.newName(), tp, false), tp, false, false)
+      terms.add(new TypedAST.SetLocal(made, first.target()))
+      terms.add(new TypedAST.Call(new TypedAST.RefLocal(made), first.method(), first.parameters()))
+      bind = made
+    } else {
+      foreach t in (before as TypedAST.Begin).terms() { terms.add(t) }
+    }
+    val held = bind as ClosureLocalBinding
+    val added: TypedAST.Term? = shiftInto(node, new TypedAST.RefLocal(held), kind, context)
+    if added == null { return null }
+    terms.add(added as TypedAST.Term)
+    val all = new TypedAST.Begin(terms)
+    chains.put(all, held)
+    return all
+  }
+
+  /** Whether `term` is `xs << v`, or a row of them, on a collection. */
+  def isAdd(node: AST.BinaryExpression, term: TypedAST.Term): Boolean {
+    if !(node is AST.MathLeftShift) || !(node.lhs() is AST.MathLeftShift) { return false }
+    if chains.containsKey(term) { return true }
+    if !(term is TypedAST.Call) { return false }
+    val method = (term as TypedAST.Call).method()
+    return method.name() == "add" && method.returnType() === TypedAST.BasicType::BOOLEAN
+  }
+
   def processShiftExpression(kind: Object, node: AST.BinaryExpression, context: LocalContext): TypedAST.Term {
     val l0 = typed(node.lhs(), context)
+    if l0 != null && isAdd(node, l0 as TypedAST.Term) {
+      return chainedAdd(node, l0 as TypedAST.Term, kind, context) ?: Absent::noTerm()
+    }
+    return shiftInto(node, l0, kind, context) ?: Absent::noTerm()
+  }
+
+  def shiftInto(node: AST.BinaryExpression, l0: TypedAST.Term?, kind: Object, context: LocalContext): TypedAST.Term? {
     val slot: TypedAST.Type? = if l0 == null { null } else { host.slotOf(l0 as TypedAST.Term, "add", 1, 0) }
     val r0 = host.typed(node.rhs(), context, slot as TypedAST.Type)
     if l0 == null || r0 == null { return Absent::noTerm() }
     // Unbox first; an object that does not unbox (`list << elem`) takes the method path.
     var left = host.tryUnboxToInteger(l0 as TypedAST.Term)
     var right = host.tryUnboxToInteger(r0 as TypedAST.Term)
-    if reportNullableOperandIfPresent(node, left, right) { return Absent::noTerm() }
+    // `names << name` for a `List[String?]` takes a value that may be null, as `names.add(name)` does.
+    val takesNull = slot != null && isNullable(slot as TypedAST.Type) && isObjectType(left.`type`())
+    if !takesNull && reportNullableOperandIfPresent(node, left, right) { return Absent::noTerm() }
     if !left.`type`().isBasicType() {
       val t = left.`type`()
       if isObjectType(t) {

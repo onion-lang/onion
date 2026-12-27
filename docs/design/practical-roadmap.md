@@ -307,6 +307,7 @@ keeps what the language offers in one file.
 - [x] A `val path = "tasks.json"` beside `tool`s: the script is still a command-line program (W0045 where it is not).
 - [x] `new L { def name() = "a" }`: the return type comes from `L`; W0046 for a server the program does not wait for.
 - [x] `case Add(l, r) | Sub(l, r) =>`: alternatives that bind the same names.
+- [x] `f.andThen(g)`, `xs.join(", ") { x -> ... }`, `val n: Int? = f { null }`, extension blocks for several function types.
 
 ## Not planned
 

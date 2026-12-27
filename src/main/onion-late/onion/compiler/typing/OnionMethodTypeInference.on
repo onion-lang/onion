@@ -546,7 +546,7 @@ final class OnionConstraints {
       // aligned (#256); an empty `[]`/`[:]` fixes nothing (#3530).
       for var i: Int = 0; i < formalArgs.length && i < args.length; i++ {
         if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && !(joins && host.isCollectionLiteral(args[i])) && !waits(args[i]) {
-          unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
+          unify(formalArgs[i], givenBy(args[i], i, formalArgs), callNode, false, false)
         }
       }
       // A literal's elements come last: they give way to what the other arguments fixed.
@@ -599,6 +599,32 @@ final class OnionConstraints {
       if !names.isEmpty() { unify(formalArgs[i], typeOf(args[i]), callNode, false, false) }
     }
     readBounds()
+  }
+
+  /**
+   * What an argument tells of the type variables: its type. A lambda that gives only null, as in
+   * `val n: Int? = firstOf { null }`, says nothing of a result that the expected type settles.
+   */
+  def givenBy(arg: TypedAST.Term, index: Int, formals: TypedAST.Type[]): TypedAST.Type {
+    val own = typeOf(arg)
+    val expected: TypedAST.Type? = host.expectedReturn()
+    if expected == null || !isNullable(expected as TypedAST.Type) { return own }
+    if !(arg is TypedAST.NewClosure) || !(arg as TypedAST.NewClosure).producesOnlyNull() { return own }
+    if !isApplied(formals[index]) || !isApplied(own) || !isFunctionType(asApplied(formals[index]).raw()) { return own }
+    val wanted = argumentsOf(asApplied(formals[index]))
+    val last = wanted[wanted.length - 1]
+    val result = if isNullable(last) { innerOf(last) } else { last }
+    if !isOwnParam(result) { return own }
+    val name = asTypeVariable(result).name()
+    if !typeParamsIn(method.returnType(), paramNames).contains(name) { return own }
+    for var i: Int = 0; i < formals.length; i++ {
+      if i != index && typeParamsIn(formals[i], paramNames).contains(name) { return own }
+    }
+    val given = argumentsOf(asApplied(own))
+    if given.length != wanted.length { return own }
+    val open = java.util.Arrays::copyOf(given, given.length)
+    open[open.length - 1] = TypedAST.NullType::NULL
+    return new TypedAST.AppliedClassType(asApplied(own).raw(), open)
   }
 
   /** Whether an argument is `[[]]` in a call that is to give a known type: `val rows: List[List[Int]] = xs.fold([[]]) { .. }`. */

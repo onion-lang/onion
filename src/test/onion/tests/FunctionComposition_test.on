@@ -1,0 +1,67 @@
+import { regression.ShellSuite }
+
+/** `f.andThen(g)`, `xs.join(", ") { .. }`, `f { null }` for an `Int?`, and extensions of function types. */
+class FunctionCompositionSpec extends ShellSuite {
+  def lines(program: String): String = captureScript(program, "None", []).output().trim().replace("\r", "").replace("\n", " ")
+
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("andThen and compose join two functions") {
+      assertEquals(lines("""val inc: Int -> Int = x -> x + 1
+val show: Int -> String = x -> "<" + x + ">"
+println(inc.andThen(show)(1)); println(show.compose(inc)(1))
+println([1, 2].map(inc.andThen(show))); println(inc.andThen { x -> x * 2 }(4))
+"""), "<2> <2> [<2>, <3>] 10")
+    }
+
+    test("an extension of one's own wins over andThen") {
+      assertEquals(lines("""extension[A] (A -> A) { def andThen(n: Int): Int = n }
+val inc: Int -> Int = x -> x + 1
+println(inc.andThen(5)); println(inc.andThen(inc)(1))
+"""), "5 3")
+    }
+
+    test("join takes a function for the elements") {
+      assertEquals(lines("""println([1, 2].join(", ") { x -> "n" + x }); println((1..3).join("-") { x -> x * 2 })
+println(["b", "a"].join("+", String::toUpperCase)); println(["a", "b"].join(", ", "[", "]"))
+val none: List[Int] = []
+println("[" + none.join(",") { x -> x + 1 } + "]")
+"""), "n1, n2 2-4-6 B+A [a, b] []")
+    }
+
+    test("a lambda that gives null takes the expected type") {
+      assertEquals(lines("""def first[T](f: () -> T): T = f()
+def maybe[T](f: () -> T?): T? = f()
+def on[A, T](a: A, f: A -> T): T = f(a)
+val a: Int? = first { null }
+val b: Int? = maybe { null }
+val c: Int? = on("x") { s -> null }
+val d: () -> Int? = () -> null
+println(a); println(b); println(c); println(d())
+"""), "null null null null")
+      assertEquals(codes("def first[T](f: () -> T): T = f()\nval a: Int = first { null }"), ["E0000"])
+    }
+
+    test("two function types may each have an extension block") {
+      assertEquals(lines("""extension[A, B] (A -> B) { def one(): Int = 1 }
+extension[A] (() -> A) { def two(): Int = 2 }
+extension (String -> Boolean) { def not(): String -> Boolean { val f = this; return (s: String) -> !f(s) } }
+val inc: Int -> Int = x -> x + 1
+val load: () -> Int = () -> 1
+val empty: String -> Boolean = s -> s.isEmpty()
+println(inc.one()); println(load.two()); println(["", "a"].filter(empty.not()))
+"""), "1 2 [a]")
+      assertEquals(codes("extension (Int -> Int) { def a(): Int = 1 }\nextension ((Int) -> Int) { def b(): Int = 1 }"), ["E0102"])
+    }
+
+    test("a case names its own record without the enclosing type") {
+      assertEquals(lines("""sealed interface Ex { record Bin(l: Int, r: Int) conforms Ex }
+println(new Ex.Bin(1, 2) match { case Bin(l, r) => l + r })
+"""), "3")
+    }
+  }
+}
+
+new FunctionCompositionSpec().run()

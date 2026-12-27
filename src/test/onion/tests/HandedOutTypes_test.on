@@ -68,6 +68,17 @@ val f: String -> String = x -> x
       refused("val c: Map[String, Circle] = [\"a\": new Circle(1)]\nval s: Map[String, Shape] = c")
       refused("class Box[T](var value: T)\nval c: Box[Circle] = new Box[Circle](new Circle(1))\nval s: Box[Shape] = c")
     }
+    test("so does what it holds, whatever that is") {
+      refused("val c: List[Option[Circle]] = [Option::some(new Circle(1))]\nval s: List[Option[Shape]] = c")
+      refused("val c: List[Option[String]] = [Option::some(\"a\")]\nval s: List[Option[String?]] = c")
+      refused("val c: Map[String, Result[Int, String]] = [:]\nval s: Map[String, Result[Int, Object]] = c")
+      refused("val c: List[() -> String] = []\nval s: List[() -> Object] = c")
+      refused("val c: Option[List[Option[Circle]]] = Option::none()\nval s: Option[List[Option[Shape]]] = c")
+    }
+    test("a literal takes the type that is wanted, and options nest") {
+      prints("2", "val c = Option::some(new Circle(1))\nval xs: List[Option[Shape]] = [c, Option::none()]\nprintln(xs.size)")
+      prints("Some(value=Some(value=a))", "val c: Option[Option[String]] = Option::some(Option::some(\"a\"))\nval s: Option[Option[Object]] = c\nprintln(s)")
+    }
     test("not the other way round, and numbers are not converted") {
       refused("val s: Option[Shape] = Option::some(new Circle(1))\nval c: Option[Circle] = s")
       refused("val a: Option[Int] = Option::some(1)\nval b: Option[Long] = a")

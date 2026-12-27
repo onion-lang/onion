@@ -146,8 +146,29 @@ final class TypeRules {
     }
     if isTypeVariable(expected) { return isSuperType(expected, actual) }
     if actual is TypedAST.WildcardType { return false }
-    if isApplied(expected) && isApplied(actual) { return isSuperType(expected, actual) }
+    if isApplied(expected) && isApplied(actual) {
+      return isSuperType(expected, actual) && asItStands(expected as TypedAST.AppliedClassType, actual as TypedAST.ClassType)
+    }
     return expected === actual || sameNullable(expected, actual)
+  }
+
+  /**
+   * Whether `actual`, a type argument that fits `expected`, does so without `varies`. A `List[Option[Circle]]` is no
+   * `List[Option[Shape]]`: an `Option[Square]` could be put into that one.
+   */
+  def asItStands(expected: TypedAST.AppliedClassType, actual: TypedAST.ClassType): Boolean {
+    if actual == null { return true }
+    if isApplied(actual) && (actual as TypedAST.AppliedClassType).raw() === expected.raw() {
+      val wanted = expected.typeArguments()
+      val given = (actual as TypedAST.AppliedClassType).typeArguments()
+      if wanted.length != given.length { return true }
+      for var i: Int = 0; i < wanted.length; i++ { if !argumentMatches(wanted[i], given[i]) { return false } }
+      return true
+    }
+    if !asItStands(expected, actual.superClass()) { return false }
+    val interfaces = actual.interfaces().iterator()
+    while interfaces.hasNext() { if !asItStands(expected, interfaces.next()) { return false } }
+    return true
   }
 
   /** `Int?` and the `T?` of a `T` bound to `java.lang.Integer` are one type: a nullable primitive is kept in its box. */

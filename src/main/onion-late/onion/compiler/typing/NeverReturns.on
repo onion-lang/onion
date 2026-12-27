@@ -1,0 +1,45 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+}
+
+/**
+ * `def fail(message: String): Nothing { throw new Failure(message) }`: a method that never returns. To the JVM it is
+ * `void`; a call of it is followed by a `throw` that is never reached, so it stands wherever a `throw` may stand.
+ */
+final class NeverReturns {
+public:
+  /** Whether a result type is written `Nothing`, and no class of that name is in reach. */
+  static def isNothing(node: AST.TypeNode, typing: Typing): Boolean {
+    if !namesNothing(node.desc()) { return false }
+    val found: TypedAST.Type? = typing.mapper_().resolveNode(node)
+    return found == null
+  }
+
+  static def namesNothing(desc: AST.TypeDescriptor): Boolean =
+    desc is AST.ReferenceType && (desc as AST.ReferenceType).name() == "Nothing"
+
+  /** The result of a local function, as `AST::localFunction` writes it: a function type may not name `Nothing` itself. */
+  static def isLocalNothing(desc: AST.TypeDescriptor): Boolean = namesNothing(desc) && (desc as AST.ReferenceType).qualified()
+
+  /** The call as an expression without a value, when its method never returns. */
+  static def ending(node: AST.Expression, term: TypedAST.Term): TypedAST.Term {
+    val called: TypedAST.Method? = methodOf(term)
+    if called == null || !(called as TypedAST.Method).returnType().isBottomType() { return term }
+    val steps = new TypedAST.ActionStatement[2]
+    steps[0] = new TypedAST.ExpressionActionStatement(node.location(), term)
+    steps[1] = new TypedAST.Throw(node.location(), new TypedAST.NullValue(node.location()))
+    return new TypedAST.StatementTerm(node.location(), new TypedAST.StatementBlock(node.location(), steps), TypedAST.BottomType::BOTTOM)
+  }
+
+private:
+  static def methodOf(term: TypedAST.Term): TypedAST.Method? {
+    if term is TypedAST.Call { return (term as TypedAST.Call).method() }
+    if term is TypedAST.CallStatic { return (term as TypedAST.CallStatic).method() }
+    if term is TypedAST.CallSuper { return (term as TypedAST.CallSuper).method() }
+    return null
+  }
+}

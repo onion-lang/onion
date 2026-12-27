@@ -301,7 +301,11 @@ public:
         val m: TypedAST.Type? = map(params[i])
         if m == null { failed = true } else { mappedParams[i] = m as TypedAST.Type }
       }
-      val mappedResultOrNull: TypedAST.Type? = map(f.result())
+      var mappedResultOrNull: TypedAST.Type? = map(f.result())
+      if mappedResultOrNull == null && NeverReturns::isLocalNothing(f.result()) {
+        mappedResultOrNull = map(new AST.ReferenceType("Nothing", false))
+        if mappedResultOrNull == null { mappedResultOrNull = TypedAST.BottomType::BOTTOM }
+      }
       if failed || mappedResultOrNull == null { return Absent::noType() }
       var mappedResult = mappedResultOrNull as TypedAST.Type
       // `() -> Unit`: void is no type argument, so the result is Object at the interface.

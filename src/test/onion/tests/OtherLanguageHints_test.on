@@ -230,6 +230,12 @@ public:
       assert(text("val n = 10px\n").contains("import syntax"))
     }
 
+    test("a lambda's parameter that is a reserved word") {
+      foreach source in ["[1:2].map { k, is -> k }\n", "[1:2].map { is, k -> k }\n", "[[1, 2]].map { (a, is) -> a }\n"] {
+        assert(text(source).contains("`is`"), source)
+      }
+    }
+
     test("Python's *rest and a nullable tuple type") {
       assert(text("def f(n: Int, *rest: Int): Int = n\n").contains("rest: Int..."))
       assert(text("def f(): (Int, String)? = null\n").contains("Pair[Int, String]?"))

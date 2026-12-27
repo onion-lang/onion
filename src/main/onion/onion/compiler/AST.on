@@ -123,13 +123,15 @@ public:
     node.desc() is PrimitiveType && (node.desc() as PrimitiveType).kind() == K_VOID()
 
   static def localFunction(location: Location, name: String, args: List[Argument], returns: TypeNode, body: BlockExpression): LocalVariableDeclaration {
-    val result: TypeDescriptor = if returns == null { new PrimitiveType(K_VOID()) } else { returns.desc() }
+    val never = returns != null && returns.desc() is ReferenceType && (returns.desc() as ReferenceType).name() == "Nothing"
+    // Written so, it is the type of what never returns, unless the source has a class of that name.
+    val result: TypeDescriptor = if returns == null { new PrimitiveType(K_VOID()) } else if never { new ReferenceType("Nothing", true) } else { returns.desc() }
     val params = new ArrayList[TypeDescriptor]()
     foreach a: Argument in args { params.add(a.typeRef().desc()) }
     val signature = new TypeNode(location, new FunctionType(params, result), false)
     val closure = new TypeNode(location, new ReferenceType("onion.Function" + args.size(), true), true)
     // A function type has no `void`, so the closure says itself that it gives no value.
-    val nothing: TypeNode? = if returns == null || isVoid(returns) { new TypeNode(location, new PrimitiveType(K_VOID()), false) } else { null }
+    val nothing: TypeNode? = if returns == null || isVoid(returns) { new TypeNode(location, new PrimitiveType(K_VOID()), false) } else if never { returns } else { null }
     return new LocalVariableDeclaration(location, M_FINAL() | M_LOCAL_DEF(), name, signature,
       new ClosureExpression(location, closure, "call", args, nothing, body))
   }

@@ -61,6 +61,19 @@ val maybe: String? = null
 `Nothing` はすべての型のサブタイプであり、`return`・`throw`・`break`・`continue` のような、
 決して値を返さない式に使われます。
 
+必ず例外を投げる関数や、終わらない関数の戻り値の型にも書けます。その呼び出しは、値が必要な場所に置けます。
+
+```onion
+def fail(message: String): Nothing { throw new IllegalArgumentException(message) }
+
+def port(text: String): Int = text.toIntOrNull() ?: fail("not a port: #{text}")
+println(port("8080"))   // 8080
+```
+
+- `if x == null { fail("no x") }` の後では、`x` は null ではありません。
+- 本体の末尾に到達する可能性があると、E0067 になります。
+- この型を書けるのは `def` の戻り値だけです。変数、引数、`() -> Nothing` には書けません。
+
 ## 型キャスト
 
 `as` 演算子を使います。メソッドチェーンには括弧が必要です。

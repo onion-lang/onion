@@ -101,7 +101,7 @@ membership            ::= term ('in' | '!' 'in') term       -- on one line, at t
 
 args                  ::= argument (',' argument)* ','?    -- line breaks allowed after '(' and ',' and before ')'
 argument              ::= id ':' type
-return_type           ::= 'Void' | type
+return_type           ::= 'Void' | 'Nothing' | type           -- `Nothing`: the method never returns
 
 block_element         ::= block
                        | if_expr | while_expr | for_expr | foreach_expr

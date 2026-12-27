@@ -49,6 +49,8 @@ public:
     calls.resolveMemberSelection(node, targetType, name, report)
   def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void =
     calls.reportIllegalMethodCall(node, method, name)
+  /** The extensions that read like a field: `s.capitalize`. */
+  def extensionNames(targetType: Object): Object? = calls.extensionNames(targetType, false, true)
   def reportMethodNotFound(node: AST.Node, targetType: Object, name: String): void =
     calls.reportMethodNotFound(node, targetType, name, new TypedAST.Type[0], false, null, false, null)
   def tryZeroArgExtensionAccessForSafeNav(node: AST.Node, name: String, target: TypedAST.Term, targetType: TypedAST.ObjectType, context: LocalContext): TypedAST.Term =

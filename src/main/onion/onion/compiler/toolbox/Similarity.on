@@ -25,6 +25,8 @@ public:
    * differently for edit distance to connect (`length` and `size` are 6 edits apart)
    * is a vocabulary mix-up rather than a typo, so it is matched first, by an explicit
    * mapping; a candidate is only ever suggested when it is really among `candidates`.
+   * Where nothing is close, the one that begins or ends with `name` is meant:
+   * `afterLast` is `substringAfterLast`.
    */
   static def nearest(name: String, candidates: List[String], maxDistance: Int): String? {
     if name.isEmpty() || candidates.isEmpty() { return null }
@@ -39,7 +41,7 @@ public:
     var bestLength = 0
     var found = false
     foreach candidate: String in candidates {
-      val distance = levenshteinDistance(lowered, candidate.toLowerCase())
+      val distance = onion.Text::distance(lowered, candidate.toLowerCase())
       // Half of a short name changed, its first letter too: `nope` is no slip for `copy`.
       val unlike = distance * 2 >= lowered.length() && distance > 1 && lowered.charAt(0) != candidate.toLowerCase().charAt(0)
       // Two different letters have nothing in common: `q` is no slip for `t`.
@@ -53,34 +55,25 @@ public:
         }
       }
     }
-    return best
-  }
-
-  /** Calculate the Levenshtein (edit) distance between two strings. */
-  static def levenshteinDistance(s1: String, s2: String): Int {
-    val m = s1.length()
-    val n = s2.length()
-    if m == 0 { return n }
-    if n == 0 { return m }
-    var prevRow = new Int[n + 1]
-    var currRow = new Int[n + 1]
-    for var j = 0; j <= n; j += 1 { prevRow[j] = j }
-    for var i = 1; i <= m; i += 1 {
-      currRow[0] = i
-      for var j = 1; j <= n; j += 1 {
-        val cost = if s1.charAt(i - 1) == s2.charAt(j - 1) { 0 } else { 1 }
-        // deletion, insertion, substitution
-        currRow[j] = Math::min(Math::min(prevRow[j] + 1, currRow[j - 1] + 1), prevRow[j - 1] + cost)
-      }
-      val temp = prevRow
-      prevRow = currRow
-      currRow = temp
-    }
-    return prevRow[n]
+    return if found { best } else { longer(lowered, candidates) }
   }
 
 private:
   def this { }
+
+  /** The only candidate that begins or ends with `lowered`; null when it is short, or several do. */
+  static def longer(lowered: String, candidates: List[String]): String? {
+    if lowered.length() < 5 { return null }
+    var only: String? = null
+    foreach candidate: String in candidates {
+      val other = candidate.toLowerCase()
+      if (other.startsWith(lowered) || other.endsWith(lowered)) && candidate != only {
+        if only != null { return null }
+        only = candidate
+      }
+    }
+    return only
+  }
 
   /** Whether an entry (distance, length) ranks after another. */
   static def worse(distance: Int, length: Int, otherDistance: Int, otherLength: Int): Boolean =

@@ -548,6 +548,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         if m.arguments().length == 0 && !isDefaultArgumentMethod(m.name()) && !candidates.contains(m.name()) { candidates.add(m.name()) }
       }
     }
+    if items.length > 2 && items[2] != null { candidates.addAll((items[2] as java.util.function.Supplier[List[String]]).get()) }
     val streamHint = streamToListHint(targetType, name)
     val constant = foreignNumberConstant(targetType, name)
     val hint = if streamHint != null { streamHint }
@@ -1072,6 +1073,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "nil" | "Nil" | "None" | "NULL" | "Null" | "nullptr" | "undefined" => return "null"
       case "True" | "TRUE" => return "true"
       case "False" | "FALSE" => return "false"
+      case "PI" => return "Math::PI"
       case _ => return null
     }
   }
@@ -2159,7 +2161,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = message("suggestion.onlyObject")
     } else if isObjectType(targetType) {
       val kind = if isUnqualifiedCall { -1 } else if calledStatically { 1 } else { 0 }
-      suggestion = formatSuggestion(name, rankedCallCandidates(asObjectType(targetType as Object), name, argTypes, kind))
+      val candidates = new ArrayList[String](rankedCallCandidates(asObjectType(targetType as Object), name, argTypes, kind))
+      if items.length > 15 && items[15] != null { candidates.addAll((items[15] as java.util.function.Supplier[List[String]]).get()) }
+      suggestion = formatSuggestion(name, candidates)
     }
     // A hex literal ending in `B` where a same-named method takes a Byte: said after the rest.
     val withHexDigitB =

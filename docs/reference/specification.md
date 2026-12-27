@@ -442,7 +442,7 @@ defects, and a malformed document reports the line it failed on. An unknown form
 A `json`, `yaml` or `toml` shape's components may go beyond the scalars: an enum, a
 `java.time` value, `BigDecimal`, `BigInteger`, `UUID` or `URI`, a record
 or `case` enum that declares such a shape of its own (read through its first json shape, or else its first yaml or toml one),
-`List[T]` and `Map[String, T]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
+`List[T]`, `Set[T]` and `Map[String, T]` of these, and `T?` of any of these, meaning the key may be absent or `null`. An absent
 key takes the component's default if it has one, also in `config`. A defect
 inside a structure carries its path (`actions[2].owner`), and `jsonSchema()` describes the
 documents a `json` shape reads as a JSON Schema. A `config` or regex shape has no lists, maps or nested

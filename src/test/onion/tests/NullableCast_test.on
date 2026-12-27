@@ -135,13 +135,23 @@ def main(args: String[]): Int {
       assertSuccess(44 + 4464 + 127, r)
     }
 
+    test("a boxed number and a boxed Char convert as the plain ones do") {
+      val r = runScript("""def main(args: String[]): String {
+  val i: Integer = 66
+  val b: JByte = 65 as Byte
+  val c: JCharacter = 'c'
+  val maybe: Char? = 'd'
+  return "" + (i as Char) + (b as Char) + (c as Int) + (c as Long) + ("ab".toList.map { x -> x as Int }) + (maybe as Int)
+}
+""", "BoxedCharCast.on")
+      assertSuccess("BA9999[97, 98]100", r)
+    }
+
     test("still rejects a cast the boxed value can never satisfy") {
       foreach src in ["""val s: String? = "1"
   val n = (s as Int)""", """val b: JBoolean = true
   val n = (b as Int)""", """val i: Integer = 1
-  val b = (i as Boolean)""", """val c: JCharacter = 'a'
-  val n = (c as Int)""", """val i: Integer = 1
-  val c = (i as Char)""", """val n: Number = 1
+  val b = (i as Boolean)""", """val n: Number = 1
   val c = (n as Char)""", """val c: Comparable[String] = "a"
   val n = (c as Int)"""] {
         val msgs = compileErrors("""def main(args: String[]): void {

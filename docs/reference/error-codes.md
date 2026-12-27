@@ -695,7 +695,7 @@ record R(a: String, b: Inner) from re"(\S+) (\S+)"   // E0061: Inner is not a su
 | Clause | Component types it reads |
 |---|---|
 | `from re"..."`, `shape name = re"..."`, `shape name = config` | `String`, `Int`, `Long`, `Double`, `Float`, `Boolean`, `Short`, `Byte`; an enum; a `java.time` value; `BigDecimal`, `BigInteger`, `UUID`, `URI`; and `T?` of any of these |
-| `shape name = json`, `yaml`, `toml` | the same; a record with such a shape of its own; `List[T]` and `Map[String, T]` of these; and `T?` of any of these |
+| `shape name = json`, `yaml`, `toml` | the same; a record with such a shape of its own; `List[T]`, `Set[T]` and `Map[String, T]` of these; and `T?` of any of these |
 
 An absent `T?` component is `null`. These are E0061 in every clause: a `Map` with other keys, an array,
 `List[List[S]]`, `List[S?]`, and a record without a shape:

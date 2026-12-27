@@ -26,6 +26,7 @@ public:
  *   x: Int                    Int        (every format)
  *   name: String?             String?    (a json shape: the key may be absent)
  *   tags: List[String]        List[String]
+ *   marks: Set[String]        Set[String]
  *   owner: Action             Nested     (a record with its own json shape)
  *   acts: List[Action]?       List[Nested]?
  *   due: LocalDate            Nested     (likewise an enum, a BigDecimal, a UUID ...)
@@ -36,6 +37,7 @@ public:
  */
 final class OnionComponentTags extends ComponentTags {
   static def isListName(n: String): Boolean = n == "List" || n == "java.util.List"
+  static def isSetName(n: String): Boolean = n == "Set" || n == "java.util.Set"
 
   /** The scalar tag of a written type, or null. */
   static def scalarOfDesc(desc: AST.TypeDescriptor): String? {
@@ -57,12 +59,14 @@ final class OnionComponentTags extends ComponentTags {
     return null
   }
 
-  /** The element of `List[e]` written with one argument, or null. */
-  static def listElement(desc: AST.TypeDescriptor): AST.TypeDescriptor? {
+  /** The element of `List[e]`, or of `Set[e]` when `ofSet`, written with one argument; else null. */
+  static def elementOf(desc: AST.TypeDescriptor, ofSet: Boolean): AST.TypeDescriptor? {
     if !(desc is AST.ParameterizedType) { return null }
     val p = desc as AST.ParameterizedType
     val component: Object = p.component()
-    if !(component is AST.ReferenceType) || !isListName((component as AST.ReferenceType).name()) { return null }
+    if !(component is AST.ReferenceType) { return null }
+    val name = (component as AST.ReferenceType).name()
+    if !(if ofSet { isSetName(name) } else { isListName(name) }) { return null }
     if p.paramsList().size() != 1 { return null }
     return p.paramsList().get(0)
   }
@@ -85,16 +89,21 @@ final class OnionComponentTags extends ComponentTags {
     if desc is AST.ReferenceType {
       val n = (desc as AST.ReferenceType).name()
       // Boxed spellings are not scalars and are not records either.
-      if !isListName(n) && !n.startsWith("java.lang.") { return "Nested" }
+      if !isListName(n) && !isSetName(n) && !n.startsWith("java.lang.") { return "Nested" }
     }
     return null
   }
 
   static def nonNullTagOfDesc(desc: AST.TypeDescriptor): String? {
-    val element = listElement(desc)
+    val element = elementOf(desc, false)
     if element != null {
       val tag = elementTagOfDesc(element)
       return if tag == null { null } else { "List[" + tag + "]" }
+    }
+    val member = elementOf(desc, true)
+    if member != null {
+      val tag = elementTagOfDesc(member)
+      return if tag == null { null } else { "Set[" + tag + "]" }
     }
     val value = mapElement(desc)
     if value != null {
@@ -106,7 +115,7 @@ final class OnionComponentTags extends ComponentTags {
 
   static def strip(desc: AST.TypeDescriptor): AST.TypeDescriptor {
     if desc is AST.NullableType { return strip((desc as AST.NullableType).inner()) }
-    val element = listElement(desc) ?: mapElement(desc)
+    val element = elementOf(desc, false) ?: elementOf(desc, true) ?: mapElement(desc)
     return if element == null { desc } else { strip(element) }
   }
 
@@ -139,9 +148,10 @@ final class OnionComponentTags extends ComponentTags {
   def nonNullTagOfType(tp: TypedAST.Type, records: JsonRecords): String? {
     if tp is TypedAST.AppliedClassType {
       val ap = tp as TypedAST.AppliedClassType
-      if (ap.raw() as TypedAST.Type).name() == "java.util.List" && ap.typeArguments().length == 1 {
+      val raw = (ap.raw() as TypedAST.Type).name()
+      if (raw == "java.util.List" || raw == "java.util.Set") && ap.typeArguments().length == 1 {
         val tag = elementTagOfType(ap.typeArguments()[0], records)
-        return if tag == null { null } else { "List[" + tag + "]" }
+        return if tag == null { null } else { (if raw == "java.util.Set" { "Set[" } else { "List[" }) + tag + "]" }
       }
       if (ap.raw() as TypedAST.Type).name() == "java.util.Map" && ap.typeArguments().length == 2 &&
          scalarOfType(ap.typeArguments()[0]) == "String" {

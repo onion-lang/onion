@@ -114,6 +114,20 @@ final class OnionUnqualifiedCalls {
     return held as TypedAST.Type
   }
 
+  /** The class whose method a bare call that fits none meant: this one, or the one of the file's functions. */
+  def meantOwner(name: String): TypedAST.ClassType {
+    val here = host.definition() as TypedAST.ClassType
+    var c: TypedAST.ClassType? = here
+    while c != null {
+      if (c as TypedAST.ClassType).methods(name).length > 0 { return here }
+      c = (c as TypedAST.ClassType).superClass()
+    }
+    val own = host.otherTopLevel()
+    if own != null && (own as TypedAST.ClassType).methods(name).length > 0 { return own as TypedAST.ClassType }
+    foreach top in host.topLevelClassesFor(name) { if top.methods(name).length > 0 { return top } }
+    return here
+  }
+
   def notFound(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
     // `val stop = ...` had an error of its own; calling `stop()` says nothing new.
     if context.isFailedDeclaration(node.name()) || host.isFailedGlobal(node.name()) { return Absent::noTerm() }
@@ -123,7 +137,7 @@ final class OnionUnqualifiedCalls {
       return Absent::noTerm()
     }
     val hint: TypedAST.ObjectType? = extensionReceiverHintType(context)
-    host.reportMethodNotFound(node, host.definition(), node.name(), params, hint as TypedAST.ObjectType)
+    host.reportMethodNotFound(node, meantOwner(node.name()), node.name(), params, hint as TypedAST.ObjectType)
     return Absent::noTerm()
   }
 

@@ -2728,6 +2728,10 @@ public:
           val base = format(message("error.semantic.unimplementedAbstractMethod"), [str(items[0]), str(items[1]), str(items[2])])
           return appendSuggestion(base, format(message("error.suggestion.boxedParameterNotBridged"), [str(items[3]), str(items[4])]))
         }
+        if items.length > 3 && items[3] as Boolean {
+          val base = format(message("error.semantic.unimplementedAbstractMethod"), [str(items[0]), str(items[1]), str(items[2])])
+          return appendSuggestion(base, format1(message("error.suggestion.implementationIsPrivate"), str(items[1])))
+        }
       case "AMBIGUOUS_CONSTRUCTOR" =>
         return ambiguousConstructor(items)
       case "FIELD_WITHOUT_VALUE" =>

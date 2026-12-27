@@ -631,7 +631,7 @@ json の shape の成分には、次のものを使えます。
 
 - スカラー（単独の値）、enum、`java.time` の値、`BigDecimal`、`BigInteger`、`UUID`、`URI`
 - json の shape を宣言したレコード
-- これらの `List[T]` と `Map[String, T]`
+- これらの `List[T]`、`Set[T]`、`Map[String, T]`。`Set` は文書では配列です。同じ値が2回出ても1つに数えます
 - これらすべての `T?`。キーがなくても、`null` でもかまいません
 
 内側の欠陥には、`actions[2].owner` のようなパスが付きます。

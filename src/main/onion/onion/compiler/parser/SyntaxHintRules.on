@@ -176,6 +176,7 @@ final class SyntaxHintRules {
   // `-`) is still an expression. So is a following keyword unless it can start an
   // expression (`yield as String`, `class yield extends`, `case yield if`), and so is
   // a `yield` that a declaration names (`class yield Foo`, `class B[yield ...]`).
+  static val FieldBefore: Pattern = re"(?:^|[{};:])[\w\s@]*\b((?:val|var)\s+[A-Za-z_]\w*)\s*$"
   static val FieldWithoutType: Pattern = re"^[\w\s@]*\b((?:val|var)\s+[A-Za-z_]\w*)\s*="
   static val LambdaParameters: Pattern = re"[{(]\s*(\w+(?:\s*,\s*\w+)+)\s*\)?\s*->"
 
@@ -318,6 +319,11 @@ public:
       return ["error.parsing.hint.js_style_const"]
     }
     if found == "$" { return ["error.parsing.hint.dollar_sigil"] }
+    // Before the rules that read the whole line, which may hold a method as well.
+    if found == "=" && expected == "\":\"" {
+      val field = find(FieldBefore, before)
+      if field != null { return ["error.parsing.hint.field_type", field.group(1)] }
+    }
     // `law`/`example` parse only directly inside a record's own body (the
     // `record_body` grammar production). Anywhere else -- a class/enum body,
     // top level, ... -- they are ordinary identifiers that the current

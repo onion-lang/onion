@@ -1,0 +1,44 @@
+import { regression.CompilerSuite }
+
+/** A method declared before the first section is private and implements nothing: E0037 says so. */
+class PrivateImplementationHintSpec extends CompilerSuite {
+  def text(source: String): String = messages(source, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("the message says that the method is private") {
+      foreach source in [
+        "interface S { def go(n: Int): Int }\nclass A conforms S { def go(n: Int): Int = n }",
+        "abstract class B { protected: abstract def go(): Int }\nclass C extends B { override def go(): Int = 1 }",
+        "interface F[T] { def go(x: T): T }\nclass G conforms F[String] { def go(x: String): String = x }"
+      ] {
+        assertEquals(errorCodes(source, "Test.on", 10), ["E0037"])
+        assert(text(source).contains("`public:`"), text(source))
+      }
+    }
+
+    test("a method that is not there, or takes other types, is no private one") {
+      foreach source in [
+        "interface S { def go(n: Int): Int }\nclass A conforms S { def come(n: Int): Int = n }",
+        "interface S { def go(n: Int): Int }\nclass A conforms S { def go(n: String): Int = 1 }",
+        "interface S { def go(n: Int): Int }\nclass A conforms S { def go(): Int = 1 }"
+      ] {
+        assertEquals(errorCodes(source, "Test.on", 10), ["E0037"])
+        assert(!text(source).contains("`public:`"), text(source))
+      }
+    }
+
+    test("a bare call from a class that fits no function shows the function") {
+      val source = "def cut(a: String, i: Int): Int = i\nclass B { public: def go(n: Int?): Int = cut(\"a\", n) }"
+      assertEquals(errorCodes(source, "Test.on", 10), ["E0005"])
+      assert(text(source).contains("cut(String, Int)"), text(source))
+    }
+
+    test("a field without its type is named even when a method follows on the line") {
+      val source = "class M(c: String) { val s = c.trim(); public: def load(id: Int): String = s }"
+      assert(text(source).contains("`val s: Type = ...`"), text(source))
+    }
+  }
+}
+
+new PrivateImplementationHintSpec().run()

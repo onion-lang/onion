@@ -1,0 +1,80 @@
+import { regression.ShellSuite }
+
+/** `Option`, `Result`, `Outcome`, `Future`, `Pair` and functions follow the subtyping of what they hand out. */
+class HandedOutTypesSpec extends ShellSuite {
+  static val SETUP: String = "sealed interface Shape {}\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" +
+    "enum Refusal { case NotOpen(id: Int); case Empty }\n" +
+    "def load(id: Int): Result[Int, Refusal] = if id > 0 { Result::ok(id) } else { Result::err(new Refusal.NotOpen(id)) }\n"
+
+  def prints(expected: String, body: String): void {
+    val run = captureScript(SETUP + body + "\n", "None", [])
+    assert(run.result().succeeded(), "#{body}\n#{run.output()}")
+    assertEquals(run.output().trim(), expected, body)
+  }
+
+  def refused(body: String): void { assertEquals(errorCodes(SETUP + body + "\n", "Test.on", 10), ["E0000"], body) }
+
+public:
+  def this {
+    test("one that holds a subtype fits") {
+      prints("Some(value=Circle(r=1))", "val c: Option[Circle] = Option::some(new Circle(1))\nval s: Option[Shape] = c\nprintln(s)")
+      prints("Pair(first=Circle(r=1), second=2)", "val c = new Pair(new Circle(1), 2)\nval s: Pair[Shape, Object] = c\nprintln(s)")
+      prints("Some(value=1)", "val a: Option[Int] = Option::some(1)\nval b: Option[Int?] = a\nprintln(b)")
+      prints("Circle(r=1)", "val c: Future[Circle] = Future::async { new Circle(1) }\nval s: Future[Shape] = c\nprintln(s.await())")
+      prints("Some(value=Ok(value=1))", "val a: Result[Int, Refusal.Empty] = Result::ok(1)\nval b: Option[Result[Int, Refusal]] = Option::some(a)\nprintln(b)")
+    }
+    test("a function hands out its result and takes its parameters") {
+      prints("Circle(r=2)", "val f: Shape -> Circle = s -> new Circle(2)\nval g: Circle -> Shape = f\nprintln(g(new Circle(1)))")
+      prints("3", "val f: Object -> Int = o -> 3\nval g: String -> Int = f\nprintln(g(\"a\"))")
+      refused("val f: Circle -> Circle = c -> c\nval g: Shape -> Circle = f")
+    }
+    test("a failure of one kind joins the kinds of the whole") {
+      prints("Err(error=Empty())", "def one(n: Int): Result[Int, Refusal.Empty] = Result::err(new Refusal.Empty())\n" +
+        "def all(n: Int): Result[Int, Refusal] = one(n).map { x -> x + 1 }\nprintln(all(1))")
+      prints("Err(error=Empty())\nOk(value=3)\nErr(error=NotOpen(id=0))", "def f(n: Int): Result[Int, Refusal] = do[Result] {\n  a <- load(n)\n" +
+        "  _ <- if a > 3 { Result::err(new Refusal.Empty()) } else { Result::ok(a) }\n  b <- load(a - 1)\n  yield a + b\n}\n" +
+        "println(f(5))\nprintln(f(2))\nprintln(f(1))")
+    }
+    test("an overload that takes the value as it stands comes first") {
+      val both = "class A { public:\n  static def t(o: Option[Shape]): String = \"option\"\n  static def t(o: Object): String = \"any\"\n" +
+        "  def m(f: String -> void): String = \"string\"\n  def m(f: Object): String = \"object\" }\n"
+      prints("any", both + "val c: Option[Circle] = Option::some(new Circle(1))\nprintln(A::t(c))")
+      prints("option", both + "val c: Option[Shape] = Option::some(new Circle(1))\nprintln(A::t(c))")
+      prints("object", both + "val f: Object -> void = o -> { }\nprintln(new A().m(f))")
+      prints("string", both + "println(new A().m((s: String) -> { }))")
+      prints("object", "extension String { def m(f: String -> void): String = \"string\" }\nextension Object { def m(f: Object -> void): String = \"object\" }\n" +
+        "val f: Object -> void = o -> { }\nprintln(\"a\".m(f))")
+    }
+    test("so does an overload that takes any object, however the method is declared") {
+      val both = """class A { public:
+  static def s(f: String -> Object): String = "fn"
+  static def s(f: Object): String = "any"
+  def i(f: String -> Object): String = "fn"
+  def i(f: Object): String = "any"
+  static def g[T](x: T, f: T -> Object): String = "fn"
+  static def g[T](x: T, f: Object): String = "any"
+}
+extension String {
+  def e(f: String -> Object): String = "fn"
+  def e(f: Object): String = "any"
+}
+val f: String -> String = x -> x
+"""
+      prints("[any, any, any, any]", both + "println([A::s(f), new A().i(f), A::g(\"a\", f), \"a\".e(f)])")
+      prints("fn", both + "println(\"a\".e((s: String) -> s))")
+    }
+    test("a container that can be written to keeps its exact type") {
+      refused("val c: List[Circle] = [new Circle(1)]\nval s: List[Shape] = c")
+      refused("val c: Map[String, Circle] = [\"a\": new Circle(1)]\nval s: Map[String, Shape] = c")
+      refused("class Box[T](var value: T)\nval c: Box[Circle] = new Box[Circle](new Circle(1))\nval s: Box[Shape] = c")
+    }
+    test("not the other way round, and numbers are not converted") {
+      refused("val s: Option[Shape] = Option::some(new Circle(1))\nval c: Option[Circle] = s")
+      refused("val a: Option[Int] = Option::some(1)\nval b: Option[Long] = a")
+      refused("val s: String? = \"a\"\nval a: Option[String?] = Option::some(s)\nval b: Option[String] = a")
+      refused("val f: Int -> Int = x -> x\nval g: Int -> Long = f")
+    }
+  }
+}
+
+new HandedOutTypesSpec().run()

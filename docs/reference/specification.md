@@ -122,6 +122,11 @@ Erasure-based generics with `[]` syntax: `class Box[T]`, `def first[T](xs: List[
 `record Pair[A, B](first: A, second: B)`. Wildcards `?`, `? extends T`,
 `? super T` are accepted in type arguments.
 
+Type arguments are invariant, with two exceptions. An `Option`, `Result`, `Outcome`, `Future` or
+`Pair` is assignable when each argument is a subtype of the one wanted. A function type is
+assignable when its result is a subtype and each parameter a supertype. No number is converted:
+an `Option[Int]` is not an `Option[Long]`.
+
 Primitive types can be used as type arguments. They are boxed internally
 (`Int` -> `Integer`), so Onion code can implement Java generic interfaces such as
 `Comparator[Int]` using primitive parameter types. The compiler generates the
@@ -1046,7 +1051,8 @@ a non-nullable type.
 ## Current Limitations
 
 1. Generics are erased: there is no type information at run time. Type arguments are
-   invariant, and wildcards stand in for variance
+   invariant, and wildcards stand in for variance. `Option`, `Result`, `Outcome`, `Future`,
+   `Pair` and function types vary with what they hand out
 2. Tail-call optimization covers direct and mutual self-recursion; not
    general CPS
 3. Some diagnostics are still reported later in the pipeline than ideal

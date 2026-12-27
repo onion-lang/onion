@@ -381,6 +381,23 @@ Invariance applies to the type *arguments*; the generic class itself still
 participates in normal subtyping (e.g., `ArrayList[String]` is a
 `List[String]`).
 
+Types that only hand out what they hold follow the subtyping of their arguments:
+`Option`, `Result`, `Outcome`, `Future` and `Pair`. So does a function, for its result;
+for its parameters it is the other way round.
+
+```onion
+sealed interface Refusal {}
+record Overdrawn(by: Int) conforms Refusal
+
+def withdraw(sum: Int): Result[Int, Overdrawn] = Result::err(new Overdrawn(sum))
+def order(sum: Int): Result[Int, Refusal] = withdraw(sum)   // an Overdrawn is a Refusal
+
+val make: Object -> Overdrawn = o -> new Overdrawn(1)
+val wide: String -> Refusal = make
+```
+
+A `List`, a `Map` or a class of your own keeps its exact type.
+
 ## Function Types
 
 Functions are represented by `Function0` through `Function10` interfaces:

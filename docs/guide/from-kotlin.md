@@ -115,7 +115,7 @@ ann: 30
 | A function's name as a value, `::describe` | `describe`. A class's method: `String::trim` |
 | Coroutines, `suspend` | `Future`, `Concurrent::pool`, or a Java executor |
 | `it` | Name the parameter |
-| `out T`, `in T` | Generics are invariant: a `List[Dog]` is not a `List[Animal]` |
+| `out T`, `in T` | Generics are invariant: a `List[Dog]` is not a `List[Animal]`. `Option`, `Result`, `Outcome`, `Future`, `Pair` and functions vary: an `Option[Dog]` is an `Option[Animal]` |
 | `by lazy`, delegates | A field you fill on first use |
 | `inline`, `reified` | Pass a `Class[T]`, as in `db.queryAs(User::class, ...)` |
 | Multiplatform | JVM only |

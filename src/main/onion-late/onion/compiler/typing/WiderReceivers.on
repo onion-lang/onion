@@ -119,8 +119,6 @@ public:
     foreach method in host.candidates(targetType, name, false) {
       val owner = method.affiliation()
       if method.argumentCount() != args.length || args.length == 0 || method.isVararg() || !handsOutOnly(owner) { continue }
-      // `map { }` and its like give a type of their own.
-      if params == null && method.typeParameters().length != 0 { continue }
       val view = AppliedTypeViews::viewByClassOrName(asClassType(asType(targetType)), owner)
       if view == null { continue }
       val had = asApplied(view).typeArguments()

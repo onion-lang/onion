@@ -797,7 +797,7 @@ These are frequently confused with other languages. **Always check these:**
 ## Known Limitations
 
 - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro (examples in `run/` are verified to work)
-- Generics are erasure-based (no reified type info; type arguments are invariant — no variance or wildcards); nullability of type parameters is tracked at compile time (bare `[T]` is nullable, `[T extends B]` is non-null, Java type variables are platform)
+- Generics are erasure-based (no reified type info; type arguments are invariant, except that `Option`, `Result`, `Outcome`, `Future`, `Pair` and function types vary with what they hand out); nullability of type parameters is tracked at compile time (bare `[T]` is nullable, `[T extends B]` is non-null, Java type variables are platform)
 - Diagnostics are still improving; some errors may be reported later in the pipeline than ideal
 - Tail call optimization covers direct and mutual self-recursion (not general continuation-passing style)
 - Inference is local to one call (no global unification): the arguments of a call settle its type arguments together, and a lambda waits for the others; annotate the target when a later statement should determine it

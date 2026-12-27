@@ -267,7 +267,7 @@ value match {
 ## Current Limitations
 
 1. **Robustness** - The compiler enforces a no-crash / no-miscompile bar via a mutation fuzzer, a crash-reproducer corpus, and codegen-correctness tests; if you do hit a crash or miscompilation, please file a minimal repro
-2. **Erasure generics** - No reified type info; type arguments are invariant (no variance or wildcards)
+2. **Erasure generics** - No reified type info; type arguments are invariant, except in `Option`, `Result`, `Outcome`, `Future`, `Pair` and functions
 3. **Tail-call optimization** - Covers direct and mutual self-recursion, not general continuation-passing style
 4. **Diagnostics** - Some errors are reported later in the pipeline than ideal
 

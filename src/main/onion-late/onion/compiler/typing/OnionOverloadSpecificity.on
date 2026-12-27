@@ -20,11 +20,19 @@ import {
 final class OnionOverloadSpecificity {
 
   /** Overload specificity: two nullable primitives rank by their primitives (#2730). */
-  static def superForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean {
-    if isNullable(left) && isNullable(right) && innerOf(left).isBasicType() && innerOf(right).isBasicType() {
-      return TypedAST.TypeRules::isSuperType(innerOf(left), innerOf(right))
+  static def superForSpecificity(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+    TypedAST.TypeRules::isSuperTypeForSpecificity(left, right)
+
+  /** No argument fits only because an `Option` or a function of a subtype is one, too. */
+  static def fitsAsItStands(a: ApplicableMethod, actuals: TypedAST.Type[], relevant: Int[]): Boolean {
+    val expected = a.expectedArgs()
+    for var i: Int = 0; i < expected.length && i < actuals.length; i++ {
+      // A lambda without parameter types has the type of the overload it was tried against.
+      var counts = relevant.length == 0
+      foreach index in relevant { if index == i { counts = true } }
+      if counts && TypedAST.TypeRules::onlyVaries(expected[i], actuals[i]) { return false }
     }
-    return TypedAST.TypeRules::isSuperType(left, right)
+    return true
   }
 
   static def isMoreSpecific(candidate: TypedAST.Type[], baseline: TypedAST.Type[], relevant: Int[]): Boolean {
@@ -156,7 +164,11 @@ public:
     return boxingTiebreak(a1.expectedArgs(), a2.expectedArgs(), argTypes)
   }
 
-  def mostSpecific(applicable0: ApplicableMethod[], relevant: Int[], argTypes: TypedAST.Type[]?): ApplicableMethod[] {
+  def mostSpecific(applicable0: ApplicableMethod[], relevant: Int[], argTypes: TypedAST.Type[]?): ApplicableMethod[] =
+    mostSpecific(applicable0, relevant, argTypes, true)
+
+  /** `strict` false: the caller has already put those that take the arguments as they stand first. */
+  def mostSpecific(applicable0: ApplicableMethod[], relevant: Int[], argTypes: TypedAST.Type[]?, strict: Boolean): ApplicableMethod[] {
     // Java-style phasing: varargs only when no fixed-arity method applies.
     var anyFixed = false
     foreach a in applicable0 { if fixedArity(a, argTypes) { anyFixed = true } }
@@ -168,6 +180,9 @@ public:
       val nullOk = new ArrayList[ApplicableMethod]()
       foreach a in applicable { if nullFits(a, argTypes as TypedAST.Type[]) { nullOk.add(a) } }
       if !nullOk.isEmpty() { applicable = toArray(nullOk) }
+      val asGiven = new ArrayList[ApplicableMethod]()
+      foreach a in applicable { if fitsAsItStands(a, argTypes as TypedAST.Type[], relevant) { asGiven.add(a) } }
+      if strict && !asGiven.isEmpty() { applicable = toArray(asGiven) }
     }
     if applicable.length <= 1 { return applicable }
     val source = applicable

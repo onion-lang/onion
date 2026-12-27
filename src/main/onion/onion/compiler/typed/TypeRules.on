@@ -81,7 +81,7 @@ final class TypeRules {
         val actualArgs = actual.typeArguments()
         if required.raw() === actual.raw() && expectedArgs.length == actualArgs.length {
           for var i: Int = 0; i < expectedArgs.length; i++ {
-            if !argumentMatches(expectedArgs[i], actualArgs[i]) { return false }
+            if !argumentMatches(expectedArgs[i], actualArgs[i]) && !varies(required.raw(), i, expectedArgs, actualArgs) { return false }
           }
           return true
         }
@@ -93,6 +93,34 @@ final class TypeRules {
       if classes(left, interfaces.next()) { return true }
     }
     return false
+  }
+
+  /**
+   * `Result[Int, Overdrawn]` where a `Result[Int, Refusal]` is wanted. These types only hand out
+   * what they hold, so one that holds a subtype does. A function hands out its result and takes
+   * its parameters: `Shape -> Circle` is a `Circle -> Shape`. A `List` can be written to: never.
+   */
+  def varies(raw: TypedAST.ClassType, i: Int, expected: TypedAST.Type[], actual: TypedAST.Type[]): Boolean {
+    val name = raw.name()
+    if name.startsWith("onion.Function") {
+      return if i == expected.length - 1 { holdsFor(expected[i], actual[i]) } else { holdsFor(actual[i], expected[i]) }
+    }
+    return HANDS_OUT.contains(name) && holdsFor(expected[i], actual[i])
+  }
+
+  /** A function type ranks neither above nor below another: a lambda fits both alike. */
+  def functionsApart(left: TypedAST.Type, right: TypedAST.Type): Boolean =
+    left.name() != null && left.name().startsWith("onion.Function") && onlyVaries(left, right)
+
+  static val HANDS_OUT: java.util.Set[String] = java.util.Set::of("onion.Option", "onion.Result", "onion.Outcome", "onion.Future", "onion.Pair")
+
+  def holdsFor(wide: TypedAST.Type, narrow: TypedAST.Type): Boolean {
+    if isTypeVariable(wide) || isTypeVariable(narrow) || wide is TypedAST.WildcardType || narrow is TypedAST.WildcardType { return false }
+    if wide is TypedAST.NullableType && !(narrow is TypedAST.NullableType) && (wide as TypedAST.NullableType).innerType().isBasicType() {
+      return boxName((wide as TypedAST.NullableType).innerType() as TypedAST.BasicType) == narrow.name()
+    }
+    if wide.isBasicType() || narrow.isBasicType() || narrow.isBottomType() { return false }
+    return isSuperType(wide, narrow)
   }
 
   def argumentMatches(expected: TypedAST.Type, actual: TypedAST.Type): Boolean {
@@ -214,6 +242,32 @@ public:
 
   def isAssignable(left: TypedAST.Type, right: TypedAST.Type): Boolean = isSuperType(left, right)
 
+  /**
+   * `wide` takes `narrow` only because these types vary, not as it stands. An overload that
+   * needs this comes after every one that does not, so a call keeps the meaning it had.
+   */
+  def onlyVaries(wide: TypedAST.Type, narrow: TypedAST.Type): Boolean = onlyVaries(wide, narrow, false)
+
+  /** With `lambda`, the results of two function types may differ: it is typed for the parameter it meets. */
+  def onlyVaries(wide: TypedAST.Type, narrow: TypedAST.Type, lambda: Boolean): Boolean {
+    val l = if wide is TypedAST.NullableType { (wide as TypedAST.NullableType).innerType() } else { wide }
+    val r = if narrow is TypedAST.NullableType { (narrow as TypedAST.NullableType).innerType() } else { narrow }
+    if l == null || r == null || !isApplied(l) || !isApplied(r) { return false }
+    val expected = l as TypedAST.AppliedClassType
+    val actual = r as TypedAST.AppliedClassType
+    val wanted = expected.typeArguments()
+    val given = actual.typeArguments()
+    if !(expected.raw() === actual.raw()) || wanted.length != given.length { return false }
+    var exact = true
+    for var i: Int = 0; i < wanted.length; i++ {
+      if !argumentMatches(wanted[i], given[i]) {
+        if !varies(expected.raw(), i, wanted, given) { return false }
+        if !(lambda && i == wanted.length - 1) { exact = false }
+      }
+    }
+    return !exact
+  }
+
   def superWildcardAccepts(actual: TypedAST.Type, lower: TypedAST.Type): Boolean {
     if actual is TypedAST.NullableType {
       val inner = (actual as TypedAST.NullableType).innerType()
@@ -243,7 +297,7 @@ public:
       val r = (right as TypedAST.NullableType).innerType()
       if l.isBasicType() && r.isBasicType() { return isSuperType(l, r) }
     }
-    return isSuperType(left, right)
+    return isSuperType(left, right) && !functionsApart(left, right)
   }
 
   def isAllSuperType(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {

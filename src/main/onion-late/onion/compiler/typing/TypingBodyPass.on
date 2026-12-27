@@ -159,7 +159,7 @@ public:
   def closureTyping(): OnionClosures = closures
   def constructionTyping(): OnionConstructionTyping = construction
   def typeSelectStatement(node: AST.MatchExpression, context: LocalContext): TypedAST.Term =
-    selections.typeMatch(node, context, true, null)
+    selections.typeMatch(node, context, true, TypedAST.BasicType::VOID)
   def methodBodies(): OnionMethodBodies = methods
   def contractClauses(): OnionContractClauses = clauses
   def parameterDefaults(): OnionParameterDefaults = defaults

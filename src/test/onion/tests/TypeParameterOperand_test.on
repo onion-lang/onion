@@ -1,0 +1,34 @@
+import { regression.HintSuite }
+
+/** `xs << 1` for a `List[T]`: a number is no `T`, whichever way it is put in. */
+class TypeParameterOperandSpec extends HintSuite {
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+
+public:
+  def this {
+    test("a number is not added to a list of the method's own T") {
+      assertEquals(codes("def f[T](xs: List[T]): void { xs << 1 }"), ["E0000"])
+      assertEquals(codes("def f[T extends Number](xs: List[T?]): void { xs << 1 }"), ["E0000"])
+      assertEquals(codes("class Bag[T] { val xs: List[T] = []; public: def f(): void { xs << 1 << 2 } }"), ["E0000"])
+    }
+
+    test("nor given to an operator that takes a T") {
+      assertEquals(codes("class Vec[T] { public: def plus(t: T): Vec[T] = this; def f(): Vec[T] = this + 1 }"), ["E0000"])
+    }
+
+    test("a T is, and a number is where the type is known") {
+      assertEquals(codes("class Bag[T] { val xs: List[T] = []; public: def put(t: T): void { xs << t << t } }\nval ns: List[Long] = []\nns << 1"), [])
+      assertEquals(codes("def build[T](f: List[T] -> void): List[T] { val xs: List[T] = []; f(xs); xs }\nprintln(build { xs -> xs << 1 << 2 })"), [])
+    }
+
+    test("a type that nothing has settled yet is named, with what to write") {
+      val ask = "import { java.util.concurrent.* }\ndef ask[Reply](make: CompletableFuture[Reply] -> void): Reply { val f = new CompletableFuture[Reply](); make(f); f.get() }\n"
+      val use = "def use(f: CompletableFuture[Long]): void { f.complete(3L) }\n"
+      val told = messages(ask + use + "val a = ask { f -> use(f) }", "Test.on", 10, "\n")
+      assert(told.contains("`Reply`") && told.contains("name[Long]"), told)
+      assertEquals(codes(ask + use + "val a = ask[Long] { f -> use(f) }"), [])
+    }
+  }
+}
+
+new TypeParameterOperandSpec().run()

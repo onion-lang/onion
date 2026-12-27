@@ -113,6 +113,14 @@ public:
     if ofReceiver <= 0 || args.length == 0 || !isExtension(method) {
       return explicit(typing, node, method, typeArgs, classSubst)
     }
+    return explicitTail(typing, node, method, typeArgs, args, classSubst)
+  }
+
+  /** `R` written, `T` from the receiver: the last type parameters are `typeArgs`, those before them come from the first argument. */
+  static def explicitTail(typing: Typing, node: AST.Node, method: TypedAST.Method, typeArgs: List[AST.TypeNode], args: TypedAST.Term[],
+                          classSubst: Subst[String, TypedAST.Type]): Subst[String, TypedAST.Type]? {
+    val parameters = method.typeParameters()
+    val ofReceiver = parameters.length - typeArgs.size()
     val own = written(typing, typeArgs)
     if own == null { return null }
     val receiver = new TypedAST.Term[args.length]

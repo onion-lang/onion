@@ -260,7 +260,7 @@ final class OnionMatchExpressions {
 
   /** `case Closed =>` where `Closed` is a case without fields: its type, as `case _: Closed =>` is. A value of that name wins. */
   def caseWithoutFields(p: AST.Pattern, id: AST.Id, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
-    if context.lookup(id.name()) != null || sel.typesQuietly(id, context) { return p }
+    if context.lookup(id.name()) != null || sel.namesValue(id, context) { return p }
     return fieldlessCase(p, ownCaseName(id.name(), matched, id.location()) ?: id.name(), id.location(), matched)
   }
 
@@ -285,9 +285,10 @@ final class OnionMatchExpressions {
     one.add(value)
     val constant = rewriteBareEnumConstants(one, matched, context)[0]
     if !(constant === value) { return constant }
-    if context.lookup(id.name()) != null || sel.typesQuietly(id, context) { return value }
+    if context.lookup(id.name()) != null || sel.namesValue(id, context) { return value }
     val named = caseWithoutFields(value, id, matched, context)
-    return if named === value { p } else { named }
+    if !(named === value) { return named }
+    return if sel.typesQuietly(id, context) { value } else { p }
   }
 
   def ownCase(p: AST.Pattern, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
@@ -590,7 +591,14 @@ final class OnionMatchExpressions {
     val out: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     foreach p in patterns {
       var rewritten: AST.Pattern = p
-      if p is AST.BindingPattern && !nullable && constants.contains((p as AST.BindingPattern).name()) {
+      if p is AST.GuardedPattern {
+        // `case WEEKLY if n > 1 =>`
+        val g = p as AST.GuardedPattern
+        val one: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+        one.add(g.pattern())
+        val inner = rewriteBareEnumConstants(one, conditionType, context)[0]
+        if !(inner === g.pattern()) { rewritten = new AST.GuardedPattern(g.location(), inner, g.guard()) }
+      } else if p is AST.BindingPattern && !nullable && constants.contains((p as AST.BindingPattern).name()) {
         // A constant written in small letters is still the constant, not a new name.
         rewritten = sel.enumConstantPattern((p as AST.BindingPattern).location(), enumName, (p as AST.BindingPattern).name())
       } else if p is AST.ExpressionPattern {
@@ -1154,8 +1162,11 @@ final class OnionMatchExpressions {
       val constantNames = enumConstants(declared)
       val matchedNames: Set[String] = new HashSet[String]()
       var allConstantRefs = true
-      foreach patterns in cases {
-        foreach p in patterns {
+      var guarded = false
+      for var i: Int = 0; i < cases.size(); i++ {
+        // What a guard may turn away is not covered.
+        if data[i].guard() != null { guarded = true; continue }
+        foreach p in cases[i] {
           if isConstantRef(p) {
             matchedNames.add(((p as AST.ExpressionPattern).expr() as AST.StaticMemberSelection).name())
           } else if !isNullLabel(p) {
@@ -1169,6 +1180,7 @@ final class OnionMatchExpressions {
         if !matchedNames.contains(n) { missing.add(n) }
       }
       if missing.isEmpty() { return 1 }
+      if guarded { return 0 }
       // A Java enum may grow without its users being compiled again: leaving one out is no error.
       if !isClassDefinition(declared) && !declared.isOnionOrigin() { return 0 }
       val names = new String[missing.size()]
@@ -1469,7 +1481,7 @@ public:
       } else if asStatement {
         resultType = TypedAST.BasicType::VOID
       } else {
-        resultType = sel.foldLub(node, types)
+        resultType = sel.heldAsWritten(node, branchExpected, types) ?: sel.foldLub(node, types)
       }
     }
     if resultType == null { return Absent::noTerm() }

@@ -204,6 +204,23 @@ println(nick.orText("none"))                        // none
   value that may be null needs its check first.
 - A method that the class has itself wins, and still needs the null check.
 
+A method named like an operator (`plus`, `minus`, `times`, `div`, `rem`) backs that operator, also for
+a number on the left:
+
+```onion
+record Vec(x: Double, y: Double) {
+public:
+  def times(k: Double): Vec = new Vec(x * k, y * k)
+}
+extension Double {
+  def times(v: Vec): Vec = v * this
+}
+
+println(2.0 * new Vec(1.0, 3.0))   // Vec(x=2.0, y=6.0)
+```
+
+`2 * v` finds the same method, as an `Int` is taken for a `Double`.
+
 These extension methods ship with Onion and need no import. They are written in Onion
 (`src/main/onion/onion/prelude/Prelude.on`):
 

@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/** A `match` used as a statement gives no value, so its cases may end in anything; an enum constant takes a guard. */
+class MatchStatementBranchesSpec extends ShellSuite {
+  def out(source: String): String = captureScript(source, "None", []).output().replace("\r", "").trim()
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+  static val FREQ: String = "enum Freq { DAILY, WEEKLY, MONTHLY }\n"
+
+public:
+  def this {
+    test("a case ends in an if whose branches give different things") {
+      val body = "def f(l: List[Int], n: Int, s: String): void {\n  s match {\n" +
+        "    case \"k\" => { if n == 1 { l << 3 } else { println(2) } }\n" +
+        "    case \"t\" => try { if n == 1 { l << 4 } else { println(2) } } catch e: Exception { println(e) }\n" +
+        "    case _ => println(0)\n  }\n}\n"
+      assertEquals(out(body + "val l: List[Int] = []\nf(l, 1, \"k\"); f(l, 2, \"k\"); f(l, 1, \"t\"); f(l, 1, \"\")\nprintln(l)"), "2\n0\n[3, 4]")
+    }
+
+    test("a match whose cases all return ends the method") {
+      assertEquals(codes("def f(n: Int): Int { n match { case 1 => return 1; case _ => { if n > 5 { return 2 } else { return 3 } } } }"), [])
+    }
+
+    test("a match whose value is used still needs one type") {
+      assertEquals(codes("def f(l: List[Int], n: Int): void { val x = n match { case 1 => if n == 1 { l << 3 } else { println(2) }; case _ => true } }"), ["E0000"])
+    }
+
+    test("an enum constant takes a guard") {
+      val f = "def f(q: Freq, n: Int): Int = q match { case DAILY => 1; case WEEKLY if n > 1 => 2; case WEEKLY | MONTHLY => 3 }\n"
+      assertEquals(out(FREQ + f + "println([f(Freq::DAILY, 0), f(Freq::WEEKLY, 2), f(Freq::WEEKLY, 1), f(Freq::MONTHLY, 2)])"), "[1, 2, 3, 3]")
+      val g = "def g(q: Freq, n: Int): Int = q match { case DAILY | WEEKLY if n > 1 => 1; case _ => 0 }\n"
+      assertEquals(out(FREQ + g + "println([g(Freq::DAILY, 2), g(Freq::WEEKLY, 2), g(Freq::WEEKLY, 1), g(Freq::MONTHLY, 2)])"), "[1, 1, 0, 0]")
+    }
+
+    test("a guarded constant is not covered") {
+      assertEquals(codes(FREQ + "def f(q: Freq, n: Int): Int = q match { case DAILY => 1; case WEEKLY if n > 1 => 2; case MONTHLY => 3 }"), ["E0129"])
+      assertEquals(codes(FREQ + "def f(q: Freq): Int = q match { case DAILY => 1; case WEEKLY => 2 }"), ["E0042"])
+    }
+
+    test("a range of dates is an Interval[LocalDate]") {
+      val source = "import { java.time.LocalDate }\ndef nights(r: Interval[LocalDate]): String = \"#" + "{r.start()} #" + "{r.isInclusive()} #" + "{LocalDate::of(2026, 1, 2) in r}\"\n" +
+        "val d = LocalDate::of(2026, 1, 1)\nprintln(nights(d..<d.plusDays(1)))\nprintln((d..d.plusDays(2)).size)\nprintln((d..d) == (d..d))\nprintln((d..d) == (d..<d))"
+      assertEquals(out(source), "2026-01-01 false false\n3\ntrue\nfalse")
+    }
+  }
+}
+
+new MatchStatementBranchesSpec().run()

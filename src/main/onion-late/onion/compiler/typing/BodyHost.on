@@ -95,6 +95,8 @@ public:
     body.controlExpressionTyping().typedFor(e, target, context)
   def foldLubAgainst(node: AST.Node, expected: TypedAST.Type, types: TypedAST.Type[]): TypedAST.Type {
     val control = body.controlExpressionTyping()
+    val held: TypedAST.Type? = control.heldAsWritten(node, expected, types)
+    if held != null { return held as TypedAST.Type }
     val join: TypedAST.Type? = control.foldLub(node, types)
     if join == null { return Absent::noType() }
     return control.checkErasedJoinAgainst(expected, join as TypedAST.Type, types)
@@ -199,6 +201,11 @@ public:
     }
     if slot == null || slot.isBasicType() || nameOf(slot) == "java.lang.Object" { return null }
     return slot
+  }
+  /** `T` or `T?` of the method or class around, and not one that a call has yet to settle. */
+  def isTypeParameterInScope(t: TypedAST.Type): Boolean {
+    val plain = if isNullable(t) { asType(innerOf(t)) } else { t }
+    return isTypeVariable(plain) && !OpenTypeVariables::isOpen(plain, bodyContext.typeParams())
   }
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0

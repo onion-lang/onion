@@ -591,6 +591,26 @@ final class OnionConstraints {
         }
       }
     }
+    readBounds()
+  }
+
+  /**
+   * What a bound tells of a variable that no argument mentions: `T` is `Int` in a `[T, C extends Iterable[T]]`
+   * whose `C` is a `List[Int]`.
+   */
+  def readBounds(): void {
+    foreach tp in typeParams {
+      val given: TypedAST.Type? = inferred.get(tp.name())
+      val upper: TypedAST.Type? = host.upperBound(tp)
+      if given == null || upper == null || !isApplied(upper) { continue }
+      val known = new HashMap[String, TypedAST.Type](lowerConstraints)
+      known.putAll(inferred)
+      val names = typeParamsIn(upper as TypedAST.Type, paramNames)
+      names.removeAll(known.keySet())
+      if names.isEmpty() { continue }
+      val actual = given as TypedAST.Type
+      unify(host.substituteWith(upper as TypedAST.Type, known, false), if isNullable(actual) { innerOf(actual) } else { actual }, host.callNode(), false, false)
+    }
   }
 
   def informative(t: TypedAST.Term?): Boolean {

@@ -517,6 +517,11 @@ public:
           host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(t, name, host.types(params)))
           return Absent::noTerm()
         }
+        // `xs << 1` for a `List[T]` of the method's own `T`: an `Int` is no `T`, as `xs.add(1)` says.
+        if slot != null && right.isBasicType() && host.isTypeParameterInScope(slot as TypedAST.Type) {
+          host.report(SemanticError::INCOMPATIBLE_TYPE, node.rhs(), Items::of(slot, right.`type`()))
+          return Absent::noTerm()
+        }
         return new TypedAST.Call(left, method as TypedAST.Method, host.widenedArguments(left, method as TypedAST.Method, params))
       }
       operandError(node, t, right.`type`())
@@ -639,14 +644,39 @@ public:
     return processNumericExpression(kind, node, left, right)
   }
 
+  /** `2.0 * v`, where an `extension Double` says what that is; `2 * v` finds it too, as an `Int` is taken for a `Double`. */
+  def onExtendedNumber(node: AST.Node, name: String, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
+    val own = left.`type`()
+    val wider: List[TypedAST.Term] = new java.util.ArrayList[TypedAST.Term]()
+    wider.add(left)
+    if own === TypedAST.BasicType::INT { wider.add(new TypedAST.AsInstanceOf(left, TypedAST.BasicType::LONG)) }
+    if own === TypedAST.BasicType::INT || own === TypedAST.BasicType::LONG || own === TypedAST.BasicType::FLOAT {
+      wider.add(new TypedAST.AsInstanceOf(left, TypedAST.BasicType::DOUBLE))
+    }
+    foreach one in wider {
+      val boxed = onion.compiler.toolbox.OnionBoxingRules::boxing(host.table(), one)
+      val found: TypedAST.Term? = host.tryExtensionOperatorMethod(node, name, boxed, asObjectType(boxed.`type`()), right)
+      if found != null { return found as TypedAST.Term }
+    }
+    return Absent::noTerm()
+  }
+
   def tryOperatorMethod(node: AST.Node, symbol: String, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term {
     val name = operatorMethodName(symbol)
     if name == null { return Absent::noTerm() }
     val t = left.`type`()
+    if t.isBasicType() && !host.isVoid(t) && right.`type`().isObjectType() && !right.`type`().isNullType() && !hasNumericType(tryUnboxAny(right)) {
+      return onExtendedNumber(node, name as String, left, right)
+    }
     if !isObjectType(t) || !(right.`type`().isObjectType() || right.`type`().isBasicType()) { return Absent::noTerm() }
     val params = Items::term(right)
     val method = host.tryFindMethod(node, asObjectType(t), name as String, params)
-    if method != null { return host.operatorCall(left, method as TypedAST.Method, params, asObjectType(t)) }
+    if method != null {
+      // `this + 1` inside a `Vec[T]` whose `plus` takes a `T`.
+      val slot: TypedAST.Type? = if right.isBasicType() { host.slotOf(left, name as String, 1, 0) } else { null }
+      if slot != null && host.isTypeParameterInScope(slot as TypedAST.Type) { host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(slot, right.`type`())) }
+      return host.operatorCall(left, method as TypedAST.Method, params, asObjectType(t))
+    }
     // No member method: an operator from an `extension` block, or null for the caller's fallback.
     val extended = host.tryExtensionOperatorMethod(node, name as String, left, asObjectType(t), right)
     if extended != null { return extended }

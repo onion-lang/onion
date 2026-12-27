@@ -1,0 +1,65 @@
+import { regression.ShellSuite }
+
+/** `2.0 * v` through an `extension Double`; what a bound tells of a type; branches held as an `Object`. */
+class NumberOnTheLeftSpec extends ShellSuite {
+  def out(source: String): String = captureScript(source, "None", []).output().replace("\r", "").trim()
+  def codes(source: String): List[String] = errorCodes(source, "Test.on", 10)
+  static val V: String = "record V(x: Double) { public: def times(k: Double): V = new V(x * k); def plus(o: V): V = new V(x + o.x()) }\n" +
+    "extension Double { def times(v: V): V = v * this; def plus(v: V): V = new V(this) + v; def minus(v: V): V = new V(this - v.x()) }\n"
+
+public:
+  def this {
+    test("an operator of an extension takes a number on its left") {
+      assertEquals(out(V + "println([2.0 * new V(3), 1.5 + new V(1), 1.0 - new V(1)])"), "[V(x=6.0), V(x=2.5), V(x=0.0)]")
+      assertEquals(out(V + "val n: Long = 2\nprintln([2 * new V(1), n * new V(1), 2 * 3, 1 + \"x\"])"), "[V(x=2.0), V(x=2.0), 6, 1x]")
+    }
+
+    test("the narrower extension comes first") {
+      val both = "extension Int { def times(d: java.time.Duration): java.time.Duration = d.multipliedBy(this) }\n"
+      assertEquals(out(V + both + "println([3 * duration\"10m\", 2 * new V(1)])"), "[PT30M, V(x=2.0)]")
+    }
+
+    test("without one it is still an error") {
+      foreach e in ["1 + new V(1)", "true + [1]", "2 * [1]", "1 - \"a\"", "1 + null"] {
+        assertEquals(codes("record V(x: Double)\nprintln(" + e + ")"), ["E0001"], e)
+      }
+      assertEquals(codes("val n: Int? = 2\nprintln(1 + n)"), ["E0070"])
+    }
+
+    test("a bound tells the type it mentions") {
+      val f = "def firstOf[T, C extends Iterable[T]](c: C): T? { foreach x in c { return x }; null }\n"
+      assertEquals(out(f + "println((firstOf([1, 2]) ?: 0) + 1)\nprintln((firstOf([\"ab\"].toSet) ?: \"\").length())"), "2\n2")
+      val flat = "extension[T, C extends Iterable[T]] Iterable[C] { def flat(): List[T] { val o: List[T] = []; foreach x in this { foreach y in x { o << y } }; o } }\n"
+      assertEquals(out(flat + "println([1..2, 5..6].flat()[2] + 1)"), "6")
+      assertEquals(codes(f + "firstOf(1)"), ["E0005"])
+    }
+
+    test("branches without a shared type are held as the Object that is expected") {
+      assertEquals(out("def f(n: Int): Object? = n match { case 1 => true; case 2 => 1.5; case _ => null }\nprintln([f(1), f(2), f(3)])"), "[true, 1.5, null]")
+      assertEquals(out("val x: Object = if 1 < 2 { true } else { 1.5 }\nval y: Object = try { false } catch e: Exception { 1 }\nprintln([x, y])"), "[true, false]")
+      assertEquals(codes("val x = if 1 < 2 { true } else { 1.5 }"), ["E0000"])
+      assertEquals(codes("val x: Number = if 1 < 2 { true } else { 1.5 }"), ["E0000"])
+    }
+
+    test("a lambda that gives an Object keeps the values of such branches") {
+      assertEquals(out("val h: Int -> Object = n -> if n == 1 { true } else { 2 }\nprintln([h(1), h(2)])"), "[true, 2]")
+    }
+
+    test("a written type argument is what the lambda's parameter is") {
+      val same = "def same(xs: List[Int], ys: List[Int]): List[Int] = xs + ys\n"
+      assertEquals(out(same + "println([1, 2].fold[List[Int]]([]) { acc, x -> same(acc, [x]) })"), "[1, 2]")
+    }
+
+    test("lists in any collection are flattened, and a key may come from the value") {
+      assertEquals(out("val m = [\"a\": [1, 2], \"b\": [3]]\nprintln(m.values.flatten)\nprintln(m.mapKeys { k, v -> k + v.size })"), "[1, 2, 3]\n{a2=[1, 2], b1=[3]}")
+    }
+
+    test("a case without fields is not the getter of the same name") {
+      val tree = "enum Tree { case Node(l: Tree, r: Tree); case Empty\npublic:\n  def isEmpty(): Boolean = this match { case Empty => true; case _ => false }\n" +
+        "  def leaf(): Boolean = this match { case Node(Empty, Empty) => true; case _ => false } }\n"
+      assertEquals(out(tree + "val e = new Empty()\nval n = new Node(e, e)\nprintln([e.isEmpty(), n.isEmpty(), n.leaf(), new Node(n, e).leaf()])"), "[true, false, true, false]")
+    }
+  }
+}
+
+new NumberOnTheLeftSpec().run()

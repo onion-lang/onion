@@ -1,0 +1,49 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * `ask { reply -> new Balance("a", reply) }` for a `def ask[R](make: Future[R] -> Msg): R`: the
+ * lambda has to say what `R` is and cannot, as its own types wait for `R`. The error names the way
+ * out, `ask[Long] { ... }`.
+ */
+final class UnsettledTypeNote {
+  static def openName(t: TypedAST.Type, scope: TypeParamScope): String? {
+    if isTypeVariable(t) { return if OpenTypeVariables::isOpen(t, scope) && !t.name().contains("$") { t.name() } else { null } }
+    if isNullable(t) { return openName(asType(innerOf(t)), scope) }
+    if isArray(t) { return openName(asArray(t).component(), scope) }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() {
+        val name = openName(argument, scope)
+        if name != null { return name }
+      }
+    }
+    return null
+  }
+
+  static def named(name: String?): String? = if name == null { null } else { MessageBundle::apply("suggestion.unsettledType", name) }
+
+public:
+  static def note(error: SemanticError, items: Object[], scope: TypeParamScope): String? {
+    if error == SemanticError::INCOMPATIBLE_TYPE && items.length == 2 && items[0] is TypedAST.Type && items[1] is TypedAST.Type {
+      val wanted = items[0] as TypedAST.Type
+      return named(if isTypeVariable(wanted) { openName(wanted, scope) } else { null })
+    }
+    if error != SemanticError::METHOD_NOT_FOUND && error != SemanticError::CONSTRUCTOR_NOT_FOUND { return null }
+    foreach item in items {
+      if item is TypedAST.Type[] {
+        foreach t in item as TypedAST.Type[] {
+          val name = openName(t, scope)
+          if name != null { return named(name) }
+        }
+        return null
+      }
+    }
+    return null
+  }
+}

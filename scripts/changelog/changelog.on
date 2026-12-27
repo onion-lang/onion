@@ -183,6 +183,9 @@ public:
     return if text.isEmpty() { "(nothing unreleased)" } else { text }
   }
 
+  /** GitHub shows a long Markdown file as plain text: one of 320 KB was, one of 200 KB was not. */
+  def isTooLong(): Boolean = document.length() > 200000L
+
   /** Write the release section, delete the fragments it used and return their names. */
   def cut(version: String, date: String): List[String] {
     if !version.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?") {
@@ -232,6 +235,10 @@ class ChangelogCommand(val out: PrintStream, val err: PrintStream) {
       case "preview" => out.println(changelog.preview())
       case _ =>
         foreach name in changelog.cut(version, date) { out.println("consumed changelog.d/" + name) }
+        if changelog.isTooLong() {
+          out.println("note: CHANGELOG.md is over 200 KB, and GitHub shows a long Markdown file as plain text; " +
+            "move its oldest releases into a file in changelog/")
+        }
     }
   }
 

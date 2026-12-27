@@ -133,6 +133,14 @@ Intro.
       assertContains(result.err(), "nothing to release")
     }
 
+    test("cut says when CHANGELOG.md gets too long for GitHub to show") {
+      write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
+      assert(!changelogWith(["cut", "0.147.0"]).out().contains("200 KB"), "a short changelog")
+      Files::writeText(root + "/CHANGELOG.md", CHANGELOG + "- old entry\n".repeat(40000))
+      write("2-ok.md", "### Fixed\n\n- **Fine too.**\n")
+      assertContains(changelogWith(["cut", "0.148.0"]).out(), "200 KB")
+    }
+
     test("a failed cut leaves everything in place") {
       write("1-ok.md", "### Fixed\n\n- **Fine.**\n")
       write("2-bad.md", "### Fixes\n\n- **Typo.**\n")

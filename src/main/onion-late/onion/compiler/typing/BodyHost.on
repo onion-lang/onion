@@ -18,12 +18,39 @@ import {
 final class BodyHost(bodyContext: BodyTypingContext, body: TypingBodyPass) extends PassHost(bodyContext, body) {
   static def emptyTypes(): java.util.Map[String, TypedAST.Type] = TypeSubstitution::noSubst()
 
+  /** `max` for `xs.max`, `removeLast` for `xs.removeLast()`: they throw where null may be expected. */
+  static def throwsWhenEmpty(term: TypedAST.Term): String? {
+    if term is TypedAST.AsInstanceOf { return throwsWhenEmpty((term as TypedAST.AsInstanceOf).target()) }
+    if term is TypedAST.CallStatic {
+      val call = term as TypedAST.CallStatic
+      val owner = nameOf(call.target())
+      if call.parameters().length != 1 || call.parameters()[0].isBasicType() ||
+        !(owner == "onion.Colls" || owner.startsWith("onion.prelude.")) { return null }
+      return named(call.method().name())
+    }
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      val name = call.method().name()
+      if call.parameters().length != 0 || !nameOf(call.method().affiliation()).startsWith("java.util.") || !name.startsWith("remove") { return null }
+      return named(name)
+    }
+    return null
+  }
+
+  static def named(name: String): String? =
+    if ["min", "max", "removeFirst", "removeLast"].contains(name) { name } else { null }
+
 public:
   /**
    * `n` of `n == null` or `n ?: 0`, where a statement before settled that an `Int?` variable is
    * an `Int`: read as declared, since asking again is needless and no mistake.
    */
   def askedForNull(node: AST.Expression, term: TypedAST.Term?, context: LocalContext): TypedAST.Term? {
+    val throwing = if term == null { null } else { throwsWhenEmpty(term!!) }
+    if throwing != null {
+      bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+      bodyContext.warningReporter().throwsWhenEmpty(node.location(), throwing!!)
+    }
     if term == null || !(term as TypedAST.Term).isBasicType() || !(node is AST.Id) { return term }
     val name = (node as AST.Id).name()
     val fact = context.getFlowNarrowing(name)

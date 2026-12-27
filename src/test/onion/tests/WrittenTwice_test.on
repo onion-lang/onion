@@ -53,6 +53,16 @@ public:
       used("val a = 1\nval b = a -\n  2\nprintln(b)\n")
     }
 
+    test("W0040: a default for a call that throws when there is nothing") {
+      val xs = "val xs: List[Int] = [1]\n"
+      foreach use in ["println(xs.max ?: 0)", "println(xs.min() == null)", "println((1..3).max ?: 0)", "println(xs.removeLast() != null)"] {
+        assert(warned("W0040", xs + use + "\n"), use)
+      }
+      foreach use in ["println(xs.maxOrNull() ?: 0)", "println(xs.max + 1)", "println(xs.maxBy { x -> x } ?: 0)", "println(xs.first() == null)"] {
+        assert(!warned("W0040", xs + use + "\n"), use)
+      }
+    }
+
     test("W0039: a number that looks octal") {
       assert(warned("W0039", "println(0755)\n"))
       assert(!warned("W0039", "println(05 + 0 + 755 + 0x10 + 0b11)\n"))

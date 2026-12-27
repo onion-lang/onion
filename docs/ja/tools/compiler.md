@@ -165,6 +165,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0037` | `written-twice` | Map のキー、`case`、`else if` の条件、引数の名前が2回書かれています。意味を持つのは片方だけです |
 | `W0038` | `idle-statement` | 何もしない文です。`x = 5` のつもりで書いた `x == 5` や、`-` で始まる行です |
 | `W0039` | `leading-zero` | `0755` は10進数の 755 です。8進数は `"755".toInt(8)` と書いてください |
+| `W0040` | `throws-when-empty` | `xs.max ?: 0` の `max` は、空のリストで例外を投げます。`xs.maxOrNull() ?: 0` と書いてください |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

@@ -32,6 +32,14 @@ public:
       assertSuccess("[3.txt, a/deep/1.txt, b/2.log]2", result)
     }
 
+    test("a temporary file is new, empty and named as asked") {
+      val path = Files::createTempFile("report", ".csv")
+      val other = Files::createTempFile()
+      assert(path.contains("report") && path.endsWith(".csv") && Files::size(path) == 0L && Files::isFile(other) && path != other, path)
+      Files::delete(path)
+      Files::delete(other)
+    }
+
     test("returns an empty list for a path that is not a directory") {
       val result = runScript("""
 class Test {

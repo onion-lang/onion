@@ -393,6 +393,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   /** The conversion that a text or a wider number needs; null for any other pair of types. */
   static def conversionHint(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
+    if givesPair(expected) && !givesPair(actual) { return message("suggestion.pairForMap") }
     val wanted = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }
@@ -415,6 +416,13 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
     }
     return null
+  }
+
+  /** Whether a type is a function of one argument that gives a `Pair`, as `toMap` takes. */
+  static def givesPair(t: Object?): Boolean {
+    if !(t is TypedAST.AppliedClassType) || !isClassNamed((t as TypedAST.AppliedClassType).raw(), "onion.Function1") { return false }
+    val result = (t as TypedAST.AppliedClassType).typeArguments()[1]
+    return isClassNamed(if result is TypedAST.AppliedClassType { (result as TypedAST.AppliedClassType).raw() } else { result }, "onion.Pair")
   }
 
   /** How to walk an `a..b` that has no next value of its own; null for any other type. */
@@ -704,6 +712,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "Seq" | "Vec" | "MutableList" => return "List"
       case "MutableMap" => return "Map"
       case "MutableSet" => return "Set"
+      case "JMath" => return "Math"
       case _ => return null
     }
   }
@@ -1121,6 +1130,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "sorted" | "sortWith" | "toSorted" => return "sortedWith"
       case "forall" => return "all"
       case "keyBy" | "indexBy" => return "associateBy"
+      case "associate" => return "toMap"
       case "joinToString" => return "join"
       case "foldLeft" => return "fold"
       case "inject" => return "fold"
@@ -1295,6 +1305,16 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "select" | "all" | "fetchAll" | "executeQuery" => return "query"
         case "one" | "first" | "fetchOne" | "findOne" => return "queryOne"
         case "withTransaction" | "tx" | "begin" => return "transaction"
+        case _ => return null
+      }
+    }
+    // `replaceAll(re"...") { m -> m.group(1) }`: the lambda gets the groups as a list.
+    if name == "group" && isListOfText(t) { return "m[1]" }
+    if owner == "onion.Http" + DOLLAR + "Response" {
+      name match {
+        case "text" | "getText" | "content" | "bodyText" | "getBody" | "data" => return "body"
+        case "statusCode" | "code" | "getStatus" | "getStatusCode" => return "status"
+        case "json" => return "Json::parse(r.body())"
         case _ => return null
       }
     }

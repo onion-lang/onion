@@ -221,6 +221,13 @@ public:
   static def createTempDir(prefix: String): String throws IOException =
     JFiles::createTempDirectory(prefix).toString()
 
+  /** Creates a new, empty temporary file and returns its path. */
+  static def createTempFile(): String throws IOException = createTempFile("onion", ".tmp")
+
+  /** Like createTempFile(), with the start and the end of the name: `Files::createTempFile("report", ".csv")`. */
+  static def createTempFile(prefix: String, suffix: String): String throws IOException =
+    JFiles::createTempFile(prefix, suffix).toString()
+
   /**
    * Runs `body` with a new, empty temporary directory, and deletes it with everything in it
    * afterwards, also when `body` throws. Returns what `body` returns.

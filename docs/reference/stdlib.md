@@ -1843,6 +1843,7 @@ Files::mkdirs(path)                    // creates dir + missing parents
 Files::withTempDir { dir -> build(dir) } // a temporary directory for the block, deleted afterwards
 Files::replaceText(path, text)         // replaces the file in one step: no reader sees half of it
 Files::createTempDir("report")         // a new, empty temporary directory; returns its path
+Files::createTempFile("report", ".csv") // a new, empty temporary file; returns its path
 Files::deleteDir(path)                 // deletes the directory and everything in it
 Files::size(path)                      // Long, size in bytes (0 if missing)
 Files::lastModified(path)              // Long, epoch milliseconds for DateTime (0 if missing)
@@ -2617,7 +2618,7 @@ Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
 // Alice  Eng
 // Bob    Sales
 
-// With a header, cells may be of any type, and numbers line up on the right.
+// Cells may be of any type. With a header, numbers line up on the right.
 Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // Item   Qty
 // -----  ---

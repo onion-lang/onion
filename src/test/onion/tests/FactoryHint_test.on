@@ -32,6 +32,13 @@ public:
       assert(text("val p = Proc::run([\"ls\"])\nprintln(p.status())\n").contains("Proc::capture([...])"))
       assert(text("val p = Proc::capture([\"ls\"])\nprintln(p.output())\n").contains(": stdout"))
     }
+    test("the names other languages use for a response, a match's groups and a map of pairs") {
+      assert(text("println(Http::getResponse(\"http://localhost\").text())\n").contains(": body"))
+      assert(text("println(\"ab\".replaceAll(re\"(a)\") { m -> m.group(1) })\n").contains("m[1]"))
+      assert(text("println([1].associate { n -> n })\n").contains(": toMap"))
+      assert(text("println([1].toMap { n -> n })\n").contains("associateWith"))
+      assert(text("println(JMath::abs(1))\n").contains("Math"))
+    }
     test("a call without parameters is told so") {
       val none = java.util.ResourceBundle::getBundle("errorMessage", java.util.Locale::getDefault()).getString("suggestion.argumentsNone")
       assert(text("def f(): Int = 1\nprintln(f(2))\n").contains(none))

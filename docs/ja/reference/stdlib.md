@@ -2198,7 +2198,7 @@ Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
 // Alice  Eng
 // Bob    Sales
 
-// 見出しを付けると、セルの型は自由です。数値は右にそろいます。
+// セルの型は自由です。見出しを付けると、数値は右にそろいます。
 Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // Item   Qty
 // -----  ---
@@ -2586,6 +2586,7 @@ Files::mkdirs(path)                    // ディレクトリと不足する親�
 Files::withTempDir { dir -> build(dir) } // ブロックの間だけの一時ディレクトリ。終わると削除
 Files::replaceText(path, text)         // 1 回の操作で置き換える。書きかけの内容は誰にも見えない
 Files::createTempDir("report")         // 空の一時ディレクトリを作り、そのパスを返す
+Files::createTempFile("report", ".csv") // 空の一時ファイルを作り、そのパスを返す
 Files::deleteDir(path)                 // ディレクトリを中身ごと削除
 Files::size(path)                      // Long。バイト数（存在しなければ0）
 Files::lastModified(path)              // Long。DateTime で使うエポックミリ秒（存在しなければ0）

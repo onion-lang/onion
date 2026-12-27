@@ -73,7 +73,19 @@ public:
       foreach node in nodes {
         val n: Object? = node
         if n == null { throw new IllegalArgumentException("Xml: null inside <" + name + ">") }
-        kept.add(if n is Element { n } else { n.toString() })
+        if n is Element {
+          kept.add(n)
+        } else {
+          // Adjacent text joins and empty text drops, as the parser keeps it, so equality follows the XML.
+          val text = n.toString()
+          val last = kept.size() - 1
+          if text.isEmpty() {
+          } else if last >= 0 && kept[last] is String {
+            kept[last] = (kept[last] as String) + text
+          } else {
+            kept.add(text)
+          }
+        }
       }
       this.nodeList = Collections::unmodifiableList(kept)
     }

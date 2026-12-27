@@ -95,6 +95,15 @@ public:
         Assert::equals(Xml::parse(FEED), file(path).xml())
       } finally { Files::delete(path) }
     }
+
+    test("text built in pieces equals the same XML read back") {
+      val a = new Xml.Element("a", ["x", "y", new Xml.Element("b"), "", "z"])
+      Assert::equals(["xy", new Xml.Element("b"), "z"], a.nodes())
+      Assert::equals(Xml::parse(Xml::stringify(a)), a)
+      val b = new Xml.Element("b", [""])
+      Assert::equals(0, b.nodes().size())
+      Assert::equals(Xml::parse(Xml::stringify(b)), b)
+    }
   }
 }
 

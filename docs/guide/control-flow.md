@@ -464,9 +464,12 @@ def sum(xs: List[Int]): Int = xs match {
 
 - Without `...` the number of elements has to fit.
 - `...` may stand once, anywhere: `case [first, middle..., last] =>`. Write `_...` for elements you do not need.
-- An element is any pattern: a value, `_`, `n: Int`, a record, another list. A name with a small letter is a new variable;
-  `` `limit` `` compares.
+- An element is any pattern: a value, `_`, `n: Int`, a record, a regex, another list. A name with a small letter is a new
+  variable; `` `limit` `` compares.
+- A regex names its groups there too: `case ["get", re"id=(\d+)" (id)] =>`.
 - The compiler knows which lengths are left out. `[]` and `[_, _...]` together need no `case _`.
+- To match on two values at once, put them in a list: `[a, b] match { case [true, _] => ...; case [_, _] => ... }`. Only that
+  length counts. Use `new Pair(a, b)` with `case Pair(x, y) =>` when their types differ.
 - For an `Object`, the case holds when the value is a list or an array.
 
 ### Regex Patterns

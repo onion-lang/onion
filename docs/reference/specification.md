@@ -775,6 +775,7 @@ case _ => ...                        // anything else
 - A list pattern takes a `List` or an array: `[]`, `[a, b]`, `[first, rest...]`, `[_..., last]`. Without `...` the
   number of elements has to fit. The part before `...` is a name or `_`, once per pattern, and becomes a new `List`.
   Exhaustiveness counts the lengths.
+- A regex pattern may stand for an element or a component: `case ["get", re"id=(\d+)" (id)] =>`. Its groups are named in place.
 - A pattern gives a name once; `P(a, a)` is E0007.
 - A case's body runs to the next `case`; there is no fall-through.
 - `match` is a keyword only in this position, so a method or variable may be called `match`.

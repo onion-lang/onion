@@ -2739,6 +2739,9 @@ f.awaitTimeout(duration"2s")
 Http::request("GET", url).timeout(duration"5s")
 ```
 
+時間の長さは `java.time.Duration` です。`+`、`-`、比較のほかに、`timeout * 2`、`length / 3`、`-offset` と書けます。
+`elapsed / total` は `Double` になります。
+
 ## FileResource
 
 `file"…"` リテラル（動的な形式: `file(path)`）が返すオブジェクトで、`onion.Resources::file`
@@ -2826,11 +2829,22 @@ val fromFile = file"orders.csv".csv(Order::doc())    // defect がファイル�
 - 合わないセルは、最初の1つだけでなく、すべて報告します。
 - 成分に書けるのは、スカラー、日付、enum、`BigDecimal` です。リストとレコードは書けません。
 
+合わない行があっても、読めた行を使うには、行ごとに読みます：
+
+```onion
+val rows = Csv::parseEach(text, Order::doc())        // List of Outcome[Order]
+val good = Outcome::values(rows)                     // 読めた注文
+Outcome::defects(rows).forEach { d -> println(d) }   // 読めなかった行の理由
+```
+
 メモリに収まらない大きなファイルは、1行ずつ読みます：
 
 ```onion
 val paid = Csv::withRecords("orders.csv") { orders ->
   orders.filter { o -> o["state"] == "paid" }.sumBy { o -> o["amount"].toDouble() }
+}
+val items = Csv::withRecords("orders.csv", Order::doc()) { orders ->   // 1件ごとに Outcome[Order]
+  orders.mapNotNull { o -> o.orNull() }.sumBy { o -> o.amount() }
 }
 val wide = Csv::withRows("orders.csv") { rows -> rows.count { r -> r.size > 10 } }
 ```

@@ -1,0 +1,32 @@
+import {
+  regression.WarningSuite
+}
+
+/** W0044: a private `override` replaces nothing, for the JVM never calls it in place of the inherited method. */
+class HiddenOverrideSpec extends WarningSuite {
+  def count(body: String): Int = warnings(compileWarnings(body), "W0044").size
+
+public:
+  def this {
+    test("an override in a private section warns") {
+      assertEquals(count("class A { override def toString(): String = \"a\" }"), 1)
+      assertEquals(count("class B { public: def hi(): String = \"b\" }\nclass C extends B { private: override def hi(): String = \"c\" }"), 1)
+      assertEquals(count("class D[T] { public: def f(x: T): T = x }\nclass E extends D[String] { override def f(x: String): String = x }"), 1)
+      assertEquals(count("enum F { X; override def toString(): String = \"f\" }"), 1)
+    }
+
+    test("a visible override and an object made on the spot do not") {
+      assertEquals(count("class A { public: override def toString(): String = \"a\" }"), 0)
+      assertEquals(count("class A { internal override def toString(): String = \"a\" }"), 0)
+      assertEquals(count("class B { protected: def hi(): String = \"b\" }\nclass C extends B { protected: override def hi(): String = \"c\" }"), 0)
+      assertEquals(count("val a = new Object { override def toString(): String = \"a\" }\nprintln(a)"), 0)
+    }
+
+    test("the warning names the method and its supertype") {
+      val text = warningMessages("class A { override def toString(): String = \"a\" }", "W0044")[0]
+      assert(text.contains("toString") && text.contains("Object") && text.contains("public:"), text)
+    }
+  }
+}
+
+new HiddenOverrideSpec().run()

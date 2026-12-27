@@ -572,6 +572,7 @@ public:
 
   def checkClass(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
     checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
+    checks.hiddenOverrides(checkerHost, clazz, location)
     checks.overrideTargets(checkerHost, clazz, location)
     checks.abstractMethodImplementation(checkerHost, clazz, location)
     checks.publicImplementations(checkerHost, clazz, location)
@@ -588,6 +589,7 @@ public:
       names.add(a.name())
     }
     checks.overrideContracts(checkerHost, clazz, node.location(), true, locations)
+    checks.hiddenOverrides(checkerHost, clazz, node.location())
     checks.recordFinalObjectOverrides(checkerHost, clazz, names, node.location())
     checks.abstractMethodImplementation(checkerHost, clazz, node.location())
     checks.publicImplementations(checkerHost, clazz, node.location())
@@ -599,6 +601,7 @@ public:
   }
   def checkEnum(clazz: TypedAST.ClassDefinition, location: onion.compiler.Location): void {
     checks.overrideContracts(checkerHost, clazz, location, false, java.util.Collections::emptyMap())
+    checks.hiddenOverrides(checkerHost, clazz, location)
     checks.publicImplementations(checkerHost, clazz, location)
     checks.erasureSignatureCollisions(checkerHost, clazz, location)
   }

@@ -4,6 +4,7 @@ import {
   java.util.HashSet
   onion.compiler.AST
   onion.compiler.LocalContext
+  onion.compiler.Modifier
   onion.compiler.NodeVisitor
   onion.compiler.TypedAST
   java.util.ArrayList
@@ -173,7 +174,14 @@ public:
       method.setBlock(translatedBlock)
       method.setFrame(context.getContextFrame())
     }
-    host.reportUnused(context)
+    // `def onEnter(state: S): void {}`: a hook for subclasses, which has nothing to use a parameter in.
+    if !isHook(method, written) { host.reportUnused(context) }
+  }
+
+  /** An empty body in a method that a subclass can override. */
+  def isHook(method: TypedAST.MethodDefinition, written: AST.BlockExpression): Boolean {
+    if !written.elementsList().isEmpty() || host.isStatic(method.modifier()) { return false }
+    return !Modifier::isPrivate(method.modifier()) && !Modifier::isFinal(method.modifier()) && !Modifier::isFinal(method.affiliation().modifier())
   }
 
   /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null; one of `Nothing` may not end. */

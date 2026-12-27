@@ -134,7 +134,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0003` | `unreachable-code` | Unreachable code |
 | `W0004` | `deprecated`, `deprecated-feature` | Deprecated feature (reserved) |
 | `W0005` | `shadowed-variable` | Shadowed variable |
-| `W0006` | `unused-parameter` | Unused parameter |
+| `W0006` | `unused-parameter` | Unused parameter (not in an empty method that a subclass can override) |
 | `W0007` | `empty-block` | Empty block (reserved) |
 | `W0008` | `redundant-cast` | Redundant cast (reserved) |
 | `W0009` | `possible-null-deref`, `null-deref` | Possible null dereference (reserved) |
@@ -170,6 +170,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0041` | `negative-index` | `xs[-1]` throws; write `xs[xs.size - 1]` or `xs.last` |
 | `W0042` | `shared-element` | `[[0] * 3] * 2` holds one row twice; write `(0..<2).map { _ -> [0] * 3 }` |
 | `W0043` | `idle-annotation` | A bare `@Name` on a method has no effect; import the annotation or remove it |
+| `W0044` | `hidden-override` | A method marked `override` is private, so it overrides nothing; move it under `public:` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

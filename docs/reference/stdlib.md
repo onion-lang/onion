@@ -1944,6 +1944,9 @@ f.awaitTimeout(duration"2s")
 Http::request("GET", url).timeout(duration"5s")
 ```
 
+A length of time is a `java.time.Duration`. Besides `+`, `-` and the comparisons it has `timeout * 2`, `length / 3`,
+`-offset`, and `elapsed / total`, which is a `Double`.
+
 ## FileResource
 
 The object behind the `file"…"` literal (dynamic form: `file(path)`), returned by
@@ -2361,11 +2364,22 @@ val fromFile = file"orders.csv".csv(Order::doc())    // the defects name the fil
 - Every cell that does not fit is reported, not only the first.
 - A component is a scalar, a date, an enum or a `BigDecimal`, not a list or a record.
 
+To keep the good rows beside the bad ones, read each on its own:
+
+```onion
+val rows = Csv::parseEach(text, Order::doc())        // List of Outcome[Order]
+val good = Outcome::values(rows)                     // the orders that fit
+Outcome::defects(rows).forEach { d -> println(d) }   // and what is wrong with the others
+```
+
 For a file too large to hold, read it row by row:
 
 ```onion
 val paid = Csv::withRecords("orders.csv") { orders ->
   orders.filter { o -> o["state"] == "paid" }.sumBy { o -> o["amount"].toDouble() }
+}
+val items = Csv::withRecords("orders.csv", Order::doc()) { orders ->   // each an Outcome[Order]
+  orders.mapNotNull { o -> o.orNull() }.sumBy { o -> o.amount() }
 }
 val wide = Csv::withRows("orders.csv") { rows -> rows.count { r -> r.size > 10 } }
 ```

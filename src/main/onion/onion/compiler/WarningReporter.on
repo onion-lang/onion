@@ -185,6 +185,11 @@ public:
     report(WarningCategory::IdleAnnotation, location, MessageBundle::apply("warning.W0043", name, reason), null)
   }
 
+  /** `override` on a private method: the JVM never calls it for the supertype's. */
+  def hiddenOverride(location: Location?, method: String, supertype: String): void {
+    report(WarningCategory::HiddenOverride, location, MessageBundle::apply("warning.W0044", method, supertype), null)
+  }
+
   /** `[[0] * 3] * 2`: both rows are one list. */
   def sharedElement(location: Location?): void {
     report(WarningCategory::SharedElement, location, MessageBundle::apply("warning.W0042"), null)

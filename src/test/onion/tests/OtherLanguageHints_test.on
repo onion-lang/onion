@@ -264,6 +264,15 @@ public:
       assert(text("[\"a\": 1].each { k, v -> println(k) }\n").contains("forEach"))
       assert(text("\"{}\".json()\n").contains("Json::parse(text)"))
     }
+
+    test("an operator on a class of one's own names the method it calls") {
+      val own = "class B { public: def add(o: B): B = this }\n"
+      assert(text(own + "val b = new B() + new B()\n").contains("def plus(other: B): B"))
+      assert(text(own + "val b = new B() * 2\n").contains("def times(other: Int): B"))
+      assert(text(own + "val b = -new B()\n").contains("def negate(): B"))
+      assert(text(own + "val b = new B() < new B()\n").contains("Comparable[B]"))
+      assert(!text(own + "val b = new B() < 1\n").contains("Comparable"))
+    }
   }
 }
 

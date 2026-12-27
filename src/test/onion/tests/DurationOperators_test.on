@@ -1,0 +1,34 @@
+import {
+  java.time.Duration
+  java.time.Period
+  regression.CompilerSuite
+}
+
+/** `timeout * 2`, `length / 3`, `elapsed / total` and `-length`. */
+class DurationOperatorsSpec extends CompilerSuite {
+public:
+  def this {
+    test("a duration is multiplied, divided and negated") {
+      val length = Duration::ofMinutes(90L)
+      assertEquals(length * 2, Duration::ofHours(3L))
+      assertEquals(length / 3, Duration::ofMinutes(30L))
+      assertEquals(-length, Duration::ofMinutes(-90L))
+      assertEquals(length + length * 2L - Duration::ofMinutes(30L), Duration::ofHours(4L))
+      assertEquals(-Period::ofDays(3), Period::ofDays(-3))
+      var wait = Duration::ofSeconds(1L)
+      wait *= 4
+      assertEquals(wait, Duration::ofSeconds(4L))
+    }
+
+    test("a duration by another is how many times it fits") {
+      assertClose(Duration::ofMinutes(15L) / Duration::ofHours(1L), 0.25, 1e-9)
+      assertClose(Duration::ofMillis(1500L) / Duration::ofSeconds(1L), 1.5, 1e-9)
+    }
+
+    test("a Double does not multiply one") {
+      assertEquals(errorCodes("val d = java.time.Duration::ofHours(1L) * 1.5\n", "Test.on", 10), ["E0001"])
+    }
+  }
+}
+
+new DurationOperatorsSpec().run()

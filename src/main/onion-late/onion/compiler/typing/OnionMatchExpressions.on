@@ -45,8 +45,11 @@ final class OnionMatchExpressions {
   /** What a list pattern reads: the element at `from` (from the end when negative), or all from there but the last `dropped`. */
   record ListPart(from: Int, dropped: Int, many: Boolean)
 
-  /** One step of a record binding's access path: a cast, then the component's getter (none: cast only), or a part of a list. */
-  record AccessStep(castType: TypedAST.ClassType, getter: TypedAST.Method?, part: ListPart?)
+  /**
+   * One step of a record binding's access path: a cast, then the component's getter (none: cast only), or a part of a list.
+   * `start`: the path goes on from this local, the groups a nested regex pattern found.
+   */
+  record AccessStep(castType: TypedAST.ClassType, getter: TypedAST.Method?, part: ListPart?, start: ClosureLocalBinding?)
 
   record BindingEntry(name: String, bindingType: TypedAST.Type, path: List[AccessStep])
 
@@ -125,6 +128,11 @@ final class OnionMatchExpressions {
   def accessor(base: TypedAST.Term, path: List[AccessStep]): TypedAST.Term {
     var current = base
     foreach step in path {
+      val start = step.start()
+      if start != null {
+        current = ref(start as ClosureLocalBinding)
+        continue
+      }
       val part = step.part()
       if part != null {
         current = readPart(current, part as ListPart)
@@ -353,7 +361,7 @@ final class OnionMatchExpressions {
         return null
       }
       val path: List[AccessStep] = new ArrayList[AccessStep]()
-      path.add(new AccessStep(recordType, getter, null))
+      path.add(new AccessStep(recordType, getter, null, null))
       val fieldType = TypeSubst::withClassOnly(field.`type`(), applied)
       if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind, context) { return null }
     }
@@ -392,7 +400,7 @@ final class OnionMatchExpressions {
           sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, inner, Items::of(ctorName))
           return false
         }
-        val nestedPath = plusStep(path, new AccessStep(nestedType, getter, null))
+        val nestedPath = plusStep(path, new AccessStep(nestedType, getter, null, null))
         val nestedFieldType = TypeSubst::withClassOnly(field.`type`(), nestedApplied)
         if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind, context) { return false }
       }
@@ -415,10 +423,29 @@ final class OnionMatchExpressions {
       }
       nested.add(new TypedAST.InstanceOf(host.asReference(accessor(ref(bind), path)), m))
       // A final cast-only step down to the narrowed type, so the loaded value has it.
-      if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null, null)))) }
+      if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null, null, null)))) }
       return true
     }
     if pattern is AST.ListPattern { return listParts(pattern as AST.ListPattern, fieldType, path, entries, nested, bind, context) }
+    if pattern is AST.RegexPattern {
+      // `[re"(\w+)=(.*)" (key, value), rest...]`: tried where the part stands; a name reads its group from what was found.
+      val rp = pattern as AST.RegexPattern
+      val read = TypeSubst::withCast(accessor(ref(bind), path), fieldType)
+      val cond = regexPattern(rp, fieldType, read, context)
+      if cond == null { return false }
+      nested.add(cond as TypedAST.Term)
+      val list = host.load("java.util.List")
+      val string = host.load("java.lang.String")
+      val names = sel.regexNames(rp)
+      for var i: Int = 0; i < names.size(); i++ {
+        if names[i] == "_" { continue }
+        val group: List[AccessStep] = new ArrayList[AccessStep]()
+        group.add(new AccessStep(list, null, null, regexBinding.groupsVar()))
+        group.add(new AccessStep(list, null, new ListPart(i, 0, false), null))
+        entries.add(new BindingEntry(names[i], asType(string), group))
+      }
+      return true
+    }
     if pattern is AST.ExpressionPattern {
       // `Bin("+", l, r)`: the component compared with a value, as `case "+" =>` compares the whole.
       val read = TypeSubst::withCast(accessor(ref(bind), path), fieldType)
@@ -491,7 +518,7 @@ final class OnionMatchExpressions {
     for var i: Int = 0; i < items.size(); i++ {
       val many = i == rest
       val from = if rest >= 0 && i > rest { i - items.size() } else { i }
-      val here = plusStep(path, new AccessStep(list, null, new ListPart(from, items.size() - 1 - i, many)))
+      val here = plusStep(path, new AccessStep(list, null, new ListPart(from, items.size() - 1 - i, many), null))
       val args = new TypedAST.Type[1]
       args[0] = if isBasic(element) { boxedPresent(element) } else { element }
       val tp: TypedAST.Type = if many { asType(new TypedAST.AppliedClassType(list, args)) } else { element }
@@ -595,9 +622,9 @@ final class OnionMatchExpressions {
     val typedLabel = if literal { host.typed(expr, context, conditionType) } else { typed(expr, context) }
     if typedLabel == null { return null }
     val label = typedLabel as TypedAST.Term
-    if !label.isBasicType() || !isNullable(conditionType) { return labelPattern(expr, label, conditionType, subject) }
-    // `case 1` on a `Long?`: the value is there, and it is the Long 1.
-    val inner = (conditionType as TypedAST.NullableType).innerType()
+    // `case 1` on a `Long?`, or on what `m[key]` gives: the value is there, and it is the Long 1.
+    if !label.isBasicType() || !mayHoldNoNumber(conditionType) { return labelPattern(expr, label, conditionType, subject) }
+    val inner = if isNullable(conditionType) { innerOf(conditionType) } else { conditionType }
     val held = if inner.isBasicType() { asType(host.boxedType(inner as TypedAST.BasicType)) } else { inner }
     val matches = labelPattern(expr, label, held, new TypedAST.AsInstanceOf(subject, held))
     if matches == null { return null }
@@ -605,6 +632,9 @@ final class OnionMatchExpressions {
     val there = new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::NOT_EQUAL, bool, subject, new TypedAST.NullValue())
     return new TypedAST.BinaryTerm(TypedAST.BinaryTerm.Kind::LOGICAL_AND, bool, there, matches)
   }
+
+  /** `Int?`, or the box a Map's value or a Java result comes in, which may be null as well. */
+  def mayHoldNoNumber(t: TypedAST.Type): Boolean = isNullable(t) || !t.isBasicType() && host.unboxedType(t) != null
 
   /** `subject` against a typed value; null when the value does not fit `conditionType` (reported). */
   def labelPattern(expr: AST.Expression, label: TypedAST.Term, conditionType: TypedAST.Type, subject: TypedAST.Term): TypedAST.Term? {
@@ -674,8 +704,8 @@ final class OnionMatchExpressions {
     val low = typed(bounds[0], context)
     val high = typed(bounds[1], context)
     if low == null || high == null { return null }
-    val nullable = isNullable(conditionType)
-    val present: TypedAST.Type = if nullable { boxedPresent(innerOf(conditionType)) } else { conditionType }
+    val nullable = mayHoldNoNumber(conditionType)
+    val present: TypedAST.Type = if isNullable(conditionType) { boxedPresent(innerOf(conditionType)) } else { conditionType }
     val value: TypedAST.Term = if nullable { new TypedAST.AsInstanceOf(subject, present) } else { subject }
     val inclusive = isBooleanLabel(new AST.ExpressionPattern(bounds[2]), true)
     val upper: Object = if inclusive { TypedAST.BinaryTerm.Kind::LESS_OR_EQUAL } else { TypedAST.BinaryTerm.Kind::LESS_THAN }
@@ -757,7 +787,7 @@ final class OnionMatchExpressions {
         binding = single(bp.name(), if nullTaken && isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType })
         conditions.add(new TypedAST.BoolValue(bp.location(), true))
       } else if p is AST.RegexPattern {
-        val cond = regexPattern(p as AST.RegexPattern, conditionType, bind, context)
+        val cond = regexPattern(p as AST.RegexPattern, conditionType, ref(bind), context)
         if cond == null { return failed() }
         if introducesBinding(p) { binding = regexBinding }
         conditions.add(cond as TypedAST.Term)
@@ -814,13 +844,32 @@ final class OnionMatchExpressions {
     return new Patterns(combined, binding, hasWildcard, guard, matched)
   }
 
+  /**
+   * The groups of a nested regex pattern are stored halfway through `cond`, after checks that may already have failed.
+   * The bindings read them once all of it held, which the JVM's verifier cannot see: the locals start as null.
+   */
+  def withGroupsCleared(binding: Binding, cond: TypedAST.Term): TypedAST.Term {
+    val steps: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    val seen: Set[Object] = new HashSet[Object]()
+    foreach e in binding.entries() {
+      if e.path().isEmpty() { continue }
+      val start = e.path()[0].start()
+      if start == null || !seen.add(start as Object) { continue }
+      val groups = start as ClosureLocalBinding
+      steps.add(new TypedAST.SetLocal(groups, new TypedAST.AsInstanceOf(new TypedAST.NullValue(cond.location()), groups.tp())))
+    }
+    if steps.isEmpty() { return cond }
+    steps.add(cond)
+    return new TypedAST.Begin(cond.location(), termArray(steps))
+  }
+
   /** The binding the last regex pattern made; read right after `regexPattern` returns. */
   var regexBinding: Binding
   /** What the match just checked leaves out, when its patterns look into a record; for E0129. */
   var leftOut: String = ""
 
   /** `case re"..." (g1, g2) =>` over a String: the groups are read once, as part of the condition. */
-  def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
+  def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, subject: TypedAST.Term, context: LocalContext): TypedAST.Term? {
     val loc = rp.location()
     val stringType = host.load("java.lang.String")
     // `matchGroups` takes a null, which no pattern matches.
@@ -850,7 +899,7 @@ final class OnionMatchExpressions {
     val groupsType = method.returnType()
     val gVar = newBinding(context, groupsType, true)
     val args = new TypedAST.Term[2]
-    args[0] = ref(bind)
+    args[0] = subject
     args[1] = new TypedAST.StringValue(loc, text, asType(stringType))
     val groupsCall: TypedAST.Term = new TypedAST.CallStatic(asObjectType(regexType), method, args)
     regexBinding = new Binding(REGEX, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), gVar, names, false)
@@ -995,22 +1044,27 @@ final class OnionMatchExpressions {
   }
 
   static def hasNull(patterns: List[AST.Pattern]): Boolean {
-    foreach p in patterns { if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.NullLiteral { return true } }
+    foreach p in patterns { if isNullLabel(p) { return true } }
     return false
   }
 
+  static def isNullLabel(p: AST.Pattern): Boolean = p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.NullLiteral
+
   /** The values of `conditionType` that no unguarded case takes, as patterns. */
-  def missingFrom(conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): List[String] {
+  def missingFrom(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): List[String] {
     val unguarded: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     for var i: Int = 0; i < cases.size(); i++ {
       if data[i].guard() == null { unguarded.addAll(cases[i]) }
     }
-    return coverage().missing(unguarded, conditionType)
+    val counted = coverage()
+    // `[a, b] match { ... }` is a match on two values: no other length can come.
+    if node.condition() is AST.ListLiteral { counted.known = (node.condition() as AST.ListLiteral).elementsList().size() }
+    return counted.missing(unguarded, conditionType)
   }
 
   /** As `exhaustiveness`, when a record pattern looks into its components: they are weighed together. */
   def exhaustivenessInside(node: AST.MatchExpression, conditionType: TypedAST.Type, cases: List[List[AST.Pattern]], data: List[CaseData]): Int {
-    val missing = missingFrom(conditionType, cases, data)
+    val missing = missingFrom(node, conditionType, cases, data)
     if missing.isEmpty() { return 1 }
     val raw = rawOf(if isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType })
     if !isClassType(raw) || !isEnumClass(raw) && !MatchCoverage::isSealedType(sel, asClassType(raw)) {
@@ -1072,7 +1126,7 @@ final class OnionMatchExpressions {
         foreach p in patterns {
           if isConstantRef(p) {
             matchedNames.add(((p as AST.ExpressionPattern).expr() as AST.StaticMemberSelection).name())
-          } else {
+          } else if !isNullLabel(p) {
             allConstantRefs = false
           }
         }
@@ -1090,7 +1144,8 @@ final class OnionMatchExpressions {
       host.report(SemanticError::NON_EXHAUSTIVE_PATTERN_MATCH, node, Items::of(conditionType, names))
       return 2
     }
-    if sel.isBoolean(conditionClass) {
+    val boxed: TypedAST.BasicType? = if conditionType.isBasicType() { null } else { host.unboxedType(conditionType) }
+    if sel.isBoolean(conditionClass) || boxed != null && sel.isBoolean(asType(boxed)) {
       // Both `true` and `false` as unguarded labels cover every value.
       var coversTrue = false
       var coversFalse = false
@@ -1102,7 +1157,11 @@ final class OnionMatchExpressions {
           }
         }
       }
-      if coversTrue && coversFalse { return 1 }
+      if coversTrue && coversFalse {
+        // What `m[key]` gives may be null as well.
+        if boxed == null || takesNull(cases, data) { return 1 }
+        leftOut = "null"
+      }
     }
     return 0
   }
@@ -1271,6 +1330,7 @@ public:
       val binding = p.binding()
       if binding.kind() == MULTI {
         foreach nested in binding.nested() { combined = sel.both(combined, nested) }
+        combined = withGroupsCleared(binding, combined)
       }
       caseConditions.add(combined)
       val guard = p.guard()

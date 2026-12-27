@@ -53,7 +53,8 @@ enum WarningCategory(code: String, description: String, alias: String) {
   ThrowsWhenEmpty("W0040", "A default or a null check for a call that throws on an empty list", "throws-when-empty"),
   NegativeIndex("W0041", "A negative index, which throws", "negative-index"),
   SharedElement("W0042", "A repeated list holds the same list or map several times", "shared-element"),
-  IdleAnnotation("W0043", "An annotation has no effect", "idle-annotation")
+  IdleAnnotation("W0043", "An annotation has no effect", "idle-annotation"),
+  HiddenOverride("W0044", "An `override` in a private section overrides nothing", "hidden-override")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

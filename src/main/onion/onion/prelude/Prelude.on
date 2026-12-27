@@ -1322,3 +1322,12 @@ extension java.math.BigInteger {
   def rem(other: java.math.BigInteger): java.math.BigInteger = this.remainder(other)
   def rem(other: Long): java.math.BigInteger = this.remainder(java.math.BigInteger::valueOf(other))
 }
+
+// `timeout * 2`, `length / 3`; `+` and `-` are methods of Duration itself.
+extension java.time.Duration {
+  def times(count: Long): java.time.Duration = this.multipliedBy(count)
+  def div(parts: Long): java.time.Duration = this.dividedBy(parts)
+  /** How many times `other` fits: `elapsed / total` is 0.25 after a quarter of it. */
+  def div(other: java.time.Duration): Double =
+    (this.getSeconds() * 1.0e9 + this.getNano()) / (other.getSeconds() * 1.0e9 + other.getNano())
+}

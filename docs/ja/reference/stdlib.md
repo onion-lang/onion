@@ -3035,6 +3035,7 @@ xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - 短い方
 xs.zip(ys).toMap()                // x0 -> y0, ... の Map。Pair か Map.Entry のリストから作る。同じキーは後が残る
 xs.groupBy { x -> x % 2 }         // キーごとの要素の List を値に持つ Map
 xs.join(", ", "[", "]")           // "[1, 2, 3]" - 前後に文字列を付ける
+xs.join(", ") { x -> "n#{x}" }    // "n1, n2, n3" - 各要素に関数を適用した結果をつなぐ
 xs.mkString(", ")                 // "1, 2, 3" - 要素を文字列として連結（join は別名）
 xs.isNotEmpty()                   // true - isEmpty の否定
 m.filterMap { k, v -> k == "name" }   // 条件に合うエントリだけの Map

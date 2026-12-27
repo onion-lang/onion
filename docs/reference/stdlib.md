@@ -2932,6 +2932,7 @@ xs.zip(ys)                        // Pair(x0, y0), Pair(x1, y1), ... - as many a
 xs.zip(ys).toMap()                // Map x0 -> y0, ...: from a list of Pair or of Map.Entry; the later one wins
 xs.groupBy { x -> x % 2 }         // Map from key to the List of elements with that key
 xs.join(", ", "[", "]")           // "[1, 2, 3]" - with a prefix and a suffix
+xs.join(", ") { x -> "n#{x}" }    // "n1, n2, n3" - what the function gives for each element
 xs.mkString(", ")                 // "1, 2, 3" - joins elements into a String (join is an alias)
 xs.isNotEmpty()                   // true - the negation of isEmpty
 m.filterMap { k, v -> k == "name" }   // Map with only the matching entries

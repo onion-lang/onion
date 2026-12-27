@@ -165,6 +165,16 @@ Under the hood a function value is an object implementing `onion.Function0` ..
 `onion.Function10`, whose single method is `call`; `double(21)` compiles to
 `double.call(21)`. Java code calls it by that name.
 
+`andThen` and `compose` make one function out of two:
+
+```onion
+val trim: String -> String = s -> s.trim()
+val size: String -> Int = s -> s.length()
+
+println(trim.andThen(size)("  ab "))   // 2: trim first, then size
+println(size.compose(trim)("  ab "))   // 2: the same, written the other way round
+```
+
 Any value that is a function is called the same way, with the `(` on the same line:
 
 ```onion

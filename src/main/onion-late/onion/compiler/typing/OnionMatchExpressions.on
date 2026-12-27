@@ -229,11 +229,15 @@ final class OnionMatchExpressions {
     if name.indexOf(".") >= 0 { return null }
     val raw = rawOf(if isNullable(matched) { asType(innerOf(matched)) } else { matched })
     if !isClassType(raw) { return null }
-    val nested = sel.loadOrNull(raw.name() + "$" + name)
-    if nested == null || !TypedAST.TypeRules::isSuperType(raw, asType(nested)) { return null }
+    // `new Ex.Bin(..) match { case Bin(..) => }`: the matched type is the case itself.
+    val itself = raw.name().endsWith("$" + name)
+    if !itself {
+      val nested = sel.loadOrNull(raw.name() + "$" + name)
+      if nested == null || !TypedAST.TypeRules::isSuperType(raw, asType(nested)) { return null }
+    }
     val here = sel.mapQuietly(sel.recordTypeNode(location, name))
     if here != null && TypedAST.TypeRules::isSuperType(raw, rawOf(here!!)) { return null }
-    return (raw.name() + "$" + name).replace("$", ".")
+    return (if itself { raw.name() } else { raw.name() + "$" + name }).replace("$", ".")
   }
 
   /** The patterns with their simple case names written out, to any depth. */

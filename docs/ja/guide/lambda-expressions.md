@@ -159,6 +159,16 @@ println(double(21))       // 42
 唯一のメソッドが `call` です。`double(21)` は `double.call(21)` にコンパイルされます。
 Java のコードはこの名前で呼び出します。
 
+`andThen` と `compose` は、2つの関数を1つにつなぎます。
+
+```onion
+val trim: String -> String = s -> s.trim()
+val size: String -> Int = s -> s.length()
+
+println(trim.andThen(size)("  ab "))   // 2: trim のあとに size
+println(size.compose(trim)("  ab "))   // 2: 同じことを逆の順で書いたもの
+```
+
 関数である値は、どれも同じ形で呼べます。`(` は同じ行に書きます。
 
 ```onion

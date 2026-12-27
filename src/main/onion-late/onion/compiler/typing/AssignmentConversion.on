@@ -487,6 +487,7 @@ public:
       if before != null && AssignabilitySupport::fitsWithoutConversion(expected, (before as TypedAST.Term).`type`(), host.table()) {
         return new TypedAST.AsInstanceOf(node.location(), before as TypedAST.Term, expected)
       }
+      if givesOnlyNullTo(expected, term) { return new TypedAST.AsInstanceOf(node.location(), term, expected) }
       mismatch(node, expected, term)
       return Absent::noTerm()
     }
@@ -494,6 +495,20 @@ public:
   }
 
 private:
+  /** `() -> null` for a `() -> Int?`: its result is no `Object`, only null. */
+  def givesOnlyNullTo(expected: TypedAST.Type, term: TypedAST.Term): Boolean {
+    if !(term is TypedAST.NewClosure) || !(term as TypedAST.NewClosure).producesOnlyNull() { return false }
+    val given = term.`type`()
+    if !(expected is TypedAST.AppliedClassType) || !(given is TypedAST.AppliedClassType) { return false }
+    val wanted = expected as TypedAST.AppliedClassType
+    val own = given as TypedAST.AppliedClassType
+    val results = wanted.typeArguments()
+    if wanted.raw() !== own.raw() || !results[results.length - 1].isNullable() { return false }
+    val open = own.typeArguments().clone() as TypedAST.Type[]
+    open[open.length - 1] = results[results.length - 1]
+    return AssignabilitySupport::fitsWithoutConversion(expected, new TypedAST.AppliedClassType(own.raw(), open), host.table())
+  }
+
   def boxFits(expected: TypedAST.Type, boxedType: TypedAST.Type): Boolean {
     var target: Object = expected
     if target is TypedAST.NullableType { target = (target as TypedAST.NullableType).innerType() }

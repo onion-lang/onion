@@ -406,6 +406,18 @@ extension[T] Iterable[T] {
   // The elements as text, with `separator` between them.
   def join(separator: String): String = this.toList().join(separator)
 
+  // What `f` gives for each element, as text: `users.join(", ") { u -> u.name }`.
+  def join(separator: String, f: T -> ?): String {
+    val out = new StringBuilder()
+    var first = true
+    foreach x in this {
+      if !first { out.append(separator) }
+      first = false
+      out.append(String::valueOf(f(x) as Object))
+    }
+    return out.toString()
+  }
+
   // The same between a `prefix` and a `suffix`.
   def join(separator: String, prefix: String, suffix: String): String = this.toList().join(separator, prefix, suffix)
 
@@ -727,6 +739,21 @@ extension[T] Iterable[T] {
   def contains(x: T): Boolean {
     foreach each in this { if each == x { return true } }
     return false
+  }
+}
+
+// Two functions as one.
+extension[A, B] Function1[A, B] {
+  // This function first, then `g` on what it gives: `trim.andThen(parse)`.
+  def andThen[C](g: B -> C): A -> C {
+    val f = this
+    return (x: A) -> g(f(x))
+  }
+
+  // `g` first, then this function on what it gives.
+  def compose[C](g: C -> A): C -> B {
+    val f = this
+    return (x: C) -> f(g(x))
   }
 }
 

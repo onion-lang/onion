@@ -209,6 +209,13 @@ final class OnionHeaderPass {
     if desc is AST.ArrayType { return descName((desc as AST.ArrayType).component()) + "_Array" }
     if desc is AST.PrimitiveType { return (desc as AST.PrimitiveType).kind().toString() }
     if desc is AST.NullableType { return descName((desc as AST.NullableType).inner()) + "_OrNull" }
+    if desc is AST.FunctionType {
+      // `(Int, String) -> Int`: one name for each function type.
+      val function = desc as AST.FunctionType
+      val name = new StringBuilder("Function")
+      foreach param in function.paramsList() { name.append("_").append(descName(param)) }
+      return name.append("_To_").append(descName(function.result())).toString()
+    }
     return "Unknown"
   }
 

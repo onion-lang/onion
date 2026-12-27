@@ -1134,15 +1134,28 @@ public:
     val ctor = candidates[0]
     if !constructorAccessible(node, ctor) { return host.reported() }
     val formals = host.substitutedFormals(typeRef, ctor)
+    var misfit = false
     val finalParams = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if contains(indices, i) {
         val t: TypedAST.Term? = host.typedQuietly(args[i], context, formals[i])
         if t == null { return null }
-        finalParams[i] = t as TypedAST.Term
+        val typed = t as TypedAST.Term
+        // `new R(new TreeMap(), [])` for a `Set`: the map has a type here, and the list is still no set.
+        if host.isConstructorArgAssignable(formals[i], typed.`type`()) { finalParams[i] = host.adaptArgument(typed, formals[i]) } else {
+          finalParams[i] = typed
+          misfit = true
+        }
       } else {
         finalParams[i] = host.adaptArgument(prelim[i], formals[i])
       }
+    }
+    if misfit {
+      if settling > 0 { return null }
+      if !host.triesAgain(node) {
+        host.report(SemanticError::CONSTRUCTOR_NOT_FOUND, node, Items::of(typeRef, host.types(finalParams), typeRef.constructors()))
+      }
+      return host.reported()
     }
     return new TypedAST.NewObject(named(typeRef, ctor), finalParams)
   }

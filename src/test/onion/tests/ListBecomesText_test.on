@@ -1,0 +1,28 @@
+import { regression.WarningSuite }
+
+/** W0047: `names + name`, where the list was meant to grow. */
+class ListBecomesTextSpec extends WarningSuite {
+  def count(program: String): Int = warningMessages("val xs = [\"a\"]\nval x = \"b\"\n" + program + "\n", "W0047").size
+
+public:
+  def this {
+    test("a name or a call beside a list or a set of texts") {
+      assertEquals(1, count("println(xs + x)"))
+      assertEquals(1, count("println((xs + x.trim()).length())"))
+      assertEquals(1, count("println(xs.toSet + x)"))
+    }
+    test("a written text, a list and a text in front are meant") {
+      assertEquals(0, count("println(xs + \"!\")\nprintln(xs + \", \" + xs)\nprintln(\"\" + xs + x)\nprintln(xs + [x])"))
+    }
+    test("a list of other values has no such doubt") {
+      assertEquals(0, count("println([1, 2] + x)"))
+    }
+    test("a function value names the argument that does not fit") {
+      val source = "val g = (a: Int, ys: List[String]) -> a\nprintln(g(1, \"b\"))\n"
+      assertEquals(["E0005"], errorCodes(source, "Test.on", 10))
+      assert(messages(source, "Test.on", 10, "\n").contains("2"))
+    }
+  }
+}
+
+new ListBecomesTextSpec().run()

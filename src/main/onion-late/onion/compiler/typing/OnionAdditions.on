@@ -127,6 +127,19 @@ final class OnionAdditions {
     return new TypedAST.AsInstanceOf(new TypedAST.CallStatic(asObjectType(parts), parts.methods("plus")[0], args), whole)
   }
 
+  /** A `List[String]` or a `Set[String]`. */
+  static def holdsTexts(term: TypedAST.Term): Boolean {
+    val t = term.`type`()
+    if !isApplied(t) { return false }
+    val name = asType(asApplied(t).raw()).name()
+    val args = asApplied(t).typeArguments()
+    return (name == "java.util.List" || name == "java.util.Set") && args.length == 1 && args[0].name() == "java.lang.String"
+  }
+
+  /** A name, a member or a call, as an element would be; a written text is meant as a text. */
+  static def isPlainValue(e: AST.Expression): Boolean =
+    !(e is AST.StringLiteral) && !(e is AST.StringInterpolation) && !(e is AST.Addition)
+
   static def isLiteral(e: AST.Expression): Boolean =
     e is AST.ListLiteral || e is AST.MapLiteral || OnionArgumentRetyping::setLiteral(e) != null
 
@@ -173,6 +186,7 @@ final class OnionAdditions {
 
   /** Concatenation only when one side is a String; otherwise E0001 rather than a surprising String. */
   def concatenationOrReport(node: AST.Addition, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    if holdsTexts(left) && isString(right) && isPlainValue(node.rhs()) { host.listBecomesText(node.location()) }
     if isString(left) || isString(right) { return concatenation(node, left, right) }
     if !host.reportNullableOperandIfPresent(node, left, right) {
       val types = new TypedAST.Type[2]

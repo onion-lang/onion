@@ -43,6 +43,11 @@ final class TypingRun(val typing: Typing) {
     // Every supertype must be known before checking members and nested bounds (#3087, #2967).
     typing.cutInheritanceCycles()
     flush(units, members)
+    // `def area() = w * h` returns what the `area` above it does, once that one has its signature.
+    foreach method in pass.inheritingInOrder() {
+      session.activate(method.unit())
+      typing.holdBoundChecks(method.declare()).run()
+    }
     flush(units, bounds)
   }
 

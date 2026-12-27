@@ -73,6 +73,23 @@ class Circle extends Shape {
 }
 ```
 
+A method that overrides or implements another may leave out its return type. It then has the
+type of the method above it, whatever its body gives:
+
+```onion
+interface Priced { def price(): Double }
+
+class Book(title: String, cost: Double) conforms Priced {
+  val title = title
+  val cost = cost
+public:
+  def price() = cost * 1.1          // Double, from Priced
+  def toString() = "Book: " + title // String, from Object
+}
+```
+
+A method that overrides nothing still needs its return type (E0051).
+
 ## Implementing Interfaces
 
 ### Single Interface

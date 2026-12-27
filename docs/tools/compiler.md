@@ -173,6 +173,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0044` | `hidden-override` | A method marked `override` is private, so it overrides nothing; move it under `public:` |
 | `W0045` | `unreached-tool` | A script declares a `tool`, but a statement at its top level runs instead; move the statement into a tool, or write a `main` |
 | `W0046` | `unwaited-server` | A program starts a server and ends at once, because nothing waits; call `await()` on the server last |
+| `W0047` | `list-becomes-text` | `names + name` with a text gives a text, not a longer list; write `names + [name]` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

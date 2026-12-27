@@ -5,7 +5,7 @@ public:
   def this {
     test("error.semantic.returnTypeRequired (E0051) reads 'a return type is required for method ...'") {
       assertEquals(formatMessage(english(), "error.semantic.returnTypeRequired", ["f"]), 
-        "a return type is required for method f. Write it after the parameters: `def f(...): Int`, or `: void` when it returns nothing.")
+        "a return type is required for method f. Write it after the parameters, as in `(...): Int`, or `: void` when it returns nothing.")
     }
 
     test("Japanese translation is unaffected (no articles in Japanese)") {

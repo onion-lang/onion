@@ -312,6 +312,8 @@ keeps what the language offers in one file.
 - [x] `val r: Result[Int, String] = xs.fold(Result::ok(0)) { ... }` and `val b: Box[List[Int]]? = new Box([])`: the declared type fills what the arguments leave open.
 - [x] `case v @ TVar(id) =>`: a name for the whole value beside the names of its parts.
 - [x] `port?.let { p -> open(p) }`: a function called only when there is a value.
+- [x] `override def area() = w * h`: a method takes its return type from the one it overrides or implements.
+- [x] `new R(new TreeMap(), [])` for a `Set` is E0021, not a crash at run time; W0047 warns of `names + name`, which gives a text.
 
 ## Not planned
 

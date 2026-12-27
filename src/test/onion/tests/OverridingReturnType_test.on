@@ -1,0 +1,74 @@
+import { regression.ShellSuite }
+
+/** `def area() = w * h`: a method that overrides or implements another returns what that one does. */
+class OverridingReturnTypeSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program.trimMargin(), "None", []).output().trim()
+
+  def codes(program: String): List[String] = errorCodes(program.trimMargin(), "Test.on", 10)
+
+public:
+  def this {
+    test("a class takes it from an abstract class, an interface and Object") {
+      assertEquals("[dot 2.0, sq 9.0] false 7", printed("""
+        |class Dot extends Square(1.0) { public:
+        |  def name() = "dot"
+        |  override def area() = super.area() + 1.0
+        |  def hashCode() = 7 }
+        |class Square(side: Double) extends Shape { val side = side
+        |public:
+        |  def name() = "sq"
+        |  def area() = side * side }
+        |abstract class Shape conforms Comparable[Shape] { public:
+        |  abstract def name(): String
+        |  abstract def area(): Double
+        |  def compareTo(o: Shape) = area().compareTo(o.area())
+        |  def toString() = name() + " " + area() }
+        |println("" + [new Dot(), new Square(3.0)] + " " + (new Dot() > new Square(3.0)) + " " + new Dot().hashCode())
+        |"""))
+    }
+
+    test("type arguments of the supertype are filled in, and a primitive stands for its box") {
+      assertEquals("1 [3, 1] 012 X", printed("""
+        |interface Tree[T] { def first(): T?; def size(): Int }
+        |record Leaf[T](v: T) conforms Tree[T] { public:
+        |  def first() = v()
+        |  def size() { 1 } }
+        |class Down conforms java.util.Comparator[Int] { public: def compare(a: Int, b: Int) = b - a }
+        |class Count conforms java.util.Iterator[Int] {
+        |  var n: Int = 0
+        |public:
+        |  def hasNext() = n < 3
+        |  def next() = n++ }
+        |val c = new Count()
+        |var seen = ""
+        |while c.hasNext() { seen += c.next() }
+        |println("" + new Leaf("x").size() + " " + [1, 3].sortedWith(new Down()) + " " + seen + " " + (new Leaf("x").first() ?: "").toUpperCase())
+        |"""))
+    }
+
+    test("of two methods above, the narrower result counts; an interface default and an enum work too") {
+      assertEquals("1 5 low", printed("""
+        |interface A { def f(): Object }
+        |interface B { def f(): String }
+        |class C conforms A, B { public: def f() = "x" }
+        |interface Hello conforms java.util.function.Supplier[String] { def get() = "hello" }
+        |class H conforms Hello { }
+        |enum Level { LOW; public: def toString() = name().toLowerCase() }
+        |println("" + new C().f().length() + " " + new H().get().length() + " " + Level::LOW)
+        |"""))
+    }
+
+    test("the body must fit the inherited type") {
+      assertEquals(["E0000"], codes("interface I { def f(): Int }\nclass B conforms I { public: def f() = \"x\" }\n"))
+    }
+
+    test("a method that overrides nothing still needs its return type") {
+      assertEquals(["E0051"], codes("class A { public: def f() = 1 }\n"))
+      assertEquals(["E0051"], codes("class A { public: static def toString() = \"a\" }\n"))
+      assertEquals(["E0051"], codes("interface I { def f(): Int }\nclass B conforms I { public: def f(): Int = 1\n def f(n: Int) = n }\n"))
+      assertEquals(["E0051"], codes("interface I { def f() }\n"))
+    }
+  }
+}
+
+new OverridingReturnTypeSpec().run()

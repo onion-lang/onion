@@ -1437,6 +1437,7 @@ def main(): void { }
 ```
 
 Fix: give the function an explicit return type, e.g. `def f(n: Int): Int = f(n)`.
+A method may leave it out only when it overrides or implements another method.
 
 ### `E0052` — Lambda parameter must specify a type
 
@@ -2242,6 +2243,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0044` | A method marked `override` is private, so it overrides nothing; move it under `public:` |
 | `W0045` | A script declares a `tool`, but a statement at its top level runs instead; move the statement into a tool, or write a `main` |
 | `W0046` | A program starts a server and ends at once, because nothing waits; call `await()` on the server last |
+| `W0047` | `names + name` with a text gives a text, not a longer list; write `names + [name]` |
 
 ## Every diagnostic code
 

@@ -155,6 +155,19 @@ public:
     typing.setTypeParams(scope)
     try { body.run() } finally { typing.setTypeParams(previous) }
   }
+  /** `body`, to run later as if here: in the same class, section and type parameter scope. */
+  def inThisPlace(body: Runnable): Runnable {
+    val definition = currentDefinition()
+    val access = currentAccess()
+    val scope = typing.typeParams_()
+    return () -> {
+      enter(definition)
+      setCurrentAccess(access)
+      val previous = typing.typeParams_()
+      typing.setTypeParams(scope)
+      try { body.run() } finally { typing.setTypeParams(previous) }
+    }
+  }
   def typesOf(args: List[AST.Argument]): TypedAST.Type[] {
     return typing.typesOf(args)
   }
@@ -182,6 +195,11 @@ public:
     typing.withDeferredBoundChecks(body)
   def displayName(tp: TypedAST.Type): String =
     tp.displayName()
+  /** A parameter's type as overriding compares it: a primitive as its box, `T?` as `T`. */
+  def nameOfParameter(t: TypedAST.Type): String {
+    val plain = if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }
+    return typing.boxedTypeArgument(plain).name()
+  }
   def nameOf(tp: TypedAST.Type): String =
     tp.name()
   def interfacesOf(tp: TypedAST.ClassType): TypedAST.ClassType[] =

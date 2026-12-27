@@ -639,6 +639,7 @@ These are frequently confused with other languages. **Always check these:**
 | `String name;` (field/local) | `var name: String` (or `val`) - type comes after the name, via `val`/`var` |
 | `def method(): T { }` | `def method: T { }` - parentheses optional if no params |
 | `@Override void method()` | `override def method(): void` - keyword not annotation |
+| `override def area() = w * h` without a type rejected? | ✓ correct - a method that overrides or implements another takes its return type from it; any other needs one (E0051) |
 | `fun String.twice()` (Kotlin) | `extension String { def twice() { } }` - extension block |
 | `extension List[T] { ... }` (T not declared) | `extension[T] List[T] { def second(): T = this[1] }` - a block declares its type parameters after the keyword (`extension[K, V] Map[K, V]`, bounds as in a class: `[T extends Comparable[T]]`); they are in scope for the receiver and every method and are inferred from the receiver at the call. Undeclared, `T` is an ordinary type reference: E0003. `extension List[Int] { ... }` extends one concrete instantiation (`extension List[String]` alongside it is fine); beside `extension[T] List[T]` or `extension List` a call on a `List[Int]` is ambiguous (E0006) |
 | `Colls::map(xs, f)` / `Colls::listOf(1, 2)` | `xs.map(f)` / `[1, 2]` - `Colls::` is E0003; every function is a method on the value, and a literal makes the collection |

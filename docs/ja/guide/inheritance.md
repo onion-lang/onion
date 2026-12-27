@@ -42,6 +42,22 @@ class Vehicle {
 class Car(b: String, val model: String) extends Vehicle(b) { }
 ```
 
+ほかのメソッドを上書きまたは実装するメソッドは、戻り値の型を省けます。型は本体からではなく、上にあるメソッドから決まります：
+
+```onion
+interface Priced { def price(): Double }
+
+class Book(title: String, cost: Double) conforms Priced {
+  val title = title
+  val cost = cost
+public:
+  def price() = cost * 1.1          // Priced から Double に決まる
+  def toString() = "Book: " + title // Object から String に決まる
+}
+```
+
+何も上書きしないメソッドには、今までどおり戻り値の型が必要です（E0051）。
+
 ## インターフェースの実装
 
 `conforms` でインターフェースを実装します。複数のインターフェースはカンマ区切りで列挙します：

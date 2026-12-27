@@ -1437,6 +1437,7 @@ def main(): void { }
 ```
 
 Fix: give the function an explicit return type, e.g. `def f(n: Int): Int = f(n)`.
+A method may leave it out only when it overrides or implements another method.
 
 ### `E0052` — Lambda parameter must specify a type
 

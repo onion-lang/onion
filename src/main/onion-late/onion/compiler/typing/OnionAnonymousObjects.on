@@ -122,37 +122,6 @@ final class OnionAnonymousObjects {
   static def callOf(function: TypedAST.ClassType): TypedAST.Method = rawOf(function).methods("call")[0]
 
   /** `Int` and the `Integer?` of a `T` read as `Int` are one parameter here. */
-  def nameOfParameter(t: TypedAST.Type): String =
-    boxed(if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t }).name()
-
-  def sameTypes(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
-    for var i: Int = 0; i < left.length; i++ { if nameOfParameter(left[i]) != nameOfParameter(right[i]) { return false } }
-    return true
-  }
-
-  /**
-   * What the method of `supertype` that `header` implements returns, for a method written without
-   * its return type. Null when there is no such method.
-   */
-  def inheritedResult(supertype: TypedAST.ClassType, header: AST.MethodDeclaration, args: TypedAST.Type[]): TypedAST.Type? {
-    var exact: TypedAST.Type? = null
-    val above = new ArrayList[TypedAST.AppliedClassType]()
-    foreach view in AppliedTypeViews::viewsOf(supertype) { above.add(view) }
-    foreach view in AppliedTypeViews::viewsOf(host.rootClass()) { above.add(view) }
-    foreach view in above {
-      val subst = TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
-      foreach m in view.raw().methods(header.name()) {
-        val open = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier()) && !Modifier::isFinal(m.modifier())
-        if open && m.arguments().length == args.length && m.typeParameters().length == 0 {
-          val result = TypeSubstitution::substituteType(m.returnType(), subst, TypeSubstitution::noSubst(), true)
-          // The nearest declaration comes first, and may narrow what the ones above it return.
-          if exact == null && sameTypes(AppliedTypeViews::args(m, subst, TypeSubstitution::noSubst()), args) { exact = result }
-        }
-      }
-    }
-    return exact
-  }
-
   /** Declares a method, and the field its body goes into. Null after an error. */
   def declare(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousMethod, index: Int, supertype: TypedAST.ClassType): AnonymousBody? {
     val header = node.header()
@@ -169,7 +138,11 @@ final class OnionAnonymousObjects {
       if written != null {
         result = outline.resultFrom(written as AST.TypeNode)
       } else if args != null {
-        result = inheritedResult(supertype, header, args as TypedAST.Type[])
+        val above = new ArrayList[TypedAST.ClassType]()
+        above.add(supertype)
+        above.add(host.rootClass())
+        // What the method of `supertype` that it implements returns.
+        result = OnionOutlinePass::inheritedResult(outline, above, header.name(), args as TypedAST.Type[])
         if result == null { host.report(SemanticError::RETURN_TYPE_REQUIRED, header, Items::of(header.name())) }
       }
       if args != null && result != null {

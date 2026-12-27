@@ -21,16 +21,42 @@ import {
   onion.compiler.TypedAST
   onion.compiler.Types
   onion.compiler.Types::*
+  java.lang.Integer as JInteger
+}
+
+/** A method whose return type is that of the method it overrides: `declare` runs once every other signature is known. */
+final class InheritingMethod(val unit: AST.CompilationUnit, val owner: TypedAST.ClassDefinition, val declare: Runnable) {
+public:
+  def unit(): AST.CompilationUnit = unit
+  def declare(): Runnable = declare
+
+  /** How many classes and interfaces stand above the owner on its longest line. */
+  def depth(): Int = depthOf(owner, 0)
+
+  static def depthOf(t: TypedAST.ClassType, seen: Int): Int {
+    // Cycles are reported and cut before this runs; the bound is for a line that could not be cut.
+    if seen > 200 { return seen }
+    var deepest = seen
+    val parent: Object = t.superClass()
+    if parent != null { deepest = depthOf(parent as TypedAST.ClassType, seen + 1) }
+    foreach above in t.interfaces() {
+      val found = depthOf(above, seen + 1)
+      if found > deepest { deepest = found }
+    }
+    return deepest
+  }
 }
 
 /** One unit's outline pass: the host, and how many constructors the class being outlined declares. */
 final class OutlineRun {
 public:
   val host: OutlinePassHost
+  val inheriting: List[InheritingMethod]
   var constructorCount: Int
 
-  def this(host: OutlinePassHost) {
+  def this(host: OutlinePassHost, inheriting: List[InheritingMethod]) {
     this.host = host
+    this.inheriting = inheriting
     this.constructorCount = 0
   }
 }
@@ -256,10 +282,66 @@ final class OnionOutlinePass {
     host.currentDefinition().add(field)
   }
 
-  /** The return type, E0026 when it is missing; null when there is none. */
-  static def returnTypeOf(run: OutlineRun, node: AST.MethodDeclaration, shownName: String): TypedAST.Type? {
+  /**
+   * What the nearest method above `owner` that a method with this name and these parameters
+   * overrides returns, or null when there is none. The nearest declaration comes first; one
+   * further on counts when it returns something narrower, as the method must satisfy both.
+   */
+  internal static def inheritedResult(host: OutlinePassHost, above: List[TypedAST.ClassType], name: String, args: TypedAST.Type[]): TypedAST.Type? {
+    var result: TypedAST.Type? = null
+    foreach t in above {
+      foreach view in AppliedTypeViews::viewsOf(t) {
+        val subst = TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
+        foreach m in view.raw().methods(name) {
+          val open = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier()) && !Modifier::isFinal(m.modifier())
+          if open && m.arguments().length == args.length && m.typeParameters().length == 0 &&
+              sameTypes(host, AppliedTypeViews::args(m, subst, TypeSubstitution::noSubst()), args) {
+            val found = TypeSubstitution::substituteType(m.returnType(), subst, TypeSubstitution::noSubst(), true)
+            if result == null || TypedAST.TypeRules::isSuperType(result as TypedAST.Type, found) { result = found }
+          }
+        }
+      }
+    }
+    return result
+  }
+
+  /** Whether two lists of parameter types are one signature: an `Int` stands for the `T` of a `Comparator[Int]`. */
+  static def sameTypes(host: OutlinePassHost, left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < left.length; i++ { if host.nameOfParameter(left[i]) != host.nameOfParameter(right[i]) { return false } }
+    return true
+  }
+
+  /** The class and the interfaces `definition` names as its own supertypes, then `Object`. */
+  static def supertypesOf(host: OutlinePassHost, definition: TypedAST.ClassDefinition): List[TypedAST.ClassType] {
+    val above = new ArrayList[TypedAST.ClassType]()
+    val parent: Object = definition.superClass()
+    if parent != null { above.add(parent as TypedAST.ClassType) }
+    foreach t in definition.interfaces() { above.add(t) }
+    above.add(host.rootClass())
+    return above
+  }
+
+  /** Whether `node` waits for the other signatures, to take its return type from the method it overrides. */
+  static def inheritsResult(node: AST.MethodDeclaration): Boolean {
+    val written: Object = node.returnType()
+    val block: Object = node.block()
+    return written == null && block != null && (node.modifiers() & Modifier::STATIC) == 0
+  }
+
+  /** Runs `declare` now, or after every other signature when `node` takes its return type from above. */
+  static def declareMethod(run: OutlineRun, node: AST.MethodDeclaration, declare: Runnable): void {
+    if !inheritsResult(node) { declare.run(); return }
+    run.inheriting.add(new InheritingMethod(run.host.unit(), run.host.currentDefinition(), run.host.inThisPlace(declare)))
+  }
+
+  /** The return type, E0051 when it is missing; null when there is none. */
+  static def returnTypeOf(run: OutlineRun, node: AST.MethodDeclaration, shownName: String, args: Object): TypedAST.Type? {
     val written: Object = node.returnType()
     if written == null {
+      if args != null && inheritsResult(node) {
+        val found = inheritedResult(run.host, supertypesOf(run.host, run.host.currentDefinition()), node.name(), args as TypedAST.Type[])
+        if found != null { return found }
+      }
       run.host.report(SemanticError::RETURN_TYPE_REQUIRED, node, Items::of(shownName))
       return null
     }
@@ -277,7 +359,7 @@ final class OnionOutlinePass {
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
       val args: Object = host.typesOf(node.argsList())
-      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
+      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name(), args)
       if args != null && returnType != null {
         var modifier = withSectionAccess(run, node.modifiers())
         val block: Object = node.block()
@@ -311,7 +393,7 @@ final class OnionOutlinePass {
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
       val args: Object = host.typesOf(node.argsList())
-      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name())
+      val returnType: Object = returnTypeOf(run, node, nameOf(host.currentDefinition()) + "." + node.name(), args)
       if args != null && returnType != null {
         // A body makes it a default method. A static one (written `static def`, or an ADT
         // case-enum's factory) stays static, so `Grade::fromScore(x)` finds it.
@@ -377,7 +459,10 @@ final class OnionOutlinePass {
     run.host.setCurrentAccess(section.modifiers())
     foreach member: Object in section.membersList() {
       if member is AST.FieldDeclaration { processField(run, member as AST.FieldDeclaration) }
-      else if member is AST.MethodDeclaration { processMethod(run, member as AST.MethodDeclaration, false) }
+      else if member is AST.MethodDeclaration {
+        val method = member as AST.MethodDeclaration
+        declareMethod(run, method, () -> { processMethod(run, method, false) })
+      }
       else if member is AST.ConstructorDeclaration { processConstructor(run, member as AST.ConstructorDeclaration) }
       else if member is AST.DelegatedFieldDeclaration { processDelegatedField(run, member as AST.DelegatedFieldDeclaration) }
     }
@@ -416,7 +501,7 @@ final class OnionOutlinePass {
     constructTypeHierarchy(run, definition, new HashSet[TypedAST.ClassType]())
     checkCycle(run, node, definition)
     host.withTypeParams(interfaceTypeParams, true, () -> {
-      foreach m in node.methodsList() { processInterfaceMethod(run, m) }
+      foreach m in node.methodsList() { declareMethod(run, m, () -> { processInterfaceMethod(run, m) }) }
     })
     val spec = node.annotationOrNull()
     if spec != null {
@@ -927,7 +1012,7 @@ final class OnionOutlinePass {
     host.setDeclared(node, methodTypeParams)
     host.withTypeParams(methodTypeParams, false, () -> {
       val args: Object = host.typesOf(node.argsList())
-      val returnType: Object = returnTypeOf(run, node, "extension " + receiverName + "." + node.name())
+      val returnType: Object = returnTypeOf(run, node, "extension " + receiverName + "." + node.name(), Absent::noType())
       if args != null && returnType != null {
         // Public and static in the container class.
         val modifier = Modifier::PUBLIC | Modifier::STATIC
@@ -1053,7 +1138,17 @@ final class OnionOutlinePass {
   }
 
 public:
+  /** The methods of every unit that take their return type from above, in the order written. */
+  val inheriting: List[InheritingMethod] = new ArrayList[InheritingMethod]()
+
   def this { }
+
+  /** The waiting methods, those of a supertype before those of the types below it. */
+  def inheritingInOrder(): List[InheritingMethod] {
+    val result = new ArrayList[InheritingMethod](inheriting)
+    result.sort((a, b) -> JInteger::compare(a.depth(), b.depth()))
+    return result
+  }
 
   def registerTypeParameterPlaceholders(host: OutlinePassHost): void {
     host.useTopClassMapper()
@@ -1095,7 +1190,7 @@ public:
   }
 
   def run(host: OutlinePassHost): void {
-    val run = new OutlineRun(host)
+    val run = new OutlineRun(host, inheriting)
     host.useTopClassMapper()
     foreach toplevel: Object in host.toplevels() {
       if toplevel is AST.ClassDeclaration { processClass(run, toplevel as AST.ClassDeclaration) }

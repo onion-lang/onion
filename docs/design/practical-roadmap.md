@@ -302,6 +302,7 @@ keeps what the language offers in one file.
 - [x] `events.fold(new Empty()) { s, e -> evolve(s, e) }` with a wider state; a default before a `T...`; `"\u{1F600}"`; `file"C:\users\x"`.
 - [x] A null in a covered `match` throws; `is` narrows a `var`; `Option::of(s)` and `collect(Collectors::toList())` find their type; a function of the project before a default import.
 - [x] `s.isNullOrBlank()` on a `String?`, which is a `String` past the check; `var state = State::IDLE` and `val pool = Executors::newFixedThreadPool(4)` as fields; hints for `a ??= b`, `Regex::compile` and lists beside arrays.
+- [x] Hints for `xs.append(4)`, `runCatching { }`, `x: Int | String`, `enum A { X = 1 }` and a dozen more; `foreach i in xs.reversed()` without a false W0015.
 
 ## Not planned
 

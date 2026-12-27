@@ -339,7 +339,9 @@ public:
     if term is TypedAST.Call {
       val call = term as TypedAST.Call
       // `r.xs()`: a record holds the list its maker gave it, as a parameter does.
-      return fills(call.method()) || call.method() is TypedAST.MethodDefinition && componentRead(call)
+      if fills(call.method()) || call.method() is TypedAST.MethodDefinition && componentRead(call) { return true }
+      // `xs.reversed()` and `xs.subList(0, 2)` are Java's, and hold what `xs` does.
+      return madeByJava(call.method()) && holdsElements(call.target().`type`()) && onionMadeCollection(call.target())
     }
     if term is TypedAST.CallStatic { return fills((term as TypedAST.CallStatic).method()) }
     return false

@@ -530,6 +530,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       } else {
         null
       }
+    // `Instant.now()`: a class of Java that is not imported, read with a dot.
+    val unseen = if suggestion == null { importFor(name) } else { null }
+    if unseen != null { return appendSuggestion(baseMessage, format(message("suggestion.importAndColons"), [unseen, name])) }
     // `i = 1` with no name like it: in some languages the first assignment declares.
     if suggestion == null && items.length > 6 && isTrue(items[6]) {
       return appendSuggestion(baseMessage, format1(message("suggestion.declareFirst"), name))
@@ -557,6 +560,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     }
     if items.length > 2 && items[2] != null { candidates.addAll((items[2] as java.util.function.Supplier[List[String]]).get()) }
+    if (name == "_1" || name == "_2") && isClassNamed(targetType, "onion.Pair") {
+      return appendSuggestion(baseMessage, format1(message("suggestion.didYouMean"), if name == "_1" { "first()" } else { "second()" }))
+    }
     val streamHint = streamToListHint(targetType, name)
     val constant = foreignNumberConstant(targetType, name)
     val radix = if isWholeNumber(targetType) { radixOf(name) } else { null }
@@ -1113,6 +1119,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "typeof" | "type" => return "x.getClass()` / `x is String"
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
+      case "async" | "launch" => return "Future::async { ... }"
+      case "runCatching" => return "Result::trying { ... }"
       case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"
       case "mapOf" | "mutableMapOf" | "Map" => return "[\"a\": 1]"
       case "setOf" | "Set" => return "[1, 2].toSet"
@@ -1183,6 +1191,33 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   /** Other languages' names for a `List` pipeline method, mapped to Onion's; null for any other name. */
+  /** What does the work of a call another language has, where it is more than another name. */
+  static def foreignIdiom(target: Object?, name: String): String? {
+    if target == null { return null }
+    if isListType(target) {
+      name match {
+        case "append" | "prepend" => return if name == "append" { "xs << x" } else { "[x] + xs" }
+        case "at" => return "xs[i]` / `xs[xs.size - 1]"
+        case "len" => return "xs.size"
+        case "reduceRight" => return "xs.reversed().reduce { acc, x -> ... }"
+        case "foldRight" => return "xs.reversed().fold(z) { acc, x -> ... }"
+        case _ => return null
+      }
+    }
+    if isMapType(target) && ["sortedByValue", "sortedByValues", "sortByValue"].contains(name) { return "m.toList.sortedBy { e -> e.value }" }
+    if isClassNamed(target, "java.lang.String") {
+      name match {
+        case "partition" => return "s.split(sep, 2)"
+        case "isalpha" | "isAlpha" | "isLetters" => return "s.all { c -> c.isLetter() }"
+        case "isdigit" | "isDigit" | "isDigits" => return "s.all { c -> c.isDigit() }"
+        case "isalnum" | "isAlnum" | "isAlphanumeric" => return "s.all { c -> c.isLetterOrDigit() }"
+        case _ => return null
+      }
+    }
+    if (name == "format" || name == "toFixed" || name == "toStringAsFixed") && isNumber(target as TypedAST.Type) { return "\"#" + "{x:.2f}\"" }
+    return null
+  }
+
   static def foreignCollectionName(name: String): String? {
     name match {
       case "sortBy" => return "sortedBy"
@@ -1244,7 +1279,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "includes" => return "contains"
       case "parseInt" => return "toInt"
       case "toByteArray" | "toBytes" | "encodeToByteArray" => return "getBytes()"
-      case "title" | "titleCase" | "toTitleCase" => return "capitalizeWords"
+      case "title" | "titleCase" | "titlecase" | "toTitleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
       case "gsub" => return "replaceAll"
       case "camelCase" | "camelize" | "lowerCamelCase" => return "toCamelCase"
@@ -2010,6 +2045,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return !methods.isEmpty()
   }
 
+  /** `Json::parse(text, Order::doc())` and `Json::stringify(order, Order::doc())`: the shape itself reads and writes. */
+  static def shapeCall(target: Object?, name: String, args: TypedAST.Type[]): String? {
+    if args.length != 2 || !isClassNamed(args[1], "onion.Shape") { return null }
+    if !isClassNamed(target, "onion.Json") && !isClassNamed(target, "onion.Yaml") && !isClassNamed(target, "onion.Toml") { return null }
+    return if name.startsWith("parse") { "shape.parse(text)" } else if name.startsWith("stringify") { "shape.print(value)" } else { null }
+  }
+
+
   static def methodNotFound(items: Object[]): String {
     val targetType: Object? = items[0]
     val name = str(items[1])
@@ -2053,7 +2096,13 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     var suggestion: String? = null
     // Whether the suggestion only lists the signatures, so that a word on the arguments helps.
     var signaturesListed = false
-    if streamHint != null {
+    val throughShape = shapeCall(targetType, name, argTypes)
+    val idiom = if calledStatically || items.length > 3 && isTrue(items[3]) || !sameName.isEmpty() { null } else { foreignIdiom(targetType, name) }
+    if throughShape != null {
+      suggestion = format1(message("suggestion.writeInstead"), throughShape)
+    } else if idiom != null {
+      suggestion = format1(message("suggestion.writeInstead"), idiom)
+    } else if streamHint != null {
       suggestion = streamHint
     } else if enclosingStaticOwner != null {
       suggestion = format1(message("suggestion.didYouMean"), (enclosingStaticOwner as String) + "::" + name)

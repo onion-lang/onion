@@ -334,6 +334,12 @@ public:
     body.trySelfMethodQuiet(node, context) as TypedAST.Term
   def typeMemberSelection(node: AST.MemberSelection, context: LocalContext): TypedAST.Term =
     body.typeMemberSelection(node, context) as TypedAST.Term
+  /** Whether a value of that type has a field or a method, its own or an extension, of that name; `name` is also `getName()`. */
+  def receiverOffers(tp: TypedAST.Type, name: String): Boolean {
+    if hasMember(tp, name) || body.callTyping().offers(tp, name) { return true }
+    val capitalized = name.substring(0, 1).toUpperCase(java.util.Locale::ROOT) + name.substring(1)
+    return hasMember(tp, "get" + capitalized) || hasMember(tp, "is" + capitalized)
+  }
   def hasMember(tp: TypedAST.Type, name: String): Boolean {
     val target: Object = tp
     if !(target is TypedAST.ObjectType) { return false }

@@ -134,6 +134,7 @@ public:
   /**
    * `f(..)` in the body of `new L { ... }`, where `f` is a method of that object: `this.f(..)`.
    */
+  def offers(tp: TypedAST.Type, name: String): Boolean = calls.offers(tp, name)
   def callOnSelf(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val loc = node.location()
     return calls.pass().methodCall(new AST.MethodCall(loc, new AST.CurrentInstance(loc), node.name(), node.argsList(), node.typeArgsList()), context, expected)

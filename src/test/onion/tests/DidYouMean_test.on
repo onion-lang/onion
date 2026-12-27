@@ -176,54 +176,9 @@ public:
 """, ["E0005", "(length)"])
     }
 
-    test("hints this.<field> for a bare field reference") {
-      failsWithSuggestion("""
-class Box {
-  val value: Int
-public:
-  def this(v: Int) { this.value = v }
-}
-
-extension Box {
-  def doubledField: Int = value * 2
-}
-
-class Test {
-public:
-  static def main(args: String[]): Int = new Box(5).doubledField
-}
-""", ["E0002", "this.value"])
-    }
-
-    test("hints this.<method> for a bare parens-less zero-arg method reference") {
-      failsWithSuggestion("""
-abstract class Shape2 {
-public:
-  abstract def area: Double
-}
-
-extension Shape2 {
-  def doubled: Double = area * 2.0
-}
-
-class Test {
-public:
-  static def main(args: String[]): String = "ok"
-}
-""", ["E0002", "this.area"])
-    }
-
-    test("hints this.<method>(...) for a bare parens'd method call") {
-      failsWithSuggestion("""
-extension String {
-  def shout(): String = toUpperCase() + "!"
-}
-
-class Test {
-public:
-  static def main(args: String[]): String = "hi".shout()
-}
-""", ["E0005", "this.toUpperCase"])
+    test("a misspelled member of an extension's receiver is still unknown") {
+      failsWithSuggestion("extension String { def size2(): Int = lenght }", ["E0002"])
+      failsWithSuggestion("extension String { def shout(): String = toUperCase() }", ["E0005"])
     }
 
     test("suggests the right parameter name on a static call") {

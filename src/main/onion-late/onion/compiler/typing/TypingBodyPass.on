@@ -155,6 +155,7 @@ public:
   /** Notes a `try` that came from a template: the method around it may hold one now. */
   def countTry(): void { bodyContext.`tryCount_$eq`(bodyContext.tryCount() + 1) }
   def operators(): OnionOperatorTyping = ops
+  def callTyping(): CallTyping = calls
   def controlExpressionTyping(): OnionControlExpressions = control
   def closureTyping(): OnionClosures = closures
   def constructionTyping(): OnionConstructionTyping = construction

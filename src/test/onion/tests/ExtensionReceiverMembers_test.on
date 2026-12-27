@@ -1,0 +1,55 @@
+import { regression.ShellSuite }
+
+/** In an `extension` block a bare name that nothing else takes is a member of the receiver. */
+class ExtensionReceiverMembersSpec extends ShellSuite {
+  def lines(program: String): String = captureScript(program, "None", []).output().trim().replace("\r", "").replace("\n", " ")
+
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("methods, fields and methods without parentheses") {
+      assertEquals(lines("""class Box(val value: Int) { public: def area: Double = 2.5 }
+extension Box { def twice(): Int = value * 2; def doubled: Double = area * 2.0 }
+extension String { def shout(): String = toUpperCase() + "!" + length() }
+extension java.io.File { def base(): String = name.replace(".on", "") }
+println(new Box(5).twice()); println(new Box(5).doubled); println("ab".shout()); println(new java.io.File("a.on").base())
+"""), "10 5.0 AB!2 a")
+    }
+
+    test("other extensions of the receiver, of the block and of the library") {
+      assertEquals(lines("""extension Int { def half(): Int = abs() / 2; def near(): Int = half() + clamp(0, 3) }
+extension[T] List[T] { def pick(p: T -> Boolean): List[T] = filter { x -> p(x) }.take(1); def twice[R](f: T -> R): List[R] = map(f) }
+extension String? { def len(): Int = if isNullOrEmpty() { 0 } else { this!!.length() } }
+println((-9).half()); println(7.near()); println([1, 2, 3].pick { x -> x > 1 }); println([1, 2].twice { x -> x + 1 })
+val none: String? = null
+println(none.len())
+"""), "4 6 [2] [2, 3] 0")
+    }
+
+    test("inside a lambda, and with a type parameter's values") {
+      assertEquals(lines("""extension String { def later(): () -> Int = () -> length() }
+extension[K, V] Map[K, V] {
+  def load(k: K, f: K -> V): V { val v = get(k); if v != null { return v }; val made = f(k); put(k, made); made }
+}
+val m: Map[String, Int] = [:]
+println("abc".later()()); println(m.load("a") { k -> 7 }); println(m)
+"""), "3 7 {a=7}")
+    }
+
+    test("a local and a function of the file come first") {
+      assertEquals(lines("""def length(): Int = 100
+extension String { def a(): Int = length(); def b(trim: String): String = trim }
+println("x".a()); println("x".b("local"))
+"""), "100 local")
+    }
+
+    test("errors name the receiver, and a private member stays private") {
+      assertEquals(codes("extension String { def a(): Char = charAt(\"x\") }"), ["E0005"])
+      assertEquals(codes("class C { def hidden(): Int = 1 }\nextension C { def z(): Int = hidden() }"), ["E0013"])
+      assertEquals(codes("extension String { def a(): Int = nothing }"), ["E0002"])
+    }
+  }
+}
+
+new ExtensionReceiverMembersSpec().run()

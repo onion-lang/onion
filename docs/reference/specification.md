@@ -642,6 +642,9 @@ extension String {
 }
 ```
 
+In a method of the block, a bare name that no local, function, value or class takes is a member of the
+receiver: `toUpperCase()` is `this.toUpperCase()`, and `length` is `this.length`.
+
 A block may declare type parameters after the keyword; they are in scope for the
 receiver type and every method, and are inferred from the receiver at a call:
 

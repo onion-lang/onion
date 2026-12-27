@@ -610,6 +610,8 @@ These are frequently confused with other languages. **Always check these:**
 | `case s is String =>` / `case String s ->` (Java) | `case s: String =>` - as in Scala; `_: String` binds nothing; sealed exhaustiveness (E0042) applies |
 | `case x when x > 0` | `case x if x > 0 =>` - a guard is `if` |
 | `case limit =>` to compare with a variable | `` case `limit` => `` - a small-letter name binds; a capitalised or quoted one is compared (an enum constant's name is always the constant) |
+| `case [x, ...rest]` (JS) / `case [x, *rest]` (Python) | `case [x, rest...] =>` - takes a `List` or an array apart; `[]`, `[a, b]`, `[_..., last]`; lengths count for exhaustiveness |
+| `case Paint(RED, n) =>` binds `RED`? | No - a capitalised name inside a record or list pattern is the constant, value or fieldless case of that name (`case Ok(None) =>`); only a name nothing has binds |
 | `case o: Result.Ok =>` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. A record from a class file destructures too, by its dotted name: `case Result.Ok(v)` |
 | `case Add(l, n: Num) =>` nested type pattern? | ✓ correct - type patterns nest inside destructuring, and the binding is usable at the narrowed type; also works for a non-record component (`case Wrap(s: String)`) |
 | `case Circle(r) =>` unsupported? | ✓ correct - record destructuring patterns work, also `case x if guard =>` |

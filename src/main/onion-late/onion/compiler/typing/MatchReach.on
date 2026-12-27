@@ -82,6 +82,8 @@ public:
     }
     throw new RuntimeException("java.util.List.get(int) not found")
   }
+  /** The element type of a collection type; null when it has none. */
+  def elementType(t: TypedAST.Type): TypedAST.Type? = body.iterableElementType(t)
   /** `onion.Regex.matchGroups(String, String)`; null when the class has none. */
   def matchGroups(regex: TypedAST.ClassType): TypedAST.Method? {
     foreach m in regex.methods("matchGroups") {

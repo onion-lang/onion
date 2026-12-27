@@ -164,3 +164,5 @@ These programs still compile and may now do something else. Search your code for
 | a request body over 10 MiB sent to `Server` | read | refused with 413 | `server.maxBodySize(...)` |
 | `:id` in a path given to `server.handle` | only itself | any segment | a path without `:` |
 | `m["n"] == 3`, or `case 3` in a `match`, for `Json::parse("{\"n\": 3}") as Map[String, Object?]` | `false`: JSON's 3 is a `Long` | `true` | `java.util.Objects::equals(m["n"], 3)` |
+| `case Paint(RED, n)`, where `RED` is a constant, a value or a case without fields | takes every value, as a new variable `RED` | only a value equal to `RED` | a name with a small letter |
+| `case [a, b]`, with `a` and `b` in scope | compares with their values | any list of two, as new variables | `` case [`a`, `b`] `` |

@@ -386,6 +386,7 @@ protected:
       return new AST.TypePattern(p(t), c(t), typ())
     }
     if k == K::ID && image(1) == "_" { return new AST.WildcardPattern(p(next())) }
+    if k == K::LBRACKET && listPatternAhead() { return listPattern() }
     if dottedConstructorAhead() {
       val t = next()
       val name = new StringBuilder(c(t))
@@ -416,13 +417,62 @@ protected:
     return patterns
   }
 
+  /** Whether the `[` ahead opens a list pattern, and not a map (`["a": 1]`) or an expression such as `[1] + xs`. */
+  def listPatternAhead(): Boolean {
+    var depth: Int = 0
+    var i: Int = 1
+    while true {
+      val k = kind(i)
+      if k == K::EOF { return false }
+      if k == K::LBRACKET || k == K::LPAREN || k == K::LBRACE { depth += 1 }
+      if k == K::RBRACKET || k == K::RPAREN || k == K::RBRACE {
+        depth -= 1
+        if depth == 0 { break }
+      }
+      // `n: Int` is an element's type; any other `:` belongs to a map.
+      if k == K::COLON && depth == 1 && !typeColon(i) { return false }
+      i += 1
+    }
+    val after = kind(i + 1)
+    return after == K::FATARROW || after == K::BAR || after == K::K_IF || after == K::COMMA || after == K::RPAREN ||
+      after == K::RBRACKET || after == K::EOL
+  }
+
+  def typeColon(i: Int): Boolean =
+    isId(kind(i - 1)) && (kind(i - 2) == K::LBRACKET || kind(i - 2) == K::COMMA || kind(i - 2) == K::EOL) &&
+      kind(i + 1) != K::STRING && JCharacter::isUpperCase(image(i + 1).charAt(0))
+
+  /** `[a, 1, P(x), rest...]`: one part may take any number of elements. */
+  def listPattern(): AST.ListPattern {
+    val t = expect(K::LBRACKET)
+    eols()
+    val patterns = new ArrayList[AST.Pattern]()
+    var rest: Int = -1
+    if kind(1) != K::RBRACKET {
+      var more = true
+      while more {
+        patterns.add(componentPattern())
+        if kind(1) == K::ELLIPSIS && rest < 0 && takesAll(patterns.get(patterns.size() - 1)) {
+          next()
+          rest = patterns.size() - 1
+        }
+        more = another(K::RBRACKET)
+      }
+    }
+    eols()
+    expect(K::RBRACKET)
+    return new AST.ListPattern(p(t), patterns, rest)
+  }
+
+  static def takesAll(p: AST.Pattern): Boolean = p is AST.BindingPattern || p is AST.WildcardPattern
+
   def componentPattern(): AST.Pattern {
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
     // A regex and `yield` are no values here; `expect` says what fits.
-    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::K_IS
-    if (isId(kind(1)) && nameOnly) || kind(1) == K::RE_STRING || kind(1) == K::K_YIELD {
+    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS
+    if (isId(kind(1)) && kind(1) != K::QUOTED_ID && nameOnly) || kind(1) == K::RE_STRING || kind(1) == K::K_YIELD {
       val t = expect(K::ID)
       return new AST.BindingPattern(p(t), c(t))
     }

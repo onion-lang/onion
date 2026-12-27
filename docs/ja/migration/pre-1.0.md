@@ -164,3 +164,5 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `Server` に送られた、10 MiB を超える本文 | 読む | 413 で断る | `server.maxBodySize(...)` |
 | `server.handle` に渡すパスの `:id` | その文字だけ | どの区切りにも一致する | `:` のないパス |
 | `Json::parse("{\"n\": 3}") as Map[String, Object?]` のあとの `m["n"] == 3` や、`match` の `case 3` | `false`。JSONの3は `Long` です | `true` | `java.util.Objects::equals(m["n"], 3)` |
+| `case Paint(RED, n)`。`RED` は定数、値、フィールドのないケースのどれかです | 新しい変数 `RED` として、どの値にも合う | `RED` と等しい値にだけ合う | 小文字で始まる名前 |
+| `case [a, b]`。`a` と `b` はスコープにあります | その値と比べる | 要素が2つのリストすべてに合い、新しい変数になる | `` case [`a`, `b`] `` |

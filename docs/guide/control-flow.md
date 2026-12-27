@@ -379,7 +379,8 @@ def eval(e: Expr): Int = e match {
 
 - Such a case does not cover its record: without the last `case`, this `match` is E0042.
 - Cases may cover a record together: `F(true, _)`, `F(false, true)` and `F(false, false)` need no `case _`.
-- A name alone always binds, so write a constant qualified: `Color::RED`.
+- A name with a capital letter is compared too, when a constant, a value or a case has it: `case Paint(RED, n) =>`.
+  A name that starts with a small letter, or that nothing has, is a new variable.
 
 When the matched value's type is a `sealed` interface, the compiler
 checks exhaustiveness (E0042) and lists any uncovered subtypes — a
@@ -431,15 +432,41 @@ In a `match`, the matched type says which `Ok` is meant, so its own cases need n
 ```onion
 def show(r: Result[Option[Int], String]): String = r match {
   case Ok(Some(n)) => "found " + n
-  case Ok(_: None) => "nothing"
+  case Ok(None) => "nothing"
   case Err(message) => message
 }
 ```
 
 - This works for the types nested in the matched type, and for the fields of a record pattern.
 - A type of that name in scope is taken instead when it is a case of the matched type.
-- A case without fields may stand alone: `case None =>`. Inside a record pattern write `_: None`,
-  because a bare name there is a new variable.
+- A case without fields may stand alone, also inside a record pattern: `case None =>`, `case Ok(None) =>`.
+
+### List Patterns
+
+`[...]` takes a list or an array apart. `rest...` holds the elements that are left, as a new list:
+
+```onion
+def run(words: List[String]): String = words match {
+  case [] => "nothing to do"
+  case ["add", name] => "adding " + name
+  case ["remove", names...] => "removing " + names.size
+  case [command, _...] => "unknown command: " + command
+}
+
+println(run("add milk".split(" ").toList))  // adding milk
+
+def sum(xs: List[Int]): Int = xs match {
+  case [] => 0
+  case [first, rest...] => first + sum(rest)
+}
+```
+
+- Without `...` the number of elements has to fit.
+- `...` may stand once, anywhere: `case [first, middle..., last] =>`. Write `_...` for elements you do not need.
+- An element is any pattern: a value, `_`, `n: Int`, a record, another list. A name with a small letter is a new variable;
+  `` `limit` `` compares.
+- The compiler knows which lengths are left out. `[]` and `[_, _...]` together need no `case _`.
+- For an `Object`, the case holds when the value is a list or an array.
 
 ### Regex Patterns
 

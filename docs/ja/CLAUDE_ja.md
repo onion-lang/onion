@@ -545,6 +545,8 @@ try {
 | `case s is String =>` / `case String s ->`（Java） | `case s: String =>` - Scalaと同じ。`_: String`は何も束縛しない。sealedの網羅性チェック（E0042）が適用される |
 | `case x when x > 0` | `case x if x > 0 =>` - ガードは`if` |
 | 変数と比べるつもりの `case limit =>` | `` case `limit` => `` - 小文字で始まる名前は束縛になる。大文字で始まる名前とバッククォート付きの名前は比較になる（enum定数の名前は常にその定数） |
+| `case [x, ...rest]`（JS）/ `case [x, *rest]`（Python） | `case [x, rest...] =>` - `List` や配列を要素に分ける。`[]`、`[a, b]`、`[_..., last]` も書け、網羅性は長さも数える |
+| `case Paint(RED, n) =>` の `RED` は束縛？ | いいえ - レコードやリストのパターンの中でも、大文字で始まる名前はその名前の定数、値、フィールドのないケースとの比較になる（`case Ok(None) =>`）。どこにもない名前だけが束縛になる |
 | `case o: Result.Ok =>`（ネストしたJava型）は未対応？ | ✓ 正しい - 型パターンにはネストしたJavaクラスをドット区切りで書ける（`Result.Ok`、`onion.Outcome.Bad`、`Map.Entry`、さらに深い`a.B.C.D`）。束縛はスクルーティニーの型引数を復元し、Javaの`sealed ... permits`なスクルーティニーにもE0042の網羅性チェックが効く。クラスファイルのレコードも、ドット区切りの名前で分解できる（`case Result.Ok(v)`） |
 | `case Add(l, n: Num) =>` のようなネストした型パターン？ | ✓ 正しい - 型パターンはデストラクチャリングの中にネストでき、束縛された値は絞り込まれた型として使える。レコードでない要素にも使える（`case Wrap(s: String)`） |
 | `case Circle(r) =>` は非サポート？ | ✓ 正しい - レコードのデストラクチャリングパターンは動作する。`case x if guard =>` も使える |

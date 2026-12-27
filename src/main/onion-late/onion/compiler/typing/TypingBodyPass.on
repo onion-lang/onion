@@ -610,6 +610,7 @@ public:
     new TypedAST.StatementTerm(node.location(), translate(node, context), TypedAST.BasicType::VOID)
   def ifExpression(node: AST.IfExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     control.typeIfExpression(node, context, expected)
+  def iterableElementType(tp: TypedAST.Type): TypedAST.Type? = lowering.iterableElementType(tp)
   def returnExpression(node: AST.ReturnExpression, context: LocalContext): TypedAST.Term {
     val statement = translate(node, context)
     // A last expression that has no value goes on to the end of the body (E0067).

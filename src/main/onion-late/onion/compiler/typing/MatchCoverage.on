@@ -30,9 +30,59 @@ final class MatchCoverage {
    * One form a value can take: a class (with its components when it is a record), a constant,
    * or, for the part of a `T?` that is not null, any value of the type `open`.
    */
-  record Form(name: String, cls: TypedAST.ClassType?, components: List[TypedAST.Type], open: TypedAST.Type?)
+  record Form(name: String, cls: TypedAST.ClassType?, components: List[TypedAST.Type], open: TypedAST.Type?, length: Length?)
 
-  static def constant(name: String): Form = new Form(name, null, new ArrayList[TypedAST.Type](), null)
+  /** A list of `heads + tails` elements, or of that many `orMore`: those are its first and its last ones. */
+  record Length(heads: Int, tails: Int, orMore: Boolean)
+
+  static def constant(name: String): Form = new Form(name, null, new ArrayList[TypedAST.Type](), null, null)
+
+  static def longer(a: Int, b: Int): Int = if a > b { a } else { b }
+
+  /** A list by its length, as far as the patterns tell lengths apart; null when none of them is a list pattern. */
+  def lengthsOf(column: List[AST.Pattern], t: TypedAST.Type): List[Form]? {
+    var exact = -1
+    var heads = 0
+    var tails = 0
+    var lists = false
+    foreach p in column {
+      if !(p is AST.ListPattern) { continue }
+      lists = true
+      val lp = p as AST.ListPattern
+      if lp.rest() < 0 {
+        exact = longer(exact, lp.elementsList().size())
+      } else {
+        heads = longer(heads, lp.rest())
+        tails = longer(tails, lp.elementsList().size() - 1 - lp.rest())
+      }
+    }
+    val present = if isNullable(t) { asType(innerOf(t)) } else { t }
+    if !lists || !matching.isListType(present) { return null }
+    if heads + tails <= exact { heads = exact + 1 - tails }
+    val element = matching.elementTypeOf(present)
+    if element == null { return null }
+    val out: List[Form] = new ArrayList[Form]()
+    if isNullable(t) { out.add(constant("null")) }
+    for var n: Int = 0; n <= heads + tails; n++ {
+      val components: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
+      for var i: Int = 0; i < n; i++ { components.add(element) }
+      val last = n == heads + tails
+      out.add(new Form("", null, components, present, if last { new Length(heads, tails, true) } else { new Length(n, 0, false) }))
+    }
+    return out
+  }
+
+  /** The elements' patterns when `p` can take a list of this length; null when it cannot. */
+  def elementsFor(p: AST.ListPattern, length: Length): List[AST.Pattern]? {
+    val items = p.elementsList()
+    val n = length.heads() + length.tails()
+    if p.rest() < 0 { return if length.orMore() || items.size() != n { null } else { items } }
+    if items.size() - 1 > n { return null }
+    val out: List[AST.Pattern] = new ArrayList[AST.Pattern](items.subList(0, p.rest()))
+    while out.size() + items.size() - 1 - p.rest() < n { out.add(new AST.WildcardPattern(p.location())) }
+    out.addAll(items.subList(p.rest() + 1, items.size()))
+    return out
+  }
 
   static def rawClass(t: TypedAST.Type): TypedAST.ClassType? {
     val raw = OnionMatchExpressions::rawOf(t)
@@ -59,7 +109,7 @@ final class MatchCoverage {
       val applied = AppliedTypeViews::specializeFromScrutinee(asType(ct), whole)
       foreach f in OnionMatchExpressions::componentsOf(ct) { components.add(TypeSubst::withClassOnly(f.`type`(), applied)) }
     }
-    return new Form(shortName(ct), ct, components, null)
+    return new Form(shortName(ct), ct, components, null, null)
   }
 
   internal static def isSealedType(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
@@ -94,7 +144,7 @@ final class MatchCoverage {
       val present = asType(innerOf(t))
       val inner = formsOf(present)
       out.add(constant("null"))
-      if inner != null { out.addAll(inner as List[Form]) } else { out.add(new Form(valueText(present), null, new ArrayList[TypedAST.Type](), present)) }
+      if inner != null { out.addAll(inner as List[Form]) } else { out.add(new Form(valueText(present), null, new ArrayList[TypedAST.Type](), present, null)) }
       return out
     }
     if sel.boxedName(t) == "java.lang.Boolean" {
@@ -137,6 +187,10 @@ final class MatchCoverage {
   def canFail(p: AST.Pattern, t: TypedAST.Type): Boolean {
     if takesAll(p) { return false }
     if p is AST.TypePattern { return !typeCovers(p as AST.TypePattern, t) }
+    if p is AST.ListPattern {
+      val lp = p as AST.ListPattern
+      return !(lp.rest() == 0 && lp.elementsList().size() == 1 && !isNullable(t) && matching.isListType(t))
+    }
     if !(p is AST.DestructuringPattern) { return true }
     val dp = p as AST.DestructuringPattern
     val cls = matching.resolveRecordClass(dp, dp.constructor())
@@ -162,6 +216,10 @@ final class MatchCoverage {
     val any: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     foreach c in form.components() { any.add(new AST.WildcardPattern(p.location())) }
     if takesAll(p) { return any }
+    val length = form.length()
+    if length != null {
+      if p is AST.ListPattern { return elementsFor(p as AST.ListPattern, length as Length) }
+    }
     val open = form.open()
     if open != null { return if canFail(p, open as TypedAST.Type) { null } else { any } }
     val cls = form.cls()
@@ -199,6 +257,20 @@ final class MatchCoverage {
     return out
   }
 
+  /** The forms that the first column of `rows` tells apart. */
+  def formsIn(rows: List[List[AST.Pattern]], t: TypedAST.Type): List[Form]? {
+    val column: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    foreach row in rows { column.add(row[0]) }
+    return lengthsOf(column, t) ?: formsOf(t)
+  }
+
+  /** `[_, 1, _...]`. */
+  static def listText(length: Length, inner: List[String]): String {
+    val parts: List[String] = new ArrayList[String](inner)
+    if length.orMore() { parts.add(length.heads(), "_...") }
+    return "[" + String::join(", ", parts) + "]"
+  }
+
   /** The first value no row takes, a text for each column; null when the rows take every value. */
   def uncovered(rows: List[List[AST.Pattern]], types: List[TypedAST.Type]): List[String]? {
     if rows.isEmpty() {
@@ -212,7 +284,7 @@ final class MatchCoverage {
     val rest = types.subList(1, types.size())
     var split = false
     foreach row in rows { if canFail(row[0], t) { split = true } }
-    val forms: List[Form]? = if split { formsOf(t) } else { null }
+    val forms: List[Form]? = if split { formsIn(rows, t) } else { null }
     if forms == null {
       val general: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
       foreach row in rows { if !canFail(row[0], t) { general.add(tail(row)) } }
@@ -239,7 +311,8 @@ final class MatchCoverage {
     val left = found as List[String]
     val n = form.components().size()
     val inner = left.subList(0, n)
-    val text = if n == 0 || narrowed.isEmpty() { form.name() } else { form.name() + "(" + String::join(", ", inner) + ")" }
+    val length = form.length()
+    val text = if length != null { listText(length as Length, inner) } else if n == 0 || narrowed.isEmpty() { form.name() } else { form.name() + "(" + String::join(", ", inner) + ")" }
     return joined([text], left.subList(n, left.size()))
   }
 
@@ -261,7 +334,7 @@ public:
       rows.add(row)
     }
     val out: List[String] = new ArrayList[String]()
-    val forms = formsOf(t)
+    val forms = formsIn(rows, t)
     val none: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
     if forms == null {
       none.add(t)

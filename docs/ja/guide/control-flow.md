@@ -158,7 +158,8 @@ def eval(e: Expr): Int = e match {
 
 - 値を書いた case は、そのレコードのすべてを扱ったことになりません。最後の `case` がなければ、この `match` は E0042 です。
 - 複数の case で1つのレコードを網羅することもできます。`F(true, _)`、`F(false, true)`、`F(false, false)` があれば、`case _` は不要です。
-- 名前だけを書くと、必ず束縛になります。定数は `Color::RED` のように修飾して書いてください。
+- 大文字で始まる名前は、その名前の定数、値、ケースがあれば比較になります（`case Paint(RED, n) =>`）。
+  小文字で始まる名前と、どこにもない名前は、新しい変数です。
 
 sealed な階層に対しては網羅性が検査されます（漏れは E0042）。
 
@@ -204,15 +205,41 @@ import {
 ```onion
 def show(r: Result[Option[Int], String]): String = r match {
   case Ok(Some(n)) => "found " + n
-  case Ok(_: None) => "nothing"
+  case Ok(None) => "nothing"
   case Err(message) => message
 }
 ```
 
 - 調べる型の中に入れ子になった型と、レコードパターンのフィールドで使えます。
 - 同じ名前の型がスコープにあり、それが調べる型のケースなら、そちらを使います。
-- フィールドのないケースは、名前だけで書けます（`case None =>`）。レコードパターンの中では
-  `_: None` と書きます。そこでの名前だけのパターンは、新しい変数になるからです。
+- フィールドのないケースは、名前だけで書けます。レコードパターンの中でも同じです（`case None =>`、`case Ok(None) =>`）。
+
+### リストパターン
+
+`[...]` は、リストや配列を要素に分けます。`rest...` には、残りの要素が新しいリストとして入ります。
+
+```onion
+def run(words: List[String]): String = words match {
+  case [] => "nothing to do"
+  case ["add", name] => "adding " + name
+  case ["remove", names...] => "removing " + names.size
+  case [command, _...] => "unknown command: " + command
+}
+
+println(run("add milk".split(" ").toList))  // adding milk
+
+def sum(xs: List[Int]): Int = xs match {
+  case [] => 0
+  case [first, rest...] => first + sum(rest)
+}
+```
+
+- `...` がなければ、要素の数が一致するときだけ合います。
+- `...` は1回だけ、どの位置にも書けます（`case [first, middle..., last] =>`）。使わない要素は `_...` と書きます。
+- 要素にはどのパターンも書けます。値、`_`、`n: Int`、レコード、別のリストなどです。小文字の名前は新しい変数で、
+  `` `limit` `` と書くと比較になります。
+- 扱っていない長さがあれば、コンパイラが知らせます。`[]` と `[_, _...]` がそろえば、`case _` は不要です。
+- `Object` の値では、その値がリストか配列のときに合います。
 
 ## break / continue
 

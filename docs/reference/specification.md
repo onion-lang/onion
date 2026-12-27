@@ -704,6 +704,7 @@ case Color::RED => ...               // enum constants (exhaustiveness-checked)
 case s: String => ...                // type pattern, binds s narrowed
 case Circle(r) if r > 9 => ...       // record destructuring + guard
 case Rect(w, _) => ...               // _ ignores a component
+case [first, rest...] => ...         // a list or an array by its elements
 case re"(\w+)@(\w+)" (u, h) => ...   // regex pattern: binds capture groups
 case other => ...                    // a small-letter name binds the value
 case _ => ...                        // anything else
@@ -717,6 +718,12 @@ case _ => ...                        // anything else
 - A name that starts with a small letter binds the value. A capitalised name, or one in
   backticks (`` case `limit` => ``), is compared with it. Inside a match over an enum, a constant's
   name is always the constant.
+- Inside a record or list pattern a capitalised name is compared when a constant, a value or a case without
+  fields has it (`case Paint(RED, n) =>`); when nothing has it, it binds.
+- A list pattern takes a `List` or an array: `[]`, `[a, b]`, `[first, rest...]`, `[_..., last]`. Without `...` the
+  number of elements has to fit. The part before `...` is a name or `_`, once per pattern, and becomes a new `List`.
+  Exhaustiveness counts the lengths.
+- A pattern gives a name once; `P(a, a)` is E0007.
 - A case's body runs to the next `case`; there is no fall-through.
 - `match` is a keyword only in this position, so a method or variable may be called `match`.
 

@@ -209,6 +209,11 @@ private:
     if found == "do" && re"^\s*(?:while|for|foreach)\b".matcher(before).find() { return hint("while c do ...", "while c { ... }") }
     if found == "=>" && expected.contains("\":\"") && expected.contains("\"]\"") { return hint("[key => value]", "[key: value]") }
     if found == ":" && ArrowLambda.matcher(sourceLine).find() { return hint("(x: T) => ...", "(x: T) -> ...") }
+    // A list pattern: `case [x, ...rest]`, `case [x, *rest]`, and two parts of any length.
+    if (found == "..." || found == "*") && inBrackets(before) && re"^\s*case\s*\[|\{\s*case\s*\[|;\s*case\s*\[".matcher(before).find() {
+      if re"[\[,]\s*\z".matcher(before).find() { return hint("[x, " + found + "rest]", "[x, rest...]") }
+      if found == "..." { return hint("[a..., b...]", "[a, b...]") }
+    }
     if found == "..." && re"[\[(,]\s*\z".matcher(before).find() {
       return if inBrackets(before) { hint("[...xs, x]", "xs + [x]") } else { hint("f(...xs)", "f(xs...)") }
     }

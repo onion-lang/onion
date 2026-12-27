@@ -167,6 +167,8 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0038` | `idle-statement` | The statement does nothing: `x == 5` where `x = 5` was meant, or a line that starts with `-` |
 | `W0039` | `leading-zero` | `0755` is the decimal number 755; write `"755".toInt(8)` for an octal one |
 | `W0040` | `throws-when-empty` | `xs.max ?: 0`: `max` throws for an empty list; write `xs.maxOrNull() ?: 0` |
+| `W0041` | `negative-index` | `xs[-1]` throws; write `xs[xs.size - 1]` or `xs.last` |
+| `W0042` | `shared-element` | `[[0] * 3] * 2` holds one row twice; write `(0..<2).map { _ -> [0] * 3 }` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

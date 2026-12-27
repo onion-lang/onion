@@ -63,6 +63,24 @@ public:
       }
     }
 
+    test("W0041: an index from the end, as in Python") {
+      foreach use in ["println([1, 2][-1])", "println(\"abc\"[-1])", "val a = new Int[3]\na[-1] = 2", "val a = [1]\na[-2] = 2"] {
+        assert(warned("W0041", use + "\n"), use)
+      }
+      foreach use in ["val m = [-1: 2]\nprintln(m[-1])", "println([1, 2][0])"] {
+        assert(!warned("W0041", use + "\n"), use)
+      }
+    }
+
+    test("W0042: rows that are one list") {
+      foreach use in ["[[0] * 3] * 2", "[[]] * 2", "[[:]] * 2", "[[1, 2]] * (1 + 1)"] {
+        assert(warned("W0042", "println(" + use + ")\n"), use)
+      }
+      foreach use in ["[0] * 3", "[\"\"] * 2", "[[0]] * 1", "(0..<2).map { _ -> [0] * 3 }"] {
+        assert(!warned("W0042", "println(" + use + ")\n"), use)
+      }
+    }
+
     test("W0039: a number that looks octal") {
       assert(warned("W0039", "println(0755)\n"))
       assert(!warned("W0039", "println(05 + 0 + 755 + 0x10 + 0b11)\n"))

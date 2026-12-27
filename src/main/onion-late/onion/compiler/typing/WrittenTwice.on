@@ -15,7 +15,8 @@ import {
  *   if n > 9 { } else if n > 9 { }                 // the second branch never runs
  *   def f(a: Int, a: Int)                          // the second argument cannot be read
  *
- * The same walk finds W0039: `0755`, a decimal number that looks octal.
+ * The same walk finds W0039: `0755`, a decimal number that looks octal, and W0042: `[[0] * 3] * 2`, whose
+ * rows are one list.
  */
 final class WrittenTwice(val reporter: WarningReporter) {
   static val PURE: List[String] = ["+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", "<=", ">", ">=", "&&", "||", "&", "|", "^"]
@@ -70,9 +71,22 @@ final class WrittenTwice(val reporter: WarningReporter) {
       if number.leadingZero() && number.value() > 7 { reporter.leadingZero(number.location(), number.value()) }
       return
     }
+    if value is AST.Multiplication && sharesElement(value as AST.Multiplication) {
+      reporter.sharedElement((value as AST.Multiplication).location())
+    }
     val parts = AST::parts(value)
     if parts == null { return }
     foreach part: Object in parts as Object[] { visit(part) }
+  }
+
+  static def sharesElement(node: AST.Multiplication): Boolean {
+    if !(node.lhs() is AST.ListLiteral) { return false }
+    if node.rhs() is AST.IntegerLiteral && (node.rhs() as AST.IntegerLiteral).value() < 2 { return false }
+    foreach element: Object in (node.lhs() as AST.ListLiteral).elementsList() {
+      if element is AST.ListLiteral || element is AST.MapLiteral { return true }
+      if element is AST.Multiplication && (element as AST.Multiplication).lhs() is AST.ListLiteral { return true }
+    }
+    return false
   }
 
   def keys(literal: AST.MapLiteral): void {

@@ -259,6 +259,22 @@ public:
     return sb.toString()
   }
 
+  /** Pads with a text of any length, cut where the width is reached: `"7".padLeft(4, "ab")` is `aba7`. */
+  static def padLeft(str: String?, length: Int, padding: String): String {
+    val s = str ?: ""
+    return filler(length - s.length(), padding) + s
+  }
+
+  static def padRight(str: String?, length: Int, padding: String): String {
+    val s = str ?: ""
+    return s + filler(length - s.length(), padding)
+  }
+
+  internal static def filler(width: Int, padding: String): String {
+    if width <= 0 || padding.isEmpty() { return "" }
+    return padding.repeat(width / padding.length() + 1).substring(0, width)
+  }
+
   static def repeat(str: String?, count: Int): String {
     if str == null || count <= 0 { return "" }
     return str.repeat(count)

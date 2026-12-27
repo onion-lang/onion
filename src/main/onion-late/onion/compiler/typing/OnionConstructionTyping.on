@@ -711,6 +711,7 @@ public:
     if target == null { return Absent::noTerm() }
     val indexRaw = host.typed(node.rhs(), context, null)
     if indexRaw == null { return Absent::noTerm() }
+    host.checkIndex(node.rhs(), target.`type`())
     if target.isArrayType() {
       val part = host.arraySlice(target, indexRaw)
       if part != null { return part }

@@ -35,6 +35,9 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The same entries in a new map, which can be changed on its own: a copy.
+  def toMap(): Map[K, V] = new LinkedHashMap[K, V](this)
+
   // One value per entry, in iteration order; the same as `map`.
   def toList[R](f: (K, V) -> R): List[R] {
     val out: List[R] = new ArrayList[R]()

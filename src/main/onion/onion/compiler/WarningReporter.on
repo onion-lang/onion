@@ -169,6 +169,17 @@ public:
     report(WarningCategory::ThrowsWhenEmpty, location, MessageBundle::apply(key, name), null)
   }
 
+  /** `xs[-1]`: an index counts from the start only. */
+  def negativeIndex(location: Location?, distance: Int, size: String): void {
+    val instead = size.substring(0, size.indexOf(".")) + "[" + size + " - " + distance + "]"
+    report(WarningCategory::NegativeIndex, location, MessageBundle::apply("warning.W0041", "" + distance, instead), null)
+  }
+
+  /** `[[0] * 3] * 2`: both rows are one list. */
+  def sharedElement(location: Location?): void {
+    report(WarningCategory::SharedElement, location, MessageBundle::apply("warning.W0042"), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

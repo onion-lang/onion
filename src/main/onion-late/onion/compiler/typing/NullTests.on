@@ -1,0 +1,25 @@
+module onion.compiler.typing
+
+import { onion.compiler.AST }
+
+/** What a lambda's body says of a parameter that Java may pass null for. */
+final class NullTests {
+public:
+  /** Whether `body` asks if `name` is null: `v == null`, `v ?: 0`, `v?.toString()`, `v match { case null => .. }`. */
+  static def asks(name: String, body: Object?): Boolean {
+    if body == null || body is String { return false }
+    if body is AST.Equal { if compares((body as AST.Equal).lhs(), (body as AST.Equal).rhs(), name) { return true } }
+    if body is AST.NotEqual { if compares((body as AST.NotEqual).lhs(), (body as AST.NotEqual).rhs(), name) { return true } }
+    if body is AST.Elvis { if isNamed((body as AST.Elvis).lhs(), name) { return true } }
+    if body is AST.SafeMethodCall { if isNamed((body as AST.SafeMethodCall).target(), name) { return true } }
+    val parts = AST::parts(body)
+    if parts != null {
+      foreach part: Object in parts { if asks(name, part) { return true } }
+    }
+    return false
+  }
+
+  static def isNamed(e: Object?, name: String): Boolean = e is AST.Id && (e as AST.Id).name() == name
+  static def compares(left: Object?, right: Object?, name: String): Boolean =
+    (isNamed(left, name) && right is AST.NullLiteral) || (isNamed(right, name) && left is AST.NullLiteral)
+}

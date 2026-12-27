@@ -191,6 +191,15 @@ private:
     if found == "|" && !re"\|\s*null\b".matcher(sourceLine).find() && re":\s*[A-Z][\w.\[\], ?]*\z".matcher(before).find() {
       return hint("x: A | B", "sealed interface AOrB` / `enum AOrB { case A(...); case B(...) }")
     }
+    // `case Ok((a, b)) =>`, `case (a, b) =>`: the names stand in the parentheses of the pair's own type.
+    if found == "," && re"(?:\bcase|[(,|])\s*\((\w+)\s*\z".matcher(before).find() && re"\bcase\b".matcher(before).find() && !before.contains("=>") {
+      val names = re"\A\((\w+\s*,\s*\w+)\)".matcher(sourceLine.substring(before.lastIndexOf('(')))
+      if names.find() { return hint("case (" + names.group(1) + ")", "case Pair(" + names.group(1) + ")") }
+    }
+    if found == "this" {
+      val outer = re"\b([A-Z]\w*)\.\s*\z".matcher(before)
+      if outer.find() { return hint(outer.group(1) + ".this", "val outer = this` before `new ... { ... }`, then `outer") }
+    }
     if found == "," {
       val pair = ForPair.matcher(before)
       if pair.find() && !before.trim().startsWith("for") { return hint("for (" + pair.group(1) + ", ...) in m", "foreach (" + pair.group(1) + ", ...) in m") }

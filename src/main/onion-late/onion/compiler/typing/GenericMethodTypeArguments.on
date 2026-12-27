@@ -166,6 +166,13 @@ public:
     return constraints(typing, node, method, args, classSubst, expectedReturn, true, true).constrainedOnly()
   }
 
+  /** What `inferWithoutDefaults` settles, and the limit of a type variable that has nothing else. */
+  static def inferWithLimits(typing: Typing, node: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
+                             classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type): Subst[String, TypedAST.Type] {
+    if method.typeParameters().length == 0 { return TypeSubstitution::noSubst() }
+    return constraints(typing, node, method, args, classSubst, expectedReturn, true, true).constrainedOrLimited()
+  }
+
   /** The type arguments the arguments of a constructor give its class. */
   static def inferForNew(typing: Typing, node: AST.Node, constructor: TypedAST.Method, args: TypedAST.Term[]): Subst[String, TypedAST.Type] =
     constraints(typing, node, constructor, args, TypeSubstitution::noSubst(), null as TypedAST.Type, true, true).constrainedOrLimited()

@@ -267,6 +267,12 @@ public:
     if r == null { return null }
     return new ResolvedMethodTarget(r[0] as TypedAST.Term, r[1] as TypedAST.ObjectType)
   }
+  /** Where in `nodes` a lambda says itself what it takes. */
+  def saying(nodes: AST.Expression[], context: LocalContext): java.util.List[Integer] {
+    val found = new java.util.ArrayList[Integer]()
+    for var i: Int = 0; i < nodes.length; i++ { if pass.saysParameters(nodes[i], context) { found.add(i) } }
+    return found
+  }
   def typed(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     pass.typed(node, context, expected) as TypedAST.Term
   def typedTerms(nodes: AST.Expression[], context: LocalContext): TypedAST.Term[] =

@@ -25,11 +25,15 @@ import {
  */
 final class Yaml {
   /** Characters that start a non-plain YAML scalar (flow collection, anchor, alias, tag, block scalar, ...). */
-  static val INDICATORS: String = "[]{}&*!|>%@`"
+  static val INDICATORS: String = "[]{}&*!|>%@`,"
 
   static val INTEGER: java.util.regex.Pattern = re"-?\d+"
   static val DECIMAL: java.util.regex.Pattern = re"-?\d*\.\d+([eE][+\-]?\d+)?"
   static val SCIENTIFIC: java.util.regex.Pattern = re"-?\d+\.?\d*[eE][+\-]?\d+"
+
+  // What some other reader of YAML takes for a Boolean, a number or null: `no`, `0x1F`, `1_000`, `.inf`, `+1`.
+  static val MISREAD: java.util.regex.Pattern =
+    re"(?i)null|true|false|yes|no|on|off|=|[-+]?\.(inf|nan)|[-+]?0[xob][0-9a-f_]+|[-+]?\d[\d_]*(\.[\d_]*)?(e[-+]?\d+)?|[-+]?\.[\d_]+(e[-+]?\d+)?"
 
 public:
   /** Exception thrown when YAML parsing fails. Mirrors Json.JsonParseException in shape. */
@@ -179,7 +183,8 @@ private:
         throw new IllegalArgumentException(
           "Yaml::stringify cannot write " + value + ": parse would read it back as a String")
       }
-      return value.toString()
+      // `1.5E+10`: without the sign, a reader of YAML 1.1 takes it for a text.
+      return value.toString().replaceFirst("E(?=\\d)", "E+")
     }
     if value is Map { return "{}" }
     if value is List { return "[]" }
@@ -196,8 +201,9 @@ private:
    *   - starts with a quote, or a YAML indicator ([ ] { } & * ! | > % @ `)
    *   - equals "-", "?" or "<<", or starts with "- " or "? "
    *   - contains ':', '#', '"', newline, or tab
-   *   - looks like a number (would be parsed back as Long or Double)
-   *   - equals "true", "false", "null" or "~" (would be parsed back as Boolean/null)
+   *   - contains a control character
+   *   - is "..." or starts with "---"
+   *   - looks like a number, a Boolean or null, here or to a reader of YAML 1.1 (`no`, `0x1F`)
    */
   static def needsQuoting(s: String): Boolean {
     if s.isEmpty() { return true }
@@ -214,13 +220,18 @@ private:
         case ':' | '#' | '\n' | '\r' | '\t' => return true
         // An inner " opens a quoted region in findKeySeparator/stripComment, hiding the ':' after it
         case '"' => return true
-        case _ => {}
+        case c => if isUnprintable(c) { return true }
       }
     }
-    // Would be mis-parsed as a Boolean or null
-    if s == "true" || s == "false" || s == "null" || s == "~" { return true }
-    // Would be mis-parsed as a number
-    return isIntegerText(s) || isFloatText(s)
+    if s == "~" || s.startsWith("...") || s.startsWith("---") { return true }
+    // Only a short word or a text that starts like a number can be one of them.
+    return (s.length() <= 5 || !Character::isLetter(s.charAt(0))) && MISREAD.matcher(s).matches()
+  }
+
+  /** A control character, a line separator or a byte order mark: YAML has these only as an escape. */
+  static def isUnprintable(c: Char): Boolean {
+    val code = c as Int
+    return code < 0x20 || (code >= 0x7F && code <= 0x9F) || code == 0x2028 || code == 0x2029 || code == 0xFEFF
   }
 
   internal static def isIntegerText(s: String): Boolean = startsNumber(s) && INTEGER.matcher(s).matches()
@@ -235,7 +246,7 @@ private:
     return (c >= '0' && c <= '9') || c == '-' || c == '.'
   }
 
-  /** Escapes the quote, the backslash, newline, return and tab for a double-quoted scalar. */
+  /** Escapes the quote, the backslash and what no line can show, for a double-quoted scalar. */
   static def escapeString(s: String): String {
     val sb = new StringBuilder()
     foreach i in 0..<s.length() {
@@ -246,7 +257,8 @@ private:
         case '\n' => sb.append("\\n")
         case '\r' => sb.append("\\r")
         case '\t' => sb.append("\\t")
-        case _ => sb.append(c)
+        case _ =>
+          if isUnprintable(c) { sb.append(String::format("\\u%04X", c as Int)) } else { sb.append(c) }
       }
     }
     return sb.toString()

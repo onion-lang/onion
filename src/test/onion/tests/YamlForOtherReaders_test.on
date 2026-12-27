@@ -1,0 +1,40 @@
+import { onion.test.FunSuite }
+
+/** What `Yaml::stringify` writes means the same to a reader of YAML 1.1 or 1.2, and to `Yaml::parse`. */
+class YamlForOtherReadersSpec extends FunSuite {
+  def value(text: String): String {
+    val written = Yaml::stringify(["v": text])
+    assertEquals(text, (Yaml::parse(written) as Map[String, Object])["v"])
+    return written.substring(3).trim()
+  }
+public:
+  def this {
+    test("a control character is an escape") {
+      assertEquals("\"3\\u0001\"", value("3" + (1 as Char)))
+      assertEquals("\"a\\u007F\"", value("a" + (0x7F as Char)))
+      assertEquals("\"a\\u2028b\"", value("a" + (0x2028 as Char) + "b"))
+    }
+    test("a text another reader takes for a Boolean, a number or null is quoted") {
+      foreach s in ["no", "Yes", "on", "OFF", "True", "NULL", "0x1F", "0o17", "1_000", "+1", ".inf", "-.INF", ".nan", "1.", "="] {
+        assertEquals("\"" + s + "\"", value(s))
+      }
+    }
+    test("a text that opens a document or a list is quoted") {
+      foreach s in ["...", "---", "--- a", ",a"] { assertEquals("\"" + s + "\"", value(s)) }
+    }
+    test("other texts stay as they are") {
+      foreach s in ["nobody", "once", "1.2.3", "v1", "0xZZ", "2026-01-31", "a,b", "日本", "n"] { assertEquals(s, value(s)) }
+    }
+    test("a quote inside a key is a character") {
+      assertEquals("{5\" pipe=3, b=x\"}", Yaml::parse("5\" pipe: 3\nb: x\"\n").toString())
+      assertEquals("[{5\" pipe=x}]", Yaml::parse("- 5\" pipe: \"x\"\n").toString())
+      assertEquals("{a \"b: c\" d=1}", Yaml::parse("a \"b: c\" d: 1\n").toString())
+      assertEquals("[say \"a: b\"]", Yaml::parse("- say \"a: b\"\n").toString())
+    }
+    test("a large number has the sign of its exponent") {
+      assertEquals("v: 1.5E+10\nw: 1.5E-10\n", Yaml::stringify(["v": 1.5e10, "w": 1.5e-10]))
+      assertEquals(1.5e10, (Yaml::parse("v: 1.5E+10") as Map[String, Object])["v"])
+    }
+  }
+}
+new YamlForOtherReadersSpec().run()

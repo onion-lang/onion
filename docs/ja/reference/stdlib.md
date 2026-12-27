@@ -1540,7 +1540,7 @@ println(Yaml::stringify(service))
 ```
 
 そのままでは別の値として読み戻されるキーや文字列は、引用符で囲みます。`:` や `#` を含むもの、数値や真偽値に見えるもの、
-`[` や `*` などの記号で始まるものです。トップレベルのスカラー、`null`、NaN、無限大は `IllegalArgumentException` になります。
+`[` や `*` などの記号で始まるものです。`no` や `0x1F` のように、ほかのツールだけが別の値と読むものも囲みます。トップレベルのスカラー、`null`、NaN、無限大は `IllegalArgumentException` になります。
 
 ### round-trip の保証
 

@@ -314,6 +314,9 @@ keeps what the language offers in one file.
 - [x] `port?.let { p -> open(p) }`: a function called only when there is a value.
 - [x] `override def area() = w * h`: a method takes its return type from the one it overrides or implements.
 - [x] `new R(new TreeMap(), [])` for a `Set` is E0021, not a crash at run time; W0047 warns of `names + name`, which gives a text.
+- [x] `Yaml::stringify` writes what PyYAML and other YAML 1.1 tools read back unchanged: `"no"`, `"0x1F"`, control characters.
+- [x] `Collectors::toMap(Emp::name, Emp::pay, (a, b) -> a + b)`: Java's collectors take functions by their names.
+- [x] `map.compute(k, (key, n) -> (n ?: 0) + 1)`: a lambda copes with the null that Java passes for a number.
 
 ## Not planned
 

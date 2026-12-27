@@ -327,7 +327,8 @@ final class OnionClosures {
 
   /** `(State, E) -> State` as `(State, Event) -> State`, where the call leaves `E` to the lambda and the lambda takes an `Event`. */
   def withOwnParameters(target: TypedAST.ClassType, argTypes: TypedAST.Type[]): TypedAST.ClassType {
-    if !host.isApplied(asType(target)) || !asApplied(target).raw().name().startsWith("onion.Function") { return target }
+    if !host.isApplied(asType(target)) { return target }
+    if !asApplied(target).raw().name().startsWith("onion.Function") { return withOwnParameter(asApplied(target), argTypes) }
     val given = asApplied(target).typeArguments()
     if given.length != argTypes.length + 1 { return target }
     val settled = given.clone() as TypedAST.Type[]
@@ -336,6 +337,26 @@ final class OnionClosures {
       if host.isOpenVariable(given[i]) && !host.isOpenVariable(argTypes[i]) { settled[i] = boxed(argTypes[i]); changed = true }
     }
     return if changed { AppliedTypeViews::appliedType(asApplied(target).raw(), settled) } else { target }
+  }
+
+  /** `ToIntFunction[? super T]` as `ToIntFunction[Emp]`, the same for an interface whose method takes types of its own. */
+  def withOwnParameter(target: TypedAST.AppliedClassType, argTypes: TypedAST.Type[]): TypedAST.ClassType {
+    val sams = AppliedTypeViews::declaredAbstracts(target.raw())
+    if sams.size() != 1 || sams[0].arguments().length != argTypes.length { return target as TypedAST.ClassType }
+    val taken = sams[0].arguments()
+    val parameters = target.raw().typeParameters()
+    val settled = target.typeArguments().clone() as TypedAST.Type[]
+    var changed = false
+    for var i: Int = 0; i < argTypes.length; i++ {
+      for var k: Int = 0; isTypeVariable(taken[i]) && k < parameters.length; k++ {
+        if parameters[k].name() == asTypeVariable(taken[i]).name() && host.isOpenVariable(TypeCheckingHelpers::effectiveType(settled[k])) &&
+           !host.isOpenVariable(argTypes[i]) {
+          settled[k] = boxed(argTypes[i])
+          changed = true
+        }
+      }
+    }
+    return if changed { AppliedTypeViews::appliedType(target.raw(), settled) } else { target as TypedAST.ClassType }
   }
 
   def resolveClosureArgTypes(node: AST.ClosureExpression, inferredTarget: TypedAST.ClassType?, context: LocalContext): TypedAST.Type[]? {
@@ -414,9 +435,20 @@ final class OnionClosures {
     }
     for var i: Int = 0; i < argTypes.length; i++ {
       // An inferred parameter from a boxed slot binds as the primitive (#306).
-      if Objects::isNull(argTypes[i]) { argTypes[i] = unboxBoxedPrimitive(ea[i]) }
+      if Objects::isNull(argTypes[i]) { argTypes[i] = if mayBeNull(node, args[i].name(), holder, ea) { ea[i] } else { unboxBoxedPrimitive(ea[i]) } }
     }
     return argTypes
+  }
+
+  /**
+   * Whether the number that Java passes for `name` stays in its box, which may be missing: `map.compute(k, (key, n) -> ..)`
+   * for a new key, `future.handle((n, error) -> ..)` after an error. So it does where the body asks for null or
+   * does not use the parameter, and beside a `Throwable`.
+   */
+  def mayBeNull(node: AST.ClosureExpression, name: String, holder: TypedAST.ClassType, taken: TypedAST.Type[]): Boolean {
+    if nameOf(holder).startsWith("onion.") { return false }
+    foreach t in taken { if t.name() == "java.lang.Throwable" { return true } }
+    return NullTests::asks(name, node.body()) || !MentionedNames::identifiersIn(node.body()).contains(name)
   }
 
   /**

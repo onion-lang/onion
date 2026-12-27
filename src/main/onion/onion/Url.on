@@ -144,11 +144,10 @@ public:
     if link.isEmpty() { return build(path(), uri.getRawQuery(), null) }
     // java.net.URI follows an older rule for these two (RFC 2396).
     if link.startsWith("?") { return of(prefix() + path() + link) }
+    if link.startsWith("#") { return build(path(), uri.getRawQuery(), link.substring(1)) }
     val base = if path().isEmpty() { new URI(prefix() + "/") } else { uri }
     val found = base.resolve(link)
-    var way = found.getRawPath() ?: ""
-    while way.startsWith("/../") { way = way.substring(3) }
-    if way == "/.." { way = "/" }
+    val way = withoutDots(found.getRawPath() ?: "")
     val next = of(found.toString())
     return if way == next.path() { next } else { next.withPath(way) }
   }
@@ -160,6 +159,20 @@ public:
   override def hashCode(): Int = toString().hashCode()
 
 private:
+  /** `/a/./b/../c` as `/a/c` (RFC 3986, 5.2.4). `java.net.URI` leaves the dots of a path that starts with `/`. */
+  static def withoutDots(path: String): String {
+    if !path.contains("/.") { return path }
+    val kept = new ArrayList[String]()
+    val parts = path.substring(1).split("/", -1)
+    for var i: Int = 0; i < parts.length; i++ {
+      val last = i == parts.length - 1
+      val dots = parts[i] == "." || parts[i] == ".."
+      if parts[i] == ".." && !kept.isEmpty() { kept.remove(kept.size() - 1) }
+      if !dots { kept.add(parts[i]) } else if last { kept.add("") }
+    }
+    return "/" + String::join("/", kept)
+  }
+
   /**
    * The host `java.net.URI` reads, or, for a name it does not take as a server (`my_service`,
    * `例え.jp`), the host part of the authority: after any `user@`, before any `:port`.

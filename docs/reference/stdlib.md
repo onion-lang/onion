@@ -2160,7 +2160,8 @@ println(Yaml::stringify(service))
 ```
 
 A key or a text that would read back as something else is quoted: one with a `:` or a `#`, one that
-looks like a number or a boolean, one that starts with an indicator such as `[` or `*`. A top-level
+looks like a number or a boolean, one that starts with an indicator such as `[` or `*`. So is what only
+other tools read as something else, such as `no` or `0x1F`. A top-level
 scalar, `null`, a NaN or an infinity throws `IllegalArgumentException`.
 
 ### Round-trip guarantee

@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/** Java's collectors and comparators, given a function by its name or a lambda that says what it takes. */
+class JavaCollectorsSpec extends ShellSuite {
+  def out(body: String): String = captureScript("""import { java.util.stream.* }
+record Emp(name: String, dept: String, pay: Int)
+val es = [new Emp("a", "x", 10), new Emp("b", "x", 30), new Emp("c", "y", 20)]
+""" + body, "None", []).output().trim()
+
+public:
+  def this {
+    test("a method reference goes where Java wants an interface of its own") {
+      assertEquals(expected = "60", actual = out("println(es.stream().collect(Collectors::summingInt(Emp::pay)))"))
+      assertEquals(expected = "60", actual = out("println(es.stream().collect(Collectors::summingInt((e: Emp) -> e.pay())))"))
+      assertEquals(expected = "[a, c, b]", actual = out("println(es.sortedWith(java.util.Comparator::comparingInt(Emp::pay)).map(Emp::name))"))
+    }
+    test("a merge function takes what the function before it gives") {
+      assertEquals(expected = "{x=40, y=20}", actual = out("println(es.stream().collect(Collectors::toMap(Emp::dept, Emp::pay, (a, b) -> a + b)))"))
+      assertEquals(expected = "{x=40, y=20}", actual = out("val c = Collectors::toMap((e: Emp) -> e.dept(), (e: Emp) -> e.pay(), (a, b) -> a + b)\nprintln(es.stream().collect(c))"))
+    }
+    test("a collector inside another takes the elements of the outer one") {
+      assertEquals(expected = "{x=40, y=20}", actual = out("println(es.stream().collect(Collectors::groupingBy(Emp::dept, Collectors::summingInt((e) -> e.pay()))))"))
+      assertEquals(expected = "{x=a,b, y=c}", actual = out("println(es.stream().collect(Collectors::groupingBy(Emp::dept, Collectors::mapping((e) -> e.name(), Collectors::joining(\",\")))))"))
+      assertEquals(expected = "{x=40, y=20}", actual = out("val c = Collectors::groupingBy(Emp::dept, Collectors::summingInt((e) -> e.pay()))\nprintln(es.stream().collect(c))"))
+    }
+    test("the result keeps its types") {
+      assertEquals(expected = "41", actual = out("val m = es.stream().collect(Collectors::toMap(Emp::dept, Emp::pay, (a, b) -> a + b))\nprintln((m[\"x\"] ?: 0) + 1)"))
+    }
+    test("a function that fits no element is still an error") {
+      assert(!errorCodes("import { java.util.stream.* }\nprintln([1].stream().collect(Collectors::summingInt(String::length)))", "Test.on", 10).isEmpty())
+    }
+  }
+}
+new JavaCollectorsSpec().run()

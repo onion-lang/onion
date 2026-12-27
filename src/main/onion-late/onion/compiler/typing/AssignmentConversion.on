@@ -241,7 +241,9 @@ final class AssignmentConversion(val host: BodyHost) {
       while value is TypedAST.AsInstanceOf { value = (value as TypedAST.AsInstanceOf).target() }
       return primitiveBody(value)
     }
-    return stmt is TypedAST.ExpressionActionStatement || stmt is TypedAST.Throw
+    if stmt is TypedAST.ConditionalLoop { return primitiveReturns((stmt as TypedAST.ConditionalLoop).stmt()) }
+    return stmt is TypedAST.ExpressionActionStatement || stmt is TypedAST.Throw || stmt is TypedAST.NOP ||
+      stmt is TypedAST.Break || stmt is TypedAST.Continue
   }
 
   // These methods return precisely the value of their final lambda (#3512, #3570).

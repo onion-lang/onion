@@ -456,6 +456,7 @@ bad_syntax.on:1:14: [E0000] type Int is expected, but type String is used.
 $ onion runtime_error.on
 runtime_error.on:1: error: division by zero
   1 | def f(n: Int): Int = 10 / n
+  called from runtime_error.on:3
   (run with --stacktrace for the full JVM trace)
 ```
 

@@ -176,6 +176,31 @@ Assert::isTrue(x == 3)
       assert(out.contains("note:"), out)
     }
 
+    // the top-level statement that began it (12-27)
+    def steps(out: String): List[String] = lines(out).filter { l -> l.startsWith("  ") && l.contains(".on:") }
+
+    test("ends the call path with the top-level statement that began it") {
+      val out = RuntimeErrorReporter::render(
+        withTrace(new RuntimeException("x"), [frame("tMain", "check", "t.on", 2), frame("tMain$Closure1", "call", "t.on", 5),
+          frame("tMain", "start", "t.on", 4), frame("tMain", "main", "t.on", -1)]), "t.on")
+      val shown = steps(out)
+      assertEquals(2, shown.size, out)
+      assert(shown[0].endsWith("t.on:5 (lambda)"), out)
+      assert(shown[1].endsWith("t.on:4"), out)
+    }
+
+    test("a program that begins in its own main has no such line") {
+      assertEquals([], steps(RuntimeErrorReporter::render(withTrace(new RuntimeException("x"), scriptFrames), "a.on")))
+    }
+
+    test("shows what a static val threw, not the JVM's wrapper around it") {
+      val why = withTrace(new NumberFormatException("not an integer: x"), [frame("Conf", "<clinit>", "s.on", 3), frame("sMain", "start", "s.on", 6)])
+      val out = RuntimeErrorReporter::render(withTrace(new ExceptionInInitializerError(why), [frame("sMain", "start", "s.on", 6)]), "s.on")
+      assert(out.startsWith("s.on:3: error:"), out)
+      assert(out.contains("not an integer: x"), out)
+      assert(!out.contains("ExceptionInInitializerError"), out)
+    }
+
     // an exception with no friendly name
     test("uses the simple class name rather than inventing one") {
       val out = RuntimeErrorReporter::render(

@@ -149,8 +149,12 @@ final class OnionAssignments {
   def noteNonNull(name: String, declared: TypedAST.Type, value: TypedAST.Term, context: LocalContext): void {
     context.noteAssigned(null, null)
     val narrowed: TypedAST.Type? = OnionNarrowings::nonNull(declared)
-    if narrowed == null { return }
     val given = value.`type`()
+    if narrowed == null {
+      // `n = queue.poll()!!` keeps its type, and is no longer a value that may be null.
+      if OnionBlockElements::isBoxType(declared) && (given.isBasicType() || host.knownNonNullBoxed(value)) { context.noteAssigned(name, declared) }
+      return
+    }
     if given.isNullType() || given.isBottomType() || OnionNarrowings::nonNull(given) != null { return }
     // A Java box has no `?` and may still be null, which an `Int` cannot be.
     if (narrowed as TypedAST.Type).isBasicType() && !given.isBasicType() { return }
@@ -179,7 +183,7 @@ final class OnionAssignments {
     if term == null { return Absent::noTerm() }
     // As for a check on it: only a top-level `var` that no function assigns.
     if host.fieldFlowNarrowed(field.name()) != null { noteNonNull(field.name(), field.`type`(), v, context) }
-    return host.setStaticFieldOf(owner, field, term)
+    return host.setStaticFieldOf(node.location(), owner, field, term)
   }
 
 public:

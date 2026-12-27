@@ -60,7 +60,11 @@ final class OnionExtensionCandidates {
 
   /** Whether `actual` can be what `written` stands for: `Pair[K, V]` is never a `String` or a `Map.Entry[Int, Int]`. */
   def canStandFor(written: TypedAST.Type, actual: TypedAST.Type): Boolean {
-    if !(written is TypedAST.AppliedClassType) || !isClassType(actual) || isTypeVariable(actual) { return true }
+    if !isClassType(written) || isTypeVariable(written) || !isClassType(actual) || isTypeVariable(actual) { return true }
+    if !(written is TypedAST.AppliedClassType) {
+      // Which numbers fit an `Iterable[Long]` is settled where the call is typed.
+      return nameOf(asClassType(written)).startsWith("java.lang.") || TypedAST.TypeRules::isSuperType(written, actual)
+    }
     if nameOf(rawOf(asClassType(written))) != nameOf(rawOf(asClassType(actual))) { return false }
     if !(actual is TypedAST.AppliedClassType) { return true }
     val ws = host.typeArguments(written as TypedAST.AppliedClassType)

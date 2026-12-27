@@ -137,7 +137,12 @@ public:
     else if term is TypedAST.NullValue { gen.visitInsn(Opcodes::ACONST_NULL) }
     else if term is TypedAST.ClassLiteral { gen.visitLdcInsn(AsmUtil::asmType(asType((term as TypedAST.ClassLiteral).target()))) }
     else if term is TypedAST.ShortValue { gen.push((term as TypedAST.ShortValue).value() as Int) }
-    else if term is TypedAST.SetStaticField { calls.emitSetStaticField(term as TypedAST.SetStaticField) }
+    else if term is TypedAST.SetStaticField {
+      // As for a local: a top-level `var` is a static field, and so is an enum constant.
+      val set = term as TypedAST.SetStaticField
+      emitLineNumber(set.location())
+      calls.emitSetStaticField(set)
+    }
     else if term is TypedAST.OuterThis {
       gen.loadThis()
       gen.getField(AsmUtil::objectType(className), "this$" + "0", AsmUtil::asmType(Types::asType((term as TypedAST.OuterThis).`type`())))

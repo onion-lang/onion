@@ -4,12 +4,13 @@ Start with what the error report says. Then print, and only then stop the progra
 
 ## Read the report
 
-A script names the line that failed and shows it. So does `onion run`, with the calls that led there:
+A script names the line that failed, shows it, and lists the calls that led there. So does `onion run`:
 
 ```console
 $ onion cart.on
 cart.on:6: error: IllegalArgumentException: negative count: ink
   6 |     if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+  called from cart.on:11
   (run with --stacktrace for the full JVM trace)
 ```
 

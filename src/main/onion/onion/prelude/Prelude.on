@@ -796,6 +796,24 @@ extension[T] Iterable[List[T]] {
   }
 }
 
+extension[T] Iterable[Set[T]] {
+  // The elements of the sets one after another; `toSet` joins them: `groups.flatten().toSet`.
+  def flatten(): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach row in this { out.addAll(row) }
+    return out
+  }
+}
+
+extension Iterable[onion.Range] {
+  // The numbers of the ranges one after another: `[1..3, 7..8].flatten()` is [1, 2, 3, 7, 8].
+  def flatten(): List[Int] {
+    val out: List[Int] = new ArrayList[Int]()
+    foreach row in this { foreach n in row { out.add(n) } }
+    return out
+  }
+}
+
 // What an Iterable of numbers can do. Its `sum` is `Stats::sum`.
 extension[N extends Number] Iterable[N] {
   // The mean of the elements; 0.0 for none.

@@ -227,6 +227,8 @@ final class OnionBlockElements {
     if !mutable && isBoxType(inferredType) && host.knownNonNullBoxed(inferred) && host.elementReadFromOnionCollection(inferred) {
       context.markKnownNonNull(node.name())
     }
+    // `var n = queue.poll()!!` is not null until something else is assigned.
+    if mutable && isBoxType(inferredType) && host.knownNonNullBoxed(inferred) { context.addFlowNarrowing(node.name(), inferredType) }
     if !mutable && host.onionMadeCollection(inferred) { context.markElementsNonNull(node.name()) }
     if !mutable && host.javaMadeCollection(inferred) { context.markElementsFromJava(node.name()) }
     if !doBinding { context.recordDeclaration(node.name(), node.location(), false) }

@@ -4,12 +4,13 @@
 
 ## 報告を読む
 
-スクリプトは、失敗した行の番号と中身を表示します。`onion run` も同じで、そこまでの呼び出し元も示します。
+スクリプトは、失敗した行の番号と中身、そこまでの呼び出し元を表示します。`onion run` も同じです。
 
 ```console
 $ onion cart.on
 cart.on:6: error: IllegalArgumentException: negative count: ink
   6 |     if i.count() < 0 { throw new IllegalArgumentException("negative count: " + i.name()) }
+  called from cart.on:11
   (run with --stacktrace for the full JVM trace)
 ```
 

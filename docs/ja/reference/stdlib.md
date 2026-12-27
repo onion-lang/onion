@@ -3010,7 +3010,7 @@ xs.filterIsInstance(Circle::class) // Circle である要素。List[Circle] に�
 xs.reversed()                     // 後ろから前へ。(1..3).reversed() も可
 xs.mapIndexed { i, x -> x + i }   // 添字付きの map
 xs.forEachIndexed { i, x -> ... } // 添字付きの forEach
-[[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消。マップの `m.values.flatten` でも使えます
+[[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - ネストを1段階解消。マップの `m.values.flatten`、セットや範囲のリストでも使えます
 xs.flatMap { x -> [x, x] }        // 各要素をリスト、Set、範囲（`1..x`）などに写してから1段階平坦化する
                                    // （bind はその別名で、do[List] { x <- xs; ... } が使う）
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - 2つの List

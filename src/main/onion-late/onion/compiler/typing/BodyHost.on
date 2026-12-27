@@ -77,6 +77,7 @@ public:
       (bt === TypedAST.BasicType::LONG) || (bt === TypedAST.BasicType::FLOAT) || (bt === TypedAST.BasicType::DOUBLE)
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     body.owner().mapFrom(node)
+  def reportingEnabled(): Boolean = body.owner().reportingEnabled()
   def noteAccounted(): void { body.owner().noteAccounted() }
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
     context.openScope(body) as TypedAST.Term

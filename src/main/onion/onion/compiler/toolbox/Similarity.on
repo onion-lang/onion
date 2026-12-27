@@ -42,7 +42,9 @@ public:
       val distance = levenshteinDistance(lowered, candidate.toLowerCase())
       // Half of a short name changed, its first letter too: `nope` is no slip for `copy`.
       val unlike = distance * 2 >= lowered.length() && distance > 1 && lowered.charAt(0) != candidate.toLowerCase().charAt(0)
-      if distance <= maxDistance && !unlike {
+      // Two different letters have nothing in common: `q` is no slip for `t`.
+      val otherLetter = distance == 1 && name.length() == 1 && candidate.length() == 1
+      if distance <= maxDistance && !unlike && !otherLetter {
         if !found || distance < bestDistance || (distance == bestDistance && candidate.length() < bestLength) {
           best = candidate
           bestDistance = distance

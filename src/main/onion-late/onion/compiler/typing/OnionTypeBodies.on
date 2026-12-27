@@ -273,6 +273,10 @@ final class OnionTypeBodies {
     if !host.isFinal(node.modifiers()) {
       val typeRef: AST.TypeNode? = node.typeRef()
       val explicitType: TypedAST.Type? = if typeRef == null { null } else { host.mapFrom(typeRef as AST.TypeNode) }
+      if typeRef != null && explicitType == null && OnionBlockElements::takesItsType(init as AST.Expression) {
+        context.recordFailedDeclaration(name)
+        return Absent::noStatement()
+      }
       val value: TypedAST.Term? =
         if explicitType != null { host.typed(init as AST.Expression, context, explicitType as TypedAST.Type) }
         else { host.typed(init as AST.Expression, context, Absent::noType()) }
@@ -332,6 +336,8 @@ final class OnionTypeBodies {
         val field = host.addStaticField(node.location(), klass, name, binding.tp(), readOnly)
         host.addField(klass, field)
         statements.add(host.setStatic(node.location(), klass, field, host.readLocal(node.location(), binding, binding.tp())))
+      } else if context.isFailedDeclaration(locals.get(i)) {
+        context.recordFailedDeclaration(name)
       }
     }
     return new TypedAST.StatementBlock(node.location(), statements.toArray(new TypedAST.ActionStatement[0]))

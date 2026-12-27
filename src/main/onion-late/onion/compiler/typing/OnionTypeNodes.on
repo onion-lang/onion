@@ -146,30 +146,37 @@ final class OnionTypeNodes conforms TypeNodeResolution {
     }
   }
 
-  /** Each bare reference to a generic class, reported as a raw type (E0068). */
-  def reportRawTypes(node: AST.TypeNode, desc: AST.TypeDescriptor, mapper: TypeNameResolver): void {
+  /** Each bare reference to a generic class, reported as a raw type (E0066); whether there was one. */
+  def reportRawTypes(node: AST.TypeNode, desc: AST.TypeDescriptor, mapper: TypeNameResolver): Boolean {
     if desc is AST.ReferenceType {
       val ref = desc as AST.ReferenceType
       val mapped: Object? = mapper.map(ref)
       if mapped is TypedAST.ClassType && !(mapped is TypedAST.TypeVariableType) && !(mapped is TypedAST.AppliedClassType) &&
          asClassType(mapped).typeParameters().length > 0 {
         host.report(SemanticError::RAW_TYPE_NOT_ALLOWED, node, items([ref.name()]))
+        return true
       }
-    } else if desc is AST.ParameterizedType {
-      foreach x in (desc as AST.ParameterizedType).paramsList() { reportRawTypes(node, x, mapper) }
+      return false
+    }
+    val parts = new ArrayList[AST.TypeDescriptor]()
+    if desc is AST.ParameterizedType {
+      parts.addAll((desc as AST.ParameterizedType).paramsList())
     } else if desc is AST.ArrayType {
-      reportRawTypes(node, (desc as AST.ArrayType).component(), mapper)
+      parts.add((desc as AST.ArrayType).component())
     } else if desc is AST.NullableType {
-      reportRawTypes(node, (desc as AST.NullableType).inner(), mapper)
+      parts.add((desc as AST.NullableType).inner())
     } else if desc is AST.FunctionType {
       val f = desc as AST.FunctionType
-      foreach x in f.paramsList() { reportRawTypes(node, x, mapper) }
-      reportRawTypes(node, f.result(), mapper)
+      parts.addAll(f.paramsList())
+      parts.add(f.result())
     } else if desc is AST.WildcardType {
       val w = desc as AST.WildcardType
-      if (w.upperBoundOrNull() != null) { reportRawTypes(node, w.upperBoundOrNull() as AST.TypeDescriptor, mapper) }
-      if (w.lowerBoundOrNull() != null) { reportRawTypes(node, w.lowerBoundOrNull() as AST.TypeDescriptor, mapper) }
+      if w.upperBoundOrNull() != null { parts.add(w.upperBoundOrNull() as AST.TypeDescriptor) }
+      if w.lowerBoundOrNull() != null { parts.add(w.lowerBoundOrNull() as AST.TypeDescriptor) }
     }
+    var found = false
+    foreach part in parts { if reportRawTypes(node, part, mapper) { found = true } }
+    return found
   }
 
   def validateTypeApplication(typeNode: AST.TypeNode, mappedType: TypedAST.Type): void {
@@ -379,7 +386,8 @@ public:
     if hidden != null { host.report(SemanticError::CLASS_NOT_ACCESSIBLE, typeNode, items([hidden, host.namingClass(mapper)])) }
     validateTypeApplication(typeNode, found)
     warnFunctionTypeSpelling(typeNode)
-    if banRaw { reportRawTypes(typeNode, typeNode.desc(), mapper) }
+    // Reported: no type, so that what uses it stays silent, as for a name that is not found.
+    if banRaw && reportRawTypes(typeNode, typeNode.desc(), mapper) { return Absent::noType() }
     return found
   }
 

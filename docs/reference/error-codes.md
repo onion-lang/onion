@@ -1451,7 +1451,9 @@ def main(): void { }
 
 Fix: annotate the parameter explicitly (`(x: Int) -> x + 1`), or use the
 lambda where its target type is known — e.g. passed directly as an argument
-to a method with a declared function-typed parameter.
+to a method with a declared function-typed parameter. If it is an argument
+already, check the call: `[1].join { x -> x }` has no form that takes only a
+function; `join(", ") { x -> ... }` does.
 
 ### `E0053` — Cyclic type alias
 

@@ -1402,3 +1402,9 @@ extension java.time.Duration {
   def div(other: java.time.Duration): Double =
     (this.getSeconds() * 1.0e9 + this.getNano()) / (other.getSeconds() * 1.0e9 + other.getNano())
 }
+
+// Any value.
+extension[T] T {
+  // What `f` gives for this value: `port?.let { p -> open(p) }` calls it only when there is one.
+  def let[R](f: T -> R): R = f(this)
+}

@@ -720,7 +720,7 @@ try {
 | `Pattern.compile("\\d+")` | `re"\d+"` - 生の正規表現リテラル（二重エスケープ不要） |
 | `new File(p).read...` | `file"path".text()` / `.lines()` / `.csv()` / `.json()` - リソースリテラル（動的には`file(p)`） |
 | `x not in xs`（Python） | `x in xs`、`x !in xs` - `contains` と同じ意味。Mapではキーを調べ、範囲や文字列にも使えます |
-| `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す。`x \|> { v -> v + 1 }` はラムダを`x`で呼ぶ |
+| `x.let { f(it) }`（Kotlin風） | `x \|> f` - パイプラインが`x`を`f`の第一引数として渡す。`x \|> { v -> v + 1 }` はラムダを`x`で呼ぶ。`T?` には `x?.let(f)` や `x?.let { v -> ... }` を使う（値があるときだけ呼ぶ） |
 | `when (s) { matches(...) }` | `case re"(\d+)" (n) =>` - 正規表現のmatchパターン。コンパイル時にチェックされる |
 | main内での手動`args`解析 | `def main(name: String, n: Int = 1)` - シグネチャからauto-CLIがフラグ/usageを導出する。`files: List[String]` は残りの引数を、`tags: List[String] = []` は繰り返し指定できるフラグを受け取る（`tool` も同じ） |
 

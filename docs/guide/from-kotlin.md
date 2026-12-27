@@ -55,6 +55,7 @@ bob left: no reason
 | `throw`, `try` and `if` as values | the same |
 | `x.let { f(it) }` | `x \|> f` |
 | `x.let { it.a + it.b }` | `x \|> { v -> v.a + v.b }` |
+| `x?.let { f(it) }` | `x?.let(f)`, or `x?.let { v -> f(v) }` |
 | `import a.b.C as D` | `import { a.b.C as D }` |
 
 ## Extensions

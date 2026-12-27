@@ -568,6 +568,7 @@ onion.prelude.Extension$Iterable_onion_Range#*=pure
 onion.prelude.Extension$Iterable_T_OrNull#*=pure
 onion.prelude.Extension$onion_Range#*=pure
 onion.prelude.Extension$Function1_A_B#*=pure
+onion.prelude.Extension$T#*=pure
 onion.prelude.Extension$Iterable_C#*=pure
 onion.prelude.Extension$Iterable_N#*=pure
 onion.prelude.Extension$Iterable_onion_Pair_K_V#*=pure

@@ -34,6 +34,8 @@ public:
       assert(text("val m = [\"a\": 1]\nif true { for (k, v) in m { } }\n").contains("foreach (k"))
       assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("`val (first, rest...) = xs`"))
       assert(text("val xs = [1, 2]\nval [a, b] = xs\n").contains("val (a, b)"))
+      assert(text("val xs = [1, 2]\nval [a, _, b...] = xs\n").contains("val (a, _, b...)"))
+      assert(text("println([1].join { p -> p + 1 })\n").contains("(p: Int) -> ..."))
     }
 
     test("a function another language has built in") {

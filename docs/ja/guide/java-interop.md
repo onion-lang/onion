@@ -343,6 +343,36 @@ val text: String = file"data.txt".text()
 val lines: List[String] = file"data.txt".lines()
 ```
 
+## Java から Onion を呼び出す
+
+`onionc` は通常のクラスファイルを作ります。`onion.jar` と一緒に、Java のクラスパスに置いてください。
+
+```onion
+module shop
+
+record Item(name: String, price: Int = 0)
+
+class Till(val rate: Double = 0.1) {
+public:
+  def tax(item: Item, count: Int = 1): Double = item.price() * count * rate
+}
+```
+
+```java
+import shop.Item;
+import shop.Till;
+
+Till till = new Till();                      // rate は 0.1
+till.tax(new Item("tea", 300));              // count は 1
+till.tax(new Item("tea", 300), 2);
+```
+
+- `module shop` は、Java のパッケージになります。
+- **デフォルト引数:** 末尾の既定値ごとに、引数を省いたオーバーロードがクラスファイルに入ります。
+  同じ引数のメソッドがあるときと、継承したメソッドを上書きしてしまうときは作りません。
+- レコードは `java.lang.Record`、enum は `java.lang.Enum` になります。sealed 型は Java からも sealed です。
+- `prices.on` のトップレベル関数は、クラス `pricesMain` の static メソッドになります。
+
 ## 次のステップ
 
 - [継承](inheritance.md) - Javaクラスの拡張方法

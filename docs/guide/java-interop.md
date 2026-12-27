@@ -609,6 +609,36 @@ val round: Long = Math::round(3.14)   // 3
 val pow: Double = Math::pow(2.0, 3.0) // 8.0
 ```
 
+## Calling Onion from Java
+
+`onionc` writes ordinary class files. Put them, and `onion.jar`, on the Java class path:
+
+```onion
+module shop
+
+record Item(name: String, price: Int = 0)
+
+class Till(val rate: Double = 0.1) {
+public:
+  def tax(item: Item, count: Int = 1): Double = item.price() * count * rate
+}
+```
+
+```java
+import shop.Item;
+import shop.Till;
+
+Till till = new Till();                      // rate is 0.1
+till.tax(new Item("tea", 300));              // count is 1
+till.tax(new Item("tea", 300), 2);
+```
+
+- `module shop` is the Java package.
+- **Default arguments:** the class file has an overload for each trailing default. The compiler leaves one out where a
+  method with the same parameters exists, or where it would override an inherited method.
+- A record is a `java.lang.Record`, an enum is a `java.lang.Enum`, and a sealed type is sealed for Java, too.
+- A top-level function of `prices.on` is a static method of the class `pricesMain`.
+
 ## Next Steps
 
 - [Classes and Objects](classes-and-objects.md) - OOP in Onion

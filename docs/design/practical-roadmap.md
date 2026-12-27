@@ -327,6 +327,7 @@ keeps what the language offers in one file.
 - [x] `t(List[E])` is called before `t[T](T)`, as in Java (breaking).
 - [x] A lambda goes to a `Supplier` parameter before an `Object` one, as in Java (breaking), and to a method whose `T...` is left out: Spring's `registerBean`.
 - [x] Java's own forms work as written: `ArrayList::new`, `String[]::new`, `String[]::class`, `L.super.m()`, `java.lang.Double`, `transient`, `toCollection(TreeSet::new)`; `match` covers a Java enum whose constants have bodies; `o.name = "a"` calls `setName` beside a private field.
+- [x] Java callers may leave out default arguments: a class file has an overload for each trailing default.
 
 ## Not planned
 

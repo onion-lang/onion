@@ -1,0 +1,89 @@
+import {
+  java.nio.file.Path
+  onion.tools.OnionShell
+  regression.JavaSuite
+}
+
+/** Java leaves out Onion's default arguments through overloads the compiler adds; Onion itself does not see them. */
+class DefaultsFromJavaSpec extends JavaSuite {
+  static val LIBRARY: String = """
+module geo
+interface Shape { def scale(by: Double, times: Int = 2): Double; def tag(s: String = "t"): String = s + s }
+class Base { public: def f(a: String): String = "base " + a }
+class G extends Base {
+  val k: Int
+public:
+  def this(k: Int = 5, name: String = "n" + k) { this.k = k + name.length() - 2 }
+  def hi(a: String, n: Int = a.length() + k, end: Long = 7L): String = a + n + end
+  def f(a: String, n: Int = 1): String = "g " + a + n
+  def pick(a: Int): String = "one"
+  def pick(a: Int, b: Int = 2): String = "two" + b
+  def either(a: Int, b: Int = 2): String = "int"
+  def either(a: Int, b: String = "s"): String = "string"
+  static def make(x: Int = 1, y: String = "k"): String = y + x
+  def listOf[T](x: T, others: java.util.List[T]? = null): java.util.List[T] = [x]
+protected:
+  def guarded(a: Int = 3): Int = a
+private:
+  def hidden(a: Int = 3): Int = a
+}
+record R(a: Int, b: String = "z")
+class Sq conforms Shape { public: def scale(by: Double, times: Int = 3): Double = by * times }
+"""
+
+  var library: Path? = null
+
+  /** The library's classes. */
+  def classes(): Path {
+    if library == null {
+      val made = newDirectory()
+      val result = compileDetailed(LIBRARY, "geo.on", 10)
+      assert(!result.hasErrors, joinedMessages(result.allErrors, "; "))
+      writeClasses(made, result.classes)
+      library = made
+    }
+    return library!!
+  }
+
+  /** What `new U().run()` gives, for a Java method body compiled against the library. */
+  def fromJava(body: String): String {
+    val java = compileJava(["U.java": "import geo.*; public class U extends G { public static String run() throws Exception { " + body + " } }"],
+      classes().toString() + java.io.File::pathSeparator + System::getProperty("java.class.path"))
+    val loader = new java.net.URLClassLoader([java.toUri().toURL(), classes().toUri().toURL()].toArray(new java.net.URL[0]), loaderHere())
+    return loader.loadClass("U").getMethod("run").invoke(null) as String
+  }
+
+  static def loaderHere(): ClassLoader = DefaultsFromJavaSpec::class.getClassLoader()
+
+  def fromOnion(expression: String): onion.tools.ShellOutcome =
+    OnionShell::forClasspath([classes().toString()]).run(
+      "import { geo.* }\nclass Main { public: static def main(args: String[]): String { return \"\" + (" + expression + ") } }", "None", new String[0])
+
+public:
+  def this {
+    test("a method") {
+      assertEquals("ab77 ab17 ab18", fromJava("G g = new G(); return g.hi(\"ab\") + \" \" + g.hi(\"ab\", 1) + \" \" + g.hi(\"ab\", 1, 8);"))
+      assertEquals("k1 k4 [q] 3", fromJava("return G.make() + \" \" + G.make(4) + \" \" + new G().listOf(\"q\") + \" \" + new U().guarded();"))
+    }
+    test("a constructor, a record's too") {
+      assertEquals("ab37", fromJava("return new G(1).hi(\"ab\");"))
+      assertEquals("R(a=3, b=z)", fromJava("return new R(3).toString();"))
+    }
+    test("an interface's method, whose Java lambda still gives one method") {
+      assertEquals("3.0 10.0 tt 6.0", fromJava("Shape s = (by, t) -> by + t; return s.scale(1.0) + \" \" + s.scale(1.0, 9) + \" \" + s.tag() + \" \" + new Sq().scale(2.0);"))
+    }
+    test("a declared or an inherited method keeps its meaning") {
+      assertEquals("one base x", fromJava("return new G().pick(1) + \" \" + new G().f(\"x\");"))
+    }
+    test("no overload where two would be the same, nor for a private method") {
+      assertEquals("[2]", fromJava("java.util.List<Integer> n = new java.util.ArrayList<>(); for (var m : G.class.getDeclaredMethods()) if (m.getName().equals(\"either\") && !n.contains(m.getParameterCount())) n.add(m.getParameterCount()); return n.toString();"))
+      assertEquals("[1]", fromJava("java.util.List<Integer> n = new java.util.ArrayList<>(); for (var m : G.class.getDeclaredMethods()) if (m.getName().equals(\"hidden\")) n.add(m.getParameterCount()); return n.toString();"))
+    }
+    test("Onion calls the member itself, by the defaults it declares") {
+      assertSuccess("ab77 k1 R(a=3, b=z)", fromOnion("new G().hi(\"ab\") + \" \" + G::make() + \" \" + new R(3)"))
+      assertSuccess("a37", fromOnion("new G().hi(\"a\", n = 3)"))
+    }
+  }
+}
+
+new DefaultsFromJavaSpec().run()

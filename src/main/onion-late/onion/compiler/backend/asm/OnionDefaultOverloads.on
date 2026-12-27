@@ -1,0 +1,148 @@
+module onion.compiler.backend.asm
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  onion.compiler.Modifier
+  onion.compiler.TypedAST
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.commons.Method as AsmMethod
+}
+
+/**
+ * Java has no default arguments. For `def greet(name: String, times: Int = 1)` a Java caller gets
+ * `greet(String)` too: one overload for each trailing default, which calls the member with the
+ * defaults filled in. Onion's own class reader passes over them (`MemberMetadata::isForJava`).
+ *
+ * An overload is left out where it could mean something else: beside a member with the same
+ * parameters, or where a supertype has a method of that name and number of parameters, which it
+ * would override.
+ */
+final class OnionDefaultOverloads {
+  /** A method or a constructor with defaults. */
+  record Member(name: String, modifier: Int, typeParameters: TypedAST.TypeParameter[], thrown: TypedAST.ClassType[],
+                result: TypedAST.Type, args: TypedAST.Type[], defaults: TypedAST.MethodArgument[])
+
+  /** One overload: the member's first `count` parameters. */
+  record Overload(member: Member, count: Int)
+
+  static def isCallable(access: Int): Boolean = (access & (Opcodes::ACC_PUBLIC | Opcodes::ACC_PROTECTED)) != 0
+
+  static def parameters(args: TypedAST.Type[], count: Int): AsmType[] {
+    val first = new TypedAST.Type[count]
+    for var i: Int = 0; i < count; i++ { first[i] = args[i] }
+    return AsmUtil::asmTypes(first)
+  }
+
+  static def key(name: String, args: TypedAST.Type[], count: Int): String =
+    name + CodegenGlue::methodDescriptor(AsmType::VOID_TYPE, parameters(args, count))
+
+  static def keyOf(overload: Overload): String =
+    key(overload.member().name(), overload.member().args(), overload.count())
+
+  /** The method that works out parameter `index`'s default; null when it has none. */
+  static def defaultOf(args: TypedAST.MethodArgument[], index: Int): TypedAST.Method? {
+    if !args[index].defaultValue().isPresent() { return null }
+    val value: Object = args[index].defaultValue().get()
+    return if value is TypedAST.DefaultArgument { (value as TypedAST.DefaultArgument).method() } else { null }
+  }
+
+  static def collect(member: Member, found: ArrayList[Overload]): void {
+    if member.defaults() == null || member.defaults().length != member.args().length { return }
+    var count: Int = member.args().length - 1
+    while count >= 0 && defaultOf(member.defaults(), count) != null {
+      found.add(new Overload(member, count))
+      count--
+    }
+  }
+
+  static def inherited(tp: TypedAST.ClassType?, seen: HashSet[String], names: HashSet[String]): void {
+    if tp == null || !seen.add(tp.name()) { return }
+    foreach m in tp.methods() {
+      if !Modifier::isPrivate(m.modifier()) { names.add(m.name() + "/" + m.arguments().length) }
+    }
+    inherited(tp.superClass(), seen, names)
+    foreach face in tp.interfaces() { inherited(face, seen, names) }
+  }
+
+  static def emit(cw: ClassWriter, classDef: TypedAST.ClassDefinition, overload: Overload): void {
+    val member = overload.member()
+    val access = OnionCodeGeneration::asmAccess(member.modifier()) &
+      (Opcodes::ACC_PUBLIC | Opcodes::ACC_PROTECTED | Opcodes::ACC_STATIC)
+    val first = new TypedAST.Type[overload.count()]
+    for var i: Int = 0; i < first.length; i++ { first[i] = member.args()[i] }
+    val allTypes = AsmUtil::asmTypes(member.args())
+    val resultType = AsmUtil::asmType(member.result())
+    val gen = MethodEmitter::newGenerator(cw, access, member.name(), resultType, AsmUtil::asmTypes(first),
+      OnionMembers::exceptions(member.thrown()),
+      CodegenGlue::methodSignature(member.typeParameters(), first, member.result(), member.thrown()))
+    for var i: Int = 0; i < first.length; i++ { gen.visitParameter(member.defaults()[i].name(), 0) }
+    MemberMetadata::markForJava(gen)
+
+    // Each default is worked out from the arguments before it, so they are kept in locals.
+    val isStatic = Modifier::isStatic(member.modifier())
+    val owner = AsmUtil::objectType(classDef.name())
+    val slots = new Int[allTypes.length]
+    for var i: Int = 0; i < allTypes.length; i++ {
+      if i < first.length {
+        gen.loadArg(i)
+      } else {
+        val value = OnionDefaultOverloads::defaultOf(member.defaults(), i)!!
+        val valueStatic = Modifier::isStatic(value.modifier())
+        if !valueStatic { gen.loadThis() }
+        for var j: Int = 0; j < i; j++ { gen.loadLocal(slots[j]) }
+        val target = new AsmMethod(value.name(), CodegenGlue::methodDescriptor(allTypes[i], AsmUtil::asmTypes(value.arguments())))
+        val opcode = if valueStatic { Opcodes::INVOKESTATIC } else if classDef.isInterface() { Opcodes::INVOKEINTERFACE } else { Opcodes::INVOKEVIRTUAL }
+        gen.visitMethodInsn(opcode, owner.getInternalName(), target.getName(), target.getDescriptor(), classDef.isInterface())
+      }
+      slots[i] = gen.newLocal(allTypes[i])
+      gen.storeLocal(slots[i])
+    }
+    if !isStatic { gen.loadThis() }
+    for var i: Int = 0; i < slots.length; i++ { gen.loadLocal(slots[i]) }
+    val opcode = if member.name() == "<init>" { Opcodes::INVOKESPECIAL } else if isStatic { Opcodes::INVOKESTATIC } else if classDef.isInterface() { Opcodes::INVOKEINTERFACE } else { Opcodes::INVOKEVIRTUAL }
+    gen.visitMethodInsn(opcode, owner.getInternalName(), member.name(), CodegenGlue::methodDescriptor(resultType, allTypes), classDef.isInterface())
+    gen.returnValue()
+    gen.endMethod()
+  }
+
+public:
+  static def emitAll(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
+    val found = new ArrayList[Overload]()
+    val taken = new HashMap[String, Int]()
+    foreach item in classDef.methods() {
+      val m = item as Object as TypedAST.MethodDefinition
+      taken.put(key(m.name(), m.arguments(), m.arguments().length), 1)
+      // `main` starts a program, and Java 25 would start one without parameters.
+      val written = !Modifier::isSynthetic(m.modifier()) && !Modifier::isSyntheticRecord(m.modifier()) && m.name() != "main"
+      if written && !m.isVararg() && isCallable(OnionCodeGeneration::asmAccess(m.modifier())) {
+        collect(new Member(m.name(), m.modifier(), m.typeParameters(), m.throwsTypes(), m.returnType(), m.arguments(), m.argumentsWithDefaults()), found)
+      }
+    }
+    if !classDef.isInterface() && !Modifier::isEnum(classDef.modifier()) {
+      foreach item in classDef.constructors() {
+        val c = item as Object as TypedAST.ConstructorDefinition
+        taken.put(key("<init>", c.arguments(), c.arguments().length), 1)
+        if !c.isVararg() && isCallable(OnionCodeGeneration::asmAccess(c.modifier())) {
+          collect(new Member("<init>", c.modifier(), c.typeParameters(), c.throwsTypes(), TypedAST.BasicType::VOID as TypedAST.Type, c.arguments(), c.argumentsWithDefaults()), found)
+        }
+      }
+    }
+    if found.isEmpty() { return }
+
+    foreach overload in found {
+      val k = keyOf(overload)
+      taken.put(k, (taken.get(k) ?: 0) + 1)
+    }
+    val above = new HashSet[String]()
+    val seen = new HashSet[String]()
+    inherited(classDef.superClass(), seen, above)
+    foreach face in classDef.interfaces() { inherited(face, seen, above) }
+    foreach overload in found {
+      if taken.get(keyOf(overload)) == 1 && !above.contains(overload.member().name() + "/" + overload.count()) { emit(cw, classDef, overload) }
+    }
+  }
+}

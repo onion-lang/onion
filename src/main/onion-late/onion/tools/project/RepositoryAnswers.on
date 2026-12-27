@@ -1,0 +1,55 @@
+module onion.tools.project
+
+import {
+  java.io.IOException
+  java.net.HttpURLConnection
+  java.net.URI
+  java.util.ArrayList
+}
+
+/**
+ * Why a library was not found. Ivy says "not found" also when a repository is busy, asks for a
+ * password or cannot be reached, so each repository is asked once more for the library's POM.
+ */
+final class RepositoryAnswers {
+  static val WAIT: Int = 5000
+
+  static def meaning(status: Int): String =
+    if status == 429 { "too many requests; try again later, or add a mirror as a repository" }
+    else if status == 401 || status == 403 { "access refused" }
+    else if status >= 500 { "the server failed; try again later" }
+    else { "no library" }
+
+  /** What `root` says of `path`; null when it simply has, or has not, the file. */
+  static def answer(root: String, path: String): String? {
+    if !root.startsWith("http:") && !root.startsWith("https:") { return null }
+    val uri = URI::create(if root.endsWith("/") { root + path } else { root + "/" + path })
+    try {
+      val connection = uri.toURL().openConnection() as HttpURLConnection
+      connection.setRequestMethod("HEAD")
+      connection.setConnectTimeout(WAIT)
+      connection.setReadTimeout(WAIT)
+      try {
+        val status = connection.getResponseCode()
+        if status < 400 || status == 404 || status == 410 { return null }
+        return uri.getHost() + " answered HTTP " + status + ": " + meaning(status)
+      } finally {
+        connection.disconnect()
+      }
+    } catch error: IOException {
+      return uri.getHost() + " could not be reached: " + error
+    }
+  }
+
+public:
+  /** One line for each repository that gave no plain yes or no. */
+  static def to(roots: java.util.List[String], group: String, artifact: String, version: String): java.util.List[String] {
+    val path = group.replace('.', '/') + "/" + artifact + "/" + version + "/" + artifact + "-" + version + ".pom"
+    val lines = new ArrayList[String]()
+    foreach root in roots {
+      val said = answer(root, path)
+      if said != null { lines.add("  " + said) }
+    }
+    return lines
+  }
+}

@@ -190,6 +190,26 @@ public:
     return if only.typeArguments().length == 0 { only.raw() } else { asClassType(only) }
   }
 
+  /**
+   * The names of the methods that a class of `target` still has to write, the inherited ones included:
+   * `onSubscribe`, `onNext`, `onError`, `onComplete` for an interface that declares only the first anew.
+   */
+  static def unwritten(target: TypedAST.ClassType): java.util.List[String] {
+    val views = AppliedTypeViews::viewsOf(target)
+    val names = new ArrayList[String]()
+    foreach m in declaredAbstracts(target) { if !names.contains(m.name()) { names.add(m.name()) } }
+    for var i: Int = 0; i < views.length; i++ {
+      foreach m in declaredAbstracts(views[i]) { if !names.contains(m.name()) { names.add(m.name()) } }
+    }
+    val left = new ArrayList[String]()
+    foreach name in names {
+      var written = hasConcrete(target, name)
+      for var i: Int = 0; i < views.length; i++ { if hasConcrete(views[i], name) { written = true } }
+      if !written { left.add(name) }
+    }
+    return left
+  }
+
   /** A method's argument types under the two substitutions. */
   static def args(method: TypedAST.Method, classSubst: Subst[String, TypedAST.Type], methodSubst: Subst[String, TypedAST.Type]): TypedAST.Type[] {
     val declared = method.arguments()

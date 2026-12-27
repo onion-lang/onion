@@ -22,6 +22,7 @@ import {
   onion.compiler.typing.TypeNameResolver
   onion.compiler.typing.TypeParam
   onion.compiler.typing.TypeParamScope
+  onion.compiler.typing.HiddenClassNote
   onion.compiler.typing.UnsettledTypeNote
   onion.compiler.typing.TypingDiagnostics
   onion.compiler.typing.session.AstBindingIndex
@@ -420,7 +421,7 @@ public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
     if !reportingEnabled() { mute(() -> { report(error, node, items) }) }
     if diagnostics.enabled() && cascades(error, items) { diagnostics.noteAccounted() }
-    else { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items) ?: UnsettledTypeNote::note(error, items, typeParams_())) }
+    else { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items) ?: UnsettledTypeNote::note(error, items, typeParams_()) ?: HiddenClassNote::note(error, items, unit_(), table_())) }
   }
   def report(error: SemanticError, location: Location, items: Object[]): void {
     if !reportingEnabled() { mute(() -> { report(error, location, items) }) }

@@ -8,7 +8,11 @@ import {
   java.util.List
 }
 
-/** Runs compiled classes in memory, preferring this compilation to the parent loader. */
+/**
+ * Runs compiled classes in memory, preferring this compilation, then the class path, to the parent loader.
+ * The parent also holds the libraries that Onion's own tools use: a script that asks for a newer slf4j or
+ * gson gets its own. The platform's and Onion's classes always come from the parent.
+ */
 class OnionClassLoader(paths: URL[], parentLoader: ClassLoader) extends URLClassLoader(paths, parentLoader) {
   val pending: HashMap[String, Byte[]] = new HashMap[String, Byte[]]()
 
@@ -30,7 +34,18 @@ protected:
     synchronized (getClassLoadingLock(name)) {
       var loaded: Class[?]? = findLoadedClass(name)
       if loaded == null {
-        loaded = if pending.containsKey(name) { findClass(name) } else { super.loadClass(name, false) }
+        if pending.containsKey(name) {
+          loaded = findClass(name)
+        } else if name.startsWith("onion.") || ExplicitClasspathClassLoader::parentFirst(name) {
+          loaded = super.loadClass(name, false)
+        } else {
+          try {
+            loaded = findClass(name)
+          } catch absent: ClassNotFoundException {
+            if ExplicitClasspathClassLoader::ownLibrary(this, name) { throw absent }
+            loaded = super.loadClass(name, false)
+          }
+        }
       }
       if resolve { resolveClass(loaded!!) }
       return loaded!!

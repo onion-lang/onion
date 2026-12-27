@@ -50,10 +50,39 @@ final class OnionClosures {
 
   def isObjectResult(t: TypedAST.Type): Boolean = Objects::equals(t, host.rootClass()) || host.isUnboundedWildcard(t)
 
-  def lastTypeArgument(t: Object): TypedAST.Type? {
+  /** The type argument that a function type's result is written as: the last one, unless its method says another. */
+  def resultArgument(t: Object): TypedAST.Type? {
     val args = host.typeArguments(asType(t))
     if args.length == 0 { return null }
-    return args[args.length - 1]
+    val written = resultParameter(host.rawOf(asClassType(t)))
+    return if written >= 0 && written < args.length { args[written] } else { args[args.length - 1] }
+  }
+
+  /** Which type parameter the method of an interface gives, `0` for `Callback[R, X] { def with(h: Handle): R }`; -1 for none. */
+  static def resultParameter(raw: TypedAST.ClassType): Int {
+    val methods = AppliedTypeViews::declaredAbstracts(raw)
+    if methods.size() != 1 { return -1 }
+    return parameterIndex(raw, methods[0].returnType())
+  }
+
+  static def parameterIndex(raw: TypedAST.ClassType, t: TypedAST.Type?): Int {
+    if t == null || !isTypeVariable(t) { return -1 }
+    val parameters = raw.typeParameters()
+    for var i: Int = 0; i < parameters.length; i++ {
+      if parameters[i].name() == asTypeVariable(t).name() { return i }
+    }
+    return -1
+  }
+
+  /** Whether the method takes the interface's type parameters in order and gives the last, as `Function[T, R]` does. */
+  static def isFunctionShaped(raw: TypedAST.ClassType): Boolean {
+    val methods = AppliedTypeViews::declaredAbstracts(raw)
+    if methods.size() != 1 { return true }
+    val arguments = methods[0].arguments()
+    for var i: Int = 0; i < arguments.length; i++ {
+      if parameterIndex(raw, arguments[i]) != i { return false }
+    }
+    return parameterIndex(raw, methods[0].returnType()) == arguments.length
   }
 
   /** The lambda's parameters as the hint of E0101 rewrites them: `k, v` for `{ (k, v) -> ... }`, `(a, b)` for `{ a, b -> ... }`. */
@@ -138,7 +167,7 @@ final class OnionClosures {
     var needsReturnTypeInference = false
     var samReturnTemplate: TypedAST.Type? = null
     if inferredTarget != null && host.isApplied(asType(inferredTarget)) {
-      val last: TypedAST.Type? = lastTypeArgument(inferredTarget)
+      val last: TypedAST.Type? = resultArgument(inferredTarget)
       if last != null {
         val l = last as TypedAST.Type
         needsReturnTypeInference = isObjectResult(l) || TypeCheckingHelpers::containsTypeVariable(l)
@@ -187,7 +216,7 @@ final class OnionClosures {
     // `Function1[String, Int]` would not match `Function1[String, Object]` (#260).
     var staticType: TypedAST.ClassType = typeRef
     if inferredTarget != null && host.isApplied(asType(inferredTarget)) && inferredReturnType != null {
-      val last: TypedAST.Type? = lastTypeArgument(inferredTarget)
+      val last: TypedAST.Type? = resultArgument(inferredTarget)
       if last != null && isObjectResult(last as TypedAST.Type) { staticType = inferredTarget as TypedAST.ClassType }
     }
     // The interface that declares the method the lambda implements: `typeRef`, or the
@@ -321,7 +350,7 @@ final class OnionClosures {
   /** Whether the lambda is a local `def` whose type is `Nothing`. */
   def givesNothing(node: AST.ClosureExpression, function: TypedAST.ClassType): Boolean {
     if Objects::isNull(node.returns()) { return false }
-    val last: TypedAST.Type? = lastTypeArgument(function)
+    val last: TypedAST.Type? = resultArgument(function)
     return last != null && (last as TypedAST.Type).isBottomType()
   }
 
@@ -501,8 +530,15 @@ final class OnionClosures {
     return false
   }
 
+  /**
+   * How the lambda fits the one method of `target`: 1 it does; 0 only its result does not (a value where
+   * nothing is returned, or none where one is); -2 it cannot, whatever its body gives; -1 not known.
+   */
   def matchesSamOrUnknown(node: AST.ClosureExpression, context: LocalContext, target: TypedAST.Type): Int {
     if !isClassType(target) { return -1 }
+    // A lambda writes one method: an interface that asks for more takes no lambda.
+    val unwritten = AppliedTypeViews::unwritten(asClassType(target))
+    if unwritten.size() > 1 && !unwritten.contains(node.mname()) { return -2 }
     val ct = AppliedTypeViews::functionalView(asClassType(target))
     val raw = host.rawOf(ct)
     val abstracts = new ArrayList[TypedAST.Method]()
@@ -521,7 +557,7 @@ final class OnionClosures {
       if sam == null && m.name() == single && m.arguments().length == arity { sam = m }
     }
     // No abstract method of the lambda's arity: it cannot fit, whatever its body (#2823).
-    if sam == null { return 0 }
+    if sam == null { return -2 }
     val s = sam as TypedAST.Method
     val classSubst = TypeSubstitution::classSubstitution(asType(ct))
     val samReturn = host.substitute(s.returnType(), classSubst, true)
@@ -632,7 +668,7 @@ final class OnionClosures {
   def inferFunctionType(rawType: TypedAST.ClassType, argTypes: TypedAST.Type[], inferredReturnType: TypedAST.Type?): TypedAST.ClassType {
     if inferredReturnType == null && !rawType.isInterface() { return rawType }
     val base = host.rawOf(rawType)
-    if host.typeParameterCount(base) != argTypes.length + 1 { return withResult(rawType, inferredReturnType) }
+    if host.typeParameterCount(base) != argTypes.length + 1 || !isFunctionShaped(base) { return withResult(rawType, inferredReturnType) }
     var ret = asType(host.rootClass())
     if inferredReturnType != null && !host.isVoid(inferredReturnType as TypedAST.Type) { ret = inferredReturnType as TypedAST.Type }
     val typeArgs = new TypedAST.Type[argTypes.length + 1]

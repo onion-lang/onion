@@ -11,9 +11,16 @@ import {
 
 /** Look in the explicit classpath first, except for platform classes. */
 final class ExplicitClasspathClassLoader(urls: URL[], parent: ClassLoader) extends URLClassLoader(urls, parent) {
-  static def parentFirst(name: String): Boolean =
-    name.startsWith("java.") || name.startsWith("javax.") || name.startsWith("jdk.") ||
+  internal static def parentFirst(name: String): Boolean =
+    name.startsWith("java.") || name.startsWith("org.w3c.dom.") || name.startsWith("org.xml.sax.") || name.startsWith("javax.") || name.startsWith("jdk.") ||
       name.startsWith("sun.") || name.startsWith("com.sun.")
+
+  /**
+   * Whether `name` belongs to a library that `own` has a copy of: slf4j 1.7 without a logger must not find
+   * the logger of Onion's tools, which was written for the tools' slf4j.
+   */
+  internal static def ownLibrary(own: URLClassLoader, name: String): Boolean =
+    name.startsWith("org.slf4j.") && own.findResource("org/slf4j/LoggerFactory.class") != null
 
 protected:
   override def loadClass(name: String, resolve: Boolean): Class[?] {
@@ -27,6 +34,7 @@ protected:
           try {
             loaded = findClass(name)
           } catch absent: ClassNotFoundException {
+            if ownLibrary(this, name) { throw absent }
             loaded = super.loadClass(name, false)
           }
         }

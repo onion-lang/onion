@@ -1,0 +1,26 @@
+import { regression.CompilerSuite }
+
+/** `Files::readString` after `import { java.nio.file.* }`: the error says which `Files` is meant. */
+class HiddenClassHintSpec extends CompilerSuite {
+  def said(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("the class of the wildcard import is named where it has the method") {
+      val text = said("import { java.nio.file.* }\nprintln(Files::readString(Path::of(\"a\")))")
+      assert(text.contains("java.nio.file.Files"), text)
+      assert(text.contains("onion.Files"), text)
+    }
+
+    test("the import that the hint names mends it") {
+      assertEquals([], errorCodes("import { java.nio.file.*; java.nio.file.Files }\nprintln(Files::readString(Path::of(\"a\")))", "Test.on", 10))
+    }
+
+    test("no hint where neither has it") {
+      val text = said("import { java.nio.file.* }\nprintln(Files::frobnicate(1))")
+      assert(!text.contains("java.nio.file.Files"), text)
+    }
+  }
+}
+
+new HiddenClassHintSpec().run()

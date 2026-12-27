@@ -16,10 +16,15 @@ import {
  * variables in those places, for `OpenTypeVariables` to settle.
  */
 final class OpenResults {
-  /** The declared result type of the call behind `term`, whose own type is `made`; null when there is no such call. */
-  static def methodOf(term: TypedAST.Term): TypedAST.Method? {
+  static def uncast(term: TypedAST.Term): TypedAST.Term {
     var inner = term
     while inner is TypedAST.AsInstanceOf { inner = (inner as TypedAST.AsInstanceOf).target() }
+    return inner
+  }
+
+  /** The declared result type of the call behind `term`, whose own type is `made`; null when there is no such call. */
+  static def methodOf(term: TypedAST.Term): TypedAST.Method? {
+    val inner = uncast(term)
     if inner is TypedAST.CallStatic { return (inner as TypedAST.CallStatic).method() }
     if inner is TypedAST.Call { return (inner as TypedAST.Call).method() }
     return null
@@ -67,7 +72,39 @@ public:
   }
 
   /** The type of `term` with a variable in each place its call left open; null when nothing is open. */
-  static def openForm(term: TypedAST.Term, known: java.util.Map[TypedAST.Term, TypedAST.Type], rootClass: TypedAST.ClassType): TypedAST.Type? {
+  static def openForm(term: TypedAST.Term, known: java.util.Map[TypedAST.Term, TypedAST.Type], rootClass: TypedAST.ClassType): TypedAST.Type? =
+    formOf(term, known, rootClass, false)
+
+  /** As `openForm`, where `[]` and `[:]` leave their elements open too: `Result[List[?], ?]` for `Result::ok([])`. */
+  static def openFormWithEmpty(term: TypedAST.Term, known: java.util.Map[TypedAST.Term, TypedAST.Type], rootClass: TypedAST.ClassType): TypedAST.Type? =
+    formOf(term, known, rootClass, true)
+
+private:
+  static def variable(index: Int, rootClass: TypedAST.ClassType): TypedAST.Type =
+    asType(new TypedAST.TypeVariableType("left$" + index, rootClass, TypedAST.Nullability::valueOf("Platform")))
+
+  /** The type of the `[]` or `[:]` that alone says what `name` is in `call`; null when there is none. */
+  static def emptyThatGives(call: TypedAST.Term, method: TypedAST.Method, name: String): TypedAST.Type? {
+    val inner = uncast(call)
+    if !(inner is TypedAST.CallStatic) { return null }
+    val given = (inner as TypedAST.CallStatic).parameters()
+    val formals = method.arguments()
+    if given.length != formals.length { return null }
+    var found: TypedAST.Type? = null
+    for var i: Int = 0; i < formals.length; i++ {
+      if !mentions(formals[i], name) { continue }
+      if found != null || !isTypeVariable(formals[i]) { return null }
+      val argument = uncast(given[i])
+      val empty = (argument is TypedAST.ListLiteral && (argument as TypedAST.ListLiteral).elements().length == 0) ||
+        (argument is TypedAST.MapLiteral && (argument as TypedAST.MapLiteral).keys().length == 0)
+      if !empty { return null }
+      found = argument.`type`()
+    }
+    return found
+  }
+
+  static def formOf(term: TypedAST.Term, known: java.util.Map[TypedAST.Term, TypedAST.Type], rootClass: TypedAST.ClassType,
+                    withEmpty: Boolean): TypedAST.Type? {
     val last = lastOf(term)
     val noted: TypedAST.Type? = known.get(last)
     if noted != null { return noted }
@@ -89,16 +126,26 @@ public:
       if !isTypeVariable(written[i]) { continue }
       val name = asTypeVariable(written[i]).name()
       if !names.contains(name) || !(given[i] === rootClass) { continue }
+      val empty = if withEmpty { emptyThatGives(last, m, name) } else { null }
+      if empty != null && isApplied(empty as TypedAST.Type) {
+        val literal = asApplied(empty as TypedAST.Type)
+        val elements = new TypedAST.Type[literal.typeArguments().length]
+        for var k: Int = 0; k < elements.length; k++ { elements[k] = variable(1000 + i * 10 + k, rootClass) }
+        arguments[i] = asType(AppliedTypeViews::appliedType(literal.raw(), elements))
+        open = true
+        continue
+      }
       var fixed = false
       foreach formal in m.arguments() { if mentions(formal, name) { fixed = true } }
       if fixed { continue }
-      if !variables.containsKey(name) { variables.put(name, asType(new TypedAST.TypeVariableType("left$" + variables.size(), rootClass, TypedAST.Nullability::valueOf("Platform")))) }
+      if !variables.containsKey(name) { variables.put(name, variable(variables.size(), rootClass)) }
       arguments[i] = variables.get(name) as TypedAST.Type
       open = true
     }
     return if open { asType(AppliedTypeViews::appliedType(declared.raw(), arguments)) } else { null }
   }
 
+public:
   /** `t` with `Object` where a variable is still open. */
   static def closed(t: TypedAST.Type, rootClass: TypedAST.ClassType): TypedAST.Type {
     if isLeft(t) { return asType(rootClass) }

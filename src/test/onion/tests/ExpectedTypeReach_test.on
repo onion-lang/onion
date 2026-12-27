@@ -1,0 +1,53 @@
+import { regression.ShellSuite }
+
+/** The type a call is to have reaches what stands inside it: a start value, a lambda, a `new`. */
+class ExpectedTypeReachSpec extends ShellSuite {
+  val step: String = "record Step[T](v: T, i: Int)\n"
+  val pick: String = "def pick[R](a: R, f: () -> R): R = if a == null { a } else { f() }\n"
+
+  def lines(program: String): String = captureScript(program, "None", []).output().trim().replace("\r", "").replace("\n", " ")
+
+public:
+  def this {
+    test("a fold that starts with Result::ok gives the declared Result") {
+      assertEquals(lines("def add(o: Int, e: Int): Result[Int, String] = if e > 5 { Result::err(\"big\") } else { Result::ok(o + e) }\n" +
+        "def all(es: List[Int]): Result[Int, String] = es.fold(Result::ok(0)) { r, e -> r.flatMap { o -> add(o, e) } }\n" +
+        "val r: Result[Int, String] = [1, 9].fold(Result::ok(0)) { r, e -> r.flatMap { o -> add(o, e) } }\n" +
+        "println(all([1, 2]))\nprintln(r)"), "Ok(value=3) Err(error=big)")
+    }
+
+    test("a fold that starts with Option::none gives the declared Option") {
+      assertEquals(lines("val last: Option[Int] = [1, 2].fold(Option::none()) { o, e -> Option::some(e) }\nprintln(last)"), "Some(value=2)")
+    }
+
+    test("an empty list or map inside the start takes its elements from the declared type") {
+      assertEquals(lines("val xs: Result[List[Int], String] = [1, 2].fold(Result::ok([])) { r, e -> r.map { a -> a + [e] } }\n" +
+        "val m: Option[Map[String, Int]] = [1].fold(Option::some([:])) { o, e -> o.map { m -> m + [\"a\": e] } }\n" +
+        "println(xs)\nprintln(m)"), "Ok(value=[1, 2]) Some(value={a=1})")
+    }
+
+    test("a lambda beside Result::ok may give an error of the declared type") {
+      assertEquals(lines(pick + "val r: Result[Int, String] = pick(Result::ok(1)) { Result::err(\"x\") }\nprintln(r)"), "Err(error=x)")
+      assertEquals(lines("def run[R](a: R, f: Int -> R): R = if a == null { a } else { f(1) }\n" +
+        "val r: Result[Int, String] = run(Result::ok(1)) { i -> if i > 1 { Result::ok(i) } else { Result::err(\"x\") } }\nprintln(r)"), "Err(error=x)")
+    }
+
+    test("a call that has to give an Object keeps its own type inside") {
+      assertEquals(lines("val o: Object = [1].fold(Result::ok(0)) { r, e -> r.map { t -> t + e } }\nprintln(o)"), "Ok(value=1)")
+    }
+
+    test("new takes its type arguments from a nullable type too") {
+      assertEquals(lines(step + "val s: Step[List[Int]]? = new Step([], 1)\nprintln(s)"), "Step(v=[], i=1)")
+      assertEquals(lines(step + "class P[T](val run: Int -> Step[T]?) {}\n" +
+        "val p: P[List[Int]] = new P(i -> new Step([], i))\nprintln(p.run(2))"), "Step(v=[], i=2)")
+      assertEquals(lines(step + "def show(s: Step[Long]?): Long = s!!.v()\nprintln(show(new Step(1, 2)))"), "1")
+    }
+
+    test("what does not fit the declared type is still an error") {
+      assertEquals(errorCodes("val r: Result[String, String] = [1].fold(Result::ok(0)) { r, e -> r }", "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes("val r: Result[Int, String] = [1].fold(Result::ok([])) { r, e -> r }", "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes(step + "val s: Step[Int]? = new Step(\"a\", 1)", "Test.on", 10), ["E0021"])
+    }
+  }
+}
+new ExpectedTypeReachSpec().run()

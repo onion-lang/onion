@@ -299,6 +299,7 @@ final class OnionConstraints {
     if !returnContext && primitiveGiven(actual) == null { givenPrimitive.remove(name) }
     if prev === bound { return }
     var merged: TypedAST.Type? = mergeNullability(prev, bound)
+    if merged == null && (OpenResults::hasLeft(prev) || OpenResults::hasLeft(bound)) { merged = host.agreed(prev, bound) }
     if merged == null { merged = mergeBoxedNullable(prev, bound) }
     val settled: TypedAST.Type? =
       if merged == null && !returnContext && !viaView && joins { settledOn(name, prev, bound, actual, before, wasExact, exact) } else { null }
@@ -575,7 +576,7 @@ final class OnionConstraints {
       var returnFitsArgs = !names.isEmpty()
       foreach n in names { if !argFixed.containsKey(n) { returnFitsArgs = false } }
       if returnFitsArgs {
-        val argReturn = host.substituteWith(formalReturn, argFixed, false)
+        val argReturn = OpenResults::closed(host.substituteWith(formalReturn, argFixed, false), rootClass)
         returnFitsArgs = !expectedReturn.isBasicType() && TypedAST.TypeRules::isAssignable(expectedReturn, argReturn) && appliedViewFits(expectedReturn, argReturn)
       }
       if !returnFitsArgs { unify(formalReturn, expectedReturn, callNode, true, false) }
@@ -598,6 +599,10 @@ final class OnionConstraints {
       names.removeAll(inferred.keySet())
       if !names.isEmpty() { unify(formalArgs[i], typeOf(args[i]), callNode, false, false) }
     }
+    close(inferred)
+    close(inferredFromArgs)
+    close(lowerConstraints)
+    close(upperConstraints)
     readBounds()
   }
 
@@ -608,7 +613,11 @@ final class OnionConstraints {
   def givenBy(arg: TypedAST.Term, index: Int, formals: TypedAST.Type[]): TypedAST.Type {
     val own = typeOf(arg)
     val expected: TypedAST.Type? = host.expectedReturn()
-    if expected == null || !isNullable(expected as TypedAST.Type) { return own }
+    if expected == null { return own }
+    // `Result::ok(0)` leaves a place open, which the expected type fills.
+    val unfilled: TypedAST.Type? = host.openForm(arg)
+    if unfilled != null { return unfilled as TypedAST.Type }
+    if !isNullable(expected as TypedAST.Type) { return own }
     if !(arg is TypedAST.NewClosure) || !(arg as TypedAST.NewClosure).producesOnlyNull() { return own }
     if !isApplied(formals[index]) || !isApplied(own) || !isFunctionType(asApplied(formals[index]).raw()) { return own }
     val wanted = argumentsOf(asApplied(formals[index]))
@@ -625,6 +634,14 @@ final class OnionConstraints {
     val open = java.util.Arrays::copyOf(given, given.length)
     open[open.length - 1] = TypedAST.NullType::NULL
     return new TypedAST.AppliedClassType(asApplied(own).raw(), open)
+  }
+
+  /** `Object` in each place that an argument left open and nothing filled. */
+  def close(known: HashMap[String, TypedAST.Type]): void {
+    foreach tp in typeParams {
+      val t: TypedAST.Type? = known.get(tp.name())
+      if t != null && OpenResults::hasLeft(t as TypedAST.Type) { known.put(tp.name(), OpenResults::closed(t as TypedAST.Type, rootClass)) }
+    }
   }
 
   /** Whether an argument is `[[]]` in a call that is to give a known type: `val rows: List[List[Int]] = xs.fold([[]]) { .. }`. */

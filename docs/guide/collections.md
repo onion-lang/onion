@@ -117,6 +117,17 @@ def add(s: State, n: Int): State = s match {
 val end = [1, 2].fold(new State.Empty()) { s, n -> add(s, n) }    // State
 ```
 
+A start such as `Result::ok(0)` does not say what its error is. Declare the result, and that type fills the gap:
+
+```onion
+def digit(s: String): Result[Int, String] =
+  if s.matches("[0-9]") { Result::ok(s.toInt()) } else { Result::err("not a digit: " + s) }
+
+val sum: Result[Int, String] = ["1", "2"].fold(Result::ok(0)) { acc, s ->
+  acc.flatMap { n -> digit(s).map { d -> n + d } }
+}
+```
+
 A lambda that only calls methods on `acc`, such as `acc.add(x)`, does not say it: declare the type then.
 
 ## Pipelines

@@ -1137,7 +1137,10 @@ extension Int {
 
 extension Long {
   // Throws ArithmeticException when the value is no Int; `n as Int` drops the high bits instead.
-  def toInt(): Int = Math::toIntExact(this)
+  def toInt(): Int {
+    if (this as Int) as Long != this { throw new ArithmeticException("no Int holds " + this) }
+    return this as Int
+  }
   def toDouble(): Double = this as Double
   def toBigDecimal(): java.math.BigDecimal = java.math.BigDecimal::valueOf(this)
 

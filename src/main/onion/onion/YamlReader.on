@@ -771,14 +771,19 @@ private:
 
   /**
    * The index of the ':' that ends a key, or -1: a colon before a space, or at the very end.
-   * Skips what is inside "..." anywhere, and inside '...' when the line starts with it.
+   * Skips what is inside "..." anywhere, and inside '...' when the line starts with it. A `"` that
+   * nothing closes, as in `5" pipe: 3`, is a character.
    */
-  static def keySeparator(line: String): Int {
+  static def keySeparator(line: String): Int = keySeparator(line, true)
+
+  static def keySeparator(line: String, quotesInside: Boolean): Int {
     var i = 0
     while i < line.length() {
       val c = line.charAt(i)
-      if c == '"' || (c == '\'' && i == 0) {
-        i = closingQuote(line, i)
+      if (c == '"' && (quotesInside || i == 0)) || (c == '\'' && i == 0) {
+        val close = closingQuote(line, i)
+        if close >= line.length() && i > 0 { return keySeparator(line, false) }
+        i = close
       } else if c == ':' && (i + 1 == line.length() || isSpace(line.charAt(i + 1))) {
         return i
       } else if c == '#' && i > 0 && isSpace(line.charAt(i - 1)) {

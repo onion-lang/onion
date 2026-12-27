@@ -509,6 +509,7 @@ list.filter { x -> x > 0 }
 // A method where a function is expected: static, or instance (receiver first)
 xs.map(Json::parse)
 xs.map(String::trim)
+xs.forEach(log::add)   // a method of the object in a `val`, or `this::add`
 ```
 
 ### Advanced Features

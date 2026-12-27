@@ -454,8 +454,8 @@ public:
 }
 ```
 
-Fix: use `.` for an instance call (`s.length()`); `::` is only for a type's
-static members. A real type with the same name as a local still resolves
+Fix: use `.` for an instance call (`s.length()`). `s::length` without parentheses is a function,
+where a function is expected and `s` is not a `var` (`xs.map(s::concat)`). A real type with the same name as a local still resolves
 correctly — this only fires when `::` is applied to a variable.
 
 ### `E0091` — Class used as a value

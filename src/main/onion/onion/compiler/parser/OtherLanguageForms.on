@@ -87,6 +87,9 @@ public:
     if found == "downTo" && afterValue { return hint("a downTo b", "(b..a).reversed()") }
     if found == "until" && afterValue { return hint("a until b", "a..<b") }
     if found == "if" && ReturnBefore.matcher(before).find() { return hint("return x if c", "if c { return x }") }
+    if found == "if" && afterValue && re"\A\s*if\s+[^{]+\selse\s+[^\s{]".matcher(sourceLine.substring(before.length())).find() {
+      return hint("a if c else b", "if c { a } else { b }")
+    }
     if found == ":" && TypedParts.matcher(before).find() { return hint("val (a, b): T = ...", "val (a, b) = ...") }
     if found == "{" && before.trim().endsWith("}") && TwoLambdas.matcher(before).find() {
       return hint("f { ... } { ... }", "f({ ... }, { ... })")

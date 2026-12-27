@@ -60,6 +60,13 @@ public:
       }
     }
 
+    test("a format after a comma is told where it goes") {
+      foreach bad in ["x,04x", "x,.2f", "x,8.2f", "x,d"] {
+        val found = errorMessages("val x = 5.0\nIO::println(\"#" + "{" + bad + "}\")\n", "F.on", 10)
+        assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format")], bad)
+      }
+    }
+
     test("a string has no number format") {
       assertFailure(-1, value("${\"a\":.2f}"))
     }

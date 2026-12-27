@@ -47,6 +47,7 @@ and start it with `onion totals.on`.
 | `Math.max(1, 2)`, `System.out` | `Math::max(1, 2)`, `System::out` |
 | `String.class` | `String::class` |
 | `String::trim` as a function | `String::trim` |
+| `log::add`, `this::add` | `log::add`, `this::add` |
 | `"a" + x + "b"` | the same, or `"a#{x}b"` |
 | `import java.util.*;` | `import { java.util.* }` |
 | `catch (IOException e)` | `catch e: IOException` |

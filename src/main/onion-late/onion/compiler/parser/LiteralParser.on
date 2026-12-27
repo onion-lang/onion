@@ -404,6 +404,13 @@ protected:
     return fail()
   }
 
+  /** `#{x:%d}`, and `#{x,04x}`, which has a comma where the `:` goes. */
+  def badFormat(t: Token): OnionParser.Fail {
+    val at = p(t)
+    adoptFailure(new Location(at.line(), at.column()), OnionParser::InterpolationFormatMarker(), new LinkedHashSet[JInteger]())
+    return fail()
+  }
+
   /** What may follow an interpolation's term: nothing, or `,width` (`#{x,8}` pads right-aligned to 8,
    *  `#{x,-8}` left-aligned; #3207). Anything else (`#{ 1 2 }`, `#{ (1)(2) }`) is a syntax error,
    *  never silently dropped (#3166). Returns the width, or 0 for none. */
@@ -413,6 +420,7 @@ protected:
       next()
       val neg = kind(1) == K::MINUS
       if neg { next() }
+      if isId(kind(1)) || kind(1) == K::FLOAT { throw badFormat(peek(1)) } // `#{x,.2f}`: a format goes after `:`
       if kind(1) != K::INTEGER {
         recordExpected(K::INTEGER)
         throw fail()
@@ -421,15 +429,12 @@ protected:
       if given == null { throw badWidth(peek(1)) }
       width = given!!.intValue()
       next()
+      if isId(kind(1)) || kind(1) == K::FLOAT { throw badFormat(peek(1)) } // `#{x,04x}`
     }
     val k = kind(1)
-    if k == K::COLON {
-      val at = p(peek(1))
-      adoptFailure(new Location(at.line(), at.column()), OnionParser::InterpolationFormatMarker(), new LinkedHashSet[JInteger]())
-      throw fail()
-    }
+    if k == K::COLON { throw badFormat(peek(1)) }
     if k != K::EOF && k != K::EOL {
-      recordExpected(K::EOF)
+      recordExpected(K::RBRACE)
       throw fail()
     }
     return width

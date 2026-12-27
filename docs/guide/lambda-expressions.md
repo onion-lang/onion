@@ -256,9 +256,23 @@ val ages = ["31", "7"].map(String::toInt)    // built-in and your own extension 
 val larger: (Int, Int) -> Int = Math::max
 ```
 
+For a method of one object, write the object's name, or `this`, before `::`:
+
+```onion
+val seen: List[Int] = []
+[1, 2, 3].forEach(seen::add)                 // n -> seen.add(n)
+
+class Greeter(val greeting: String) {
+public:
+  def greet(name: String): String = greeting + ", " + name
+  def all(names: List[String]): List[String] = names.map(this::greet)
+}
+```
+
 - A static method takes the function's arguments. An instance or extension method takes its receiver first.
 - A static method is chosen when both kinds have the name.
 - As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.
+- The object must be in a `val`, a parameter or a field that never changes. For a `var`, write a lambda.
 - A static field, or a function that returns a value without arguments, is still that value.
 - `val f = String::trim` is E0004 and `val f = twice` is E0002, because nothing says which function
   type is meant.

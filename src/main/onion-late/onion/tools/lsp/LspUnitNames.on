@@ -581,7 +581,11 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
   }
 
   def staticMember(m: AST.StaticMemberSelection, scope: LspNames): void {
-    typeNode(m.typeRef(), scope)
+    // `val f: Int -> Unit = log::add`: `log` is a variable where no type has the name.
+    val desc: Object = m.typeRef().desc()
+    val name = if desc is AST.ReferenceType { (desc as AST.ReferenceType).name() } else { "" }
+    if scope.find(name) != null { simpleName(words.near(m.typeRef().location()), name, null, scope) }
+    else { typeNode(m.typeRef(), scope) }
     val found = member(bound(m), m.name())
     if found != null { index.use(words, nameWord(m, m.name()), found) }
   }

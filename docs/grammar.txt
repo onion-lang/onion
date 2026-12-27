@@ -143,7 +143,8 @@ expression            ::= ... (see parser for full precedence table)
 primary               ::= id
                        | id type_arguments '(' arguments? ')'
                        | id '(' arguments? ')'
-                       | type '::' id
+                       | type '::' id                                 (* or a variable's name: a method as a function *)
+                       | 'this' '::' id
                        | type '::' id '(' arguments? ')'
                        | type '::' id type_arguments '(' arguments? ')'
                        | 'new' type ('[' terms? ']' | ['(' arguments? ')'] (object_body | trailing_lambda)?)   (* no object_body in a condition; the lambda has an arrow *)

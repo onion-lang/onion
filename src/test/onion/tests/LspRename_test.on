@@ -34,6 +34,18 @@ c.count()
       assert(edits.stream().anyMatch((e: TextEdit) -> e.getRange().getStart().getLine() == 3 && e.getNewText() == "Ticker"))
     }
 
+    test("renames a variable where it stands before ::") {
+      val server = newServer(new RecordingClient())
+      val service = server.getTextDocumentService() as OnionTextDocumentService
+      openDocument(service, "file:///test.on", """val seen: List[Int] = []
+[1].forEach(seen::add)
+val f: Int -> Boolean = seen::contains
+println(f(1))
+""")
+      val edits = rename(service, "file:///test.on", 0, 5, "found")!!.getChanges().get("file:///test.on")
+      assertEquals(edits.toList.map { e -> e.getRange().getStart().getLine() }.sorted(), [0, 1, 2])
+    }
+
     test("returns null when cursor is not on a word") {
       val client = new RecordingClient()
       val server = newServer(client)

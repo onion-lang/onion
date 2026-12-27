@@ -1074,6 +1074,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "printf" => return "print(\"%d\".formatted(n))` / `print(\"#" + "{x:.2f}\")"
       case "readLine" => return if args.startsWith("String") { "IO::input(prompt)" } else { null }
       case "println" | "print" => return if args.contains(",") { name + "(\"#" + "{a} #" + "{b}\")" } else { null }
+      case "require" | "check" | "precondition" =>
+        return "if !ok { throw new IllegalArgumentException(\"...\") }` / `def f(n: Int): Int requires n > 0 = ..."
+      case "error" | "panic" | "fail" | "raise" => return if args == "String" { "throw new IllegalStateException(\"...\")" } else { null }
+      case "TODO" | "todo" | "unimplemented" | "unreachable" => return "throw new UnsupportedOperationException(\"...\")"
+      case "sorted" => return "xs.sorted()"
+      case "enumerate" => return "foreach (i, x) in xs.withIndex { ... }"
+      case "zip" => return "xs.zip(ys)"
+      case "open" => return "file(path).text()` / `Files::eachLine(path) { line -> ... }"
+      case "typeof" | "type" => return "x.getClass()` / `x is String"
       case "loop" | "forever" => return "while true { ... }"
       case "repeat" => return "foreach i in 0..<n { ... }"
       case "listOf" | "mutableListOf" | "arrayOf" | "List" => return "[1, 2]"

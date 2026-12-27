@@ -43,6 +43,29 @@ public:
         found.map { d -> d.split(": expected")[0] })
     }
 
+    test("each row on its own keeps the good ones beside the bad ones") {
+      val rows = Csv::parseEach("id,orderDate,amount,kind\n1,2026-01-02,1,FOOD\nx,2026-01-03,2,RENT\n3,2026-01-04,3,RENT\n", Order::doc())
+      assertEquals(3, rows.size)
+      assertEquals([1, 3], Outcome::values(rows).map { o -> o.id() })
+      assertEquals(1, Outcome::defects(rows).size)
+      assert(Outcome::defects(rows)[0].toString().startsWith("<input>:3: id"))
+      assertEquals(1, Csv::parseEach("id\n1\n2\n", Order::doc()).size)
+      assertEquals(0, Csv::parseEach("id,orderDate,amount,kind\n", Order::doc()).size)
+    }
+
+    test("a file read as records, one at a time") {
+      val path = Files::createTempFile("orders", ".csv")
+      try {
+        Files::writeText(path, "id,orderDate,amount,kind\n1,2026-01-02,1,FOOD\nx,2026-01-03,2,RENT\n3,2026-01-04,3,RENT\n")
+        val seen = Csv::withRecords(path, Order::doc()) { orders ->
+          [orders.count { o -> o.isBad() }, orders.mapNotNull { o -> o.orNull() }.sumBy { o -> o.id() }]
+        }
+        assertEquals([1, 4], seen)
+      } finally {
+        Files::delete(path)
+      }
+    }
+
     test("a missing column is reported once, an ambiguous one too, and an exact name wins") {
       assertEquals(["<input>:1: orderDate: expected a column, found absent"], defects("id,amount,kind\n1,1,FOOD\n2,1,FOOD\n"))
       assertEquals(["<input>:1: id: expected one column, found 2 columns"], defects("ID,Id,orderDate,amount,kind\n"))

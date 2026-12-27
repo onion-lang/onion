@@ -91,34 +91,12 @@ public:
 
   /** The same, for a text whose defects should name `source`, a file for instance. */
   static def parse[T](text: String?, shape: Shape[T], source: String): Outcome[List[T]] {
-    val reader = rowShape("parse", shape)
-    val rows = new CsvSource(null, (text ?: "").toCharArray())
+    val rows = new CsvRecords[T](new CsvSource(null, (text ?: "").toCharArray()), rowShape("parse", shape), source)
     val values: List[T] = new ArrayList[T]()
     val problems: List[Defect] = new ArrayList[Defect]()
-    val header: List[String] = rows.next() ?: new ArrayList[String]()
-    val columns = new LinkedHashMap[String, Int]()
-    foreach name in reader.componentNames() {
-      val found = columnsNamed(header, name)
-      if found.size > 1 {
-        problems.add(Defect::at(Origin::atLine(source, 1), name, "one column", "" + found.size + " columns"))
-      } else if found.size == 1 {
-        columns.put(name, found[0])
-      } else if reader.isRequired(name) {
-        problems.add(Defect::at(Origin::atLine(source, 1), name, "a column", "absent"))
-      }
-    }
-    if !problems.isEmpty() { return Outcome::bad(problems) }
     while true {
-      val line = rows.lineNumber()
-      val row: List[String]? = rows.next()
-      if row == null { break }
-      if row.size == 1 && row[0].isEmpty() && header.size > 1 { continue }
-      val cells = new LinkedHashMap[String, String]()
-      foreach column in columns.entrySet() {
-        val at = column.getValue().intValue()
-        cells.put(column.getKey(), if at < row.size { row[at] } else { "" })
-      }
-      val read = reader.readCells(cells, Origin::atLine(source, line))
+      val read: Outcome[T]? = rows.next()
+      if read == null { break }
       if read.isOk() { values.add(read.get()) } else { problems.addAll(read.defects()) }
     }
     if !problems.isEmpty() { return Outcome::bad(problems) }
@@ -126,26 +104,38 @@ public:
   }
 
   /**
+   * Each row on its own, for when the good rows are worth having beside bad ones:
+   *
+   *   val rows = Csv::parseEach(text, Order::doc())
+   *   val orders = Outcome::values(rows)
+   *   val problems = Outcome::defects(rows)
+   *
+   * A header without a column the record needs leaves nothing to read: the only outcome says so.
+   */
+  static def parseEach[T](text: String?, shape: Shape[T]): List[Outcome[T]] = parseEach(text, shape, "<input>")
+
+  /** The same, for a text whose defects should name `source`. */
+  static def parseEach[T](text: String?, shape: Shape[T], source: String): List[Outcome[T]] {
+    val rows = new CsvRecords[T](new CsvSource(null, (text ?: "").toCharArray()), rowShape("parseEach", shape), source)
+    val out: List[Outcome[T]] = new ArrayList[Outcome[T]]()
+    while true {
+      val read: Outcome[T]? = rows.next()
+      if read == null { return out }
+      out.add(read as Outcome[T])
+    }
+    return out
+  }
+
+  /**
    * The rows of a file, read one at a time while `body` asks for them, for a file too large to hold:
    * `Csv::withRows(path) { rows -> rows.count { r -> r[2] == "paid" } }`. Gives what `body` returns,
    * and closes the file then. The rows can be read again inside `body`, not after it.
    */
-  static def withRows[T](path: String, body: Lazy[List[String]] -> T): T throws IOException {
-    val opened: List[Reader] = new ArrayList[Reader]()
-    try {
-      return body(new Lazy[List[String]](() -> {
-        val reader: Reader = new InputStreamReader(new FileInputStream(path), StandardCharsets::UTF_8)
-        opened.add(reader)
-        val source = new CsvSource(reader, new Char[8192])
-        new Lazy.Flow[List[String]]((out) -> {
-          val row: List[String]? = source.next()
-          if row == null { false } else { out.give(row as List[String]) }
-        })
-      }))
-    } finally {
-      foreach reader in opened { reader.close() }
-    }
-  }
+  static def withRows[T](path: String, body: Lazy[List[String]] -> T): T throws IOException =
+    streaming(path, (source: CsvSource) -> new Lazy.Flow[List[String]]((out) -> {
+      val row: List[String]? = source.next()
+      if row == null { false } else { out.give(row as List[String]) }
+    }), body)
 
   static def withRows[T](path: java.nio.file.Path, body: Lazy[List[String]] -> T): T throws IOException = withRows(path.toFile().getPath(), body)
 
@@ -159,6 +149,28 @@ public:
       new Lazy.Flow[Map[String, String]]((out) ->
         if from.hasNext() { out.give(header.read(from.next(), out.given() + 1)) } else { false })
     })))
+
+  /**
+   * The rows of a file as records, one at a time, for a file too large to hold. Each is an `Outcome`,
+   * so a bad row does not stop the others:
+   *
+   *   Csv::withRecords("orders.csv", Order::doc()) { orders ->
+   *     orders.mapNotNull { o -> o.orNull() }.sumBy { o -> o.qty }
+   *   }
+   */
+  static def withRecords[T, R](path: String, shape: Shape[T], body: Lazy[Outcome[T]] -> R): R throws IOException {
+    val reader = rowShape("withRecords", shape)
+    return streaming(path, (source: CsvSource) -> {
+      val rows = new CsvRecords[T](source, reader, path)
+      new Lazy.Flow[Outcome[T]]((out) -> {
+        val read: Outcome[T]? = rows.next()
+        if read == null { false } else { out.give(read as Outcome[T]) }
+      })
+    }, body)
+  }
+
+  static def withRecords[T, R](path: java.nio.file.Path, shape: Shape[T], body: Lazy[Outcome[T]] -> R): R throws IOException =
+    withRecords(path.toFile().getPath(), shape, body)
 
   /**
    * Serializes rows to CSV text. Fields containing a comma, quote or
@@ -253,6 +265,20 @@ public:
 private:
   def this { }
 
+  /** Runs `body` on what `flow` reads out of a file, which is opened anew for each pass and closed at the end. */
+  static def streaming[E, R](path: String, flow: CsvSource -> Lazy.Flow[E], body: Lazy[E] -> R): R throws IOException {
+    val opened: List[Reader] = new ArrayList[Reader]()
+    try {
+      return body(new Lazy[E](() -> {
+        val reader: Reader = new InputStreamReader(new FileInputStream(path), StandardCharsets::UTF_8)
+        opened.add(reader)
+        flow(new CsvSource(reader, new Char[8192]))
+      }))
+    } finally {
+      foreach reader in opened { reader.close() }
+    }
+  }
+
   static def rowShape[T](caller: String, shape: Shape[T]): MappedShape[T] {
     val given = shape as Object
     if !(given is MappedShape) || !(given as MappedShape[T]).isScalar() {
@@ -263,7 +289,7 @@ private:
   }
 
   /** Where `name` stands in the header: as it is, or else ignoring case, spaces, `_` and `-`. */
-  static def columnsNamed(header: List[String], name: String): List[Int] {
+  internal static def columnsNamed(header: List[String], name: String): List[Int] {
     val same = new ArrayList[Int]()
     val alike = new ArrayList[Int]()
     val plain = plainName(name)
@@ -360,6 +386,64 @@ public:
       row.add(field.toString())
       return row
     }
+    return null
+  }
+}
+
+/** The rows of a CSV text read as records, one by one. */
+internal final class CsvRecords[T](rows: CsvSource, reader: MappedShape[T], source: String) {
+  val from: CsvSource = rows
+  val shape: MappedShape[T] = reader
+  val place: String = source
+  /** The column of each component; null until the header is read. */
+  var columns: Map[String, Int]? = null
+  var width: Int = 0
+  var done: Boolean = false
+
+  /** Finds the components' columns in the header; what is wrong with it, or nothing. */
+  def begin(): List[Defect] {
+    val problems: List[Defect] = new ArrayList[Defect]()
+    val header: List[String] = from.next() ?: new ArrayList[String]()
+    val found = new LinkedHashMap[String, Int]()
+    foreach name in shape.componentNames() {
+      val named = Csv::columnsNamed(header, name)
+      if named.size > 1 {
+        problems.add(Defect::at(Origin::atLine(place, 1), name, "one column", "" + named.size + " columns"))
+      } else if named.size == 1 {
+        found.put(name, named[0])
+      } else if shape.isRequired(name) {
+        problems.add(Defect::at(Origin::atLine(place, 1), name, "a column", "absent"))
+      }
+    }
+    width = header.size
+    columns = found
+    return problems
+  }
+
+public:
+  /** The next row as a record, or what does not fit in it; null after the last. A bad header is the only outcome. */
+  def next(): Outcome[T]? {
+    if done { return null }
+    if columns == null {
+      val problems = begin()
+      if !problems.isEmpty() {
+        done = true
+        return Outcome::bad(problems)
+      }
+    }
+    while true {
+      val line = from.lineNumber()
+      val row: List[String]? = from.next()
+      if row == null { break }
+      if row.size == 1 && row[0].isEmpty() && width > 1 { continue }
+      val cells = new LinkedHashMap[String, String]()
+      foreach column in (columns as Map[String, Int]).entrySet() {
+        val at = column.getValue().intValue()
+        cells.put(column.getKey(), if at < row.size { row[at] } else { "" })
+      }
+      return shape.readCells(cells, Origin::atLine(place, line))
+    }
+    done = true
     return null
   }
 }

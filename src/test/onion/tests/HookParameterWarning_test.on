@@ -1,0 +1,25 @@
+import {
+  regression.WarningSuite
+}
+
+/** W0006 leaves a method with an empty body alone when a subclass can override it. */
+class HookParameterWarningSpec extends WarningSuite {
+  def codes(body: String): Int = warnings(compileWarnings(body), "W0006").size
+
+public:
+  def this {
+    test("a hook with an empty body needs no use for its parameters") {
+      assertEquals(codes("abstract class A { public: def onEnter(state: String): void {} }"), 0)
+      assertEquals(codes("class A { protected: def onEnter(state: String): void { } }"), 0)
+    }
+
+    test("a body, a static or private method and a final class still warn") {
+      assertEquals(codes("class A { public: def f(state: String): void { println(1) } }"), 1)
+      assertEquals(codes("class A { public: static def f(state: String): void {} }"), 1)
+      assertEquals(codes("class A { private: def f(state: String): void {} public: def g(): void { f(\"\") } }"), 1)
+      assertEquals(codes("final class A { public: def f(state: String): void {} }"), 1)
+    }
+  }
+}
+
+new HookParameterWarningSpec().run()

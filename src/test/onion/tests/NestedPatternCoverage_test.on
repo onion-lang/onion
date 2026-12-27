@@ -46,6 +46,15 @@ public:
       assert(codes(p + " case P(null, n) => 9 }") == [])
     }
 
+    test("a match on a list written in place counts only its length") {
+      val head = "def f(a: Boolean, b: Boolean): Int = [a, b] match { case [true, _] => 1; case [_, true] => 2"
+      assertEquals(errorCodes(head + "; case [_, _] => 3 }\n", "Test.on", 10), [])
+      assertEquals(errorCodes(head + "; case [false, false] => 3 }\n", "Test.on", 10), [])
+      assertEquals(errorCodes(head + " }\n", "Test.on", 10), ["E0129"])
+      assertEquals(errorCodes("def f(a: Int, b: Int): Int = [a, b] match { case [_] => 1; case [_, _, _...] => 2 }\n", "Test.on", 10), [])
+      assertEquals(errorCodes("def f(a: Int, b: Int): Int = [a, b] match { case [_, _, _, _...] => 2 }\n", "Test.on", 10), ["E0129"])
+    }
+
     test("a guarded case covers nothing") {
       assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, x) if x => 1 case F(false, y) => 5 }") == ["E0129"])
       assert(codes(PAIR + "def f(e: F): Int = e match { case F(true, x) if x => 1 case F(true, _) => 4 case F(false, y) => 5 }") == [])

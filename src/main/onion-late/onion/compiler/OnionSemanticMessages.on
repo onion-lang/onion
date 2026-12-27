@@ -1154,6 +1154,21 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return null
   }
 
+  /** The method an operator calls on a class of the program, as it would be declared there; null when it calls none. */
+  static def operatorMethod(operator: String, own: String, other: String): String? {
+    if operator == "-" && other == "" { return "def negate(): " + own }
+    if other == "" { return null }
+    val called = operator match {
+      case "+" => "plus"
+      case "-" => "minus"
+      case "*" => "times"
+      case "/" => "div"
+      case "%" => "rem"
+      case _ => ""
+    }
+    return if called == "" { null } else { "def " + called + "(other: " + other + "): " + own }
+  }
+
   /** Other languages' names for a `List` pipeline method, mapped to Onion's; null for any other name. */
   static def foreignCollectionName(name: String): String? {
     name match {
@@ -2812,6 +2827,16 @@ public:
         }
         val instead = foreignOperator(str(items[0]), operands)
         if instead != null { return appendSuggestion(fromTable(name, items), format1(message("suggestion.writeInstead"), instead)) }
+        val owner: Object? = if operands.length > 0 { operands[0] } else { null }
+        if owner is TypedAST.ClassDefinition {
+          val own = OnionTypeForms::sourceForm(owner)
+          val other = if operands.length > 1 { OnionTypeForms::sourceForm(operands[1]) } else { "" }
+          val method = operatorMethod(str(items[0]), own, other)
+          if method != null { return appendSuggestion(fromTable(name, items), format(message("suggestion.operatorMethod"), [str(items[0]), method, own])) }
+          if ["<", "<=", ">", ">="].contains(str(items[0])) && own == other {
+            return appendSuggestion(fromTable(name, items), format(message("suggestion.operatorComparable"), [str(items[0]), own]))
+          }
+        }
     }
     // `xs.sort { x -> key }`: a comparator takes two elements, so the key wants `sortedBy`.
     if name == "LAMBDA_ARITY_MISMATCH" && intOf(items[0]) == 1 && className(items[1]) == "java.util.Comparator" {

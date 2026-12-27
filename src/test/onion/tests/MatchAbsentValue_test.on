@@ -1,0 +1,41 @@
+import {
+  regression.ShellSuite
+}
+
+/** `m[key] match { ... }` for an absent key: null fits no number, no Boolean and no Char, as with `==`. */
+class MatchAbsentValueSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().replace("\r\n", "\n")
+
+public:
+  def this {
+    test("a value or a range does not take null") {
+      assertEquals(output("""
+val m: Map[String, Int] = ["a": 1, "b": 7]
+def f(k: String): String = m[k] match { case 1 => "one"; case 2 | 3 => "few"; case 4..9 => "many"; case _ => "none" }
+println(["a", "b", "z"].map(f))
+val c: Map[String, Char] = ["a": 'x']
+println(["a", "z"].map { k -> c[k] match { case 'x' => 1; case _ => 0 } })
+m["z"] match { case 1 => println("one"); case null => println("absent"); case n => println(n) }
+"""), "[one, many, none]\n[1, 0]\nabsent\n")
+    }
+
+    test("true, false and null cover a Boolean that may be absent") {
+      assertEquals(output("""
+val m: Map[String, Boolean] = ["a": true, "b": false]
+println(["a", "b", "z"].map { k -> m[k] match { case true => "t"; case false => "f"; case null => "-" } })
+"""), "[t, f, -]\n")
+      val source = "val m: Map[String, Boolean] = [:]\nval s = m[\"a\"] match { case true => 1; case false => 2 }\n"
+      assertEquals(errorCodes(source, "Test.on", 10), ["E0129"])
+    }
+
+    test("null beside every constant of an enum needs no default") {
+      assertEquals(output("""
+enum Color { RED, BLUE }
+val m: Map[String, Color] = ["a": Color::BLUE]
+println(["a", "z"].map { k -> m[k] match { case RED => 1; case BLUE => 2; case null => 0 } })
+"""), "[2, 0]\n")
+    }
+  }
+}
+
+new MatchAbsentValueSpec().run()

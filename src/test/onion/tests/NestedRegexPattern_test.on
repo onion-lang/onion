@@ -1,0 +1,89 @@
+import {
+  regression.ShellSuite
+}
+
+/** `re"..."` inside a list or a record pattern, and the hooks of a class that take parameters they do not use. */
+class NestedRegexPatternSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().replace("\r\n", "\n")
+
+public:
+  def this {
+    test("a regex takes an element of a list apart") {
+      assertEquals(output("""
+def head(lines: List[String]): String = lines match {
+  case [] => "end"
+  case [re"(#+) (.*)" (marks, title), more...] => "h" + marks.length + " " + title + " +" + more.size
+  case [re"---"] => "rule"
+  case [_, re"=+", _...] => "underlined"
+  case _ => "text"
+}
+println(head([]))
+println(head(["## Hi", "a", "b"]))
+println(head(["---"]))
+println(head(["T", "===", "x"]))
+println(head(["a", "b"]))
+"""), "end\nh2 Hi +2\nrule\nunderlined\ntext\n")
+    }
+
+    test("a regex takes a record's component apart, null or not") {
+      assertEquals(output("""
+record Line(no: Int, text: String?)
+def show(x: Line): String = x match {
+  case Line(1, re"(\d+)-(\d+)" (a, b)) => a + "/" + b
+  case Line(n, re"(\w+)" (w)) => {
+    val later = () -> w + n
+    later()
+  }
+  case Line(_, null) => "none"
+  case Line(_, t) => "?" + t
+}
+[new Line(1, "3-4"), new Line(2, "ab"), new Line(2, null), new Line(1, "a b")].forEach { x -> println(show(x)) }
+"""), "3/4\nab2\nnone\n?a b\n")
+    }
+
+    test("two regexes, a skipped group and a guard") {
+      assertEquals(output("""
+val pairs = [["a=1", "b=2"], ["a=1", "b=1"], ["a", "b"]]
+foreach p in pairs {
+  println(p match {
+    case [re"(\w)=(\d)" (k, v), re"(\w)=(\d)" (_, w)] if v != w => k + v + w
+    case [re"(\w)=(\d)" (_, v), _] => "same " + v
+    case _ => "none"
+  })
+}
+"""), "a12\nsame 1\nnone\n")
+    }
+
+    test("an array's elements, inside a lambda") {
+      assertEquals(output("""
+val run = (args: String[]) -> args match {
+  case ["get", re"id=(\d+)" (id)] => id.toInt + 1
+  case _ => 0
+}
+val args = new String[2]
+args[0] = "get"
+args[1] = "id=5"
+println(run(args))
+"""), "6\n")
+    }
+
+    test("the pattern, its names and its subject are checked") {
+      def codes(pattern: String, element: String): List[String] =
+        errorCodes("def f(xs: List[" + element + "]): Int = xs match { case [" + pattern + "] => 1; case _ => 0 }", "Test.on", 10)
+      assertEquals(codes("re\"(\"", "String"), ["E0059"])
+      assertEquals(codes("re\"(a)(b)\" (x)", "String"), ["E0060"])
+      assertEquals(codes("re\"(a)\" (x)", "Int"), ["E0000"])
+      assertEquals(codes("re\"(a)\" (x), x", "String"), ["E0007"])
+    }
+
+    test("a regex does not cover its place") {
+      val source = """
+record W(s: String)
+def f(w: W): Int = w match { case W(re"a.*") => 1 }
+"""
+      assertEquals(errorCodes(source, "Test.on", 10), ["E0129"])
+    }
+  }
+}
+
+new NestedRegexPatternSpec().run()

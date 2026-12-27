@@ -575,6 +575,7 @@ onion.prelude.Extension$Iterable_byte#*=pure
 onion.prelude.Extension$onion_Interval_T#*=pure
 onion.prelude.Extension$java_math_BigDecimal#*=pure
 onion.prelude.Extension$java_math_BigInteger#*=pure
+onion.prelude.Extension$java_time_Duration#*=pure
 onion.prelude.Extension$int#*=pure
 onion.prelude.Extension$long#*=pure
 onion.prelude.Extension$double#*=pure

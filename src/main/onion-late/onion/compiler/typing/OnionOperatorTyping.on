@@ -698,10 +698,11 @@ public:
     if raw == null { return Absent::noTerm() }
     val term = host.tryUnboxToNumeric(raw as TypedAST.Term)
     if !hasNumericType(term) {
-      // `-x` on an object is `x.negate()`, as BigDecimal and BigInteger spell it.
+      // `-x` on an object is `x.negate()`, as BigDecimal and BigInteger spell it; Duration and Period say `negated`.
       if host.isUnaryMinus(kind) && isObjectType(term.`type`()) {
         val target = asObjectType(term.`type`())
-        val negate = host.tryFindMethod(node, target, "negate", new TypedAST.Term[0])
+        val negate = host.tryFindMethod(node, target, "negate", new TypedAST.Term[0]) ?:
+          (if asType(target).name().startsWith("java.time.") { host.tryFindMethod(node, target, "negated", new TypedAST.Term[0]) } else { null })
         if negate != null { return host.operatorCall(term, negate as TypedAST.Method, new TypedAST.Term[0], target) }
       }
       if !reportNullableUnaryOperandIfPresent(node, term) {

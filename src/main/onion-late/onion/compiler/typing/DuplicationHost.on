@@ -97,6 +97,12 @@ public:
     typing.reportingEnabled()
   def isScriptOverClass(name: String): Boolean =
     typing.scriptOverClassNames().contains(name)
+  /** `class A { override def toString() ... }`: private, so whoever has the supertype calls the inherited one. */
+  def warnHiddenOverride(location: Location, method: String, supertype: String): void {
+    typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
+    typing.warningReporter_().hiddenOverride(location, method, supertype)
+  }
+
   def warnUnmarkedOverload(location: Location, message: String): void {
     typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
     typing.warningReporter_().report(WarningCategory::UnmarkedNullableOverload, location, message)

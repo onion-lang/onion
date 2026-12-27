@@ -25,6 +25,10 @@ final class MatchCoverage {
   val sel: MatchReach
   /** Splits left before giving up: a match this large is taken to be exhaustive. */
   var budget: Int = 20000
+public:
+  /** How many elements the matched list is written with; negative when the source does not tell. */
+  var known: Int = -1
+private:
 
   /**
    * One form a value can take: a class (with its components when it is a record), a constant,
@@ -325,6 +329,15 @@ public:
   /** Whether a record pattern takes only some values of its record. */
   def isPartial(dp: AST.DestructuringPattern, whole: TypedAST.Type): Boolean = looksInside(dp, whole)
 
+  /** Whether the matched value can have the length of `form`. */
+  def possible(form: Form): Boolean {
+    val length = form.length()
+    if known < 0 { return true }
+    if length == null { return form.name() != "null" }
+    val n = length.heads() + length.tails()
+    return if length.orMore() { known >= n } else { known == n }
+  }
+
   /** What the unguarded `patterns` leave out of `t`, one text for each form of it. */
   def missing(patterns: List[AST.Pattern], t: TypedAST.Type): List[String] {
     val rows: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
@@ -343,6 +356,7 @@ public:
       return out
     }
     foreach form in forms as List[Form] {
+      if !possible(form) { continue }
       val left = uncoveredForm(form, rows, none)
       if left != null { out.addAll(left as List[String]) }
     }

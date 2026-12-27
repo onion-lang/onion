@@ -451,6 +451,29 @@ public:
     }
   }
 
+  /** W0044: a private method marked `override` has the signature of an inherited one, and replaces it nowhere. */
+  def hiddenOverrides(host: DuplicationHost, clazz: TypedAST.ClassDefinition, fallback: Location): void {
+    foreach impl in host.methodsOf(clazz) {
+      if !AST::hasModifier(impl.modifier(), AST::M_OVERRIDE()) || !Modifier::isPrivate(impl.modifier()) || Modifier::isStatic(impl.modifier()) { continue }
+      val inherited = ownerOfInherited(host, clazz, impl)
+      if inherited != null { host.warnHiddenOverride(host.locationOf(impl, fallback), impl.name(), inherited) }
+    }
+  }
+
+  /** The first supertype with an instance method of `impl`'s name and parameters; null when none has one. */
+  static def ownerOfInherited(host: DuplicationHost, clazz: TypedAST.ClassDefinition, impl: TypedAST.Method): String? {
+    val wanted = DuplicationHost::paramDescriptor(impl.arguments())
+    foreach view in supertypeViews(host, clazz) {
+      val subst = substOf(view)
+      foreach m in host.methodsOf(view.raw()) {
+        if m.name() == impl.name() && isInstance(m) && DuplicationHost::paramDescriptor(specialize(m.arguments(), subst)) == wanted {
+          return OnionTypeForms::sourceForm(view.raw())
+        }
+      }
+    }
+    return null
+  }
+
   /**
    * Every method marked `override` overrides a method of a supertype: the same name and
    * erased parameters, or a form a bridge connects (E0068 when none). Also javac's name

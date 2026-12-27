@@ -272,6 +272,8 @@ keeps what the language offers in one file.
 - [x] An override of a Java method may return `T?`.
 - [x] `Http::webSocket(url)` opens a WebSocket: `send`, `receive`, `eachText`.
 - [x] `s[2..]` and `s[..2]`; `s.replaceAll(re"..") { m -> .. }`, `s.findAll(re"..")`, `s.map { c -> .. }`.
+- [x] A regex inside a list or record pattern; `[a, b] match { .. }` covers two values at once.
+- [x] `Csv::parseEach` keeps the good rows beside the bad ones; `timeout * 2` on a `Duration`.
 - [x] No false W0015 for the parts of a `Pair`, a map entry or a parameter's elements.
 - [x] `Url`: addresses by their parts; `Format::parseDuration("1h30m")`, also in a document's `Duration`.
 - [x] `xs.filterIsInstance(Circle::class)`; `reversed`, `removeLast` and `addFirst` on Java 17 too.

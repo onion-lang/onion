@@ -385,16 +385,7 @@ protected:
       next()
       expect(K::FATARROW)
     }
-    if kind(1) == K::RE_STRING {
-      val t = next()
-      val names = new ArrayList[String]()
-      if accept(K::LPAREN) {
-        names.add(c(id()))
-        while accept(K::COMMA) { names.add(c(id())) }
-        expect(K::RPAREN)
-      }
-      return new AST.RegexPattern(p(t), schemeBody(t, 2), names)
-    }
+    if kind(1) == K::RE_STRING { return regexPattern() }
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     // `|` separates alternatives here, so a value is an expression without one.
@@ -488,15 +479,28 @@ protected:
     return new AST.ListPattern(p(t), patterns, rest)
   }
 
+  /** `re"..."`, with a name for each of its groups when some follow. */
+  def regexPattern(): AST.RegexPattern {
+    val t = next()
+    val names = new ArrayList[String]()
+    if accept(K::LPAREN) {
+      names.add(c(id()))
+      while accept(K::COMMA) { names.add(c(id())) }
+      expect(K::RPAREN)
+    }
+    return new AST.RegexPattern(p(t), schemeBody(t, 2), names)
+  }
+
   static def takesAll(p: AST.Pattern): Boolean = p is AST.BindingPattern || p is AST.WildcardPattern
 
   def componentPattern(): AST.Pattern {
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
+    if kind(1) == K::RE_STRING { return regexPattern() }
     // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
-    // A regex and `yield` are no values here; `expect` says what fits.
+    // `yield` is no value here; `expect` says what fits.
     val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS
-    if (isId(kind(1)) && kind(1) != K::QUOTED_ID && nameOnly) || kind(1) == K::RE_STRING || kind(1) == K::K_YIELD {
+    if (isId(kind(1)) && kind(1) != K::QUOTED_ID && nameOnly) || kind(1) == K::K_YIELD {
       val t = expect(K::ID)
       return new AST.BindingPattern(p(t), c(t))
     }

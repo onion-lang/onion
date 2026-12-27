@@ -134,7 +134,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0003` | `unreachable-code` | 到達不能コード |
 | `W0004` | `deprecated`, `deprecated-feature` | 非推奨の機能（予約） |
 | `W0005` | `shadowed-variable` | 変数のシャドーイング |
-| `W0006` | `unused-parameter` | 未使用の引数 |
+| `W0006` | `unused-parameter` | 未使用の引数（サブクラスが上書きできる空のメソッドでは出ません） |
 | `W0007` | `empty-block` | 空のブロック（予約） |
 | `W0008` | `redundant-cast` | 冗長なキャスト（予約） |
 | `W0009` | `possible-null-deref`, `null-deref` | null 参照の可能性（予約） |
@@ -169,6 +169,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0041` | `negative-index` | `xs[-1]` は例外になります。`xs[xs.size - 1]` か `xs.last` と書いてください |
 | `W0042` | `shared-element` | `[[0] * 3] * 2` は同じ行を2回持ちます。`(0..<2).map { _ -> [0] * 3 }` と書いてください |
 | `W0043` | `idle-annotation` | メソッドに付けた引数なしの `@Name` に効果がありません。import するか、消してください |
+| `W0044` | `hidden-override` | `override` を付けたメソッドが private で、何も上書きしません。`public:` の下に移してください |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

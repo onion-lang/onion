@@ -238,6 +238,7 @@ public:
     var value = rawValue as TypedAST.Term
     val target = rawTarget as TypedAST.Term
     var index = rawIndex as TypedAST.Term
+    host.checkIndex(indexing.rhs(), target.`type`())
     if target.isBasicType() || target.isNullType() {
       host.report(SemanticError::INCOMPATIBLE_TYPE, indexing.lhs(), Items::of(host.rootClass(), target.`type`()))
       return Absent::noTerm()

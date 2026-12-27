@@ -1705,6 +1705,7 @@ Strings::endsWith(s, p)
 Strings::contains(s, sub)      // sub may be one character
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
+Strings::padLeft("7", 4, "ab")            // "aba7"
 Strings::repeat(s, 3)
 Strings::times("=", 40)     // the same as "=" * 40
 ```
@@ -4321,6 +4322,7 @@ val empty: Map[String, Int] = [:]            // empty, mutable
 | `m.getOrPut("x") { make() }` | the value at the key; when there is none, the block runs and its result is stored. The block may use the map itself, as a recursive memo does |
 | `m.keys()` | the keys as a `List`, in order; a snapshot, detached from the map |
 | `m.toList()` | the entries as a `List[Map.Entry[K, V]]`, in order |
+| `m.toMap()` | a copy: a new map with the same entries, which can be changed on its own |
 | `m.getOrDefault("x", 0)` | `java.util.Map`'s own method |
 | `m.values()` | `java.util.Map`'s own method: a live view of the map, not a snapshot |
 

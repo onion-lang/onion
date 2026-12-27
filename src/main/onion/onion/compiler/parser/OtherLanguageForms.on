@@ -36,6 +36,12 @@ final class OtherLanguageForms {
   // An operator defined under its symbol: `def +(o: V)`, `def operator+(o: V)`.
   static val OperatorMethod: Pattern = re"\bdef\s+(?:operator\s*)?([-+*/%<>=!\[\]]+)\s*\("
 
+  // `f(1, name: "a")`: an argument with its name, as Kotlin's callers and Swift's write one.
+  static val ColonArgument: Pattern = re"[\w\]]\((?:[^()]*,)?\s*([a-z_]\w*)\s*\z"
+  static val Declares: Pattern = re"\b(?:def|record|class|enum|tool|case)\b[^()]*\([^()]*\z"
+
+  static val LambdaDefault: Pattern = re"\([^()]*:[^()]*=[^()]*\)\s*->"
+
   static val LocalType: Pattern = re"\b(class|record|interface|enum)\s+[A-Za-z_]\w*"
 
   static val ReturnBefore: Pattern = re"^\s*(?:return\b.*|break|continue)\s*\z"
@@ -70,6 +76,7 @@ public:
       val method = operatorMethod(operator.group(1))
       if method != null { return hint("def " + operator.group(1) + "(...)", "def " + method) }
     }
+    if found == "," && BraceMap.matcher(before).find() { return hint("{a, b}", "[a, b].toSet` / `[a, b]") }
     val apart = takenApart(found, expected, before, sourceLine)
     if apart != null { return apart }
     if found == "derive" && re"^\s*enum\s+\w+\s*\z".matcher(before).find() {
@@ -90,6 +97,10 @@ public:
     if found == ">" && before.endsWith("<=") { return hint("a <=> b", "a.compareTo(b)") }
     if before.trim().endsWith("++") && (found.startsWith("\"") || found == "[") { return hint("a ++ b", "a + b") }
     if found == "=" && before.endsWith(":") && re"^\s*(?:val|var)\b".matcher(before).find() { return hint(":=", "=") }
+    if found == "..." && re"[\w)]\s*\z".matcher(before).find() && re"\A\s*\.\.\.\s*[\w(]".matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length()))).find() {
+      return hint("a...b", "a..b` / `a..<b")
+    }
+    if found == ":" && LambdaDefault.matcher(sourceLine).find() { return hint("(x: Int = 1) -> ...", "def f(x: Int = 1): T = ...") }
     if found == ":" && BraceMap.matcher(before).find() { return hint("{\"key\": value}", "[\"key\": value]") }
     if found == "," && TupleAssignment.matcher(sourceLine).find() {
       return hint("(a, b) = ...", "val (a, b) = ...` / `a = ...; b = ...")
@@ -105,6 +116,15 @@ public:
     if found == "void" && expected == "\"}\"" {
       val method = VoidMethod.matcher(sourceLine)
       if method.find() { return hint("void " + method.group(1) + "(...)", "def " + method.group(1) + "(...): void") }
+    }
+    if found == "," && expected.contains("\"]\"") && re"[\w)\]]\[[^\[\]]*\z".matcher(before).find() {
+      return hint("m[r, c]", "m[r][c]` / `m.get(r, c)")
+    }
+    if found == ":" && expected.contains("\")\"") {
+      val argument = ColonArgument.matcher(before)
+      if argument.find() && !Declares.matcher(before).find() && !typeFollows(before, sourceLine) {
+        return hint("f(" + argument.group(1) + ": ...)", "f(" + argument.group(1) + " = ...)")
+      }
     }
     if found == ":" {
       val typed = LambdaReturnType.matcher(sourceLine)
@@ -138,6 +158,10 @@ public:
   }
 
 private:
+  /** `name: Int)` is a parameter, whose method lacks its `def`. */
+  static def typeFollows(before: String, sourceLine: String): Boolean =
+    re"\A\s*:\s*[A-Z][\w.]*(?:\[[^()]*\])?\??\s*[,)=]".matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length()))).find()
+
   static def takenApart(found: String, expected: String, before: String, sourceLine: String): List[String]? {
     if found == "(" {
       val opened = re"^\s*\((\w+)\)\s*\{".matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length())))

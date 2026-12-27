@@ -110,6 +110,21 @@ public:
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().mismatchedLookup(node.location(), method.name(), mismatch[0], mismatch[1])
   }
+  /** W0041: `xs[-1]`, which is the last element in Python and Ruby. */
+  def checkIndex(index: AST.Expression, receiver: TypedAST.Type): void {
+    val negative = if index is AST.Negate { (index as AST.Negate).term() } else { null }
+    if negative == null || !(negative is AST.IntegerLiteral) || (negative as AST.IntegerLiteral).value() <= 0 { return }
+    val text = onion.compiler.Types::nameOf(receiver) == "java.lang.String"
+    if !receiver.isArrayType() && !text && !isIndexedList(receiver) { return }
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().negativeIndex(index.location(), (negative as AST.IntegerLiteral).value(),
+      if text { "s.length()" } else if receiver.isArrayType() { "xs.length" } else { "xs.size" })
+  }
+  def isIndexedList(tp: TypedAST.Type): Boolean {
+    if !(tp is TypedAST.ClassType) { return false }
+    val list = bodyContext.load("java.util.List")
+    return list != null && TypedAST.TypeRules::isSuperType(list, tp)
+  }
   def warnUnreachable(location: Location): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().unreachableCode(location)

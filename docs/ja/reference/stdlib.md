@@ -1703,6 +1703,7 @@ Strings::endsWith(s, p)
 Strings::contains(s, sub)      // 1文字でも調べられます
 Strings::padLeft(s, 8, '0')
 Strings::padRight(s, 8, ' ')
+Strings::padLeft("7", 4, "ab")            // "aba7"
 Strings::repeat(s, 3)
 Strings::times("=", 40)     // "=" * 40 と同じ
 ```
@@ -1821,6 +1822,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 | `m.getOrPut("x") { make() }` | キーの値。なければブロックを実行し、結果を格納して返します。ブロックの中で同じ Map を使えるので、再帰的なメモ化に使えます |
 | `m.keys()` | キーの `List`（順序どおり）。Map から切り離されたスナップショット |
 | `m.toList()` | エントリの `List[Map.Entry[K, V]]`（順序どおり） |
+| `m.toMap()` | 同じ中身の新しいマップ（複製）。片方を変えても、もう片方は変わりません |
 | `m.getOrDefault("x", 0)` | `java.util.Map` 自身のメソッド |
 | `m.values()` | `java.util.Map` 自身のメソッド。スナップショットではなく、Map に連動するビュー |
 

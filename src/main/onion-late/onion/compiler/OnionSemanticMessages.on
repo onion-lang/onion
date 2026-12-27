@@ -1092,6 +1092,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "contains" | "has" | "hasKey" | "has_key" | "include" | "includes" | "containskey" => return "containsKey"
       case "length" | "len" | "count" => return "size"
       case "each" | "eachPair" | "each_pair" => return "forEach"
+      case "copy" | "toMutableMap" | "toHashMap" => return "toMap"
       case _ => return null
     }
   }
@@ -1159,6 +1160,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "groupConsecutive" | "sliceWhen" | "splitWhen" => return "chunkWhile"
       case "reject" => return "filterNot"
       case "compact" => return "filterNotNull"
+      case "runningFold" | "scanLeft" | "accumulate" => return "scan"
       case "random" => return "Rand::choice(xs)"
       case "shuffled" => return "Rand::shuffle(xs)"
       case _ => return null
@@ -1297,6 +1299,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if t === TypedAST.BasicType::DOUBLE || isClassNamed(t, "java.lang.Double") { return clampName(name) }
     if !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
+    if name == "copy" && implementsType(asClassType(t as Object), "java.util.Collection") {
+      return if implementsType(asClassType(t as Object), "java.util.Set") { "toSet" } else { "toList" }
+    }
     // `sb << x` is `sb.add(x)`, and a StringBuilder has no `add`.
     if owner == "java.lang.StringBuilder" && name == "add" { return "append" }
     if owner == "onion.Db" + DOLLAR + "Conn" || owner == "onion.Db" + DOLLAR + "Pool" {

@@ -50,7 +50,9 @@ enum WarningCategory(code: String, description: String, alias: String) {
   WrittenTwice("W0037", "A map key, a case, a condition or a parameter is written twice", "written-twice"),
   IdleStatement("W0038", "A statement works out a value and does nothing with it", "idle-statement"),
   LeadingZero("W0039", "A number starts with 0 and is still decimal", "leading-zero"),
-  ThrowsWhenEmpty("W0040", "A default or a null check for a call that throws on an empty list", "throws-when-empty")
+  ThrowsWhenEmpty("W0040", "A default or a null check for a call that throws on an empty list", "throws-when-empty"),
+  NegativeIndex("W0041", "A negative index, which throws", "negative-index"),
+  SharedElement("W0042", "A repeated list holds the same list or map several times", "shared-element")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

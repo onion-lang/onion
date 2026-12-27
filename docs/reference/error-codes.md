@@ -2193,6 +2193,8 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0038` | a statement that works out a value nobody uses: `x == 5` where `x = 5` was meant, or `- 2` on a line of its own. A line that starts with `+` or `-` does not go on with the one above; end that line with the sign instead |
 | `W0039` | a number that starts with 0, such as `0755`. It is decimal in Onion, 755, and octal in C and Java, 493. Below 8 the two agree, so `05` gives no warning |
 | `W0040` | a default or a null check for a call that throws when there are no elements, such as `xs.max ?: 0`. Write `xs.maxOrNull() ?: 0`. For `removeFirst()` and `removeLast()`, check `isEmpty` first |
+| `W0041` | a negative index, such as `xs[-1]`. It throws: an index counts from the start only. Write `xs[xs.size - 1]`, or `xs.last`, which is null for an empty list |
+| `W0042` | a repeated list whose element is a list or a map, such as `[[0] * 3] * 2`. Both rows are one list, so a change to one shows in both. Write `(0..<2).map { _ -> [0] * 3 }` |
 
 ## Every diagnostic code
 

@@ -1,0 +1,23 @@
+import { regression.ShellSuite }
+
+/** `m.toMap()` is a copy, and `padLeft` takes a text to pad with. */
+class MapCopyAndPaddingSpec extends ShellSuite {
+public:
+  def this {
+    test("a map copied with toMap changes on its own and keeps its order") {
+      assertEquals(captureScript("val m = [\"b\": 1, \"a\": 2]\nval n = m.toMap()\nn[\"c\"] = 3\nprintln(m)\nprintln(n)\n", "None", []).output().trim(),
+        "{b=1, a=2}\n{b=1, a=2, c=3}")
+    }
+
+    test("padding with a text") {
+      assertEquals(Strings::padLeft("5", 3, "0"), "005")
+      assertEquals(Strings::padLeft("7", 4, "ab"), "aba7")
+      assertEquals(Strings::padRight("x", 4, "-="), "x-=-")
+      assertEquals(Strings::padLeft("12345", 3, "0"), "12345")
+      assertEquals(Strings::padLeft("5", 3, ""), "5")
+      assertEquals(Strings::padLeft("5", 3, '0'), "005")
+    }
+  }
+}
+
+new MapCopyAndPaddingSpec().run()

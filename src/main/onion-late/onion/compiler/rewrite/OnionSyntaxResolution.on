@@ -435,6 +435,16 @@ final class OnionSyntaxResolution {
     return describe(e)
   }
 
+  /** How Onion writes what another language says with `suffix` after a number; null when it is none of those. */
+  static def numberWith(suffix: String): String? =
+    suffix match {
+      case "bd" | "BD" | "M" => "new BigDecimal(\"...\")"
+      case "n" => "new BigInteger(\"...\")"
+      case "UL" | "ul" | "LL" | "ll" => "...L"
+      case "ms" | "s" | "min" | "h" => "duration\"...\""
+      case _ => null
+    }
+
   def notFound(use: AST.SyntaxUse, scope: SyntaxScope): void {
     var elsewhere: SyntaxGroup? = null
     var own = false
@@ -454,6 +464,8 @@ final class OnionSyntaxResolution {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownCall", [form, use.callName() as String])
     } else if form.matches("o[0-7]+") {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "noOctalLiteral", [form.substring(1)])
+    } else if numberWith(form) != null {
+      report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "noNumberSuffix", [form, numberWith(form) as String])
     } else {
       report(scope, use.location(), SemanticError::SYNTAX_NOT_IMPORTED, "syntaxUnknownWord", [form])
     }

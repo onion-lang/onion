@@ -773,8 +773,8 @@ case _ => ...                        // anything else
 
 - `match` follows the value: `value match { ... }`. It binds looser than every operator, so
   `a + b match { ... }` matches on `a + b`.
-- `|` separates alternatives. An alternative cannot bind a name (E0100). One guard applies
-  to all of them. Put a value that itself uses `|` in parentheses: `case (A | B) =>`.
+- `|` separates alternatives. They all bind the same names, or none (E0100): `case Add(l, r) | Sub(l, r) =>`.
+  A name has the type its values share. One guard applies to all of them. Put a value that itself uses `|` in parentheses: `case (A | B) =>`.
 - `|` also separates choices for one part of a record or list pattern: `case Bin("+" | "-", l, r) =>`.
 - A name that starts with a small letter binds the value. A capitalised name, or one in
   backticks (`` case `limit` => ``), is compared with it. Inside a match over an enum, a constant's

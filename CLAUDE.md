@@ -618,7 +618,7 @@ These are frequently confused with other languages. **Always check these:**
 | `case Paint(RED, n) =>` binds `RED`? | No - a capitalised name inside a record or list pattern is the constant, value or fieldless case of that name (`case Ok(None) =>`); only a name nothing has binds |
 | `case o: Result.Ok =>` (nested Java type) unsupported? | ✓ correct - a type pattern names a nested Java class with dots (`Result.Ok`, `onion.Outcome.Bad`, `Map.Entry`, deeper `a.B.C.D`); the binding recovers the scrutinee's type arguments, and a Java `sealed ... permits` scrutinee gets E0042 exhaustiveness too. A record from a class file destructures too, by its dotted name: `case Result.Ok(v)` |
 | `case Add(l, n: Num) =>` nested type pattern? | ✓ correct - type patterns nest inside destructuring, and the binding is usable at the narrowed type; also works for a non-record component (`case Wrap(s: String)`) |
-| `case Circle(r) =>` unsupported? | ✓ correct - record destructuring patterns work, also `case x if guard =>`, and several values for a part: `case Bin("+" \| "-", l, r) =>` |
+| `case Circle(r) =>` unsupported? | ✓ correct - record destructuring patterns work, also `case x if guard =>`, and several values for a part: `case Bin("+" \| "-", l, r) =>`; whole patterns join with `\|` when they bind the same names: `case Add(l, r) \| Sub(l, r) =>` |
 | `for (int i = 0; ...)` | `for var i: Int = 0; ...` - no parentheses |
 | `for i in 0..10` (other langs) | `foreach i in 0..10` - ranges: `a..b` inclusive, `a..<b` exclusive; the element type is inferred (`foreach i: Int in ...` also works) |
 | `for (const x of arr) { }` (JS/TS) | `foreach x: Type in arr { }` - no `for (... of ...)` |

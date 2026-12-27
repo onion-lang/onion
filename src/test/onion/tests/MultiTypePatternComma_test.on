@@ -33,21 +33,21 @@ public:
       assertFailure(-1, result)
     }
 
-    test("rejects the same binding name reused across comma-joined types (E0100), matching run/DatabaseSchema.on's old shape") {
+    test("one name for several types has the type they share") {
       val result = runScript("""
 enum DataType { case IntType; case BigIntType; case BooleanType }
 class Test {
 public:
-  static def isNumeric(d: DataType): Boolean {
+  static def numeric(d: DataType): String {
     return d match {
-      case x: IntType | x: BigIntType => true
-      case _ => false
+      case x: IntType | x: BigIntType => "" + (x is IntType)
+      case _ => "no"
     };
   }
-  static def main(args: String[]): Int { return 0 }
+  static def main(args: String[]): String { return numeric(new IntType()) + numeric(new BigIntType()) + numeric(new BooleanType()) }
 }
 """, "None")
-      assertFailure(-1, result)
+      assertSuccess("truefalseno", result)
     }
 
     test("a plain comma-joined value-pattern list (no type/destructuring pattern involved) still works") {

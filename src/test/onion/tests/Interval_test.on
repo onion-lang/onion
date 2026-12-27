@@ -1,6 +1,11 @@
 import {
   regression.CompilerSuite
+  java.time.Duration
+  java.time.Instant
   java.time.LocalDate
+  java.time.LocalDateTime
+  java.time.Period
+  java.time.YearMonth
   java.time.LocalTime
   java.math.BigDecimal
 }
@@ -45,6 +50,63 @@ public:
       assertEquals((FROM..<FROM.plusDays(15)).step(7).map { d -> d.getDayOfMonth() }, [30, 6, 13])
       assertEquals((FROM..<FROM.plusDays(15)).size, 15)
       assert(FROM in FROM..FROM && !(FROM in FROM..<FROM))
+    }
+
+    test("step walks times by a duration") {
+      val nine = LocalDateTime::of(2026, 3, 1, 9, 0)
+      val slots: List[LocalDateTime] = (nine..<nine.plusHours(2L)).step(duration"45m")
+      assertEquals(slots, [nine, nine.plusMinutes(45L), nine.plusMinutes(90L)])
+      assertEquals((nine..nine.plusHours(2L)).step(duration"1h").size, 3)
+      assertEquals((nine..<nine.plusHours(2L)).step(duration"1h").size, 2)
+      assertEquals((nine..<nine).step(duration"1h"), [])
+      assertEquals((nine..nine.plusDays(2L)).step(Period::ofDays(1)).size, 3)
+      assertEquals((Instant::EPOCH..Instant::EPOCH.plusSeconds(2L)).step(Duration::ofSeconds(1L)).size, 3)
+    }
+
+    test("step stops where a LocalTime starts again at midnight") {
+      assertEquals((LocalTime::of(22, 0)..LocalTime::of(23, 59)).step(duration"1h"), [LocalTime::of(22, 0), LocalTime::of(23, 0)])
+      assertEquals((LocalTime::MIN..LocalTime::MAX).step(duration"24h"), [LocalTime::MIN])
+    }
+
+    test("step walks days and months by a period, counted from the first") {
+      val monthly = (LocalDate::of(2026, 1, 31)..LocalDate::of(2026, 4, 30)).step(Period::ofMonths(1))
+      assertEquals(monthly.map { d -> d.toString() }, ["2026-01-31", "2026-02-28", "2026-03-31", "2026-04-30"])
+      assertEquals((YearMonth::of(2026, 11)..YearMonth::of(2027, 1)).step(Period::ofMonths(1)).size, 3)
+    }
+
+    test("step walks doubles without adding up the rounding") {
+      val tenths = (0.0..1.0).step(0.1)
+      assertEquals(tenths.size, 11)
+      assertEquals(tenths[10], 1.0)
+      assertEquals((0.0..<1.0).step(0.1).size, 10)
+      assertEquals((0.0..<0.3).step(0.1).size, 3)
+      assertEquals((0.0..1.0).step(0.4), [0.0, 0.4, 0.8])
+      assertEquals((1.0..0.0).step(0.5), [])
+    }
+
+    test("step goes straight to each number, however far apart") {
+      assertEquals((0L..<10000000000000L).step(5000000000000L), [0L, 5000000000000L])
+      assertEquals((Long::MAX_VALUE - 3L..Long::MAX_VALUE).step(2), [Long::MAX_VALUE - 3L, Long::MAX_VALUE - 1L])
+      assertEquals((Int::MIN_VALUE..Int::MAX_VALUE).step(2000000000).size, 3)
+      assertEquals((Int::MAX_VALUE - 1..Int::MAX_VALUE).step(5), [Int::MAX_VALUE - 1])
+      assertEquals((5..1).step(1), [])
+    }
+
+    test("a step that does not go forward throws") {
+      val noon = LocalTime::NOON
+      intercept(IllegalArgumentException::class) { (noon..noon).step(duration"0s") }
+      intercept(IllegalArgumentException::class) { (noon..noon).step(Duration::ofHours(-1L)) }
+      intercept(IllegalArgumentException::class) { (FROM..FROM).step(Period::ofMonths(1).minusDays(1L)) }
+      intercept(IllegalArgumentException::class) { (0.0..1.0).step(0.0) }
+      intercept(IllegalArgumentException::class) { (0.0..1.0).step(Double::NaN) }
+      intercept(IllegalArgumentException::class) { (1.0e18..1.1e18).step(0.001) }
+      intercept(IllegalArgumentException::class) { (1L..2L).step(0L) }
+    }
+
+    test("foreach over a range without a next value names step") {
+      assert(messages("foreach x in 0.0..1.0 { println(x) }", "Test.on", 10, "\n").contains("(a..b).step(0.1)"))
+      val noon = "java.time.LocalTime::NOON"
+      assert(messages("foreach t in " + noon + ".." + noon + " { println(t) }", "Test.on", 10, "\n").contains("(a..b).step(duration"))
     }
 
     test("any other Comparable has contains") {

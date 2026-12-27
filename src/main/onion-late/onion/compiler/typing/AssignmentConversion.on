@@ -192,7 +192,9 @@ final class AssignmentConversion(val host: BodyHost) {
       val tp: Object = args[args.length - 1].`type`()
       return tp is TypedAST.ClassType && asType(tp).name().startsWith("onion.typeclass.Numeric" + "$" + "$")
     }
-    if owner == "onion.Colls" && (name == "min" || name == "max") && args.length == 1 && onionMadeCollection(args[0]) {
+    // On Java 17 the prelude has the list methods that Java 21 added; like Java's, they throw on an empty list.
+    val taken = owner == "onion.prelude.Extension" + "$" + "List_T" && (name == "removeFirst" || name == "removeLast") && args.length == 1
+    if taken && !javaMadeCollection(args[0]) || owner == "onion.Colls" && (name == "min" || name == "max") && args.length == 1 && onionMadeCollection(args[0]) {
       val tp: Object = args[0].`type`()
       if tp is TypedAST.AppliedClassType {
         val elements = (tp as TypedAST.AppliedClassType).typeArguments()

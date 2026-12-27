@@ -111,7 +111,8 @@ requires unwrapping:
   branch still holds
 - The same holds for a path that gives one value each time, such as
   `task.due()`: record components and `val` fields, from an immutable local,
-  `this` or a static `val`. `a?.b() != null` narrows both `a` and `a.b()`
+  `this` or a static `val`. Inside the record `due()` is `this.due()`, and is
+  narrowed too. `a?.b() != null` narrows both `a` and `a.b()`
 - Assigning the `null` literal to a non-nullable type warns (W0012)
 - `Object` accepts any nullable value (it is the top type, like Scala's `Any`)
 

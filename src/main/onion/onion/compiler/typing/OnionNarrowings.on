@@ -132,7 +132,7 @@ final class OnionNarrowings {
   }
 
   static def mayBeChecked(e: Object): Boolean =
-    checkedName(e) != null || assignedLocal(e) != null || e is AST.Indexing || e is AST.MethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
+    checkedName(e) != null || assignedLocal(e) != null || e is AST.Indexing || e is AST.MethodCall || e is AST.UnqualifiedMethodCall || e is AST.MemberSelection || receiver(e as AST.Expression) != null
 
   static def both(positive: Boolean, first: TypeNarrowingAnalysis.NarrowingInfo, second: TypeNarrowingAnalysis.NarrowingInfo): TypeNarrowingAnalysis.NarrowingInfo =
     if positive {

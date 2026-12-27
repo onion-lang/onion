@@ -1,0 +1,77 @@
+import { regression.ShellSuite }
+
+/** `x is T` narrows a `var` too, until something may assign it. */
+class TypeTestOnVarSpec extends ShellSuite {
+  static val TREE: String = """
+interface Tree { }
+record Leaf(n: Int) conforms Tree
+record Node(left: Tree, right: Tree) conforms Tree
+"""
+
+  def output(body: String): String = captureScript(TREE + body, "None", []).output()
+
+public:
+  def this {
+    test("a loop walks down a tree") {
+      assertEquals(output("""
+def leftmost(root: Tree): Int {
+  var t = root
+  while t is Node { t = t.left() }
+  return (t as Leaf).n()
+}
+print(leftmost(new Node(new Node(new Leaf(7), new Leaf(2)), new Leaf(3))))
+"""), "7")
+    }
+
+    test("so does a loop over a top-level var") {
+      assertEquals(output("""
+var t: Tree = new Node(new Leaf(7), new Leaf(2))
+while t is Node { t = t.right() }
+if t is Leaf { print(t.n()) }
+"""), "2")
+    }
+
+    test("a guard clause and a condition's right side know the type") {
+      assertEquals(output("""
+def f(o: Object): String {
+  var x: Object? = o
+  if x is Int { x = x + 1; return "i" + x }
+  if !(x is String && x.length() > 1) { return "?" }
+  return x.toUpperCase()
+}
+print(f(1) + f("a") + f("ab"))
+"""), "i2?AB")
+    }
+
+    test("an assignment ends it") {
+      assertEquals(errorCodes(TREE + """
+def f(t0: Tree, o: Tree): Tree {
+  var t = t0
+  if t is Node { t = o; return t.left() }
+  return t
+}
+""", "Test.on", 10), ["E0005"])
+    }
+
+    test("a var that a lambda assigns is not narrowed") {
+      assertEquals(errorCodes("""
+def f(o: Object): Int {
+  var x: Object = o
+  val change = () -> { x = 1 }
+  if x is String { change(); return x.length() }
+  return 0
+}
+""", "Test.on", 10), ["E0005"])
+    }
+
+    test("nor is a top-level var that a function assigns") {
+      assertEquals(errorCodes("""
+var x: Object = "a"
+def change(): void { x = 1 }
+if x is String { change(); print(x.length()) }
+""", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new TypeTestOnVarSpec().run()

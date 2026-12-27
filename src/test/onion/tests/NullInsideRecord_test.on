@@ -1,0 +1,70 @@
+import { regression.ShellSuite }
+
+/** A component is not null after the cases that took its null, at any depth. */
+class NullInsideRecordSpec extends ShellSuite {
+  def shown(program: String): String = captureScript(program, "None", []).output().trim()
+
+  static val P: String = "record P(a: String?, n: Int?)\n"
+
+public:
+  def this {
+    test("each component whose null an earlier case took") {
+      assertEquals(shown(P + """
+def f(p: P): String = p match {
+  case P(null, null) => "none"
+  case P(a, null) => a.toUpperCase()
+  case P(null, n) => "" + (n + 1)
+  case P(a, n) => a + (a.length() + n)
+}
+println([f(new P(null, null)), f(new P("x", null)), f(new P(null, 2)), f(new P("abc", 4))])
+"""), "[none, X, 3, abc7]")
+    }
+
+    test("a record inside a record") {
+      assertEquals(shown(P + """
+record Box(p: P?, k: Int)
+def g(b: Box): Int = b match {
+  case Box(null, _) => -1
+  case Box(P(_, null), _) => 0
+  case Box(P(_, n), k) => n * k
+}
+println([g(new Box(null, 1)), g(new Box(new P("", null), 1)), g(new Box(new P("", 3), 5))])
+"""), "[-1, 0, 15]")
+    }
+
+    test("a guard reads the component as not null too") {
+      assertEquals(shown(P + """
+def f(p: P): String = p match {
+  case P(null, _) => "null"
+  case P(a, _) if a.isEmpty() => "empty"
+  case P(a, _) => a
+}
+println([f(new P(null, 1)), f(new P("", 1)), f(new P("a", 1))])
+"""), "[null, empty, a]")
+    }
+
+    test("a case that takes only some of the nulls changes nothing") {
+      foreach first in ["P(null, 1)", "P(null, null)", "P(null, _) if Rand::nextBoolean()", "P(\"x\", _)"] {
+        val program = P + "def f(p: P): Int = p match {\n  case " + first + " => 0\n  case P(a, _) => a.length()\n}\n"
+        assertEquals(errorCodes(program, "Test.on", 10), ["E0070"])
+      }
+    }
+
+    test("a branch that ends in an empty literal takes the type of the other one") {
+      foreach value in [
+        "if c { xs } else { println(\"-\"); [] }",
+        "if !c { println(\"-\"); [] } else { xs }",
+        "1 match { case 1 => xs case _ => { println(\"-\"); [] } }",
+        "2 match { case 1 => { println(\"-\"); [] } case _ => xs }",
+        "try { xs } catch e: Exception { println(e); [] }",
+        "[1].map { x -> if x == 1 { xs } else { println(x); [] } }[0]"
+      ] {
+        assertEquals(shown("val c = true\nval xs = [1, 2]\nval r = " + value + "\nval n: Int = r[0] + 1\nprintln(n)\n"), "2")
+      }
+      assertEquals(shown("val m = [\"a\": 1]\nval r = if m.isEmpty { println(\"-\"); [:] } else { m }\nval n: Int = r[\"a\"] + 1\nprintln(n)\n"), "2")
+      assertEquals(shown("val m = [\"a\": 1]\nval r = if m.isEmpty { m } else { println(\"-\"); [:] }\nprintln(r.size)\n"), "-\n0")
+    }
+  }
+}
+
+new NullInsideRecordSpec().run()

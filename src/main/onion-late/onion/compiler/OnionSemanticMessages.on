@@ -1278,6 +1278,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if name == "decode" || name == "loads" || name == "deserialize" || name == "fromJson" { return "parse" }
     }
     if owner == "onion.Server" && ["create", "listen", "serve", "bind", "run", "of"].contains(name) { return "start(port)" }
+    if owner == "onion.Option" && ["ofNullable", "fromNullable", "fromNull", "maybe"].contains(name) { return "of" }
     if owner == "onion.Http" && ["fetch", "getText", "read", "download"].contains(name) { return "get" }
     if owner == "onion.Db" && ["open", "of", "connection", "getConnection", "create"].contains(name) { return "connect" }
     if owner == "onion.Codec" {

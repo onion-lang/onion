@@ -484,6 +484,7 @@ onion.Colls#*=pure
 onion.runtime.ArrayParts#*=pure
 onion.runtime.LineDiff#*=pure
 onion.runtime.ListParts#*=pure
+onion.runtime.MatchParts#*=pure
 onion.runtime.NumberEquality#*=pure
 onion.runtime.RecordParts#*=pure
 onion.Csv#withRows=read

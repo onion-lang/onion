@@ -82,14 +82,18 @@ public:
     OnionBoxingRules::tryUnboxToInteger(bodyContext.table(), term)
   def findMethods(target: TypedAST.ObjectType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
-  /** The type of a top-level `var` without its `?`; null when a function may assign it. */
-  def fieldFlowNarrowed(name: String): TypedAST.Type {
+  /** The type of a top-level `var`; null when a function may assign it. */
+  def topLevelVar(name: String): TypedAST.Type {
     val top = bodyContext.topLevelClass()
     if top == null { return Absent::noType() }
     val field: TypedAST.FieldRef? = top.field(name)
     if field == null || Modifier::isFinal(field.modifier()) || !Modifier::isStatic(field.modifier()) ||
         bodyContext.deferredAssignedNames().contains(name) { return Absent::noType() }
-    val tp = field.`type`()
+    return field.`type`()
+  }
+  /** The same without its `?`; null when it has none. */
+  def fieldFlowNarrowed(name: String): TypedAST.Type {
+    val tp: TypedAST.Type? = topLevelVar(name)
     if tp is TypedAST.NullableType { return (tp as TypedAST.NullableType).innerType() }
     return Absent::noType()
   }

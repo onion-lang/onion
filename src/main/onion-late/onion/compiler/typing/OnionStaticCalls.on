@@ -387,6 +387,21 @@ public:
 
   def importedFunctions(name: String): ArrayList[ImportedStatics] = staticCandidates(name)
 
+  /**
+   * Whether an import written in this file brings a function called `name`. One that does comes
+   * before the functions of other files; the imports every file has (`onion.Csv`) come after them.
+   */
+  def importedHere(name: String): Boolean {
+    val items = host.staticImportItems()
+    for var i: Int = onion.compiler.DefaultStaticImports::names().size(); i < items.length; i++ {
+      if items[i].importsMethod(name) {
+        val owner: TypedAST.ClassType? = host.loadOrNull(items[i].getName())
+        if owner != null && !functionsOf([owner!!], name).isEmpty() { return true }
+      }
+    }
+    return false
+  }
+
   /** The static methods called `name` that a bare call may reach in each of `owners`. */
   def functionsOf(owners: JList[TypedAST.ClassType], name: String): ArrayList[ImportedStatics] {
     val out = new ArrayList[ImportedStatics]()

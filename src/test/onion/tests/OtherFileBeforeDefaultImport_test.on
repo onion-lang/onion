@@ -1,0 +1,39 @@
+import {
+  regression.CompilerSuite
+}
+
+/** A function of the project's other files comes before the ones every file imports (`onion.Csv`, `java.lang.Math`...). */
+class OtherFileBeforeDefaultImportSpec extends CompilerSuite {
+  static val TEXTS: String = "def parse(s: String): Int = s.length()\ndef max(a: String, b: String): String = a + b\n" +
+    "def lines(f: Int -> Int): Int = f(1)\n"
+
+  def codes(main: String): List[String] = presentCodes(errorsIn(["texts.on": TEXTS, "Main.on": main + "\n"]))
+
+  def accepted(main: String): void { assertEquals(codes(main), [], main) }
+
+public:
+  def this {
+    test("the other file's `parse`, not the one of Csv, however it is called") {
+      accepted("val n: Int = parse(\"abc\")")
+      accepted("val n: Int = parse(s = \"abc\")")
+      accepted("val ns: List[Int] = [\"abc\"].map(parse)")
+      accepted("class A { public: def go(): Int = parse(\"abc\") }")
+      accepted("val n: Int = lines { x -> x + 1 }")
+    }
+    test("arguments it does not take still go to the default import") {
+      accepted("val s: String = max(\"a\", \"b\")\nval n: Int = max(1, 2)")
+    }
+    test("an import written in the file comes first, however it is called") {
+      val csv = "import { onion.Csv::parse }\n"
+      accepted(csv + "val rows: List[List[String]] = parse(\"a,b\")")
+      accepted(csv + "val rows: List[List[String]] = parse(text = \"a,b\")")
+      accepted(csv + "val all: List[List[List[String]]] = [\"a,b\"].map(parse)")
+      accepted("import { onion.Csv::* }\nval rows: List[List[String]] = parse(\"a,b\")")
+    }
+    test("the file's own function comes before both") {
+      accepted("import { onion.Csv::parse }\ndef parse(s: String): Boolean = true\nval b: Boolean = parse(\"a\")")
+    }
+  }
+}
+
+new OtherFileBeforeDefaultImportSpec().run()

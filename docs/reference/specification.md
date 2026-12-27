@@ -108,7 +108,7 @@ requires unwrapping:
   swaps which branch narrows. After `if x is Closeable`, an `x: Shape` may
   still be used as a `Shape` too, and `x is Node` on a `Tree[Int]` gives a
   `Node[Int]`
-- A `var` is narrowed by a check or by assigning it a non-null value, until
+- A `var` is narrowed by a null check, by `is`, or by assigning it a non-null value, until
   something may assign it again. After an `if`, what holds at the end of every
   branch still holds
 - The same holds for a path that gives one value each time, such as
@@ -703,8 +703,15 @@ and `import { geo.Names }` or `import { geo.Names as N }` brings in one.
 ### Top-Level Functions and Values of a Library
 
 `import { geo.* }` also brings in the top-level functions and values of module `geo`. A file of the
-same module needs no import. This file's names, static imports and the files compiled with it come
-before a library's. An `internal def` is visible in its module only.
+same module needs no import. An `internal def` is visible in its module only.
+
+When several functions have the name of a bare call, the first of these that takes the arguments is meant:
+
+1. a function of the file itself
+2. one of a static import written in the file (`import { onion.Csv::parse }`)
+3. one of a file compiled with it
+4. one of a library
+5. one that every file imports: those of `Math`, `Strings`, `Regex`, `Csv` and `println`
 
 ### Delegation
 

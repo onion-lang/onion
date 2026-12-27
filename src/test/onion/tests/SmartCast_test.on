@@ -149,8 +149,7 @@ public:
     }
 
     // mutable variable safety
-    test("does not apply smart cast to mutable variables") {
-      // var should still work but require explicit cast
+    test("a cast of a mutable variable still works inside the check") {
       val result = runScript("""
 class Main {
 public:

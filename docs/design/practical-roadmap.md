@@ -300,6 +300,7 @@ keeps what the language offers in one file.
 - [x] `filters[name] ?: s -> s`: a lambda beside a function value needs no types, nor does `new Spec("a", i -> i > 0)` as an argument; `m.map { k, v -> ... }` on a `Map[Int, ?]`.
 - [x] An error on a call with a lambda says which argument is wrong; a failed local `val` hides the outer one.
 - [x] `events.fold(new Empty()) { s, e -> evolve(s, e) }` with a wider state; a default before a `T...`; `"\u{1F600}"`; `file"C:\users\x"`.
+- [x] A null in a covered `match` throws; `is` narrows a `var`; `Option::of(s)` and `collect(Collectors::toList())` find their type; a function of the project before a default import.
 
 ## Not planned
 

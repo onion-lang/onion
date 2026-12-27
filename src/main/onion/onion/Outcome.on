@@ -57,7 +57,7 @@ sealed interface Outcome[T] {
   static def bad[T](defects: List[Defect]): Outcome[T] = new Bad[T](defects)
 
   /** `value`, or `ifNull` when it is null: the usual shape of a read through Java. */
-  static def ofNullable[T](value: T, ifNull: Defect): Outcome[T] = if value == null { bad(ifNull) } else { ok(value) }
+  static def ofNullable[T](value: T?, ifNull: Defect): Outcome[T] = if value == null { bad(ifNull) } else { ok(value) }
 
   // ----- inspection -----
 

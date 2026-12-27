@@ -182,7 +182,9 @@ public:
   }
   def resolveStaticImport(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], expected: TypedAST.Type, context: LocalContext): Object[] =
     staticImports.resolveStaticImportMethodCall(node, params, expected, context) as Object[]
-  /** `f(b = 1)`: a function of this file, then of another file or a library, then an imported static method. */
+  /** Whether an import written in this file brings a function called `name`. */
+  def importedHere(name: String): Boolean = staticImports.importedHere(name)
+  /** `f(b = 1)`: a function of this file, then the order of `importedHere`. */
   def resolveNamedFunction(node: AST.UnqualifiedMethodCall, expected: TypedAST.Type, context: LocalContext): Object[]? {
     val own: TypedAST.ClassType? = otherTopLevel()
     if own != null {
@@ -190,20 +192,24 @@ public:
       if found != null { return found as Object[] }
     }
     val others = staticImports.functionsOf(bodyContext.topLevelClassesFor(node.name()), node.name())
-    val found = staticImports.resolveNamed(node, others, expected, context)
+    val imported = staticImports.importedFunctions(node.name())
+    val importFirst = importedHere(node.name())
+    val found = staticImports.resolveNamed(node, if importFirst { imported } else { others }, expected, context)
     if found != null { return found as Object[] }
-    return staticImports.resolveNamed(node, staticImports.importedFunctions(node.name()), expected, context) as Object[]
+    return staticImports.resolveNamed(node, if importFirst { others } else { imported }, expected, context) as Object[]
   }
   def resolveCallableValue(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[] =
     callableValues.resolve(node, params, context, expected) as Object[]
   def resolveForeignValue(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[]? =
     callableValues.resolveForeign(node, params, context, expected) as Object[]
-  /** The type whose function a call with untyped lambdas means: another file's or a library's, else an imported one. */
+  /** The type whose function a call with untyped lambdas means: in the order of `importedHere`. */
   def soleFunctionOwnerFor(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type, indices: Object): Object[]? {
     val others = staticImports.functionsOf(bodyContext.topLevelClassesFor(node.name()), node.name())
-    val found = staticImports.soleTypeFor(node, others, context, expected, indices)
+    val imported = staticImports.importedFunctions(node.name())
+    val importFirst = importedHere(node.name())
+    val found = staticImports.soleTypeFor(node, if importFirst { imported } else { others }, context, expected, indices)
     if found != null { return found as Object[] }
-    return staticImports.soleTypeFor(node, staticImports.importedFunctions(node.name()), context, expected, indices) as Object[]
+    return staticImports.soleTypeFor(node, if importFirst { others } else { imported }, context, expected, indices) as Object[]
   }
   def instanceCallWithClosures(node: AST.UnqualifiedMethodCall, name: String, withTypeArgs: Boolean, receiver: TypedAST.Term,
                                target: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type, indices: Object): TypedAST.Term {

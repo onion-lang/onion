@@ -418,6 +418,11 @@ final class OnionUnqualifiedCalls {
       // This file's own `parse` comes before the one of `onion.Csv`, which every file imports.
       val own: Object[]? = resolveOwnTopLevel(node, params, context, expected)
       if own != null { return lookupResult(own as Object[]) }
+      // So does the `parse` of the project's other files, unless this file imports one by name.
+      if !host.importedHere(node.name()) {
+        val other: Object[]? = resolveTopLevelStaticCall(node, params, context, expected)
+        if other != null { return lookupResult(other as Object[]) }
+      }
       val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
       if imported != null {
         val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?

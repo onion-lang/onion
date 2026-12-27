@@ -255,6 +255,17 @@ def show(p: Pair[Int, String]?): String = p match {
 }
 ```
 
+The same holds inside a record, once an earlier case without a guard has taken the null there:
+
+```onion
+def order(p: Pair[String?, String?]): Int = p match {
+  case Pair(null, null) => 0
+  case Pair(null, _) => -1
+  case Pair(_, null) => 1
+  case Pair(a, b) => a.compareTo(b)      // both are String, not String?
+}
+```
+
 Without `case null =>` or `case _ =>`, a `match` on a `T?` is E0070.
 
 ### Multiple Values Per Case
@@ -386,6 +397,20 @@ def eval(e: Expr): Int = e match {
 When the matched value's type is a `sealed` interface, the compiler
 checks exhaustiveness (E0042) and lists any uncovered subtypes — a
 `case _` is unnecessary once every case is handled.
+
+A Map without the key, or a Java method, can still give `null` there. Such a `match` then throws a
+`NullPointerException` when its value is used. Write `case null =>` where a value may be missing:
+
+```onion
+sealed interface Shape { record Circle(r: Int) conforms Shape; record Square(s: Int) conforms Shape }
+val shapes: Map[String, Shape] = ["a": new Shape.Circle(1)]
+
+def width(name: String): Int = shapes[name] match {
+  case null => 0
+  case Circle(r) => r * 2
+  case Square(s) => s
+}
+```
 
 ### Matching Nested Java Types
 

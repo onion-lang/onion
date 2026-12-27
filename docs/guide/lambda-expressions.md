@@ -114,6 +114,15 @@ def run(steps: List[(Int) -> Int], last: (Int) -> Int): Int =
 run([x -> x + 1, x -> x * 5], x -> x * 2)   // 20
 ```
 
+A lambda also takes its parameter types from a function value beside it, after `?:`, in the other branch of an `if` or a
+`match`, or in the same literal:
+
+```onion
+val filters: Map[String, (String) -> String] = ["upper": s -> s.toUpperCase()]
+val filter = filters["trim"] ?: s -> s
+println(filter("ok"))   // ok
+```
+
 Two lambdas that give the same type parameter are joined as the branches of an `if` are:
 
 ```onion

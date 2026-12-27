@@ -1315,6 +1315,15 @@ public:
     this.regexBinding = noBinding()
   }
 
+  /** `case Plain => x -> x` after a case that gives a function. */
+  static def besideFunction(body: AST.BlockExpression, before: List[TypedAST.Term]): TypedAST.Type? {
+    foreach t in before {
+      val found = ArgumentHelpers::besideFunction(body, t.`type`())
+      if found != null { return found }
+    }
+    return null
+  }
+
   def typeMatch(node: AST.MatchExpression, context: LocalContext, asStatement: Boolean, expected: TypedAST.Type?): TypedAST.Term {
     // The expected type reaches each case and the else branch (#300).
     var branchExpected: TypedAST.Type? = null
@@ -1385,9 +1394,9 @@ public:
         if guard == null {
           foreach m in p.matched() { if TypedAST.TypeRules::isSuperType(m, conditionType) { wildcard[0] = true } }
         }
-        term = caseBody(guard, thenBlock, context, branchExpected)
+        term = caseBody(guard, thenBlock, context, branchExpected ?: besideFunction(thenBlock, caseTerms))
       } else {
-        val expectedHere = branchExpected
+        val expectedHere = branchExpected ?: besideFunction(thenBlock, caseTerms)
         term = host.inScope(context, () -> termSlot(bindingCase(binding, guard, thenBlock, conditionType, context, expectedHere, data, wildcard)))
       }
       if term == null { return Absent::noTerm() }
@@ -1413,7 +1422,7 @@ public:
     var elseTerm: TypedAST.Term? = null
     val elseBlock: AST.BlockExpression? = node.elseBlock()
     if elseBlock != null {
-      elseTerm = typeBlock(elseBlock as AST.BlockExpression, context, branchExpected)
+      elseTerm = typeBlock(elseBlock as AST.BlockExpression, context, branchExpected ?: besideFunction(elseBlock as AST.BlockExpression, caseTerms))
     } else {
       elseTerm = host.statementTerm(new TypedAST.NOP(node.location()), TypedAST.BasicType::VOID, node.location())
     }

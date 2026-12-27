@@ -135,8 +135,16 @@ final class OnionControlExpressions {
     val narrowing = host.narrowing(node.condition(), context)
     val savedNarrowings = host.saveNarrowings(context)
 
+    var thenExpected = expected
+    if expected == null && !missing(node.elseBlock()) && ArgumentHelpers::isClosureWithUntypedParams(node.thenBlock()) {
+      // `if plain { x -> x } else { f }`: the other branch says what `x` is.
+      host.addBranchNarrowings(context, narrowing, false, node.condition())
+      val other: TypedAST.Term? = host.typedQuietly(node.elseBlock(), context, Absent::noType())
+      host.restoreNarrowings(context, savedNarrowings)
+      if other != null { thenExpected = ArgumentHelpers::besideFunction(node.thenBlock(), (other as TypedAST.Term).`type`()) }
+    }
     host.addBranchNarrowings(context, narrowing, true, node.condition())
-    val thenTerm0: TypedAST.Term? = typeBlockExpression(node.thenBlock(), context, asType(expected))
+    val thenTerm0: TypedAST.Term? = typeBlockExpression(node.thenBlock(), context, asType(thenExpected))
     val thenEnd = endOf(thenTerm0, context)
     host.restoreNarrowings(context, savedNarrowings)
     if thenTerm0 == null { return Absent::noTerm() }
@@ -151,7 +159,8 @@ final class OnionControlExpressions {
     }
 
     host.addBranchNarrowings(context, narrowing, false, node.condition())
-    val elseTerm0: TypedAST.Term? = typeBlockExpression(node.elseBlock(), context, asType(expected))
+    val elseExpected = expected ?: ArgumentHelpers::besideFunction(node.elseBlock(), (thenTerm0 as TypedAST.Term).`type`())
+    val elseTerm0: TypedAST.Term? = typeBlockExpression(node.elseBlock(), context, asType(elseExpected))
     val elseEnd = endOf(elseTerm0, context)
     host.restoreNarrowings(context, savedNarrowings)
     context.noteBranchesEnd(FlowNarrowingGuard::join(thenEnd, elseEnd))

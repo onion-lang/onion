@@ -128,12 +128,17 @@ public:
     val held = new ArrayList[AST.Expression]()
     if arg is AST.ListLiteral { held.addAll((arg as AST.ListLiteral).elementsList()) }
     if arg is AST.MapLiteral { foreach entry in (arg as AST.MapLiteral).entriesList() { held.add(entry.second()) } }
-    foreach e in held { if CallParts::isClosure(e) && isClosureWithUntypedParams(e) || holdsUntypedLambda(e) { return true } }
+    foreach e in held { if CallParts::isClosure(e) && isClosureWithUntypedParams(e) || e is AST.NewObject && handsOnUntypedLambda(e) || holdsUntypedLambda(e) { return true } }
     return false
   }
   static def handsOnUntypedLambda(arg: Object): Boolean {
     if arg is AST.StaticMethodCall { return helpers.hasUntypedClosure((arg as AST.StaticMethodCall).argsList()) }
     if arg is AST.UnqualifiedMethodCall { return helpers.hasUntypedClosure((arg as AST.UnqualifiedMethodCall).argsList()) }
+    // `new Spec("first", i -> i.id == 0)`: of a generic class, what `i` is may come from the parameter.
+    if arg is AST.NewObject {
+      val made = arg as AST.NewObject
+      return made.typeRef().desc() is AST.ReferenceType && helpers.hasUntypedClosure(made.argsList())
+    }
     return holdsUntypedLambda(arg)
   }
   static def endsInBranches(body: AST.BlockExpression): Boolean {
@@ -148,6 +153,12 @@ public:
     if !(last is AST.NewObject) { return false }
     val made = last as AST.NewObject
     return made.argsList().isEmpty() && made.typeRef().desc() is AST.ReferenceType
+  }
+  /** What `x -> x` is, standing beside a value of `sibling` that is a function: `f ?: x -> x`; else null. */
+  static def besideFunction(expr: AST.Expression, sibling: TypedAST.Type?): TypedAST.Type? {
+    if sibling == null || !isClosureWithUntypedParams(expr) { return null }
+    val t = if sibling is TypedAST.NullableType { (sibling as TypedAST.NullableType).innerType() } else { sibling as TypedAST.Type }
+    return if t is TypedAST.ClassType && (t as TypedAST.ClassType).isInterface() { t } else { null }
   }
   static def isClosureWithUntypedParams(expr: AST.Expression): Boolean = helpers.isClosureWithUntypedParams(expr)
   static def evaluateInWrittenOrder(args: List[AST.Expression], names: List[String], params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] =

@@ -1,0 +1,19 @@
+import { regression.HintSuite }
+
+/** `if c { a } else b`: the `else` has its `if`; what it lacks is a block. */
+class ElseBlockHintSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.else_block", "Hint:")
+
+    test("asks for a block after `else` when a value follows it") {
+      val block = "`if c { a } else { b }`"
+      foreach rest in ["2", "n match { case _ => 2 }", "(2)", "\"b\""] {
+        val msgs = messages("val n = 0\nval x = if n == 0 { 1 } else " + rest, "test.on", 10, "\n")
+        assert(msgs.contains(block), rest + ": " + msgs)
+      }
+    }
+  }
+}
+
+new ElseBlockHintSpec().run()

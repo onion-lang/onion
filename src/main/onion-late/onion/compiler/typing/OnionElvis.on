@@ -55,6 +55,7 @@ public:
     if e != null && !(e as TypedAST.Type).isBottomType() && !host.isVoid(e as TypedAST.Type) { rightExpected = e }
     val left0: TypedAST.Term? = host.askedForNull(node.lhs(), host.typed(node.lhs(), context, null), context)
     if left0 == null { return Absent::noTerm() }
+    if rightExpected == null { rightExpected = ArgumentHelpers::besideFunction(node.rhs(), (left0 as TypedAST.Term).`type`()) }
     val right00: TypedAST.Term? = host.typed(node.rhs(), context, rightExpected as TypedAST.Type)
     if right00 == null { return Absent::noTerm() }
     val left = left0 as TypedAST.Term
@@ -82,7 +83,7 @@ public:
       val shared = if leftT.isBasicType() || right0.isBasicType() { null } else { host.widerOf(leftNonNull, right.`type`()) }
       if shared != null { return host.elvisTerm(shared as TypedAST.Type, left, right) }
       // `val x: Object = n ?: "none"`: the place takes both.
-      if rightExpected != null && !leftT.isBasicType() && nameOf(rightExpected!!) == "java.lang.Object" {
+      if rightExpected != null && !leftT.isBasicType() && nameOf(nonNullOf(rightExpected!!)) == "java.lang.Object" {
         return host.elvisTerm(rightExpected!!, left, if right0.isBasicType() { host.boxForSlot(right0, rightExpected!!) } else { right0 })
       }
       val types = new TypedAST.Type[2]

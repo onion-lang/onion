@@ -36,6 +36,8 @@ final class SyntaxHintRules {
   static val LeadingAutoDeclaration: Pattern = re"^\s*auto\s+[A-Za-z_]\w*\s*="
   // JavaScript's `val [a, b] = xs` and `val {a, b} = p`: the names stand in parentheses.
   static val BracketDestructure: Pattern = re"^\s*(val|var)\s*[\[{]\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*[\]}]\s*="
+  /** `else x` or `} else n match {`: a value where a block belongs. */
+  static val ElseWithoutBlock: Pattern = re"(?:^\s*|\}\s*)else\s+(?!if\b)[\w(\"'\[-]"
   static val DeclarationBeforeElse: Pattern = re"^\s*(val|var)\s+[A-Za-z_]\w*\s*(:[^=]*)?=\s*\S"
   static val RustStyleMutDeclaration: Pattern = re"^\s*(val|var)\s+mut\s+([A-Za-z_]\w*)"
   static val IfWhileLetBinding: Pattern = re"^\s*(if|while)\s+let\s+(?:[A-Za-z_]\w*\s*\(\s*([A-Za-z_]\w*)\s*\)|([A-Za-z_]\w*))\s*=\s*(.+?)\s*\{?\s*$"
@@ -637,6 +639,7 @@ public:
     }
     // Swift's `guard let`, Rust's `let ... else`: leave when the value is missing.
     if found == "else" && has(DeclarationBeforeElse, before) && !before.contains("if ") { return ["error.parsing.hint.declaration_else"] }
+    if found == "else" && ElseWithoutBlock.matcher(sourceLine).find() { return ["error.parsing.hint.else_block"] }
     if found == "else" { return ["error.parsing.hint.dangling_else"] }
     // The parentheses rule below recognizes only the current `->` arrow.
     if found == "{" && has(OldArrowTrailingLambdaHead, context) { return ["error.parsing.hint.old_trailing_arrow"] }

@@ -111,6 +111,14 @@ def run(steps: List[(Int) -> Int], last: (Int) -> Int): Int =
 run([x -> x + 1, x -> x * 5], x -> x * 2)   // 20
 ```
 
+隣に関数の値があるときも、ラムダの引数の型はそこから決まります。`?:` の後、`if` や `match` の別の枝、同じリテラルの中で使えます：
+
+```onion
+val filters: Map[String, (String) -> String] = ["upper": s -> s.toUpperCase()]
+val filter = filters["trim"] ?: s -> s
+println(filter("ok"))   // ok
+```
+
 同じ型引数を返す2つのラムダは、`if` の枝と同じように型を合わせます。
 
 ```onion

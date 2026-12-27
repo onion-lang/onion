@@ -173,3 +173,4 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `case [a, b]`。`a` と `b` はスコープにあります | その値と比べる | 要素が2つのリストすべてに合い、新しい変数になる | `` case [`a`, `b`] `` |
 | `parse(line)`（プロジェクトの別のファイルに `def parse` がある） | `Csv::parse` | プロジェクトの関数 | `Csv::parse(line)` |
 | キーがないときの `shapes[name] match { case Circle(r) => r; case Square(s) => s }` | 0 か `null` | `NullPointerException` | `case null => 0` |
+| ファイルかクラスに `def f(): Int` があるときの、`def run(f: () -> Int)` の中の `f()` | `def` の関数 | 引数 | 別の名前にするか、`this.f()` |

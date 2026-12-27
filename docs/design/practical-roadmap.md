@@ -320,6 +320,7 @@ keeps what the language offers in one file.
 - [x] `counts.sortedByDescending { word, n -> n }.take(3)`, `m - ["a"]`, `m.join("&") { k, v -> .. }` and more on a `Map`.
 - [x] `Text::tableOf(people)` prints records, or the rows of `db.query(..)`, as a table.
 - [x] `while true { .. at = next }`: a variable that every turn leaves non-null keeps what was checked before the loop.
+- [x] `f()` calls the parameter `f` that holds a function, before a function of the file with that name.
 
 ## Not planned
 

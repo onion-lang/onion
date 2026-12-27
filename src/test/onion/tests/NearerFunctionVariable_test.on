@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** `f(x)` where a parameter or local `f` holds a function and the file or the class has an `f` too. */
+class NearerFunctionVariableSpec extends ShellSuite {
+  def prints(expected: String, source: String): void {
+    assertEquals(captureScript(source, "None", []).output().replace("\r", "").trim(), expected)
+  }
+
+public:
+  def this {
+    val outer = "def f(): Int = 1\ndef g(n: Int): Int = n\n"
+
+    test("a parameter that holds a function comes before a function of the file") {
+      prints("9", outer + "def run(f: () -> Int): Int = f()\nprintln(run(() -> 9))\n")
+      prints("50", outer + "def run(g: (Int) -> Int): Int = g(5)\nprintln(run(x -> x * 10))\n")
+    }
+
+    test("so does a val, also inside a lambda") {
+      prints("7", outer + "def go(): Int { val f = () -> 7; f() }\nprintln(go())\n")
+      prints("[7, 7]", outer + "def go(): List[Int] { val f = () -> 7; [1, 2].map { x -> f() } }\nprintln(go())\n")
+    }
+
+    test("and before a method of the class, which this.f() still calls") {
+      prints("101", "class M {\n  def f(): Int = 100\npublic:\n  def a(f: () -> Int): Int = f() + this.f()\n}\nprintln(new M().a(() -> 1))\n")
+    }
+
+    test("a lambda without types is typed for the variable") {
+      prints("12", "def ap(n: Int): Int = n\ndef go(ap: ((Int) -> Int) -> Int): Int = ap { n -> n * 3 }\nprintln(go(q -> q(4)))\n")
+    }
+
+    test("a variable that holds no function, or takes other arguments, leaves the name to the function") {
+      prints("4", outer + "def go(f: Int): Int = f() + f\nprintln(go(3))\n")
+      prints("outer x 3", "def h(s: String): String = \"outer \" + s\ndef go(h: (Int) -> Int): String = h(\"x\") + \" \" + h(2)\nprintln(go(n -> n + 1))\n")
+    }
+
+    test("a function calls itself where its own parameter has another name") {
+      prints("6", "def fact(n: Int): Int = if n == 0 { 1 } else { n * fact(n - 1) }\nprintln(fact(3))\n")
+    }
+  }
+}
+
+new NearerFunctionVariableSpec().run()

@@ -175,6 +175,9 @@ println(trim.andThen(size)("  ab "))   // 2: trim first, then size
 println(size.compose(trim)("  ab "))   // 2: the same, written the other way round
 ```
 
+A parameter or local that holds a function comes before a function or method of the same name.
+In a class, `this.f()` still calls the method.
+
 Any value that is a function is called the same way, with the `(` on the same line:
 
 ```onion

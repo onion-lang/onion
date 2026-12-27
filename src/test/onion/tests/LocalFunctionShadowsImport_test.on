@@ -80,7 +80,7 @@ public:
     }
 
     // a local function value and a same-named method of the enclosing class
-    test("still calls the static method taking a Java SAM type when the lambda is typed") {
+    test("calls the local before a static method of the class, whether the lambda is typed or not") {
       val r = runClass(
         """import { java.util.function.IntUnaryOperator }
 class C {
@@ -92,10 +92,10 @@ public:
   }
 }
 """)
-      assertSuccess("11 11 11", r)
+      assertSuccess("777 777 777", r)
     }
 
-    test("still calls the instance method taking a Java SAM type when the lambda is typed") {
+    test("calls the local before an instance method, which `this.` still names") {
       val r = runClass(
         """import { java.util.function.IntUnaryOperator }
 class C {
@@ -103,12 +103,12 @@ public:
   def apply(op: IntUnaryOperator): Int = op.applyAsInt(10)
   def go(): String {
     val apply: ((Int) -> Int) -> Int = (f) -> 777
-    return "" + apply((x: Int) -> x + 1) + " " + apply(x -> x + 1)
+    return "" + apply((x: Int) -> x + 1) + " " + this.apply(x -> x + 1)
   }
   static def main(args: String[]): String = new C().go()
 }
 """)
-      assertSuccess("11 11", r)
+      assertSuccess("777 11", r)
     }
   }
 }

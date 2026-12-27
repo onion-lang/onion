@@ -124,6 +124,11 @@ public:
     calls.typing().suppressedErrorCount()
   def suppressed(body: java.util.function.Supplier[TypedAST.Term[]]): TypedAST.Term[] =
     calls.typing().withSuppressedReporting(body)
+  /** `node`, typed; null, with nothing reported, when it has an error. */
+  def typedIfFits(node: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    if calls.typing().withSuppressedReporting(() -> calls.typed(node, context, expected)) == null { return null }
+    return calls.typed(node, context, expected)
+  }
   def findMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =
     MethodResolution::findMethods(target, name, params, bodyContext.table())
   def findAccessibleMethods(target: TypedAST.ClassType, name: String, params: TypedAST.Term[]): TypedAST.Method[] =

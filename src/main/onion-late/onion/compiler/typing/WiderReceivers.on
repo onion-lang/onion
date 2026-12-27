@@ -111,10 +111,35 @@ final class WiderReceivers(val host: MethodCallReach) {
     return asType(AppliedTypeViews::appliedType(formal.raw(), slot))
   }
 
+  /**
+   * `assertThat("x").startsWith("a")`, a `T` of an `Assert[?]` where `T extends Assert[T]`, read as an `Assert[?]`:
+   * a method that no `Object` has is looked for on the bound that `T` was declared with.
+   */
+  def atDeclaredBound(target: TypedAST.Term, targetType: TypedAST.ObjectType, name: String): TypedAST.Type? {
+    if !(asType(targetType) === asType(host.rootClass())) || !host.lacksMethod(targetType, name) { return null }
+    var from = target
+    while from is TypedAST.AsInstanceOf && from.`type`() === asType(host.rootClass()) { from = (from as TypedAST.AsInstanceOf).target() }
+    if !(from is TypedAST.Call) { return null }
+    val call = from as TypedAST.Call
+    val owner = call.method().affiliation()
+    val at = indexOf(owner, call.method(), call.method().returnType())
+    if at < 0 { return null }
+    val seen = TypeSubstitution::hierarchySubstitution(call.target().`type`(), owner, false).get(owner.typeParameters()[at].name())
+    if seen == null || !isWildcard(seen) || asWildcard(seen).hasLowerBound() { return null }
+    val written = owner.typeParameters()[at].upperBound()
+    if written.isEmpty() || (written.get() as Object) === (host.rootClass() as Object) { return null }
+    // The bound may name the parameters, `T` itself included: each is some type of which only that is known.
+    val unknown = new java.util.HashMap[String, TypedAST.Type]()
+    foreach parameter in owner.typeParameters() { unknown.put(parameter.name(), new TypedAST.WildcardType(asType(host.rootClass()), null)) }
+    return TypeSubstitution::substituteType(asType(written.get()), TypeSubstitution::noSubst(), unknown, false)
+  }
+
 public:
   /** How to read the call of `name` that no method takes as it is; null when reading it wider does not help. */
   def readWider(target: TypedAST.Term, targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[]?,
                 args: AST.Expression[], context: LocalContext): WiderCall? {
+    val bound = atDeclaredBound(target, targetType, name)
+    if bound != null && isClassType(bound) { return new WiderCall(read(target, bound), asObjectType(bound), params) }
     if !isClassType(asType(targetType)) || !handsOutOnly(asClassType(asType(targetType))) { return null }
     foreach method in host.candidates(targetType, name, false) {
       val owner = method.affiliation()

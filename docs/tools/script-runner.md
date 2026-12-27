@@ -200,6 +200,7 @@ A library that is not on Maven Central needs its repository too:
 - The resolved jars, transitives included, are on the classpath for compiling and for
   running, including with `--effects`, a tool's `--plan`/`--help`, `--watch`, and
   `ONION_DAEMON=1` (the daemon compiles with the same jars).
+- A library that Onion's own tools also use (slf4j, gson) is the version you ask for, not theirs.
 - Directives are read only from the **leading comment block**: an optional `#!` line, then
   blank lines and comments, before any code. A `//>` line there must be a well-formed
   directive, and a `//> using` line after code is an error, not an ignored comment. A

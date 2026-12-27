@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/** An interface that asks for more than one method takes no lambda, so its overload does not compete. */
+class LambdaBesideInheritedMethodsSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+
+public:
+  def this {
+    test("inherited abstract methods count") {
+      assertEquals(output("""interface Source[T] { def begin(n: Int): void; def next(t: T): void; def done(): void }
+interface Core[T] conforms Source[T] { def begin(n: Int): void }
+interface Use[T] { def accept(t: T): void }
+class Flux {
+public:
+  def on(c: Use[Int]): void { c.accept(7) }
+  def on(c: Core[Int]): void { println("core") }
+}
+new Flux().on { x -> println(x + 1) }"""), "8")
+    }
+
+    test("so do several of its own") {
+      assertEquals(output("""interface Many { def a(n: Int): void; def b(n: Int): void }
+interface Use { def accept(n: Int): void }
+class Flux {
+public:
+  def on(c: Many): void { println("many") }
+  def on(c: Use): void { c.accept(7) }
+}
+new Flux().on { x -> println(x) }"""), "7")
+    }
+
+    test("a value that nobody takes still leaves the number of parameters") {
+      assertEquals(output("""interface A { def a(): void }
+interface B { def b(n: Int): void }
+class H { public: def on(x: A): void { x.a() }; def on(x: B): void { x.b(3) } }
+val xs: List[Int] = []
+new H().on { n -> xs.add(n) }
+println(xs)"""), "[3]")
+    }
+
+    test("a method that has a body does not count") {
+      assertEquals(output("""interface Base { def a(n: Int): Int; def b(n: Int): Int }
+interface One conforms Base { def a(n: Int): Int = n + 1; def b(n: Int): Int }
+class Flux { public: def on(c: One): Int = c.b(c.a(1)); def on(s: String): Int = 0 }
+println(new Flux().on { x -> x * 10 })"""), "20")
+    }
+  }
+}
+
+new LambdaBesideInheritedMethodsSpec().run()

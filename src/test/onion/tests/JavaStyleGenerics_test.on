@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** Generic interfaces and classes shaped as Java libraries write them: JDBI's callbacks, AssertJ's assertions. */
+class JavaStyleGenericsSpec extends ShellSuite {
+  static val SELF: String = "interface Check[S extends Check[S]] { def me(): S; def size(f: Int -> Int): Int }\n" +
+    "class Own conforms Check[Own] { public: override def me() = this; override def size(f: Int -> Int) = f(2) }\n"
+
+public:
+  def this {
+    test("a lambda's result fills the type parameter that the interface's method gives, not the last one") {
+      assertSuccess("a1", runScript("interface Callback[T, X extends Exception] { def with(h: Int): T throws X }\n" +
+        "class Db { public: def run[R, X extends Exception](c: Callback[R, X]): R throws X = c.with(1) }\n" +
+        "class M { public: static def main(args: String[]): String { return new Db().run { h -> \"a\" + h } } }", "None"))
+    }
+
+    test("an interface may write its result first") {
+      assertSuccess(3, runScript("interface Reader[B, A] { def read(a: A): B }\n" +
+        "class Db { public: def run[A, B](a: A, r: Reader[B, A]): B = r.read(a) }\n" +
+        "class M { public: static def main(args: String[]): Int { return new Db().run(\"zz\") { s -> s.length() + 1 } } }", "None"))
+    }
+
+    test("a value of an unknown type has the methods of the bound it was declared with") {
+      assertSuccess(3, runScript(SELF +
+        "class M { public: static def main(args: String[]): Int { val c: Check[?] = new Own(); return c.me().me().size { n -> n + 1 } } }", "None"))
+    }
+
+    test("a method that not even the bound has is not found") {
+      assertEquals(["E0005"], errorCodes(SELF + "def f(c: Check[?]): Int = c.me().missing()", "Test.on", 10))
+    }
+
+    test("a `?` that says more than the parameter allows is still checked") {
+      val source = "class Text[T extends CharSequence](t: T) { }\ndef f(c: Text[?]): void { println(c) }\n"
+      assertEquals([], errorCodes(source, "Test.on", 10))
+      assertEquals(["E0000"], errorCodes(source + "def g(c: Text[? extends Number]): void { println(c) }\n", "Test.on", 10))
+    }
+  }
+}
+
+new JavaStyleGenericsSpec().run()

@@ -230,7 +230,8 @@ class MethodCallGlue {
   }
   static def rawOf(t: TypedAST.Type): TypedAST.Type =
     if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
-  static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext): Boolean {
+  static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext,
+      anyResult: Boolean): Boolean {
     foreach index in indices {
       val i = index.intValue()
       val slot = candidate.lambdaSlot(i)
@@ -241,7 +242,10 @@ class MethodCallGlue {
       }
       if refusesLambda(slot as TypedAST.Type) { return false }
       val arg = xs.get(i)
-      if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, slot as TypedAST.Type) == 0 { return false }
+      if arg is AST.ClosureExpression {
+        val fit = calls.closureMatchesSam(arg as AST.ClosureExpression, context, slot as TypedAST.Type)
+        if fit == -2 || (fit == 0 && !anyResult) { return false }
+      }
     }
     return true
   }
@@ -311,7 +315,11 @@ public:
     val indices = set as Set[Integer]
     if applicable.size() <= 1 || indices.isEmpty() { return applicable }
     val kept = new ArrayList[ApplicableMethod]()
-    foreach candidate in applicable { if compatible(calls, candidate, indices, xs, context) { kept.add(candidate) } }
+    foreach candidate in applicable { if compatible(calls, candidate, indices, xs, context, false) { kept.add(candidate) } }
+    if kept.isEmpty() {
+      // `ctx.transaction { c -> c.delete() }`: a method that returns nothing drops the lambda's value.
+      foreach candidate in applicable { if compatible(calls, candidate, indices, xs, context, true) { kept.add(candidate) } }
+    }
     if kept.isEmpty() { return applicable }
     return kept
   }

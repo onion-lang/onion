@@ -69,6 +69,19 @@ final class OnionCalls {
     return made
   }
 
+  /**
+   * The class to name for a member that `holder` declares, on a value of type `target`. It is `holder`,
+   * unless another package may not see it: Guava's public `ArrayListMultimap` has `put` from a class of
+   * its own package, and the JVM looks the member up from the public class, as javac has it do.
+   */
+  static def reached(holder: TypedAST.ClassType, target: TypedAST.Type): TypedAST.ClassType {
+    if Modifier::isPublic(holder.modifier()) || holder is TypedAST.ClassDefinition { return holder }
+    val shown = if target is TypedAST.NullableType { (target as TypedAST.NullableType).innerType() } else { target }
+    if shown is TypedAST.TypeVariableType { return reached(holder, asType((shown as TypedAST.TypeVariableType).bound)) }
+    if !isClassType(shown) || shown is TypedAST.ArrayType { return holder }
+    return if isApplied(shown) { asApplied(shown).raw() } else { asClassType(shown) }
+  }
+
   /** Moves the value on top of the stack into a new local and answers the local. */
   def keep(tp: AsmType): Int {
     val slot = gen.newLocal(tp)
@@ -251,10 +264,11 @@ public:
   def emitCall(node: TypedAST.Call): void {
     sink.visit(node.target())
     val method = node.method()
-    val called = shape(method, nameOf(method.affiliation()))
+    val owner = reached(method.affiliation(), node.target().`type`())
+    val called = shape(method, nameOf(owner))
     arguments(node.parameters(), called.argTypes(), one(AsmUtil::asmType(node.target().`type`())))
     val accessor = host.methodAccessor(method, node.target().`type`())
-    if method.affiliation().isInterface() {
+    if owner.isInterface() {
       gen.invokeInterface(called.owner(), called.asmMethod())
     } else if accessor != null {
       // A closure is not a subclass of the host, so the host's accessor makes the call (#2910).
@@ -299,9 +313,10 @@ public:
     gen.dup()
     gen.visitJumpInsn(Opcodes::IFNULL, isNull)
     val method = node.method()
-    val called = shape(method, nameOf(method.affiliation()))
+    val owner = reached(method.affiliation(), node.target().`type`())
+    val called = shape(method, nameOf(owner))
     arguments(node.parameters(), called.argTypes(), one(AsmUtil::asmType(node.target().`type`())))
-    if method.affiliation().isInterface() {
+    if owner.isInterface() {
       gen.invokeInterface(called.owner(), called.asmMethod())
     } else {
       gen.invokeVirtual(called.owner(), called.asmMethod())
@@ -346,7 +361,7 @@ public:
     if field.affiliation() == null {
       gen.arrayLength()
     } else {
-      gen.getField(AsmUtil::objectType(nameOf(field.affiliation())), field.name(), AsmUtil::asmType(field.`type`()))
+      gen.getField(AsmUtil::objectType(nameOf(reached(field.affiliation(), node.target().`type`()))), field.name(), AsmUtil::asmType(field.`type`()))
     }
     finishSafe(field.`type`(), isNull, true)
   }
@@ -354,7 +369,7 @@ public:
   def emitRefField(node: TypedAST.RefField): void {
     val field = node.field()
     sink.visit(node.target())
-    val ownerType = AsmUtil::objectType(nameOf(field.affiliation()))
+    val ownerType = AsmUtil::objectType(nameOf(reached(field.affiliation(), node.target().`type`())))
     if !fieldAccessor(field, nameOf(field.affiliation()), false, node.target().`type`()) {
       gen.getField(ownerType, field.name(), AsmUtil::asmType(field.`type`()))
     }
@@ -364,7 +379,7 @@ public:
   def emitSetField(node: TypedAST.SetField): void {
     val field = node.field()
     val valueType = AsmUtil::asmType(node.`type`())
-    val ownerType = AsmUtil::objectType(nameOf(field.affiliation()))
+    val ownerType = AsmUtil::objectType(nameOf(reached(field.affiliation(), node.target().`type`())))
     if MethodScans::contains(node.value()) {
       // The target cannot wait on the stack while the value runs a `try` (#745).
       sink.visit(node.target())

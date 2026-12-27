@@ -920,6 +920,7 @@ import {
 そのため、`import { geo.* }` の後の `Server` は `geo.Server` です。Java のパッケージは、デフォルトインポートを
 隠しません。`import { java.nio.file.* }` の後も `Files` は `onion.Files` です。もう一方を使うときは
 `java.nio.file.Files as JFiles` とインポートします。
+もう一方だけにあるメソッドを呼ぶと、エラーがそのことを示します。
 
 ## エントリーポイント
 

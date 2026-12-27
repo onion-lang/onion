@@ -1,0 +1,71 @@
+import {
+  java.net.InetAddress
+  java.net.InetSocketAddress
+  com.sun.net.httpserver.HttpServer
+  onion.tools.OnionShell
+  onion.tools.ScriptRunner
+  regression.ClassFilesSuite
+}
+
+/** A script's libraries: its own copy comes before the one in Onion's tools, and a busy repository says so. */
+class ScriptOwnLibrariesSpec extends ClassFilesSuite {
+  /** What a script that sees `library` ends with; the last line of the script is its exit code. */
+  def outcome(library: String, script: String): Int {
+    val classes = compiled([], ["lib.on": library])
+    val shell = OnionShell::forClasspath([classes.toString()])
+    val result = shell.run(script, "Own.on", new String[0])
+    (result.value() as JInteger).intValue()
+  }
+
+  /** What the run writes to stderr. */
+  def errors(run: () -> Object?): String {
+    val stderr = System::err
+    val bytes = new java.io.ByteArrayOutputStream()
+    try {
+      System::setErr(new java.io.PrintStream(bytes, true, "UTF-8"))
+      run()
+    } finally {
+      System::setErr(stderr)
+    }
+    bytes.toString("UTF-8")
+  }
+
+public:
+  def this {
+    test("a library on the class path comes before the one that Onion's tools use") {
+      assertEquals(7, outcome("module org.slf4j\nclass LoggerFactory { public: static def own(): Int = 7 }",
+        "class Own { public: static def main(args: String[]): Int { return org.slf4j.LoggerFactory::own() } }"))
+    }
+
+    test("a class that only the tools have is still found, and Onion's own classes are the running ones") {
+      assertEquals(3, outcome("module lib\nclass Lib { public: static def own(): Option[Int] = Option::some(3) }",
+        "class Own { public: static def main(args: String[]): Int { return lib.Lib::own().get() } }"))
+    }
+
+    test("an own slf4j does not meet the logger of the tools' slf4j") {
+      val probe = "class Own { public: static def main(args: String[]): Int { " +
+        "try { Class::forName(\"org.slf4j.impl.StaticLoggerBinder\"); return 1 } catch e: ClassNotFoundException { return 2 } } }"
+      assertEquals(2, outcome("module org.slf4j\nclass LoggerFactory { }", probe))
+    }
+
+    test("a repository that is busy is named") {
+      val server = HttpServer::create(new InetSocketAddress(InetAddress::getLoopbackAddress(), 0), 0)
+      server.createContext("/") { exchange ->
+        exchange.sendResponseHeaders(429, -1L)
+        exchange.close()
+      }
+      server.start()
+      try {
+        val script = java.nio.file.Files::writeString(newDirectory().resolve("busy.on"),
+          "//> using repository \"http://127.0.0.1:" + server.getAddress().getPort() + "/m2\"\n//> using dep \"com.example.onion:none:1.0\"\nprintln(1)\n")
+        val said = errors(() -> ScriptRunner::runMain([script.toString()].toArray(new String[0])))
+        assert(said.contains("Could not resolve dependencies"), said)
+        assert(said.contains("127.0.0.1 answered HTTP 429"), said)
+      } finally {
+        server.stop(0)
+      }
+    }
+  }
+}
+
+new ScriptOwnLibrariesSpec().run()

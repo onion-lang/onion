@@ -40,12 +40,18 @@ final class MavenResolution {
     }
   }
 
+  /** Where to look, in order: the declared repositories, then Maven Central. */
+  def roots(repositories: List[String]): ArrayList[String] {
+    val urls = new ArrayList[String](repositories)
+    urls.add(CENTRAL)
+    return urls
+  }
+
   def configure(ivy: Ivy, repositories: List[String]): void {
     val chain = new ChainResolver()
     chain.setName("onion")
     chain.setReturnFirst(true)
-    val urls = new ArrayList[String](repositories)
-    urls.add(CENTRAL)
+    val urls = roots(repositories)
     var i = 0
     foreach url in urls {
       val repo = new IBiblioResolver()
@@ -169,7 +175,15 @@ public:
       }
       val pins = versions(ivy, dependencies, forced)
       val report = ivy.resolve(descriptor(dependencies, pins), options())
-      if report.hasError() { throw new IOException(String::join("\n", report.getAllProblemMessages())) }
+      if report.hasError() {
+        val problems = new ArrayList[String](report.getAllProblemMessages() as java.util.Collection[String])
+        foreach node in report.getUnresolvedDependencies() {
+          val id = node.getId()
+          val answers = RepositoryAnswers::to(roots(repositories), id.getOrganisation(), id.getName(), id.getRevision())
+          if !answers.isEmpty() { problems.addAll(answers); break }
+        }
+        throw new IOException(String::join("\n", problems))
+      }
       val coordinates = new TreeSet[String]()
       foreach node in report.getDependencies() {
         if !node.isCompletelyEvicted() {

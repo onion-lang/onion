@@ -1,0 +1,38 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.toolbox.MessageBundle
+}
+
+/**
+ * `Files::readString(path)` after `import { java.nio.file.* }`: `Files` is `onion.Files`, as a default
+ * import comes first. Where only the other class has the method, the error names that class.
+ */
+final class HiddenClassNote {
+  static def has(found: TypedAST.ClassType, name: String): Boolean = found.methods(name).length > 0
+
+public:
+  static def note(error: SemanticError, items: Object[], unit: AST.CompilationUnit, table: ClassTable): String? {
+    if error != SemanticError::METHOD_NOT_FOUND || items.length < 2 || !(items[0] is TypedAST.ClassType) || !(items[1] is String) { return null }
+    val meant = items[0] as TypedAST.ClassType
+    val method = items[1] as String
+    val full = meant.name()
+    val simple = full.substring(full.lastIndexOf(".") + 1)
+    val imports: AST.ImportClause? = unit.imports()
+    if imports == null || full == simple || has(meant, method) { return null }
+    foreach entry in imports.mappingList() {
+      val written = entry.second()
+      if entry.first() == "*" && written.endsWith(".*") {
+        val other = written.substring(0, written.length() - 1) + simple
+        if other == full { continue }
+        val found: TypedAST.ClassType? = table.loadOrNull(other)
+        if found != null && has(found, method) { return MessageBundle::apply("suggestion.hiddenClass", [simple, full, other].toArray(new Object[0])) }
+      }
+    }
+    return null
+  }
+}

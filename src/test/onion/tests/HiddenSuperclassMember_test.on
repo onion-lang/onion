@@ -1,0 +1,48 @@
+import { regression.ClassFilesSuite }
+
+/**
+ * A public class may get its members from a class that only its own package sees, as Guava's
+ * `ArrayListMultimap` does. A call from another package goes through the public class.
+ */
+class HiddenSuperclassMemberSpec extends ClassFilesSuite {
+  static val LIBRARY: String = """module hid
+internal interface Gives { def given(): Int = 6 }
+internal class Base[T] conforms Gives {
+public:
+  var count: Int = 4
+  def put(t: T): T = t
+}
+class Shown extends Base[String] { public: static def make(): Shown = new Shown() }
+"""
+
+  def output(program: String): String {
+    val lib = compiled([], ["lib.on": LIBRARY])
+    val app = compiled([lib], ["App.on": "import { hid.Shown }\n" + program])
+    mainOutput(loadFrom([app, lib], "AppMain"))
+  }
+
+public:
+  def this {
+    test("methods and fields through the public class") {
+      assertEquals("a\n6\n4\n9", output("""val s = Shown::make()
+println(s.put("a")); println(s.given()); println(s.count)
+s.count = 9
+println(s.count)"""))
+    }
+
+    test("safe calls, method references, closures and type variables") {
+      assertEquals("b\n4\n[x]\n[y]\nz", output("""def first[T extends Shown](t: T): String = t.put("z")
+val s: Shown? = Shown::make()
+println(s?.put("b")); println(s?.count)
+val t = Shown::make()
+println(["x"].map(t::put)); println(["y"].map { v -> t.put(v) }); println(first(t))"""))
+    }
+
+    test("a subclass elsewhere") {
+      assertEquals("[c, 10]", output("""class Mine extends Shown { public: def both(): List[Object] = [put("c"), count + given()] }
+println(new Mine().both())"""))
+    }
+  }
+}
+
+new HiddenSuperclassMemberSpec().run()

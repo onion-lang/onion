@@ -232,7 +232,8 @@ final class OnionTypeNodes conforms TypeNodeResolution {
         host.report(SemanticError::TYPE_ARGUMENT_MUST_BE_REFERENCE, typeNode, items([arg.name()]))
       } else if arg is TypedAST.WildcardType {
         val wildcardUpper = (arg as TypedAST.WildcardType).upperBound()
-        if !TypedAST.TypeRules::isAssignable(upper, wildcardUpper) {
+        // A plain `?` stands for any type that the parameter allows, as in Java: `Enum[?]`.
+        if !(wildcardUpper === root) && !TypedAST.TypeRules::isAssignable(upper, wildcardUpper) {
           host.report(SemanticError::INCOMPATIBLE_TYPE, typeNode, items([upper, wildcardUpper]))
         }
       } else if arg is TypedAST.NullableType {

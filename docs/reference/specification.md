@@ -955,7 +955,7 @@ When several imports offer one simple name, the first of these is meant:
 
 So `Server` is `geo.Server` after `import { geo.* }`. A Java package does not hide a default import:
 after `import { java.nio.file.* }`, `Files` is still `onion.Files`. Import `java.nio.file.Files as JFiles`
-to use the other one.
+to use the other one. The error for a method that only the other class has says so.
 
 ## Entry Points
 

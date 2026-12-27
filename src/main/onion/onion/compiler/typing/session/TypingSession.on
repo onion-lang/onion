@@ -47,6 +47,7 @@ public:
   val failedGlobals: java.util.HashSet[String] = new java.util.HashSet[String]()
   val deferredBoundChecks: ArrayList[Runnable] = new ArrayList[Runnable]()
   val mutedErrors: MutedErrors = new MutedErrors()
+  val handedLambdas: HandedLambdas = new HandedLambdas()
 
   /** Clear the queue before invoking a check, which may itself resolve types. */
   def takeBoundChecks(): Runnable {

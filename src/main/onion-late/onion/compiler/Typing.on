@@ -370,6 +370,7 @@ public:
     context.mutedErrors.add(context.reportingSuppressed(), problem)
   }
   def mutedErrors(): onion.compiler.typing.session.MutedErrors = current().mutedErrors
+  def handedLambdas(): onion.compiler.typing.session.HandedLambdas = current().handedLambdas
   /** Lets the failure of a try that is remembered count again in this one. */
   def muteAgain(problems: List[Runnable]): void {
     foreach problem in problems { mute(problem) }

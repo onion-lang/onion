@@ -1,0 +1,88 @@
+import { regression.ShellSuite }
+
+/** A lambda without written types inside a call that is itself an argument. */
+class LambdaHandedOnSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program.trimMargin(), "None", []).output().trim()
+
+public:
+  def this {
+    test("a comparator takes the type of what is sorted") {
+      assertEquals(printed("""
+        |import { java.util.Comparator; java.util.Collections; java.util.ArrayList }
+        |record P(name: String, age: Int)
+        |val ps = [new P("a", 3), new P("b", 1)]
+        |println(ps.sortedWith(Comparator::comparing(p -> p.age())).map { p -> p.name() })
+        |val list = new ArrayList[P](ps)
+        |list.sort(Comparator::comparingInt(p -> p.age()))
+        |println(list[0].name())
+        |println(Collections::max(ps, Comparator::comparing(p -> p.age())).name())
+        |val byAgeThenName = Comparator::comparing((p: P) -> p.age()).thenComparing(Comparator::comparing(p -> p.name()))
+        |println(ps.sortedWith(byAgeThenName)[0].name())
+        |"""), "[b, a]\nb\na\nb")
+    }
+    test("a constructor says it too, and the overload that takes a comparator is chosen") {
+      assertEquals(printed("""
+        |import { java.util.Comparator; java.util.PriorityQueue; java.util.TreeMap }
+        |val queue = new PriorityQueue[String](Comparator::comparing(s -> s.length()))
+        |queue.add("bbb"); queue.add("a")
+        |println(queue.peek())
+        |val m = new TreeMap[String, Int](Comparator::comparing(s -> -s.length()))
+        |m["a"] = 1; m["bb"] = 2
+        |println(m)
+        |"""), "a\n{bb=2, a=1}")
+    }
+    test("Java's collectors nest") {
+      assertEquals(printed("""
+        |import { java.util.stream.Collectors }
+        |val words = ["aa", "b", "cc"]
+        |println(words.stream().collect(Collectors::groupingBy(s -> s.length())))
+        |println(words.stream().collect(Collectors::toMap(s -> s, s -> s.length()))["aa"])
+        |println(words.stream().collect(Collectors::groupingBy(s -> s.length(), Collectors::mapping(s -> s.upper(), Collectors::toList()))))
+        |"""), "{1=[b], 2=[aa, cc]}\n2\n{1=[B], 2=[AA, CC]}")
+    }
+    test("a function of one's own hands a lambda on") {
+      assertEquals(printed("""
+        |def traced[A, B](f: A -> B): A -> B = f
+        |def both[A, B, C](f: A -> B, g: B -> C): A -> C = x -> g(f(x))
+        |println([1, 2].map(both(x -> x + 1, y -> [y])))
+        |println([1].map(traced(x -> [1].map(traced(y -> [x + y])))))
+        |val r = [1].map(traced(x -> Option::some(x)))
+        |println(r[0].getOrElse(0) + 1)
+        |"""), "[[2], [3]]\n[[[2]]]\n2")
+    }
+    test("where nothing says the type, the call is taken as it is") {
+      assertEquals(printed("""
+        |def traced[A, B](f: A -> B): A -> B = f
+        |def show(o: Object): String = "object"
+        |def show(s: String): String = "string"
+        |println(show(traced(x -> [x])))
+        |"""), "object")
+    }
+    test("a function held in a field takes a lambda") {
+      assertEquals(printed("""
+        |class K {
+        |  val apply: (Int -> Int) -> Int = f -> f(1)
+        |public:
+        |  def go(): Int = apply(x -> x + 1)
+        |}
+        |println(new K().go())
+        |"""), "2")
+    }
+    test("a mistake in the lambda is the one reported") {
+      assertEquals(errorCodes("println([\"a\"].sortedWith(java.util.Comparator::comparing(s -> s.nope())))\n", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes("println([\"a\"].sortedWith(java.util.Comparator::comparing(s -> nope)))\n", "Test.on", 10), ["E0002"])
+    }
+    test("a function that does not exist is not found, whatever its lambda takes") {
+      assertEquals(errorCodes("println(missing(1) { x -> x })\n", "Test.on", 10), ["E0005"])
+      assertEquals(errorCodes("def main(): void { missing(x -> x) }\n", "Test.on", 10), ["E0005"])
+    }
+    test("many levels take no more than their share of the time") {
+      var e = "nope"
+      foreach i in 0..<16 { e = "[1].map(traced(x#{i} -> #{e}))" }
+      val errors = errorCodes("def traced[A, B](f: A -> B): A -> B = f\nprintln(#{e})\n", "Test.on", 10)
+      assertEquals(errors, ["E0002"])
+    }
+  }
+}
+
+new LambdaHandedOnSpec().run()

@@ -112,6 +112,16 @@ public:
     return str == null || str.trim().isEmpty()
   }
 
+  /** `lines.filter { l -> l.isNotEmpty }`. */
+  static def isNotEmpty(str: String?): Boolean {
+    return str != null && !str.isEmpty()
+  }
+
+  /** Whether there is anything but white space. */
+  static def isNotBlank(str: String?): Boolean {
+    return !isBlank(str)
+  }
+
   // Extraction
 
   static def substring(str: String?, start: Int): String {

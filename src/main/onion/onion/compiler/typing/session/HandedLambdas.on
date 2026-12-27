@@ -1,0 +1,37 @@
+module onion.compiler.typing.session
+
+import {
+  java.util.Collections
+  java.util.IdentityHashMap
+  java.util.Set
+}
+
+/**
+ * The calls that only hand a lambda on, while the call around them is being typed.
+ *
+ *   `people.sortedWith(Comparator::comparing(p -> p.age))`
+ *
+ * `comparing` cannot say what `p` is; `sortedWith` can. So the argument is asked for a type
+ * first, and as soon as it turns out that it does not know, it waits (`isAsked`). Then the call
+ * around it is resolved and the argument is typed against its parameter. Asking stops before the
+ * lambda's body, so the time does not double with each level.
+ *
+ * Where that finds no call, `plainly` types the arguments as they are.
+ */
+final class HandedLambdas {
+  val asked: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
+  val plain: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
+
+public:
+  def this {}
+
+  def ask(call: Object): Boolean = asked.add(call)
+  def answered(call: Object): void { asked.remove(call) }
+  def isAsked(call: Object): Boolean = asked.contains(call)
+
+  /** Whether the arguments of `call` are typed as they are. */
+  def isPlain(call: Object): Boolean = plain.contains(call)
+  /** False inside another such try, which keeps the work in proportion to the size of the program. */
+  def beginPlain(call: Object): Boolean = plain.isEmpty() && plain.add(call)
+  def endPlain(call: Object): void { plain.remove(call) }
+}

@@ -193,8 +193,10 @@ public:
     var failed = false
     for var i: Int = 0; i < nodes.length; i++ {
       if !host.contains(untyped, i) {
-        val term: TypedAST.Term? = host.typed(nodes[i], context, Absent::noType())
-        if term != null { params[i] = term as TypedAST.Term } else { failed = true }
+        // `groupingBy(s -> s.length(), mapping(s -> s.upper(), toList()))`: `mapping` waits as well.
+        val waits = host.handsOnLambda(nodes[i])
+        val term: TypedAST.Term? = if waits { host.asked(nodes[i], context) } else { host.typed(nodes[i], context, Absent::noType()) }
+        if term == null && waits { host.include(untyped, i) } else if term != null { params[i] = term as TypedAST.Term } else { failed = true }
       }
     }
     if failed { return Absent::noTerms() }

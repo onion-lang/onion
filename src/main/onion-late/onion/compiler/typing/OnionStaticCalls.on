@@ -85,12 +85,14 @@ public:
     }
 
     val problemsBefore = host.problemCount()
-    val params0: TypedAST.Term[]? = host.typedTerms(args, context)
+    val mutedBefore = host.mutedMark()
+    val params0: TypedAST.Term[]? = host.typedAsking(node, args, context)
     if params0 == null {
       val branching = host.branchingClosures(args)
       if host.isEmptySet(branching) { return Absent::noTerm() }
-      host.dropProblemsSince(problemsBefore)
-      return typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, branching, Absent::noTerms())
+      host.dropProblemsSince(problemsBefore, mutedBefore)
+      val waited = typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, branching, Absent::noTerms())
+      return host.orPlainly(node, args, problemsBefore, mutedBefore, waited, () -> typeStaticMethodCall(node, context, expected))
     }
     val p0 = params0 as TypedAST.Term[]
     val candidates = host.candidates(typeRef, node.name(), true)
@@ -205,7 +207,7 @@ public:
     val completed: TypedAST.Term[]? = LambdaArguments::complete(m, known, CallReachParts::indices(untyped), preliminaryExpected,
       (given: TypedAST.Term[]) -> host.preliminaryParamTypes(m, classSubst,
         if written != null { written as Object } else { host.inferWithoutDefaults(node, m, given, classSubst, expected) }),
-      (i: Int, slot: TypedAST.Type) -> host.typed(argNodes[i], context, slot))
+      (i: Int, slot: TypedAST.Type) -> host.typed(argNodes[i], context, slot), host.isAsked(node))
     if completed == null { return Absent::noTerm() }
     val finalParams = if written != null { completed as TypedAST.Term[] } else {
       host.joinLambdas(node, m, completed as TypedAST.Term[], CallParts::lambdasAt(argNodes), classSubst,

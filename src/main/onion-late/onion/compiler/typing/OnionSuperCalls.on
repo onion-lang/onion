@@ -67,12 +67,14 @@ public:
     val declared = host.hasInstanceCandidate(contextClass.superClass(), node.name())
     if !host.isEmptySet(untyped) && declared { return superCallWithClosures(node, contextClass, context, expected, untyped) }
     val problemsBefore = host.problemCount()
-    val typed: TypedAST.Term[]? = host.typedTerms(args, context)
+    val mutedBefore = host.mutedMark()
+    val typed: TypedAST.Term[]? = host.typedAsking(node, args, context)
     if typed == null {
       val branching = host.branchingClosures(args)
       if host.isEmptySet(branching) || !declared { return Absent::noTerm() }
-      host.dropProblemsSince(problemsBefore)
-      return superCallWithClosures(node, contextClass, context, expected, branching)
+      host.dropProblemsSince(problemsBefore, mutedBefore)
+      return host.orPlainly(node, args, problemsBefore, mutedBefore, superCallWithClosures(node, contextClass, context, expected, branching),
+        () -> typeSuperMethodCall(node, context, expected))
     }
     val parameters = typed as TypedAST.Term[]
     val found = host.tryFindInherited(node, contextClass, node.name(), parameters)

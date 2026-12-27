@@ -1749,6 +1749,8 @@ Strings::all("42", (c) -> c.isDigit())    // true: every character passes; also 
 Strings::any("a1", (c) -> c.isDigit())    // true
 Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
+Strings::isNotEmpty("a")  // true
+Strings::isNotBlank("   ")  // false
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 ```

@@ -113,6 +113,10 @@ return f.substringBefore(".") + "|" + f.substringAfter(".") + "|" + f.substringB
       run("""return "ab" * 2 + "-" * 3 + "x" * 0 + "y" * -1""", "abab---")
     }
 
+    test("isNotEmpty and isNotBlank read as a method or a property") {
+      run("""return ["", " ", "a"].filter { s -> s.isNotEmpty }.size + "" + ["", " ", "a"].filter { s -> s.isNotBlank() }.size""", "21")
+    }
+
     test("toDoubleOrNull parses decimals") {
       run("""val d = Strings::toDoubleOrNull("3.5") ?: 0.0
 """ + "return Double::toString(d)", "3.5")

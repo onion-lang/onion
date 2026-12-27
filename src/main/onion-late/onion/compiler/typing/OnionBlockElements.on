@@ -245,6 +245,19 @@ final class OnionBlockElements {
     return if declare == null { store } else { new TypedAST.StatementBlock(node.location(), pair(declare as TypedAST.ActionStatement, store)) }
   }
 
+  /** `x -> x + 1` or `[]`: says too little of its type by itself, and gets it from the declared one. */
+  internal static def takesItsType(init: AST.Expression): Boolean {
+    if init is AST.ClosureExpression {
+      foreach arg in (init as AST.ClosureExpression).argsList() {
+        val written: Object? = arg.typeRef()
+        if written == null { return true }
+      }
+      return false
+    }
+    if init is AST.ListLiteral { return (init as AST.ListLiteral).elementsList().isEmpty() }
+    return init is AST.MapLiteral && (init as AST.MapLiteral).entriesList().isEmpty()
+  }
+
   def lowerDeclaredLocal(node: AST.LocalVariableDeclaration, context: LocalContext): TypedAST.ActionStatement {
     val early = context.takeAnnounced(node)
     if early != null {
@@ -255,9 +268,9 @@ final class OnionBlockElements {
     val init: Object? = node.init()
     if declared == null {
       // E0003 is reported; bind the name anyway, at the initializer's type when it has one,
-      // so later uses do not cascade E0002 (#257).
+      // so later uses do not cascade E0002 (#257). Without one, their uses stay silent.
       var recoveryType: TypedAST.Type = asType(host.rootClass())
-      if init != null {
+      if init != null && !takesItsType(node.init()) {
         val t: TypedAST.Term? = host.typed(node.init(), context, null)
         if t != null {
           val tt: TypedAST.Type? = (t as TypedAST.Term).`type`()
@@ -265,6 +278,10 @@ final class OnionBlockElements {
         }
       }
       host.checkAndReportShadowing(node.name(), node.location(), context)
+      if recoveryType == asType(host.rootClass()) {
+        context.recordFailedDeclaration(node.name())
+        return new TypedAST.NOP(node.location())
+      }
       val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(node.name())
       context.add(node.name(), recoveryType, mutable)
       context.recordDeclaration(node.name(), node.location(), false)

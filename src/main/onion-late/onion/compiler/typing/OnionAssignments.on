@@ -208,6 +208,8 @@ public:
           items[1] = host.localNames(context)
           items[6] = JBoolean::TRUE // an assignment, which declares in some languages
           host.report(SemanticError::VARIABLE_NOT_FOUND, id, items)
+          // Meant to declare it: one error says so, and the uses below need none of their own.
+          if host.reportingEnabled() { context.recordFailedDeclaration(id.name()) }
         }
       }
       return Absent::noTerm()

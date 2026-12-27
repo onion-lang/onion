@@ -47,7 +47,7 @@ public:
 
     test("rejects a Java superclass other than Object (rule 4)") {
       val src = """import { java.util.* }
-class A extends ArrayList {
+class A extends ArrayList[String] {
   invariant n >= 0
 public:
   var n: Int
@@ -73,8 +73,8 @@ public:
 class A {
   invariant items != null
 public:
-  var items: List
-  def this { items = new ArrayList() }
+  var items: List[String]
+  def this { items = new ArrayList[String]() }
 }"""
       assert(codes(src).contains("E0110"))
     }

@@ -1,0 +1,35 @@
+import { regression.CompilerSuite }
+
+/** One mistake in a declaration gives one error, not one more for each use of the name. */
+class OneMistakeOneErrorSpec extends CompilerSuite {
+  def codes(source: String): List[String] = errorCodes(source, "OneMistake.on", 20)
+
+public:
+  def this {
+    test("a first assignment without var is the only error") {
+      assertEquals(codes("q = [1]\nprintln(q.size)\nforeach x in q { println(x + 1) }\n"), ["E0002"])
+      assertEquals(codes("def f(): Int {\n  n = 1\n  n += 2\n  return n\n}\n"), ["E0002"])
+    }
+    test("another name that is not there is still reported") {
+      assertEquals(codes("q = 1\nprintln(q + r)\n"), ["E0002", "E0002"])
+    }
+    test("a type without its arguments is the only error") {
+      assertEquals(codes("def f(xs: List): Int {\n  var t = 0\n  foreach x in xs { t += x.length() }\n  return t\n}\nprintln(f([\"a\"]))\n"), ["E0066"])
+      assertEquals(codes("val xs: List = [\"a\"]\nprintln(xs[0].length())\n"), ["E0066"])
+    }
+    test("an empty literal or an untyped lambda beside an unknown type adds nothing") {
+      assertEquals(codes("val xs: Lisst[Int] = []\nprintln(xs[0].foo())\n"), ["E0003"])
+      assertEquals(codes("val f: (Lisst) -> Int = x -> x.size\nprintln(f(1) + 1)\n"), ["E0003"])
+      assertEquals(codes("var f: (Lisst) -> Int = x -> x.size\nprintln(f(1) + 1)\n"), ["E0003"])
+    }
+    test("the names of a top-level var (a, b) stay silent when the value failed") {
+      assertEquals(codes("var (i, j) = missing()\ni += 1\nprintln(i + j)\n"), ["E0005"])
+      assertEquals(codes("val (i, j) = missing()\nprintln(i + j)\n"), ["E0005"])
+    }
+    test("a one-letter name is not taken for another letter") {
+      assert(!messages("val t = 1\nprintln(q)\n", "OneMistake.on", 10, "\n").contains("`t`"))
+    }
+  }
+}
+
+new OneMistakeOneErrorSpec().run()

@@ -30,7 +30,7 @@ public:
  * Finds the type of each `@Name(...)`, checks its place and its values, and puts it on the declaration.
  *
  * The parser notes an annotation with the location of what it is on. A `val` parameter of a class is a
- * parameter and a field, and a record's component also a method: the annotation goes on each of them
+ * parameter and a field, and a record's component also a method and a component: the annotation goes on each of them
  * its `@Target` allows, as in a Java record.
  */
 final class OnionAnnotations(val typing: Typing, val context: TypingUnitContext) {
@@ -104,6 +104,7 @@ final class OnionAnnotations(val typing: Typing, val context: TypingUnitContext)
     var i: Int = 0
     foreach arg in args {
       val at = arg.location()
+      spot("PARAMETER", at, new AnnotatedSpot("RECORD_COMPONENT", cls, i))
       val field: Object? = cls.field(arg.name())
       if field is TypedAST.FieldDefinition && !((field as TypedAST.FieldDefinition).location() == at) {
         spot("PARAMETER", at, new AnnotatedSpot("FIELD", field as Object, -1))

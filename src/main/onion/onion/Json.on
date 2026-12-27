@@ -624,11 +624,9 @@ private:
   }
 
   /**
-   * Reads an Onion record's components, in declaration order, into a Map. An Onion record
-   * is not a `java.lang.Record` (it is a plain class with private final fields and public
-   * accessor methods), so the compiler-applied `OnionRecordMarker` annotation is the only
-   * reliable source of both the component names and their declaration order; each name has
-   * a matching public no-arg accessor method.
+   * Reads an Onion record's components, in declaration order, into a Map. The names come from
+   * the `OnionRecordMarker` annotation the compiler writes, which older class files have too;
+   * each name has a matching public no-arg accessor method.
    */
   static def recordToMap(rec: Object, marker: OnionRecordMarker): Map[Object, Object] {
     val map = new LinkedHashMap[Object, Object]()

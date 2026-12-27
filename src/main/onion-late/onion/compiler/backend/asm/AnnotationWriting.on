@@ -5,6 +5,7 @@ import {
   org.objectweb.asm.ClassWriter
   org.objectweb.asm.FieldVisitor
   org.objectweb.asm.MethodVisitor
+  org.objectweb.asm.RecordComponentVisitor
   org.objectweb.asm.TypePath
   org.objectweb.asm.TypeReference
   onion.compiler.TypedAST
@@ -49,6 +50,19 @@ public:
   static def onClass(cw: ClassWriter, written: TypedAST.Annotations?): void {
     if written == null { return }
     foreach a in (written as TypedAST.Annotations).own() { fill(cw.visitAnnotation(descriptor(a), a.visible()), a) }
+  }
+
+  /** The annotations of a record's component `index`: the class keeps them as its parameters'. */
+  static def onComponent(rv: RecordComponentVisitor, written: TypedAST.Annotations?, index: Int): void {
+    if written == null || !(written as TypedAST.Annotations).onParameters() { return }
+    foreach a in (written as TypedAST.Annotations).parameter(index) {
+      if a.onType() {
+        val place = TypeReference::newTypeReference(TypeReference::FIELD).getValue()
+        fill(rv.visitTypeAnnotation(place, noPath(), descriptor(a), a.visible()), a)
+      } else {
+        fill(rv.visitAnnotation(descriptor(a), a.visible()), a)
+      }
+    }
   }
 
   static def onField(fv: FieldVisitor, written: TypedAST.Annotations?): void {

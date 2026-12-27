@@ -23,11 +23,23 @@ final class OnionSuperCalls {
       host.report(SemanticError::METHOD_NOT_ACCESSIBLE, node, Items::of(m.affiliation(), node.name(), m.arguments(), contextClass))
       return true
     }
-    if Modifier::isAbstract(m.modifier()) {
+    if Modifier::isAbstract(m.modifier()) && !isOfAnyRecord(m) {
       host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
       return true
     }
     return false
+  }
+
+  /** `equals`, `hashCode` or `toString` as java.lang.Record declares them: abstract, but `super` means Object's. */
+  static def isOfAnyRecord(m: TypedAST.Method): Boolean = m.affiliation().name() == "java.lang.Record" && Modifier::isAbstract(m.modifier())
+
+  /** Object's `equals`, `hashCode` or `toString` for `receiver`, which `invokespecial` cannot reach past java.lang.Record. */
+  def ofObject(receiver: TypedAST.Term, m: TypedAST.Method, params: TypedAST.Term[]): TypedAST.Term {
+    val parts = host.table().loadRequired("onion.runtime.RecordParts")
+    val given = new TypedAST.Term[params.length + 1]
+    given[0] = receiver
+    for var i: Int = 0; i < params.length; i++ { given[i + 1] = params[i] }
+    return new TypedAST.CallStatic(parts, parts.methods(m.name() + "OfObject")[0], given)
   }
 
   /** The class whose superclass `super` names: that of `new L { ... }` in its body, else the class being typed. */
@@ -40,6 +52,9 @@ final class OnionSuperCalls {
       (m: TypedAST.Method, finalParams: TypedAST.Term[]) -> (if abstractOrInaccessible(node, contextClass, m) { Absent::noTerm() } else { superCall(contextClass, m, finalParams, context) }))
 
   def superCall(contextClass: TypedAST.ClassDefinition, m: TypedAST.Method, params: TypedAST.Term[], context: LocalContext): TypedAST.Term {
+    if isOfAnyRecord(m) {
+      return ofObject(if context.isClosure() { selfReceiver(contextClass, context) } else { new TypedAST.This(contextClass) }, m, params)
+    }
     if context.isClosure() { return accessorCall(contextClass, m, params, Absent::noClassType(), selfReceiver(contextClass, context)) }
     return new TypedAST.CallSuper(new TypedAST.This(contextClass), m, params)
   }
@@ -80,7 +95,7 @@ public:
     val found = host.tryFindInherited(node, contextClass, node.name(), parameters)
     if found is TypedAST.Method {
       val m = found as TypedAST.Method
-      if Modifier::isAbstract(m.modifier()) {
+      if Modifier::isAbstract(m.modifier()) && !isOfAnyRecord(m) {
         // No body to call: the JVM would throw AbstractMethodError (#2656).
         host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
         return Absent::noTerm()

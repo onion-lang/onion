@@ -149,12 +149,18 @@ final class OnionMembers {
     return result
   }
 
-  /** The call a constructor starts with: `super(...)`, `this(...)`, or Object's constructor. */
+  static def isRecord(ctor: TypedAST.ConstructorDefinition): Boolean {
+    val owner: Object = ctor.classType()
+    return owner is TypedAST.ClassDefinition && (owner as TypedAST.ClassDefinition).isRecord()
+  }
+
+  /** The call a constructor starts with: `super(...)`, `this(...)`, or Object's or Record's constructor. */
   def superCall(gen: GeneratorAdapter, ctor: TypedAST.ConstructorDefinition, className: String, localVars: OnionLocalVarContext): void {
     val initializer = ctor.superInitializer()
     if initializer == null {
       gen.loadThis()
-      gen.invokeConstructor(AsmUtil::objectType("java/lang/Object"), AsmMethod::getMethod("void <init>()"))
+      val parent = if isRecord(ctor) { "java/lang/Record" } else { "java/lang/Object" }
+      gen.invokeConstructor(AsmUtil::objectType(parent), AsmMethod::getMethod("void <init>()"))
       return
     }
     val argTypes = AsmUtil::asmTypes(initializer.arguments())

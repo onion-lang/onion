@@ -134,7 +134,9 @@ final class TypeCheckingHelpers {
   static def nearestCommonAncestor(left: TypedAST.ClassType, right: TypedAST.ClassType, rootClass: TypedAST.ClassType): TypedAST.Type {
     var candidate: TypedAST.ClassType? = left.superClass()
     while candidate != null {
-      if !(candidate === rootClass) && nameOf(candidate) != "java.lang.Object" && TypedAST.TypeRules::isSuperType(asType(candidate), asType(right)) {
+      // Two records share no more than two objects do.
+      if !(candidate === rootClass) && nameOf(candidate) != "java.lang.Object" && nameOf(candidate) != "java.lang.Record" &&
+          TypedAST.TypeRules::isSuperType(asType(candidate), asType(right)) {
         return asType(candidate)
       }
       candidate = candidate.superClass()

@@ -58,6 +58,8 @@ public:
     typing.loadRequired("java.lang.String")
   def annotationType(): TypedAST.ClassType =
     typing.loadRequired(AnnotationTypes::ANNOTATION)
+  def recordType(): TypedAST.ClassType =
+    typing.loadRequired("java.lang.Record")
   def enumType(): TypedAST.ClassType =
     typing.loadRequired("java.lang.Enum")
   def arrayOf(tp: TypedAST.Type): TypedAST.Type =

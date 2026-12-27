@@ -52,7 +52,7 @@ protected:
     }
     while kind(1) == K::DOT {
       next()
-      n = id()
+      n = nameAfterDot()
       sb.append('.').append(c(n))
     }
     return new AST.TypeNode(p(n), new AST.ReferenceType(sb.toString(), true), false)
@@ -69,7 +69,10 @@ protected:
   }
 
   /** A member cannot be selected right after a type, so a dot always goes on with its name: `Http.Response`. */
-  def rawTypeDotContinues(): Boolean = kind(1) == K::DOT && kind(2) == K::ID
+  def rawTypeDotContinues(): Boolean = kind(1) == K::DOT && (kind(2) == K::ID || isBasicKind(kind(2)))
+
+  /** A name after a dot: `java.lang.Double` names the class, although `Double` alone is a keyword. */
+  def nameAfterDot(): Token = if isBasicKind(kind(1)) { next() } else { id() }
 
   def rawType(): AST.TypeNode {
     val k = kind(1)
@@ -82,7 +85,7 @@ protected:
     val sb = new StringBuilder(c(n))
     while rawTypeDotContinues() {
       next()
-      n = id()
+      n = nameAfterDot()
       sb.append('.').append(c(n))
     }
     val name = sb.toString()

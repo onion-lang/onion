@@ -641,6 +641,7 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
     }
     else if node is AST.SuperMethodCall {
       val c = node as AST.SuperMethodCall
+      if c.owner() != null { typeNode(c.owner()!!, scope) }
       val word = words.named(c.name(), words.near(c.location()), 3)
       val method = methodNamed(bound(c), c.name())
       if method != null { index.use(words, word, shared.methodSymbol(method as TypedAST.Method)) }

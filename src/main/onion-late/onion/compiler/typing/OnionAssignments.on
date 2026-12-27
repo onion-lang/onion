@@ -368,15 +368,14 @@ public:
       if selection.target() != null && selection.target().location() != null { location = selection.target().location() }
       return new TypedAST.SetField(location, target, f, term)
     }
-    if field != null {
-      // The field exists but is not accessible here: an error, not a setter lookup.
-      host.report(SemanticError::FIELD_NOT_ACCESSIBLE, selection, Items::of(targetType, name, host.definition()))
-      return Absent::noTerm()
-    }
     val method = host.tryFindMethodOn(selection, targetType, setter(name), terms1(value), asType(targetType))
     if method != null {
       if bottom(value) { return value }
       return new TypedAST.Call(target, method, host.widenedArguments(target, method, terms1(value)))
+    }
+    if field != null {
+      host.report(SemanticError::FIELD_NOT_ACCESSIBLE, selection, Items::of(targetType, name, host.definition()))
+      return Absent::noTerm()
     }
     // No field and no setter: the target does not exist.
     if bottom(value) { return value }

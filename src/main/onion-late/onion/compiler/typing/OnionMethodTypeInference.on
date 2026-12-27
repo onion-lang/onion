@@ -481,6 +481,8 @@ final class OnionConstraints {
       return
     }
     if isOwnParam(formal) {
+      // `collect(toMap(.., TreeMap::new))`: that `collect` has yet to find its `R` says nothing of an `M extends Map[K, U]`.
+      if returnContext && isApplied(asTypeVariable(formal).writtenBound()) && host.isOpen(actual) { return }
       unifyVariable(asTypeVariable(formal).name(), actual, position, returnContext, viaView)
       return
     }

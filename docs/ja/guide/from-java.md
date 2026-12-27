@@ -45,9 +45,12 @@ bob: 5
 | `(Dog) animal` | `animal as Dog` |
 | `animal instanceof Dog` | `animal is Dog` |
 | `Math.max(1, 2)`, `System.out` | `Math::max(1, 2)`, `System::out` |
-| `String.class` | `String::class` |
+| `String.class`, `String[].class` | `String::class`, `String[]::class` |
 | 関数としての `String::trim` | `String::trim` |
 | `log::add`, `this::add` | `log::add`, `this::add` |
+| `ArrayList::new`, `String[]::new` | `ArrayList::new`, `String[]::new` |
+| `Named.super.hello()` | `Named.super.hello()` |
+| `transient int cache;` | `transient var cache: Int = 0` |
 | `"a" + x + "b"` | 同じ。`"a#{x}b"` とも書けます |
 | `import java.util.*;` | `import { java.util.* }` |
 | `catch (IOException e)` | `catch e: IOException` |

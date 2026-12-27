@@ -138,9 +138,9 @@ public:
 println(new K().greet())   // Hello, kota — no override needed
 ```
 
-An override can call the default it replaces with `super.m()` (Java writes
-`Greeter.super.greet()`). A superclass method with the same name wins. If two
-interfaces give different defaults, `super.m()` is ambiguous (E0006).
+An override can call the default it replaces with `super.m()`. A superclass method with the same name wins. If two
+interfaces give different defaults, `super.m()` is ambiguous (E0006): name one,
+as in `Greeter.super.greet()`.
 
 ```onion
 class Loud conforms Greeter {

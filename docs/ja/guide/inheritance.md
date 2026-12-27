@@ -101,9 +101,9 @@ public:
 println(new K().greet())   // Hello, kota（overrideなしで使える）
 ```
 
-overrideしたメソッドから、元のデフォルトメソッドを `super.m()` で呼べます（Javaの `Greeter.super.greet()` にあたります）。
+overrideしたメソッドから、元のデフォルトメソッドを `super.m()` で呼べます。
 同じ名前のメソッドがスーパークラスにあれば、そちらが優先されます。
-二つのインターフェースが別々のデフォルトを持つ場合、`super.m()` は曖昧です（E0006）。
+二つのインターフェースが別々のデフォルトを持つ場合、`super.m()` は曖昧です（E0006）。`Greeter.super.greet()` のように、どちらかを名前で選びます。
 
 ```onion
 class Loud conforms Greeter {

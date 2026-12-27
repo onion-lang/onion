@@ -775,7 +775,7 @@ protected:
     var k: Int = 1
     val k1 = kind(1)
     if k1 == K::ID {
-      while kind(k + 1) == K::DOT && kind(k + 2) == K::ID { k += 2 }
+      while kind(k + 1) == K::DOT && (kind(k + 2) == K::ID || isBasicKind(kind(k + 2))) { k += 2 }
     } else if !(k1 == K::FQCN || isBasicKind(k1)) {
       return false
     }
@@ -840,6 +840,12 @@ protected:
 
   /** The `Type::member` alternatives, in this order; falls through to `primaryRest`. */
   def staticAccessPrimary(): AST.Expression {
+    if wordAfterType() {
+      val ty = typeNoArrow()
+      val t = expect(K::COLON2)
+      if next().kind == K::K_CLASS { return new AST.ClassLiteral(p(t), ty) }
+      return new AST.StaticMemberSelection(p(t), ty, "new")
+    }
     if isBasicKind(kind(1)) && kind(2) == K::COLON2 && kind(3) == K::K_CLASS {
       val ty = boxedClassType()
       val t = expect(K::COLON2)
@@ -948,29 +954,73 @@ protected:
     return e
   }
 
-  def primary(): AST.Expression {
-    // `total + if c { 1 } else { 0 }`, `x ?: if c { a } else { b }`: an operand. In a condition its `{` would open the body.
-    if kind(1) == K::K_IF && !inCondition() { return ifExpression() }
-    if kind(1) == K::K_SUPER {
-      if looksLike(() -> { expect(K::K_SUPER); eols(); expect(K::DOT); eols(); id(); typeArguments(); parenOrLambdaAhead() }) {
-        val t = next()
-        eols()
-        expect(K::DOT)
-        eols()
-        val n = id()
-        val tas = typeArguments()
-        val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
-        return new AST.SuperMethodCall(p(t), c(n), es, tas)
-      }
-      next()
+  /** `L.super.m()`, `a.b.L.super.m()`: the default method of that interface. */
+  def superAfterName(): Boolean {
+    if !isId(kind(1)) || kind(2) != K::DOT { return false }
+    var k: Int = 3
+    while isId(kind(k)) && kind(k + 1) == K::DOT { k += 2 }
+    return kind(k) == K::K_SUPER
+  }
+
+  def superCall(owner: AST.TypeNode?): AST.Expression {
+    if looksLike(() -> { expect(K::K_SUPER); eols(); expect(K::DOT); eols(); id(); typeArguments(); parenOrLambdaAhead() }) {
+      val t = next()
       eols()
       expect(K::DOT)
       eols()
       val n = id()
-      val es = withLambda(parenthesizedTerms(), trailingLambdaOpt())
-      return new AST.SuperMethodCall(through(n), c(n), es, NO_TYPES)
+      val tas = typeArguments()
+      val es = withLambda(argsAfterTypeArgs(), trailingLambdaOpt())
+      return new AST.SuperMethodCall(p(t), c(n), es, tas, owner)
     }
-    return if staticAccessAhead() { staticAccessPrimary() } else { primaryRest() }
+    next()
+    eols()
+    expect(K::DOT)
+    eols()
+    val n = id()
+    val es = withLambda(parenthesizedTerms(), trailingLambdaOpt())
+    return new AST.SuperMethodCall(through(n), c(n), es, NO_TYPES, owner)
+  }
+
+  /** `ArrayList::new`, `String[]::new`, `Int[]::class`: a type, `::`, and a word that is no name. */
+  def wordAfterType(): Boolean {
+    val first = kind(1)
+    if !isId(first) && first != K::FQCN && !isBasicKind(first) { return false }
+    var depth: Int = 0
+    var array: Boolean = false
+    var k: Int = 2
+    while true {
+      val at = kind(k)
+      if at == K::COLON2 { return depth == 0 && (kind(k + 1) == K::K_NEW || array && kind(k + 1) == K::K_CLASS) }
+      if at == K::LBRACKET {
+        depth += 1
+        if kind(k + 1) == K::RBRACKET { array = true }
+      } else if at == K::RBRACKET {
+        depth -= 1
+      } else if at == K::COMMA {
+        if depth == 0 { return false }
+      } else if at != K::DOT && at != K::QUESTION && !isId(at) && !isBasicKind(at) {
+        return false
+      }
+      if depth < 0 { return false }
+      k += 1
+    }
+    return false
+  }
+
+  def primary(): AST.Expression {
+    // `total + if c { 1 } else { 0 }`, `x ?: if c { a } else { b }`: an operand. In a condition its `{` would open the body.
+    if kind(1) == K::K_IF && !inCondition() { return ifExpression() }
+    if kind(1) == K::K_SUPER {
+      val own: AST.TypeNode? = null
+      return superCall(own)
+    }
+    if superAfterName() {
+      val owner = rawType()
+      expect(K::DOT)
+      return superCall(owner)
+    }
+    return if staticAccessAhead() || wordAfterType() { staticAccessPrimary() } else { primaryRest() }
   }
 
   static val PRIMARY_KINDS: Int[] = kinds([K::ID, K::QUOTED_ID, K::LBRACKET, K::LPAREN, K::K_NEW, K::K_SELF, K::K_THIS,

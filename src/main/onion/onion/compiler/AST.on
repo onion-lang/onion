@@ -202,6 +202,7 @@ public:
   /** A local value introduced by rewriting a do-binding. */
   static def M_DO_BINDING(): Int = 65536  // A local `val` the rewriter makes from a do-block bind; it warns as the bind's parameter would
   /** A local function can refer to its own name in its body. */
+  static def M_TRANSIENT(): Int = 1048576  // A field that serialization leaves out.
   static def M_LOCAL_DEF(): Int = 131072  // A local `val` the parser makes from a `def` in a block; its name is in scope in its own body
   static val PARTS_PREFIX: String = "__parts_"
   static val BLANK_PREFIX: String = "__blank_"
@@ -842,7 +843,7 @@ public:
     def symbol(): String = "-="
   }
 
-  record SuperMethodCall(location: Location, name: String, argsList: List[Expression], typeArgsList: List[TypeNode]) conforms Expression {
+  record SuperMethodCall(location: Location, name: String, argsList: List[Expression], typeArgsList: List[TypeNode], owner: TypeNode?) conforms Expression {
   public:
     def components(): Object[] = AST::values(location(), name(), argsList(), typeArgsList())
     def declaredName(): String? = name

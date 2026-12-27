@@ -1380,7 +1380,7 @@ final class OnionMatchExpressions {
       }
       return 1
     }
-    if isClassType(conditionClass) && !isClassDefinition(conditionClass) && !sel.permittedNames(asClassType(conditionClass)).isEmpty() {
+    if isClassType(conditionClass) && !isClassDefinition(conditionClass) && MatchCoverage::isSealedType(sel, asClassType(conditionClass)) {
       // A Java `sealed ... permits` hierarchy, checked against the class file's PermittedSubclasses.
       val matched = unguardedMatched(data)
       if matched.isEmpty() { return 0 }

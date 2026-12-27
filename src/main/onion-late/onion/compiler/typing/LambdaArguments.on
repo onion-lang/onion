@@ -39,9 +39,31 @@ public:
 private:
   static def firstReady(method: TypedAST.Method, open: List[Integer], slots: TypedAST.Type[], names: Set[String]): Int {
     for var k: Int = 0; k < open.size(); k++ {
-      if !waits(ApplicableMethod::lambdaSlotOf(method, slots, open.get(k).intValue()), names) { return k }
+      val slot = ApplicableMethod::lambdaSlotOf(method, slots, open.get(k).intValue())
+      if !waits(slot, names) && !makesBounded(slot, names) { return k }
     }
     return -1
+  }
+
+  static def firstMaking(method: TypedAST.Method, open: List[Integer], slots: TypedAST.Type[], names: Set[String]): Int {
+    for var k: Int = 0; k < open.size(); k++ {
+      if makesBounded(ApplicableMethod::lambdaSlotOf(method, slots, open.get(k).intValue()), names) { return k }
+    }
+    return -1
+  }
+
+  /**
+   * `() -> new TreeMap()` for a `Supplier[M]`, with `M extends Map[K, U]`: it takes its type arguments
+   * from `K` and `U`, so the arguments that settle those come first.
+   */
+  static def makesBounded(slot: TypedAST.Type?, names: Set[String]): Boolean {
+    if slot == null || !isApplied(slot as TypedAST.Type) { return false }
+    val arguments = asApplied(slot).typeArguments()
+    if arguments.length != 1 || !isTypeVariable(arguments[0]) || !names.contains(arguments[0].name()) { return false }
+    val sams = AppliedTypeViews::declaredAbstracts(asApplied(slot).raw())
+    if sams.size() != 1 || sams[0].arguments().length != 0 { return false }
+    val bound = asTypeVariable(arguments[0]).writtenBound()
+    return isApplied(bound) && mentions(bound, names)
   }
 
   /** The place in `open` of a lambda that says itself what it takes: `Emp::pay`, `(e: Emp) -> e.pay()`. */
@@ -114,6 +136,7 @@ public:
         slots = limited.call(result)
         at = firstReady(method, open, slots, names)
       }
+      if at < 0 { at = firstMaking(method, open, slots, names) }
       // After an error, what still waits would only report the same gap again.
       if at < 0 && (failed || waits) { return Absent::noTerms() }
       val index = open.remove(if at < 0 { 0 } else { at }).intValue()

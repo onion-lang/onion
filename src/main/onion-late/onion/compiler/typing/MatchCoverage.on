@@ -118,7 +118,8 @@ private:
 
   internal static def isSealedType(sel: MatchReach, ct: TypedAST.ClassType): Boolean {
     if ct is TypedAST.ClassDefinition { return (ct as TypedAST.ClassDefinition).isSealed() }
-    return !sel.permittedNames(ct).isEmpty()
+    // An enum whose constants have bodies permits their classes, but its values are the constants.
+    return !Modifier::isEnum(ct.modifier()) && !sel.permittedNames(ct).isEmpty()
   }
 
   /** The subtypes of a sealed type, a sealed one replaced by its own; false when one cannot be loaded. */

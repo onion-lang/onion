@@ -301,6 +301,18 @@ public:
 }
 ```
 
+`Type::new` makes an object, and `Type[]::new` an array:
+
+```onion
+import { java.util.*; java.util.stream.Collectors }
+
+record User(name: String)
+
+val users = ["ann", "bob"].map(User::new)                      // s -> new User(s)
+val sorted = ["b", "a"].stream().collect(Collectors::toCollection(TreeSet::new))
+val array: String[] = ["b", "a"].stream().toArray(String[]::new)
+```
+
 - A static method takes the function's arguments. An instance or extension method takes its receiver first.
 - A static method is chosen when both kinds have the name.
 - As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.

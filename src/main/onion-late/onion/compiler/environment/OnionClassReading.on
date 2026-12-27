@@ -328,15 +328,15 @@ public:
   def classTable(): ClassTable = table
   def base(): java.util.Map[String, TypedAST.TypeVariableType] = baseEnv
 
-  /** `baseEnv` and each parameter as a type variable, bounded by its raw upper bound. */
-  def typeParamEnv(typeParams: java.util.List[TypedAST.TypeParameter]): java.util.Map[String, TypedAST.TypeVariableType] {
+  /** `baseEnv` and each parameter as a type variable, bounded by its raw upper bound; `written` has the bounds with arguments. */
+  def typeParamEnv(typeParams: java.util.List[TypedAST.TypeParameter], written: java.util.Map[String, TypedAST.ClassType]): java.util.Map[String, TypedAST.TypeVariableType] {
     val env = new LinkedHashMap[String, TypedAST.TypeVariableType](baseEnv)
     foreach tp in typeParams {
       val bound: Object = ReadingGlue::upperOf(tp)
       var upper = root()
       if bound is TypedAST.AppliedClassType { upper = (bound as TypedAST.AppliedClassType).raw() }
       else if bound is TypedAST.ClassType { upper = bound as TypedAST.ClassType }
-      env.put(tp.name(), ReadingGlue::typeVariable(tp.name(), upper))
+      env.put(tp.name(), ReadingGlue::boundedBy(tp.name(), upper, written.get(tp.name())))
     }
     return env
   }
@@ -347,7 +347,7 @@ public:
     visitor.finishTypeParam()
     val out = new Parsed()
     out.params = visitor.typeParamsBuf.toArray(new TypedAST.TypeParameter[0])
-    out.scope = typeParamEnv(visitor.typeParamsBuf)
+    out.scope = typeParamEnv(visitor.typeParamsBuf, visitor.writtenBounds)
     if visitor.parsedSuper != null { out.superType = visitor.parsedSuper }
     else if fallbackSuper != null { out.superType = table.loadOrNull(fallbackSuper.replace('/', '.')) }
     if !visitor.parsedInterfaces.isEmpty() { out.interfaceList = visitor.parsedInterfaces }
@@ -363,7 +363,7 @@ public:
     val visitor = new FormalSignatureVisitor(this)
     new SignatureReader(signature).accept(visitor)
     val out = new Parsed()
-    out.scope = typeParamEnv(visitor.typeParamsBuf)
+    out.scope = typeParamEnv(visitor.typeParamsBuf, visitor.writtenBounds)
     if visitor.argsBuf.isEmpty() && !visitor.returnSeen {
       val argTypes = AsmType::getArgumentTypes(descriptor)
       val mapped = new TypedAST.Type[argTypes.length]
@@ -397,6 +397,7 @@ final class FormalSignatureVisitor(val types: SignatureTypes) extends SignatureV
   val tmpEnv: HashMap[String, TypedAST.TypeVariableType] = new HashMap[String, TypedAST.TypeVariableType](types.base())
 public:
   val typeParamsBuf: ArrayList[TypedAST.TypeParameter] = new ArrayList[TypedAST.TypeParameter]()
+  val writtenBounds: HashMap[String, TypedAST.ClassType] = new HashMap[String, TypedAST.ClassType]()
   var parsedSuper: TypedAST.ClassType? = null
   val parsedInterfaces: ArrayList[TypedAST.ClassType] = new ArrayList[TypedAST.ClassType]()
   val argsBuf: ArrayList[TypedAST.Type] = new ArrayList[TypedAST.Type]()
@@ -422,7 +423,7 @@ public:
 
   override def visitSuperclass(): SignatureVisitor {
     finishTypeParam()
-    val next = types.typeParamEnv(typeParamsBuf)
+    val next = types.typeParamEnv(typeParamsBuf, writtenBounds)
     return new TypeRefVisitor(types, (t: Object) -> {
       parsedSuper = if t is TypedAST.ClassType { t as TypedAST.ClassType } else { null }
     }, next)
@@ -431,11 +432,11 @@ public:
   override def visitInterface(): SignatureVisitor =
     new TypeRefVisitor(types, (t: Object) -> {
       if t is TypedAST.ClassType { parsedInterfaces.add(t as TypedAST.ClassType) }
-    }, types.typeParamEnv(typeParamsBuf))
+    }, types.typeParamEnv(typeParamsBuf, writtenBounds))
 
   override def visitParameterType(): SignatureVisitor {
     finishTypeParam()
-    return new TypeRefVisitor(types, (t: Object) -> { argsBuf.add(t as TypedAST.Type) }, types.typeParamEnv(typeParamsBuf))
+    return new TypeRefVisitor(types, (t: Object) -> { argsBuf.add(t as TypedAST.Type) }, types.typeParamEnv(typeParamsBuf, writtenBounds))
   }
 
   override def visitReturnType(): SignatureVisitor {
@@ -443,15 +444,17 @@ public:
     return new TypeRefVisitor(types, (t: Object) -> {
       returned = t as TypedAST.Type
       returnSeen = t != null
-    }, types.typeParamEnv(typeParamsBuf))
+    }, types.typeParamEnv(typeParamsBuf, writtenBounds))
   }
 
 private:
   def boundVisitor(): SignatureVisitor =
     new TypeRefVisitor(types, (t: Object) -> {
       if currentUpper == null {
-        if t is TypedAST.AppliedClassType { currentUpper = (t as TypedAST.AppliedClassType).raw() }
-        else if t is TypedAST.ClassType { currentUpper = t as TypedAST.ClassType }
+        if t is TypedAST.AppliedClassType {
+          currentUpper = (t as TypedAST.AppliedClassType).raw()
+          writtenBounds.put(currentName as String, t as TypedAST.ClassType)
+        } else if t is TypedAST.ClassType { currentUpper = t as TypedAST.ClassType }
         else { currentUpper = types.root() }
       }
     }, new HashMap[String, TypedAST.TypeVariableType](tmpEnv))
@@ -644,6 +647,12 @@ final class ReadingGlue {
 public:
   static def typeVariable(name: String, upper: TypedAST.ClassType): TypedAST.TypeVariableType =
     new TypedAST.TypeVariableType(name, upper, TypedAST.Nullability::valueOf("Platform"))
+
+  static def boundedBy(name: String, raw: TypedAST.ClassType, written: TypedAST.ClassType?): TypedAST.TypeVariableType {
+    val variable = typeVariable(name, raw)
+    if written != null { variable.setWrittenBound(written as TypedAST.ClassType) }
+    return variable
+  }
 
   static def typeParameter(name: String, upper: TypedAST.ClassType): TypedAST.TypeParameter {
     val bounds = new java.util.ArrayList[TypedAST.ClassType]()

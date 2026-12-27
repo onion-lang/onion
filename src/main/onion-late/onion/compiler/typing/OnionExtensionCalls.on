@@ -90,6 +90,8 @@ final class OnionExtensionCalls {
   internal def collect(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
     host.collect(targetType, name, candidates.isBoxedPrimitive(termSlot(target)))
 
+  internal def namesOn(targetType: TypedAST.ObjectType, bare: Boolean): java.util.List[String] = candidates.namesOn(targetType, bare)
+
   /** One element: selected; two: ambiguous; none: no match. */
   def selection(targetType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], target: TypedAST.Term?): TypedAST.ExtensionMethodDefinition[] =
     candidates.choose(targetType, name, params, candidates.isBoxedPrimitive(termSlot(target)))

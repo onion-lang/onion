@@ -1,0 +1,33 @@
+import { onion.test.FunSuite }
+
+/** `Text::closest`, `Text::distance` and `Text::slug`. */
+class TextWordsSpec extends FunSuite {
+public:
+  def this {
+    test("the distance of two words") {
+      assertEquals([Text::distance("kitten", "sitting"), Text::distance("", "abc"), Text::distance("abc", ""), Text::distance("a", "a")], [3, 3, 3, 0])
+    }
+
+    test("the word a slip was meant to be") {
+      val commands = ["start", "status", "stop"]
+      assertEquals(Text::closest("stauts", commands), "status")
+      assertEquals(Text::closest("STOP", commands), "stop")
+      assertEquals(Text::closest("strt", commands), "start")
+      assertEquals(Text::closest("nmae", ["same", "name"]), "name")
+      assert(Text::closest("deploy", commands) == null)
+      assert(Text::closest("", commands) == null)
+      assert(Text::closest("x", ["y"]) == null)
+      assertEquals(Text::closest("ab", ["ac", "ad"].toSet), "ac")
+    }
+
+    test("a title as a part of an address") {
+      assertEquals(Text::slug("Crème Brûlée, 2 ways!"), "creme-brulee-2-ways")
+      assertEquals(Text::slug("  --Don't  Panic--  "), "dont-panic")
+      assertEquals(Text::slug("東京 ガイド"), "東京-ガイド")
+      assertEquals(Text::slug("Über Straße"), "uber-straße")
+      assertEquals(Text::slug("!?"), "")
+    }
+  }
+}
+
+new TextWordsSpec().run()

@@ -101,7 +101,7 @@ public:
     if asType(targetType).isArrayType() {
       if name == "length" || name == "size" { return host.arrayLengthSelection() }
       // An array has no other member: reported here, or the selection miscompiled.
-      if reportErrorIfMissing { host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name)) }
+      if reportErrorIfMissing { host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name, host.extensionNames(targetType))) }
       return noSelection()
     }
     val field: TypedAST.FieldRef? = MemberAccess::findField(targetType, name)
@@ -122,7 +122,7 @@ public:
     }
     if reportErrorIfMissing {
       if field == null {
-        host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name))
+        host.report(SemanticError::FIELD_NOT_FOUND, node, Items::of(targetType, name, host.extensionNames(targetType)))
       } else {
         host.report(SemanticError::FIELD_NOT_ACCESSIBLE, node, Items::of(targetType, name, host.definition()))
       }

@@ -287,30 +287,13 @@ private:
     var bestDistance = 3
     foreach key in keys {
       if names.contains(key) { continue }
-      val d = if key.equalsIgnoreCase(name) { 0 } else { editDistance(name, key) }
+      val d = if key.equalsIgnoreCase(name) { 0 } else { Text::distance(name, key) }
       if d < bestDistance {
         best = key
         bestDistance = d
       }
     }
     return best
-  }
-
-  static def editDistance(a: String, b: String): Int {
-    var prev = new Int[b.length() + 1]
-    var cur = new Int[b.length() + 1]
-    for var j = 0; j <= b.length(); j++ { prev[j] = j }
-    for var i = 1; i <= a.length(); i++ {
-      cur[0] = i
-      for var j = 1; j <= b.length(); j++ {
-        val cost = if a.charAt(i - 1) == b.charAt(j - 1) { 0 } else { 1 }
-        cur[j] = Math::min(Math::min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost)
-      }
-      val swapped = prev
-      prev = cur
-      cur = swapped
-    }
-    return prev[b.length()]
   }
 
   /**

@@ -12,7 +12,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **アーカイブ** | `Archive`（zip・tar・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル）, `Cron`（決まった時刻の実行） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), [`Lazy`](#lazy)（1つずつ計算する値）, `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
-| **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
+| **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex`, `SemVer`（バージョン番号） |
 | **数値** | [数値のメソッド](#number-methods)（`n.abs()`、`d.round(2)`）, `Math`, `OnionMath`（双曲線関数, `clamp`, `hypot`）, `Stats`（sum/average/median/stddev）, `Format`（桁区切り・bytes・duration） |
 | **データ形式** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config`（ドット記法での設定値アクセス） |
 | **エンコード** | `Codec`（base64/hex/url）, `Hash`（md5/sha256/…） |
@@ -2076,6 +2076,42 @@ page.resolve("../groups")        // https://api.example.com/v1/groups
 
 `Url` は変化しません。どの呼び出しも新しい値を返します。`Http` には文字列で渡します: `Http::get(u.toString())`。
 
+## SemVer モジュール
+
+バージョン番号を、人が考えるとおりに比べます（`onion.SemVer`、Semantic Versioning 2.0）。
+
+```onion
+SemVer::of("1.10.0") > SemVer::of("1.9.2")          // true。文字列で比べると "1.10.0" が先になる
+SemVer::of("2.0.0-rc.1") < SemVer::of("2.0.0")      // true。プレリリースが先
+
+val newest = ["v1.9.2", "v1.10.0", "nightly"].mapNotNull { tag -> SemVer::parse(tag) }.sort().last
+SemVer::of("1.4.2").nextMinor()                       // 1.5.0
+SemVer::of("1.4.2").satisfies("^1.2")                 // true
+```
+
+| 呼び出し | 結果 |
+|---|---|
+| `SemVer::parse(text)` | `1.4.0`、`v1.4.0`、`2.0.0-rc.1+build.5` のバージョン。それ以外の文字列なら `null` |
+| `SemVer::of(text)`、`SemVer::of(1L, 4L, 0L)` | 同じ。ただし不正なら `IllegalArgumentException` を投げる |
+| `v.major()`、`v.minor()`、`v.patch()` | 3つの数（`Long`） |
+| `v.preRelease()`、`v.build()`、`v.isPreRelease()` | `"rc.1"` と `"build.5"`。なければ空 |
+| `v.nextMajor()`、`v.nextMinor()`、`v.nextPatch()` | その種類の次のバージョン |
+| `v.withPreRelease("rc.1")`、`v.release()` | プレリリースを付ける、または外す |
+| `v.satisfies(range)` | 範囲に入るかどうか |
+
+範囲の書き方は、npm や Cargo と同じです。
+
+| 範囲 | 入るもの |
+|---|---|
+| `^1.2.3` | 1.2.3 以上 2.0.0 未満。`^0.2.3` は 0.3.0 未満 |
+| `~1.2.3` | 1.2.3 以上 1.3.0 未満 |
+| `1.2`、`1.2.x` | 1.2 のすべて |
+| `>=1.2 <3` | 両方を満たすもの。空白の代わりにカンマも使える |
+| `1.x \|\| >=3` | どちらかを満たすもの |
+
+プレリリースは、範囲が同じバージョンのプレリリースを挙げているときだけ入ります。`>=2.0.0-rc.1` には `2.0.0-rc.2` が
+入り、`2.1.0-beta` は入りません。ビルド名は `==` と `<` では無視します。
+
 ## Crypt モジュール
 
 送り手と受け手が同じ鍵を持つ方式で、テキストやバイト列を暗号化します（`onion.Crypt`、AES-256-GCM）。
@@ -2259,6 +2295,15 @@ Text::diff("a\nb\nc\n", "a\nB\nc\n")
 //  c
 
 Files::writeText("fix.patch", Text::diff(before, after, "a/app.conf", "b/app.conf"))
+```
+
+`Text::closest(word, words)` は、打ち間違えた語がどれのつもりだったかを探します。`Text::slug(title)` は、題名から
+アドレスやファイル名の一部を作ります。
+
+```onion
+Text::closest("stauts", ["start", "status", "stop"])   // "status"。近いものがなければ null
+Text::distance("kitten", "sitting")                      // 3（変える文字の数）
+Text::slug("Crème Brûlée, 2 ways!")                      // "creme-brulee-2-ways"
 ```
 
 `wrap`、`indent`、`dedent`、`table` は、レシーバの組み込み拡張メソッドとしても使えます（`wrap`/`indent`/`dedent`

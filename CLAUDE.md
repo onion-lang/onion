@@ -229,13 +229,14 @@ Source Files (.on)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`
-- `Text` - Console text layout (wrap, indent, aligned tables); `Text::diff(before, after)` as `diff -u`
+- `Text` - Console text layout (wrap, indent, aligned tables); `Text::diff(before, after)` as `diff -u`; `Text::closest(word, words)` for "did you mean", `Text::slug(title)`
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, percentile, mode, stddev, correlation)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations; `parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2 (nested, anchors, `parseAll`), TOML 1.0 and RFC 4180 CSV parsing/serialization
 - `Xml` - `Xml::parse(text)` gives an `Xml.Element` (`child`, `children`, `all`, `attribute`, `text`, `textOf`); `stringify`, `pretty`; never opens what the text names
 - `Config` - Dot-notation config access over parsed JSON
+- `SemVer` - Version numbers: `SemVer::of("1.10.0") > SemVer::of("1.9.2")`, `v.satisfies("^1.2")`, `nextMinor()`; `SemVer::parse` is null for bad text
 - `Url` - A web address by its parts: `Url::of(base).child(name).withQuery("page", 2)`, `query(name)`, `resolve(link)`; `Url::parse` is null for bad text
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time

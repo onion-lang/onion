@@ -198,8 +198,65 @@ public:
     return if hunks.isEmpty() { "" } else { "--- " + beforeName + "\n+++ " + afterName + "\n" + hunks }
   }
 
+  /** How many letters must be added, dropped or replaced to make `b` out of `a` (Levenshtein). */
+  static def distance(a: String, b: String): Int = changes(a, b, false)
+
+  /**
+   * The one of `words` that `word` is most likely a slip for, or null when none is close:
+   * for "did you mean `status`?". Capitals do not count, and two
+   * neighbouring letters swapped are one slip. The first of several equally close wins.
+   */
+  static def closest(word: String, words: Iterable[String]): String? {
+    val written = word.toLowerCase(java.util.Locale::ROOT)
+    var best: String? = null
+    // One slip in three letters.
+    var limit: Int = (written.length() + 2) / 3
+    foreach each: String in words {
+      val d = changes(written, each.toLowerCase(java.util.Locale::ROOT), true)
+      if d <= limit && d < Math::max(written.length(), each.length()) {
+        best = each
+        limit = d - 1
+      }
+    }
+    return best
+  }
+
+  /**
+   * `title` as a part of an address or a file name: `Crème Brûlée, 2 ways!` gives `creme-brulee-2-ways`.
+   * Letters and digits of every script stay, without their accents.
+   */
+  static def slug(title: String): String {
+    val plain = java.text.Normalizer::normalize(title, java.text.Normalizer.Form::NFD)
+      .replaceAll("(?<=[\\p{IsLatin}\\p{IsGreek}])\\p{Mn}+", "")
+    val whole = java.text.Normalizer::normalize(plain, java.text.Normalizer.Form::NFC).toLowerCase(java.util.Locale::ROOT)
+    return whole.replaceAll("['\u2019]", "").replaceAll("[^\\p{L}\\p{M}\\p{N}]+", "-").replaceAll("^-+|-+$", "")
+  }
+
 private:
   def this { }
+
+  /** The edit distance of `a` and `b`; with `swaps`, two neighbouring letters swapped are one change. */
+  static def changes(a: String, b: String, swaps: Boolean): Int {
+    var earlier = new Int[b.length() + 1]
+    var before = new Int[b.length() + 1]
+    var row = new Int[b.length() + 1]
+    for var j: Int = 0; j <= b.length(); j++ { before[j] = j }
+    for var i: Int = 1; i <= a.length(); i++ {
+      row[0] = i
+      for var j: Int = 1; j <= b.length(); j++ {
+        val cost = if a.charAt(i - 1) == b.charAt(j - 1) { 0 } else { 1 }
+        row[j] = Math::min(Math::min(row[j - 1] + 1, before[j] + 1), before[j - 1] + cost)
+        if swaps && i > 1 && j > 1 && a.charAt(i - 1) == b.charAt(j - 2) && a.charAt(i - 2) == b.charAt(j - 1) {
+          row[j] = Math::min(row[j], earlier[j - 2] + 1)
+        }
+      }
+      val oldest = earlier
+      earlier = before
+      before = row
+      row = oldest
+    }
+    return before[b.length()]
+  }
 
   static def cellText(cell: Object?): String = if cell == null { "" } else { String::valueOf(cell) }
 

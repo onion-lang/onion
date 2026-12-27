@@ -1,0 +1,49 @@
+import { regression.CompilerSuite }
+
+/** A misspelled method of the library, or of an `extension` of one's own, names the one that was meant. */
+class MisspelledExtensionSpec extends CompilerSuite {
+  def meant(expected: String, code: String): void {
+    val shown = errorMessages(code + "\n")
+    assert(shown.contains(expected), code + "\n" + shown)
+  }
+
+  def errorMessages(code: String): String = messages(code, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("on a list, a range, a map, an array, a text and a number") {
+      meant("filter", "println([1].fitler { x -> x > 0 })")
+      meant("sortedBy", "println([1].sortedByy { x -> x })")
+      meant("chunked", "println((1..3).chunkd(2))")
+      meant("mapValues", "println([\"a\": 1].mapValus { k, v -> v })")
+      meant("toList", "println(new Int[2].toLst())")
+      meant("capitalize", "println(\"a\".capitlize())")
+      meant("clamp", "println(3.clmp(1, 2))")
+    }
+
+    test("without parentheses, and after `?.`") {
+      meant("capitalize", "println(\"a\".capitlize)")
+      meant("average", "println([1].averag)")
+      meant("capitalize", "val s: String? = \"a\"\nprintln(s?.capitlize())")
+    }
+
+    test("an extension of the program") {
+      meant("shout", "extension String { def shout(): String = this + \"!\" }\nprintln(\"a\".shuot())")
+    }
+
+    test("the end or the beginning of a name, when only one has it") {
+      meant("substringAfterLast", "println(\"a/b\".afterLast(\"/\"))")
+      meant("totalCount", "val totalCount = 1\nprintln(total)")
+      // `base64Encode` and `base64Decode`.
+      assert(!errorMessages("println(\"a\".base64())\n").contains("base64Decode"))
+    }
+
+    test("no method of another receiver, and nothing for a name like no other") {
+      assert(!errorMessages("println(\"a\".sortedByy { x -> x })\n").contains("sortedBy\n"))
+      assert(!errorMessages("println([1].frobnicate())\n").contains("did you mean"))
+      assertEquals(errorCodes("println([1].frobnicate())\n", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new MisspelledExtensionSpec().run()

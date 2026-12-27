@@ -1,0 +1,239 @@
+module onion
+
+import {
+  java.lang.Long as JLong
+  java.util.ArrayList
+  java.util.List
+  java.util.regex.Pattern
+}
+
+/**
+ * A version number, compared as people mean it (Semantic Versioning 2.0):
+ *
+ *   SemVer::of("1.10.0") > SemVer::of("1.9.2")       // true; as texts it is the other way round
+ *   SemVer::of("2.0.0-rc.1") < SemVer::of("2.0.0")   // true: a pre-release comes first
+ *   tags.mapNotNull { t -> SemVer::parse(t) }.max()  // the newest
+ *   SemVer::of("1.4.2").satisfies("^1.2")            // true
+ *
+ * A `SemVer` never changes. What follows a `+` names a build: it is kept and shown, and it
+ * takes no part in `==` or `<`.
+ */
+final class SemVer conforms Comparable[SemVer] {
+  static val NUMBER: String = "(0|[1-9][0-9]*)"
+  static val FORM: Pattern = Pattern::compile("[vV]?" + NUMBER + "\\." + NUMBER + "\\." + NUMBER +
+    "(?:-([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?(?:\\+([0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*))?")
+  static val TERM: Pattern = Pattern::compile("(\\^|~|>=|<=|>|<|=)?[vV]?([0-9]+|[xX*])(?:\\.([0-9]+|[xX*]))?(?:\\.([0-9]+|[xX*]))?(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?")
+  static val DIGITS: Pattern = Pattern::compile("[0-9]+")
+
+  val numbers: Long[]
+  val label: String
+  val buildName: String
+
+  def this(major: Long, minor: Long, patch: Long, preRelease: String, build: String) {
+    val parts = new Long[3]
+    parts[0] = major
+    parts[1] = minor
+    parts[2] = patch
+    this.numbers = parts
+    this.label = preRelease
+    this.buildName = build
+  }
+
+  /** The number in `digits`; -1 when it is too large for a `Long`. */
+  static def number(digits: String): Long {
+    try { return JLong::parseLong(digits) } catch e: NumberFormatException { return -1L }
+  }
+
+  static def isNumber(s: String): Boolean = DIGITS.matcher(s).matches()
+
+  /** Numbers by value and before words; words letter by letter. */
+  static def compareIdentifiers(a: String, b: String): Int {
+    if isNumber(a) && isNumber(b) { return new java.math.BigInteger(a).compareTo(new java.math.BigInteger(b)) }
+    if isNumber(a) { return -1 }
+    if isNumber(b) { return 1 }
+    return a.compareTo(b)
+  }
+
+  static def compareLabels(a: String, b: String): Int {
+    if a.isEmpty() || b.isEmpty() { return if a.isEmpty() && b.isEmpty() { 0 } else if a.isEmpty() { 1 } else { -1 } }
+    val left = a.split("\\.")
+    val right = b.split("\\.")
+    for var i: Int = 0; i < left.length && i < right.length; i++ {
+      val c = compareIdentifiers(left[i], right[i])
+      if c != 0 { return c }
+    }
+    return left.length - right.length
+  }
+
+  /** A number with a leading zero is no identifier of a pre-release. */
+  static def isLabel(label: String): Boolean {
+    foreach part: String in label.split("\\.", -1) {
+      if part.isEmpty() || (part.length() > 1 && part.startsWith("0") && isNumber(part)) { return false }
+    }
+    return true
+  }
+
+  static def badRange(range: String): IllegalArgumentException =
+    new IllegalArgumentException("not a range of versions: " + range)
+
+  def isBefore(other: SemVer): Boolean = compareTo(other) < 0
+
+  /** Whether one term such as `^1.2` or `>=2.0.0` takes this version, pre-releases aside. */
+  def meets(term: String, range: String, named: ArrayList[SemVer]): Boolean {
+    val m = TERM.matcher(term)
+    if !m.matches() { throw badRange(range) }
+    val parts = new Long[3]
+    var given: Int = 0
+    for var i: Int = 0; i < 3; i++ {
+      val text: String? = m.group(i + 2)
+      if text == null || !isNumber(text as String) {
+        // Nothing may follow a part that is left open: `1.x.3` means nothing.
+        for var j: Int = i + 1; j < 3; j++ {
+          val later: String? = m.group(j + 2)
+          if later != null && isNumber(later as String) { throw badRange(range) }
+        }
+        break
+      }
+      parts[i] = number(text as String)
+      if parts[i] < 0L { throw badRange(range) }
+      given = i + 1
+    }
+    val suffix: String? = m.group(5)
+    if suffix != null && (given < 3 || !isLabel(suffix as String)) { throw badRange(range) }
+    val low = new SemVer(parts[0], parts[1], parts[2], if suffix == null { "" } else { suffix as String }, "")
+    if suffix != null { named.add(low) }
+    val sign: String? = m.group(1)
+    val operator = if sign == null { "=" } else { sign as String }
+    if given == 0 {
+      if operator == "<" || operator == ">" { return false }
+      return true
+    }
+    // The first version after everything the written parts cover: 1.2 covers 1.2.0 up to 1.3.0.
+    val after = low.raised(given - 1)
+    if operator == ">=" { return !isBefore(low) }
+    if operator == "<" { return isBefore(low) }
+    if operator == ">" { return if given == 3 { low.isBefore(this) } else { !isBefore(after) } }
+    if operator == "<=" { return if given == 3 { !low.isBefore(this) } else { isBefore(after) } }
+    if operator == "=" { return if given == 3 { compareTo(low) == 0 } else { !isBefore(low) && isBefore(after) } }
+    if isBefore(low) { return false }
+    if operator == "~" { return isBefore(low.raised(if given == 1 { 0 } else { 1 })) }
+    // `^` keeps the first number that is not 0, or the last one written.
+    var kept: Int = 0
+    while kept < given - 1 && parts[kept] == 0L { kept++ }
+    return isBefore(low.raised(kept))
+  }
+
+  /** The version with number `index` one higher and 0 after it. */
+  def raised(index: Int): SemVer {
+    val parts = new Long[3]
+    for var i: Int = 0; i <= index; i++ { parts[i] = numbers[i] }
+    parts[index] = parts[index] + 1L
+    return new SemVer(parts[0], parts[1], parts[2], "", "")
+  }
+
+  def meetsAll(terms: String, range: String): Boolean {
+    // `>= 1.2` is `>=1.2`.
+    val text = terms.trim().replaceAll("([\\^~<>=])\\s+", "$1")
+    if text.isEmpty() { throw badRange(range) }
+    val named = new ArrayList[SemVer]()
+    var all: Boolean = true
+    // Every term is read, so that a mistake in a later one is not missed.
+    foreach term: String in text.split("[\\s,]+") { if !meets(term, range, named) { all = false } }
+    if !all || label.isEmpty() { return all }
+    foreach low: SemVer in named {
+      if low.numbers[0] == numbers[0] && low.numbers[1] == numbers[1] && low.numbers[2] == numbers[2] { return true }
+    }
+    return false
+  }
+
+public:
+  /** The version in `text`, such as `1.4.0`, `v1.4.0` or `2.0.0-rc.1+build.5`; null when it is none. */
+  static def parse(text: String?): SemVer? {
+    if text == null { return null }
+    val m = FORM.matcher((text as String).trim())
+    if !m.matches() { return null }
+    val major = number(m.group(1))
+    val minor = number(m.group(2))
+    val patch = number(m.group(3))
+    if major < 0L || minor < 0L || patch < 0L { return null }
+    val pre: String? = m.group(4)
+    if pre != null && !isLabel(pre as String) { return null }
+    val build: String? = m.group(5)
+    return new SemVer(major, minor, patch, if pre == null { "" } else { pre as String }, if build == null { "" } else { build as String })
+  }
+
+  /** As `parse`, for a version the program itself holds: throws when it is none. */
+  static def of(text: String): SemVer {
+    val version = parse(text)
+    if version == null { throw new IllegalArgumentException("not a version such as 1.4.0: " + text) }
+    return version as SemVer
+  }
+
+  /** The version of three numbers. */
+  static def of(major: Long, minor: Long, patch: Long): SemVer {
+    if major < 0L || minor < 0L || patch < 0L { throw new IllegalArgumentException("a version has no negative number: " + major + "." + minor + "." + patch) }
+    return new SemVer(major, minor, patch, "", "")
+  }
+
+  def major(): Long = numbers[0]
+  def minor(): Long = numbers[1]
+  def patch(): Long = numbers[2]
+
+  /** `rc.1` of `2.0.0-rc.1`; empty for a release. */
+  def preRelease(): String = label
+
+  /** `build.5` of `2.0.0+build.5`; empty when there is none. */
+  def build(): String = buildName
+
+  def isPreRelease(): Boolean = !label.isEmpty()
+
+  /** The next version that may break its users: `1.4.2` gives `2.0.0`, and so does `2.0.0-rc.1`. */
+  def nextMajor(): SemVer = if isPreRelease() && numbers[1] == 0L && numbers[2] == 0L { release() } else { raised(0) }
+
+  /** The next version with something new: `1.4.2` gives `1.5.0`. */
+  def nextMinor(): SemVer = if isPreRelease() && numbers[2] == 0L { release() } else { raised(1) }
+
+  /** The next version with corrections only: `1.4.2` gives `1.4.3`. */
+  def nextPatch(): SemVer = if isPreRelease() { release() } else { raised(2) }
+
+  /** The version without its pre-release and build. */
+  def release(): SemVer = new SemVer(numbers[0], numbers[1], numbers[2], "", "")
+
+  /** This version as the pre-release `label`: `withPreRelease("rc.1")`. */
+  def withPreRelease(label: String): SemVer = of(release().toString() + "-" + label)
+
+  /**
+   * Whether `range` takes this version, written as npm and Cargo do:
+   *
+   *   ^1.2.3        1.2.3 up to 2.0.0 (^0.2.3: up to 0.3.0)
+   *   ~1.2.3        1.2.3 up to 1.3.0
+   *   1.2, 1.2.x    any 1.2
+   *   >=1.2 <3      both; a comma does as well as a space
+   *   1.x || >=3    either
+   *
+   * A pre-release is taken only where the range names one of the same version: `>=2.0.0-rc.1`
+   * takes `2.0.0-rc.2` and not `2.1.0-beta`. Throws for a text that is no range.
+   */
+  def satisfies(range: String): Boolean {
+    var taken: Boolean = false
+    foreach part: String in range.split("\\|\\|", -1) { if meetsAll(part, range) { taken = true } }
+    return taken
+  }
+
+  override def compareTo(other: SemVer): Int {
+    for var i: Int = 0; i < 3; i++ {
+      val c = JLong::compare(numbers[i], other.numbers[i])
+      if c != 0 { return c }
+    }
+    return compareLabels(label, other.label)
+  }
+
+  override def equals(o: Object?): Boolean = o is SemVer && compareTo(o as SemVer) == 0
+
+  override def hashCode(): Int = release().text().hashCode() * 31 + label.hashCode()
+
+  internal def text(): String = numbers[0] + "." + numbers[1] + "." + numbers[2]
+
+  override def toString(): String =
+    text() + (if label.isEmpty() { "" } else { "-" + label }) + (if buildName.isEmpty() { "" } else { "+" + buildName })
+}

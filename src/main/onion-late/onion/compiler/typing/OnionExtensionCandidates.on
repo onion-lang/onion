@@ -108,6 +108,7 @@ final class OnionExtensionCandidates {
     return true
   }
 
+  /** The extensions of that `name` on the receiver, its superclass and its interfaces; of every name for `""`. */
   def collectInto(currentType: TypedAST.ObjectType?, name: String, result: LinkedHashSet[TypedAST.ExtensionMethodDefinition]): void {
     if currentType == null { return }
     val current = currentType as TypedAST.ObjectType
@@ -119,12 +120,12 @@ final class OnionExtensionCandidates {
     if isClassType(current) {
       val classType = asClassType(current)
       foreach m in host.lookupExtensionMethods(nameOf(classType)) {
-        if m.name() != name || !receiverElementsMatch(m.receiverType(), classType) { continue }
+        if (m.name() != name && !name.isEmpty()) || !receiverElementsMatch(m.receiverType(), classType) { continue }
         if isBuiltinExtension(m) || receiverArgumentsMatch(m.receiverType(), classType) { result.add(m) }
       }
     } else if isArray(current) {
       foreach m in host.lookupExtensionMethods(host.arrayExtensionReceiver()) {
-        if m.name() == name && arrayReceiverAccepts(m.receiverType(), asArray(current)) { result.add(m) }
+        if (m.name() == name || name.isEmpty()) && arrayReceiverAccepts(m.receiverType(), asArray(current)) { result.add(m) }
       }
     }
     val superClass: TypedAST.ClassType? = current.superClass()
@@ -141,6 +142,13 @@ public:
     val result = new LinkedHashSet[TypedAST.ExtensionMethodDefinition]()
     collectInto(targetType, name, result)
     return toArray(new ArrayList[TypedAST.ExtensionMethodDefinition](result))
+  }
+
+  /** The names of the extensions on the receiver: what a misspelled one may have been. `bare`: those that need no argument. */
+  def namesOn(targetType: TypedAST.ObjectType, bare: Boolean): java.util.List[String] {
+    val names = new java.util.TreeSet[String]()
+    foreach m in collectUncached(targetType, "") { if !m.name().contains("$") && (!bare || m.minArguments() == 0) { names.add(m.name()) } }
+    return new ArrayList[String](names)
   }
 
   def widened(targetType: TypedAST.ObjectType, name: String): TypedAST.ExtensionMethodDefinition[] {

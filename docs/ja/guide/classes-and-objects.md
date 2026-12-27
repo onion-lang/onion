@@ -535,7 +535,8 @@ println("" + Planet::EARTH.mass())
 foreach p: Planet in Planet::values() {
   println(p.name() + " = " + p.mass())
 }
-Planet::valueOf("EARTH")     // java.lang.Enum.valueOf と同様に動作します
+Planet::valueOf("EARTH")                  // その名前の定数がなければ例外
+"PLUTO".toEnumOrNull(Planet::class)       // こちらは null
 ```
 
 Enumsは定数リストの後のアクセスセクションでメソッドを宣言できます——

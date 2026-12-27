@@ -1,0 +1,205 @@
+module onion.runtime
+
+import {
+  java.io.EOFException
+  java.io.IOException
+  java.io.InputStream
+  java.io.OutputStream
+  java.lang.Long as JLong
+  java.nio.charset.StandardCharsets
+}
+
+/**
+ * What one tar header says: `kind` is `0` a file, `5` a directory, `1` and `2` a link to `link`.
+ * The content, `size` bytes, follows in the stream it was read from.
+ */
+final class TarEntry(val name: String, val kind: Char, val size: Long, val executable: Boolean, val link: String) {}
+
+/** The bytes of a tar archive: POSIX headers, with the long names of pax and GNU tar. */
+final class TarFormat {
+  static val BLOCK: Int = 512
+  // A name or a pax record longer than this is not one: refuse it rather than allocate it.
+  static val LONGEST_RECORD: Long = 1048576L
+  // The most an eleven-digit octal field holds.
+  static val LARGEST_OCTAL: Long = 8589934591L
+
+public:
+  /** Writes the header of a file; its `size` bytes and `padding(size)` zero bytes come next. */
+  static def writeHeader(out: OutputStream, name: String, size: Long, executable: Boolean): void {
+    val bytes = name.getBytes(StandardCharsets::UTF_8)
+    var records = ""
+    if bytes.length > 100 || bytes.length != name.length() { records = paxRecord("path", name) }
+    if size > LARGEST_OCTAL { records = records + paxRecord("size", "" + size) }
+    if records.length() > 0 {
+      val body = records.getBytes(StandardCharsets::UTF_8)
+      out.write(header("PaxHeader".getBytes(StandardCharsets::UTF_8), 'x', body.length as Long, false))
+      out.write(body)
+      out.write(new Byte[padding(body.length as Long)])
+    }
+    out.write(header(bytes, '0', size, executable))
+  }
+
+  static def writeEnd(out: OutputStream): void { out.write(new Byte[2 * BLOCK]) }
+
+  /** How many bytes fill the last block of `size` bytes. */
+  static def padding(size: Long): Int = ((BLOCK - size % BLOCK) % BLOCK) as Int
+
+  /** The next entry, or null at the end. The content of the one before must have been read. */
+  static def next(in: InputStream): TarEntry? {
+    var longName: String? = null
+    var longLink: String? = null
+    var longSize = -1L
+    while true {
+      val h = new Byte[BLOCK]
+      val read = in.readNBytes(h, 0, BLOCK)
+      if read == 0 || (read == BLOCK && isBlank(h)) { return null }
+      if read < BLOCK { throw new EOFException("truncated tar data") }
+      if !hasChecksum(h) { throw new IOException("not tar data") }
+      var size = numberAt(h, 124, 12)
+      if size < 0L { throw new IOException("a tar entry has a negative size") }
+      val kind = ((h[156] as Int) & 255) as Char
+      if kind == 'x' || kind == 'g' || kind == 'L' || kind == 'K' {
+        if size > LONGEST_RECORD { throw new IOException("a tar header is too long") }
+        val body = new Byte[size as Int]
+        if in.readNBytes(body, 0, body.length) < body.length { throw new EOFException("truncated tar data") }
+        in.skipNBytes(padding(size) as Long)
+        if kind == 'L' { longName = textAt(body, 0, body.length) }
+        if kind == 'K' { longLink = textAt(body, 0, body.length) }
+        if kind == 'x' {
+          var at = 0
+          while at < body.length {
+            // One record: "<its own length> <key>=<value>\n".
+            var space = at
+            while space < body.length && body[space] != 32 { space = space + 1 }
+            val length = lengthOf(new String(body, at, space - at, StandardCharsets::UTF_8))
+            if length <= space - at + 1 || at + length > body.length { throw new IOException("a tar header is broken") }
+            val text = new String(body, space + 1, at + length - space - 2, StandardCharsets::UTF_8)
+            val equal = text.indexOf("=")
+            if equal > 0 {
+              val key = text.substring(0, equal)
+              val value = text.substring(equal + 1)
+              if key == "path" { longName = value }
+              if key == "linkpath" { longLink = value }
+              if key == "size" { longSize = sizeOf(value) }
+            }
+            at = at + length
+          }
+        }
+        continue
+      }
+      if longSize >= 0L { size = longSize }
+      var name = textAt(h, 0, 100)
+      // Only POSIX headers have a prefix there; GNU tar keeps times in the same place.
+      if textAt(h, 257, 6) == "ustar" && h[263] == 48 {
+        val prefix = textAt(h, 345, 155)
+        if prefix.length() > 0 { name = prefix + "/" + name }
+      }
+      val given = longName ?: name
+      val plain = kind == '0' || kind == '7' || (kind as Int) == 0
+      val shown = if plain && given.endsWith("/") { '5' } else if plain { '0' } else { kind }
+      val holds = if plain { size } else { 0L }
+      if !plain && size > 0L && kind != '1' { in.skipNBytes(size + padding(size)) }
+      return new TarEntry(given, shown, holds, (numberAt(h, 100, 8) & 64L) != 0L, longLink ?: textAt(h, 157, 100))
+    }
+  }
+
+private:
+  static def header(name: Byte[], kind: Char, size: Long, executable: Boolean): Byte[] {
+    val h = new Byte[BLOCK]
+    System::arraycopy(name, 0, h, 0, Math::min(name.length, 100))
+    put(h, 100, if executable { "0000755" } else { "0000644" })
+    put(h, 108, "0000000")
+    put(h, 116, "0000000")
+    put(h, 124, octal(if size > LARGEST_OCTAL { 0L } else { size }, 11))
+    // A fixed time, so the same files always give the same bytes.
+    put(h, 136, "00000000000")
+    put(h, 148, "        ")
+    h[156] = kind as Byte
+    put(h, 257, "ustar")
+    put(h, 263, "00")
+    put(h, 148, octal(sum(h), 6))
+    h[154] = 0 as Byte
+    return h
+  }
+
+  static def put(h: Byte[], at: Int, text: String): void {
+    val bytes = text.getBytes(StandardCharsets::US_ASCII)
+    System::arraycopy(bytes, 0, h, at, bytes.length)
+  }
+
+  static def octal(n: Long, digits: Int): String {
+    val text = JLong::toOctalString(n)
+    return "0".repeat(digits - text.length()) + text
+  }
+
+  /** A pax record counts itself: its length includes the digits of that length. */
+  static def paxRecord(key: String, value: String): String {
+    val rest = " " + key + "=" + value + "\n"
+    val bytes = rest.getBytes(StandardCharsets::UTF_8).length
+    var length = bytes + ("" + bytes).length()
+    if bytes + ("" + length).length() > length { length = length + 1 }
+    return "" + length + rest
+  }
+
+  static def lengthOf(digits: String): Int {
+    val n = sizeOf(digits)
+    if n > LONGEST_RECORD { throw new IOException("a tar header is broken") }
+    return n as Int
+  }
+
+  static def sizeOf(digits: String): Long {
+    try {
+      val n = JLong::parseLong(digits)
+      if n >= 0L { return n }
+    } catch e: NumberFormatException {
+      // reported below
+    }
+    throw new IOException("a tar header is broken")
+  }
+
+  static def sum(h: Byte[]): Long {
+    var total = 0L
+    for var i: Int = 0; i < BLOCK; i++ { total = total + ((h[i] as Int) & 255) }
+    return total
+  }
+
+  static def hasChecksum(h: Byte[]): Boolean {
+    val written = numberAt(h, 148, 8)
+    val copy = new Byte[BLOCK]
+    System::arraycopy(h, 0, copy, 0, BLOCK)
+    put(copy, 148, "        ")
+    return sum(copy) == written
+  }
+
+  static def isBlank(h: Byte[]): Boolean {
+    for var i: Int = 0; i < BLOCK; i++ { if h[i] != 0 { return false } }
+    return true
+  }
+
+  /** A number in octal, or in GNU tar's binary form for a large one; -1 when it is neither. */
+  static def numberAt(h: Byte[], at: Int, length: Int): Long {
+    val first = (h[at] as Int) & 255
+    if (first & 128) != 0 {
+      var n = (first & 127) as Long
+      for var i: Int = at + 1; i < at + length; i++ {
+        if n > 36028797018963967L { return -1L }
+        n = n * 256L + ((h[i] as Int) & 255)
+      }
+      return n
+    }
+    var value = 0L
+    val digits = textAt(h, at, length).trim()
+    for var i: Int = 0; i < digits.length(); i++ {
+      val d = (digits.charAt(i) as Int) - 48
+      if d < 0 || d > 7 { return -1L }
+      value = value * 8L + d
+    }
+    return value
+  }
+
+  static def textAt(h: Byte[], at: Int, length: Int): String {
+    var end = at
+    while end < at + length && h[end] != 0 { end = end + 1 }
+    return new String(h, at, end - at, StandardCharsets::UTF_8)
+  }
+}

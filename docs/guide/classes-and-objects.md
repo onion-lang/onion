@@ -671,7 +671,8 @@ println("" + Planet::EARTH.mass())
 foreach p: Planet in Planet::values() {
   println(p.name() + " = " + p.mass())
 }
-Planet::valueOf("EARTH")     // works with java.lang.Enum.valueOf
+Planet::valueOf("EARTH")                  // throws when there is no such constant
+"PLUTO".toEnumOrNull(Planet::class)       // null then
 ```
 
 Enums can declare methods in access sections after the constant list —

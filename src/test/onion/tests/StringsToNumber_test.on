@@ -44,6 +44,16 @@ public:
     test("toLong rejects a fraction") {
       assertSuccess("not an integer: \"1.5\"", eval("try { return \"\" + \"1.5\".toLong() } catch e: NumberFormatException { return e.getMessage() }"))
     }
+
+    test("toEnumOrNull finds a constant by its name, or gives null") {
+      assertEquals(captureScript("""
+enum Level(rank: Int) { LOW(1), HIGH(2) }
+val high = "HIGH".toEnumOrNull(Level::class)
+val nothing: String? = null
+println("" + high?.rank() + " " + "high".toEnumOrNull(Level::class) + " " + Strings::toEnumOrNull(nothing, Level::class))
+""", "None", []).output().trim(), "2 null null")
+      assertSuccess("MONDAY", eval("return \"\" + \" MONDAY\".toEnumOrNull(java.time.DayOfWeek::class)"))
+    }
   }
 }
 

@@ -1,0 +1,155 @@
+module onion.runtime
+
+import {
+  java.util.ArrayList
+  java.util.List
+}
+
+/** The lines two texts share, and a unified diff written from them (Myers' algorithm). */
+final class LineDiff {
+  static val CONTEXT: Int = 3
+  // Texts further apart than this get a diff that is right but not the shortest one.
+  static val MOST_EDITS: Int = 3000
+  static val NO_NEWLINE: String = "\n\\ No newline at end of file"
+
+public:
+  /** The hunks that turn `before` into `after`, as `diff -u` writes them; empty when they are equal. */
+  static def unified(before: String, after: String): String {
+    if before == after { return "" }
+    val a = linesOf(before)
+    val b = linesOf(after)
+    val kept = keptLines(a, b)
+    val out = new StringBuilder()
+    var i = 0
+    var j = 0
+    while i < a.size() || j < b.size() {
+      if i < a.size() && kept[i] == j {
+        i = i + 1
+        j = j + 1
+      } else {
+        // One hunk: from here to the last change with fewer than 2 * CONTEXT kept lines before it.
+        val fromA = Math::max(0, i - CONTEXT)
+        val fromB = j - (i - fromA)
+        val body = new StringBuilder()
+        for var k: Int = fromA; k < i; k++ { line(body, " ", a.get(k)) }
+        var same = 0
+        while (i < a.size() || j < b.size()) && same <= 2 * CONTEXT {
+          if i < a.size() && kept[i] == j {
+            same = same + 1
+            i = i + 1
+            j = j + 1
+          } else {
+            for var k: Int = i - same; k < i; k++ { line(body, " ", a.get(k)) }
+            same = 0
+            while i < a.size() && kept[i] < 0 {
+              line(body, "-", a.get(i))
+              i = i + 1
+            }
+            val until = if i < a.size() { kept[i] } else { b.size() }
+            while j < until {
+              line(body, "+", b.get(j))
+              j = j + 1
+            }
+          }
+        }
+        val after3 = Math::min(same, CONTEXT)
+        val endA = i - same + after3
+        val endB = j - same + after3
+        for var k: Int = i - same; k < endA; k++ { line(body, " ", a.get(k)) }
+        out.append("@@ -").append(place(fromA, endA - fromA)).append(" +").append(place(fromB, endB - fromB)).append(" @@\n")
+        out.append(body)
+      }
+    }
+    return out.toString()
+  }
+
+private:
+  static def line(out: StringBuilder, mark: String, text: String): void { out.append(mark).append(text).append("\n") }
+
+  static def place(from: Int, count: Int): String {
+    if count == 1 { return "" + (from + 1) }
+    return (if count == 0 { from } else { from + 1 }) + "," + count
+  }
+
+  /** The lines without their ends; a last line with no newline says so, and so differs from one with it. */
+  static def linesOf(text: String): List[String] {
+    val lines: List[String] = new ArrayList[String]()
+    var from = 0
+    while from < text.length() {
+      val end = text.indexOf("\n", from)
+      if end < 0 {
+        lines.add(text.substring(from) + NO_NEWLINE)
+        return lines
+      }
+      lines.add(text.substring(from, end))
+      from = end + 1
+    }
+    return lines
+  }
+
+  /** For each line of `a`, its place in `b` when the diff keeps it, or -1. */
+  static def keptLines(a: List[String], b: List[String]): Int[] {
+    val kept = new Int[a.size()]
+    for var i: Int = 0; i < kept.length; i++ { kept[i] = -1 }
+    var start = 0
+    while start < a.size() && start < b.size() && a.get(start) == b.get(start) {
+      kept[start] = start
+      start = start + 1
+    }
+    var endA = a.size()
+    var endB = b.size()
+    while endA > start && endB > start && a.get(endA - 1) == b.get(endB - 1) {
+      endA = endA - 1
+      endB = endB - 1
+      kept[endA] = endB
+    }
+    val n = endA - start
+    val m = endB - start
+    val most = Math::min(n + m, MOST_EDITS)
+    // reached[d][k + d]: how far into `a` d edits get on diagonal k.
+    val reached = new ArrayList[Int[]]()
+    var last = -1
+    var d = 0
+    while d <= most && last < 0 {
+      val now = new Int[2 * d + 1]
+      for var k: Int = -d; k <= d && last < 0; k = k + 2 {
+        var x = if d == 0 { 0 } else { step(reached.get(d - 1), d - 1, k) }
+        while x < n && x - k < m && a.get(start + x) == b.get(start + x - k) { x = x + 1 }
+        now[k + d] = x
+        if x >= n && x - k >= m { last = d }
+      }
+      reached.add(now)
+      d = d + 1
+    }
+    if last < 0 { return kept }
+    var x = n
+    var y = m
+    for var e: Int = last; e > 0; e-- {
+      val k = x - y
+      val before = reached.get(e - 1)
+      val came = step(before, e - 1, k)
+      while x > came {
+        x = x - 1
+        y = y - 1
+        kept[start + x] = start + y
+      }
+      if goesDown(before, e - 1, k) { y = y - 1 } else { x = x - 1 }
+    }
+    while x > 0 {
+      x = x - 1
+      y = y - 1
+      kept[start + x] = start + y
+    }
+    return kept
+  }
+
+  /** Where one more edit lands on diagonal `k`, after the `d` edits of `before`. */
+  static def step(before: Int[], d: Int, k: Int): Int =
+    if goesDown(before, d, k) { before[k + 1 + d] } else { before[k - 1 + d] + 1 }
+
+  static def goesDown(before: Int[], d: Int, k: Int): Boolean {
+    if k - 1 < -d { return true }
+    if k + 1 > d { return false }
+    return before[k - 1 + d] < before[k + 1 + d]
+  }
+}

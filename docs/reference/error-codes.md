@@ -2192,6 +2192,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0037` | the same thing written twice where only one can count: a key of a map literal (`["a": 1, "a": 2]` keeps 2), a `case` or an `else if` condition (the second never runs), or a parameter name (the second cannot be read). Code that may give another value the next time, such as a call, is not compared |
 | `W0038` | a statement that works out a value nobody uses: `x == 5` where `x = 5` was meant, or `- 2` on a line of its own. A line that starts with `+` or `-` does not go on with the one above; end that line with the sign instead |
 | `W0039` | a number that starts with 0, such as `0755`. It is decimal in Onion, 755, and octal in C and Java, 493. Below 8 the two agree, so `05` gives no warning |
+| `W0040` | a default or a null check for a call that throws when there are no elements, such as `xs.max ?: 0`. Write `xs.maxOrNull() ?: 0`. For `removeFirst()` and `removeLast()`, check `isEmpty` first |
 
 ## Every diagnostic code
 

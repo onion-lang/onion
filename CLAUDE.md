@@ -213,7 +213,7 @@ Source Files (.on)
 - `Option`, `Result`, `Future` - Functional types
 - `Db` - JDBC access (connect, query, update, transactions)
 - `Migration` - Schema changes in a project's `db/migrate`, as in Rails (`createTable`, `addColumn`; `change` runs backward too); `onion generate migration`, `onion db:migrate`, `db.migrate()`. `Schema` / `Seeds` - `db/schema.on` (written from the database) and `db/seeds.on` (`insertOnce`); `onion db:setup`
-- `Archive` - Zip/gzip creation and extraction
+- `Archive` - Zip, tar and gzip creation and extraction
 - `Retry` - `new Retry(3).run { download(url) }`: tries again with growing waits; `onlyIf { e -> }`, `runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`: `get(key) { load }` loads a key once, also across threads; `find`, `put`, `remove`
 - `Concurrent` - Thread pools, counters, locks, channels; `xs.parallelMap(16) { x -> }` works on several elements at once
@@ -228,7 +228,7 @@ Source Files (.on)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`
-- `Text` - Console text layout (wrap, indent, aligned tables)
+- `Text` - Console text layout (wrap, indent, aligned tables); `Text::diff(before, after)` as `diff -u`
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, percentile, mode, stddev, correlation)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations; `parseDuration("1h30m")`)

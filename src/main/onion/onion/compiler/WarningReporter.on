@@ -163,6 +163,12 @@ public:
     report(WarningCategory::LeadingZero, location, MessageBundle::apply("warning.W0039", "" + value), null)
   }
 
+  /** `xs.max ?: 0`: `max` throws when `xs` is empty, so the default is never used. */
+  def throwsWhenEmpty(location: Location?, name: String): void {
+    val key = if name == "min" || name == "max" { "warning.W0040" } else { "warning.W0040.remove" }
+    report(WarningCategory::ThrowsWhenEmpty, location, MessageBundle::apply(key, name), null)
+  }
+
   def discardedTopLevelStatements(location: Location?, count: Int): void {
     val key = if count == 1 { "warning.W0014.one" } else { "warning.W0014.many" }
     report(WarningCategory::DiscardedTopLevelStmts, location, MessageBundle::apply(key, "" + count), null)

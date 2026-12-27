@@ -1,6 +1,8 @@
 module onion
 
 import {
+  java.io.BufferedInputStream
+  java.io.BufferedOutputStream
   java.io.ByteArrayInputStream
   java.io.ByteArrayOutputStream
   java.io.EOFException
@@ -22,10 +24,12 @@ import {
   java.util.zip.ZipFile
   java.util.zip.ZipOutputStream
   java.nio.file.Files as JFiles
+  onion.runtime.TarEntry
+  onion.runtime.TarFormat
 }
 
 /**
- * Zip and gzip.
+ * Zip, tar and gzip.
  *
  * Onion could read and write files but not archives, which is most of what a
  * release, a backup or a log rotation actually touches.
@@ -39,8 +43,8 @@ import {
  *   Archive::gzipFile("big.log", "big.log.gz")
  *   val text = new String(Archive::gunzip(Files::readBytes("big.log.gz")))
  *
- * Tar is not here: it needs a dependency, and zip plus gzip covers what the JDK can do
- * on its own.
+ *   Archive::tarDir("release.tar.gz", "release")
+ *   val files = Archive::untar("release.tar.gz", "extracted")
  */
 final class Archive {
   static val BUFFER: Int = 8192
@@ -54,31 +58,8 @@ public:
    */
   static def zip[T](zipPath: String, files: List[T]?): void {
     if files == null { throw new IllegalArgumentException("Archive: files must not be null") }
-    // Check everything before the zip is opened: opening it truncates the file, so a
-    // check after that point has already destroyed a source that is the zip itself.
     val zipFile = Paths::get(zipPath)
-    val sources: List[Path] = new ArrayList[Path]()
-    val byName = new HashMap[String, Path]()
-    foreach entry: T in files {
-      val source = Paths::get(String::valueOf(entry as Object))
-      if !JFiles::isRegularFile(source) {
-        throw new IllegalArgumentException("Archive: not a file: " + source)
-      }
-      if isSameFileQuietly(source, zipFile) {
-        throw new IllegalArgumentException("Archive: could not zip " + source + " to " + zipPath +
-          " (source and target are the same file)")
-      }
-      // Entries are named by file name alone, so two sources with the same name
-      // would collide only after the zip had been truncated.
-      val earlier = byName.putIfAbsent(source.getFileName().toString(), source)
-      if earlier != null {
-        throw new IllegalArgumentException("Archive: could not zip " + earlier + " and " +
-          source + " to " + zipPath + " (both would be entry " +
-          source.getFileName() + ")")
-      }
-      sources.add(source)
-    }
-    checkZipTarget(zipPath)
+    val sources = sourcesOf("zip", zipPath, files)
     try (val out = new ZipOutputStream(JFiles::newOutputStream(zipFile))) {
       foreach source: Path in sources {
         writeEntry(out, source.getFileName().toString(), source)
@@ -98,16 +79,7 @@ public:
     checkZipTarget(zipPath)
     val zipFile = Paths::get(zipPath)
     try (val out = new ZipOutputStream(JFiles::newOutputStream(zipFile))) {
-      val sources: List[Path] = new ArrayList[Path]()
-      try (val walk = JFiles::walk(root)) {
-        val each = walk.iterator()
-        while each.hasNext() {
-          val p: Path = each.next()
-          // The archive being written is never one of its own entries.
-          if JFiles::isRegularFile(p) && !isSameFileQuietly(p, zipFile) { sources.add(p) }
-        }
-      }
-      Collections::sort(sources)
+      val sources = filesBelow(root, zipFile)
       foreach source: Path in sources {
         // Always '/': a zip written on Windows with backslashes is unreadable
         // as a directory tree everywhere else.
@@ -210,6 +182,125 @@ public:
     return written
   }
 
+  // ========== Tar ==========
+
+  /**
+   * Writes each path into a new tar archive, named by its file name alone. A path that ends in
+   * `.gz` or `.tgz` is compressed with gzip. A file's right to be executed is kept.
+   */
+  static def tar[T](tarPath: String, files: List[T]?): void {
+    if files == null { throw new IllegalArgumentException("Archive: files must not be null") }
+    val sources = sourcesOf("tar", tarPath, files)
+    try (val out = tarOutput(tarPath)) {
+      foreach source: Path in sources { writeTarEntry(out, source.getFileName().toString(), source) }
+      TarFormat::writeEnd(out)
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not write " + tarPath + " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  /** Writes a directory tree into a new tar archive, keeping paths relative to that directory. */
+  static def tarDir(tarPath: String, directory: String): void {
+    val root = Paths::get(directory)
+    if !JFiles::isDirectory(root) { throw new IllegalArgumentException("Archive: not a directory: " + directory) }
+    checkZipTarget(tarPath)
+    try (val out = tarOutput(tarPath)) {
+      foreach source: Path in filesBelow(root, Paths::get(tarPath)) {
+        writeTarEntry(out, root.relativize(source).toString().replace('\\', '/'), source)
+      }
+      TarFormat::writeEnd(out)
+    } catch e: IOException {
+      throw new RuntimeException("Archive: could not write " + tarPath + " (" + e.getMessage() + ")", e)
+    }
+  }
+
+  /** The names of the files and links in a tar archive, sorted. Reads gzip whatever the name ends in. */
+  static def tarEntries(tarPath: String): List[String] {
+    val names: List[String] = new ArrayList[String]()
+    try (val in = tarInput(tarPath)) {
+      var entry = TarFormat::next(in)
+      while entry != null {
+        val e = entry as TarEntry
+        if e.kind != '5' { names.add(e.name) }
+        in.skipNBytes(e.size + TarFormat::padding(e.size))
+        entry = TarFormat::next(in)
+      }
+    } catch e: IOException {
+      throw new RuntimeException("Archive: " + (if isMissingFile(e) { "no such file: " + tarPath }
+        else { "could not read " + tarPath + " (" + gunzipReason(e) + ")" }), e)
+    }
+    Collections::sort(names)
+    return names
+  }
+
+  /**
+   * Extracts a tar archive into a directory and returns the absolute paths written, sorted.
+   * An entry or a link that leads outside `targetDir` is refused, as `unzip` refuses it.
+   */
+  static def untar(tarPath: String, targetDir: String): List[String] {
+    val target = Paths::get(targetDir).toAbsolutePath().normalize()
+    val written: List[String] = new ArrayList[String]()
+    val links: List[TarEntry] = new ArrayList[TarEntry]()
+    val blocking = nearestExisting(target)
+    if blocking != null && !JFiles::isDirectory(blocking) {
+      throw new RuntimeException("Archive: could not extract " + tarPath + " (not a directory: " + blocking + ")")
+    }
+    try (val in = tarInput(tarPath)) {
+      JFiles::createDirectories(target)
+      val source = Paths::get(tarPath)
+      var next = TarFormat::next(in)
+      while next != null {
+        val entry = next as TarEntry
+        val destination = inside(target, target.resolve(entry.name), entry.name)
+        if entry.kind == '5' {
+          JFiles::createDirectories(destination)
+        } else if entry.kind == '1' || entry.kind == '2' {
+          links.add(entry)
+        } else if entry.kind == '0' {
+          if isSameFileQuietly(destination, source) {
+            throw new IllegalArgumentException("Archive: could not extract entry " + entry.name + " of " + tarPath + " to " +
+              destination + " (source and target are the same file)")
+          }
+          JFiles::createDirectories(destination.getParent())
+          JFiles::deleteIfExists(destination)
+          try (val out = JFiles::newOutputStream(destination)) { transferExactly(in, out, entry.size) }
+          if entry.executable { destination.toFile().setExecutable(true, false) }
+          written.add(destination.toString())
+        }
+        in.skipNBytes(TarFormat::padding(entry.size))
+        next = TarFormat::next(in)
+      }
+      // Links last: no file is ever written through a link that the archive brought.
+      foreach link: TarEntry in links {
+        val destination = target.resolve(link.name).normalize()
+        JFiles::createDirectories(destination.getParent())
+        if link.kind == '1' {
+          val from = inside(target, target.resolve(link.link), link.name)
+          if !from.equals(destination) { JFiles::copy(from, destination, StandardCopyOption::REPLACE_EXISTING, StandardCopyOption::COPY_ATTRIBUTES) }
+        } else {
+          inside(target, destination.getParent().resolve(link.link), link.name)
+          JFiles::deleteIfExists(destination)
+          JFiles::createSymbolicLink(destination, Paths::get(link.link))
+        }
+        written.add(destination.toString())
+      }
+      // A link through another link may lead further than its text says.
+      val real = target.toRealPath()
+      foreach link: TarEntry in links {
+        val destination = target.resolve(link.name).normalize()
+        if JFiles::exists(destination) && !destination.toRealPath().startsWith(real) {
+          JFiles::delete(destination)
+          throw outside(target, link.name)
+        }
+      }
+    } catch e: IOException {
+      throw new RuntimeException("Archive: " + (if isMissingFile(e) && !JFiles::exists(Paths::get(tarPath)) { "no such file: " + tarPath }
+        else { "could not extract " + tarPath + " (" + gunzipReason(e) + ")" }), e)
+    }
+    Collections::sort(written)
+    return written
+  }
+
   // ========== Gzip ==========
 
   /** Compresses bytes. A byte array on both sides: this is the Java boundary. */
@@ -260,6 +351,101 @@ private:
   def this { }
 
   // ========== Internals ==========
+
+  /** The files to archive, each checked, so that nothing is overwritten when one of them is wrong. */
+  static def sourcesOf[T](verb: String, zipPath: String, files: List[T]): List[Path] {
+    // Check everything before the archive is opened: opening it truncates the file, so a
+    // check after that point has already destroyed a source that is the archive itself.
+    val zipFile = Paths::get(zipPath)
+    val sources: List[Path] = new ArrayList[Path]()
+    val byName = new HashMap[String, Path]()
+    foreach entry: T in files {
+      val source = Paths::get(String::valueOf(entry as Object))
+      if !JFiles::isRegularFile(source) {
+        throw new IllegalArgumentException("Archive: not a file: " + source)
+      }
+      if isSameFileQuietly(source, zipFile) {
+        throw new IllegalArgumentException("Archive: could not " + verb + " " + source + " to " + zipPath +
+          " (source and target are the same file)")
+      }
+      // Entries are named by file name alone, so two sources with the same name
+      // would collide only after the archive had been truncated.
+      val earlier = byName.putIfAbsent(source.getFileName().toString(), source)
+      if earlier != null {
+        throw new IllegalArgumentException("Archive: could not " + verb + " " + earlier + " and " +
+          source + " to " + zipPath + " (both would be entry " +
+          source.getFileName() + ")")
+      }
+      sources.add(source)
+    }
+    checkZipTarget(zipPath)
+    return sources
+  }
+
+  /** The files below a directory in order, except the archive that is being written. */
+  static def filesBelow(root: Path, archive: Path): List[Path] {
+    val sources: List[Path] = new ArrayList[Path]()
+    try (val walk = JFiles::walk(root)) {
+      val each = walk.iterator()
+      while each.hasNext() {
+        val p: Path = each.next()
+        // The archive being written is never one of its own entries.
+        if JFiles::isRegularFile(p) && !isSameFileQuietly(p, archive) { sources.add(p) }
+      }
+    }
+    Collections::sort(sources)
+    return sources
+  }
+
+  static def inside(target: Path, path: Path, name: String): Path {
+    val destination = path.normalize()
+    if !destination.startsWith(target) { throw outside(target, name) }
+    return destination
+  }
+
+  static def outside(target: Path, name: String): SecurityException =
+    new SecurityException("Archive: refusing to extract outside " + target + ": entry " + name)
+
+  static def tarOutput(tarPath: String): OutputStream {
+    val file = new BufferedOutputStream(JFiles::newOutputStream(Paths::get(tarPath)))
+    if tarPath.endsWith(".gz") || tarPath.endsWith(".tgz") { return new GZIPOutputStream(file) }
+    return file
+  }
+
+  static def tarInput(tarPath: String): InputStream {
+    val file = new BufferedInputStream(JFiles::newInputStream(Paths::get(tarPath)))
+    try {
+      file.mark(2)
+      val zipped = file.read() == 31 && file.read() == 139
+      file.reset()
+      if zipped { return new BufferedInputStream(new GZIPInputStream(file)) }
+      return file
+    } catch e: IOException {
+      file.close()
+      throw e
+    }
+  }
+
+  static def writeTarEntry(out: OutputStream, name: String, source: Path): void {
+    val size = JFiles::size(source)
+    TarFormat::writeHeader(out, name, size, JFiles::isExecutable(source))
+    try (val in = JFiles::newInputStream(source)) {
+      // A log that grows meanwhile gives the bytes it had: the header has already said how many.
+      transferExactly(in, out, size)
+    }
+    out.write(new Byte[TarFormat::padding(size)])
+  }
+
+  static def transferExactly(in: InputStream, out: OutputStream, size: Long): void {
+    val buffer = new Byte[BUFFER]
+    var left = size
+    while left > 0L {
+      val read = in.read(buffer, 0, Math::min(left, BUFFER as Long) as Int)
+      if read < 0 { throw new EOFException("the content ends too early") }
+      out.write(buffer, 0, read)
+      left = left - read
+    }
+  }
 
   static def isSameFileQuietly(a: Path, b: Path): Boolean {
     try {

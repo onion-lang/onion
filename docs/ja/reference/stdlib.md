@@ -9,7 +9,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **I/O・システム** | `IO`（コンソール）, `Terminal`（質問・色・進み具合）, `Files`（ファイル・パス）, `FileResource`（`file"…"`リテラル）, `Resources`（`file"…"`/`http"…"`/`re"…"`リテラルを非修飾関数として支える）, `System`, `Proc`（サブプロセス）, `Args`（CLI）, `Cli`（auto-CLI ランタイム） |
 | **ネットワーク** | `Http`（HTTPクライアント）, `Url`（アドレスの部品）, `HttpResource`（`http"…"`リテラル）, `Net`（TCPソケット）, `Server`（HTTPサーバ）, `WebApi`（SPA向けの型付きJSON API）, `Sessions`（ログイン中のユーザー）, `RateLimit`（試行回数の制限）, `Mail`（メールの送信） |
 | **データストア** | `Db`（JDBC経由のSQL） |
-| **アーカイブ** | `Archive`（zip・gzip） |
+| **アーカイブ** | `Archive`（zip・tar・gzip） |
 | **並行処理** | `Future`, `Concurrent`（プール・繰り返し・カウンタ・ロック・チャネル）, `Cron`（決まった時刻の実行） |
 | **コレクション** | [コレクションのメソッド](#コレクションのメソッド一覧)（map/filter/fold, chunked/windowed, sumBy/maxBy）, [`Iterable` のメソッド](#iterable-のメソッド), [`Map` のメソッド](#map-のメソッド), [`Set` のメソッド](#set-のメソッド), [`Lazy`](#lazy)（1つずつ計算する値）, `Range`（`a..b`/`a..<b`リテラルの型）、`Pair`（型を持つ2つの値） |
 | **テキスト** | `Strings`（大小文字・分割・パディング・パース）, `Text`（wrap/indent/table）, `Regex` |
@@ -1768,6 +1768,7 @@ Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に�
 "19.99".toBigDecimal() * 3               // 59.97。Strings::toBigDecimal は、読めなければ例外を投げます
 Strings::toLocalDateOrNull("2026-02-28")             // LocalDate。"2026-02-30" なら null
 Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // LocalDateTime
+Strings::toEnumOrNull("MID", Level::class)            // 定数 MID。Level になければ null
 ```
 
 正規表現リテラルを受け取るメソッドもあります。
@@ -2217,7 +2218,21 @@ Text::wrap("吾輩は猫である。名前はまだ無い。", 10)
 閉じ括弧や句読点（`。`、`」`）は行頭に来ません。開き括弧（`「`）は行末に来ません。韓国語は単語を空白で区切るので、韓国語の単語は途中で分けません。
 `Text::wrap("나는 학교에 갑니다", 10)` は `["나는", "학교에", "갑니다"]` です。
 
-いずれもレシーバの組み込み拡張メソッドとしても使えます（`wrap`/`indent`/`dedent`
+`Text::diff(before, after)` は、変わった行を `diff -u` と同じ形で返します。同じテキストなら空です。名前を2つ渡すと、
+`patch` や `git apply` が読めるパッチになります:
+
+```onion
+Text::diff("a\nb\nc\n", "a\nB\nc\n")
+// @@ -1,3 +1,3 @@
+//  a
+// -b
+// +B
+//  c
+
+Files::writeText("fix.patch", Text::diff(before, after, "a/app.conf", "b/app.conf"))
+```
+
+`wrap`、`indent`、`dedent`、`table` は、レシーバの組み込み拡張メソッドとしても使えます（`wrap`/`indent`/`dedent`
 は `String`、`table` は `List`）:
 
 ```onion
@@ -3825,7 +3840,7 @@ logins.end(req)                          // ログアウトする
 
 ## Archive
 
-zip と gzip を扱います（`onion.Archive`）。tar はありません。
+zip、tar、gzip を扱います（`onion.Archive`）。
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3833,14 +3848,21 @@ Archive::zipDir("site.zip", "site")          // "site" からの相対パスを�
 val names = Archive::entries("out.zip")      // 展開せずに一覧
 val written = Archive::unzip("out.zip", "extracted")
 
+Archive::tar("out.tar", ["a.txt", "b.txt"])
+Archive::tarDir("site.tar.gz", "site")       // `.gz` と `.tgz` は圧縮する
+val inside = Archive::tarEntries("site.tar.gz")
+val files = Archive::untar("site.tar.gz", "extracted")
+
 Archive::gzipFile("big.log", "big.log.gz")   // 全部をメモリに読まずストリーミング
 Archive::gunzipFile("big.log.gz", "big.log") // その逆
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-- **`unzip` は、対象ディレクトリの外には何も書きません。** `../../.ssh/authorized_keys` のような名前のエントリ
+- **`unzip` と `untar` は、対象ディレクトリの外には何も書きません。** `../../.ssh/authorized_keys` のような名前のエントリ
   （「zip slip」攻撃）があると、その名前を示して例外を投げます。
-- `unzip` は、`targetDir` が相対パスでも絶対パスを返します。
+- `unzip` と `untar` は、`targetDir` が相対パスでも絶対パスを返します。
+- `untar` は、GNU、BSD、POSIX の `tar` が書いたものを読みます。長い名前とリンクも読めます。対象ディレクトリの外を
+  指すリンクがあると、例外を投げます。実行の許可は保ちます。所有者と時刻は保ちません。
 - エントリの時刻は固定なので、同じファイルからはいつも同じバイト列ができます。チェックサムもキャッシュも使えます。
 
 ---

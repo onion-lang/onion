@@ -1,0 +1,72 @@
+import { regression.ShellSuite }
+
+/** `Text::diff`, in the format of `diff -u`. */
+class TextDiffSpec extends ShellSuite {
+  def text(lines: List[String]): String = lines.map { l -> l + "\n" }.join("")
+
+  /** What a patch makes of `before`, so that a diff can be checked by applying it. */
+  def patched(before: String, diff: String): String {
+    val from = before.split("\n").toList
+    val out: List[String] = []
+    var at = 0
+    foreach line in diff.split("\n") {
+      if line.startsWith("@@") {
+        val (start, count) = line.split(" ")[1].substring(1).split(",").toList.map { n -> n.toInt } + [1]
+        val first = if count == 0 { start } else { start - 1 }
+        while at < first { out << from[at]; at++ }
+      } else if line.startsWith("+") {
+        out << line.substring(1)
+      } else {
+        assertEquals(from[at], line.substring(1))
+        if line.startsWith(" ") { out << from[at] }
+        at++
+      }
+    }
+    while at < from.size { out << from[at]; at++ }
+    text(out)
+  }
+
+public:
+  def this {
+    test("equal texts have no diff") {
+      assertEquals(Text::diff("a\nb\n", "a\nb\n"), "")
+      assertEquals(Text::diff("", "", "a", "b"), "")
+    }
+
+    test("a changed line stands among three lines around it") {
+      val before = text((1..9).map { n -> "l" + n }.toList)
+      assertEquals(Text::diff(before, before.replace("l5", "L5")),
+        "@@ -2,7 +2,7 @@\n l2\n l3\n l4\n-l5\n+L5\n l6\n l7\n l8\n")
+    }
+
+    test("names make it a patch") {
+      assertEquals(Text::diff("a\n", "b\n", "old", "new"), "--- old\n+++ new\n@@ -1 +1 @@\n-a\n+b\n")
+    }
+
+    test("a text that was or becomes empty") {
+      assertEquals(Text::diff("", "a\nb\n"), "@@ -0,0 +1,2 @@\n+a\n+b\n")
+      assertEquals(Text::diff("a\n", ""), "@@ -1 +0,0 @@\n-a\n")
+    }
+
+    test("a missing newline at the end is a difference") {
+      assertEquals(Text::diff("a", "a\n"), "@@ -1 +1 @@\n-a\n\\ No newline at end of file\n+a\n")
+    }
+
+    test("the diff of any two texts turns one into the other") {
+      val random = new java.util.Random(11L)
+      foreach n in 1..200 {
+        val a = (0..random.nextInt(25)).map { i -> "l" + random.nextInt(5) }.toList
+        val b = (0..random.nextInt(25)).map { i -> "l" + random.nextInt(5) }.toList
+        assertEquals(patched(text(a), Text::diff(text(a), text(b))), text(b))
+      }
+    }
+
+    test("texts with nothing in common take no long time") {
+      val a = text((1..9000).map { n -> "a" + n }.toList)
+      val b = text((1..9000).map { n -> "b" + n }.toList)
+      assertEquals(Text::diff(a, b).split("\n").length, 18001)
+    }
+  }
+}
+
+new TextDiffSpec().run()

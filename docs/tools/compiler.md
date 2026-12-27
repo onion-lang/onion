@@ -166,6 +166,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0037` | `written-twice` | The same map key, `case`, `else if` condition or parameter name is written twice; only one of the two counts |
 | `W0038` | `idle-statement` | The statement does nothing: `x == 5` where `x = 5` was meant, or a line that starts with `-` |
 | `W0039` | `leading-zero` | `0755` is the decimal number 755; write `"755".toInt(8)` for an octal one |
+| `W0040` | `throws-when-empty` | `xs.max ?: 0`: `max` throws for an empty list; write `xs.maxOrNull() ?: 0` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

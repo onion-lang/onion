@@ -563,6 +563,21 @@ public:
     }
   }
 
+  /**
+   * The constant of an enum by its name; null when it has none of that name:
+   * `"MID".toEnumOrNull(Level::class)`. `Level::valueOf` throws there.
+   */
+  static def toEnumOrNull[E](str: String?, of: Class[E]): E? {
+    val constants = of.getEnumConstants()
+    if constants == null { throw new IllegalArgumentException("Strings: not an enum: " + of.getName()) }
+    if str == null { return null }
+    val name = str.trim()
+    for var i: Int = 0; i < constants.length; i++ {
+      if (constants[i] as Object as Enum).name() == name { return constants[i] }
+    }
+    return null
+  }
+
   /** Reads a date such as `2026-12-27`; null if `str` is not one, `2026-02-30` included. */
   static def toLocalDateOrNull(str: String?): LocalDate? {
     if str == null { return null }

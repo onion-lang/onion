@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** A function of the file comes before a statically imported one of the same name, in a class too. */
+class OwnFunctionBeforeImportSpec extends ShellSuite {
+  def output(source: String): String = captureScript(source, "None", []).output().trim()
+
+public:
+  def this {
+    test("a class calls the file's `parse`, not the one of Csv") {
+      assertEquals(output("""
+def parse(s: String): Int = s.length()
+class A { public: def go(t: String): Object = parse(t); def part(t: String): Object = parse(t[1..]) }
+println(new A().go("abc"))
+println(new A().part("abc"))
+println(parse("abc"))
+""".trimIndent()).lines().toList(), ["3", "2", "3"])
+    }
+    test("also as a function value") {
+      assertEquals(output("""
+def parse(s: String): Int = s.length()
+class A { public: def go(ts: List[String]): Object = ts.map(parse) }
+println(new A().go(["a", "bcd"]))
+"""), "[1, 3]")
+    }
+    test("an argument the file's function does not take still goes to the imported one") {
+      assertEquals(output("""
+def max(a: String, b: String): String = a + b
+class A { public: def go(): String = max("a", "b") + max(1, 2) }
+println(new A().go())
+"""), "ab2")
+    }
+    test("a method of the class comes first") {
+      assertEquals(output("""
+def parse(s: String): Int = 1
+class A { public: def parse(s: String): Int = 2; def go(): Int = parse("x") }
+println(new A().go())
+"""), "2")
+    }
+  }
+}
+
+new OwnFunctionBeforeImportSpec().run()

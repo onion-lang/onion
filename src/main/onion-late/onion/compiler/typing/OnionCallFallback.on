@@ -163,14 +163,20 @@ public:
         if written != null { written as Object } else { host.inferWithoutDefaults(node, method, given, classSubst, expected) }),
       (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))
     if completed == null { return Absent::noTerm() }
-    val finalParams = completed as TypedAST.Term[]
+    val finalParams = if written != null { completed as TypedAST.Term[] } else {
+      host.joinLambdas(node, method, completed as TypedAST.Term[], CallParts::lambdasAt(args), classSubst,
+        (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))
+    }
 
     if host.isStatic(method) {
       host.reportIllegalMethodCall(node, method, name)
       return Absent::noTerm()
     }
 
+    val problems = host.problemCount()
     val finalMethodSubst = if written != null { written as Object } else { host.infer(node, method, finalParams, classSubst, expected) }
+    // Arguments that disagree are one mistake: checking them against the first one's type says it again.
+    if host.problemCount() != problems { return Absent::noTerm() }
     val finalExpectedArgs = host.paramArgs(method, classSubst, finalMethodSubst)
     val prepared: TypedAST.Term[]? = host.prepareCallParams(node, argList, method, finalParams, finalExpectedArgs)
     if prepared == null { return Absent::noTerm() }

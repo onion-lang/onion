@@ -63,12 +63,16 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 |---|---|
 | `assertEquals(actual, expected)` | 値が等しい。リスト、レコード、配列は中身で比べます |
 | `assertNotEquals(actual, other)` | 値が等しくない |
+| `assertClose(actual, expected, 0.001)` | 2つの数の差が、それ以下 |
+| `assertSnapshot("name", text)` | 文字列が、ファイルに残したものと同じ（[下で説明します](#compare-with-a-kept-file)） |
+| `timeout(2000L) { ... }` | ブロックが、そのミリ秒以内に終わる |
 | `assert(condition)`、`assert(condition, "message")` | 条件が真 |
 | `intercept(SomeException::class) { ... }` | ブロックがその例外を投げる。例外を返します |
 | `fail("message")` | 通りません |
+| `skip("reason")` | テストはそこで終わり、スキップとして数えます |
 
 `assertEquals` は、実際の値を先に書きます。スクリプト用の `Assert::equals(expected, actual)` は順序が
-逆です。
+逆です。3つ目の引数を `assertEquals(actual, expected, "返金のあと")` のように渡すと、失敗のメッセージの先頭に出ます。
 
 ## 場合ごとに一つのテスト
 
@@ -129,6 +133,65 @@ public:
 
 new ReportSuite().run()
 ```
+
+## ここでは動かせないテストを飛ばす
+
+<!-- onion-example: compile -->
+```onion
+import {
+  java.lang.System::getenv
+  onion.test.FunSuite
+}
+
+class StorageSuite extends FunSuite {
+public:
+  def this {
+    test("uploads a file") {
+      if getenv("STORAGE_KEY") == null { skip("needs STORAGE_KEY") }
+      // ...
+    }
+  }
+}
+
+new StorageSuite().run()
+```
+
+```text
+test tests/storage_test.on / StorageSuite / uploads a file ... skipped: needs STORAGE_KEY
+
+1 tests, 0 passed, 1 skipped, 0 failed
+```
+
+スキップしたテストがあっても、全体は失敗になりません。`beforeAll` で `skip` を呼ぶと、そのスイートを全部飛ばします。
+
+## 残しておいたファイルと比べる {#compare-with-a-kept-file}
+
+帳票やページのような長い文字列は、テストの中に書くより、ファイルにしたほうが確かめやすくなります：
+
+<!-- onion-example: compile -->
+```onion
+import { onion.test.FunSuite }
+
+def receipt(items: Map[String, Int]): String =
+  Text::table(["Item", "Yen"], items.toList.map { e -> [e.key, e.value] })
+
+class ReceiptSuite extends FunSuite {
+public:
+  def this {
+    test("prints a receipt") { assertSnapshot("receipt", receipt(["pen": 120, "ink": 900])) }
+  }
+}
+
+new ReceiptSuite().run()
+```
+
+1. `onion test --update-snapshots` が `tests/snapshots/receipt.txt` を書きます。中身を読んで、コミットします。
+2. その後の `onion test` は、文字列が変わると失敗し、違う行を示します。
+3. 新しい文字列が正しければ、もう一度 `onion test --update-snapshots` を実行します。変更はコミットに表れます。
+
+- `assertSnapshot("page.html", html)` のように、ファイル名をそのまま書くこともできます。
+- ファイルがないときは失敗です。コミットし忘れたスナップショットは、CI で通りません。
+- 日付のように毎回変わるものは、文字列に入れないでください。
 
 ## テストで使えないものを差し替える
 
@@ -229,6 +292,33 @@ println(answer.awaitTimeout(1000L))
 ```text
 42
 ```
+
+## 速さを測る
+
+`Bench` は、処理にかかる時間と、使うメモリを示します：
+
+<!-- onion-example: compile -->
+```onion
+val line = "2026-12-27,ann,pen,3"
+val comma = re","
+
+val bench = new Bench()
+bench.measure("split") { line.split(",") }
+bench.measure("regex") { comma.split(line) }
+bench.compare()
+```
+
+```text
+split                        57.1 ns   ±0.8%         176 B    17,513,135/s
+regex                         201 ns   ±1.1%         528 B     4,975,124/s
+
+split  fastest
+regex  3.52 times as long
+```
+
+- 列は順に、1回の時間、ばらつき、使ったメモリ、1秒あたりの回数です。
+- ブロックの最後は、求めた値にしてください。結果を誰も使わない処理は、JVM が省くことがあります。
+- 比べるのは、同じマシンで、ほかに何も動いていないときに測った数だけにしてください。
 
 ## テストが届いていない所を見る
 

@@ -20,6 +20,7 @@ import {
  * Only the order of typing changes: arguments still run in the order they are written.
  */
 final class LambdaArguments {
+public:
   static def mentions(t: TypedAST.Type, names: Set[String]): Boolean {
     if isTypeVariable(t) { return names.contains(asTypeVariable(t).name()) }
     if isApplied(t) {
@@ -33,6 +34,7 @@ final class LambdaArguments {
     return isWildcard(t) && mentions(asWildcard(t).upperBound(), names)
   }
 
+private:
   static def firstReady(method: TypedAST.Method, open: List[Integer], slots: TypedAST.Type[], names: Set[String]): Int {
     for var k: Int = 0; k < open.size(); k++ {
       if !waits(ApplicableMethod::lambdaSlotOf(method, slots, open.get(k).intValue()), names) { return k }

@@ -66,7 +66,7 @@ onion.Cli#parse=console,exec
 The table covers:
 
 - **The standard library, all of it.** The classes with effects are `Files`, `FileWatcher`, `FileResource`, `Csv`,
-  `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`,
+  `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Bench`, `Rand`,
   `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`,
   `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Jwt`, `Retry`, `Cache`, `Future`, `Concurrent`,
   `Cron`, `Mail`, `Log` and `ToolCli`. Among the built-in extension methods, `getOrPut` on a `Map`

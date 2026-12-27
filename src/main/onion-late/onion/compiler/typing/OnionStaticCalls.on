@@ -207,10 +207,15 @@ public:
         if written != null { written as Object } else { host.inferWithoutDefaults(node, m, given, classSubst, expected) }),
       (i: Int, slot: TypedAST.Type) -> host.typed(argNodes[i], context, slot))
     if completed == null { return Absent::noTerm() }
-    val finalParams = completed as TypedAST.Term[]
+    val finalParams = if written != null { completed as TypedAST.Term[] } else {
+      host.joinLambdas(node, m, completed as TypedAST.Term[], CallParts::lambdasAt(argNodes), classSubst,
+        (i: Int, slot: TypedAST.Type) -> host.typed(argNodes[i], context, slot))
+    }
 
     var finalSubst: Object? = explicit
+    val problems = host.problemCount()
     if finalSubst == null { finalSubst = host.infer(node, m, finalParams, classSubst, expected) }
+    if host.problemCount() != problems { return Absent::noTerm() }
     val methodSubst = finalSubst as Object
     val finalExpected = host.paramArgs(m, classSubst, methodSubst)
     val prepared: TypedAST.Term[]? = host.prepareCallParams(node, args, m, finalParams, finalExpected)

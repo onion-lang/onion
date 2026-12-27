@@ -1,0 +1,32 @@
+import { onion.test.FunSuite }
+
+/** `Bench`: numbers that hold on any machine. */
+class BenchSpec extends FunSuite {
+public:
+  def this {
+    test("measures a block, and its memory") {
+      val bench = new Bench(60L)
+      val small = bench.measure("small") { new Byte[16] }
+      val large = bench.measure("large") { new Byte[100000] }
+      assert(small.nanos() > 0.0 && large.nanos() > small.nanos())
+      assert(small.runs() > large.runs())
+      if large.bytes() >= 0L { assert(large.bytes() >= 100000L && large.bytes() < 110000L, "" + large.bytes()) }
+      assertEquals(bench.results().map { r -> r.name() }, ["small", "large"])
+      bench.compare()
+    }
+    test("a block may take longer than the time given") {
+      val slow = new Bench(20L).measure("slow") { Timing::sleep(5L); 1 }
+      assert(slow.nanos() >= 4.0e6, "" + slow.nanos())
+    }
+    test("a time has three digits and a unit") {
+      assertEquals([1.0, 84.24, 999.0, 1240.0, 12.04e6, 3.5e9].map { n -> Bench::time(n) },
+        ["1.00 ns", "84.2 ns", "999 ns", "1.24 µs", "12.0 ms", "3.50 s"])
+    }
+    test("an unknown amount of memory is left blank") {
+      assert(!new Bench.Measured("x", 10.0, 0.01, -1L, 5L).line(4).contains(" B"))
+      assert(new Bench.Measured("x", 10.0, 0.01, 2048L, 5L).line(4).contains("2,048 B"))
+    }
+  }
+}
+
+new BenchSpec().run()

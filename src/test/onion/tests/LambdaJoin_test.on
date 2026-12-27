@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** Lambdas that return the same type parameter join as the branches of an `if` do. */
+class LambdaJoinSpec extends ShellSuite {
+  static val SETUP: String = "sealed interface Shape {}\nrecord Circle(r: Int) conforms Shape\nrecord Square(s: Int) conforms Shape\n" +
+    "def both[T](a: () -> T, b: () -> T): T = b.call()\n" +
+    "class Two { public: def at[T](n: Int, a: Int -> T, b: Int -> T): T = b.call(n) }\n" +
+    "val r: Result[Int, String] = Result::ok(5)\nval q: Result[List[Int], String] = Result::ok([1])\n"
+
+  def prints(expected: String, body: String): void {
+    val run = captureScript(SETUP + body + "\n", "None", [])
+    assert(run.result().succeeded(), "#{body}\n#{run.output()}")
+    assertEquals(run.output().trim(), expected, body)
+  }
+
+  def codes(body: String): Object = errorCodes(SETUP + body + "\n", "Test.on", 10)
+
+public:
+  def this {
+    test("an empty literal takes the type of the other lambda") {
+      prints("2", "println(q.fold(e -> [], xs -> xs)[0] + 1)")
+      prints("6", "println(r.fold((e: String) -> [], (x: Int) -> [x])[0] + 1)")
+      prints("5", "println(r.fold(e -> [:], x -> [\"a\": x])[\"a\"])")
+      prints("2", "println(both(() -> [], () -> [1])[0] + 1)")
+      prints("4", "println(new Two().at(3, i -> [], i -> [i])[0] + 1)")
+      prints("6", "println(r.fold(e -> { println(e); [] }, x -> { val k = x; [k] })[0] + 1)")
+    }
+    test("each lambda may name one type argument") {
+      prints("6", "println(r.fold(e -> Result::err(e), x -> Result::ok(x)).getOrElse(0) + 1)")
+      prints("6", "println(r.fold(e -> Option::none(), x -> Option::some(x)).getOrElse(0) + 1)")
+    }
+    test("numbers widen and cases settle on what they share") {
+      prints("6", "println(r.fold(e -> 0L, x -> x) + 1L)")
+      prints("3.0", "println(r.fold(e -> 0, x -> 2.5) + 0.5)")
+      prints("5", "println(r.fold(e -> new Circle(1), x -> new Square(x)) match { case c: Circle => c.r(); case s: Square => s.s() })")
+    }
+    test("a lambda that throws leaves the type to the other") {
+      prints("6", "println(r.fold(e -> throw new Exception(e), x -> x) + 1)")
+    }
+    test("null makes the result nullable") {
+      prints("2", "println(r.fold(e -> null, x -> \"a\" + x)?.length())")
+      assertEquals(codes("println(r.fold(e -> null, x -> \"a\").length())"), ["E0070"])
+      assertEquals(codes("println(both(() -> \"s\", () -> null).length())"), ["E0070"])
+      assertEquals(codes("val s: String? = \"k\"\nprintln(both(() -> s, () -> \"s\").length())"), ["E0070"])
+    }
+    test("a written type still decides") {
+      prints("2", "val z: List[Long] = both(() -> [], () -> [1])\nprintln(z[0] + 1L)")
+    }
+    test("lambdas with nothing in common stay an error") {
+      assertEquals(codes("println(r.fold(e -> \"x\", x -> x))"), ["E0000"])
+      assertEquals(codes("println(r.fold(e -> 1, x -> [x]))"), ["E0000"])
+    }
+    test("an error inside a lambda is the one reported") {
+      assertEquals(codes("println(r.fold(e -> nope(e), x -> [x]))"), ["E0005"])
+    }
+  }
+}
+
+new LambdaJoinSpec().run()

@@ -204,6 +204,7 @@ Source Files (.on)
 - `Rand` - Random number generation (nextInt, nextLong, nextDouble, nextBoolean, shuffle, uuid, `token()` for secrets)
 - `Assert` - Testing assertions (isTrue, equals, notNull, fail)
 - `Timing` - Time measurement (nanos, millis, measure, time, sleep)
+- `Bench` - `new Bench().measure("split") { line.split(",") }`: time and memory of one run, after warm-up; `compare()` ranks them
 - `Log` - Log lines on stderr with time and level, set by `ONION_LOG` / `ONION_LOG_FORMAT=json`
 - `Files` - File operations (`eachLine` streams a large file, `withLines(p) { lines -> }` gives a `Lazy`; `watch(dir) { changes -> }` runs when files change)
 - `DateTime` - Date/time utilities

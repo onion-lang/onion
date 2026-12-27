@@ -73,6 +73,10 @@ public:
     one.put(name, value)
     return TypeSubstitution::substituteType(tp, TypeSubstitution::noSubst(), one, false)
   }
+  /** The arguments with lambdas that return one type parameter typed for what they join to. */
+  def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer],
+                  typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
+    LambdaJoin::joined(typing, node, method, given, lambdas, classSubst(method.affiliation()), typed)
   /** What a lambda returns when typed against `slot`; null when it does not type, or leaves a variable open. */
   def lambdaResult(lambda: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Type? {
     val term: TypedAST.Term? = typing.withSuppressedReporting(() -> calls.typed(lambda, context, slot))

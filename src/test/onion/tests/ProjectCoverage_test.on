@@ -4,6 +4,7 @@ import {
   java.nio.file.Path
   java.util.TreeMap
   javax.xml.parsers.DocumentBuilderFactory
+  onion.tools.TestArguments
   onion.tools.project.OnionCoverageReport
   onion.tools.project.ProjectCommands
   onion.tools.project.ProjectPaths
@@ -14,7 +15,7 @@ import {
 
 class ProjectCoverageSpec extends ProjectSuite {
   def cover(project: ProjectPaths, names: List[String] = []): Invocation =
-    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names, true))
+    capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), new TestArguments(false, null, names, true, false), out, err))
 
   /** `<file>` to `<line>:<hits>` for each line with code, read back from the XML report. */
   def report(project: ProjectPaths): Map[String, String] {

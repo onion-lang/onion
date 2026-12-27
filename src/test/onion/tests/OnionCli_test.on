@@ -9,6 +9,7 @@ import {
   onion.tools.LegacyCommands
   onion.tools.OnionCli
   onion.tools.ScriptRunner
+  onion.tools.TestArguments
   onion.tools.project.ProjectCommands
   regression.Invocation
   regression.ProjectSuite
@@ -51,8 +52,9 @@ public:
     events.add(new ProjectCall("run", cwd, verbose, Arrays::asList(args), null))
     return 0
   }
-  def test(cwd: Path, verbose: Boolean, _out: PrintStream, _err: PrintStream, report: Path?, names: List[String], coverage: Boolean): Int {
-    events.add(new ProjectCall("test", cwd, verbose, if coverage { ["--coverage"] + names } else { names }, report))
+  def test(cwd: Path, asked: TestArguments, _out: PrintStream, _err: PrintStream): Int {
+    val flags: List[String] = (if asked.coverage() { ["--coverage"] } else { [] }) + (if asked.updateSnapshots() { ["--update-snapshots"] } else { [] })
+    events.add(new ProjectCall("test", cwd, asked.verbose(), flags + asked.names(), asked.report()))
     return 0
   }
   def addMaven(cwd: Path, coordinate: String, tests: Boolean, _out: PrintStream, _err: PrintStream): Int {
@@ -201,6 +203,10 @@ public:
     test("test passes --coverage through") {
       assertEquals(dispatch(["test", "math", "--coverage"], scratch()).calls(),
         [new ProjectCall("test", scratch(), false, ["--coverage", "math"], null)])
+    }
+    test("test passes --update-snapshots through") {
+      assertEquals(dispatch(["test", "--update-snapshots", "math"], scratch()).calls(),
+        [new ProjectCall("test", scratch(), false, ["--update-snapshots", "math"], null)])
     }
     test("add accepts a coordinate or a path") {
       assertEquals(dispatch(["add", "a:b"], scratch()).calls(), [new ProjectCall("add", scratch(), false, ["a:b"], null)])

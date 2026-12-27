@@ -51,6 +51,15 @@ public:
   static def named(e: Object): AST.NamedArgument = e as AST.NamedArgument
   static def isClosure(e: Object): Boolean = e is AST.ClosureExpression
   static def closure(e: Object): AST.ClosureExpression = e as AST.ClosureExpression
+  /** Where the lambdas without a declared result type stand among the arguments. */
+  static def lambdasAt(args: List[AST.Expression]): List[Integer] {
+    val found = new java.util.ArrayList[Integer]()
+    for var i: Int = 0; i < args.size(); i++ {
+      if isClosure(args.get(i)) && closure(args.get(i)).returns() == null { found.add(i) }
+    }
+    return found
+  }
+  static def lambdasAt(args: AST.Expression[]): List[Integer] = lambdasAt(java.util.Arrays::asList(args))
   /** The components of a record, in source or compiled; null for a class that is none. */
   static def componentNames(c: TypedAST.ClassType): String[]? {
     if !(c is TypedAST.ClassDefinition) {

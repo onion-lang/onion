@@ -435,6 +435,10 @@ onion.DateTime#*=pure
 onion.DateTime#now=clock
 onion.DateTime#nowString=clock
 
+onion.Bench#*=pure
+onion.Bench#measure=clock,console
+onion.Bench#compare=console
+onion.Bench$Measured#*=pure
 onion.Timing#*=clock
 onion.Timing#formatMillis=pure
 onion.Timing#formatNanos=pure

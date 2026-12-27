@@ -1,0 +1,105 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  onion.Files as Files2
+  onion.test.FunSuite
+  onion.test.SkippedTest
+  onion.test.TestOutcome
+  onion.test.TestSession
+}
+
+/** A suite of one case, whose body is given. */
+class OneCase(body: Runnable) extends FunSuite("One") {
+public:
+  def this { test("case", body) }
+}
+
+class NeedsDocker extends FunSuite("Needs") {
+public:
+  def this { test("a") { fail("not run") }; test("b") { fail("not run") } }
+  override def beforeAll(): void { skip("no Docker") }
+}
+
+/** `skip`, `assertSnapshot`, `assertClose`, `timeout` and a clue for `assertEquals`. */
+class TestToolsSpec extends FunSuite {
+  def outcome(suite: FunSuite): TestOutcome = suite.evaluate()[0]
+
+  def told(suite: FunSuite): String = outcome(suite).failure()?.getMessage() ?: "passed"
+
+  /** The outcome of `suite` in a session whose test file is in `folder`. */
+  def inFolder(folder: Path, updates: Boolean, suite: FunSuite): String {
+    try (val session = new TestSession("t.on", [], folder, updates)) { return told(suite) }
+  }
+
+  def snapshot(name: String, text: String): FunSuite {
+    val suite = new FunSuite("Snap")
+    suite.test("case") { suite.assertSnapshot(name, text) }
+    return suite
+  }
+
+public:
+  def this {
+    test("a skipped test neither passed nor failed") {
+      val got = outcome(new OneCase(() -> { throw new SkippedTest("no key") }))
+      assertEquals([got.passed(), got.failed()], [false, false])
+      assertEquals(got.skipped(), "no key")
+    }
+    test("skip in beforeAll leaves out every case") {
+      assertEquals(new NeedsDocker().evaluate().map { o -> o.name() + ": " + o.skipped() }, ["a: no Docker", "b: no Docker"])
+    }
+    test("an ordinary failure is no skip") {
+      val got = outcome(new OneCase(() -> Assert::fail("x")))
+      assertEquals([got.failed(), got.skipped() == null], [true, true])
+    }
+    test("the summary names skipped tests only when there are some") {
+      assertEquals(TestSession::summary(3, 0, 1), "3 tests, 2 passed, 0 skipped, 1 failed".replace("0 skipped, ", ""))
+      assertEquals(TestSession::summary(3, 1, 1), "3 tests, 1 passed, 1 skipped, 1 failed")
+    }
+    test("a snapshot is written on request, then compared") {
+      val folder = Files::createTempDirectory("snap")
+      assert(inFolder(folder, false, snapshot("r", "a\nb\n")).contains("--update-snapshots"))
+      assert(!Files::exists(folder.resolve("snapshots")))
+      assertEquals(inFolder(folder, true, snapshot("r", "a\nb\n")), "passed")
+      assertEquals(Files::readString(folder.resolve("snapshots/r.txt")), "a\nb\n")
+      assertEquals(inFolder(folder, false, snapshot("r", "a\r\nb\r\n")), "passed")
+      val differs = inFolder(folder, false, snapshot("r", "a\nc\n"))
+      assert(differs.contains("- b") && differs.contains("+ c") && differs.contains("--update-snapshots"), differs)
+      assertEquals(inFolder(folder, true, snapshot("page.html", "<p>")), "passed")
+      assertEquals(Files::readString(folder.resolve("snapshots/page.html")), "<p>")
+      Files2::deleteDir(folder.toString())
+    }
+    test("a snapshot's name stays in its folder, and is used once") {
+      foreach bad in ["../x", "a/b", "", ".hidden", "a\\b"] {
+        intercept(IllegalArgumentException::class) { new FunSuite("S").assertSnapshot(bad, "x") }
+      }
+      val folder = Files::createTempDirectory("snap")
+      val twice = new FunSuite("S")
+      twice.test("case") { twice.assertSnapshot("n", "x"); twice.assertSnapshot("n", "y") }
+      assert(inFolder(folder, true, twice).contains("Two snapshots"))
+      Files2::deleteDir(folder.toString())
+    }
+    test("assertClose allows the difference that is given") {
+      assertClose(0.1 + 0.2, 0.3, 1.0e-9)
+      assertClose(JDouble::POSITIVE_INFINITY, JDouble::POSITIVE_INFINITY, 0.0)
+      intercept(AssertionError::class) { assertClose(1.0, 1.2, 0.1) }
+      intercept(AssertionError::class) { assertClose(JDouble::NaN, 1.0, 0.1) }
+    }
+    test("a clue comes before the difference") {
+      val error = intercept(AssertionError::class) { assertEquals(1, 2, "after the refund") }
+      assert(error.getMessage().startsWith("after the refund: "), error.getMessage())
+      assertEquals(1, 1, "unused")
+    }
+    test("timeout passes on what the block does") {
+      var ran = false
+      timeout(5000L) { ran = true }
+      assert(ran)
+      assertEquals(intercept(IllegalStateException::class) { timeout(5000L) { throw new IllegalStateException("mine") } }.getMessage(), "mine")
+    }
+    test("timeout says where a late block was") {
+      val error = intercept(AssertionError::class) { timeout(200L) { Thread::sleep(20000L) } }
+      assert(error.getMessage().startsWith("Not finished after 200 ms: it was at TestTools_test.on:"), error.getMessage())
+    }
+  }
+}
+
+new TestToolsSpec().run()

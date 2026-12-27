@@ -100,6 +100,10 @@ public:
     }
   }
   def problemCount(): Int = calls.problemCount()
+  /** The arguments with lambdas that return one type parameter typed for what they join to. */
+  def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer], classSubst: Object,
+                  typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
+    LambdaJoin::joined(typing, node, method, given, lambdas, classSubst, typed)
   def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
   def branchingClosures(xs: java.util.List[AST.Expression]): Object = ArgumentHelpers::branchingClosures(expressions(xs))
   def mapFrom(node: AST.TypeNode): TypedAST.Type = typing.mapFrom(node)

@@ -8,6 +8,7 @@ import {
   java.util.Collections
   onion.tools.RuntimeErrorReporter
   onion.tools.SourcePlace
+  onion.tools.TestArguments
 }
 
 /**
@@ -116,9 +117,9 @@ public:
   }
 
   def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream): Int =
-    test(cwd, verbose, out, err, null, [], false)
+    test(cwd, new TestArguments(verbose, null, [], false, false), out, err)
 
-  def test(cwd: Path, verbose: Boolean, out: PrintStream, err: PrintStream, reportXml: Path?, names: List[String], coverage: Boolean): Int {
+  def test(cwd: Path, asked: TestArguments, out: PrintStream, err: PrintStream): Int {
     var build: ProjectBuild? = null
     try {
       build = buildProject(cwd, err)
@@ -132,12 +133,12 @@ public:
       return reportError(err, failure)
     }
     val built: ProjectBuild = withLibraries!!
-    if !coverage { return runTests(built, null, verbose, out, err, reportXml, names) }
+    if !asked.coverage() { return runTests(built, null, asked, out, err) }
     try {
       val measured = new OnionCoverage(built)
       try {
         measured.prepare()
-        return runTests(built, measured, verbose, out, err, reportXml, names)
+        return runTests(built, measured, asked, out, err)
       } finally {
         measured.close()
       }
@@ -396,9 +397,10 @@ private:
   }
 
   // A report that cannot be written must not pass for a passing run, nor hide a real failure.
-  def runTests(built: ProjectBuild, coverage: OnionCoverage?, verbose: Boolean, out: PrintStream, err: PrintStream,
-               reportXml: Path?, names: List[String]): Int {
-    val result = new OnionProjectTests().run(new OnionTestBackend(coverage), built, out, err, verbose, names)
+  def runTests(built: ProjectBuild, coverage: OnionCoverage?, asked: TestArguments, out: PrintStream, err: PrintStream): Int {
+    val names = asked.names()
+    val reportXml = asked.report()
+    val result = new OnionProjectTests(asked.updateSnapshots()).run(new OnionTestBackend(coverage), built, out, err, asked.verbose(), names)
     new CompiledTests(built).prune()
     if reportXml != null {
       try {

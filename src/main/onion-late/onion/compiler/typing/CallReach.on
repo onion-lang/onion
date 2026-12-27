@@ -54,6 +54,10 @@ public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   /** A lambda that reads a name whose declaration failed has its error already, too. */
   def problemCount(): Int = typing.accountedCount()
+  /** The arguments with lambdas that return one type parameter typed for what they join to. */
+  def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer], classSubst: Object,
+                  typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
+    LambdaJoin::joined(typing, node, method, given, lambdas, classSubst, typed)
   def untypedArgumentDisplay(args: Object, pretyped: java.util.IdentityHashMap[AST.Expression, TypedAST.Term]?): String =
     calls.untypedArgumentDisplay(CallReachParts::expressions(args), pretyped as java.util.IdentityHashMap[AST.Expression, TypedAST.Term])
   def currentDefinition(): TypedAST.ClassDefinition = typing.currentDefinition()

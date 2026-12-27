@@ -141,7 +141,8 @@ final class OnionExtensionCalls {
       host.reportAmbiguousMethods(node, node.name(), staticMethods)
       return Absent::noTerm()
     }
-    return host.buildStaticCall(node, staticMethods[0], staticArgs, node.typeArgsList(), asType(expected), context, true)
+    val settled = host.settleNestedCalls(node, staticMethods[0], staticArgs, context)
+    return host.buildStaticCall(node, staticMethods[0], settled, node.typeArgsList(), asType(expected), context, true)
   }
 
   def buildSafeExtensionCall(node: AST.SafeMethodCall, target: TypedAST.Term, targetType: TypedAST.ObjectType, params: TypedAST.Term[],

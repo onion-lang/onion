@@ -1753,6 +1753,7 @@ Strings::isNotBlank("   ")  // false
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::removeSurrounding("[a]", "[", "]")   // "a"。両端が同じなら `s.removeSurrounding("'")`。両方がなければそのまま
 Strings::substringBefore("a.tar.gz", ".")      // "a"。"a.tar.gz".substringBefore(".") とも書ける。区切りがなければ全体
 Strings::substringAfter("a.tar.gz", ".")       // "tar.gz"
 Strings::substringBeforeLast("a.tar.gz", ".")  // "a.tar"
@@ -1790,6 +1791,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います
 "19.99".toBigDecimal() * 3               // 59.97。Strings::toBigDecimal は、読めなければ例外を投げます
+Strings::toLocalDate("2026-02-28")                   // LocalDate。"2026-02-30" なら例外
+Strings::toLocalDateTime("2026-02-28T09:30")         // LocalDateTime。読めなければ例外
 Strings::toLocalDateOrNull("2026-02-28")             // LocalDate。"2026-02-30" なら null
 Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // LocalDateTime
 Strings::toEnumOrNull("MID", Level::class)            // 定数 MID。Level になければ null
@@ -1942,9 +1945,9 @@ a.toList()                             // List に戻す: 変更可能、反復�
 
 | 呼び出し | 結果 |
 |------|--------|
-| `a.union(b)`、`a + b`、`a.plus(b)` | どちらかにある要素すべて。変更可能 |
+| `a.union(b)`、`a + b`、`a.plus(b)` | どちらかにある要素すべて。変更可能。`+` では、`b` にリスト、範囲などの `Iterable` も使えます（`a + [x]`） |
 | `a.intersection(b)` | 両方にある要素。変更可能 |
-| `a.difference(b)`、`a - b`、`a.minus(b)` | `a` の要素のうち `b` にないもの。変更可能 |
+| `a.difference(b)`、`a - b`、`a.minus(b)` | `a` の要素のうち `b` にないもの。変更可能。`-` でも、`b` に `Iterable` を使えます（`a - [x]`） |
 | `a.symmetricDifference(b)` | どちらか一方だけにある要素。変更可能 |
 | `a.isSubsetOf(b)` | `a` の要素がすべて `b` にあれば `true` |
 | `a.isSupersetOf(b)` | `b` の要素がすべて `a` にあれば `true` |

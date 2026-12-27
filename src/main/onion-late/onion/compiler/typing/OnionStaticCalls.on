@@ -86,7 +86,14 @@ public:
 
     val problemsBefore = host.problemCount()
     val mutedBefore = host.mutedMark()
-    val params0: TypedAST.Term[]? = host.typedAsking(node, args, context)
+    var params0: TypedAST.Term[]? = host.typedAsking(node, args, context)
+    if params0 == null {
+      val settled = host.argsForOnlyMethod(typeRef, node.name(), args, context, true, typeRef)
+      if settled != null {
+        host.dropProblemsSince(problemsBefore, mutedBefore)
+        params0 = settled
+      }
+    }
     if params0 == null {
       val branching = host.branchingClosures(args)
       if host.isEmptySet(branching) { return Absent::noTerm() }

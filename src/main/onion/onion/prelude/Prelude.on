@@ -941,17 +941,17 @@ extension[T] Set[T] {
     return out
   }
 
-  // `a + b` is `a.union(b)`.
-  def plus(other: Set[T]): Set[T] {
+  // `a + b` is `a.union(b)`; `b` may also be a list, a range or any other `Iterable`.
+  def plus(other: Iterable[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
-    out.addAll(other)
+    foreach x in other { out.add(x) }
     return out
   }
 
-  // `a - b` is `a.difference(b)`.
-  def minus(other: Set[T]): Set[T] {
+  // `a - b` is `a.difference(b)`; `b` may also be a list, a range or any other `Iterable`.
+  def minus(other: Iterable[T]): Set[T] {
     val out: Set[T] = new LinkedHashSet[T](this)
-    out.removeAll(other)
+    foreach x in other { out.remove(x) }
     return out
   }
 

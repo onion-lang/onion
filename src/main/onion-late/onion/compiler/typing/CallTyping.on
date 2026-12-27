@@ -34,6 +34,8 @@ final class CallTyping {
   val statics: OnionStaticCalls
   val supers: OnionSuperCalls
   val unqualified: OnionUnqualifiedCalls
+  /** How many calls are having their arguments typed for the only method they can mean. */
+  var settling: Int = 0
 
 public:
   def pass(): TypingBodyPass = pass
@@ -127,9 +129,30 @@ public:
       args: java.util.List[AST.Expression], params: TypedAST.Term[], classSubst: java.util.Map[String, TypedAST.Type],
       context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] =
     retyping.retypeTargetTypedClosures(callNode, method, args.toArray(new AST.Expression[0]), params, classSubst, context, expected)
+  def settleNestedCalls(callNode: AST.Node, method: TypedAST.Method, args: java.util.List[AST.Expression], params: TypedAST.Term[],
+      classSubst: Object, context: LocalContext, first: Int): TypedAST.Term[] =
+    retyping.settleNestedCalls(callNode, method, args.toArray(new AST.Expression[0]), params, classSubst, context, first)
   def hasMalleableArgs(args: java.util.List[AST.Expression]): Boolean {
     foreach arg in args { if retyping.isMalleable(arg) { return true } }
     return false
+  }
+  /**
+   * The arguments after one with a lambda, `xs.fold([]) { acc, x -> join(acc, [x]) }`, failed on its
+   * own: typed for the parameters of the only method that takes as many. Null when that has an error
+   * too. A try inside a try goes two deep and no further, or a mistake in the innermost of many
+   * nested calls would be looked for twice as often at each level.
+   */
+  def argsForOnlyMethod(sourceType: TypedAST.ObjectType, name: String, args: java.util.List[AST.Expression], context: LocalContext,
+                        onlyStatic: Boolean, receiverType: TypedAST.Type?): TypedAST.Term[]? {
+    if settling >= 2 { return null }
+    var any = false
+    foreach arg in args { if OnionArgumentRetyping::isCallWithLambda(arg) { any = true } }
+    if !any { return null }
+    settling++
+    try {
+      return retyping.resolveArgsAfterFailure(sourceType, name, args.toArray(new AST.Expression[0]), context,
+        m -> !onlyStatic || isStaticMethod(m), receiverType as TypedAST.Type)
+    } finally { settling-- }
   }
   def resolveArgsAfterFailure(sourceType: TypedAST.ObjectType, name: String,
       args: java.util.List[AST.Expression], context: LocalContext,

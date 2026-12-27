@@ -288,6 +288,9 @@ keeps what the language offers in one file.
 - [x] A `T?` in a generic interface implemented for a number: `record User(id: Long?) conforms Entity[Long]`.
 - [x] `case WEEKLY if n > 1 =>` on an enum constant; a `match` statement whose cases end in unlike branches.
 - [x] `2.0 * v` through an `extension Double`; `val x: Object = if c { true } else { 1.5 }`.
+- [x] A call settles the types of the calls and lambdas inside its arguments: `show(xs.fold([]) { ... })`,
+  `chain(f, retrying(3), memo())`; `set + [3]`, `removeSurrounding`, `toLocalDate`.
+- [x] No false W0015 for `foreach x in xs` over a `List[Int]` field or a record's list.
 
 ## Not planned
 

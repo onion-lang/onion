@@ -165,6 +165,14 @@ public:
   def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =
     typing.checkInferredTypeArgumentBounds(node.typeRef(), applied as TypedAST.AppliedClassType)
   def problemCount(): Int = typing.accountedCount()
+  /** What the reporter holds, to drop what a try adds. */
+  def reportedCount(): Int = typing.problemCount()
+  def mutedMark(): Int = typing.mutedErrors().mark()
+  /** Forgets a try that failed: what it reported, and what it would have when it was itself only tried out. */
+  def dropProblemsSince(start: Int, muted: Int): void {
+    typing.reporter_().dropProblemsSince(start, e -> true)
+    typing.mutedErrors().dropSince(muted)
+  }
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def reportErrorsMutedInKeptArguments(node: AST.NewObject, formals: TypedAST.Type[], context: LocalContext): void =

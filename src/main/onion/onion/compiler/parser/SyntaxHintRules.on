@@ -232,6 +232,9 @@ final class SyntaxHintRules {
   // was a constant, so this is scoped as tightly as the parser state allows: nothing
   // but "}" is expected right here, and the found token looks like another constant
   // (a bare identifier immediately followed by `(args)`).
+  static val ConstantName: Pattern = re"[A-Z]\w*"
+  // An enum's constants up to the last one, with nothing or a `;` after it.
+  static val ConstantsBefore: Pattern = re"\benum\s+\w+[^{}]*\{\s*(?:[A-Z]\w*(?:\([^()]*\))?\s*,\s*)*([A-Z]\w*)(?:\([^()]*\))?\s*;?\s*\z"
   static val EnumConstantMissingComma: Pattern = re"^\s*([A-Za-z_]\w*)\s*\([^()]*\)\s*$"
   // An ADT enum's `case Name(fields)` line takes nothing after its field list, so
   // a `{ body }`, `derive!(...)` or `from re"..."` there fails with only "}"
@@ -603,6 +606,9 @@ public:
     if expected == "\"}\"" {
       val constant = find(EnumConstantMissingComma, sourceLine)
       if constant != null && constant.group(1) == found { return ["error.parsing.hint.enum_constant_missing_comma", constant.group(1)] }
+      // `enum Level { LOW MID }` and `enum Level { LOW; MID }`.
+      val previous = if ConstantName.matcher(found).matches() { find(ConstantsBefore, stripComments(precedingText + before)) } else { null }
+      if previous != null { return ["error.parsing.hint.enum_constants_need_commas", previous.group(1), found] }
     }
     if found == "?" {
       // Onion has no grouped type `(T)` -- type_impl()'s `(` branch always reads a
@@ -808,7 +814,7 @@ private:
     return monad.trim()
   }
 
-  // `text` without `//` and `/* */` comments (an unterminated `/*` runs to the end);
+  // `text` without `//` and `/* */` comments (`//` ends with its line, an unterminated `/*` runs to the end);
   // a comment marker inside a string literal is text, not a comment (#2669).
   static def stripComments(text: String): String {
     val out = new StringBuilder()
@@ -831,7 +837,7 @@ private:
         out.append(c)
         i += 1
       } else if c == '/' && following == '/' {
-        i = text.length()
+        while i < text.length() && text.charAt(i) != '\n' { i += 1 }
       } else if c == '/' && following == '*' {
         val end = text.indexOf("*/", i + 2)
         i = if end < 0 { text.length() } else { end + 2 }

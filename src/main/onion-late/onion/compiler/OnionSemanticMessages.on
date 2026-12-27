@@ -1138,6 +1138,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if (operator == "+" || operator == "-") && types.length == 2 && isListType(types[0]) && !isIterableNotList(types[1]) && !isListType(types[1]) {
       return "xs " + operator + " [x]"
     }
+    if (operator == "+" || operator == "-") && types.length == 2 && sets && !isIterableNotList(types[1]) && !isListType(types[1]) {
+      return "a " + operator + " [x]"
+    }
     if types.length == 2 {
       // A Double beside a BigDecimal is not exact.
       val money = isBigNumber(types[0]) || isBigNumber(types[1])

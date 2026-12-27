@@ -361,15 +361,21 @@ final class OnionArgumentRetyping {
     var any = false
     for var i: Int = 0; i < args.length; i++ {
       malleable[i] = isMalleable(args[i])
-      if malleable[i] { any = true }
+      if malleable[i] || isCallWithLambda(args[i]) { any = true }
     }
     if !any { return null }
     val prelim = new TypedAST.Term[args.length]
     for var i: Int = 0; i < args.length; i++ {
       if !malleable[i] {
         val t: TypedAST.Term? = host.typedQuietly(args[i], context, Absent::noType())
-        if t == null { return null }
-        prelim[i] = t as TypedAST.Term
+        if t != null {
+          prelim[i] = t as TypedAST.Term
+        } else if isCallWithLambda(args[i]) {
+          // `show(xs.fold([]) { acc, x -> join(acc, [x]) })`: what `show` takes says what `acc` is.
+          malleable[i] = true
+        } else {
+          return null
+        }
       }
     }
     val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, args.length, filter)
@@ -380,8 +386,9 @@ final class OnionArgumentRetyping {
     for var i: Int = 0; i < args.length; i++ {
       if malleable[i] {
         if Objects::isNull(expected[i]) { return null }
+        val errorsBefore = host.suppressedErrorCount()
         val t: TypedAST.Term? = host.typedQuietly(args[i], context, expected[i])
-        if t == null { return null }
+        if t == null || (isCallWithLambda(args[i]) && host.suppressedErrorCount() != errorsBefore) { return null }
         updated[i] = t as TypedAST.Term
       }
     }
@@ -399,12 +406,33 @@ final class OnionArgumentRetyping {
    */
   def settleLambdas(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                     classSubst: Object, context: LocalContext): TypedAST.Term[] {
-    if !host.hasTypeParameters(method) || method.isVararg() || args.length < 2 { return params }
-    if params.length != method.argumentCount() || args.length != params.length { return params }
+    val settled = settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isOpenLambda(e), 0)
+    if settled !== params { return settled }
+    return settleNestedCalls(callNode, method, args, params, classSubst, context, 0)
+  }
+
+  /**
+   * `merge(xs, mapOf(sum))` for `def mapOf[K, V](m: Monoid[V]): Monoid[Map[K, V]]`: nothing in the
+   * nested call tells `K`, and `xs` does. The arguments before `first` are never typed again.
+   */
+  internal def settleNestedCalls(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                                 classSubst: Object, context: LocalContext, first: Int): TypedAST.Term[] =
+    settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isNestedGenericCall(e) || holdsNestedCall(e), first)
+
+  /** The arguments, where they disagree, with each one that `gives` way typed for what the others say. */
+  def settledByOthers(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                      classSubst: Object, context: LocalContext, gives: (AST.Expression) -> Boolean, first: Int): TypedAST.Term[] {
+    if !host.hasTypeParameters(method) || args.length < 2 || args.length != params.length { return params }
+    if method.isVararg() {
+      // `all(f, mids...)` hands an array over as it is.
+      if params.length < method.argumentCount() || Objects::isNull(params[params.length - 1]) || params[params.length - 1].`type`().isArrayType() { return params }
+    } else if params.length != method.argumentCount() {
+      return params
+    }
     val others = copyOf(params)
     var lambdas = 0
-    for var i: Int = 0; i < args.length; i++ {
-      if !Objects::isNull(params[i]) && isOpenLambda(args[i]) { others[i] = Absent::noTerm(); lambdas++ }
+    for var i: Int = first; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && gives(args[i]) { others[i] = Absent::noTerm(); lambdas++ }
     }
     if lambdas == 0 || lambdas == args.length { return params }
     val before = host.suppressedErrorCount()
@@ -412,6 +440,14 @@ final class OnionArgumentRetyping {
     if host.suppressedErrorCount() == before { return params }
     val settled = typedForOthers(callNode, method, args, params, others, classSubst, context)
     return if settled != null { settled } else { params }
+  }
+
+  /** What the argument at `i` is given to: past the last parameter, an element of the `T...`. */
+  static def slotOf(method: TypedAST.Method, i: Int): TypedAST.Type {
+    val declared = method.arguments()
+    if !method.isVararg() || i < declared.length - 1 { return declared[i] }
+    val last = declared[declared.length - 1]
+    return if last is TypedAST.ArrayType { (last as TypedAST.ArrayType).base() } else { last }
   }
 
   /** The arguments with each lambda typed for what `others` make of its parameter; null when one does not fit. */
@@ -424,7 +460,7 @@ final class OnionArgumentRetyping {
     val updated = copyOf(params)
     for var i: Int = 0; i < args.length; i++ {
       if !Objects::isNull(params[i]) && Objects::isNull(others[i]) {
-        val formal: TypedAST.Type? = host.substitute(method.arguments()[i], classSubst, subst, false)
+        val formal: TypedAST.Type? = host.substitute(slotOf(method, i), classSubst, subst, false)
         if formal == null || mentionsAny(formal as TypedAST.Type, names) { return null }
         before = host.suppressedErrorCount()
         val term: TypedAST.Term? = host.typedQuietly(args[i], context, formal as TypedAST.Type)
@@ -567,6 +603,13 @@ public:
 
   /** `[1, 2]` in `Option::some([1, 2])`: a `List[Long]` when an `Option[List[Long]]` is expected. */
   def isCollectionLiteral(e: AST.Expression): Boolean = e is AST.ListLiteral || e is AST.MapLiteral
+
+  /** `[retrying(3), memo()]`. */
+  def holdsNestedCall(e: AST.Expression): Boolean {
+    if !(e is AST.ListLiteral) { return false }
+    foreach element in (e as AST.ListLiteral).elementsList() { if isNestedGenericCall(element) { return true } }
+    return false
+  }
 
   /** A generic static or unqualified call, which takes its type arguments from its slot. */
   def isNestedGenericCall(e: AST.Expression): Boolean = e is AST.StaticMethodCall || e is AST.UnqualifiedMethodCall

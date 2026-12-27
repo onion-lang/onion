@@ -45,6 +45,8 @@ public:
  */
 final class OnionConstructionTyping {
   val host: ConstructionHost
+  /** As in `CallTyping`: how many `new`s are having their arguments typed for the only constructor. */
+  var settling: Int = 0
   /** The `new L(args)` of the last `new L(args) { ... }`. */
   var subclassed: AST.NewObject? = null
 
@@ -1529,6 +1531,8 @@ public:
     }
     val malleable = ints(malleableList)
     val mutedBefore = host.suppressedErrorCount()
+    val problemsBefore = host.reportedCount()
+    val mutedMark = host.mutedMark()
     val parameters0OrNull: TypedAST.Term[]? = if malleable.length > 0 { host.typedTermsQuietly(args, context) } else { host.typedTerms(args, context) }
     // An error muted while typing the malleable arguments is lost when that typing is kept (#3178).
     val eagerMutedErrors = malleable.length > 0 && parameters0OrNull != null && host.suppressedErrorCount() != mutedBefore
@@ -1536,6 +1540,22 @@ public:
       if malleable.length > 0 {
         val resolved: Object? = resolveConstructorForMalleableArgs(node, typeRef, context, malleable)
         if resolved != null { return fromResult(resolved) }
+      } else {
+        if settling >= 2 { return Absent::noTerm() }
+        // `new Names(xs.fold([]) { acc, x -> join(acc, x) })`: what the constructor takes says what `acc` is.
+        val withLambda = new java.util.ArrayList[java.lang.Integer]()
+        for var i: Int = 0; i < args.length; i++ {
+          if OnionArgumentRetyping::isCallWithLambda(args[i]) { withLambda.add(i) }
+        }
+        if withLambda.isEmpty() { return Absent::noTerm() }
+        val muted = host.suppressedErrorCount()
+        settling++
+        val resolved: Object? = try { resolveConstructorForMalleableArgs(node, typeRef, context, ints(withLambda)) } finally { settling-- }
+        if resolved is TypedAST.Term && host.suppressedErrorCount() == muted {
+          host.dropProblemsSince(problemsBefore, mutedMark)
+          return resolved as TypedAST.Term
+        }
+        return Absent::noTerm()
       }
       host.typedTerms(args, context)
       return Absent::noTerm()

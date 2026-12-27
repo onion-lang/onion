@@ -1,0 +1,44 @@
+import { regression.ShellSuite }
+
+/** What a list literal of unlike numbers, or of unlike results, holds. */
+class NumbersInAListSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+
+public:
+  def this {
+    test("a whole-number literal takes the type of the numbers beside it") {
+      assertEquals(output("""def total(xs: List[Double]): Double = xs.sum
+val xs = [1, 2.5, -3]
+println(xs); println(total(xs)); println([0, 5L].sum + 1L)
+println([[1, 2], [2.5]].map { r -> r.sum })
+println([1, null, 2.5].map { x -> x ?: 0.0 }.sum)"""), "[1.0, 2.5, -3.0]\n0.5\n6\n[3.0, 2.5]\n3.5")
+    }
+
+    test("a variable, a map and a list of Objects keep their numbers") {
+      assertEquals(output("""val n = 1
+val xs: List[Object] = [1, 2.5]
+println([n, 2.5]); println(["n": 1, "x": 2.5]); println(xs); println([1, 2.5, "a"])"""),
+        "[1, 2.5]\n{n=1, x=2.5}\n[1, 2.5]\n[1, 2.5, a]")
+    }
+
+    test("results, options and pairs side by side") {
+      assertEquals(output("""val a: Result[Int, String] = Result::ok(1)
+val b: Result[String, String] = Result::err("no")
+println([a, b].filter { r -> r.isErr() }.map { r -> r.errorOrNull()!!.length })
+println((if a.isOk() { b } else { a }).isOk())
+println([Option::some(1), Option::some("x")].map { o -> o.isDefined() })
+println([new Pair(1, "a"), new Pair("b", "cd")].map { p -> p.second().length })"""), "[2]\nfalse\n[true, true]\n[1, 2]")
+    }
+
+    test("an empty set of a type parameter") {
+      assertEquals(output("""class Seen[N] {
+  val all: Set[N] = [].toSet
+public:
+  def add(n: N): Int { val one: Set[N?] = [].toSet; one << n; all << n; all.size + one.size }
+}
+println(new Seen[String]().add("a"))"""), "2")
+    }
+  }
+}
+
+new NumbersInAListSpec().run()

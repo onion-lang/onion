@@ -206,6 +206,9 @@ final class TypeRules {
   }
 
 public:
+  /** Whether the class `name` only hands out values of its type arguments: an `Option[Circle]` is an `Option[Shape]`. */
+  static def handsOut(name: String): Boolean = HANDS_OUT.contains(name)
+
   def this {}
 
   def emptyCollectionLiteralAccepts(expected: TypedAST.Type, arg: TypedAST.Term): Boolean {

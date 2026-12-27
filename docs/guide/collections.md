@@ -26,7 +26,13 @@ Literals side by side share one element type: `[["a", 1], ["b", null]]` is a `Li
 `xs[1].size` works. A list in a variable keeps its own type.
 
 A declared type also widens the numbers inside: `val xs: List[Double] = [1, 2.5]` holds `1.0` and `2.5`,
-and `xs.add(3)` adds `3.0`. Without the declaration, `[1, 2.5]` is a `List[Object]`.
+and `xs.add(3)` adds `3.0`. Without a declaration:
+
+- A whole-number literal takes the type of the numbers beside it: `[1, 2.5]` is a `List[Double]`.
+- A variable keeps its own type: with `val n = 1`, `[n, 2.5]` is a `List[Object]`. So do the values of a
+  map, such as `["lines": 1, "total": 2.5]`.
+- A `Result[Int, String]` beside a `Result[User, String]` makes a `List[Result[Object, String]]`. The same goes for
+  `Option`, `Outcome`, `Future` and `Pair`.
 
 A comma may stand after the last element. Over several lines, each line then has the same form, and
 adding one changes only one line. Arguments, parameters, record components, map entries and type

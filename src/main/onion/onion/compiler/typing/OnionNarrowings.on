@@ -43,6 +43,8 @@ public:
  *   !a                   what `a` tells, the other way round
  *   t.due() != null      the same for a path that gives one value each time (StablePaths)
  *   a?.b() != null       neither `a` nor `a.b()` is null where it holds
+ *   a?.ok() ?: false     `a` is not null where it holds; with `?: true`, where it does not
+ *   a?.size == 3         `a` is not null where it holds; so for any other literal
  *   k in m               `m[k]` was found where it holds; so do `m.containsKey(k)` and `m[k] != null`
  *
  * A `val` is narrowed for the whole branch. A `var` is reported apart: the caller narrows
@@ -63,6 +65,18 @@ final class OnionNarrowings {
   }
 
   static def nothing(): TypeNarrowingAnalysis.NarrowingInfo = new TypeNarrowingAnalysis.NarrowingInfo(none(), none(), none(), none())
+
+  /** A literal, which is never null: what equals it is not null either. */
+  static def isValueLiteral(e: Object): Boolean =
+    e is AST.StringLiteral || e is AST.StringInterpolation || e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.BooleanLiteral ||
+      e is AST.CharacterLiteral || e is AST.DoubleLiteral || e is AST.FloatLiteral
+
+  /** The side of a comparison that is compared with a literal; null when there is none. */
+  static def besideLiteral(left: AST.Expression, right: AST.Expression): AST.Expression? {
+    if isValueLiteral(right) && mayBeChecked(left) { return left }
+    if isValueLiteral(left) && mayBeChecked(right) { return right }
+    return null
+  }
 
   static def isNullLiteral(e: Object): Boolean = e is AST.NullLiteral
 
@@ -258,12 +272,16 @@ public:
       val comparison = condition as AST.NotEqual
       if isNullLiteral(comparison.rhs()) && mayBeChecked(comparison.lhs()) { return checked(comparison.lhs(), context, true, ask) }
       if isNullLiteral(comparison.lhs()) && mayBeChecked(comparison.rhs()) { return checked(comparison.rhs(), context, true, ask) }
+      val equalled = besideLiteral(comparison.lhs(), comparison.rhs())
+      if equalled != null { return checked(equalled as AST.Expression, context, false, ask) }
       return nothing()
     }
     if condition is AST.Equal {
       val comparison = condition as AST.Equal
       if isNullLiteral(comparison.rhs()) && mayBeChecked(comparison.lhs()) { return checked(comparison.lhs(), context, false, ask) }
       if isNullLiteral(comparison.lhs()) && mayBeChecked(comparison.rhs()) { return checked(comparison.rhs(), context, false, ask) }
+      val equalled = besideLiteral(comparison.lhs(), comparison.rhs())
+      if equalled != null { return checked(equalled as AST.Expression, context, true, ask) }
       return nothing()
     }
     if condition is AST.LogicalAnd {
@@ -282,6 +300,11 @@ public:
       return new TypeNarrowingAnalysis.NarrowingInfo(
         none(), merged(left.negative(), right.negative()),
         none(), merged(left.mutableNegative(), right.mutableNegative()))
+    }
+    if condition is AST.Elvis {
+      val answer = condition as AST.Elvis
+      if !(answer.rhs() is AST.BooleanLiteral) || !mayBeChecked(answer.lhs()) { return nothing() }
+      return checked(answer.lhs(), context, !(answer.rhs() as AST.BooleanLiteral).value(), ask)
     }
     val blank = askedForText(condition)
     if blank != null && mayBeChecked(blank) { return ofText(checked(blank as AST.Expression, context, false, ask)) }

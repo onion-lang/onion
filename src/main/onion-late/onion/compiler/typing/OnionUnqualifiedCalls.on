@@ -162,6 +162,18 @@ final class OnionUnqualifiedCalls {
     return host.resolveCallableValue(node, params, context, expected)
   }
 
+  /**
+   * `f(x)` where `f` is a parameter or a local that holds a function, and the class or the file has a
+   * function `f` too: the variable is nearer. Null when it does not take these arguments.
+   */
+  def callOfNearerLocal(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    val name = node.name()
+    if context.lookup(name) == null || host.hasTypeArguments(node) || !declaresCallee(name) { return null }
+    if !host.hasCallMethod(context.getEffectiveType(name)) { return null }
+    val call = new AST.MethodCall(node.location(), new AST.Id(node.location(), name), "call", node.argsList(), java.util.Collections::emptyList())
+    return host.typedIfFits(call, context, expected)
+  }
+
   /** [[localCallable]] with untyped lambda arguments, typed as `local.call(...)` types them. */
   def localCallableWithClosures(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type,
                                 indices: Object): Object[]? {
@@ -387,6 +399,8 @@ final class OnionUnqualifiedCalls {
     if host.hasNamedArguments(node) {
       return typeWithNamedArguments(node, context, expected)
     }
+    val nearer = callOfNearerLocal(node, context, expected)
+    if nearer != null { return nearer as TypedAST.Term }
     // A closure with untyped parameters is typed once the overload is resolved (issue #232).
     val indices: Object? = host.untypedClosureIndices(node)
     if indices != null {
@@ -425,7 +439,7 @@ final class OnionUnqualifiedCalls {
     val params = resolved[0] as TypedAST.Term[]
     val methods = resolved[1] as TypedAST.Method[]
 
-    // A method of the enclosing class comes before a same-named local (#3075).
+    // A same-named local that takes these arguments was tried first, in callOfNearerLocal.
     val classRetry = methods.length == 0 && declaresCallee(node.name()) && host.hasClosureArgument(node)
     if methods.length == 0 && !classRetry {
       val local: Object[]? = localCallable(node, params, context, expected)

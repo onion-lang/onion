@@ -345,6 +345,17 @@ def lastOf(head: Node?): Int {
 
 `continue` も含めて、null のままループの先頭に戻る道が1つでもあれば、有効ではなくなります。
 
+デフォルト値を付けたセーフコールや、リテラルとの比較でも絞り込みます。
+
+```onion
+def initial(name: String?): String {
+  if name?.isEmpty() ?: true { return "?" }
+  return name.substring(0, 1)          // name はここでは String
+}
+
+def isShort(name: String?): Boolean = name?.length == 3 && name.startsWith("A")
+```
+
 `if x == null || cond { return }` でガードすると、フォールスルー側で `x` が絞り込まれるので、早期リターンのガードの後では `x` は非nullになります。`var` では、次に代入するまで続きます。
 
 ## nullableに対する `==` はnull安全な値等価

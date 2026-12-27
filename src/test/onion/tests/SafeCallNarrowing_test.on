@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** `if s?.isEmpty() ?: true { return }` and `s?.length == 3` settle that `s` is there. */
+class SafeCallNarrowingSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("a safe call with a default") {
+      assertEquals(output("""def a(s: String?): Int { if s?.startsWith("a") ?: false { return s.length }; 0 }
+def b(s: String?): Int { if s?.isEmpty() ?: true { return -1 }; s.length }
+def c(s: String?): Int = if !(s?.isBlank() ?: true) && s.length > 1 { s.length } else { 0 }
+var v: String? = "abc"
+if v?.contains("b") ?: false { println(v.length) }
+println([a("ab"), a("b"), a(null), b(null), b("xy"), c("qq"), c(null)])"""), "3\n[2, 0, 0, -1, 2, 2, 0]")
+    }
+
+    test("what equals a literal is there") {
+      assertEquals(output("""record P(name: String?, next: P?)
+def c(s: String?): Int = if s?.length == 3 { s.length } else { 0 }
+def d(s: String?): Int { if s != "abc" { return -1 }; s.length }
+def e(p: P): Int = if p.next()?.name() == "x" { p.next().name().length } else { 0 }
+def f(s: String?): Int = if s?.isBlank() == false { s.length } else { 0 }
+def g(n: Int?): Int = if n == 3 { n + 1 } else { 0 }
+println([c("abc"), c(null), d("abc"), d(null), e(new P(null, new P("x", null))), f("q"), g(3)])"""), "[3, 0, 3, -1, 1, 1, 4]")
+    }
+
+    test("the other branch learns nothing") {
+      assertEquals(codes("def a(s: String?): Int { if s?.isEmpty() ?: false { return 1 }; s.length }"), ["E0070"])
+      assertEquals(codes("def a(s: String?): Int { if s?.isEmpty() ?: true { return s.length }; 1 }"), ["E0070"])
+      assertEquals(codes("def a(s: String?): Int { if s == \"a\" { return 1 }; s.length }"), ["E0070"])
+      assertEquals(codes("def a(s: String?): Int { if s?.isEmpty() != true { return s.length }; 1 }"), ["E0070"])
+    }
+
+    test("a var assigned since is not known any more") {
+      assertEquals(codes("def f(s: String?): Int { var v = s; if v == \"a\" { v = s; return v.length }; 0 }"), ["E0070"])
+    }
+  }
+}
+
+new SafeCallNarrowingSpec().run()

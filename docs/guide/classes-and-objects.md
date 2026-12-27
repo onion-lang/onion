@@ -666,8 +666,9 @@ println(100 - total)                             // 36.00
 - The other operand, on either side, is the same type, an `Int` or a `Long`. A `Double` is E0001: it is not exact.
 - `/` on a `BigDecimal` keeps 34 significant digits, rounding half to even. To choose, call
   `a.divide(b, 2, RoundingMode::HALF_UP)`.
-- `==` compares the scale too, as `equals` does: `1.0` is not `1.00`. Use `a.compareTo(b) == 0`.
-  Beside a number, `==` compares the value: `a == 0` holds for `0.00`.
+- `==` compares the value: `1.0` equals `1.00`, and `a == 0` holds for `0.00`.
+- `equals` compares the scale too, and so do collections and records that hold amounts:
+  `[a].contains(b)` is false for `1.0` and `1.00`. Give the amounts one scale first, `a.setScale(2)`.
 
 ## Enums
 

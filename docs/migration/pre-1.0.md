@@ -80,6 +80,9 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 | `val l = [Option::of(s)]`, where `s` is a `String?`, used as a `List[Option[String?]]` | E0000: a `List[Option[String]]` (likewise `Result::ofNullable`) | `val l: List[Option[String?]] = ...` |
 | `if t is Node { val l = [t] }` for a `var t: Tree`, `l` used as a `List[Tree]` | E0000: a `List[Node]` | `val l: List[Tree] = [t]` |
 | `val s = xs.stream().collect(Collectors::toList())`, with `xs: List[Int]`, used as a `List[Object]` | E0000: a `List[Int]` | `val s: List[Object] = ...` |
+| `val xs = [1, 2.5]`, used as a `List[Object]` | E0000: a `List[Double]` | `val xs: List[Object] = ...` |
+| `[a, b]` of two unlike `Result`s, used as a `List[Object]` | E0000: a `List[Result[Object, String]]` | `val xs: List[Object] = ...` |
+| `val l = [s]` after `if s == "a"` or `if s?.isEmpty() ?: true { return }`, used as a `List[String?]` | E0000: a `List[String]` | `val l: List[String?] = ...` |
 
 ## Classes, records and enums
 
@@ -173,3 +176,5 @@ These programs still compile and may now do something else. Search your code for
 | `case [a, b]`, with `a` and `b` in scope | compares with their values | any list of two, as new variables | `` case [`a`, `b`] `` |
 | `parse(line)`, with `def parse` in another file of the project | `Csv::parse` | the function of the project | `Csv::parse(line)` |
 | `shapes[name] match { case Circle(r) => r; case Square(s) => s }` for an absent key | 0, or `null` | `NullPointerException` | `case null => 0` |
+| `f()` in `def run(f: () -> Int)`, beside a `def f(): Int` of the file or class | the `def` | the parameter | another name, or `this.f()` |
+| `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true: `==` compares the value | `a.equals(b)` |

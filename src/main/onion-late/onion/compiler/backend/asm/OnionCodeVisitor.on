@@ -7,6 +7,7 @@ import {
   onion.compiler.Types::*
   org.objectweb.asm.Opcodes
   org.objectweb.asm.commons.GeneratorAdapter
+  org.objectweb.asm.Type as AsmType
 }
 
 /**
@@ -91,6 +92,10 @@ public:
     else if term is TypedAST.StringValue { JvmLimits::pushString(gen, (term as TypedAST.StringValue).value()) }
     else if term is TypedAST.IntValue { gen.push((term as TypedAST.IntValue).value()) }
     else if term is TypedAST.This { gen.loadThis() }
+    else if term is TypedAST.AsInstanceOf && calls.isPolymorphic((term as TypedAST.AsInstanceOf).target()) {
+      val cast = term as TypedAST.AsInstanceOf
+      calls.emitPolymorphic(cast.target() as TypedAST.Call, AsmUtil::asmType(cast.destination()))
+    }
     else if term is TypedAST.AsInstanceOf { values.emitAsInstanceOf(term as TypedAST.AsInstanceOf) }
     else if term is TypedAST.RefField { calls.emitRefField(term as TypedAST.RefField) }
     else if term is TypedAST.BinaryTerm { operators.emitBinaryTerm(term as TypedAST.BinaryTerm) }
@@ -160,6 +165,13 @@ public:
     val before = localVars.debugCount()
     visitStatement(statement)
     localVars.endDebug(before)
+  }
+
+  /** Emits a method handle's call that stands as a statement, which gives nothing; false for any other term. */
+  def emittedAsVoid(term: TypedAST.Term): Boolean {
+    if !calls.isPolymorphic(term) || AsmUtil::asmType(term.`type`()) == AsmType::BOOLEAN_TYPE { return false }
+    calls.emitPolymorphic(term as TypedAST.Call, AsmType::VOID_TYPE)
+    return true
   }
 
   def visitStatement(statement: TypedAST.ActionStatement): void {

@@ -609,6 +609,19 @@ val round: Long = Math::round(3.14)   // 3
 val pow: Double = Math::pow(2.0, 3.0) // 8.0
 ```
 
+## Method Handles
+
+`MethodHandle` and `VarHandle` calls use the types written at the call, as in Java.
+Write the result's type with `as`:
+
+```onion
+import { java.lang.invoke.* }
+
+val length = MethodHandles::lookup().findVirtual(
+  String::class, "length", MethodType::methodType(JInteger::TYPE))
+println(length.invokeExact("abcd") as Int)   // 4
+```
+
 ## Calling Onion from Java
 
 `onionc` writes ordinary class files. Put them, and `onion.jar`, on the Java class path:

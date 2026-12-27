@@ -400,13 +400,8 @@ final class OnionOutlinePass {
         val block: Object = node.block()
         val isStatic = (node.modifiers() & Modifier::STATIC) != 0
         if isStatic && block == null { host.report(SemanticError::STATIC_METHOD_WITHOUT_BODY, node, Items::of(node.name())) }
-        val modifier = if isStatic {
-          Modifier::PUBLIC | Modifier::STATIC
-        } else if block == null {
-          Modifier::PUBLIC | Modifier::ABSTRACT
-        } else {
-          Modifier::PUBLIC
-        }
+        val access = if Modifier::isPrivate(node.modifiers()) { Modifier::PRIVATE } else { Modifier::PUBLIC }
+        val modifier = access | (if isStatic { Modifier::STATIC } else if block == null { Modifier::ABSTRACT } else { 0 })
         val throwsTypes = host.throwsTypes(node.throwsTypesList())
         val hasVararg = lastIsVararg(node.argsList())
         val method = host.newMethod(node.location(), modifier, host.currentDefinition(), node.name(), args as TypedAST.Type[],

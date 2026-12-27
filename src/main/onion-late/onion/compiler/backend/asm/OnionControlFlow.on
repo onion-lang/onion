@@ -104,6 +104,7 @@ public:
         return
       }
     }
+    if terms.emittedAsVoid(term) { return }
     terms.visit(term)
     val tp = term.`type`()
     if tp.isBottomType() {

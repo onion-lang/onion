@@ -85,6 +85,38 @@ public:
       gives("ann", "def named(j: J): String { j.name = \"ann\"; return j.name }", "named(new J())")
     }
 
+    test("a method handle takes and gives the types written at the call") {
+      val handles = "java.lang.invoke.MethodHandles::lookup()"
+      val length = "val h = " + handles + ".findVirtual(String::class, \"length\", java.lang.invoke.MethodType::methodType(JInteger::TYPE))\n"
+      gives("5", length, "(h.invokeExact(\"abcd\") as Int) + 1")
+      gives("3", length, "h.invoke(\"abc\")")
+      val max = "val m = " + handles + ".findStatic(Math::class, \"max\", java.lang.invoke.MethodType::methodType(JLong::TYPE, JLong::TYPE, JLong::TYPE))\n"
+      gives("4", max, "m.invokeExact(3L, 4L) as Long")
+      gives("4", max, "m.invoke(3, 4) as Long")
+      gives("6", max, "m.invokeWithArguments(5L, 6L)")
+      val hash = "val e = " + handles + ".findVirtual(Object::class, \"hashCode\", java.lang.invoke.MethodType::methodType(JInteger::TYPE))\n"
+      gives("97", hash, "e.invokeExact(\"a\" as Object) as Int")
+    }
+
+    test("a method handle that gives nothing is a statement") {
+      val add = "val out = new StringBuilder()\nval h = java.lang.invoke.MethodHandles::lookup().findVirtual(StringBuilder::class, \"setLength\", " +
+        "java.lang.invoke.MethodType::methodType(java.lang.Void::TYPE, JInteger::TYPE))\nout.append(\"abc\")\n"
+      gives("a", "def cut(): String {\n" + add + "h.invokeExact(out, 1)\nreturn out.toString()\n}", "cut()")
+    }
+
+    test("a VarHandle reads, writes and swaps") {
+      val cells = "val v = java.lang.invoke.MethodHandles::arrayElementVarHandle(Int[]::class)\nval a = new Int[2]\nv.set(a, 0, 5)\n"
+      gives("true 6", "def swap(): String {\n" + cells + "return v.compareAndSet(a, 0, 5, 6) + \" \" + (v.get(a, 0) as Int)\n}", "swap()")
+      gives("5 8", "def add(): String {\n" + cells + "return (v.getAndAdd(a, 0, 3) as Int) + \" \" + a[0]\n}", "add()")
+    }
+
+    test("an interface has private methods, for its own methods only") {
+      val greeter = "interface G { def hi(): String = mark() + G::end(); private def mark(): String = \"hi\"; private static def end(): String = \"!\" }\n"
+      gives("hi!own", greeter + "class C conforms G { public: def mark(): String = \"own\" }", "new C().hi() + new C().mark()")
+      assertEquals(["E0013"], errorCodes(greeter + "println((new G {}).mark())", "Test.on", 10))
+      assertFailure(-1, runScript("interface G { private def mark(): String }\nprintln(1)", "None"))
+    }
+
     test("`transient` is a modifier before a field, and a name elsewhere") {
       val source = "class T { public: transient var c: Int = 1; val transient: Int = 3 }"
       gives("4 public transient", source,

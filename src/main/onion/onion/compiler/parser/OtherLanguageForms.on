@@ -275,6 +275,9 @@ private:
     val capability = re"\brequires\s*\{[^}]*?\b(read|write|net|exec|env|clock|rand|console|unknown)\(\s*\z".matcher(before)
     if found == ")" && capability.find() { return hint(capability.group(1) + "()", capability.group(1)) }
     if found == "!" && expected == "\")\"" && Operand.matcher(before).find() { return hint("x!", "x!!") }
+    if found == "{" && expected.contains("def") && re"\bstatic\s*\z".matcher(before).find() {
+      return hint("static { ... }", "static val table: Map[String, Int] = makeTable()")
+    }
     if found == "get" && expected.contains("def") { return hint("get x(): T", "def x(): T") }
     if found == "=" && re"\benum\s+\w+\s*\{[^}]*\w\s*\z".matcher(before).find() { return hint("enum A { X = 1 }", "enum A(value: Int) { X(1) }") }
     if named(found) != found && re"(?:^|[{;])\s*(?:(?:public|private|protected)\s*)?\z".matcher(before).find() {

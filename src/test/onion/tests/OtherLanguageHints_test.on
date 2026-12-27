@@ -302,6 +302,7 @@ public:
         "val x: Int | String = 3": "sealed interface AOrB", "val x = 3; assert x == 3": "`Assert::isTrue(c)`",
         "class A implements Runnable { }": "`class A conforms B`", "class A { get x(): Int { 1 } }": "`def x(): T`",
         "class A { public int x() { return 1; } }": "`def x(...): Int`", "interface A { int f(); }": "`def f(...): Int`",
+        "class A { static var n: Int = 0; static { n = 3 } }": "`static val",
         "enum A { X = 1 }": "`enum A(value: Int) { X(1) }`", "println(x!)": "`x!!`"] {
         assert(text(source + "\n").contains(says), source + ": " + text(source + "\n"))
       }

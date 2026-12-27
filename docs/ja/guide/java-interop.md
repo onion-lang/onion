@@ -343,6 +343,19 @@ val text: String = file"data.txt".text()
 val lines: List[String] = file"data.txt".lines()
 ```
 
+## メソッドハンドル
+
+`MethodHandle` と `VarHandle` の呼び出しには、Java と同じく、その場に書いた型が使われます。
+結果の型は `as` で書きます。
+
+```onion
+import { java.lang.invoke.* }
+
+val length = MethodHandles::lookup().findVirtual(
+  String::class, "length", MethodType::methodType(JInteger::TYPE))
+println(length.invokeExact("abcd") as Int)   // 4
+```
+
 ## Java から Onion を呼び出す
 
 `onionc` は通常のクラスファイルを作ります。`onion.jar` と一緒に、Java のクラスパスに置いてください。

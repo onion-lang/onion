@@ -78,11 +78,11 @@ println(note())
       assertEquals("-1\nmine", run(["app.on": app, "own.on": "def area(w: Int): Int = -1\nval names = \"mine\""]))
     }
 
-    test("an imported static method comes before a library's function of the same name") {
+    test("a library's function comes after an import of the file, and before one that every file has") {
       val directory = compiled([], ["ink.on": "module ink\ndef max(a: Int, b: Int): Int = -1\ndef wrap(s: String, n: Int): String = \"mine\""])
       def output(source: String): String =
         mainOutput(loadFrom([compiled([directory], ["app.on": source]), directory], "appMain"))
-      assertEquals("2", output("import { ink.* }\nprintln(max(1, 2))"))
+      assertEquals("-1", output("import { ink.* }\nprintln(max(1, 2))"))
       assertEquals("2\nmine", output("import { ink.*; java.lang.Math::max }\nprintln(max(1, 2))\nprintln(wrap(\"a\", 3))"))
     }
 

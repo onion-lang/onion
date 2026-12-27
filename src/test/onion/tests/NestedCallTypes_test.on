@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/** `numbers.collect(Collectors::toList())`: the inner call takes its type arguments from the outer one, without a declared type. */
+class NestedCallTypesSpec extends ShellSuite {
+  def shown(body: String): String =
+    captureScript("import { java.util.stream.*; java.util.Arrays }\n" + body, "None", []).output().trim()
+
+public:
+  def this {
+    test("a collector gives a list of the stream's elements") {
+      assertEquals(shown("val s = [1, 2].stream().collect(Collectors::toList())\nprintln(s[0] + 1)"), "2")
+      assertEquals(shown("val s = Stream::of(\"a\", \"b\").collect(Collectors::toSet())\nval t: Set[String] = s\nprintln(t.contains(\"a\"))"), "true")
+    }
+    test("so do a grouping and a wrapper") {
+      assertEquals(shown("""val g = ["a", "bb", "c"].stream().collect(Collectors::groupingBy((x: String) -> x.length()))
+println(g[1]!![0].toUpperCase())"""), "A")
+      assertEquals(shown("val u = Collections::unmodifiableList(Arrays::asList(1, 2))\nprintln(u[0] + 1)"), "2")
+    }
+    test("a declared wider type is still taken") {
+      assertEquals(shown("val s: List[Object] = [1, 2].stream().collect(Collectors::toList())\nprintln(s.size)"), "2")
+    }
+  }
+}
+
+new NestedCallTypesSpec().run()

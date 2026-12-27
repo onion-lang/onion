@@ -1250,7 +1250,7 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: that method returns void
 
 Provided via `onion.Option`.
 
-- `Option::some(value)` / `Option::none()` / `Option::of(value)`
+- `Option::some(value)` / `Option::none()` / `Option::of(value)`: `None` for a null, so `Option::of(s)` of a `String?` is an `Option[String]`
 - `opt.isDefined()` / `opt.isEmpty()` / `opt.get()` — `get()` throws `NoSuchElementException` on `None`
 - `opt.getOrElse(defaultValue)` / `opt.orElseGet(() -> default)` / `opt.orNull()`
 - `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)` / `opt.getOrThrow()`
@@ -1266,7 +1266,7 @@ Provided via `onion.Option`.
 Provided via `onion.Result`.
 
 - `Result::ok(value)` / `Result::err(error)`
-- `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::ofNullable(value, errorIfNull)` (a `T?` becomes a `Result[T, E]`) / `Result::trying(operation)`
 - `Result::all(results)` — `Ok` with every value in order, or the first `Err`: `Result::all(lines.map(parse))`
 - `Result::partition(results)` — every value and every error: `val (rows, problems) = Result::partition(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` throws on `Err`, `getError()` throws on `Ok`

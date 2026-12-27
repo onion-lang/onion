@@ -1196,7 +1196,7 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 
 `onion.Option`で提供。
 
-- `Option::some(value)` / `Option::none()` / `Option::of(value)`
+- `Option::some(value)` / `Option::none()` / `Option::of(value)`。null は `None` になるので、`String?` の `s` から `Option::of(s)` で `Option[String]` ができます
 - `opt.isDefined()` / `opt.isEmpty()` / `opt.get()` — `get()` は `None` の場合 `NoSuchElementException` を投げる
 - `opt.getOrElse(defaultValue)` / `opt.orElseGet(() -> default)` / `opt.orNull()`
 - `opt.orElseThrow()` / `opt.orElseThrow(() -> customException)` / `opt.getOrThrow()`
@@ -1212,7 +1212,7 @@ Log::debug("cache: " + cache)              // 指定しない限り表示され�
 `onion.Result`で提供。
 
 - `Result::ok(value)` / `Result::err(error)`
-- `Result::ofNullable(value, errorIfNull)` / `Result::trying(operation)`
+- `Result::ofNullable(value, errorIfNull)`（`T?` が `Result[T, E]` になります） / `Result::trying(operation)`
 - `Result::all(results)` — 全部の値を順に持つ `Ok`、または最初の `Err`: `Result::all(lines.map(parse))`
 - `Result::partition(results)` — 全部の値と全部のエラー: `val (rows, problems) = Result::partition(lines.map(parse))`
 - `res.isOk()` / `res.isErr()` / `res.get()` / `res.getError()` — `get()` は `Err` で、`getError()` は `Ok` で例外を投げる

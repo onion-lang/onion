@@ -75,6 +75,11 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `var r = if b { Result::ok(1) } else { Result::err("no") }` のあとの `r = Result::ok("x")` | E0000。`Result[Int, String]` です | `var r: Result[Object, String] = ...` |
 | `val rs = [Result::ok(1), Result::err("no")]` を `List[Object]` として使う | E0000。`List[Result[Int, String]]` です | `val rs: List[Object] = ...` |
 | `w match { case W(s: String) => 5 }` で、`W` がほかの値も持てる | E0129。sealed な型では E0042 | 残りのケース、または `case _ =>` |
+| `case Pair(null, _) =>` のあとの `case Pair(a, _) =>` で、`val l = [a]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
+| `if c { ints } else { log(); [] }` の結果を `List[Object]` として使う | E0005 か E0000。`List[Int]` です | `val r: List[Object] = ...` |
+| `String?` の `s` で `val l = [Option::of(s)]` とし、`List[Option[String?]]` として使う | E0000。`List[Option[String]]` になる（`Result::ofNullable` も同じ） | `val l: List[Option[String?]] = ...` |
+| `var t: Tree` を `if t is Node` で確かめたあとの `val l = [t]` を `List[Tree]` として使う | E0000。`List[Node]` です | `val l: List[Tree] = [t]` |
+| `xs: List[Int]` の `val s = xs.stream().collect(Collectors::toList())` を `List[Object]` として使う | E0000。`List[Int]` です | `val s: List[Object] = ...` |
 
 ## クラス・レコード・enum
 
@@ -166,3 +171,5 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `Json::parse("{\"n\": 3}") as Map[String, Object?]` のあとの `m["n"] == 3` や、`match` の `case 3` | `false`。JSONの3は `Long` です | `true` | `java.util.Objects::equals(m["n"], 3)` |
 | `case Paint(RED, n)`。`RED` は定数、値、フィールドのないケースのどれかです | 新しい変数 `RED` として、どの値にも合う | `RED` と等しい値にだけ合う | 小文字で始まる名前 |
 | `case [a, b]`。`a` と `b` はスコープにあります | その値と比べる | 要素が2つのリストすべてに合い、新しい変数になる | `` case [`a`, `b`] `` |
+| `parse(line)`（プロジェクトの別のファイルに `def parse` がある） | `Csv::parse` | プロジェクトの関数 | `Csv::parse(line)` |
+| キーがないときの `shapes[name] match { case Circle(r) => r; case Square(s) => s }` | 0 か `null` | `NullPointerException` | `case null => 0` |

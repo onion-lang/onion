@@ -1,0 +1,22 @@
+import { regression.ShellSuite }
+
+/** What `Option::of`, `Result::ofNullable` and `Outcome::ofNullable` hold is not null, and their types say so. */
+class OfNullableTypeSpec extends ShellSuite {
+public:
+  def this {
+    test("the value inside needs no null check") {
+      val program = """
+        |def size(s: String?): Int = Option::of(s).map { x -> x.length() }.getOrElse(-1)
+        |def checked(s: String?): Result[Int, String] = do[Result] { x <- Result::ofNullable(s, "no text"); yield x.length() }
+        |def read(s: String?): Outcome[Int] = Outcome::ofNullable(s, Defect::of("name", "text", "nothing")).map { x -> x.length() }
+        |println("" + size("ab") + size(null) + checked("abc") + checked(null) + read("abcd").isOk() + read(null).isOk())
+        |""".trimMargin()
+      assertEquals(captureScript(program, "None", []).output().trim(), "2-1Ok(value=3)Err(error=no text)truefalse")
+    }
+    test("a wider target still takes them") {
+      assertEquals(errorCodes("val s: String? = null\nval a: Option[String?] = Option::of(s)\nval b = Option::of(s)\nval c: Option[String?] = b\nval d: Result[String?, Int] = Result::ofNullable(s, 1)\n", "Test.on", 10), [])
+    }
+  }
+}
+
+new OfNullableTypeSpec().run()

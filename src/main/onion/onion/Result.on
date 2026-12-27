@@ -73,7 +73,7 @@ sealed interface Result[T, E] {
   static def err[T, E](error: E): Result[T, E] = new Err[T, E](error)
 
   /** `Ok(value)`, or `Err(errorIfNull)` when `value` is null. */
-  static def ofNullable[T, E](value: T, errorIfNull: E): Result[T, E] =
+  static def ofNullable[T, E](value: T?, errorIfNull: E): Result[T, E] =
     if value != null { ok(value) } else { err(errorIfNull) }
 
   /** Runs `operation`: `Ok` with its value, or `Err` with whatever it throws. */

@@ -89,6 +89,23 @@ final class OnionControlExpressions {
    */
   def pinUnpinnedBranch(block: AST.BlockExpression, term: TypedAST.Term, other: TypedAST.Type, context: LocalContext): TypedAST.Term {
     val elements = block.elementsList()
+    // `case _ => { log(e); [] }`: the case's block holds the written one.
+    if elements.size() == 1 && elements.get(0) is AST.BlockExpression {
+      return pinUnpinnedBranch(elements.get(0) as AST.BlockExpression, term, other, context)
+    }
+    if elements.size() > 1 {
+      // `{ log(e); [] }`: an empty literal names nothing of the block, so it is typed again out here.
+      val end = elements.get(elements.size() - 1)
+      if !endsEmpty(end) || !(term is TypedAST.Begin) { return Absent::noTerm() }
+      val begin = term as TypedAST.Begin
+      val parts = begin.terms().clone() as TypedAST.Term[]
+      val only = new ArrayList[AST.BlockElement]()
+      only.add(end)
+      val pinned: TypedAST.Term? = pinUnpinnedBranch(new AST.BlockExpression(end.location(), only, null), parts[parts.length - 1], other, context)
+      if pinned == null { return Absent::noTerm() }
+      parts[parts.length - 1] = pinned as TypedAST.Term
+      return new TypedAST.Begin(begin.location(), parts).resultAt(end.location())
+    }
     if elements.size() != 1 || !host.isSinglePinnable(elements.get(0)) { return Absent::noTerm() }
     val single = elements.get(0) as AST.Expression
     val mineType: Object = term.`type`()
@@ -231,6 +248,17 @@ final class OnionControlExpressions {
     return whole
   }
 
+  static def endsAlone(block: AST.BlockExpression): Boolean {
+    val elements = block.elementsList()
+    if elements.size() == 0 { return false }
+    val end = elements.get(elements.size() - 1)
+    if elements.size() > 1 { return endsEmpty(end) }
+    return if end is AST.BlockExpression { endsAlone(end as AST.BlockExpression) } else { standsAlone(end) }
+  }
+
+  static def endsEmpty(element: AST.BlockElement): Boolean =
+    (element is AST.ListLiteral || element is AST.MapLiteral || element is AST.StaticMethodCall) && standsAlone(element)
+
   /** An empty `[]` or `[:]`, or a call without arguments: typed the same wherever it stands. */
   static def standsAlone(element: AST.BlockElement): Boolean {
     if element is AST.ListLiteral { return (element as AST.ListLiteral).elementsList().isEmpty() }
@@ -247,8 +275,7 @@ public:
   /** `pinUnpinnedBranch` for any number of branches: an empty `[]` takes the type of a sibling that has one. */
   def pinEmptyBranches(blocks: List[AST.BlockExpression], terms: List[TypedAST.Term], context: LocalContext): void {
     for var i: Int = 0; i < blocks.size(); i++ {
-      val elements = blocks[i].elementsList()
-      if elements.size() != 1 || !standsAlone(elements.get(0)) { continue }
+      if !endsAlone(blocks[i]) { continue }
       for var j: Int = 0; j < terms.size(); j++ {
         if i == j { continue }
         val pinned: TypedAST.Term? = pinUnpinnedBranch(blocks[i], terms[i], terms[j].`type`(), context)

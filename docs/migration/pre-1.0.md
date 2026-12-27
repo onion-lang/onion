@@ -75,6 +75,11 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 | `var r = if b { Result::ok(1) } else { Result::err("no") }`, then `r = Result::ok("x")` | E0000: a `Result[Int, String]` | `var r: Result[Object, String] = ...` |
 | `val rs = [Result::ok(1), Result::err("no")]`, used as a `List[Object]` | E0000: a `List[Result[Int, String]]` | `val rs: List[Object] = ...` |
 | `w match { case W(s: String) => 5 }`, with other values in `W` | E0129, or E0042 on a sealed type | a case for the rest, or `case _ =>` |
+| `val l = [a]` in `case Pair(a, _) =>` after `case Pair(null, _) =>`, used as a `List[String?]` | E0000: a `List[String]` | `val l: List[String?] = ...` |
+| `if c { ints } else { log(); [] }`, used as a `List[Object]` | E0005 or E0000: a `List[Int]` | `val r: List[Object] = ...` |
+| `val l = [Option::of(s)]`, where `s` is a `String?`, used as a `List[Option[String?]]` | E0000: a `List[Option[String]]` (likewise `Result::ofNullable`) | `val l: List[Option[String?]] = ...` |
+| `if t is Node { val l = [t] }` for a `var t: Tree`, `l` used as a `List[Tree]` | E0000: a `List[Node]` | `val l: List[Tree] = [t]` |
+| `val s = xs.stream().collect(Collectors::toList())`, with `xs: List[Int]`, used as a `List[Object]` | E0000: a `List[Int]` | `val s: List[Object] = ...` |
 
 ## Classes, records and enums
 
@@ -166,3 +171,5 @@ These programs still compile and may now do something else. Search your code for
 | `m["n"] == 3`, or `case 3` in a `match`, for `Json::parse("{\"n\": 3}") as Map[String, Object?]` | `false`: JSON's 3 is a `Long` | `true` | `java.util.Objects::equals(m["n"], 3)` |
 | `case Paint(RED, n)`, where `RED` is a constant, a value or a case without fields | takes every value, as a new variable `RED` | only a value equal to `RED` | a name with a small letter |
 | `case [a, b]`, with `a` and `b` in scope | compares with their values | any list of two, as new variables | `` case [`a`, `b`] `` |
+| `parse(line)`, with `def parse` in another file of the project | `Csv::parse` | the function of the project | `Csv::parse(line)` |
+| `shapes[name] match { case Circle(r) => r; case Square(s) => s }` for an absent key | 0, or `null` | `NullPointerException` | `case null => 0` |

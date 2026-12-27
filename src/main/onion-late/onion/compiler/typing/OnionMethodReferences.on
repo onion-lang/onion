@@ -134,7 +134,7 @@ final class OnionMethodReferences {
     return closure(node.location(), params, new AST.MethodCall(node.location(), receiver, node.name(), values, Collections::emptyList()))
   }
 
-  /** The functions a call of the bare `name` reaches first: a method here, one of this file, an imported one, one of another file. */
+  /** The functions a call of the bare `name` reaches first: a method here, one of this file, one this file imports, one of another file, one every file imports. */
   internal def functionsNamed(name: String, context: LocalContext): ArrayList[TypedAST.Method] {
     val found = new ArrayList[TypedAST.Method]()
     foreach m in MethodResolution::candidatesOf(bodyContext.definition() as TypedAST.ObjectType, name, typing.table_()) {
@@ -142,6 +142,7 @@ final class OnionMethodReferences {
     }
     val top = bodyContext.topLevelClass()
     if found.isEmpty() && top != null { addAll(found, staticImports.functionsOf([top!!], name)) }
+    if found.isEmpty() && !staticImports.importedHere(name) { addAll(found, staticImports.functionsOf(bodyContext.topLevelClassesFor(name), name)) }
     if found.isEmpty() { addAll(found, staticImports.importedFunctions(name)) }
     if found.isEmpty() { addAll(found, staticImports.functionsOf(bodyContext.topLevelClassesFor(name), name)) }
     return found

@@ -53,7 +53,7 @@ sealed interface Option[T] {
   // ----- factories -----
 
   /** `Some(value)`, or `None` when `value` is null. */
-  static def of[T](value: T): Option[T] = if value != null { some(value) } else { none() }
+  static def of[T](value: T?): Option[T] = if value != null { some(value) } else { none() }
 
   /** The unit of do-notation, behind `yield`. */
   static def successful[T](value: T): Option[T] = some(value)

@@ -338,6 +338,9 @@ val names = people.stream().collect(
   Collectors::groupingBy(p -> p.age() / 10, Collectors::mapping(p -> p.name(), Collectors::toList())))
 ```
 
+A call without arguments takes its types from the call around it, too:
+`val evens = [1, 2].stream().collect(Collectors::toList())` is a `List[Int]`.
+
 In a chain nothing follows the first call to say it, so write the type once:
 `Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`.
 

@@ -339,7 +339,7 @@ final class OnionMatchExpressions {
     return new AST.DestructuringPattern(dp.location(), name, inner)
   }
 
-  def destructure(dp: AST.DestructuringPattern, bind: ClosureLocalBinding, context: LocalContext): Destructured? {
+  def destructure(dp: AST.DestructuringPattern, earlier: List[AST.Pattern], bind: ClosureLocalBinding, context: LocalContext): Destructured? {
     val constructor = dp.constructor()
     val found = resolveRecordClass(dp, constructor)
     if found == null { return null }
@@ -369,18 +369,47 @@ final class OnionMatchExpressions {
       val path: List[AccessStep] = new ArrayList[AccessStep]()
       path.add(new AccessStep(recordType, getter, null, null))
       val fieldType = TypeSubst::withClassOnly(field.`type`(), applied)
-      if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind, context) { return null }
+      if !nestedFieldPattern(patterns[i], fieldType, takenAt(earlier, dp, i), path, entries, nested, dp, bind, context) { return null }
     }
     return new Destructured(check, new Binding(MULTI, null, asType(recordType), entries, nested, null, new ArrayList[String](),
       coverage().isPartial(dp, asType(applied))))
   }
 
-  /** One component's pattern, to any depth; false when it fails (reported). */
-  def nestedFieldPattern(pattern: AST.Pattern, fieldType: TypedAST.Type, path: List[AccessStep], entries: List[BindingEntry],
+  /**
+   * What the unguarded cases before `here` have taken of its component `at`, whatever its other
+   * components are: after `P(_, null)` the second component of `P(a, b)` is not null.
+   */
+  def takenAt(earlier: List[AST.Pattern], here: AST.DestructuringPattern, at: Int): List[AST.Pattern] {
+    val taken: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    val parts = sel.fieldPatterns(here)
+    foreach p in earlier {
+      if !(p is AST.DestructuringPattern) || (p as AST.DestructuringPattern).constructor() != here.constructor() { continue }
+      val theirs = sel.fieldPatterns(p as AST.DestructuringPattern)
+      if theirs.size() != parts.size() { continue }
+      var all = true
+      for var i: Int = 0; i < parts.size(); i++ {
+        val takesAny = theirs[i] is AST.WildcardPattern || theirs[i] is AST.BindingPattern
+        if i != at && !takesAny && !(isNullLabel(theirs[i]) && isNullLabel(parts[i])) { all = false }
+      }
+      if all { taken.add(theirs[at]) }
+    }
+    return taken
+  }
+
+  /** One component's pattern, to any depth; false when it fails (reported). `taken` is `takenAt` for it. */
+  def nestedFieldPattern(pattern: AST.Pattern, fieldType: TypedAST.Type, taken: List[AST.Pattern], path: List[AccessStep], entries: List[BindingEntry],
                          nested: List[TypedAST.Term], parent: AST.Node, bind: ClosureLocalBinding, context: LocalContext): Boolean {
     if pattern is AST.WildcardPattern { return true }
     if pattern is AST.BindingPattern {
-      entries.add(new BindingEntry((pattern as AST.BindingPattern).name(), fieldType, path))
+      val name = (pattern as AST.BindingPattern).name()
+      if isNullable(fieldType) && hasNull(taken) {
+        val present = boxedPresent(asType(innerOf(fieldType)))
+        if isClassType(rawOf(present)) {
+          entries.add(new BindingEntry(name, present, plusStep(path, new AccessStep(asClassType(rawOf(present)), null, null, null))))
+          return true
+        }
+      }
+      entries.add(new BindingEntry(name, fieldType, path))
       return true
     }
     if pattern is AST.DestructuringPattern {
@@ -408,7 +437,7 @@ final class OnionMatchExpressions {
         }
         val nestedPath = plusStep(path, new AccessStep(nestedType, getter, null, null))
         val nestedFieldType = TypeSubst::withClassOnly(field.`type`(), nestedApplied)
-        if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind, context) { return false }
+        if !nestedFieldPattern(fieldPats[i], nestedFieldType, takenAt(taken, inner, i), nestedPath, entries, nested, inner, bind, context) { return false }
       }
       return true
     }
@@ -478,7 +507,7 @@ final class OnionMatchExpressions {
       }
       val entries: List[BindingEntry] = new ArrayList[BindingEntry]()
       val checks: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
-      if !nestedFieldPattern(choice, fieldType, path, entries, checks, parent, bind, context) { return false }
+      if !nestedFieldPattern(choice, fieldType, new ArrayList[AST.Pattern](), path, entries, checks, parent, bind, context) { return false }
       var all: TypedAST.Term = new TypedAST.BoolValue(choice.location(), true)
       for var i: Int = 0; i < checks.size(); i++ { all = if i == 0 { checks[i] } else { sel.both(all, checks[i]) } }
       any = if any == null { all } else { sel.either(any as TypedAST.Term, all) }
@@ -551,7 +580,7 @@ final class OnionMatchExpressions {
       val args = new TypedAST.Type[1]
       args[0] = if isBasic(element) { boxedPresent(element) } else { element }
       val tp: TypedAST.Type = if many { asType(new TypedAST.AppliedClassType(list, args)) } else { element }
-      if !nestedFieldPattern(items[i], tp, here, entries, nested, pattern, bind, context) { return false }
+      if !nestedFieldPattern(items[i], tp, new ArrayList[AST.Pattern](), here, entries, nested, pattern, bind, context) { return false }
     }
     return true
   }
@@ -763,7 +792,7 @@ final class OnionMatchExpressions {
    * The patterns of one case, joined with `||`: the condition, what it binds, and its guard.
    * After an unguarded `case null` (`nullTaken`) a plain name is not null.
    */
-  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, nullTaken: Boolean, bind: ClosureLocalBinding, context: LocalContext): Patterns {
+  def processPatterns(patterns: List[AST.Pattern], conditionType: TypedAST.Type, nullTaken: Boolean, earlier: List[AST.Pattern], bind: ClosureLocalBinding, context: LocalContext): Patterns {
     var binding = noBinding()
     var hasWildcard = false
     var guard: AST.Expression? = null
@@ -832,7 +861,7 @@ final class OnionMatchExpressions {
         if introducesBinding(p) { binding = regexBinding }
         conditions.add(cond as TypedAST.Term)
       } else if p is AST.DestructuringPattern {
-        val d = destructure(p as AST.DestructuringPattern, bind, context)
+        val d = destructure(p as AST.DestructuringPattern, earlier, bind, context)
         if d == null { return failed() }
         if introducesBinding(p) {
           binding = d.binding()
@@ -859,7 +888,7 @@ final class OnionMatchExpressions {
         val gp = p as AST.GuardedPattern
         val innerPatterns: List[AST.Pattern] = new ArrayList[AST.Pattern]()
         innerPatterns.add(gp.pattern())
-        val inner = processPatterns(innerPatterns, conditionType, nullTaken, bind, context)
+        val inner = processPatterns(innerPatterns, conditionType, nullTaken, earlier, bind, context)
         if inner.cond() == null { return failed() }
         binding = inner.binding()
         matched.addAll(inner.matched())
@@ -1371,14 +1400,16 @@ public:
     // After an unguarded catch-all (`_`, a bare name, a type covering the scrutinee), every case is dead (W0003, #3942).
     var catchAllSeen = false
     var nullTaken = false
+    val earlier: List[AST.Pattern] = new ArrayList[AST.Pattern]()
     for var i: Int = 0; i < cases.size(); i++ {
       val thenBlock = caseNodes[i]
       if catchAllSeen { host.warnUnreachable(if cases[i].isEmpty() { thenBlock.location() } else { cases[i][0].location() }) }
       val wildcardBefore = wildcard[0]
-      val p = processPatterns(cases[i], conditionType, nullTaken, bind, context)
+      val p = processPatterns(cases[i], conditionType, nullTaken, earlier, bind, context)
       if p.hasWildcard() && p.guard() == null { wildcard[0] = true }
       if p.cond() == null { return Absent::noTerm() }
       if p.guard() == null && hasNull(cases[i]) { nullTaken = true }
+      if p.guard() == null { foreach q in cases[i] { if !(q is AST.GuardedPattern) { earlier.add(q) } } }
       var combined = p.cond() as TypedAST.Term
       val binding = p.binding()
       if binding.kind() == MULTI {
@@ -1500,7 +1531,12 @@ public:
     if !rt.isBottomType() && !host.isVoid(rt) { resultVar = newBinding(context, rt, true) }
 
     var elseStatement: TypedAST.ActionStatement? = null
-    if elseBlock == null && isExhaustive && resultVar != null {
+    if elseBlock == null && isExhaustive && resultVar != null && !wildcard[0] && !conditionType.isBasicType() && !takesNull(cases, data) {
+      // The cases cover every value, but a Map or a Java method may still give null: say so, rather than yield 0.
+      val parts = host.load("onion.runtime.MatchParts")
+      val thrown: TypedAST.Term = new TypedAST.CallStatic(asObjectType(parts), parts.methods("absent")[0], Items::noTerms())
+      elseStatement = new TypedAST.Throw(node.location(), thrown)
+    } else if elseBlock == null && isExhaustive && resultVar != null {
       // An unreachable fallback, so the JVM verifier sees the result assigned.
       elseStatement = new TypedAST.VerifierResultInit(new TypedAST.SetLocal(resultVar as ClosureLocalBinding, sel.defaultValue(rt)))
     } else if elseBlock == null {

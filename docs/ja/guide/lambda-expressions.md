@@ -321,6 +321,9 @@ val names = people.stream().collect(
   Collectors::groupingBy(p -> p.age() / 10, Collectors::mapping(p -> p.name(), Collectors::toList())))
 ```
 
+引数のない呼び出しの型も、外側の呼び出しから決まります。
+`val evens = [1, 2].stream().collect(Collectors::toList())` は `List[Int]` です。
+
 メソッドをつなげるときは、最初の呼び出しの型を決めるものがありません。そこにだけ型を書きます。
 `Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`
 

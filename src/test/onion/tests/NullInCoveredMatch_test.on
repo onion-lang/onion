@@ -1,0 +1,36 @@
+import { regression.ShellSuite }
+
+/** A `match` whose cases cover its type, given a null all the same: an exception, not a silent 0. */
+class NullInCoveredMatchSpec extends ShellSuite {
+  static val SHAPES: String = """sealed interface Shape { record Circle(r: Int) conforms Shape; record Square(s: Int) conforms Shape }
+val shapes: Map[String, Shape] = ["a": new Shape.Circle(1)]
+"""
+
+  def shown(body: String): String = captureScript(SHAPES + body, "None", []).output().trim()
+
+public:
+  def this {
+    test("as a value it throws and says what to add") {
+      val out = shown("""def area(n: String): Int = shapes[n] match { case Circle(r) => r; case Square(s) => s }
+println(area("a"))
+try { println(area("b")) } catch e: NullPointerException { println(e.message) }""")
+      assert(out.startsWith("1\n") && out.contains("case null =>"), out)
+    }
+    test("a value of an object type throws too") {
+      assertEquals(shown("""def name(n: String): String = shapes[n] match { case _: Shape.Circle => "c"; case _: Shape.Square => "s" }
+try { println(name("b")) } catch _: NullPointerException { println("thrown") }"""), "thrown")
+    }
+    test("`case null` and `case _` take it") {
+      assertEquals(shown("""def a(s: Shape?): Int = s match { case null => -1; case Circle(r) => r; case Square(s) => s }
+def b(n: String): Int = shapes[n] match { case Circle(r) => r; case _ => -2 }
+println("" + a(null) + b("b"))"""), "-1-2")
+    }
+    test("a statement that yields nothing goes on") {
+      assertEquals(shown("""def show(n: String): void { shapes[n] match { case Circle(r) => println(r); case Square(s) => println(s) } }
+show("b")
+println("after")"""), "after")
+    }
+  }
+}
+
+new NullInCoveredMatchSpec().run()

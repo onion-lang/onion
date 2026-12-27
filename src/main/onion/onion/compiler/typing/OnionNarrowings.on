@@ -14,6 +14,8 @@ interface NarrowingQuestions {
   def tested(node: AST.TypeNode, declared: TypedAST.Type): TypedAST.Type
   def fieldNarrowed(name: String): TypedAST.Type
   def fieldFlowNarrowed(name: String): TypedAST.Type
+  /** The type of a top-level `var` that only the script's own straight-line code writes; null for any other name. */
+  def topLevelVar(name: String): TypedAST.Type
   /** The path `e` reads, such as `task.due()`, with its type; null when a second read may differ. */
   def stablePath(e: AST.Expression, context: LocalContext): StablePath?
   /** The same for a lookup `m[k]`. A check on it settles that the key is there, and leaves its type. */
@@ -100,7 +102,12 @@ final class OnionNarrowings {
 
   def typeTest(name: String, typeRef: AST.TypeNode, context: LocalContext, ask: NarrowingQuestions): TypeNarrowingAnalysis.NarrowingInfo {
     val binding: Object = context.lookup(name)
-    if binding == null || context.lookup(name).isMutable() { return nothing() }
+    if binding == null || context.lookup(name).isMutable() {
+      val declared: Object = if binding == null { ask.topLevelVar(name) } else { context.lookup(name).tp() }
+      if declared == null { return nothing() }
+      val found: Object = ask.tested(typeRef, declared as TypedAST.Type)
+      return if found == null { nothing() } else { whileUnassigned(true, name, found as TypedAST.Type) }
+    }
     val target: Object = ask.tested(typeRef, context.lookup(name).tp())
     if target == null { return nothing() }
     return new TypeNarrowingAnalysis.NarrowingInfo(one(name, target as TypedAST.Type), none(), none(), none())

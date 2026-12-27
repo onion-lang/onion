@@ -1,0 +1,9 @@
+module onion.runtime
+
+/** Behind a `match` whose cases cover every value of its type. */
+final class MatchParts {
+public:
+  /** What such a match throws when the value is null all the same. */
+  static def absent(): NullPointerException =
+    new NullPointerException("the value of this `match` is null, and no case takes null; add `case null =>`")
+}

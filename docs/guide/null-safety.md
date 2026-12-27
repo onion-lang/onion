@@ -294,6 +294,22 @@ println(valueOf(null))    // 1
 - A loop, a `try` or a `match` that assigns the variable ends it too, since that part may not have run.
 - It works for a top-level `var` as well, unless a function or a lambda assigns that `var`.
 
+A type test narrows a `var` in the same way, so a loop can walk down a structure:
+
+```onion
+interface Tree {}
+record Leaf(value: Int) conforms Tree
+record Branch(left: Tree, right: Tree) conforms Tree
+
+def leftmost(root: Tree): Int {
+  var tree = root
+  while tree is Branch { tree = tree.left() }   // a Branch on the right side
+  return (tree as Leaf).value()
+}
+
+println(leftmost(new Branch(new Leaf(1), new Leaf(2))))   // 1
+```
+
 This also covers the read-loop idiom `while (line = next()) != null { ... }`,
 where `line` is narrowed at the top of the loop body. A reassignment *after* the
 use does not undo the narrowing, but a `var` captured by a closure stays nullable

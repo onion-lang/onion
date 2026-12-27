@@ -240,6 +240,22 @@ println(valueOf(null))    // 1
 - 変数に代入するループ、`try`、`match` の後でも終わります。その部分は実行されなかったかもしれないためです。
 - トップレベルの `var` でも同じです。ただし、関数やラムダが代入する `var` は絞り込まれません。
 
+型を確かめたときも、`var` は同じように絞り込まれます。そのため、構造をたどるループを書けます。
+
+```onion
+interface Tree {}
+record Leaf(value: Int) conforms Tree
+record Branch(left: Tree, right: Tree) conforms Tree
+
+def leftmost(root: Tree): Int {
+  var tree = root
+  while tree is Branch { tree = tree.left() }   // 右辺では Branch です
+  return (tree as Leaf).value()
+}
+
+println(leftmost(new Branch(new Leaf(1), new Leaf(2))))   // 1
+```
+
 定番の読み取りループ `while (line = next()) != null { ... }` も同様で、`line` はループ本体の先頭で絞り込まれます。使用の**後**の再代入は絞り込みを取り消しませんが、クロージャに捕捉された `var` はクロージャ内では nullable のままです（クロージャは変数が変わった後に実行されうるため）。
 
 ### 値の中の値を調べる

@@ -515,6 +515,50 @@ final class OnionArgumentRetyping {
 
   def unknown(): TypedAST.Type = asType(new TypedAST.WildcardType(asType(host.rootClass()), Absent::noType()))
 
+  /** Whether a type argument of `t` is `Object`, which is what one that nothing settled becomes. */
+  def holdsObject(t: TypedAST.Type): Boolean {
+    foreach argument in host.typeArguments(t) {
+      if argument === asType(host.rootClass()) || holdsObject(argument) { return true }
+    }
+    return false
+  }
+
+  /**
+   * `numbers.collect(Collectors::toList())`, `use(1, emptyList())`: a nested call that says
+   * nothing about its type arguments takes them from the call around it, as in Java.
+   */
+  def settleNestedGenerics(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                        classSubst: Object, context: LocalContext): TypedAST.Term[] {
+    if !host.hasTypeParameters(method) || method.isVararg() { return params }
+    if params.length != method.argumentCount() || args.length != params.length { return params }
+    val others = copyOf(params)
+    val nested = new ArrayList[Integer]()
+    for var i: Int = 0; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && isNestedGenericCall(args[i]) && holdsObject(params[i].`type`()) {
+        others[i] = Absent::noTerm()
+        nested.add(i)
+      }
+    }
+    if nested.isEmpty() { return params }
+    val before = host.suppressedErrorCount()
+    val subst = host.inferWithoutDefaults(callNode, method, others, classSubst, Absent::noType())
+    if host.suppressedErrorCount() != before { return params }
+    val names = host.typeParameterNames(method)
+    val updated = copyOf(params)
+    foreach boxedIndex in nested {
+      val i: Int = boxedIndex.intValue()
+      val formal: TypedAST.Type? = host.substitute(method.arguments()[i], classSubst, subst, false)
+      if formal != null {
+        val wanted = opened(formal as TypedAST.Type, names)
+        val errors = host.suppressedErrorCount()
+        val term: TypedAST.Term? = if mentionsAny(wanted, names) { null } else { host.typedQuietly(args[i], context, wanted) }
+        if term != null && host.suppressedErrorCount() == errors && differs(term as TypedAST.Term, params[i]) &&
+           TypedAST.TypeRules::isAssignable(wanted, (term as TypedAST.Term).`type`()) { updated[i] = term as TypedAST.Term }
+      }
+    }
+    return updated
+  }
+
   def retypeClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                      classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     if !host.hasTypeParameters(method) || method.isVararg() { return params }
@@ -624,7 +668,7 @@ public:
     if inScope !== params { return inScope }
     val settled = settleLambdas(callNode, method, args, params, classSubst, context)
     if settled !== params { return settled }
-    val retyped = if Objects::isNull(expected) { params } else { retypeClosures(callNode, method, args, params, classSubst, context, expected) }
+    val retyped = if Objects::isNull(expected) { settleNestedGenerics(callNode, method, args, params, classSubst, context) } else { retypeClosures(callNode, method, args, params, classSubst, context, expected) }
     if args.length != retyped.length { return retyped }
     return host.joinLambdas(callNode, method, retyped, CallParts::lambdasAt(args), classSubst,
       (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))

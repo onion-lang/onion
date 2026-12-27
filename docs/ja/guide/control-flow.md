@@ -100,6 +100,17 @@ def show(p: Pair[Int, String]?): String = p match {
 }
 ```
 
+レコードの中でも同じです。ガードのない前の case が null を受け取った要素は、null でない型になります。
+
+```onion
+def order(p: Pair[String?, String?]): Int = p match {
+  case Pair(null, null) => 0
+  case Pair(null, _) => -1
+  case Pair(_, null) => 1
+  case Pair(a, b) => a.compareTo(b)      // どちらも String? ではなく String
+}
+```
+
 `case null =>` も `case _ =>` もない `T?` の `match` は E0070 です。
 
 ### 型と分解
@@ -163,6 +174,20 @@ def eval(e: Expr): Int = e match {
   小文字で始まる名前と、どこにもない名前は、新しい変数です。
 
 sealed な階層に対しては網羅性が検査されます（漏れは E0042）。
+
+それでも、キーのない Map や Java のメソッドからは `null` が来ることがあります。値を使う `match` は、そのとき
+`NullPointerException` を投げます。値がないかもしれない場所では `case null =>` を書きます:
+
+```onion
+sealed interface Shape { record Circle(r: Int) conforms Shape; record Square(s: Int) conforms Shape }
+val shapes: Map[String, Shape] = ["a": new Shape.Circle(1)]
+
+def width(name: String): Int = shapes[name] match {
+  case null => 0
+  case Circle(r) => r * 2
+  case Square(s) => s
+}
+```
 
 ### Java のネストした型にマッチする
 

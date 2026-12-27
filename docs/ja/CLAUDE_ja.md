@@ -186,6 +186,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Rand` - 乱数生成 (int, long, double, boolean, nextInt, shuffle)
 - `Assert` - テストアサーション (assertTrue, assertEquals, assertNotNull, fail)
 - `Timing` - 時間計測 (nanos, millis, measure, time, sleep)
+- `Bench` - `new Bench().measure("split") { line.split(",") }`：十分に動かした後の、1回の時間とメモリ。`compare()` で速い順に並べます
 - `Log` - 時刻とレベルつきのログ（標準エラー）。`ONION_LOG` と `ONION_LOG_FORMAT=json` で設定
 - `Files` - ファイル操作（`eachLine` は大きなファイルを1行ずつ読む。`withLines(p) { lines -> }` は `Lazy` を渡す。`watch(dir) { changes -> }` はファイルが変わると動く）
 - `DateTime` - 日付/時刻ユーティリティ

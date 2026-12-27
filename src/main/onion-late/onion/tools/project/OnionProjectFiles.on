@@ -293,7 +293,7 @@ public:
     val body = new StringBuilder()
     body.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
     body.append("<testsuite name=\"" + attribute(suiteName) + "\" tests=\"" + cases.size() + "\"" +
-      " failures=\"" + result.failed() + "\" errors=\"0\" skipped=\"0\">\n")
+      " failures=\"" + result.failed() + "\" errors=\"0\" skipped=\"" + result.skipped() + "\">\n")
     foreach testCase in cases {
       val source = testCase.source()
       // A named case uses "file / suite / label". Keep any slashes in the label.
@@ -301,6 +301,8 @@ public:
       val group = if parts.length == 3 { parts[0] + " / " + parts[1] } else { source }
       val label = if parts.length == 3 { parts[2] } else { fileName(source) }
       body.append("  <testcase classname=\"" + attribute(group) + "\" name=\"" + attribute(label) + "\">\n")
+      val skipped: String? = testCase.skipped()
+      if skipped != null { body.append("    <skipped message=\"" + attribute(skipped) + "\"/>\n") }
       val message: String? = testCase.failure()
       if message != null {
         val newline = firstLineEnd(message)

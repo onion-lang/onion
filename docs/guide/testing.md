@@ -63,12 +63,17 @@ test tests/cart_test.on / CartSuite / refuses a negative count ... ok
 |---|---|
 | `assertEquals(actual, expected)` | the values are equal; lists, records and arrays by content |
 | `assertNotEquals(actual, other)` | they are not |
+| `assertClose(actual, expected, 0.001)` | two numbers are at most that far apart |
+| `assertSnapshot("name", text)` | the text is the one kept in a file ([below](#compare-with-a-kept-file)) |
+| `timeout(2000L) { ... }` | the block finishes within that many milliseconds |
 | `assert(condition)`, `assert(condition, "message")` | the condition is true |
 | `intercept(SomeException::class) { ... }` | the block throws it; returns the exception |
 | `fail("message")` | never |
+| `skip("reason")` | always: the test ends there and counts as skipped |
 
 `assertEquals` takes the actual value first. `Assert::equals(expected, actual)`, for scripts, has them
-the other way round.
+the other way round. A third argument, `assertEquals(actual, expected, "after the refund")`, comes first
+in the message of a failure.
 
 ## One test for each case
 
@@ -129,6 +134,65 @@ public:
 
 new ReportSuite().run()
 ```
+
+## Leave out a test that cannot run here
+
+<!-- onion-example: compile -->
+```onion
+import {
+  java.lang.System::getenv
+  onion.test.FunSuite
+}
+
+class StorageSuite extends FunSuite {
+public:
+  def this {
+    test("uploads a file") {
+      if getenv("STORAGE_KEY") == null { skip("needs STORAGE_KEY") }
+      // ...
+    }
+  }
+}
+
+new StorageSuite().run()
+```
+
+```text
+test tests/storage_test.on / StorageSuite / uploads a file ... skipped: needs STORAGE_KEY
+
+1 tests, 0 passed, 1 skipped, 0 failed
+```
+
+A skipped test does not fail the run. `skip` in `beforeAll` leaves out the whole suite.
+
+## Compare with a kept file
+
+A long text, such as a report or a page, is easier to check as a file than inside the test:
+
+<!-- onion-example: compile -->
+```onion
+import { onion.test.FunSuite }
+
+def receipt(items: Map[String, Int]): String =
+  Text::table(["Item", "Yen"], items.toList.map { e -> [e.key, e.value] })
+
+class ReceiptSuite extends FunSuite {
+public:
+  def this {
+    test("prints a receipt") { assertSnapshot("receipt", receipt(["pen": 120, "ink": 900])) }
+  }
+}
+
+new ReceiptSuite().run()
+```
+
+1. `onion test --update-snapshots` writes `tests/snapshots/receipt.txt`. Read it, and commit it.
+2. From then on `onion test` fails when the text is another one, and shows the lines that differ.
+3. If the new text is right, run `onion test --update-snapshots` again. The commit then shows the change.
+
+- `assertSnapshot("page.html", html)` names the file itself.
+- A missing file is a failure, so a snapshot that was not committed does not pass in CI.
+- Leave out what is different each time, such as the date.
 
 ## Replace what a test cannot use
 
@@ -229,6 +293,33 @@ println(answer.awaitTimeout(1000L))
 ```text
 42
 ```
+
+## Measure the speed
+
+`Bench` says how long a piece of code takes and how much memory it asks for:
+
+<!-- onion-example: compile -->
+```onion
+val line = "2026-12-27,ann,pen,3"
+val comma = re","
+
+val bench = new Bench()
+bench.measure("split") { line.split(",") }
+bench.measure("regex") { comma.split(line) }
+bench.compare()
+```
+
+```text
+split                        57.1 ns   ±0.8%         176 B    17,513,135/s
+regex                         201 ns   ±1.1%         528 B     4,975,124/s
+
+split  fastest
+regex  3.52 times as long
+```
+
+- The columns are the time of one run, how much it varied, the memory it asked for, and runs per second.
+- End the block with the value it works out. Work whose result nothing uses may be left out by the JVM.
+- Compare numbers from one machine only, with nothing else running on it.
 
 ## See what the tests miss
 

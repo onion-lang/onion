@@ -65,7 +65,7 @@ onion.Cli#parse=console,exec
 表には次のものが入っています。
 
 - **標準ライブラリのすべて。** 効果を持つクラスは `Files`、`FileWatcher`、`FileResource`、`Csv`、`Proc`、`Http`、
-  `HttpResource`、`Config`、`IO`、`Terminal`、`Cli`、`DateTime`、`Timing`、`Rand`、`OnionMath`、`Archive`、
+  `HttpResource`、`Config`、`IO`、`Terminal`、`Cli`、`DateTime`、`Timing`、`Bench`、`Rand`、`OnionMath`、`Archive`、
   `Db`、`Migration`、`Migrations`、`Schema`、`Seeds`、`Net`、`Server`、`WebApi`、`Sessions`、
   `RateLimit`、`Hash`、`Crypt`、`Jwt`、`Retry`、`Cache`、`Future`、`Concurrent`、`Cron`、`Mail`、`Log`、`ToolCli` です。
   組み込みの拡張メソッドでは、`Map` の `getOrPut`

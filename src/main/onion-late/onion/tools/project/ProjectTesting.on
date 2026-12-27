@@ -13,17 +13,23 @@ sealed interface ProgramResult {
   record Failure(message: String, cause: Throwable?) conforms ProgramResult
 }
 
+/** `skipped` is the reason of a test that was left out; such a test counts as neither passed nor failed. */
 record TestCaseResult(source: String, passed: Boolean, stdout: String, stderr: String, failure: String?,
-                      location: String?, line: Int, lineText: String?)
+                      location: String?, line: Int, lineText: String?, skipped: String?)
 
 record TestRunResult(cases: List[TestCaseResult]) {
 public:
   def passed(): Int {
     var count = 0
-    foreach test in cases { if test.passed() { count++ } }
+    foreach test in cases { if test.passed() && test.skipped() == null { count++ } }
     return count
   }
-  def failed(): Int = cases.size() - passed()
+  def skipped(): Int {
+    var count = 0
+    foreach test in cases { if test.skipped() != null { count++ } }
+    return count
+  }
+  def failed(): Int = cases.size() - passed() - skipped()
   def successful(): Boolean = failed() == 0
 }
 

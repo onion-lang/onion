@@ -19,10 +19,10 @@ class JUnitXmlReportSpec extends ProjectSuite {
   }
 
   def passing(source: String = "tests/a_test.on", output: String = ""): TestCaseResult =
-    new TestCaseResult(source, true, output, "", null, null, 0, null)
+    new TestCaseResult(source, true, output, "", null, null, 0, null, null)
 
   def failing(message: String, location: String? = null): TestCaseResult =
-    new TestCaseResult("tests/b_test.on", false, "", "", message, location, 0, null)
+    new TestCaseResult("tests/b_test.on", false, "", "", message, location, 0, null, null)
 
   def document(cases: List[TestCaseResult]): org.w3c.dom.Document =
     parse(new OnionProjectFiles().junitXml(new TestRunResult(cases), "demo"))
@@ -38,6 +38,13 @@ public:
       assertEquals(root.getAttribute("name"), "demo")
       assertEquals(root.getAttribute("tests"), "2")
       assertEquals(root.getAttribute("failures"), "1")
+    }
+
+    test("reports a skipped test with its reason") {
+      val left = new TestCaseResult("tests/a_test.on", true, "", "", null, null, 0, null, "needs \"Docker\"")
+      val root = document([passing(), left]).getDocumentElement()
+      assertEquals([root.getAttribute("skipped"), root.getAttribute("failures")], ["1", "0"])
+      assertEquals(element(left, "skipped").getAttribute("message"), "needs \"Docker\"")
     }
 
     test("names cases by file and groups by path") {

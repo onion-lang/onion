@@ -1,0 +1,145 @@
+module onion
+
+import {
+  java.lang.management.ManagementFactory
+  java.util.ArrayList
+  java.util.Collections
+  java.util.Locale
+}
+
+/**
+ * Measures how long small pieces of work take, and how much memory they ask for.
+ *
+ * ```onion
+ * val bench = new Bench()
+ * bench.measure("split") { line.split(",") }
+ * bench.measure("regex") { re",".split(line) }
+ * bench.compare()
+ * ```
+ *
+ * Each `measure` runs the block until the JVM has compiled it, then for a second in batches, and
+ * prints the middle batch. End the block with the value it works out: the JVM may leave out work
+ * whose result nothing uses.
+ */
+class Bench(val millis: Long) {
+  static val BATCHES: Int = 20
+
+  val done: ArrayList[Bench.Measured] = new ArrayList[Bench.Measured]()
+  val kept: Object?[] = new Object?[64]
+  var ready: Boolean = false
+
+public:
+  /** What one `measure` found. `spread` is how far the batches were apart, as a part of `nanos`; `bytes` is -1 when unknown. */
+  record Measured(name: String, nanos: Double, spread: Double, bytes: Long, runs: Long) {
+  public:
+    /** `split   84.2 ns  ±0.6%      208 B  11,876,485/s`. */
+    def line(width: Int): String =
+      String::format(Locale::ROOT, "%-" + Math::max(1, width) + "s  %10s  %6s  %12s  %14s", name, Bench::time(nanos),
+        String::format(Locale::ROOT, "±%.1f%%", spread * 100.0), if bytes < 0L { "" } else { String::format(Locale::ROOT, "%,d B", bytes) },
+        String::format(Locale::ROOT, "%,d/s", Math::round(1.0e9 / nanos)))
+  }
+
+  /** Measures each block for about a second. */
+  def this(): this(1000L) {}
+
+  /** Measures `work`, prints a line and returns what was found. */
+  def measure(name: String, work: () -> Object?): Bench.Measured {
+    prepare()
+    var size = warmUp(work)
+    val times = new ArrayList[JDouble]()
+    var runs = 0L
+    val before = allocated()
+    foreach i in 1..BATCHES {
+      times.add((batch(work, size) as Double) / size)
+      runs += size
+    }
+    val after = allocated()
+    Collections::sort(times)
+    val middle = Math::max(times[BATCHES / 2].doubleValue(), 0.01)
+    val spread = (times[BATCHES * 3 / 4].doubleValue() - times[BATCHES / 4].doubleValue()) / 2.0 / middle
+    val bytes = if before < 0L { -1L } else { Math::round(((after - before) as Double) / runs) }
+    val found = new Bench.Measured(name, middle, spread, bytes, runs)
+    done.add(found)
+    println(found.line(24))
+    return found
+  }
+
+  /** Everything measured so far, in order. */
+  def results(): List[Bench.Measured] = new ArrayList[Bench.Measured](done)
+
+  /** Prints what was measured from the fastest on, each with how many times longer it takes. */
+  def compare(): void {
+    if done.isEmpty() { return }
+    val sorted = new ArrayList[Bench.Measured](done)
+    Collections::sort(sorted, (a: Bench.Measured, b: Bench.Measured) -> JDouble::compare(a.nanos(), b.nanos()))
+    var width = 0
+    foreach each in sorted { width = Math::max(width, each.name().length()) }
+    val best = sorted[0].nanos()
+    println("")
+    foreach each in sorted {
+      val times = each.nanos() / best
+      println(String::format(Locale::ROOT, "%-" + width + "s  %s", each.name(),
+        if each === sorted[0] { "fastest" } else { digits(times) + " times as long" }))
+    }
+  }
+
+  /** `84.2 ns`, `1.24 µs`, `12.0 ms`, `3.50 s`. */
+  static def time(nanos: Double): String {
+    if nanos < 1000.0 { return digits(nanos) + " ns" }
+    if nanos < 1000000.0 { return digits(nanos / 1000.0) + " µs" }
+    if nanos < 1000000000.0 { return digits(nanos / 1000000.0) + " ms" }
+    return digits(nanos / 1000000000.0) + " s"
+  }
+
+private:
+  static def digits(value: Double): String =
+    String::format(Locale::ROOT, if value < 9.995 { "%.2f" } else if value < 99.95 { "%.1f" } else { "%.0f" }, value)
+
+  // The JVM makes a call faster when it has only ever met one or two blocks there, so the first
+  // `measure` would look better than the rest. Several blocks before the first make it even.
+  def prepare(): void {
+    if ready { return }
+    ready = true
+    val blocks: List[() -> Object?] = [() -> "a", () -> "b", () -> null, () -> this]
+    foreach round in 1..200 { foreach block in blocks { batch(block, 200L) } }
+  }
+
+  /** Runs `work` for a while; returns how many runs make a batch of the length wanted. */
+  def warmUp(work: () -> Object?): Long {
+    val goal = millis * 1000000L / BATCHES
+    val until = System::nanoTime() + millis * 500000L
+    var size = 1L
+    while true {
+      val took = Math::max(1L, batch(work, size))
+      if took < goal / 2L { size = Math::min(size * 10L, Math::max(size + 1L, scaled(size, goal, took))) }
+      else if System::nanoTime() >= until { return Math::max(1L, scaled(size, goal, took)) }
+    }
+    return size
+  }
+
+  static def scaled(size: Long, goal: Long, took: Long): Long = ((size as Double) * goal / took) as Long
+
+  def batch(work: () -> Object?, size: Long): Long {
+    var left = size
+    val start = System::nanoTime()
+    while left > 0L {
+      // Kept for a while, or the JVM could see that nobody wants the value and not work it out.
+      kept[(left & 63L) as Int] = work()
+      left--
+    }
+    return System::nanoTime() - start
+  }
+
+  /** The bytes this thread has asked for so far, or -1 on a JVM that does not count them. */
+  static def allocated(): Long {
+    try {
+      val threads = ManagementFactory::getThreadMXBean()
+      if !(threads is com.sun.management.ThreadMXBean) { return -1L }
+      return (threads as com.sun.management.ThreadMXBean).getThreadAllocatedBytes(Thread::currentThread().getId())
+    } catch e: LinkageError {
+      return -1L
+    } catch e: UnsupportedOperationException {
+      return -1L
+    }
+  }
+}

@@ -20,7 +20,7 @@ Onionの標準ライブラリは、一般的な機能のための組み込みモ
 | **位置情報** | `Origin`（値がどのテキストのどこから来たか） |
 | **境界** | `Shape`・`Shapes`（テキスト↔型付き値）, `Scalars`, `Lossless`・`Residue`（ロスレスshapeの往復変換レンズ） |
 | **日時・乱数** | `DateTime`, `Rand`（choice/shuffle/sample/uuid） |
-| **テスト・計測** | `Assert`, `Timing` |
+| **テスト・計測** | `Assert`, `Timing`, `Bench` |
 | **ログ** | `Log`（レベル・時刻つき、テキストまたは JSON の行） |
 
 ほとんどのヘルパーは静的な `Module::` 呼び出しだけでなくメソッドチェインでも書けます——
@@ -1071,6 +1071,25 @@ if invalidState {
   Assert::fail("ここに到達すべきではない")
 }
 ```
+
+## Bench モジュール
+
+`onion.Bench` は、小さな処理にかかる時間を測ります。
+
+```onion
+val words = "the quick brown fox".split(" ").toList
+val bench = new Bench()                               // 1つにつき約1秒。短くするなら new Bench(200L)
+val joined = bench.measure("join") { words.join(",") }  // 1行表示します
+bench.measure("fold") { words.fold("") { a, b -> a + "," + b } }
+bench.compare()                                       // 速い順に並べます
+println(joined.nanos() < 1.0e6)
+```
+
+- `measure(名前) { ... }` は、JVM がコンパイルし終えるまでブロックを動かし、その後 20 回に分けて測り、真ん中の値を使います。
+- 戻り値は `Bench.Measured` です。`name()`、1回の時間 `nanos()`、ばらつき `spread()`（0.02 は ±2%）、
+  使ったメモリ `bytes()`（JVM が教えないときは -1）、回数 `runs()` があります。`results()` は全部を返します。
+- `Bench::time(1240.0)` は `"1.24 µs"` です。
+- ブロックの最後は、求めた値にしてください。
 
 ## Timing モジュール
 

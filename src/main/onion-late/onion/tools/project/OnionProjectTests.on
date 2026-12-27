@@ -31,9 +31,13 @@ import {
  */
 final class OnionProjectTests {
   static val lock: ReentrantLock = new ReentrantLock()
+  val updateSnapshots: Boolean
 
 public:
-  def this {}
+  def this { this.updateSnapshots = false }
+
+  /** With `updateSnapshots`, what `assertSnapshot` is given is written, not compared. */
+  def this(updateSnapshots: Boolean) { this.updateSnapshots = updateSnapshots }
 
   def run(backend: ProjectTestBackend, build: ProjectBuild, out: PrintStream, err: PrintStream, verbose: Boolean): TestRunResult =
     run(backend, build, out, err, verbose, [])
@@ -70,7 +74,7 @@ private:
       guard.file = source.relative()
       var whole = names.isEmpty()
       foreach name in names { if source.relative().contains(name) { whole = true } }
-      try (val session = new TestSession(source.relative(), if whole { [] } else { names })) {
+      try (val session = new TestSession(source.relative(), if whole { [] } else { names }, source.path().toAbsolutePath().getParent(), updateSnapshots)) {
         val completed = runCase(backend, build, source, !whole)
         if !whole && session.cases().isEmpty() {
           if !completed.result.passed() {
@@ -87,7 +91,7 @@ private:
     val result = new TestRunResult(results)
     if !results.isEmpty() { out.println() }
     val failed = result.failed()
-    out.println(results.size() + " tests, " + (results.size() - failed) + " passed, " + failed + " failed")
+    out.println(TestSession::summary(results.size(), result.skipped(), failed))
     return result
   }
 
@@ -117,7 +121,7 @@ private:
     if file.passed() { printCaptured(err, completed.diagnostics) }
     var attach = 0
     for var i: Int = 0; i < session.cases().size(); i++ {
-      if !session.cases()[i].passed() { attach = i; break }
+      if session.cases()[i].failed() { attach = i; break }
     }
     var index = 0
     foreach outcome in session.cases() {
@@ -126,8 +130,8 @@ private:
       val stdout = if include { file.stdout() } else { "" }
       val stderr = if include { file.stderr() } else { "" }
       val failure = outcome.failure()
-      var result = new TestCaseResult(label, outcome.passed(), stdout, stderr, null, null, 0, null)
-      if failure != null {
+      var result = new TestCaseResult(label, !outcome.failed(), stdout, stderr, null, null, 0, null, outcome.skipped())
+      if outcome.failed() {
         result = locate(build, source, failure!!, result.copy(failure = describe(failure!!)))
       }
       results.add(result)
@@ -153,7 +157,7 @@ private:
         val failure = compiled.getError()
         completed = new CompletedCase(failed(source, "", "", failure.message()), failure.stderr())
       } else if suitesOnly && !declaresSuite(build, created) {
-        completed = new CompletedCase(new TestCaseResult(source.relative(), true, "", "", null, null, 0, null), "")
+        completed = new CompletedCase(new TestCaseResult(source.relative(), true, "", "", null, null, 0, null, null), "")
       } else {
         completed = invoke(backend, build, source, created, compiled.get())
       }
@@ -216,7 +220,7 @@ private:
         if exitCode(value) != 0 {
           result = failed(source, captured.stdout, captured.stderr, "Test returned nonzero numeric result: " + String::valueOf(value))
         } else {
-          result = new TestCaseResult(source.relative(), true, captured.stdout, captured.stderr, null, null, 0, null)
+          result = new TestCaseResult(source.relative(), true, captured.stdout, captured.stderr, null, null, 0, null, null)
         }
       }
     }
@@ -268,11 +272,11 @@ private:
   }
 
   static def failed(source: ProjectSource, stdout: String, stderr: String, message: String): TestCaseResult =
-    new TestCaseResult(source.relative(), false, stdout, stderr, message, null, 0, null)
+    new TestCaseResult(source.relative(), false, stdout, stderr, message, null, 0, null, null)
 
   def renderCase(completed: CompletedCase, out: PrintStream, err: PrintStream, verbose: Boolean): void {
     val result = completed.result
-    out.println("test " + result.source() + " ... " + (if result.passed() { "ok" } else { "FAILED" }))
+    out.println("test " + result.source() + " ... " + TestSession::wordFor(result.passed(), result.skipped()))
     printCaptured(err, completed.diagnostics)
     if verbose || !result.passed() {
       printCaptured(out, result.stdout())

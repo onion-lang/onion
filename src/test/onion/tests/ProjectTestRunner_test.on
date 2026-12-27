@@ -98,9 +98,9 @@ public:
   def this {
     test("derives deterministic summary counts") {
       val result = new TestRunResult([
-        new TestCaseResult("tests/a_test.on", true, "", "", null, null, 0, null),
-        new TestCaseResult("tests/b_test.on", false, "", "", "boom", null, 0, null),
-        new TestCaseResult("tests/c_test.on", true, "", "", null, null, 0, null)])
+        new TestCaseResult("tests/a_test.on", true, "", "", null, null, 0, null, null),
+        new TestCaseResult("tests/b_test.on", false, "", "", "boom", null, 0, null, null),
+        new TestCaseResult("tests/c_test.on", true, "", "", null, null, 0, null, null)])
       assertEquals(result.passed(), 2)
       assertEquals(result.failed(), 1)
       assert(!result.successful())

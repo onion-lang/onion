@@ -1,15 +1,33 @@
 module onion.test
 
 import {
+  java.nio.file.Files
+  java.nio.file.Path
+  java.nio.file.Paths
   java.util.ArrayList
+  java.util.HashSet
   java.util.LinkedHashMap
   java.util.Objects
 }
 
-/** One named result. The original throwable retains the user's source location. */
+/** What `skip(reason)` throws: the test was not carried out, which is no failure. */
+final class SkippedTest(reason: String) extends RuntimeException(reason) {}
+
+/**
+ * One named result. The original throwable retains the user's source location; for a test that was
+ * skipped it is a `SkippedTest`.
+ */
 record TestOutcome(suite: String, name: String, failure: Throwable?) {
 public:
   def passed(): Boolean = failure == null
+
+  /** Why the test was skipped, or null when it was not. */
+  def skipped(): String? {
+    val why = failure
+    return if why is SkippedTest { why.getMessage() } else { null }
+  }
+
+  def failed(): Boolean = failure != null && !(failure is SkippedTest)
 }
 
 /** An invocation of onion test collects named cases on the invoking thread.
@@ -18,6 +36,9 @@ final class TestSession conforms AutoCloseable {
   static val current: ThreadLocal[TestSession] = new ThreadLocal[TestSession]()
   val file: String
   val names: List[String]
+  /** Where the test file is, or null when it is not known. */
+  val folder: Path?
+  val updates: Boolean
   val previous: TestSession? = TestSession::current.get()
   val results: ArrayList[TestOutcome] = new ArrayList[TestOutcome]()
 
@@ -26,9 +47,14 @@ public:
   def this: this("", []) {}
 
   /** Collects the cases of `file` that `names` ask for. */
-  def this(file: String, names: List[String]) {
+  def this(file: String, names: List[String]): this(file, names, null, false) {}
+
+  /** The same for a file in `folder`; with `updates`, a snapshot that differs is written anew. */
+  def this(file: String, names: List[String], folder: Path?, updates: Boolean) {
     this.file = file
     this.names = names
+    this.folder = folder
+    this.updates = updates
     TestSession::current.set(this)
   }
 
@@ -39,6 +65,10 @@ public:
     return false
   }
 
+  def testFolder(): Path? = folder
+
+  def updatesSnapshots(): Boolean = updates
+
   static def active(): TestSession? = TestSession::current.get()
 
   def close(): void {
@@ -47,6 +77,13 @@ public:
   }
 
   def cases(): List[TestOutcome] = results
+
+  static def wordFor(passed: Boolean, skipped: String?): String =
+    if skipped != null { "skipped: " + skipped } else if passed { "ok" } else { "FAILED" }
+
+  /** `3 tests, 2 passed, 1 failed`, and the skipped ones when there are any. */
+  static def summary(tests: Int, skipped: Int, failed: Int): String =
+    tests + " tests, " + (tests - skipped - failed) + " passed, " + (if skipped > 0 { skipped + " skipped, " } else { "" }) + failed + " failed"
 
   static def publish(outcomes: List[TestOutcome]): Boolean {
     val session: TestSession? = TestSession::current.get()
@@ -59,6 +96,7 @@ public:
 /** Register cases with test(name) { ... } and call run() once after registration. */
 class FunSuite(val name: String) {
   val tests: LinkedHashMap[String, Runnable] = new LinkedHashMap[String, Runnable]()
+  val snapshots: HashSet[String] = new HashSet[String]()
   var running: Boolean = false
 
   static def checkFatal(error: Throwable): void {
@@ -78,7 +116,7 @@ class FunSuite(val name: String) {
       try { afterEach() }
       catch cleanup: Throwable {
         checkFatal(cleanup)
-        if failure == null { failure = cleanup }
+        if failure == null || failure is SkippedTest { failure = cleanup }
         else if failure != cleanup { failure!!.addSuppressed(cleanup) }
       }
     }
@@ -106,9 +144,71 @@ public:
   def assert(condition: Boolean, clue: String): void = Assert::isTrue(condition, clue)
   def fail(message: String): void = Assert::fail(message)
 
+  /** Leaves the test out from here on: `if !hasDocker() { skip("needs Docker") }`. In `beforeAll`, all of them. */
+  def skip(reason: String): void { throw new SkippedTest(reason) }
+
   /** MUnit argument order: actual value first, then expected value. */
   def assertEquals(actual: Object?, expected: Object?): void {
     if !Objects::deepEquals(expected, actual) { Assert::equals(expected, actual) }
+  }
+
+  def assertEquals(actual: Object?, expected: Object?, clue: String): void {
+    try { assertEquals(actual, expected) }
+    catch difference: AssertionError { throw new AssertionError(clue + ": " + difference.getMessage(), difference) }
+  }
+
+  /** Numbers that may differ by `within`, as the results of a calculation with `Double` do. */
+  def assertClose(actual: Double, expected: Double, within: Double): void {
+    if actual == expected || Math::abs(actual - expected) <= within { return }
+    fail("Expected <" + expected + "> give or take " + within + " but was <" + actual + ">")
+  }
+
+  /**
+   * Compares `actual` with the text kept in `snapshots/<name>.txt` beside the test file; a name with
+   * an extension, such as `invoice.html`, is the file's name. `onion test --update-snapshots` writes
+   * the file. For a script run by itself, `ONION_UPDATE_SNAPSHOTS=1` does.
+   */
+  def assertSnapshot(name: String, actual: String): void {
+    if !name.matches("[\\p{L}\\p{N}_-][\\p{L}\\p{N}_. -]*") {
+      throw new IllegalArgumentException("A snapshot's name is letters, digits, spaces, `.`, `_` and `-`: " + name)
+    }
+    if !snapshots.add(name) { throw new IllegalArgumentException("Two snapshots are named " + name) }
+    val file = snapshotFolder().resolve(if name.indexOf(".") < 0 { name + ".txt" } else { name })
+    val there = Files::exists(file)
+    val text = actual.replace("\r\n", "\n")
+    val kept = if there { Files::readString(file).replace("\r\n", "\n") } else { "" }
+    if there && kept == text { return }
+    if updatesSnapshots() {
+      Files::createDirectories(file.getParent())
+      Files::writeString(file, text)
+      return
+    }
+    if !there { fail("There is no snapshot " + file + " yet. " + howToUpdate("write it")) }
+    try { Assert::equals(kept, text) }
+    catch difference: AssertionError {
+      throw new AssertionError(difference.getMessage() + "\n" + howToUpdate("accept the new text"), difference)
+    }
+  }
+
+  /** Fails when `body` takes longer. It runs in a thread of its own, which is then interrupted. */
+  def timeout(millis: Long, body: Runnable): void {
+    var problem: Throwable? = null
+    val worker = new Thread(() -> { try { body.run() } catch error: Throwable { problem = error } })
+    worker.setDaemon(true)
+    worker.setName("test with a timeout")
+    worker.start()
+    worker.join(Math::max(1L, millis))
+    if worker.isAlive() {
+      val late = new AssertionError(("Not finished after " + millis + " ms") as Object)
+      val now = new RuntimeException("where it was")
+      now.setStackTrace(worker.getStackTrace())
+      worker.interrupt()
+      val frame: StackTraceElement? = onion.tools.RuntimeErrorReporter::firstUserFrame(now)
+      if frame == null { throw late }
+      throw new AssertionError("Not finished after " + millis + " ms: it was at " + frame.getFileName() + ":" + frame.getLineNumber(), now)
+    }
+    val thrown = problem
+    if thrown != null { throw thrown!! }
   }
 
   def assertNotEquals(actual: Object?, expected: Object?): void {
@@ -123,6 +223,24 @@ public:
       throw new AssertionError("Expected " + expected.getName() + " but caught " + error, error)
     }
     throw new AssertionError(("Expected " + expected.getName() + " but nothing was thrown") as Object)
+  }
+
+  internal def updatesSnapshots(): Boolean {
+    val session: TestSession? = TestSession::active()
+    return System::getenv("ONION_UPDATE_SNAPSHOTS") == "1" || session != null && session.updatesSnapshots()
+  }
+
+  internal def howToUpdate(what: String): String =
+    "To " + what + ": " + (if TestSession::active() == null { "ONION_UPDATE_SNAPSHOTS=1" } else { "onion test --update-snapshots" })
+
+  internal def snapshotFolder(): Path {
+    val session: TestSession? = TestSession::active()
+    var folder: Path? = if session == null { null } else { session.testFolder() }
+    if folder == null {
+      val script: String? = System::getProperty("onion.cli.path")
+      if script != null { folder = Paths::get(script, new String[0]).toAbsolutePath().getParent() }
+    }
+    return (folder ?: Paths::get("", new String[0]).toAbsolutePath()).resolve("snapshots")
   }
 
   /** Run all cases and return their outcomes without printing or setting a process exit code. */
@@ -143,7 +261,8 @@ public:
         foreach label in chosen { outcomes.add(evaluateCase(label, tests.get(label))) }
       } catch problem: Throwable {
         checkFatal(problem)
-        outcomes.add(new TestOutcome(suiteName(), "beforeAll", problem))
+        if problem is SkippedTest { foreach label in chosen { outcomes.add(new TestOutcome(suiteName(), label, problem)) } }
+        else { outcomes.add(new TestOutcome(suiteName(), "beforeAll", problem)) }
       } finally {
         try { afterAll() }
         catch cleanup: Throwable {
@@ -169,17 +288,19 @@ public:
     val results = evaluate(TestSession::active())
     if TestSession::publish(results) { return }
     var failures = 0
+    var skips = 0
     var first: Throwable? = null
     foreach result in results {
       val error = result.failure()
-      System::out.println("test " + suiteName() + " / " + result.name() + " ... " + (if result.passed() { "ok" } else { "FAILED" }))
-      if error != null {
+      System::out.println("test " + suiteName() + " / " + result.name() + " ... " + TestSession::wordFor(result.passed(), result.skipped()))
+      if result.skipped() != null { skips++ }
+      else if error != null {
         failures++
         if first == null { first = error }
         report(error!!)
       }
     }
-    System::out.println(results.size() + " tests, " + (results.size() - failures) + " passed, " + failures + " failed")
+    System::out.println(TestSession::summary(results.size(), skips, failures))
     if first != null { throw first!! }
   }
 }

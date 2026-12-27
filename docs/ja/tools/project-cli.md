@@ -69,7 +69,7 @@ onion new [--web] <name>
 onion init [--web] [<名前>]
 onion build [--verbose]
 onion run [--verbose] [-- <引数...>]
-onion test [--verbose] [--coverage] [--report-xml <パス>] [<名前>...]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml <パス>] [<名前>...]
 onion check [--format text|json|github] [--deny-warnings] [<パス>...]
 onion debug [--at <場所>] [--trace <関数>] [...] <source.on> | run | test
 onion explain <コード>
@@ -886,6 +886,9 @@ new MathSuite().run()
 
 - `assert(条件)` には第2引数でメッセージを渡せます。`fail(メッセージ)` で明示的に失敗させられます。
 - `assertEquals(実際の値, 期待値)` と `assertNotEquals(実際の値, 期待値)` は配列の中身も比較します。
+- `skip("理由")` は、失敗にせずにテストを終えます。まとめの行と `--report-xml` では、スキップとして数えます。
+- `assertSnapshot("名前", 文字列)` は、テストのファイルの隣にある `snapshots/名前.txt` と比べます。`--update-snapshots` がそのファイルを書きます。
+- `assertClose(実際の値, 期待値, 許す差)` は数を、`timeout(ミリ秒) { ... }` は止まるかもしれない処理を調べます。
 - `intercept(例外型::class) { ... }` は該当する例外を返します。別の例外が出た場合や例外が出なかった場合は失敗します。
 - 全体の前後処理は `beforeAll()` と `afterAll()`、各テストの前後処理は `beforeEach()` と `afterEach()` をオーバーライドします。失敗時も後処理を実行します。
 - `evaluate()` は表示せずに各テストの結果を返します。通常の実行には `run()` を使います。

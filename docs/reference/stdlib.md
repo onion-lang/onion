@@ -20,7 +20,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Positions** | `Origin` (where a value came from, in the text it was read out of) |
 | **Boundaries** | `Shape` + `Shapes` (text <-> typed value), `Scalars`, `Lossless` + `Residue` (round-trip-preserving lens over a lossless shape) |
 | **Date & random** | `DateTime`, `Rand` (choice/shuffle/sample/uuid) |
-| **Testing & timing** | `Assert`, `Timing` |
+| **Testing & timing** | `Assert`, `Timing`, `Bench` |
 | **Logging** | `Log` (levels, times, text or JSON lines) |
 
 Most helpers are also usable as method chains, not only as static `Module::` calls —
@@ -1592,6 +1592,25 @@ if invalidState {
   Assert::fail("Should not reach here")
 }
 ```
+
+## Bench Module
+
+`onion.Bench` measures how long small pieces of work take.
+
+```onion
+val words = "the quick brown fox".split(" ").toList
+val bench = new Bench()                               // about a second for each; new Bench(200L) for less
+val joined = bench.measure("join") { words.join(",") }  // prints a line
+bench.measure("fold") { words.fold("") { a, b -> a + "," + b } }
+bench.compare()                                       // from the fastest on
+println(joined.nanos() < 1.0e6)
+```
+
+- `measure(name) { ... }` runs the block until the JVM has compiled it, then in 20 batches, and gives the middle one.
+- It returns a `Bench.Measured`: `name()`, `nanos()` for one run, `spread()` (0.02 is ±2%), `bytes()` of memory
+  asked for (-1 when the JVM does not say) and `runs()`. `results()` lists them all.
+- `Bench::time(1240.0)` is `"1.24 µs"`.
+- The block should end with the value it works out.
 
 ## Timing Module
 

@@ -108,6 +108,8 @@ public:
     val runnerArgs = OnionCompilerFrontend::without(filtered.toArray(new String[0]), OnionCompilerOptions::STACKTRACE)
     // A Server handler's failure is reported by the runtime itself (#3516); tell it too.
     if wantTrace { System::setProperty("onion.stacktrace", "true") }
+    // Where the script is, for what looks for files beside it (FunSuite's snapshots).
+    if si < args.length { System::setProperty("onion.cli.path", args[si]) }
     try {
       // With ONION_DAEMON set, the compile happens in the resident daemon and only the run
       // happens here (the program must run in the user's own process). When the daemon

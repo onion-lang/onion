@@ -7,6 +7,7 @@ import {
   java.nio.file.Path
   java.nio.file.attribute.FileTime
   onion.compiler.toolbox.MessageBundle
+  onion.tools.TestArguments
   onion.tools.project.OnionProjectTests
   onion.tools.project.OnionTestBackend
   onion.tools.project.ProjectCommands
@@ -458,7 +459,7 @@ new NAME().run()
       write(project.root(), "tests/wrong_test.on", "val x: Int = \"adds\"\n")
       val named = (names: List[String]) -> {
         System::setProperty("onion.names", "")
-        capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), false, out, err, null, names, false))
+        capture((out: PrintStream, err: PrintStream) -> new ProjectCommands().test(project.root(), new TestArguments(false, null, names, false, false), out, err))
       }
       try {
         val cases = named.call(["adds two"])

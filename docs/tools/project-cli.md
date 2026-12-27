@@ -69,7 +69,7 @@ onion new [--web] <name>
 onion init [--web] [<name>]
 onion build [--verbose]
 onion run [--verbose] [-- <arguments...>]
-onion test [--verbose] [--coverage] [--report-xml <path>] [<name>...]
+onion test [--verbose] [--coverage] [--update-snapshots] [--report-xml <path>] [<name>...]
 onion check [--format text|json|github] [--deny-warnings] [<path>...]
 onion debug [--at <place>] [--trace <function>] [...] <source.on> | run | test
 onion explain <code>
@@ -871,6 +871,9 @@ output capture, shown once on failure or with `--verbose`.
 
 - `assert(condition)` accepts an optional message. `fail(message)` fails immediately.
 - `assertEquals(actual, expected)` and `assertNotEquals(actual, expected)` compare values, including arrays.
+- `skip("reason")` ends a test without a failure. The summary, and `--report-xml`, count it as skipped.
+- `assertSnapshot("name", text)` compares with `snapshots/name.txt` beside the test file. `--update-snapshots` writes it.
+- `assertClose(actual, expected, within)` is for numbers, `timeout(millis) { ... }` for work that may hang.
 - `intercept(ExceptionType::class) { ... }` returns the matching exception. A different exception or no exception fails the test.
 - Override `beforeAll()`, `beforeEach()`, `afterEach()` or `afterAll()` for setup and cleanup. Cleanup runs even on failure.
 - `evaluate()` returns individual outcomes without printing. Use `run()` for the CLI.

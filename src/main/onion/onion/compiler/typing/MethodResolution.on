@@ -466,7 +466,19 @@ public:
     val a2 = specializedArgs(m2)
     if TypedAST.TypeRules::isAllSuperType(a2, a1) { return -1 }
     if TypedAST.TypeRules::isAllSuperType(a1, a2) { return 1 }
-    return primitiveTiebreak(a1, a2)
+    val nearer = primitiveTiebreak(a1, a2)
+    if nearer != 0 { return nearer }
+    // `set(j: Long?)` implements the `set(i: T?)` of an `Entity[Long]`: the same method.
+    return if TypedAST.TypeRules::isAllSuperType(nullableBoxes(a2), nullableBoxes(a1)) { -1 } else { 0 }
+  }
+
+  /** `types` with each `Int?` as the `JInteger?` it is. */
+  def nullableBoxes(types: TypedAST.Type[]): TypedAST.Type[] {
+    val out = new TypedAST.Type[types.length]
+    for var i: Int = 0; i < types.length; i++ {
+      out[i] = if isNullable(types[i]) && isBasic(innerOf(types[i])) { TypedAST.NullableType::of(asType(boxed(innerOf(types[i])))) } else { types[i] }
+    }
+    return out
   }
 }
 

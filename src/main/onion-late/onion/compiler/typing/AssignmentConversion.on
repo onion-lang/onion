@@ -472,6 +472,10 @@ public:
       return widened as TypedAST.Term
     }
     if !AssignabilitySupport::fitsWithoutConversion(expected, actual, host.table()) {
+      val before = BeforeNarrowing::of(term)
+      if before != null && AssignabilitySupport::fitsWithoutConversion(expected, (before as TypedAST.Term).`type`(), host.table()) {
+        return new TypedAST.AsInstanceOf(node.location(), before as TypedAST.Term, expected)
+      }
       mismatch(node, expected, term)
       return Absent::noTerm()
     }

@@ -372,6 +372,13 @@ public:
     val receiver = calls.extensions().takingNull(target, node.name())
     return if receiver == null { null } else { new ResolvedMethodTarget(target, receiver as TypedAST.ObjectType) }
   }
+  /** After `if x is Closeable`, an `x: Shape` keeps the methods of `Shape`; null when `x` is not such a value or needs no help. */
+  def beforeNarrowing(node: AST.MethodCall, target: TypedAST.Term): ResolvedMethodTarget? {
+    val before = BeforeNarrowing::of(target)
+    if before == null || !lacksMethod(target.`type`() as TypedAST.ObjectType, node.name()) { return null }
+    val was = (before as TypedAST.Term).`type`() as TypedAST.ObjectType
+    return if lacksMethod(was, node.name()) { null } else { new ResolvedMethodTarget(before as TypedAST.Term, was) }
+  }
   def hasErasureTwinExtension(targetType: TypedAST.ObjectType, name: String, target: TypedAST.Term): Boolean =
     calls.extensions().hasErasureTwinExtension(targetType, name, target)
   /** After a call to an erasure-twin extension name: drop the call's own resolution errors (#2475, #2550). */

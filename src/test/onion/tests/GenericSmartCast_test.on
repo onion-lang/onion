@@ -1,0 +1,71 @@
+import { regression.ShellSuite }
+
+/** `x is T` keeps the type arguments that `x` has, as `case t: T` does. */
+class GenericSmartCastSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program.trimMargin(), "None", []).output().trim()
+
+public:
+  def this {
+    test("a case of a generic sealed interface") {
+      assertEquals(printed("""
+        |sealed interface Tree[K, V]
+        |record Node[K, V](k: K, l: Tree[K, V], v: V) conforms Tree[K, V]
+        |record Leaf[K, V]() conforms Tree[K, V]
+        |def value[K, V](t: Tree[K, V]): V? { if t is Node { return t.v() }; null }
+        |def size(t: Tree[Int, String]): Int = if t is Node && t.k() > 1 { t.v().length() } else { 0 }
+        |println(value(new Node(1, new Leaf(), "x")))
+        |println(size(new Node(2, new Leaf(), "xyz")))
+        |"""), "x\n3")
+    }
+
+    test("a collection, also through null and !") {
+      assertEquals(printed("""
+        |def f(xs: Collection[Int]?): Int {
+        |  if xs is List { return xs[0] + 1 }
+        |  if !(xs is Set) { return -1 }
+        |  xs.iterator().next() * 2
+        |}
+        |println([f([4]), f([5].toSet), f(null)])
+        |"""), "[5, 10, -1]")
+    }
+
+    test("a test for a wider type keeps the type there was") {
+      assertEquals(printed("""
+        |def f(xs: ArrayList[Int]?): Int { if xs is List { xs.ensureCapacity(3); return xs[0] + 1 }; 0 }
+        |println(f(new ArrayList([1])))
+        |def g(o: Object): Int = if o is List { o.size } else { 0 }
+        |println(g(["a", "b"]))
+        |"""), "2\n2")
+    }
+
+    test("a value is still what it was before the test") {
+      assertEquals(printed("""
+        |interface Named { def name(): String }
+        |abstract class Shape(val n: Int) { public: abstract def area(): Int; def getTag(): String = "t" + n }
+        |class Circle(k: Int) extends Shape(k) conforms Named { public: def name(): String = "c"; override def area(): Int = 7 }
+        |class Holder(val shape: Shape)
+        |def size(s: Shape): Int = s.area()
+        |def label(x: Named): String = x.name()
+        |def both(s: Shape, x: Named): String = x.name() + s.area()
+        |def f(s: Shape?): String {
+        |  if s is Named {
+        |    val t: Shape = s
+        |    val all: List[Shape] = [s]
+        |    return [s.area(), s.name(), s.n, s.tag, size(s), label(s), both(s, s), t.area() + all.size, new Holder(s).shape.area()].join(" ")
+        |  }
+        |  "none"
+        |}
+        |println(f(new Circle(5)))
+        |println(f(null))
+        |def g(s: Shape): Shape { if s is Named { return s }; s }
+        |println(g(new Circle(1)).area())
+        |"""), "7 c 5 t5 7 c c7 8 7\nnone\n7")
+    }
+
+    test("a method that neither has is an error") {
+      assertEquals(errorCodes("interface A { def a(): Int }\ninterface B { }\ndef f(x: A): void { if x is B { x.nosuch() } }", "Test.on", 10), ["E0005"])
+    }
+  }
+}
+
+new GenericSmartCastSpec().run()

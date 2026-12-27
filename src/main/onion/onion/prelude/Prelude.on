@@ -1027,6 +1027,7 @@ extension Int {
 
   // Throws ArithmeticException for the smallest Int, whose absolute value is no Int.
   def abs(): Int = Math::absExact(this)
+  def sign(): Int = Integer::signum(this)
   def min(other: Int): Int = Math::min(this, other)
   def max(other: Int): Int = Math::max(this, other)
   def min(other: Long): Long = Math::min(this as Long, other)
@@ -1074,6 +1075,7 @@ extension Long {
 
   // Throws ArithmeticException for the smallest Long, whose absolute value is no Long.
   def abs(): Long = Math::absExact(this)
+  def sign(): Int = JLong::signum(this)
   def min(other: Long): Long = Math::min(this, other)
   def max(other: Long): Long = Math::max(this, other)
   def min(other: Double): Double = Math::min(this as Double, other)
@@ -1126,6 +1128,7 @@ extension Double {
   def toBigDecimal(): java.math.BigDecimal = java.math.BigDecimal::valueOf(this)
 
   def abs(): Double = Math::abs(this)
+  def sign(): Double = Math::signum(this)
   def min(other: Double): Double = Math::min(this, other)
   def max(other: Double): Double = Math::max(this, other)
   def clamp(low: Double, high: Double): Double = onion.OnionMath::clamp(this, low, high)

@@ -29,7 +29,7 @@ import {
 final class OnionArgumentRetyping {
   val host: RetypingHost
 
-  static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
+  internal static def copyOf(terms: TypedAST.Term[]): TypedAST.Term[] {
     val result = new TypedAST.Term[terms.length]
     for var i: Int = 0; i < terms.length; i++ { result[i] = terms[i] }
     return result
@@ -231,6 +231,8 @@ final class OnionArgumentRetyping {
     if params == null { return null }
     val ps = params as TypedAST.Term[]
     if ps.length == 0 { return null }
+    val before = beforeNarrowing(sourceType, name, ps, filter)
+    if before != null { return before }
     // A branching argument too: `f(if b { some(1) } else { none() })` gives `none()` the
     // parameter's type, as a typed `val` would (#3255).
     val malleable = new ArrayList[Integer]()
@@ -241,6 +243,23 @@ final class OnionArgumentRetyping {
     val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, ps.length, filter)
     if candidate == null { return retypeForTheOneThatFits(sourceType, name, args, ps, context, filter, receiverType, malleable) }
     return retypeAgainst(candidate as TypedAST.Method, sourceType, args, ps, context, receiverType, malleable)
+  }
+
+  /** The arguments with each that `is` narrowed as what it was, where the parameter wants that. */
+  def beforeNarrowing(sourceType: TypedAST.ObjectType, name: String, params: TypedAST.Term[], filter: Predicate[TypedAST.Method]): TypedAST.Term[]? {
+    val candidate: TypedAST.Method? = uniqueCandidate(sourceType, name, params.length, filter)
+    var updated: TypedAST.Term[]? = null
+    for var i: Int = 0; i < params.length; i++ {
+      val before = BeforeNarrowing::of(params[i])
+      if before != null {
+        val wanted: TypedAST.Type? = if candidate == null || i >= candidate.argumentCount() { null } else { candidate.arguments()[i] }
+        if wanted == null || !host.fits(wanted as TypedAST.Type, params[i].`type`()) {
+          if updated == null { updated = copyOf(params) }
+          (updated as TypedAST.Term[])[i] = before as TypedAST.Term
+        }
+      }
+    }
+    return updated
   }
 
   /**
@@ -416,6 +435,23 @@ final class OnionArgumentRetyping {
     return updated
   }
 
+  /**
+   * `Collector[? super Int, A, R]` as `Collector[? super Int, ?, ?]`: what a nested call has to
+   * give, where the call around it has yet to fix its own `A` and `R`.
+   */
+  def opened(t: TypedAST.Type, names: java.util.Set[String]): TypedAST.Type {
+    if !host.isApplied(t) || !mentionsAny(t, names) { return t }
+    val arguments = host.typeArguments(t)
+    val result = new TypedAST.Type[arguments.length]
+    for var i: Int = 0; i < arguments.length; i++ {
+      val argument = opened(arguments[i], names)
+      result[i] = if mentionsAny(argument, names) { unknown() } else { argument }
+    }
+    return host.applied(t, result)
+  }
+
+  def unknown(): TypedAST.Type = asType(new TypedAST.WildcardType(asType(host.rootClass()), Absent::noType()))
+
   def retypeClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                      classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     if !host.hasTypeParameters(method) || method.isVararg() { return params }
@@ -455,6 +491,7 @@ final class OnionArgumentRetyping {
         // A nullable target: the lambda may return `null`, so its result is nullable too (#3242).
         var formal = pinned as TypedAST.Type
         if nullableTarget { formal = withNullableResult(formal) }
+        if isNestedGenericCall(args[i]) { formal = opened(formal, names) }
         if !mentionsAny(formal, names) {
           val errorsBefore = host.suppressedErrorCount()
           val retyped: TypedAST.Term? = host.typedQuietly(args[i], context, formal)

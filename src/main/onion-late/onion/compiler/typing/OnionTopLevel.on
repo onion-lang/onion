@@ -282,6 +282,11 @@ public:
       if toplevel is AST.LocalVariableDeclaration && (toplevel as AST.LocalVariableDeclaration).name() == "args" {
         argsBindingName = "args#cli"
       }
+      // `val (sql, args) = query.build()`, and `val (sql, args...) = parts`.
+      if toplevel is AST.DestructuringDeclaration {
+        val names = (toplevel as AST.DestructuringDeclaration).namesList()
+        if names.contains("args") || names.contains("args...") { argsBindingName = "args#cli" }
+      }
     }
     host.markScriptVariables(context, unit, argsBindingName)
     context.add(argsBindingName, argsType)

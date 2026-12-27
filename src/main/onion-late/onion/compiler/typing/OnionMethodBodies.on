@@ -178,17 +178,29 @@ public:
     if !isHook(method, written) { host.reportUnused(context) }
   }
 
-  /** An empty body in a method that a subclass can override. */
+  /** An empty body in a method that a subclass can override, or what an interface does unless told otherwise. */
   def isHook(method: TypedAST.MethodDefinition, written: AST.BlockExpression): Boolean {
+    if method.affiliation().isInterface() && !host.isStatic(method.modifier()) && !Modifier::isPrivate(method.modifier()) { return true }
     if !written.elementsList().isEmpty() || host.isStatic(method.modifier()) { return false }
     return !Modifier::isPrivate(method.modifier()) && !Modifier::isFinal(method.modifier()) && !Modifier::isFinal(method.affiliation().modifier())
   }
 
   /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null; one of `Nothing` may not end. */
   def checkMissingReturn(returnType: TypedAST.Type, translated: TypedAST.ActionStatement, name: String, at: AST.Node): void {
-    if returnType != TypedAST.BasicType::VOID && !OnionTypingChecks::definitelyReturns(translated) {
+    if returnType != TypedAST.BasicType::VOID && !OnionTypingChecks::definitelyReturns(translated) &&
+       !(host.problemCount() > 0 && lastFailed(translated, at)) {
       host.reportMissingReturn(at, name, returnType)
     }
+  }
+
+  /** Whether the last statement was given up on: its own error says what is wrong, and it may well have returned. */
+  static def lastFailed(translated: TypedAST.ActionStatement, at: AST.Node): Boolean {
+    if !(at is AST.BlockExpression) || !(translated is TypedAST.StatementBlock) { return false }
+    val written = (at as AST.BlockExpression).elementsList()
+    val statements = (translated as TypedAST.StatementBlock).statements()
+    if written.isEmpty() || statements.length == 0 { return false }
+    val last: Object = written.get(written.size() - 1)
+    return statements[statements.length - 1] is TypedAST.NOP && (last is AST.IfExpression || last is AST.MatchExpression)
   }
 
   /** The body with its last expression as the result, unless the method has none. */

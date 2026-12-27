@@ -16,6 +16,11 @@ public:
       assertEquals([255.toRadix(16), (-255).toRadix(2), 255L.toRadix(16)], ["ff", "-11111111", "ff"])
     }
 
+    test("the sign") {
+      assertEquals([(-3).sign(), 0.sign(), 9.sign(), (-3L).sign()], [-1, 0, 1, -1])
+      assertEquals([(-2.5).sign(), 0.0.sign()], [-1.0, 0.0])
+    }
+
     test("a result that does not fit is an error, not a wrong number") {
       assert(overflows(() -> 2.pow(31)))
       assert(overflows(() -> 2L.pow(63)))

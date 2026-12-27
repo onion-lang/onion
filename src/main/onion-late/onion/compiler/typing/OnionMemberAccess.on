@@ -222,6 +222,12 @@ public:
     val rs = resolved as ResolvedMemberSelectionTarget
     val quiet = resolveQuiet(node, rs, context, false)
     if quiet != null { return quiet as TypedAST.Term }
+    val before = BeforeNarrowing::of(target as TypedAST.Term)
+    if before != null {
+      val was: ResolvedMemberSelectionTarget? = host.normalize(node, before as TypedAST.Term)
+      val found: TypedAST.Term? = if was == null { null } else { resolveQuiet(node, was as ResolvedMemberSelectionTarget, context, false) }
+      if found != null { return found as TypedAST.Term }
+    }
     // Neither found: resolving again with reporting on emits the right diagnostic.
     val r: ResolvedMemberSelection? = host.resolve(node, host.targetType(rs), node.name(), true)
     if r == null { return nothing() }

@@ -38,6 +38,11 @@ IO::println(args)
       assert(out.trim() == "5", "expected 5, got: #{out}")
     }
 
+    test("takes apart a pair or a list into a name `args`") {
+      assert(runAndCapture("val (sql, args) = new Pair(1, [2, 3])\nprintln(args.size)").trim() == "2")
+      assert(runAndCapture("val (first, args...) = [1, 2, 3]\nprintln(args)").trim() == "[2, 3]")
+    }
+
     test("still lets a mutable top-level `args` be reassigned") {
       val out = runAndCapture("""var args: Int = 1
 args = args + 1

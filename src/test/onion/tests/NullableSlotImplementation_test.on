@@ -1,0 +1,59 @@
+import { regression.ShellSuite }
+
+/** `Entity[I]` with an `I?` in it, implemented for a number: `Long?` is what `I?` stands for. */
+class NullableSlotImplementationSpec extends ShellSuite {
+  static val ENTITY: String = "interface Entity[I] { def id(): I?; def set(i: I?): void }\n"
+
+  def printed(program: String): String = captureScript(ENTITY + program.trimMargin(), "None", []).output().trim()
+
+public:
+  def this {
+    test("a record's component gives the id") {
+      assertEquals(printed("""
+        |interface Named[I] { def id(): I? }
+        |record User(id: Long?, name: String) conforms Named[Long]
+        |val n: Named[Long] = new User(3L, "ann")
+        |println(n.id())
+        |println(new User(null, "ann").id())
+        |"""), "3\nnull")
+    }
+
+    test("a method that takes and one that returns it") {
+      assertEquals(printed("""
+        |class Row(var i: Long?) conforms Entity[Long] {
+        |public:
+        |  override def id(): Long? = i
+        |  override def set(j: Long?): void { i = j }
+        |}
+        |val e: Entity[Long] = new Row(3L)
+        |e.set(4L)
+        |println(e.id())
+        |e.set(null)
+        |println(e.id())
+        |val r = new Row(1L)
+        |r.set(null)
+        |println(r.id())
+        |r.set(5L)
+        |println(r.id())
+        |"""), "4\nnull\nnull\n5")
+    }
+
+    test("an object made on the spot") {
+      assertEquals(printed("""
+        |val e = new Entity[Double] {
+        |  var v: Double? = null
+        |  override def id(): Double? = v
+        |  override def set(i: Double?): void { v = i }
+        |}
+        |e.set(1.5)
+        |println(e.id())
+        |"""), "1.5")
+    }
+
+    test("a slot that is never null is not filled by one that may be") {
+      assertEquals(errorCodes("interface Has[I] { def id(): I }\nclass Row conforms Has[Long] { public: def id(): Long? = null }", "Test.on", 10), ["E0000"])
+    }
+  }
+}
+
+new NullableSlotImplementationSpec().run()

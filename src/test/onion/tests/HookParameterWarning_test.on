@@ -13,6 +13,11 @@ public:
       assertEquals(codes("class A { protected: def onEnter(state: String): void { } }"), 0)
     }
 
+    test("what an interface does unless told otherwise need not use its parameters") {
+      assertEquals(codes("interface Gen { def shrink(v: Int): List[Int] = [] }"), 0)
+      assertEquals(codes("interface Gen { static def f(v: Int): Int = 1 }"), 1)
+    }
+
     test("a body, a static or private method and a final class still warn") {
       assertEquals(codes("class A { public: def f(state: String): void { println(1) } }"), 1)
       assertEquals(codes("class A { public: static def f(state: String): void {} }"), 1)

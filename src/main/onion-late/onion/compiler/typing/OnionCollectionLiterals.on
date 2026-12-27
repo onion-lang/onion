@@ -262,7 +262,8 @@ public:
       if fitsExpectedSlot(slot, terms[i]) {
         out[i] = widenToSlot(terms[i], slot)
       } else {
-        val nested = adoptedBy(slot, terms[i])
+        val before = BeforeNarrowing::of(terms[i])
+        val nested = if before != null && fitsExpectedSlot(slot, before as TypedAST.Term) { before } else { adoptedBy(slot, terms[i]) }
         if nested == null { return null }
         out[i] = nested as TypedAST.Term
       }

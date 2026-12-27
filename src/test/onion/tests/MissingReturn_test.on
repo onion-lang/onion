@@ -10,6 +10,12 @@ class MissingReturnSpec extends ShellSuite {
 
 public:
   def this {
+    test("a last expression that fails for its own reason is one error") {
+      assertEquals(errorCodes("def c(): Int { val x = nosuch; x match { case 1 => 2; case _ => 3 } }"), ["E0002"])
+      assertEquals(errorCodes("def d(): Int { val x = nosuch; if x { 1 } else { 2 } }"), ["E0002"])
+      assertEquals(errorCodes("def e(b: Boolean): Int { val x = nosuch; if b { println(1) } }"), ["E0002", "E0067"])
+    }
+
     // missing return
     test("rejects a value-returning body with no return") {
       val codes = errorCodes("""

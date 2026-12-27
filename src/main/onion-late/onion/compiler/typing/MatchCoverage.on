@@ -190,6 +190,10 @@ private:
   /** Whether `p` can fail on a value of `t`. */
   def canFail(p: AST.Pattern, t: TypedAST.Type): Boolean {
     if takesAll(p) { return false }
+    if p is AST.EitherPattern {
+      foreach choice in (p as AST.EitherPattern).choicesList() { if !canFail(choice, t) { return false } }
+      return true
+    }
     if p is AST.TypePattern { return !typeCovers(p as AST.TypePattern, t) }
     if p is AST.ListPattern {
       val lp = p as AST.ListPattern
@@ -275,8 +279,25 @@ private:
     return "[" + String::join(", ", parts) + "]"
   }
 
+  /** A row that begins with `a | b` as two rows, one for each. */
+  static def choicesApart(given: List[List[AST.Pattern]]): List[List[AST.Pattern]] {
+    var several = false
+    foreach row in given { if !row.isEmpty() && row[0] is AST.EitherPattern { several = true } }
+    if !several { return given }
+    val out: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
+    foreach row in given {
+      if row[0] is AST.EitherPattern {
+        foreach choice in (row[0] as AST.EitherPattern).choicesList() { out.add(joined([choice], tail(row))) }
+      } else {
+        out.add(row)
+      }
+    }
+    return out
+  }
+
   /** The first value no row takes, a text for each column; null when the rows take every value. */
-  def uncovered(rows: List[List[AST.Pattern]], types: List[TypedAST.Type]): List[String]? {
+  def uncovered(given: List[List[AST.Pattern]], types: List[TypedAST.Type]): List[String]? {
+    val rows = choicesApart(given)
     if rows.isEmpty() {
       val any: List[String] = new ArrayList[String]()
       foreach t in types { any.add("_") }

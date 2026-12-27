@@ -65,10 +65,11 @@ annotation            ::= '@' id ('.' id)* ['(' [annotation_argument (',' annota
                           -- top-level function or 'annotation' declaration, also before its modifiers; and before a parameter
 annotation_argument   ::= [id '='] annotation_value
 annotation_value      ::= term | annotation | '[' [annotation_value (',' annotation_value)* ','?] ']'
-record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['from' regex_literal]
-                         ['derive' '!' '(' id (',' id)* ')'] ['conforms' type (',' type)*]
+record_decl           ::= modifiers 'record' id type_params? '(' args? ')' record_clause*
                          ['{' default_section? access_section* '}']
                          -- 'shape' clauses and contract clauses may stand between the members
+record_clause         ::= 'from' regex_literal | 'derive' '!' '(' id (',' id)* ')' | 'conforms' type (',' type)*
+                         -- each at most once, in any order
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
                          '{' (enum_constant (',' enum_constant)* ','? ';'? default_section?
                          | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
@@ -123,12 +124,13 @@ match_expr            ::= logical_or ('match' '{' match_case+ '}')+             
 match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_elements
 pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
-                       | fqcn_or_id '(' [pattern (',' pattern)* ','?] ')'                (* a record's components *)
+                       | fqcn_or_id '(' [part (',' part)* ','?] ')'                      (* a record's components *)
                        | '[' [list_part (',' list_part)* ','?] ']'                 (* a list's or an array's elements; one '...' at most *)
                        | regex_literal ['(' id (',' id)* ')']
                        | term ('..' | '..<') term                                   (* a value between the two *)
                        | term                                                       (* compared with ==; parenthesize a '|' *)
-list_part             ::= pattern | (id | '_') '...'                                (* '...' takes any number of elements *)
+part                  ::= pattern ('|' pattern)*                                      (* no choice binds a name *)
+list_part             ::= part | (id | '_') '...'                                (* '...' takes any number of elements *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
 foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block

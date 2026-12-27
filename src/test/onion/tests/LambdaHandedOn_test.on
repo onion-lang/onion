@@ -31,6 +31,24 @@ public:
         |println(m)
         |"""), "a\n{bb=2, a=1}")
     }
+    test("a nested call that says nothing itself takes the declared type") {
+      assertEquals(printed("""
+        |import { java.util.stream.Collectors }
+        |record S(n: String, a: Int)
+        |val xs = [new S("a", 1), new S("b", 2), new S("a", 3)]
+        |val m: Map[String, List[S]] = xs.stream().collect(Collectors::groupingBy(s -> s.n(), Collectors::toList()))
+        |println(m["a"]?.sumBy { s -> s.a() })
+        |val ages: Map[String, List[Int]] =
+        |  xs.stream().collect(Collectors::groupingBy((s) -> s.n(), Collectors::mapping((s) -> s.a(), Collectors::toList())))
+        |println(ages["a"]?.map { n -> n + 1 })
+        |"""), "4\n[2, 4]")
+    }
+    test("a declared type that does not fit is still an error") {
+      assertEquals(errorCodes("""
+        |import { java.util.stream.Collectors }
+        |val m: Map[String, List[Int]] = ["a"].stream().collect(Collectors::groupingBy(s -> s, Collectors::toList()))
+        |""".trimMargin(), "Test.on", 10), ["E0000"])
+    }
     test("Java's collectors nest") {
       assertEquals(printed("""
         |import { java.util.stream.Collectors }

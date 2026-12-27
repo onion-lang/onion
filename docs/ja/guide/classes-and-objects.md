@@ -638,7 +638,7 @@ enum Msg {
   case Pong(id: Int)
 }
 
-record Pang(id: Int) derive!(Json) conforms Msg {   // derive!/from は conforms の前
+record Pang(id: Int) derive!(Json) conforms Msg {
 public:
   static def idIsKept(): Boolean
     ensures result

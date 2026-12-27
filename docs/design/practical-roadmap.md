@@ -283,6 +283,9 @@ keeps what the language offers in one file.
 - [x] A file with only imports or comments runs, and does nothing.
 - [x] `user.toJson()` on a `derive!(Json)` record; `pairs.toMap()`, `scan`, `"abc".take(2)`.
 - [x] Every Onion example in the documentation compiles, and a test keeps it so.
+- [x] `case Bin("+" | "-", l, r) =>`: several values for one part of a record or list pattern.
+- [x] After `if shape is Closeable`, `shape` is still a `Shape`; `tree is Node` keeps the type arguments.
+- [x] A `T?` in a generic interface implemented for a number: `record User(id: Long?) conforms Entity[Long]`.
 
 ## Not planned
 

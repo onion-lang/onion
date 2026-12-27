@@ -261,7 +261,54 @@ public:
     this.shapes = new IdentityHashMap[Object, Shape]()
   }
 
+  /**
+   * Whether `term` calls a method like `MethodHandle.invokeExact`, whose descriptor is that of the
+   * call (JVMS 2.9.3) and not the declared `(Object[])Object`.
+   */
+  def isPolymorphic(term: TypedAST.Term): Boolean {
+    if !(term is TypedAST.Call) { return false }
+    val call = term as TypedAST.Call
+    val owner = nameOf(call.method().affiliation())
+    val named = (owner == "java.lang.invoke.MethodHandle" && (call.method().name() == "invoke" || call.method().name() == "invokeExact")) ||
+      (owner == "java.lang.invoke.VarHandle" && call.method().isVararg())
+    return named && call.parameters().length == 1 && call.parameters()[0] is TypedAST.NewArrayWithValues
+  }
+
+  /** `value` before the conversion to `Object` and the boxing that `Object...` asked for. */
+  static def asWritten(value: TypedAST.Term): TypedAST.Term {
+    var term = value
+    // A cast in the source has no location; a boxing that is not in the source has none either.
+    while term is TypedAST.AsInstanceOf && term.location() != null { term = (term as TypedAST.AsInstanceOf).target() }
+    if term is TypedAST.CallStatic && term.location() == null {
+      val call = term as TypedAST.CallStatic
+      if call.method().name() == "valueOf" && call.parameters().length == 1 && call.parameters()[0].isBasicType() { return call.parameters()[0] }
+    }
+    return term
+  }
+
+  /** Such a call, with the arguments' own types and `result`: what the call is cast to, `void` as a statement. */
+  def emitPolymorphic(node: TypedAST.Call, result: AsmType): void {
+    sink.visit(node.target())
+    val values = (node.parameters()[0] as TypedAST.NewArrayWithValues).values()
+    val written = new TypedAST.Term[values.length]
+    for var i: Int = 0; i < values.length; i++ {
+      written[i] = asWritten(values[i])
+    }
+    val types = new AsmType[written.length]
+    for var i: Int = 0; i < written.length; i++ { types[i] = AsmUtil::asmType(written[i].`type`()) }
+    arguments(written, types, one(AsmUtil::asmType(node.target().`type`())))
+    // A `Boolean` or `void` method of a VarHandle keeps its own result.
+    val declared = AsmUtil::asmType(node.method().returnType())
+    val returned = if AsmUtil::isReference(declared) { result } else { declared }
+    gen.invokeVirtual(AsmUtil::objectType(nameOf(node.method().affiliation())),
+      new AsmMethod(node.method().name(), CodegenGlue::methodDescriptor(returned, types)))
+  }
+
   def emitCall(node: TypedAST.Call): void {
+    if isPolymorphic(node) {
+      emitPolymorphic(node, AsmUtil::asmType(node.`type`()))
+      return
+    }
     sink.visit(node.target())
     val method = node.method()
     val owner = reached(method.affiliation(), node.target().`type`())

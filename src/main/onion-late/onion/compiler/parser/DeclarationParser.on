@@ -882,20 +882,28 @@ protected:
     return methodDeclRest(t, mset, anns)
   }
 
-  /** `def f(...)`, or `static def f(...) { ... }`: a function of the interface itself. */
+  /**
+   * `def f(...)`, or `static def f(...) { ... }`: a function of the interface itself. `private` before
+   * one with a body keeps it to the interface's other methods.
+   */
   def interfaceMethodAhead(): Boolean {
     leadingAnnotations()
-    return kind(1) == K::K_DEF || (kind(1) == K::K_STATIC && kind(2) == K::K_DEF)
+    val at = if kind(1) == K::K_PRIVATE { 2 } else { 1 }
+    return kind(at) == K::K_DEF || (kind(at) == K::K_STATIC && kind(at + 1) == K::K_DEF)
   }
 
   def interfaceMethodDecl(): AST.MethodDeclaration {
     val anns = takeAnnotations()
     enterSection()
+    val access = if accept(K::K_PRIVATE) { AST::M_PRIVATE() } else { AST::M_PUBLIC() }
     val static_ = accept(K::K_STATIC)
     expect(K::K_DEF)
     val n = id()
     annotateFunction(anns, p(n))
-    return methodDeclRest(n, if static_ { AST::M_PUBLIC() | AST::M_STATIC() } else { AST::M_PUBLIC() }, anns)
+    val method = methodDeclRest(n, if static_ { access | AST::M_STATIC() } else { access }, anns)
+    // Nothing could implement a private method without a body.
+    if access == AST::M_PRIVATE() && method.block() == null { expect(K::LBRACE) }
+    return method
   }
 
   /** Everything after a method's name: type parameters, parameters, return type, throws, and an `=` body, a block or none. */

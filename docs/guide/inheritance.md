@@ -153,6 +153,20 @@ public:
 println(new Loud().greet())   // HELLO, KOTA
 ```
 
+`private def` keeps a method to the interface's own methods. It needs a body.
+
+```onion
+interface Report {
+  def daily(): String = line("daily")
+  def weekly(): String = line("weekly")
+  private def line(kind: String): String = "[" + kind + "]"
+}
+
+class Sales conforms Report {}
+
+println(new Sales().weekly())   // [weekly]
+```
+
 ### Multiple Interfaces
 
 Implement multiple interfaces with a comma-separated list:

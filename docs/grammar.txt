@@ -55,7 +55,7 @@ class_decl            ::= modifiers 'class' id type_params?
 primary_param         ::= annotation* ((access | 'internal')? ('val' | 'var'))? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
-                         '{' ('public' ':' | interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
+                         '{' ('public' ':' | interface_method_sig | 'private'? 'static'? method_decl | modifiers? nested_type_decl)* '}'
 annotation_decl       ::= modifiers? 'annotation' id '(' [annotation_component (',' annotation_component)* ','?] ')'
                          ['on' id (',' id)*] ['retention' id] eos
                           -- 'annotation', 'on' and 'retention' are words only here

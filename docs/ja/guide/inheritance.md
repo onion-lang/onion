@@ -116,6 +116,20 @@ public:
 println(new Loud().greet())   // HELLO, KOTA
 ```
 
+`private def` で書いたメソッドは、そのインターフェースのメソッドからだけ呼べます。本体が必要です。
+
+```onion
+interface Report {
+  def daily(): String = line("daily")
+  def weekly(): String = line("weekly")
+  private def line(kind: String): String = "[" + kind + "]"
+}
+
+class Sales conforms Report {}
+
+println(new Sales().weekly())   // [weekly]
+```
+
 ## その場での実装 {: #implementing-on-the-spot }
 
 `new L { ... }` は、オブジェクトを作る場所でインターフェースを実装します。クラスの継承もできます。

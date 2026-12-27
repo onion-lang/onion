@@ -4299,6 +4299,7 @@ A result map keeps the receiver's iteration order.
 
 ```onion
 m.mapValues((v: Int) -> v * 2)                 // same keys, new values; mutable
+m.mapValues { k, v -> "#{k}=#{v}" }            // the block may take the key too
 m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
 m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable

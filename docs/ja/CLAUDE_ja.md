@@ -647,7 +647,7 @@ try {
 | `shape doc = json` のレコードにリストや入れ子のオブジェクトを持たせたい？ / LLM の構造化出力用の JSON Schema が欲しい？ | `record S(tags: List[String], owner: Action, acts: List[Action], note: String?) { shape doc = json }` - json か yaml か toml の shape （正規表現/config は読めず、句を名指しする E0061）は、自身もそのような shape を宣言したレコード `R`（その最初の json shape で読む）、`List[T]`、`Map[String, T]`、`T?`（キーの欠落または null）も読む。欠陥は `acts[2].owner` のようなパスを持つ。`S::doc().jsonSchema()` は JSON Schema のテキストを返し（閉じたオブジェクト、`required` は null 非許容の成分）、`hasJsonSchema()` が true になるのは json shape だけ |
 | いくつかのうちの1つであるJSON（タグ付きunion）？ | `enum Event { shape doc = json; case Renamed(title: String); case Closed }` - `{"type":"Renamed","title":"..."}`。句は最初の`case`の前に書く。`json`だけ（それ以外はE0122）で、ジェネリックなenumや`case`のないenumには書けない。レコードのjson shapeの成分にもなる。`api.typescript()`はunion、`jsonSchema()`は`anyOf`を出す |
 | レコードを手でシリアライズ（JSON/YAML） | `record R(...) derive!(Json, Yaml)` - 共通の `toMap`/`fromMap` を介して `R::fromJson`/`toJson`/`fromYaml`/`toYaml` をマクロ生成する。`r.toJson()` は `R::toJson(r)` を呼ぶ（`toYaml` と `toMap` も同じ）。成分はスカラー、enum、`java.time` の値、`BigDecimal`、`UUID` などとその `T?`（それ以外はE0062）、未知のマーカーはE0063。`from re"..."` と共存できる |
-| 別スイートでレコードをテストする | `record R(...) { law name(p: T) { boolExpr } example { boolExpr } }` - `law`/`example`/`shape` 節はレコードの波括弧本体の中にメソッドと並べて書く（節の後の `;` は構文エラー）。コンパイラがビルド時に実行する。偽の `example` はE0065、反証された `law` はE0064（反例付き）になる。`parse∘format==id` のような性質を機械的に検証できる |
+| 別スイートでレコードをテストする / `law` や `example` の節（廃止） | レコードのメソッドと並べて契約の述語を書く: `static def roundtrip(p: Pt): Boolean ensures result = Pt::parse(Pt::format(p)) == p` - ビルド時に実行される。パラメータがあれば標本の値で試し、なければ1つの主張として調べる。偽ならE0113（反例付き）。ブロックの本体は`return`か最後の式で終える |
 
 ### ラムダと関数
 
@@ -694,8 +694,8 @@ try {
 | スクリプトにMavenライブラリを渡すための `-classpath` | スクリプト先頭のコメントブロック（コードより前）に `//> using dep "g:a:v"`（必要なら `//> using repository "url"` も）を書く — プロジェクトの `[dependencies]` と同じく解決され、ディレクティブの組ごとにキャッシュされる。バージョンは厳密指定のみ。ロックファイルはない（推移的依存を再現可能にするにはプロジェクトを使う） |
 | tool内の未宣言の副作用 | 呼び出し箇所でE0077 — 本体の効果は推移的に推論され、`requires { read(src), write(dst), console, unknown }`と照合される。過剰申告はE0078、不正なcapabilityはE0079。リストにないJava呼び出しは`unknown`として明示的に許可する必要がある |
 | コメントを保持したい場合の`shape doc = json` | `shape doc = config` — コメント付きの`key = value`形式ファイル向けのLOSSLESSなshape。`parseLossless`は`Residue`（コメント、空白、キー順序、未知キー、値の表記）を保持し、`r.edit { v -> v.copy(port = 9090) }.render()`は該当する値のスロットだけを書き換える |
-| その場しのぎのカスタムフォーマット実装 | `class MyShape conforms Shape[T]` — ユーザー定義のshapeはコンビネータとOutcome/Defectを無償で得られるが、そのファイルは法則を主張しなければならない（`example l1 { s.parse(s.print(v)).get() == v }`）。さもなければそのクラスはE0080になる |
-| recordの中でしかチェックできない法則 | トップレベルの`example [name] { boolExpr }` — recordのexampleと同様にビルド時に実行される。偽の主張はE0065 |
+| その場しのぎのカスタムフォーマット実装 | `class MyShape conforms Shape[T]` — ユーザー定義のshapeはコンビネータとOutcome/Defectを無償で得られる。ビルドが`parse(print(v)) == v`を標本の値で確かめ、元に戻らない値があればE0114（書ける値の範囲は`printable`をオーバーライドして示す） |
+| recordの中でしかチェックできない主張 | トップレベルに`def addsUp(): Boolean ensures result = f(2) == 4` — レコードの中と同じくビルド時に実行される契約の述語。偽ならE0113 |
 | 未知の`--effects` | `onionc --effects` / `onion --effects file.on`は各メソッドの推論された効果集合を表示する（`read write net exec env clock rand console unknown`。空なら`pure`） |
 
 ### その他

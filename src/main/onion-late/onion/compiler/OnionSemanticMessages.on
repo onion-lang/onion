@@ -658,6 +658,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val foreign = foreignTypeName(name)
     if foreign != null { suggestion = format1(message("suggestion.didYouMean"), foreign as String) }
     if name == "Env" { return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Config::getEnv(\"NAME\", \"default\")` / `System::getenv(\"NAME\")")) }
+    if name == "WebSocket" { return appendSuggestion(baseMessage, format1(message("suggestion.didYouMean"), "Server.WebSocket, Http.WebSocket")) }
     if extensionHint == null && suggestion == null {
       val nested = nestedInLibrary(name)
       if nested != null { suggestion = format1(message("suggestion.didYouMean"), nested as String) }
@@ -1249,6 +1250,12 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "select" | "all" | "fetchAll" | "executeQuery" => return "query"
         case "one" | "first" | "fetchOne" | "findOne" => return "queryOne"
         case "withTransaction" | "tx" | "begin" => return "transaction"
+        case _ => return null
+      }
+    }
+    if owner == "onion.Defect" {
+      name match {
+        case "message" | "getMessage" | "text" | "reason" => return "describe"
         case _ => return null
       }
     }

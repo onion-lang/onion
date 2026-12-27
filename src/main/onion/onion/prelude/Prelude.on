@@ -131,6 +131,13 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The same keys, each with what `f` makes of the key and its value.
+  def mapValues[R](f: (K, V) -> R): Map[K, R] {
+    val out: Map[K, R] = new LinkedHashMap[K, R]()
+    foreach e in this.entrySet() { out.put(e.getKey(), f(e.getKey(), e.getValue())) }
+    return out
+  }
+
   // The same values under `f` of each key. When two keys become equal, the later entry wins.
   def mapKeys[R](f: K -> R): Map[R, V] {
     val out: Map[R, V] = new LinkedHashMap[R, V]()

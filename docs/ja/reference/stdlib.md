@@ -1829,6 +1829,7 @@ val empty: Map[String, Int] = [:]            // 空で変更可能
 
 ```onion
 m.mapValues((v: Int) -> v * 2)                 // 同じキーに新しい値。変更可能
+m.mapValues { k, v -> "#{k}=#{v}" }            // キーも受け取れます
 m.mapKeys((k: String) -> k.toUpperCase())      // 新しいキー。変更可能。キーが重なれば後のエントリが残る
 m.filter((k: String, v: Int) -> v > 0)         // 条件を満たすエントリ。変更可能
 m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能

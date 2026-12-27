@@ -264,6 +264,24 @@ final class OnionExtensionCalls {
     return false
   }
 
+  /** `m.mapValues { k, v -> }` beside `m.mapValues { v -> }`: the number of names picks the library's overload. */
+  def keepByLambdaParameters(found: ArrayList[TypedAST.ExtensionMethodDefinition], args: AST.Expression[], untyped: Int[]): void {
+    if found.size() < 2 { return }
+    val fitting = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in found {
+      var fits = true
+      foreach i in untyped {
+        if args[i] is AST.ClosureExpression {
+          val slot = m.arguments()[i]
+          val raw: Object = if slot is TypedAST.AppliedClassType { (slot as TypedAST.AppliedClassType).raw() } else { slot }
+          if asType(raw).name() != "onion.Function" + (args[i] as AST.ClosureExpression).argsList().size() { fits = false }
+        }
+      }
+      if fits { fitting.add(m) }
+    }
+    if !fitting.isEmpty() { found.retainAll(fitting) }
+  }
+
   def takesEveryLambdaDirectly(m: TypedAST.ExtensionMethodDefinition, untyped: Int[]): Boolean {
     foreach i in untyped {
       if i < m.arguments().length && !candidates.takesLambdaDirectly(m.arguments()[i]) { return false }
@@ -599,6 +617,7 @@ public:
     // Several user overloads: the rule written on #2447.
     val user = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in found { if !candidates.isBuiltinExtension(m) { user.add(m) } }
+    if user.isEmpty() { keepByLambdaParameters(found, args, untyped) }
     if user.size() >= 2 {
       // The winner is remembered per call site and decision key (#2452). A remembered winner
       // that no longer fits falls back to the full choice while errors are suppressed.

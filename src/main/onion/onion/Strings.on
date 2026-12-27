@@ -539,6 +539,16 @@ public:
     }
   }
 
+  /** Parses an int written in base `radix`, 2 to 36, or returns null: `"ff".toIntOrNull(16)` is 255. */
+  static def toIntOrNull(str: String?, radix: Int): JInteger? {
+    if str == null { return null }
+    try {
+      return JInteger::valueOf(JInteger::parseInt(str.trim(), radix))
+    } catch e: NumberFormatException {
+      return null
+    }
+  }
+
   /** Parses a long, or returns null if `str` is not a valid long. */
   static def toLongOrNull(str: String?): JLong? {
     if str == null { return null }

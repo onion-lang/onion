@@ -733,7 +733,7 @@ case, so exhaustiveness (`E0042`) and `match` pattern matching come for free.
 
 A case may also be written with its enum's name: `new Shape.Circle(2.0)`,
 `case Shape.Circle(r) =>`. Both names mean the same class. A case without fields may be
-matched by its name alone: `case Origin =>`.
+matched by its name alone, `case Origin =>`, or in full, `case Shape.Origin =>`.
 
 Two enums of a module may each have a case of the same name. That case is then written with
 its enum, except in a `match`, where the matched type says which one is meant:

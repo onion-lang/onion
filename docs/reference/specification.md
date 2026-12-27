@@ -727,6 +727,7 @@ case _ => ...                        // anything else
   name is always the constant.
 - Inside a record or list pattern a capitalised name is compared when a constant, a value or a case without
   fields has it (`case Paint(RED, n) =>`); when nothing has it, it binds.
+- `case Cell.Blank =>` names a case without fields in full. A value that the path leads to is compared instead.
 - A list pattern takes a `List` or an array: `[]`, `[a, b]`, `[first, rest...]`, `[_..., last]`. Without `...` the
   number of elements has to fit. The part before `...` is a name or `_`, once per pattern, and becomes a new `List`.
   Exhaustiveness counts the lengths.
@@ -738,7 +739,7 @@ Matches over `sealed` interfaces and enums are exhaustiveness-checked
 (E0042) when there is no `case _`; exhaustive matches can be used as
 expressions.
 
-Regex patterns match a `String` subject against an **anchored** regex
+Regex patterns match a `String` (or `String?`: null matches none) subject against an **anchored** regex
 literal (the whole subject must match) and bind its capture groups as
 `String` locals; guards may use the bound groups. Because the pattern is a
 literal, it is validated at compile time: a malformed regex is E0059 and a

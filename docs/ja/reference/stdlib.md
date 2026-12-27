@@ -1782,6 +1782,7 @@ Strings::toDouble("3.14")
 // null 安全なパース（例外を投げずに null/フォールバックを返す）
 Strings::toIntOrNull("42")
 Strings::toLongOrNull("100")
+Strings::toIntOrNull("ff", 16)           // 255。ほかの基数の数
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います

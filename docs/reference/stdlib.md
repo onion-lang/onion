@@ -1811,6 +1811,7 @@ Null-safe parsing (return `null`/fallback instead of throwing):
 ```onion
 Strings::toIntOrNull("42")               // 42, or null if not an int
 Strings::toLongOrNull("100")
+Strings::toIntOrNull("ff", 16)           // 255: a number in another base
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money

@@ -46,14 +46,14 @@ protected:
 
   /** Turn the deepest failure reached (or, failing that, the next unconsumed token) into a
    *  CollectedError, and clear the furthest-failure state for the next recovery round. */
-  def snapshotError(): void {
+  def snapshotError(inInterpolation: Boolean): void {
     val kinds = new ArrayList[JInteger]()
     if furthestFoundImage != null {
       foreach k: JInteger in expectedKinds { kinds.add(k) }
-      collectedErrors.add(new OnionParser.CollectedError(furthestLine, furthestColumn, slot(furthestFoundImage), kinds))
+      collectedErrors.add(new OnionParser.CollectedError(furthestLine, furthestColumn, slot(furthestFoundImage), kinds, inInterpolation))
     } else {
       val t = peek(1)
-      collectedErrors.add(new OnionParser.CollectedError(t.beginLine, t.beginColumn, t.image, kinds))
+      collectedErrors.add(new OnionParser.CollectedError(t.beginLine, t.beginColumn, t.image, kinds, inInterpolation))
     }
     furthestPos = -1
     furthestLine = -1
@@ -115,13 +115,23 @@ protected:
     typeHosts.clear()
   }
 
+  override def carriesOn(): Boolean {
+    if !errorRecoveryMode || speculating > 0 || collectedErrors.size() + 1 >= maxErrors { return false }
+    // The same string may be read again when a longer form did not fit.
+    foreach known in collectedErrors {
+      if known.line() == furthestLine && known.column() == furthestColumn { return true }
+    }
+    snapshotError(true)
+    return true
+  }
+
   def partialUnit(tops: ArrayList[AST.Toplevel]): AST.CompilationUnit =
     new AST.CompilationUnit(new Location(1, 1), null, slot(recModule), slot(recImports), tops, needsBodyRewrite, unitAssigned)
 
   // A failure anywhere records the deepest diagnostic and resynchronizes; give up (returning
   // the partial unit — the errors are collected) once maxErrors is reached or EOF is hit.
   def recover(): Boolean {
-    snapshotError()
+    snapshotError(false)
     if collectedErrors.size() >= maxErrors { return false }
     val synced = skipToToplevelSyncPoint() // reads the failure-time EOL state; reset comes after
     resetToToplevelBaseline()

@@ -229,16 +229,40 @@ final class OnionMatchExpressions {
     return out
   }
 
+  /** `Cell.Blank` as written, when an expression is nothing but names and dots; null otherwise. */
+  def dottedName(e: AST.Expression?): String? {
+    if e is AST.Id { return (e as AST.Id).name() }
+    if !(e is AST.MemberSelection) { return null }
+    val selection = e as AST.MemberSelection
+    val owner = dottedName(selection.target())
+    return if owner == null { null } else { owner + "." + selection.name() }
+  }
+
+  /** `case Cell.Blank =>` and `case Cell::Blank =>`: the type of a case without fields, named in full. Anything that has a value keeps it. */
+  def caseNamedInFull(p: AST.Pattern, e: AST.Expression, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
+    var name: String? = dottedName(e)
+    if e is AST.StaticMemberSelection {
+      val selection = e as AST.StaticMemberSelection
+      val owner = selection.typeRef().desc()
+      if owner is AST.ReferenceType { name = (owner as AST.ReferenceType).name() + "." + selection.name() }
+    }
+    if name == null || sel.typesQuietly(e, context) { return p }
+    return fieldlessCase(p, name!!, e.location(), matched)
+  }
+
   /** `case Closed =>` where `Closed` is a case without fields: its type, as `case _: Closed =>` is. A value of that name wins. */
   def caseWithoutFields(p: AST.Pattern, id: AST.Id, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
     if context.lookup(id.name()) != null || sel.typesQuietly(id, context) { return p }
-    val name = ownCaseName(id.name(), matched, id.location()) ?: id.name()
-    val found = sel.mapQuietly(sel.recordTypeNode(id.location(), name))
+    return fieldlessCase(p, ownCaseName(id.name(), matched, id.location()) ?: id.name(), id.location(), matched)
+  }
+
+  def fieldlessCase(p: AST.Pattern, name: String, location: Location, matched: TypedAST.Type): AST.Pattern {
+    val found = sel.mapQuietly(sel.recordTypeNode(location, name))
     if found == null || !isClassType(found) { return p }
     val cls = asClassType(found!!)
     val raw = rawOf(if isNullable(matched) { asType(innerOf(matched)) } else { matched })
     val isCase = MatchCoverage::isRecord(sel, cls) && componentsOf(cls).isEmpty() && TypedAST.TypeRules::isSuperType(raw, asType(cls))
-    return if isCase { new AST.TypePattern(id.location(), "_", sel.recordTypeNode(id.location(), name)) } else { p }
+    return if isCase { new AST.TypePattern(location, "_", sel.recordTypeNode(location, name)) } else { p }
   }
 
   /**
@@ -274,6 +298,7 @@ final class OnionMatchExpressions {
     if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.Id {
       return caseWithoutFields(p, (p as AST.ExpressionPattern).expr() as AST.Id, matched, context)
     }
+    if p is AST.ExpressionPattern { return caseNamedInFull(p, (p as AST.ExpressionPattern).expr(), matched, context) }
     if p is AST.ListPattern {
       val lp = p as AST.ListPattern
       val element = elementTypeOf(matched)
@@ -798,7 +823,9 @@ final class OnionMatchExpressions {
   def regexPattern(rp: AST.RegexPattern, conditionType: TypedAST.Type, bind: ClosureLocalBinding, context: LocalContext): TypedAST.Term? {
     val loc = rp.location()
     val stringType = host.load("java.lang.String")
-    if !TypedAST.TypeRules::isAssignable(asType(stringType), conditionType) {
+    // `matchGroups` takes a null, which no pattern matches.
+    val given = if isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType }
+    if !TypedAST.TypeRules::isAssignable(asType(stringType), given) {
       host.report(SemanticError::INCOMPATIBLE_TYPE, rp, Items::of(stringType, conditionType))
       return null
     }

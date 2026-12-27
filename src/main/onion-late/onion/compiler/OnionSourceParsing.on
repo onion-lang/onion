@@ -78,12 +78,16 @@ final class OnionSourceParsing {
     foreach error in parser.getCollectedErrors() {
       // After an error, a bracket that closes nothing is left over from it.
       if reported && OpenBrackets::isClosing(error.found()) { continue }
-      reported = true
+      if !error.inInterpolation() { reported = true }
       val context = SourceContext::at(sourceText, error.line(), error.column())
       val kinds = error.expectedKinds()
       val expectedAll = ExpectedTokenFormatter::formatAllKinds(kinds, TokenKinds::IMAGES)
       val found: String? = error.found()
       // A block that ended too early or too late explains more than the token it made impossible.
+      if error.inInterpolation() && (found == null || found.isEmpty()) {
+        problems.add(error(name, new Location(error.line(), error.column()), message("error.parsing.interpolation_unfinished")))
+        continue
+      }
       val misplaced = if isPlainToken(found) { OpenBrackets::misplacedBefore(sourceText, error.line()) } else { null }
       if misplaced != null {
         val args = new Object[2]

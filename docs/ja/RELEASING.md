@@ -26,6 +26,9 @@
    ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
+   GitHub は、長い Markdown をただの文字として表示します。`CHANGELOG.md` が 200 KB を
+   超えたとコマンドが知らせたら、古い版を `changelog/` のファイルに移します。
+
 4. **リリースを開始する。**
 
    推奨: リリースワークフローの `workflow_dispatch` イベントを起動し、タグは

@@ -27,6 +27,9 @@ The release version comes from the Git tag pointing at HEAD in a clean checkout.
    ./scripts/changelog/changelog.on cut 0.2.0
    ```
 
+   GitHub shows a long Markdown file as plain text. When the command says that
+   `CHANGELOG.md` is over 200 KB, move the oldest releases into a file in `changelog/`.
+
 4. **Start the release.**
 
    Preferred — trigger the release workflow's `workflow_dispatch` event and let

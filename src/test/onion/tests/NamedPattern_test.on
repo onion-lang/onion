@@ -1,0 +1,90 @@
+import { regression.ShellSuite }
+
+/** `case v @ TVar(id) =>`: a name for the whole value a pattern takes. */
+class NamedPatternSpec extends ShellSuite {
+  static val TYPES: String = """
+    |enum Color { RED, GREEN, BLUE }
+    |sealed interface Ty { record TVar(id: Int) conforms Ty; record Fn(a: Ty, r: Ty) conforms Ty; record Con(n: String) conforms Ty }
+    |record Box[T](v: T)
+    |"""
+
+  def printed(program: String): String = captureScript((TYPES + program).trimMargin(), "None", []).output().trim()
+
+  def codes(program: String): List[String] = errorCodes((TYPES + program).trimMargin(), "Test.on", 10)
+
+public:
+  def this {
+    test("the name has the type of the record, with a guard and inside other patterns") {
+      assertEquals(printed("""
+        |def show(t: Ty): String = t match {
+        |  case v @ TVar(id) if v.id() > 5 => "big" + id
+        |  case v @ TVar(id) => "var" + (v.id() + id)
+        |  case f @ Fn(l @ TVar(_), r) => "fn" + f.a() + l.id() + show(r)
+        |  case f @ Fn(_, _) => "any" + show(f.r())
+        |  case n @ (Con("a") | Con("b")) => "ab" + n.n()
+        |  case n @ Con(_) => n.n()
+        |}
+        |val v: Ty = new Ty.TVar(2)
+        |println([v, new Ty.TVar(9), new Ty.Fn(v, new Ty.Con("a")), new Ty.Fn(new Ty.Con("q"), v), new Ty.Con("z")].map(show))
+        |"""), "[var4, big9, fnTVar(id=2)2aba, anyvar4, z]")
+    }
+
+    test("constants, values, ranges, regular expressions and lists") {
+      assertEquals(printed("""
+        |def color(c: Color): String = c match { case x @ (RED | GREEN) => "rg" + x; case y @ BLUE => "b" + y }
+        |def op(s: String): String = s match {
+        |  case o @ ("+" | "-") => o + o
+        |  case m @ re"(\\d+)x(\\d+)" (a, b) => m + a + b
+        |  case all @ _ => "?" + all.length()
+        |}
+        |def num(n: Int): Int = n match { case k @ (1 | 2) => k + 10; case k @ 3..9 => k + 100; case k => k }
+        |def list(xs: List[Int]): String = xs match { case all @ [first, rest...] => all.size + ":" + first + rest; case e @ [] => "none" + e }
+        |println([color(Color::RED), color(Color::BLUE), op("-"), op("3x4"), op("abc")])
+        |println([num(1), num(5), num(20)])
+        |println(list([1, 2]) + list([]))
+        |""".replace("\\\\", "\\")), "[rgRED, bBLUE, --, 3x434, ?3]\n[11, 105, 20]\n2:1[2]none[]")
+    }
+
+    test("a nullable value is not null where the pattern tests it") {
+      assertEquals(printed("""
+        |def size(s: String?): Int = s match { case n @ null => 0; case t @ _ => t.length() }
+        |def word(s: String?): Int = s match { case t @ ("ab" | "abc") => t.length(); case _ => -1 }
+        |def part(b: Box[String?]): Int = b match { case Box(t @ "xyz") => t.length(); case _ => -1 }
+        |println([size(null), size("abc"), word("ab"), word(null), part(new Box("xyz")), part(new Box(null))])
+        |"""), "[0, 3, 2, -1, 3, -1]")
+    }
+
+    test("type arguments and types of an Object") {
+      assertEquals(printed("""
+        |def both(b: Box[String]): Int = b match { case w @ Box(s) => w.v().length() + s.length() }
+        |def what(o: Object): String = o match { case n @ k: Int => "i" + (n + k); case s @ _: String => s.toUpperCase(); case _ => "-" }
+        |println(both(new Box("ab")) + what(4) + what("q") + what(2.0))
+        |"""), "4i8Q-")
+    }
+
+    test("alternatives that bind the same names") {
+      assertEquals(printed("""
+        |def leaf(t: Ty): Int = t match { case v @ TVar(_) | Fn(v @ TVar(_), _) => v.id(); case _ => -1 }
+        |println([leaf(new Ty.TVar(3)), leaf(new Ty.Fn(new Ty.TVar(4), new Ty.Con("a"))), leaf(new Ty.Con("a"))])
+        |"""), "[3, 4, -1]")
+    }
+
+    test("what the cases leave out") {
+      assertEquals(codes("def f(t: Ty): Int = t match { case v @ TVar(_) => 1; case f @ Fn(_, _) => 2 }"), ["E0042"])
+      assertEquals(codes("def f(t: Ty): Int = t match { case v @ TVar(1) => 1; case f @ (Fn(_, _) | Con(_)) => 2 }"), ["E0042"])
+      assertEquals(codes("def f(c: Color): Int = c match { case v @ (RED | BLUE) => 1 }"), ["E0042"])
+      assertEquals(codes("def f(b: Box[Color]): Int = b match { case Box(c @ RED) => 1; case Box(c @ (GREEN | BLUE)) => 2 }"), [])
+    }
+
+    test("a name given twice") {
+      assertEquals(codes("def f(t: Ty): Int = t match { case v @ TVar(v) => 1; case _ => 2 }"), ["E0007"])
+    }
+
+    test("an `@` with the pattern right after it") {
+      val said = messages("def f(o: Object): Int = o match { case v @String => 1; case _ => 2 }", "Test.on", 1, " ")
+      assert(said.contains("v @ String"), said)
+    }
+  }
+}
+
+new NamedPatternSpec().run()

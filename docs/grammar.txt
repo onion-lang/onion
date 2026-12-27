@@ -125,6 +125,7 @@ match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_e
 pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
                        | fqcn_or_id '(' [part (',' part)* ','?] ')'                      (* a record's components *)
+                       | id '@' (pattern | '(' part ')')                            (* the whole value, with a name *)
                        | '[' [list_part (',' list_part)* ','?] ']'                 (* a list's or an array's elements; one '...' at most *)
                        | regex_literal ['(' id (',' id)* ')']
                        | term ('..' | '..<') term                                   (* a value between the two *)

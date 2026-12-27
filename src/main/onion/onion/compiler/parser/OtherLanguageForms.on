@@ -18,6 +18,8 @@ final class OtherLanguageForms {
   static val BarLambda: Pattern = re"\|\s*(\w+(?:\s*,\s*\w+)*)\s*\|"
   static val BackslashLambda: Pattern = re"\\\s*\(?\s*(\w+(?:\s*,\s*\w+)*)\s*\)?\s*->"
   static val FunLambda: Pattern = re"[=(,]\s*(fun|func|fn|function)\s*\(([^()]*)\)"
+  /** `case v@Leaf(n)`: the name before an `@` that must stand alone. */
+  static val CaseName: Pattern = re"\bcase\b.*\w\s*\z"
   static val Operand: Pattern = re"[\w)\]\"'}]\s*\z"
   static val VoidMethod: Pattern = re"^\s*(?:.*\{\s*)?void\s+(\w+)\s*\(([^()]*)\)"
 
@@ -83,6 +85,7 @@ public:
     if found == "derive" && re"^\s*enum\s+\w+\s*\z".matcher(before).find() {
       return hint(before.trim() + " derive!(...)", before.trim() + " { shape doc = json; case ... }")
     }
+    if found.startsWith("@") && found.length() > 1 && CaseName.matcher(before).find() { return hint("v" + found, "v @ " + found.substring(1)) }
     if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
     if found == "step" && afterValue { return hint("a..b step n", "(a..b).step(n)") }
     if found == "downTo" && afterValue { return hint("a downTo b", "(b..a).reversed()") }

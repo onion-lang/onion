@@ -49,6 +49,7 @@ final class OnionScanner {
   static val FQCN: Int = kindOf("<FQCN>")
   static val ANNOTATION: Int = kindOf("<ANNOTATION>")
   static val ERROR: Int = kindOf("<ERROR>")
+  static val AT: Int = kindOf("\"@\"")
 
   static val PLUS: Int = kindOf("\"+\"")
   static val MINUS: Int = kindOf("\"-\"")
@@ -642,8 +643,7 @@ private:
     if c == '@' {
       var i = start + 1
       while i < n && isIdentPart(chars[i]) { i += 1 }
-      if i > start + 1 { return emit(ANNOTATION, start, i) }
-      return emit(ERROR, start, start + 1)
+      return if i > start + 1 { emit(ANNOTATION, start, i) } else { emit(AT, start, start + 1) }
     }
     return operator(start)
   }

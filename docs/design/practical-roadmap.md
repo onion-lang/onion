@@ -310,6 +310,7 @@ keeps what the language offers in one file.
 - [x] `f.andThen(g)`, `xs.join(", ") { x -> ... }`, `val n: Int? = f { null }`, extension blocks for several function types.
 - [x] `extension String { def shout(): String = toUpperCase() + "!" }`: the receiver's members without `this.`.
 - [x] `val r: Result[Int, String] = xs.fold(Result::ok(0)) { ... }` and `val b: Box[List[Int]]? = new Box([])`: the declared type fills what the arguments leave open.
+- [x] `case v @ TVar(id) =>`: a name for the whole value beside the names of its parts.
 
 ## Not planned
 

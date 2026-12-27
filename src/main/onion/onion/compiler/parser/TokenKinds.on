@@ -168,6 +168,7 @@ public:
   static val FQCN: Int = 162
   static val ANNOTATION: Int = 163
   static val ERROR: Int = 164
+  static val AT: Int = 165
 
   /** The lexical state in which a newline is skipped. */
   static val DEFAULT: Int = 0
@@ -339,7 +340,8 @@ public:
     "<QUOTED_ID>",
     "<FQCN>",
     "<ANNOTATION>",
-    "<ERROR>"
+    "<ERROR>",
+    "\"@\""
   ])
 
 private:

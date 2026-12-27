@@ -98,19 +98,25 @@ public:
   def hasMethod(target: TypedAST.ObjectType, name: String): Boolean =
     MethodResolution::candidatesOf(target, name, typing.table_()).length > 0
   def unboxing(term: TypedAST.Term, bt: TypedAST.BasicType): TypedAST.Term = OnionBoxingRules::unboxing(typing.table_(), term, bt)
-  /** `List[?, ?]` read at the wildcards' upper bounds (#3255); null unless every argument is a `?` with no lower bound. */
+  /** `Map[Int, ?]` read at the wildcards' upper bounds (#3255); null without a `?`, or with a `? super T`. */
   def atWildcardBounds(targetType: TypedAST.ObjectType): TypedAST.ObjectType? {
     if !(targetType is TypedAST.AppliedClassType) { return null }
     val ap = targetType as TypedAST.AppliedClassType
     val arguments = ap.typeArguments()
     if arguments.length == 0 { return null }
     val bounds = new ArrayList[TypedAST.Type]()
+    var any = false
     foreach a in arguments {
-      if !(a is TypedAST.WildcardType) { return null }
+      if !(a is TypedAST.WildcardType) {
+        bounds.add(a)
+        continue
+      }
+      any = true
       val w = a as TypedAST.WildcardType
       if w.hasLowerBound() { return null }
       bounds.add(w.upperBound())
     }
+    if !any { return null }
     val boundArray = new TypedAST.Type[bounds.size()]
     for var i: Int = 0; i < bounds.size(); i++ { boundArray[i] = bounds[i] }
     return AppliedTypeViews::appliedType(ap.raw(), boundArray)

@@ -1483,6 +1483,7 @@ public:
     var typeRefOrNull: TypedAST.ClassType? = diamondType(node, expected)
     if typeRefOrNull == null { typeRefOrNull = diamondTypeFromArguments(node, context) }
     if typeRefOrNull == null {
+      if host.isAsked(node) && isBareGeneric(host.mapFromQuietly(node.typeRef())) { return Absent::noTerm() }
       if reportsArgumentError(node, context) { return Absent::noTerm() }
       val bare: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
       if isBareGeneric(bare) {

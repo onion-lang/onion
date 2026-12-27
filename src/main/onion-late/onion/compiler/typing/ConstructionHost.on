@@ -164,6 +164,8 @@ public:
   }
   def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =
     typing.checkInferredTypeArgumentBounds(node.typeRef(), applied as TypedAST.AppliedClassType)
+  /** Whether a call only asks what `node` is, and gives it its parameter's type otherwise. */
+  def isAsked(node: AST.NewObject): Boolean = typing.handedLambdas().isAsked(node)
   def problemCount(): Int = typing.accountedCount()
   /** What the reporter holds, to drop what a try adds. */
   def reportedCount(): Int = typing.problemCount()

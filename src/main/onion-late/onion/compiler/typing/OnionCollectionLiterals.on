@@ -32,20 +32,16 @@ final class OnionCollectionLiterals {
     return false
   }
 
-  /** The written order with empty collection literals last, so they see their siblings. */
+  /** The written order with empty collection literals and `x -> x` last, so they see their siblings. */
   static def typingOrder(elements: AST.Expression[]): Int[] {
     val order = new Int[elements.length]
     var k = 0
-    for var i: Int = 0; i < elements.length; i++ {
-      if !isEmptyCollectionLiteral(elements[i]) {
-        order[k] = i
-        k++
-      }
-    }
-    for var i: Int = 0; i < elements.length; i++ {
-      if isEmptyCollectionLiteral(elements[i]) {
-        order[k] = i
-        k++
+    foreach late in [false, true] {
+      for var i: Int = 0; i < elements.length; i++ {
+        if (isEmptyCollectionLiteral(elements[i]) || ArgumentHelpers::isClosureWithUntypedParams(elements[i])) == late {
+          order[k] = i
+          k++
+        }
       }
     }
     return order
@@ -155,9 +151,10 @@ final class OnionCollectionLiterals {
     host.typed(node, context, asType(expected))
 
   /** The type to expect for `element`: the annotation if any, else (for an empty
-    * collection literal) the type its typed siblings agreed on. */
+    * collection literal, or `x -> x`) the type its typed siblings agreed on. */
   static def siblingExpected(expected: TypedAST.Type?, siblings: TypedAST.Type?, element: AST.Expression): TypedAST.Type? {
-    if expected != null || siblings == null || !isEmptyCollectionLiteral(element) { return expected }
+    if expected != null || siblings == null { return expected }
+    if !isEmptyCollectionLiteral(element) { return ArgumentHelpers::besideFunction(element, siblings) }
     return siblings
   }
 

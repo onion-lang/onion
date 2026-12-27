@@ -171,6 +171,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0043` | `idle-annotation` | メソッドに付けた引数なしの `@Name` に効果がありません。import するか、消してください |
 | `W0044` | `hidden-override` | `override` を付けたメソッドが private で、何も上書きしません。`public:` の下に移してください |
 | `W0045` | `unreached-tool` | `tool` を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、`main` を書きます |
+| `W0046` | `unwaited-server` | サーバーを起動した直後に、プログラムが終わります。最後にサーバーの `await()` を呼びます |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

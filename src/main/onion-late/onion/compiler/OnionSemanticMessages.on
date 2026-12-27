@@ -396,6 +396,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def conversionHint(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
     if givesPair(expected) && !givesPair(actual) { return message("suggestion.pairForMap") }
+    if givesArrayForList(expected, actual) { return format1(message("suggestion.writeInstead"), "xs.toList` in the function: `s -> s.split(\" \").toList") }
     val wanted = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }
@@ -420,6 +421,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if ["Int", "Long", "Double", "Byte"].contains(element) { return format1(message("suggestion.writeInstead"), "xs.to" + element + "Array()") }
     }
     return null
+  }
+
+  /** `lines.flatMap { s -> s.split(" ") }`: the lambda gives an array where a list is wanted. */
+  static def givesArrayForList(expected: Object?, actual: Object?): Boolean {
+    if !(expected is TypedAST.AppliedClassType) || !(actual is TypedAST.AppliedClassType) { return false }
+    val wanted = expected as TypedAST.AppliedClassType
+    val given = actual as TypedAST.AppliedClassType
+    if !isClassNamed(wanted.raw(), "onion.Function1") || !isClassNamed(given.raw(), "onion.Function1") { return false }
+    return takesList(strip(wanted.typeArguments()[1])) && isArray(given.typeArguments()[1])
   }
 
   /** Whether a type is a function of one argument that gives a `Pair`, as `toMap` takes. */

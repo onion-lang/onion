@@ -126,6 +126,7 @@ println(c.total())   // 15
 - 本体からは、周りのローカル変数を読み書きできます。周りのクラスの private メンバーも使えます。
 - `this` は新しいオブジェクトです。周りのオブジェクトを使うには、先に名前を付けます：`val outer = this`。
 - クラスにはコンストラクタの引数を渡せます：`new Thread("worker") { override def run(): void { ... } }`。
+- `L` が宣言しているメソッドは、戻り値の型を省けます：`new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }`。
 - 型引数は期待される型から決まります：`val it: Iterator[Int] = new Iterator { ... }`。
 - 値の型は `L` です。`L` が宣言していないメソッドは、本体の中だけで見えます。
 - `if`、`while`、`foreach`、`match` の後では、式を括弧で囲みます。囲まないと `{` がブロックの始まりになります。

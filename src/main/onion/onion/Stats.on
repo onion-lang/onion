@@ -85,10 +85,11 @@ public:
     if nums != null { foreach n: T in nums { if n != null { sorted.add(n.doubleValue()) } } }
     if sorted.isEmpty() { return 0.0 }
     Collections::sort(sorted)
-    val at = percent / 100.0 * (sorted.size() - 1)
-    val below = Math::floor(at) as Int
+    // In hundredths, and divided last: exact for the usual 90.0 or 95.0.
+    val at = percent * (sorted.size() - 1)
+    val below = Math::floor(at / 100.0) as Int
     val above = Math::min(below + 1, sorted.size() - 1)
-    return sorted[below] + (sorted[above] - sorted[below]) * (at - below)
+    return sorted[below] + (sorted[above] - sorted[below]) * (at - below * 100.0) / 100.0
   }
 
   /** The value that occurs most often, the first of equals; null for an empty list. */

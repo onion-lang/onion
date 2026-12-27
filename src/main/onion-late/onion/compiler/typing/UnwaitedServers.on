@@ -1,0 +1,57 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.Location
+  onion.compiler.WarningReporter
+}
+
+/**
+ * W0046: a program starts a `Server` and ends at once, since the server's threads do not keep it
+ * running and nothing waits. A program that asks for the port, stops the server, sleeps, reads the
+ * terminal or sends requests itself has something to do in the meantime, and stays quiet.
+ */
+final class UnwaitedServers {
+  static val WAITS: List[String] = ["await", "stop", "port", "sleep", "join", "readLine", "Http", "Terminal", "Thread", "Cron", "Concurrent", "Proc"]
+
+  static def isServer(typeRef: AST.TypeNode): Boolean {
+    val desc = typeRef.desc()
+    if !(desc is AST.ReferenceType) { return false }
+    val name = (desc as AST.ReferenceType).name()
+    return name == "Server" || name == "onion.Server"
+  }
+
+  static def started(value: Object?): Location? {
+    if value == null || value is String { return null }
+    // A function that starts one hands it to its caller, or runs who knows when.
+    if value is AST.FunctionDeclaration || value is AST.TypeDeclaration { return null }
+    if value is AST.StaticMethodCall {
+      val call = value as AST.StaticMethodCall
+      if (call.name() == "start" || call.name() == "startHttps") && isServer(call.typeRef()) { return call.location() }
+    }
+    val parts = AST::parts(value)
+    if parts == null { return null }
+    foreach part: Object in parts as Object[] {
+      val found = started(part)
+      if found != null { return found }
+    }
+    return null
+  }
+
+public:
+  static def report(unit: AST.CompilationUnit, reporter: WarningReporter): void {
+    var at: Location? = null
+    foreach top in unit.toplevelsList() {
+      if at == null {
+        val code: Object = if top is AST.FunctionDeclaration && (top as AST.FunctionDeclaration).name() == "main" {
+          (top as AST.FunctionDeclaration).block()
+        } else { top }
+        at = started(code)
+      }
+    }
+    if at == null { return }
+    val names = new MentionedNames().of(unit)
+    foreach wait in WAITS { if names.contains(wait) { return } }
+    reporter.unwaitedServer(at)
+  }
+}

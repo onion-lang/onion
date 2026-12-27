@@ -10,7 +10,7 @@ import { java.util.regex.Pattern }
 final class OtherLanguageForms {
   static val KEY: String = "error.parsing.hint.write_instead"
 
-  static val TupleType: Pattern = re":\s*\((\s*[A-Za-z_][\w.\[\]?]*\s*,\s*[A-Za-z_][\w.\[\]?]*\s*)\)\s*(\??)\s*(?:=|\{|\))"
+  static val TupleType: Pattern = re"(?::|\[|,)\s*\((\s*[A-Za-z_][\w.\[\]?]*\s*,\s*[A-Za-z_][\w.\[\]?]*\s*)\)\s*(\??)\s*(?:=|\{|\)|\]|,)"
   static val StarParameter: Pattern = re"[(,]\s*\*(\w+)\s*:\s*([A-Za-z_][\w.\[\]?]*)"
   static val LambdaReturnType: Pattern = re"\(([^()]*:[^()]*)\)\s*:\s*[A-Za-z_][\w.\[\]?]*\s*->"
   static val TupleAssignment: Pattern = re"^\s*\(\s*\w+(?:\s*,\s*\w+)+\s*\)\s*=(?!=)"

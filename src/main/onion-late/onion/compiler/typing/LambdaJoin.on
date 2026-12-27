@@ -1,0 +1,204 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.Collection
+  java.util.HashMap
+  java.util.HashSet
+  java.util.List
+  java.util.Map
+  onion.compiler.AST
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.Types::*
+}
+
+/**
+ * Lambdas that return the same type parameter of the method, joined as the branches of an `if` are.
+ *
+ *   `r.fold(e -> [], xs -> xs)`                            the empty list is a list of what the other returns
+ *   `r.fold(e -> null, x -> x)`                            the result may be null
+ *   `r.fold(e -> Result::err(e), x -> Result::ok(x))`      each names one of the two type arguments
+ *   `r.fold(e -> new Circle(1), x -> new Square(2))`       both are a `Shape`
+ *
+ * Tried only when the lambdas as they stand do not agree. Each is then typed again for the joined
+ * type, and that is kept only when every one of them fits it without an error.
+ */
+final class LambdaJoin {
+  static def resultOf(t: TypedAST.Type): TypedAST.Type? {
+    if !isApplied(t) { return null }
+    val arguments = asApplied(t).typeArguments()
+    return if arguments.length == 0 { null } else { arguments[arguments.length - 1] }
+  }
+
+  static def isRoot(t: TypedAST.Type, root: TypedAST.ClassType): Boolean =
+    asType(root) === (if isNullable(t) { asType(innerOf(t)) } else { t })
+
+  /** `List[Object]` is also what an empty literal alone has: such a type is no candidate. */
+  static def saysNothing(t: TypedAST.Type, root: TypedAST.ClassType): Boolean {
+    if t.isNullType() || t.isBottomType() || t === TypedAST.BasicType::VOID || isRoot(t, root) || isTypeVariable(t) || isWildcard(t) { return true }
+    if isNullable(t) { return saysNothing(asType(innerOf(t)), root) }
+    if isApplied(t) {
+      foreach argument in asApplied(t).typeArguments() { if saysNothing(argument, root) { return true } }
+    }
+    return false
+  }
+
+  /** `Result[Int, String]` for `Result[Int, Object]` and `Result[Object, String]`; null when they differ in more. */
+  static def filled(left: TypedAST.Type, right: TypedAST.Type, root: TypedAST.ClassType): TypedAST.Type? {
+    if left === right { return left }
+    if saysNothing(left, root) && !isApplied(left) { return right }
+    if saysNothing(right, root) && !isApplied(right) { return left }
+    if !isApplied(left) || !isApplied(right) { return null }
+    val ls = asApplied(left).typeArguments()
+    val rs = asApplied(right).typeArguments()
+    if !TypeRelations::sameClass(asApplied(left).raw(), asApplied(right).raw()) || ls.length != rs.length { return null }
+    val arguments = new TypedAST.Type[ls.length]
+    for var i: Int = 0; i < ls.length; i++ {
+      val argument = filled(ls[i], rs[i], root)
+      if argument == null { return null }
+      arguments[i] = argument as TypedAST.Type
+    }
+    return asType(AppliedTypeViews::appliedType(asApplied(left).raw(), arguments))
+  }
+
+  static def add(t: TypedAST.Type?, to: List[TypedAST.Type], root: TypedAST.ClassType): void {
+    if t == null { return }
+    val candidate = t as TypedAST.Type
+    if saysNothing(candidate, root) { return }
+    foreach known: TypedAST.Type in to { if known === candidate { return } }
+    to.add(candidate)
+  }
+
+  /** What the lambdas could all return, the likeliest first. */
+  static def candidates(typing: Typing, results: List[TypedAST.Type], givesNull: Boolean): List[TypedAST.Type] {
+    val root = typing.rootClass()
+    val found = new ArrayList[TypedAST.Type]()
+    var nullable = givesNull
+    foreach t: TypedAST.Type in results {
+      if t.isNullType() || isNullable(t) { nullable = true }
+    }
+    foreach t: TypedAST.Type in results { add(t, found, root) }
+    var merged: TypedAST.Type? = null
+    var shared: TypedAST.Type? = null
+    foreach t: TypedAST.Type in results {
+      if !t.isNullType() && !t.isBottomType() {
+        if merged == null { merged = t } else { merged = filled(merged as TypedAST.Type, t, root) ?: merged }
+        if shared == null { shared = t } else {
+          shared = TypeCheckingHelpers::sharedOwnType(typing.table_(), shared as TypedAST.Type, t, root) ?: shared
+        }
+      }
+    }
+    add(merged, found, root)
+    add(shared, found, root)
+    if !nullable { return found }
+    val asNullable = new ArrayList[TypedAST.Type]()
+    foreach t: TypedAST.Type in found { add(if isNullable(t) { t } else { TypedAST.NullableType::of(t) }, asNullable, root) }
+    return asNullable
+  }
+
+  static def fails(typing: Typing, node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], classSubst: Object): Boolean {
+    val before = typing.suppressedErrorCount()
+    typing.withSuppressedReporting(() ->
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, given, classSubst as Map[String, TypedAST.Type], null as TypedAST.Type))
+    return typing.suppressedErrorCount() != before
+  }
+
+  /** The lambdas among `indices` that return the type parameter `name`. */
+  static def returning(name: String, method: TypedAST.Method, indices: Collection[Integer], given: TypedAST.Term[]): List[Integer] {
+    val found = new ArrayList[Integer]()
+    foreach boxed: Integer in indices {
+      val i = boxed.intValue()
+      if i < given.length && i < method.arguments().length && given[i] != null {
+        val result = resultOf(method.arguments()[i])
+        if result != null && isTypeVariable(result as TypedAST.Type) && asTypeVariable(result as TypedAST.Type).name() == name { found.add(boxed) }
+      }
+    }
+    return found
+  }
+
+  /** `() -> String?` beside `() -> String`: the call has a `String?`, which the second does not say. */
+  static def onlySomeNullable(given: TypedAST.Term[], lambdas: List[Integer]): Boolean {
+    var nullable = false
+    var plain = false
+    foreach i: Integer in lambdas {
+      val result = resultOf(given[i.intValue()].`type`())
+      if result != null { if isNullable(result as TypedAST.Type) { nullable = true } else { plain = true } }
+    }
+    return nullable && plain
+  }
+
+public:
+  /**
+   * `given` with the lambdas at `indices` typed for what they join to; `given` itself when they
+   * already agree, or when nothing holds them all. `typed` types one of them against its parameter.
+   */
+  static def joined(typing: Typing, node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], indices: Collection[Integer],
+                    classSubst: Object, typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] {
+    if indices.size() < 2 || method.typeParameters().length == 0 || method.isVararg() { return given }
+    foreach p in method.typeParameters() {
+      val lambdas = returning(p.name(), method, indices, given)
+      if lambdas.size() >= 2 {
+        if !fails(typing, node, method, given, classSubst) && !onlySomeNullable(given, lambdas) { return given }
+        val settled = settledFor(typing, node, method, given, lambdas, p.name(), classSubst, typed)
+        if settled != null { return settled as TypedAST.Term[] }
+      }
+    }
+    return given
+  }
+
+private:
+  /** A lambda whose body gives a `String` where the call has a `String?`: its type says what the call has. */
+  static def returning(term: TypedAST.Term, result: TypedAST.Type): TypedAST.Term {
+    val own = resultOf(term.`type`())
+    if own == null || own === result || !(term is TypedAST.NewClosure) { return term }
+    val closure = term as TypedAST.NewClosure
+    val arguments = asApplied(term.`type`()).typeArguments().clone() as TypedAST.Type[]
+    arguments[arguments.length - 1] = result
+    val wide = new TypedAST.NewClosure(asClassType(asType(AppliedTypeViews::appliedType(asApplied(term.`type`()).raw(), arguments))), closure.method(), closure.block())
+    wide.setFrame(closure.frame())
+    wide.setMayContainTry(closure.mayContainTry())
+    wide.setProducesOnlyNull(closure.producesOnlyNull())
+    return wide
+  }
+
+  static def settledFor(typing: Typing, node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: List[Integer], name: String,
+                        classSubst: Object, typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[]? {
+    val others = given.clone() as TypedAST.Term[]
+    var givesNull = false
+    val results = new ArrayList[TypedAST.Type]()
+    foreach i: Integer in lambdas {
+      val result = resultOf(given[i.intValue()].`type`())
+      if result == null { return null }
+      results.add(result as TypedAST.Type)
+      val lambda = given[i.intValue()]
+      if lambda is TypedAST.NewClosure && (lambda as TypedAST.NewClosure).producesOnlyNull() { givesNull = true }
+      others[i.intValue()] = null as TypedAST.Term
+    }
+    val cs = classSubst as Map[String, TypedAST.Type]
+    val before = typing.suppressedErrorCount()
+    val known = typing.withSuppressedReporting(() ->
+      GenericMethodTypeArguments::inferWithoutDefaults(typing, node, method, others, cs, null as TypedAST.Type)) as Map[String, TypedAST.Type]
+    if typing.suppressedErrorCount() != before { return null }
+    val open = new HashSet[String]()
+    foreach p in method.typeParameters() { open.add(p.name()) }
+    foreach candidate: TypedAST.Type in candidates(typing, results, givesNull) {
+      val subst = new HashMap[String, TypedAST.Type](known)
+      subst.put(name, candidate)
+      val attempt = given.clone() as TypedAST.Term[]
+      var fits = true
+      foreach i: Integer in lambdas {
+        if fits {
+          val formal = TypeSubstitution::substituteType(method.arguments()[i.intValue()], cs, subst, false)
+          val errors = typing.suppressedErrorCount()
+          val term: TypedAST.Term? = if LambdaArguments::mentions(formal, open) { null } else {
+            typing.warningReporter_().discarding(() -> typing.withSuppressedReporting(() -> typed.call(i.intValue(), formal))) as TypedAST.Term?
+          }
+          if term == null || typing.suppressedErrorCount() != errors { fits = false } else { attempt[i.intValue()] = returning(term as TypedAST.Term, candidate) }
+        }
+      }
+      if fits && !fails(typing, node, method, attempt, classSubst) { return attempt }
+    }
+    return null
+  }
+}

@@ -512,8 +512,11 @@ public:
                                 classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     if Objects::isNull(params) { return params }
     val settled = settleLambdas(callNode, method, args, params, classSubst, context)
-    if settled !== params || Objects::isNull(expected) { return settled }
-    return retypeClosures(callNode, method, args, params, classSubst, context, expected)
+    if settled !== params { return settled }
+    val retyped = if Objects::isNull(expected) { params } else { retypeClosures(callNode, method, args, params, classSubst, context, expected) }
+    if args.length != retyped.length { return retyped }
+    return host.joinLambdas(callNode, method, retyped, CallParts::lambdasAt(args), classSubst,
+      (i: Int, slot: TypedAST.Type) -> host.typed(args[i], context, slot))
   }
 
   /** `[1, 2]` in `Option::some([1, 2])`: a `List[Long]` when an `Option[List[Long]]` is expected. */

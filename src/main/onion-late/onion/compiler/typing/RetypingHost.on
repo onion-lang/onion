@@ -13,6 +13,10 @@ public:
     calls.typed(expr, context, expected)
   def typedQuietly(expr: AST.Expression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =
     typing.withSuppressedReporting(() -> calls.typed(expr, context, expected))
+  /** The arguments with lambdas that return one type parameter typed for what they join to. */
+  def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer], classSubst: Object,
+                  typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
+    LambdaJoin::joined(typing, node, method, given, lambdas, classSubst, typed)
   def suppressedErrorCount(): Long =
     typing.suppressedErrorCount()
   def candidates(sourceType: TypedAST.ObjectType, name: String, filter: java.util.function.Predicate[TypedAST.Method]): TypedAST.Method[] {

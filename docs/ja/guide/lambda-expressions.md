@@ -101,6 +101,15 @@ val steps: List[(Int) -> Int] = []
 steps << (x -> x + 1)
 ```
 
+同じ型引数を返す2つのラムダは、`if` の枝と同じように型を合わせます。
+
+```onion
+val r: Result[List[Int], String] = Result::ok([1, 2])
+val xs = r.fold(e -> [], xs -> xs)              // List[Int]
+val first = r.fold(e -> null, xs -> xs[0])      // Int?
+val mean = r.fold(e -> 0, xs -> xs.sum() / 2.0) // Double
+```
+
 型が与えられていない場合はパラメータ型を明示する必要があります：
 
 ```onion

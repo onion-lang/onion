@@ -163,6 +163,8 @@ s[..1]               // "he"（先頭から）
 s.getBytes()[0..3]   // 4要素の新しい Byte[]
 ```
 
+`a + b` は、同じ型の2つの配列をつないだ新しい配列です。リストの `+` と同じです。
+
 範囲外の位置は、`s[9]` と同じく `IndexOutOfBoundsException` になります。はみ出した分を
 切り詰めたいときは `xs.slice(from, to)` か `Strings::substring(s, from, to)` を使います。
 

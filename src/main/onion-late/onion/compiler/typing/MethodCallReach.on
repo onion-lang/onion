@@ -149,6 +149,9 @@ public:
   // ---- candidates and overloads
   def candidates(target: TypedAST.ObjectType, name: String, isStatic: Boolean): java.util.TreeSet[TypedAST.Method] =
     MethodCallGlue::candidates(calls, target, name, isStatic)
+  /** Whether `target` has neither a method nor an extension of that name. */
+  def lacksMethod(target: TypedAST.ObjectType, name: String): Boolean =
+    !hasInstanceCandidate(target, name) && (calls.extensionsNamed(target, name, false) as TypedAST.ExtensionMethodDefinition[]).length == 0
   def hasInstanceCandidate(target: TypedAST.ObjectType, name: String): Boolean {
     foreach m in MethodResolution::candidatesOf(target, name, typing.table_()) {
       if calls.isInstanceMethod(m) { return true }

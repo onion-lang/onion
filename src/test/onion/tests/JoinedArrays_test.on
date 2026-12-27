@@ -1,0 +1,66 @@
+import { regression.ShellSuite }
+
+/** `bytes + more`, `do` over a class with `flatMap`, `toBigDecimal`, and the hints that came with them. */
+class JoinedArraysSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+  def said(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("two arrays of one type") {
+      assertEquals("[1, 2, 3] 4 3", output("""val ns = new Int[] {1} + new Int[] {2, 3}
+val words = "a b".split(" ") + "c d".split(" ")
+var bytes = "a".getBytes()
+bytes += "bc".getBytes()
+println(ns.toList.toString() + " " + words.length + " " + bytes.length)"""))
+    }
+
+    test("the type written down decides, not the one at run time") {
+      assertEquals("[C(n=1), Q(n=2)]", output("""sealed interface S {}
+record C(n: Int) conforms S
+record Q(n: Int) conforms S
+def a(): S[] = new C[] {new C(1)}
+def b(): S[] = new Q[] {new Q(2)}
+println((a() + b()).toList)"""))
+    }
+
+    test("two types, and one that may be null, stay errors") {
+      assertEquals(["E0001"], codes("val x = new Int[] {1} + \"a\".split(\" \")"))
+      assertEquals(["E0070"], codes("def f(a: Int[]?): Int[] = a + new Int[] {1}"))
+    }
+
+    test("do over a class with flatMap") {
+      val reader = """class Reader[T](val run: String -> T) {
+public:
+  def flatMap[U](f: T -> Reader[U]): Reader[U] = new Reader[U]((s) -> f(this.run(s)).run(s))
+  def map[U](f: T -> U): Reader[U] = new Reader[U]((s) -> f(this.run(s)))
+}
+"""
+      assertEquals("6", output(reader + "val p = do[Reader] { a <- new Reader[Int]((s) -> s.length); b <- new Reader[Int]((s) -> 2); yield a * b }\nprintln(p.run(\"abc\"))"))
+    }
+
+    test("a class without flatMap is told so") {
+      val box = "class Box[T](val v: T) {\npublic:\n  def map[U](f: T -> U): Box[U] = new Box[U](f(v))\n}\n"
+      val program = box + "val p = do[Box] { a <- new Box[Int](1); b <- new Box[Int](2); yield a + b }"
+      assertEquals(["E0118"], codes(program))
+      assert(said(program).contains("`flatMap`"))
+    }
+
+    test("toBigDecimal") {
+      assertEquals("3.1 10", output("println(\"\" + (0.1.toBigDecimal() + 3.toBigDecimal()) + \" \" + 5L.toBigDecimal() * 2)"))
+    }
+
+    test("what to write instead") {
+      assert(said("var x = null\nx = \"a\"").contains("var x: String? = null"))
+      assert(said("def f(c: AutoCloseable): void {\n  try (c) { println(1) }\n}").contains("try (val r = c)"))
+      assert(said("class A {\n  type T = Int\n}").contains("`type`"))
+      assert(said("enum E derive!(Json) { A, B }").contains("shape doc = json"))
+      assert(said("def f(): (Pair[String, Int])? = null").contains("`Pair[String, Int]?`"))
+      assert(said("println(5.coerceIn(1, 3))").contains("clamp"))
+      assert(said("println(2.5.coerceAtLeast(1.0))").contains("max"))
+      assert(said("println(5L.coerceAtMost(3L))").contains("min"))
+    }
+  }
+}
+new JoinedArraysSpec().run()

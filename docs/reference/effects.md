@@ -68,7 +68,7 @@ The table covers:
 - **The standard library, all of it.** The classes with effects are `Files`, `FileWatcher`, `FileResource`, `Csv`,
   `Proc`, `Http`, `HttpResource`, `Config`, `IO`, `Terminal`, `Cli`, `DateTime`, `Timing`, `Rand`,
   `OnionMath`, `Archive`, `Db`, `Migration`, `Migrations`, `Schema`, `Seeds`, `Net`, `Server`,
-  `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Retry`, `Cache`, `Future`, `Concurrent`,
+  `WebApi`, `Sessions`, `RateLimit`, `Hash`, `Crypt`, `Jwt`, `Retry`, `Cache`, `Future`, `Concurrent`,
   `Cron`, `Mail`, `Log` and `ToolCli`. Among the built-in extension methods, `getOrPut` on a `Map`
   (`onion.prelude.Extension$Map_K_V`) is `mutate`.
 - **Common JDK values and collections**, and `java.time`, whose `now` methods are `clock`.

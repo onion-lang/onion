@@ -228,6 +228,20 @@ Onion の record でフィールド名を変えてファイルを書き直すと
 - **本番**ではビルド結果を配信します。`server.spa("web/dist")` です。
 - `Long` は画面では `number` です。正確に表せるのは 2^53 までです。
 
+## OpenAPI
+
+`api.openapi(title, version)` は、同じルートを OpenAPI 3.1 の文書にします。API の説明ページ、ほかの言語の
+クライアント、ゲートウェイなどが読みます。
+
+```onion
+server.get("/openapi.json") { req -> Server::json(api.openapi("Todos", "1.0")) }
+```
+
+- record と enum は、それぞれの名前のスキーマになります。
+- `Search::doc().describe("text", "Words to look for")` と書くと、文書に説明が入ります。
+- エラーは、サーバが返す problem JSON として説明されます。
+- このアドレスを開ける人は、API の全体を読めます。公開しない API では、確認を加えてください。
+
 ## 画面の配信
 
 `server.spa(directory)` は、アプリのファイルと、画面が自分でルーティングするアドレスへの `index.html` を

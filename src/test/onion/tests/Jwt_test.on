@@ -1,0 +1,119 @@
+import { regression.ShellSuite }
+
+/** `onion.Jwt`: signed tokens, with a shared key, with key pairs, and with a published key set. */
+class JwtSpec extends ShellSuite {
+public:
+  def this {
+    test("a token signed with a secret is read back") {
+      check("""
+        val tokens = Jwt::secret(KEY)
+        val text = tokens.sign(["sub": "42", "admin": true], 60L)
+        val claims = tokens.verify(text).get()
+        println(claims["sub"])
+        println(claims["admin"])
+        println(text.split("\\.").length)
+        val strings = ["sub": "7"]
+        println(tokens.verify(tokens.sign(strings, 60L)).get()["sub"])
+      """, "42\ntrue\n3\n7\n")
+    }
+
+    test("a changed token, another key and a text that is no token are refused") {
+      check("""
+        val tokens = Jwt::secret(KEY)
+        val parts = tokens.sign(["sub": "42"], 60L).split("\\.")
+        val forged = parts[0] + "." + Codec::base64UrlEncode("{\"sub\":\"1\",\"exp\":99999999999}") + "." + parts[2]
+        println(tokens.verify(forged).getError())
+        println(Jwt::secret(KEY + "x").verify(parts[0] + "." + parts[1] + "." + parts[2]).getError())
+        println(tokens.verify("hello").getError())
+        println(tokens.verify("a.b.c").getError())
+        println(tokens.verify("").getError())
+      """, "SIGNATURE\nSIGNATURE\nMALFORMED\nMALFORMED\nMALFORMED\n")
+    }
+
+    test("a token cannot choose its algorithm") {
+      check("""
+        val body = Codec::base64UrlEncode("{\"sub\":\"1\",\"exp\":99999999999}")
+        val none = Codec::base64UrlEncode("{\"alg\":\"none\"}") + "." + body + "."
+        println(Jwt::secret(KEY).verify(none).getError())
+        val p = pair("RSA", 2048)
+        // The old trick: the public key, which everybody has, used as an HS256 secret.
+        val mixed = Jwt::secret(pem("PUBLIC", p.getPublic())).sign(["sub": "1"], 60L)
+        println(Jwt::publicKey(pem("PUBLIC", p.getPublic())).verify(mixed).getError())
+      """, "SIGNATURE\nSIGNATURE\n")
+    }
+
+    test("the time, the issuer and the audience are checked") {
+      check("""
+        val tokens = Jwt::secret(KEY)
+        println(tokens.verify(tokens.sign(["sub": "1"], -5L)).getError())
+        println(tokens.leeway(60L).verify(tokens.sign(["sub": "1"], -5L)).isOk())
+        println(tokens.verify(tokens.sign(["nbf": 99999999999L], 60L)).getError())
+        val ours = tokens.issuer("a").audience("web")
+        println(ours.verify(ours.sign(["sub": "1"], 60L)).isOk())
+        println(ours.verify(tokens.sign(["aud": "web"], 60L)).getError())
+        println(ours.verify(tokens.sign(["iss": "a"], 60L)).getError())
+        println(ours.verify(tokens.sign(["iss": "a", "aud": ["app", "web"]], 60L)).isOk())
+      """, "EXPIRED\ntrue\nEARLY\ntrue\nISSUER\nAUDIENCE\ntrue\n")
+    }
+
+    test("RSA and P-256 key pairs sign, and the public key alone checks") {
+      check("""
+        foreach (kind, size) in [new Pair("RSA", 2048), new Pair("EC", 256)] {
+          val p = pair(kind, size)
+          val open = pem("PUBLIC", p.getPublic())
+          val text = Jwt::keyPair(pem("PRIVATE", p.getPrivate()), open).sign(["sub": kind], 60L)
+          println(Jwt::publicKey(open).verify(text).get()["sub"])
+          println(Jwt::publicKey(pem("PUBLIC", pair(kind, size).getPublic())).verify(text).getError())
+        }
+      """, "RSA\nSIGNATURE\nEC\nSIGNATURE\n")
+    }
+
+    test("a key set is read, and keys of other kinds in it are passed over") {
+      check("""
+        val p = pair("RSA", 2048)
+        val key = p.getPublic() as java.security.interfaces.RSAPublicKey
+        val n = Codec::base64UrlEncodeBytes(key.getModulus().toByteArray())
+        val e = Codec::base64UrlEncodeBytes(key.getPublicExponent().toByteArray())
+        val set = Json::stringify(["keys": [["kty": "OKP", "crv": "Ed25519", "x": "AA"], ["kty": "RSA", "kid": "one", "use": "sig", "n": n, "e": e]]])
+        val text = Jwt::keyPair(pem("PRIVATE", p.getPrivate()), pem("PUBLIC", key)).sign(["sub": "7"], 60L)
+        println(Jwt::keySet(set).verify(text).get()["sub"])
+      """, "7\n")
+    }
+
+    test("a record is the claims") {
+      check("""
+        record User(sub: String, admin: Boolean) { shape doc = json }
+        val tokens = Jwt::secret(KEY)
+        println(tokens.verify(tokens.sign(new User("42", true), User::doc(), 60L), User::doc()).get())
+        println(tokens.verify(tokens.sign(["sub": "42"], 60L), User::doc()).getError())
+      """, "User(sub=42, admin=true)\nMALFORMED\n")
+    }
+
+    test("a mistake with a key says what is wrong") {
+      check("""
+        def said(f: () -> Object): void { try { f.call(); println("nothing") } catch e: RuntimeException { println(e.message()) } }
+        said(() -> Jwt::secret("short"))
+        said(() -> Jwt::publicKey("nonsense"))
+        said(() -> Jwt::keySet("[]"))
+        said(() -> Jwt::publicKey(pem("PUBLIC", pair("RSA", 2048).getPublic())).sign(["a": 1], 1L))
+      """, "Jwt.secret: the key needs at least 32 bytes, got 5\nJwt: expected a PEM text with `BEGIN PUBLIC KEY`\n" +
+        "Jwt.keySet: expected a JSON object with `keys`\nJwt.sign: a public key can only check tokens\n")
+    }
+  }
+
+  def check(body: String, expected: String): void {
+    val run = captureScript("""
+val KEY: String = "0123456789abcdef0123456789abcdef"
+def pair(kind: String, size: Int): java.security.KeyPair {
+  val made = java.security.KeyPairGenerator::getInstance(kind)
+  made.initialize(size)
+  made.generateKeyPair()
+}
+def pem(what: String, key: java.security.Key): String =
+  "-----BEGIN " + what + " KEY-----\n" + Codec::base64EncodeBytes(key.getEncoded()) + "\n-----END " + what + " KEY-----\n"
+""" + body, "None", [])
+    assertEquals(expected, run.output().replace("\r\n", "\n"))
+  }
+}
+
+new JwtSpec().run()

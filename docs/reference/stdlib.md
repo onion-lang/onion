@@ -345,6 +345,7 @@ val e: Double = Math::E         // 2.71828...
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
 2.9.toInt()             // 2, also toLong, toDouble
+0.1.toBigDecimal()      // exactly 0.1; also of an Int or a Long
 ```
 
 - `abs` and `pow` of an `Int` or a `Long` throw `ArithmeticException` when the result does not fit.
@@ -2468,6 +2469,40 @@ Crypt::decrypt(key, hidden)                     // "4111-1111"
 - A text that is not a key throws `IllegalArgumentException`.
 - For the password a person signs in with, use `Hash::password`. It cannot be turned back.
 
+## Jwt Module
+
+Signed tokens (`onion.Jwt`, JSON Web Tokens): a server hands one out, and a later request proves with it who sent it.
+Sign-in services such as Google answer with one too.
+
+```onion
+import { onion.Result.Ok; onion.Result.Err }
+
+val tokens = Jwt::secret(System::getenv("TOKEN_KEY")!!).issuer("https://example.com")
+val text = tokens.sign(["sub": "42"], 3600L)     // good for an hour
+
+tokens.verify(text) match {
+  case Ok(claims) => println("user #{claims["sub"]}")
+  case Err(problem) => println("refused: #{problem}")
+}
+```
+
+| Call | Use |
+|---|---|
+| `Jwt::secret(key)` | One secret of 32 bytes or more signs and checks (HS256). `Crypt::newKey()` makes one |
+| `Jwt::keyPair(privatePem, publicPem)` | Signs with a private key: RS256 for RSA, ES256 for P-256 |
+| `Jwt::publicKey(pem)` | Checks only |
+| `Jwt::keySet(json)` | Checks with the key set (JWKS) a sign-in service publishes |
+| `.issuer(name)`, `.audience(name)` | Written into each token, and required of each one checked |
+| `.leeway(seconds)` | Allows for clocks that differ |
+| `sign(user, User::doc(), 3600L)` | A record's components as the claims |
+| `verify(text, User::doc())` | The claims as a record |
+
+`verify` gives a `Result`. The error is a `Jwt.Problem`: `MALFORMED`, `SIGNATURE`, `EXPIRED`, `EARLY`, `ISSUER` or `AUDIENCE`.
+
+- Anyone can read a token. It is signed, not encrypted.
+- Nobody can take a token back before it ends. For the pages of your own server, `Sessions` is the better fit.
+- Your keys decide the algorithm, never the token. A token without an end (`exp`) is refused.
+
 ## Stats Module
 
 Numeric aggregation over a list of numbers (`onion.Stats`). `sum` is exact for the
@@ -3640,6 +3675,7 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
 | `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
 | `typescript()`, `javascript()` | the browser's client, with and without types |
+| `openapi(title, version)` | the routes added so far as an OpenAPI 3.1 document, in JSON |
 | `allowOrigin(origin)` | lets an app served from another origin call the API |
 
 The client is also served as `client.js` under the prefix. The guide is

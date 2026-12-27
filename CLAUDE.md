@@ -221,7 +221,7 @@ Source Files (.on)
 - `Mail` - `Mail::server(host, 587).login(user, password).send(Mail::message(from, to, subject, text).attach(path))`; encrypted or not sent
 - `Net` - TCP sockets (connect, listen)
 - `Server` - HTTP server: `srv.get("/todos/:id") { req -> ... req.param("id") }` (also post/put/delete/patch), `files(prefix, dir)`, bytes, cookies, a 10 MiB body limit; `spa(dir)`, `use { req, next -> }`, `throw Server::failure(404, "...")`; `webSocket("/rooms/:id") { socket -> socket.onText { text -> ... } }`; `req.params(Search::doc())` reads the query as a record. It speaks HTTP/1.1 itself (`HttpWire.on`)
-- `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
+- `WebApi` - Typed JSON API for a single-page app: `server.api("/api").post("/todos").takes(Draft::doc()).returns(Todo::doc()) { req, draft -> ... }`; `typescript()` writes the browser's client, `openapi(title, version)` an OpenAPI 3.1 document, `.query(Search::doc())` types the query, `events(path, shape)` pushes over WebSocket or SSE (guide: `docs/guide/web-apps.md`). There is no HTML template language on purpose. `onion new --web` starts one
 - `Sessions` - Who is signed in, by a cookie: `new Sessions[T]()`, then `start(req, value)`, `find(req)`, `require(req)` (401), `end(req)`; passwords are `Hash::password` / `Hash::checkPassword`; `Sessions::database(db)` outlives a restart
 - `RateLimit` - `new RateLimit(10, 900L)`: `take(key)` counts a try and is a 429 past the limit, `clear(key)` starts over
 - `Proc` - Subprocess execution (run, capture; `Proc::command(..).eachLine { l -> }` as the output arrives, `.start()` for one that keeps running)
@@ -239,6 +239,7 @@ Source Files (.on)
 - `Codec` - Base64/hex/URL encoding and decoding
 - `Hash` - Cryptographic and checksum digests (md5, sha256, ...), `hmacSha256(key, text)`, `same(a, b)` in constant time
 - `Crypt` - Encryption with a shared key (`newKey`, `encrypt`, `decrypt`: null when the key or the text is wrong)
+- `Jwt` - Signed tokens (JWT): `Jwt::secret(key).sign(["sub": "42"], 3600L)`, `verify(text)` gives a `Result` with `EXPIRED`, `SIGNATURE`...; `keyPair`, `publicKey`, `keySet` (JWKS), `.issuer`, `.audience`
 - `Outcome`, `Defect` - Reading external data: a value, or every reason it could not be read
 - `Pair` - Two values with their own types, `record Pair[A, B](first: A, second: B)`; what `xs.zip(ys)` gives
 - `Origin` - Where a value came from, in the text it was read out of

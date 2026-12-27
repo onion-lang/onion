@@ -10,7 +10,7 @@ import {
   onion.Range
 }
 
-/** Behind `a[1..3]` on an array and `f(xs...)`. */
+/** Behind `a[1..3]` on an array `a + b` on two arrays, and `f(xs...)`. */
 final class ArrayParts {
 public:
   /**
@@ -28,6 +28,16 @@ public:
     val part = Array::newInstance(component, end - from)
     System::arraycopy(array, from, part, 0, end - from)
     return part
+  }
+
+  /** `a + b` for two arrays of one type, that of `empty`: a new array with the elements of both. */
+  static def plus(empty: Object, a: Object, b: Object): Object {
+    val first = Array::getLength(a)
+    val second = Array::getLength(b)
+    val all = Array::newInstance(empty.getClass().getComponentType(), first + second)
+    System::arraycopy(a, 0, all, 0, first)
+    System::arraycopy(b, 0, all, first, second)
+    return all
   }
 
   /** What `f(1, xs...)` hands to a `T...` parameter: `before`, an array of `T`, and the elements of `rest` after it. */

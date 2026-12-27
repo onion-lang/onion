@@ -772,7 +772,8 @@ do[List]   { x <- [1, 2]; y <- ["a", "b"]; yield x + y }   // comprehension
 `x <- e; rest` desugars to `e.bind((x) -> rest)`; a binding followed
 directly by the final `yield e2` becomes `e.map((x) -> e2)`. Any type with
 `bind`/`map` (instance or extension methods) is do-able: `Option`,
-`Result`, `Future`, `List` (comprehension), and user types. Works at the
+`Result`, `Future`, `List` (comprehension), and user types. A class of your own
+may call `bind` `flatMap`. Works at the
 script top level too.
 
 ### Scheme-Prefixed Literals

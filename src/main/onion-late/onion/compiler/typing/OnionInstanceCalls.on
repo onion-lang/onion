@@ -57,6 +57,12 @@ public:
       if branching != null { return host.bidirectional(call, held, function, context, expected, branching as Object) }
       return typeMethodCallOnObject(call, held, function, params as TypedAST.Term[], context, expected)
     }
+    // A step of `do[M]` where M spells `bind` as `flatMap`.
+    if node.name() == "bind" && args.size() == 1 && CallParts::isClosure(args[0]) && CallParts::closure(args[0]).isDoStep() &&
+        host.lacksMethod(r.targetType(), "bind") && !host.lacksMethod(r.targetType(), "flatMap") {
+      val call = new AST.MethodCall(node.location(), node.target(), "flatMap", args, node.typeArgsList())
+      return host.bidirectional(call, r.term(), r.targetType(), context, expected, untyped)
+    }
     if branching != null { return host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object) }
     return typeMethodCallOnObject(node, r.term(), r.targetType(), params as TypedAST.Term[], context, expected)
   }

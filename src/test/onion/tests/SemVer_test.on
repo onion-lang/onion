@@ -1,0 +1,76 @@
+import { onion.test.FunSuite }
+
+class SemVerSpec extends FunSuite {
+  def takes(range: String, yes: List[String], no: List[String]): void {
+    foreach v in yes { assert(SemVer::of(v).satisfies(range), range + " takes " + v) }
+    foreach v in no { assert(!SemVer::of(v).satisfies(range), range + " refuses " + v) }
+  }
+
+public:
+  def this {
+    test("the order of the specification, pre-releases included") {
+      val order = ["0.9.9", "1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2",
+        "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.9.2", "1.10.0", "2.0.0"].map { s -> SemVer::of(s) }
+      assertEquals(order.reversed().sort(), order)
+      assert(order[9] < order[10])
+      assert(SemVer::of("1.0.0-99999999999999999999") < SemVer::of("1.0.0-a"))
+    }
+
+    test("the parts, and the text again") {
+      val v = SemVer::of("v2.1.3-rc.1+build.5")
+      assertEquals([v.major(), v.minor(), v.patch()], [2L, 1L, 3L])
+      assertEquals([v.preRelease(), v.build(), v.release().toString()], ["rc.1", "build.5", "2.1.3"])
+      assertEquals(v.toString(), "2.1.3-rc.1+build.5")
+      assertEquals(v, SemVer::of("2.1.3-rc.1"))
+      assertEquals(v.hashCode(), SemVer::of("2.1.3-rc.1").hashCode())
+      assert(v != SemVer::of("2.1.3"))
+    }
+
+    test("what is no version") {
+      foreach bad in ["", "1", "1.2", "1.2.3.4", "01.2.3", "1.2.3-", "1.2.3-01", "1.2.3-a..b", "1.2.3+", "1.2.x", "-1.2.3", "99999999999999999999.0.0"] {
+        assert(SemVer::parse(bad) == null, bad)
+      }
+      assert(SemVer::parse(null) == null)
+      intercept(IllegalArgumentException::class) { SemVer::of("nightly") }
+      intercept(IllegalArgumentException::class) { SemVer::of(1L, -1L, 0L) }
+    }
+
+    test("the next version") {
+      val v = SemVer::of("1.4.2")
+      assertEquals([v.nextMajor(), v.nextMinor(), v.nextPatch()].map { n -> n.toString() }, ["2.0.0", "1.5.0", "1.4.3"])
+      val rc = SemVer::of("2.0.0-rc.1")
+      assertEquals([rc.nextMajor(), rc.nextMinor(), rc.nextPatch()].map { n -> n.toString() }, ["2.0.0", "2.0.0", "2.0.0"])
+      assertEquals(SemVer::of("2.1.3-rc.1").nextMajor().toString(), "3.0.0")
+      assertEquals(v.withPreRelease("beta.1").toString(), "1.4.2-beta.1")
+      intercept(IllegalArgumentException::class) { v.withPreRelease("a b") }
+    }
+
+    test("ranges") {
+      takes("^1.2.3", ["1.2.3", "1.9.0"], ["1.2.2", "2.0.0", "2.0.0-rc.1", "1.3.0-beta"])
+      takes("^0.2.3", ["0.2.3", "0.2.9"], ["0.3.0"])
+      takes("^0.0.3", ["0.0.3"], ["0.0.4"])
+      takes("^0", ["0.0.1", "0.9.0"], ["1.0.0"])
+      takes("~1.2.3", ["1.2.3", "1.2.9"], ["1.3.0"])
+      takes("~1", ["1.0.0", "1.9.0"], ["2.0.0"])
+      takes("1.2", ["1.2.0", "1.2.9"], ["1.3.0", "1.1.9"])
+      takes("1.2.x", ["1.2.7"], ["1.3.0"])
+      takes("=1.2.3", ["1.2.3", "1.2.3+b"], ["1.2.4"])
+      takes(">1.2", ["1.3.0"], ["1.2.9"])
+      takes("<=1.2", ["1.2.9", "0.1.0"], ["1.3.0"])
+      takes(">=1.2 <3", ["1.2.0", "2.9.9"], ["3.0.0", "1.1.9"])
+      takes(">= 1.2, < 3", ["1.2.0"], ["3.0.0"])
+      takes("1.x || >=3", ["1.5.0", "3.0.0", "4.0.0"], ["2.0.0"])
+      takes("*", ["0.0.1", "9.9.9"], ["1.0.0-a"])
+      takes(">=2.0.0-rc.1", ["2.0.0-rc.2", "2.0.0", "2.1.0"], ["2.0.0-beta", "2.1.0-beta"])
+    }
+
+    test("a text that is no range says so, wherever the mistake is") {
+      foreach bad in ["", "one", "^", "1.2.3 - 2.0.0", "1.x.3", ">=1.2-rc", "9 || oops", "9 oops", "||", "1.2.3-01"] {
+        val e = intercept(IllegalArgumentException::class) { SemVer::of("1.0.0").satisfies(bad) }
+        assert(e.message()!!.contains(bad), bad)
+      }
+    }
+  }
+}
+
+new SemVerSpec().run()

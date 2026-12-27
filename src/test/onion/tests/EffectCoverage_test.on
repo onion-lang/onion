@@ -5,6 +5,7 @@ import {
   java.util.regex.Pattern
   onion.compiler.effects.EffectInference
   onion.compiler.effects.EffectTable
+  onion.compiler.typing.ExtensionContainers
   regression.ReferenceSuite
 }
 
@@ -76,6 +77,12 @@ public:
       foreach name in library() {
         uncovered(Class::forName("onion." + name), exact, parsed.wildcard().keySet(), missing)
       }
+      assert(missing.isEmpty(), "Missing entries " + missing)
+    }
+
+    test("the table covers the methods of numbers, lists and the other built-in types") {
+      val wildcard = EffectTable::parseLines(Files::readAllLines(repo(table))).wildcard().keySet()
+      val missing = ExtensionContainers::prelude().toList.filter { name -> name !in wildcard }
       assert(missing.isEmpty(), "Missing entries " + missing)
     }
 

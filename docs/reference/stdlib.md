@@ -12,7 +12,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **Archives** | `Archive` (zip, tar, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels), `Cron` (work at given times) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), [`Lazy`](#lazy) (one value at a time), `Pair` (two typed values) |
-| **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
+| **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex`, `SemVer` (version numbers) |
 | **Numbers** | [number methods](#number-methods) (`n.abs()`, `d.round(2)`), `Math`, `OnionMath` (hyperbolic trig, `clamp`, `hypot`), `Stats` (sum/average/median/stddev), `Format` (grouping, bytes, durations) |
 | **Data formats** | `Json`, `Yaml`, `Toml`, `Xml`, `Csv`, `Config` (dot-notation config access) |
 | **Encoding** | `Codec` (base64/hex/url), `Hash` (md5/sha256/…) |
@@ -2487,6 +2487,42 @@ page.resolve("../groups")        // https://api.example.com/v1/groups
 
 A `Url` never changes: each of these gives another one. Pass it to `Http` as a text: `Http::get(u.toString())`.
 
+## SemVer Module
+
+Version numbers, compared as people mean them (`onion.SemVer`, Semantic Versioning 2.0).
+
+```onion
+SemVer::of("1.10.0") > SemVer::of("1.9.2")          // true; as texts, "1.10.0" comes first
+SemVer::of("2.0.0-rc.1") < SemVer::of("2.0.0")      // true: a pre-release comes first
+
+val newest = ["v1.9.2", "v1.10.0", "nightly"].mapNotNull { tag -> SemVer::parse(tag) }.sort().last
+SemVer::of("1.4.2").nextMinor()                       // 1.5.0
+SemVer::of("1.4.2").satisfies("^1.2")                 // true
+```
+
+| Call | Result |
+|---|---|
+| `SemVer::parse(text)` | The version in `1.4.0`, `v1.4.0` or `2.0.0-rc.1+build.5`; `null` for any other text |
+| `SemVer::of(text)`, `SemVer::of(1L, 4L, 0L)` | The same, but throws `IllegalArgumentException` |
+| `v.major()`, `v.minor()`, `v.patch()` | The three numbers, as `Long` |
+| `v.preRelease()`, `v.build()`, `v.isPreRelease()` | `"rc.1"` and `"build.5"`; empty when there is none |
+| `v.nextMajor()`, `v.nextMinor()`, `v.nextPatch()` | The next version of that kind |
+| `v.withPreRelease("rc.1")`, `v.release()` | With another pre-release, or with none |
+| `v.satisfies(range)` | Whether a range takes it |
+
+A range is written as npm and Cargo do:
+
+| Range | Takes |
+|---|---|
+| `^1.2.3` | 1.2.3 up to 2.0.0. `^0.2.3` ends at 0.3.0 |
+| `~1.2.3` | 1.2.3 up to 1.3.0 |
+| `1.2`, `1.2.x` | Any 1.2 |
+| `>=1.2 <3` | Both. A comma does as well as a space |
+| `1.x \|\| >=3` | Either |
+
+A pre-release is taken only where the range names one of the same version: `>=2.0.0-rc.1` takes `2.0.0-rc.2`, but not
+`2.1.0-beta`. The build takes no part in `==` and `<`.
+
 ## Crypt Module
 
 Encrypts a text or bytes with a key both sides hold (`onion.Crypt`, AES-256-GCM).
@@ -2680,6 +2716,15 @@ Text::diff("a\nb\nc\n", "a\nB\nc\n")
 //  c
 
 Files::writeText("fix.patch", Text::diff(before, after, "a/app.conf", "b/app.conf"))
+```
+
+`Text::closest(word, words)` finds what a mistyped word was meant to be, and `Text::slug(title)` makes a part of an
+address or a file name out of a title:
+
+```onion
+Text::closest("stauts", ["start", "status", "stop"])   // "status"; null when none is close
+Text::distance("kitten", "sitting")                      // 3 letters to change
+Text::slug("Crème Brûlée, 2 ways!")                      // "creme-brulee-2-ways"
 ```
 
 `wrap`, `indent`, `dedent` and `table` are also builtin extension methods on their receiver (`String` for

@@ -212,13 +212,14 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
 - `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
-- `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)。`Text::diff(before, after)` は `diff -u` と同じ形の差分
+- `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)。`Text::diff(before, after)` は `diff -u` と同じ形の差分。`Text::closest(word, words)` は打ち間違いの候補、`Text::slug(title)`
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、percentile、mode、stddev、correlation)
 - `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長、`parseDuration("1h30m")`)
 - `Yaml`, `Toml`, `Csv` - YAML 1.2（入れ子、アンカー、`parseAll`）、TOML 1.0およびRFC 4180 CSVのパース/シリアライズ
 - `Xml` - `Xml::parse(text)` が `Xml.Element`（`child`、`children`、`all`、`attribute`、`text`、`textOf`）を返す。`stringify`、`pretty`。テキストが指すファイルやアドレスは開かない
 - `Config` - パース済みJSONに対するドット記法での設定アクセス
+- `SemVer` - バージョン番号: `SemVer::of("1.10.0") > SemVer::of("1.9.2")`、`v.satisfies("^1.2")`、`nextMinor()`。`SemVer::parse` は不正なら null
 - `Url` - Webのアドレスを部品で扱う: `Url::of(base).child(name).withQuery("page", 2)`、`query(name)`、`resolve(link)`。`Url::parse` は不正なら null
 - `Codec` - Base64/hex/URLエンコード・デコード
 - `Hash` - 暗号学的/チェックサムダイジェスト (md5, sha256, ...)、`hmacSha256(key, text)`、時間が一定の比較 `same(a, b)`

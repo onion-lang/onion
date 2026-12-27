@@ -94,6 +94,7 @@ public:
     if found == "{" && before.trim().endsWith("}") && TwoLambdas.matcher(before).find() {
       return hint("f { ... } { ... }", "f({ ... }, { ... })")
     }
+    if found == "::" && afterValue { return hint("f(x)::m", "{ v -> f(x).m(v) }") }
     if found == "mod" && afterValue { return hint("a mod b", "a % b` / `Math::floorMod(a, b)") }
     if found == "then" && afterValue { return hint("if c then a else b", "if c { a } else { b }") }
     if found == "*" && before.endsWith("*") { return hint("a ** b", "a.pow(b)") }

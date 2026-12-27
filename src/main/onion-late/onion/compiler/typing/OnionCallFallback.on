@@ -64,15 +64,11 @@ public:
    * and an unqualified `m(...)` on the current class (#232); `super.f(..)` passes `buildCall` (#2674).
    */
   def typeCallCore(node: AST.Node, name: String, args: List[AST.Expression], argList: Object, target: TypedAST.Term,
-                   targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type, untyped: Object,
+                   targetType: TypedAST.ObjectType, context: LocalContext, expected: TypedAST.Type, lambdas: Object,
                    buildCall: ResolvedCallBuilder): TypedAST.Term {
     val buildCallOrNull: ResolvedCallBuilder? = buildCall
     // The error count before any lambda body is typed (#316).
     val problemsBefore = host.problemCount()
-    val preOrNull: TypedAST.Term[]? = host.typePreliminaryParams(argList, context, untyped)
-    if preOrNull == null { return Absent::noTerm() }
-    val pre = preOrNull as TypedAST.Term[]
-
     // The candidate set is memoized per compilation; only the instance methods are kept.
     val candidates = new ArrayList[TypedAST.Method]()
     foreach m in host.candidatesOf(targetType, name) {
@@ -94,6 +90,11 @@ public:
       }
     }
 
+    val untyped = MethodCallGlue::lambdasForInterfaces(lambdas, args, candidates)
+    val preOrNull: TypedAST.Term[]? = host.typePreliminaryParams(argList, context, untyped)
+    if preOrNull == null { return Absent::noTerm() }
+    val pre = preOrNull as TypedAST.Term[]
+
     // Only an explicit `obj.m(...)` tries extension methods; the unqualified path has its own fallbacks.
     val isQualified = node is AST.MethodCall
     if candidates.isEmpty() {
@@ -112,6 +113,8 @@ public:
         val viaExtension: TypedAST.Term? = host.tryExtensionBidirectional(node as AST.MethodCall, target, targetType, context, expected, untyped)
         if viaExtension != null { return viaExtension as TypedAST.Term }
       }
+      val every = MethodCallGlue::allLambdas(untyped, args)
+      if every != null { return typeCallCore(node, name, args, argList, target, targetType, context, expected, every as Object, buildCall) }
       reportNotFound(node, name, args, argList, targetType, CallSupportGlue::knownArgumentTypes(pre), pre, problemsBefore)
       return Absent::noTerm()
     }

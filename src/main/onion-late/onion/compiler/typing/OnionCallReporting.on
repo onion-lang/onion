@@ -228,6 +228,15 @@ public:
   }
 
   def reportIllegalMethodCall(node: AST.Node, method: TypedAST.Method, name: String): void {
+    // `n.toString(2)`: the hint names the base that was written.
+    if node is AST.MethodCall {
+      foreach arg in (node as AST.MethodCall).argsList() {
+        if arg is AST.IntegerLiteral {
+          host.report(SemanticError::ILLEGAL_METHOD_CALL, node, Items::of(method.affiliation(), name, method.arguments(), (arg as AST.IntegerLiteral).value()))
+          return
+        }
+      }
+    }
     host.report(SemanticError::ILLEGAL_METHOD_CALL, node, Items::of(method.affiliation(), name, method.arguments()))
   }
 }

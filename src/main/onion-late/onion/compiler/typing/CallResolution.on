@@ -223,6 +223,42 @@ public:
     for var i: Int = 0; i < xs.size(); i++ { if xs.get(i) is AST.ClosureExpression { indices.add(i) } }
     return indices
   }
+  /**
+   * `waiting` and every other lambda of `xs`; null when there is no other. A lambda that says all its
+   * parameter types, as `() -> new TreeMap[K, V]()` does, is typed at first, and is a function then:
+   * where the method takes a Java interface it has to wait for that, too.
+   */
+  static def allLambdas(waiting: Object, xs: List[AST.Expression]): Object? {
+    val indices = new LinkedHashSet[Integer](CallReachParts::indices(waiting))
+    val before = indices.size()
+    for var i: Int = 0; i < xs.size(); i++ { if xs.get(i) is AST.ClosureExpression { indices.add(i) } }
+    return if indices.size() == before { null } else { indices }
+  }
+  /**
+   * `waiting` and the lambdas that only go to Java interfaces, whichever of `candidates` is meant. Waiting
+   * from the start saves typing them twice, which would double with each level of nesting.
+   */
+  static def lambdasForInterfaces(waiting: Object, xs: List[AST.Expression], candidates: Collection[TypedAST.Method]): Object {
+    val every = allLambdas(waiting, xs)
+    if every == null { return waiting }
+    val indices = CallReachParts::indices(every as Object)
+    val asked = CallReachParts::indices(waiting)
+    indices.removeIf { i -> !asked.contains(i) && !onlyInterfacesAt(i.intValue(), xs.size(), candidates) }
+    return indices
+  }
+  static def onlyInterfacesAt(i: Int, count: Int, candidates: Collection[TypedAST.Method]): Boolean {
+    var any = false
+    foreach m in candidates {
+      if m.arguments().length == count {
+        val slot = m.arguments()[i]
+        if !(slot is TypedAST.ClassType) || slot is TypedAST.TypeVariableType { return false }
+        val taken = slot as TypedAST.ClassType
+        if !taken.isInterface() || rawOf(taken).name().startsWith("onion.Function") { return false }
+        any = true
+      } else if m.isVararg() { return false }
+    }
+    return any
+  }
   static def candidates(calls: CallTyping, target: TypedAST.ObjectType, name: String, wantStatic: Boolean): TreeSet[TypedAST.Method] {
     val set = new TreeSet[TypedAST.Method](new onion.compiler.typed.MethodComparator())
     calls.collectMethodsMatching(target, name, set, (m: TypedAST.Method) -> calls.isStaticMethod(m) == wantStatic)

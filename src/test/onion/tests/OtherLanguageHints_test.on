@@ -248,6 +248,13 @@ public:
       assert(text("def f(): (Int, String)? = null\n").contains("Pair[Int, String]?"))
     }
 
+    test("`&` beside a comparison, a method of a call's result, and a number in base 2") {
+      assert(text("val f = 3\nprintln(f & 1 == 0)\n").contains("(a & b) == c"))
+      assert(text("println([\"a\"].map(\"b\".trim()::concat))\n").contains("{ v -> f(x).m(v) }"))
+      assert(text("println(5.toString(2))\n").contains("toRadix(2)"))
+      assert(text("val p: java.util.function.Predicate[Int] = n -> n > 1\nprintln([1].filter(p))\n").contains("f::test"))
+    }
+
     test("other names for the database, the server, HTTP and a map's forEach") {
       assert(text("val db = Db::open(\"jdbc:h2:mem:x\")\n").contains("connect"))
       assert(text("Db::connect(\"jdbc:h2:mem:x\").execute(\"select 1\")\n").contains("update"))

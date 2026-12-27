@@ -88,14 +88,6 @@ final class AppliedTypeViews {
     foreach implemented in raw.interfaces() { traverse(implemented, subst, visited, found) }
   }
 
-  internal static def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
-    val result = new ArrayList[TypedAST.Method]()
-    foreach m in rawOf(ct).methods() {
-      if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) { result.add(m) }
-    }
-    return result
-  }
-
   /** A default or concrete method of that name may already implement it. */
   static def hasConcrete(ct: Object, name: String): Boolean {
     foreach m in rawOf(ct).methods() {
@@ -119,6 +111,15 @@ final class AppliedTypeViews {
   }
 
 public:
+  /** The methods an interface declares itself and leaves open, without `Object`'s. */
+  static def declaredAbstracts(ct: Object): ArrayList[TypedAST.Method] {
+    val result = new ArrayList[TypedAST.Method]()
+    foreach m in rawOf(ct).methods() {
+      if Modifier::isAbstract(m.modifier()) && !isPublicObjectMethod(m) { result.add(m) }
+    }
+    return result
+  }
+
   /**
    * The views of `target`, itself first, in the order they are met going up. A later view
    * of the same class replaces an earlier one where the caller keeps one per class.

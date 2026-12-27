@@ -437,12 +437,23 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return if element.name() == "java.time.YearMonth" { "(a..b).step(Period::ofMonths(1))" } else { null }
   }
 
+  /** The name of a function type; null for any other type. */
+  static def functionName(t: Object?): String? {
+    val raw: Object? = if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
+    return if raw is TypedAST.ClassType && (raw as TypedAST.ClassType).name().startsWith("onion.Function") { (raw as TypedAST.ClassType).name() } else { null }
+  }
+
   /** How an argument of type `actual` is turned into the `expected` one; null when no single call does it. */
   static def argumentForm(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return "xs.toSet" }
     if isClassNamed(expected, "java.util.regex.Pattern") && isClassNamed(actual, "java.lang.String") { return "re\"...\"` / `re(s)" }
     if isListType(expected) && isClassNamed(actual, "java.util.stream.Stream") { return "stream.toList()" }
+    if functionName(expected) != null && isClassType(actual) && asClassType(actual as Object).isInterface() {
+      // A value of a Java interface with one method, such as `Predicate`.
+      val methods = onion.compiler.typing.AppliedTypeViews::declaredAbstracts(actual)
+      if methods.size() == 1 && functionName(actual) == null { return "f::" + methods.get(0).name() }
+    }
     val number = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       return if number == "Int" || number == "Long" || number == "Double" { "s.to" + number + "()" } else { null }
@@ -1133,6 +1144,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if operator == "~" && isClassNamed(first, "java.util.regex.Pattern") { return "re\"...\".matcher(s).find()" }
     if ["<", "<=", ">", ">="].contains(operator) && types.length == 2 && types[0] === TypedAST.BasicType::BOOLEAN && isNumber(types[1]) {
       return "a < b && b < c"
+    }
+    // `flags & MASK == 0` compares first, as in Java and C.
+    if ["&", "|", "^"].contains(operator) && types.length == 2 && types[1] === TypedAST.BasicType::BOOLEAN && isNumber(types[0]) {
+      return "(a " + operator + " b) == c"
     }
     return null
   }
@@ -2724,7 +2739,7 @@ public:
         // `"%d".format(n)` is Kotlin's and Scala's spelling of `formatted`.
         val hint = if owner == "String" && called == "format" { message("suggestion.stringFormat") }
           // `n.toString(16)`, which Java writes `Integer.toString(n, 16)`.
-          else if (owner == "Int" || owner == "Long") && called == "toString" { format1(message("suggestion.toRadix"), "16") }
+          else if (owner == "Int" || owner == "Long") && called == "toString" { format1(message("suggestion.toRadix"), if items.length > 3 { items[3].toString() } else { "16" }) }
           else { format(message("suggestion.staticThroughInstance"), [owner, called]) }
         return appendSuggestion(format(message("error.semantic.illegalMethodCall"), [owner, called]), hint)
       case "LVALUE_REQUIRED" =>

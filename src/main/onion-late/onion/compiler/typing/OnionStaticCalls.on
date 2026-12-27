@@ -158,7 +158,9 @@ public:
   }
 
   def typeStaticCallWithBidirectionalInferenceCore(node: AST.Node, name: String, args: java.util.List[AST.Expression], typeArgs: java.util.List[AST.TypeNode], typeRef: TypedAST.ClassType,
-                                                   context: LocalContext, expected: TypedAST.Type, untyped: Object, typedArgs: TypedAST.Term[]): TypedAST.Term {
+                                                   context: LocalContext, expected: TypedAST.Type, lambdas: Object, typedArgs: TypedAST.Term[]): TypedAST.Term {
+    val candidates = host.candidates(typeRef, name, true)
+    val untyped = if typedArgs == null { MethodCallGlue::lambdasForInterfaces(lambdas, args, candidates) } else { lambdas }
     // A caller that typed the other arguments already (a static-imported call, #2667) passes them in.
     var prelim: TypedAST.Term[]? = typedArgs
     if prelim == null {
@@ -166,11 +168,16 @@ public:
       if prelim == null { return Absent::noTerm() }
     }
     val preliminary = prelim as TypedAST.Term[]
-    val candidates = host.candidates(typeRef, name, true)
     if candidates.isEmpty() { return notFound(node, typeRef, name, CallBits::noTypes()) }
 
     val applicable = host.partialApplicables(typeRef, candidates, node, preliminary, expected)
-    if applicable.isEmpty() { return notFound(node, typeRef, name, CallSupportGlue::knownArgumentTypes(preliminary)) }
+    if applicable.isEmpty() {
+      val every = MethodCallGlue::allLambdas(untyped, args)
+      if every != null {
+        return typeStaticCallWithBidirectionalInferenceCore(node, name, args, typeArgs, typeRef, context, expected, every as Object, Absent::noTerms())
+      }
+      return notFound(node, typeRef, name, CallSupportGlue::knownArgumentTypes(preliminary))
+    }
     val disambiguated = host.disambiguateClosures(applicable, untyped, args, context)
     // Only when the parameters leave a tie: a function type then beats a SAM interface.
     val relevant = CallBits::knownIndices(preliminary)
@@ -418,15 +425,23 @@ public:
     val typed: TypedAST.Term[]? = host.preliminaryParams(node.argsList(), context, untyped)
     if typed == null { return host.soleTypeFailed() }
     val typedArgs = typed as TypedAST.Term[]
-    var fitting: TypedAST.ClassType? = null
-    var count = 0
-    foreach i: ImportedStatics in imported {
-      if !host.partialApplicables(i.owner(), i.candidates(), node, typedArgs, expected).isEmpty() {
-        if count == 0 { fitting = i.owner() }
-        count = count + 1
+    var fitting = typesFor(node, imported, typedArgs, expected)
+    if fitting.isEmpty() {
+      val every = MethodCallGlue::allLambdas(untyped, node.argsList())
+      if every != null {
+        val fewer = typedArgs.clone() as TypedAST.Term[]
+        foreach i in CallReachParts::indices(every as Object) { fewer[i.intValue()] = Absent::noTerm() }
+        fitting = typesFor(node, imported, fewer, expected)
       }
     }
-    if count == 1 { return Items::of(fitting as TypedAST.ClassType, typedArgs) }
-    return host.noSoleType()
+    return if fitting.size() == 1 { Items::of(fitting.get(0), typedArgs) } else { host.noSoleType() }
+  }
+
+  def typesFor(node: AST.UnqualifiedMethodCall, imported: ArrayList[ImportedStatics], typedArgs: TypedAST.Term[], expected: TypedAST.Type): ArrayList[TypedAST.ClassType] {
+    val found = new ArrayList[TypedAST.ClassType]()
+    foreach i: ImportedStatics in imported {
+      if !host.partialApplicables(i.owner(), i.candidates(), node, typedArgs, expected).isEmpty() { found.add(i.owner()) }
+    }
+    return found
   }
 }

@@ -47,6 +47,7 @@ bob: 5
 | `Math.max(1, 2)`, `System.out` | `Math::max(1, 2)`, `System::out` |
 | `String.class` | `String::class` |
 | 関数としての `String::trim` | `String::trim` |
+| `log::add`, `this::add` | `log::add`, `this::add` |
 | `"a" + x + "b"` | 同じ。`"a#{x}b"` とも書けます |
 | `import java.util.*;` | `import { java.util.* }` |
 | `catch (IOException e)` | `catch e: IOException` |

@@ -1,0 +1,97 @@
+import { regression.WarningSuite }
+
+/** `log::add` and `this::add`: a method of one object where a function is expected. */
+class BoundMethodReferenceSpec extends WarningSuite {
+  val counter: String = """class Counter {
+  val seen: List[Int] = []
+public:
+  def add(n: Int): void { seen << n }
+  def reset(): void { seen.clear() }
+  def label(n: Int): String = "n" + n
+  def label(n: Int, end: String): String = "n" + n + end
+  def labels(xs: List[Int]): List[String] = xs.map(this::label)
+  def total(): Int = seen.sum()
+  def run(f: () -> Int): Int = f()
+  def viaThis(): Int = run(this::total)
+}
+def twice(f: Int -> Int, n: Int): Int = f(f(n))
+"""
+
+  def prints(expected: String, code: String): void {
+    assertEquals(captureScript(counter + code, "None", []).output().trim(), expected)
+  }
+  def codes(code: String): List[String] = errorCodes(counter + code, "Test.on", 10)
+
+public:
+  def this {
+    test("a method of the object in a val, as an argument and as a value") {
+      prints("6", """val c = new Counter()
+[1, 2, 3].forEach(c::add)
+println(c.total())""")
+      prints("[n1, n2]", """val c = new Counter()
+println([1, 2].map(c::label))""")
+      prints("n7", """val c = new Counter()
+val f: Int -> String = c::label
+println(f(7))""")
+    }
+
+    test("the overload the target takes, a Java interface and no parameters") {
+      prints("n7!", """val c = new Counter()
+val f: (Int, String) -> String = c::label
+println(f(7, "!"))""")
+      prints("0", """val c = new Counter()
+c.add(4)
+val r: Runnable = c::reset
+r.run()
+println(c.total())""")
+      prints("4", """val c = new Counter()
+c.add(4)
+println(c.run(c::total))""")
+    }
+
+    test("a method of this object") {
+      prints("[n1, n2] 0", """val c = new Counter()
+println("" + c.labels([1, 2]) + " " + c.viaThis())""")
+    }
+
+    test("a parameter, a field, an extension method and a method of a String") {
+      prints("[5]", """def all(names: List[String], out: List[Int]): void { names.map { s -> s.length() }.forEach(out::add) }
+val out: List[Int] = []
+all(["hello"], out)
+println(out)""")
+      prints("[true, false]", """class Filter(val word: String) {
+public:
+  def on(xs: List[String]): List[Boolean] = xs.map(word::contains)
+}
+println(new Filter("onion").on(["on", "off"]))""")
+      prints("12", """extension Int { def plusOf(n: Int): Int = this + n }
+val five = 5
+println(twice(five::plusOf, 2))""")
+    }
+
+    test("a variable used only so is not unused") {
+val go = "class T { public: def go(out: List[Int]): void { [1].forEach(out::add) } }"
+      assertEquals(checkedWarnings(go, "W0006").size, 0)
+    }
+
+    test("no such method is E0005, a var or no expected function is E0071") {
+      assertEquals(codes("val c = new Counter()\n[1].map(c::nothing)"), ["E0005"])
+      assertEquals(codes("var c = new Counter()\nc = new Counter()\n[1].map(c::label)"), ["E0071"])
+      assertEquals(codes("val c = new Counter()\nval f = c::label"), ["E0071"])
+      assertEquals(codes("class A { public: def go(): Object = [1].map(this::nothing) }"), ["E0005"])
+      assertEquals(codes("class A { public: static def go(): Object = [1].map(this::nothing) }").size, 1)
+    }
+
+    test("a nullable object must be checked first") {
+      assertEquals(codes("def go(c: Counter?): Object = [1].map(c::label)"), ["E0070"])
+      assertEquals(codes("def go(c: Counter?): Object = if c != null { [1].map(c::label) } else { 0 }"), [])
+    }
+
+    test("a type of the same name comes first") {
+      prints("[1]", """val Integer = "x"
+println(["1"].map(Integer::parseInt))""")
+    }
+  }
+}
+
+new BoundMethodReferenceSpec().run()

@@ -112,7 +112,7 @@ ann: 30
 
 | Kotlin | Instead |
 |---|---|
-| A function's name as a value, `::describe` | `describe`. A class's method: `String::trim` |
+| A function's name as a value, `::describe` | `describe`. A class's method: `String::trim`. An object's: `log::add`, `this::add` |
 | Coroutines, `suspend` | `Future`, `Concurrent::pool`, or a Java executor |
 | `it` | Name the parameter |
 | `out T`, `in T` | Generics are invariant: a `List[Dog]` is not a `List[Animal]`. `Option`, `Result`, `Outcome`, `Future`, `Pair` and functions vary: an `Option[Dog]` is an `Option[Animal]` |

@@ -112,7 +112,7 @@ ann: 30
 
 | Kotlin | 代わりに |
 |---|---|
-| 関数名を値にする `::describe` | `describe`。クラスのメソッドは `String::trim` |
+| 関数名を値にする `::describe` | `describe`。クラスのメソッドは `String::trim`、オブジェクトのメソッドは `log::add` や `this::add` |
 | コルーチン、`suspend` | `Future`、`Concurrent::pool`、または Java の executor |
 | `it` | 引数に名前を付けます |
 | `out T`、`in T` | ジェネリクスは不変です。`List[Dog]` は `List[Animal]` ではありません。`Option`、`Result`、`Outcome`、`Future`、`Pair`、関数は例外で、`Option[Dog]` は `Option[Animal]` です |

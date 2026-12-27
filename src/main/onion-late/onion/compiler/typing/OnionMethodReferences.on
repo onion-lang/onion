@@ -23,6 +23,8 @@ import {
  *   xs.map(String::trim)     xs.map { a: String -> a.trim() }            an instance method
  *   xs.map(String::toInt)    xs.map { a: String -> a.toInt() }           an extension method, built in or not
  *   xs.map(parse)            xs.map { a -> parse(a) }                    a function or method in reach
+ *   bus.on(log::add)         bus.on { a -> log.add(a) }                  a method of the object in a `val`
+ *   bus.on(this::add)        bus.on { a -> this.add(a) }                 a method of this object
  *
  * A static field, and a static method that gives a value for no arguments, keep the meaning
  * the name has everywhere else. A static method wins over an instance method. Of several
@@ -34,6 +36,8 @@ final class OnionMethodReferences {
   val closures: OnionClosures
   val bodyContext: BodyTypingContext
   val staticImports: OnionStaticImportCalls
+  /** The type of an expression, quietly; null when it has none. */
+  val typeOf: (AST.Expression, LocalContext) -> TypedAST.Type?
 
   static def absent(): AST.ClosureExpression {
     val none: AST.ClosureExpression? = null
@@ -48,10 +52,10 @@ final class OnionMethodReferences {
   }
 
   /** The lambdas `node` can stand for, by increasing parameter count; none when it is an ordinary value. */
-  def lambdas(node: AST.StaticMemberSelection): ArrayList[AST.ClosureExpression] {
+  def lambdas(node: AST.StaticMemberSelection, context: LocalContext): ArrayList[AST.ClosureExpression] {
     val result = new ArrayList[AST.ClosureExpression]()
     val owner = ownerOf(node.typeRef())
-    if owner == null { return result }
+    if owner == null { return boundLambdas(node, context) }
     val target = owner as TypedAST.ClassType
     val field: TypedAST.FieldRef? = MemberAccess::findField(target as TypedAST.ObjectType, node.name())
     if field != null && Modifier::isStatic((field as TypedAST.FieldRef).modifier()) { return result }
@@ -75,6 +79,59 @@ final class OnionMethodReferences {
     val receiver: AST.TypeNode? = if target.typeParameters().length == 0 { node.typeRef() } else { null }
     foreach count in counts { result.add(lambda(node, count.intValue(), isStatic, receiver)) }
     return result
+  }
+
+  /** The name before `::` when it can be a variable's or `this`; null for `a.b::m` and `List[Int]::m`. */
+  static def nameBefore(node: AST.StaticMemberSelection): String? {
+    val desc: Object = node.typeRef().desc()
+    if !(desc is AST.ReferenceType) || (desc as AST.ReferenceType).qualified() { return null }
+    return (desc as AST.ReferenceType).name()
+  }
+
+  static def objectNamed(at: Location, name: String): AST.Expression =
+    if name == "this" { new AST.CurrentInstance(at) } else { new AST.Id(at, name) }
+
+  /**
+   * The object `log::add` belongs to: `this`, or a variable that never changes. The lambda reads the
+   * name when it is called, so with a `var` it could mean another object than the one named here.
+   */
+  def boundObject(node: AST.StaticMemberSelection, context: LocalContext): AST.Expression? {
+    val name = nameBefore(node)
+    if name == null || (name!! != "this" && fixedType(name!!, context) == null) { return null }
+    return objectNamed(node.typeRef().location(), name!!)
+  }
+
+  /** The class whose methods a value of type `tp` has; null for an array and for no type. */
+  def classOf(tp: TypedAST.Type?): TypedAST.ClassType? {
+    val plain: Object? = if tp is TypedAST.NullableType { (tp as TypedAST.NullableType).innerType() } else { tp }
+    if plain is TypedAST.BasicType && plain !== TypedAST.BasicType::VOID { return typing.boxedClass(plain as TypedAST.BasicType) }
+    return if plain is TypedAST.ClassType { plain as TypedAST.ClassType } else { null }
+  }
+
+  /** The lambdas `log::add` can stand for, no parameters last; none when `log` is no object with such a method. */
+  def boundLambdas(node: AST.StaticMemberSelection, context: LocalContext): ArrayList[AST.ClosureExpression] {
+    val result = new ArrayList[AST.ClosureExpression]()
+    val receiver = boundObject(node, context)
+    if receiver == null { return result }
+    val owner = classOf(typeOf(receiver as AST.Expression, context))
+    if owner == null { return result }
+    val target = owner as TypedAST.ObjectType
+    val counts = new TreeSet[JInteger]()
+    foreach m in MethodResolution::candidatesOf(target, node.name(), typing.table_()) {
+      if calls.isInstanceMethod(m) { counts.add(m.arguments().length) }
+    }
+    foreach m in calls.extensions().collect(target, node.name(), null) { counts.add(m.arguments().length) }
+    val none = counts.remove(0)
+    foreach count in counts { result.add(boundLambda(node, receiver as AST.Expression, count.intValue())) }
+    if none { result.add(boundLambda(node, receiver as AST.Expression, 0)) }
+    return result
+  }
+
+  def boundLambda(node: AST.StaticMemberSelection, receiver: AST.Expression, count: Int): AST.ClosureExpression {
+    val params = new ArrayList[AST.Argument]()
+    val values = new ArrayList[AST.Expression]()
+    addParameters(node.location(), count, null, params, values)
+    return closure(node.location(), params, new AST.MethodCall(node.location(), receiver, node.name(), values, Collections::emptyList()))
   }
 
   /** The functions a call of the bare `name` reaches first: a method here, one of this file, an imported one, one of another file. */
@@ -188,7 +245,7 @@ final class OnionMethodReferences {
       return if found.isEmpty() { arg } else { found.get(0) }
     }
     if arg is AST.StaticMemberSelection {
-      val found = lambdas(arg as AST.StaticMemberSelection)
+      val found = lambdas(arg as AST.StaticMemberSelection, context)
       return if found.isEmpty() { arg } else { found.get(0) }
     }
     if arg is AST.NamedArgument {
@@ -200,11 +257,13 @@ final class OnionMethodReferences {
   }
 
 public:
-  def this(typing: Typing, calls: CallTyping, closures: OnionClosures, bodyContext: BodyTypingContext) {
+  def this(typing: Typing, calls: CallTyping, closures: OnionClosures, bodyContext: BodyTypingContext,
+           typeOf: (AST.Expression, LocalContext) -> TypedAST.Type?) {
     this.typing = typing
     this.calls = calls
     this.closures = closures
     this.bodyContext = bodyContext
+    this.typeOf = typeOf
     staticImports = new OnionStaticImportCalls(calls, bodyContext, null)
   }
 
@@ -267,8 +326,24 @@ public:
   }
 
   /** The lambda for a reference whose target is known; null when it is an ordinary value. */
-  def forTarget(node: AST.StaticMemberSelection, expected: TypedAST.Type?): AST.ClosureExpression =
-    fitting(expected, () -> lambdas(node))
+  def forTarget(node: AST.StaticMemberSelection, expected: TypedAST.Type?, context: LocalContext): AST.ClosureExpression =
+    fitting(expected, () -> lambdas(node, context))
+
+  /** The object before `::` when that is a variable or `this` and no type has the name; null for a type. */
+  def objectOf(node: AST.StaticMemberSelection, context: LocalContext): AST.Expression? {
+    val name = nameBefore(node)
+    if name == null || (name!! != "this" && !isVariable(name!!, context)) || ownerOf(node.typeRef()) != null { return null }
+    return objectNamed(node.typeRef().location(), name!!)
+  }
+
+  /** The class of `receiver` when it has no method `name` at all; null when it has one, or no class. */
+  def lacking(receiver: AST.Expression, name: String, context: LocalContext): TypedAST.ClassType? {
+    val owner = classOf(typeOf(receiver, context))
+    if owner == null { return null }
+    val target = owner as TypedAST.ObjectType
+    foreach m in MethodResolution::candidatesOf(target, name, typing.table_()) { if calls.isInstanceMethod(m) { return null } }
+    return if calls.extensions().collect(target, name, null).length > 0 { null } else { owner }
+  }
 
   /** The same for a bare name. */
   def forTarget(node: AST.Id, expected: TypedAST.Type?, context: LocalContext): AST.ClosureExpression =

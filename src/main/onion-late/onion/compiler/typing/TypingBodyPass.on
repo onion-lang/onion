@@ -121,7 +121,7 @@ public:
     casts = new OnionCasts(host)
     elvises = new OnionElvis(host)
     closures = new OnionClosures(new ClosureHost(typing, bodyContext, this))
-    references = new OnionMethodReferences(typing, calls, closures, bodyContext)
+    references = new OnionMethodReferences(typing, calls, closures, bodyContext, (e, context) -> typeOf(e, context))
     anonymous = new OnionAnonymousObjects(this, new ConstructionHost(typing, bodyContext, this), new OutlinePassHost(typing, unitContext),
       new DuplicationAccess(typing, unitContext))
     lowering = new OnionBlockElements(new LoweringHost(typing, bodyContext, this))
@@ -278,9 +278,30 @@ public:
     return names.typeIdentifier(node, context)
   }
 
+  /** The type of `node`, found without reporting; null when it has none. */
+  def typeOf(node: AST.Expression, context: LocalContext): TypedAST.Type? {
+    val made: Object? = typing.withSuppressedReporting(() -> typed(node, context, Absent::noType()))
+    return if made is TypedAST.Term { (made as TypedAST.Term).`type`() } else { null }
+  }
+
+  /** `log::add` that stands for no function: `log` has no such method, may change, or no function is expected. */
+  def notAFunctionHere(node: AST.StaticMemberSelection, receiver: AST.Expression, context: LocalContext): TypedAST.Term {
+    val isThis = receiver is AST.CurrentInstance
+    if isThis && typeOf(receiver, context) == null { return typed(receiver, context, Absent::noType()) as TypedAST.Term }
+    val lacking = references.lacking(receiver, node.name(), context)
+    if lacking != null {
+      host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(lacking!!, node.name(), new TypedAST.Type[0]))
+    } else {
+      host.report(SemanticError::STATIC_CALL_ON_INSTANCE, node, Items::of(if isThis { "this" } else { (receiver as AST.Id).name() }))
+    }
+    return Absent::noTerm()
+  }
+
   def staticMemberSelection(node: AST.StaticMemberSelection, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
-    val lambda: AST.ClosureExpression? = references.forTarget(node, expected)
+    val lambda: AST.ClosureExpression? = references.forTarget(node, expected, context)
     if lambda != null { return closures.typeClosure(lambda, context, expected) }
+    val receiver = references.objectOf(node, context)
+    if receiver != null { return notAFunctionHere(node, receiver as AST.Expression, context) }
     val resolved = calls.typeStaticMemberSelection(node)
     if resolved is TypedAST.RefStaticField {
       val ref = resolved as TypedAST.RefStaticField

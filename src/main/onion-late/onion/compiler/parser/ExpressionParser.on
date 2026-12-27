@@ -1039,7 +1039,15 @@ protected:
       return newExpression()
     }
     if k == K::K_SELF { return new AST.CurrentInstance(p(next())).writtenAsSelf() }
-    if k == K::K_THIS { return new AST.CurrentInstance(p(next())) }
+    if k == K::K_THIS {
+      val word = next()
+      // `xs.map(this::label)`: a method of this object as a function.
+      if kind(1) == K::COLON2 && isId(kind(2)) && kind(3) != K::LPAREN {
+        val colon2 = next()
+        return new AST.StaticMemberSelection(p(colon2), new AST.TypeNode(p(word), new AST.ReferenceType("this", false), false), c(id()))
+      }
+      return new AST.CurrentInstance(p(word))
+    }
     if k == K::INTEGER { return integerLiteral() }
     if k == K::FLOAT { return floatLiteral() }
     if k == K::CHARACTER {

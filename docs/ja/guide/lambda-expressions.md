@@ -241,9 +241,23 @@ val ages = ["31", "7"].map(String::toInt)    // 組み込みや自作の拡張�
 val larger: (Int, Int) -> Int = Math::max
 ```
 
+手元のオブジェクトのメソッドは、`::` の前にそのオブジェクトの名前か `this` を書きます。
+
+```onion
+val seen: List[Int] = []
+[1, 2, 3].forEach(seen::add)                 // n -> seen.add(n)
+
+class Greeter(val greeting: String) {
+public:
+  def greet(name: String): String = greeting + ", " + name
+  def all(names: List[String]): List[String] = names.map(this::greet)
+}
+```
+
 - static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドと拡張メソッドは、最初の引数をレシーバ(呼び出す対象)にします。
 - 同じ名前のメソッドが両方にあるときは、static メソッドを選びます。
 - 呼び出しの引数では、引数の数が最も少ないオーバーロードを使います。ほかのものを使うときはラムダを書きます。
+- オブジェクトに使える名前は、`val`、引数、変わらないフィールドです。`var` のときはラムダを書きます。
 - static フィールドと、引数なしで値を返す関数は、これまでどおりその値になります。
 - `val f = String::trim` は E0004、`val f = twice` は E0002 になります。どの関数型か決まらないためです。
 

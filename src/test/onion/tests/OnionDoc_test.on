@@ -118,9 +118,7 @@ public:
     }
 
     test("returns exit code 1 (not an exception) when a source file fails to parse") {
-      // A truncated \\uXXXX escape makes the lexer throw java.lang.Error before any
-      // recovery machinery runs (see Parsing.on's own catch for the same case);
-      // DocModel.fromSource has no such guard, so OnionDoc.run must catch it itself.
+      // A truncated \\uXXXX escape is no token; OnionDoc.run must catch what the parser throws.
       val srcDir = Files::createTempDirectory(scratch(), "oniondoc-src").toFile()
       val srcFile = new File(srcDir, "Bad.on")
       Files::write(srcFile.toPath, "\\u12".getBytes(StandardCharsets::UTF_8))

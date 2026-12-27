@@ -307,6 +307,7 @@ public:
   static def classify(found: String, expected: String, context: String, sourceLine: String, precedingText: String, followingText: String): List[String]? {
     val before = textBefore(context, sourceLine)
 
+    if found == "/" && context.startsWith("/*") { return ["error.parsing.hint.unclosed_comment"] }
     if found == "<:" { return ["error.parsing.hint.old_conforms"] }
     if found == ";" && has(RecordClauseBeforeSemicolon, before) {
       return ["error.parsing.hint.semicolon_between_record_clauses"]

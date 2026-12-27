@@ -59,6 +59,11 @@ protected:
             n += 1
           }
           b.append(v as Char)
+        } else if e == 'u' && i + 1 < len && s.charAt(i + 1) == '{' {
+          // The scanner let it through: one to six hexadecimal digits in braces.
+          val close = s.indexOf("}", i)
+          b.appendCodePoint(JInteger::parseInt(s.substring(i + 2, close), 16))
+          i = close
         } else {
           b.append(unescapeChar(e))
         }

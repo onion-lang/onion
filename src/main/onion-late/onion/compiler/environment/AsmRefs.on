@@ -157,7 +157,7 @@ final class RecordedParameters(val owner: TypedAST.ClassType, val memberName: St
   }
 
 public:
-  def read(names: String[]?, dictionary: Boolean[]?): TypedAST.MethodArgument[] {
+  def read(names: String[]?, dictionary: Boolean[]?, vararg: Boolean): TypedAST.MethodArgument[] {
     val result = new TypedAST.MethodArgument[args.length]
     val helpers = new ArrayList[TypedAST.Method]()
     if dictionary == null && args.length > 0 {
@@ -173,6 +173,9 @@ public:
       } else if !helpers.isEmpty() {
         val found: TypedAST.Method? = helper(i, helpers)
         if found != null { value = java.util.Optional::of(new TypedAST.DefaultArgument(null, args[i], found, i) as TypedAST.Term) }
+        else if vararg && i == args.length - 1 && args[i] is TypedAST.ArrayType {
+          value = java.util.Optional::of(TypedAST.Spread::packed(args[i] as TypedAST.ArrayType, new TypedAST.Term[0]))
+        }
       }
       val name = if names != null && names.length == args.length { names[i] } else { "arg" + i }
       result[i] = new TypedAST.MethodArgument(name, args[i], value)
@@ -224,7 +227,7 @@ public:
           TypedAST::positional(types.args)
         } else {
           val names: String[]? = if fromOnion && metadata != null { metadata!!.namesOf(node) } else { null }
-          new RecordedParameters(owner, node.name, types.args).read(names, dictionary)
+          new RecordedParameters(owner, node.name, types.args).read(names, dictionary, isVararg())
         }
       }
       return named!!
@@ -253,7 +256,7 @@ public:
     override synchronized def argumentsWithDefaults(): TypedAST.MethodArgument[] {
       if named == null {
         named = if isOnionOrigin() {
-          new RecordedParameters(owner, DefaultNames::CONSTRUCTOR, types.args).read(owner.namesOf(node), null)
+          new RecordedParameters(owner, DefaultNames::CONSTRUCTOR, types.args).read(owner.namesOf(node), null, isVararg())
         } else { TypedAST::positional(formals) }
       }
       return named!!

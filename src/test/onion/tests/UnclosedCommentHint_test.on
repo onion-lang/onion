@@ -1,0 +1,16 @@
+import { regression.HintSuite }
+
+/** A comment that nothing closes is named, rather than the end of the file. */
+class UnclosedCommentHintSpec extends HintSuite {
+public:
+  def this {
+    checkTranslation("error.parsing.hint.unclosed_comment", "Hint:")
+
+    test("names the missing end") {
+      assert(messages("val x = 1\n/* abc", "test.on", 10, "\n").contains("`*/`"))
+      assert(!messages("/* abc */ val x = ", "test.on", 10, "\n").contains("`*/`"))
+    }
+  }
+}
+
+new UnclosedCommentHintSpec().run()

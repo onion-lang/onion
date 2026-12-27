@@ -1,0 +1,49 @@
+import {
+  java.nio.file.Path
+  regression.ClassFilesSuite
+}
+
+/** `def log(text: String, level: Int = 1, tags: String...)`: the default is used when the call ends before it. */
+class DefaultBeforeVarargsSpec extends ClassFilesSuite {
+  static val NOTE: String = "def note(t: String, n: Int = 1, tags: String...): String = t + n + tags.length + \" \"\n"
+
+  def shown(source: String): String =
+    mainOutput(loadFrom([compiled([], ["app.on": source])], "appMain")).trim()
+
+public:
+  def this {
+    test("a function, by position and by name") {
+      assertEquals(shown(NOTE + "println(note(\"a\") + note(\"a\", 2) + note(\"a\", 2, \"x\", \"y\") + note(t = \"b\") + note(\"a\", n = 4))"),
+        "a10 a20 a22 b10 a40")
+    }
+    test("a later default reads an earlier parameter") {
+      assertEquals(shown("def m(a: Int, b: Int = a * 2, xs: Int...): Int = a + b + xs.length\nprintln(m(2))"), "6")
+    }
+    test("a method, a constructor, a superclass and an extension") {
+      assertEquals(shown("""class V(val n: Int = 3, xs: String...) { public: val k: Int = xs.length
+  def m(a: Int = 1, xs: Int...): Int = a + xs.length }
+class W() extends V() {}
+extension String { def rep(n: Int = 2, more: String...): String = this * n + more.length }
+println("" + new V().n + new V(5, "a").k + new V().m() + new V().m(7, 8) + new W().n + "a".rep() + "a".rep(3, "b"))
+"""), "31183aa0aaa1")
+    }
+    test("an overload that needs no default wins") {
+      assertEquals(shown("def f(a: Int): String = \"one\"\ndef f(a: Int, b: Int = 2, xs: String...): String = \"many\"\nprintln(f(1) + f(1, 2))"), "onemany")
+    }
+    test("a constructor of defaults alone wins over one of a `T...` alone") {
+      assertEquals(shown("class D { public: val t: String\n def this(a: Int = 7) { this.t = \"d\" + a }\n def this(xs: Object...) { this.t = \"v\" + xs.length } }\nprintln(new D().t + new D(\"x\", \"y\").t)"), "d7v2")
+    }
+    test("a compiled library keeps them") {
+      val geo = compiled([], ["geo.on": "module geo\n" + NOTE])
+      val app = compiled([geo], ["app.on": "import { geo.* }\nprintln(note(\"a\") + note(\"a\", 2) + note(\"a\", 2, \"x\") + note(t = \"z\"))"])
+      assertEquals(mainOutput(loadFrom([app, geo], "appMain")).trim(), "a10 a20 a21 z10")
+    }
+    test("what a default cannot fill is still an error") {
+      foreach call in ["note()", "note(1)", "note(\"a\", \"b\")", "note(\"a\", 2, 3)"] {
+        assertEquals(errorCodes(NOTE + call, "Test.on", 10), ["E0005"], call)
+      }
+    }
+  }
+}
+
+new DefaultBeforeVarargsSpec().run()

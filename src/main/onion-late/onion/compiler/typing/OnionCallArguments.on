@@ -87,7 +87,9 @@ final class OnionCallArguments {
         val r = assign(node, expectedArgs[i], params[i], method, i, false)
         if r == null { failed = true } else { fixedResults[i] = r as TypedAST.Term }
       } else {
-        failed = true
+        // `def log(text: String, level: Int = 1, tags: String...)`: `log("up")` fills `level`.
+        val default_: TypedAST.Term? = host.defaultValue(method.argumentsWithDefaults()[i])
+        if default_ == null { failed = true } else { fixedResults[i] = default_ as TypedAST.Term }
       }
     }
     if failed { return Absent::noTerms() }

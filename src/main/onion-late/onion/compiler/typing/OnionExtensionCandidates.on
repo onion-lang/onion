@@ -241,7 +241,7 @@ public:
     if backing == null || !(backing as TypedAST.Method).isVararg() { return false }
     val formals = extMethod.arguments()
     val fixed = formals.length - 1
-    if params.length < fixed || TypedAST.Spread::misplaced(params, fixed) { return false }
+    if params.length < CallParts::fewestArguments(backing as TypedAST.Method) - 1 || TypedAST.Spread::misplaced(params, fixed) { return false }
     val component = asArray(formals[fixed]).base()
     for var i: Int = 0; i < params.length; i++ {
       if !host.isAssignableWithBoxing(if i < fixed { formals[i] } else { component }, params[i].`type`()) { return false }
@@ -254,7 +254,7 @@ public:
   def findStaticMethods(extMethod: TypedAST.ExtensionMethodDefinition, name: String, staticArgs: TypedAST.Term[]): TypedAST.Method[] {
     if staticArgs.length <= extMethod.arguments().length {
       val backing: TypedAST.Method? = backingStaticMethod(extMethod)
-      if backing != null && (backing as TypedAST.Method).minArguments() - (if (backing as TypedAST.Method).isVararg() { 1 } else { 0 }) <= staticArgs.length {
+      if backing != null && CallParts::fewestArguments(backing as TypedAST.Method) <= staticArgs.length {
         val out = new TypedAST.Method[1]
         out[0] = backing as TypedAST.Method
         return out

@@ -299,6 +299,7 @@ keeps what the language offers in one file.
 - [x] `case xs: List[_]`; text in a date format, `#{at:yyyyMMdd'T'HHmmss'Z'}`; a hint for `{ [a, b] -> ... }`.
 - [x] `filters[name] ?: s -> s`: a lambda beside a function value needs no types, nor does `new Spec("a", i -> i > 0)` as an argument; `m.map { k, v -> ... }` on a `Map[Int, ?]`.
 - [x] An error on a call with a lambda says which argument is wrong; a failed local `val` hides the outer one.
+- [x] `events.fold(new Empty()) { s, e -> evolve(s, e) }` with a wider state; a default before a `T...`; `"\u{1F600}"`; `file"C:\users\x"`.
 
 ## Not planned
 

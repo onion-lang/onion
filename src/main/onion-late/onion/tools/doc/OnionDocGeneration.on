@@ -612,6 +612,8 @@ public:
     val parser = OnionParser::create(sourceText)
     parser.enableErrorRecovery(100)
     val unit = parser.unit()
+    // A file with an error in one declaration is documented without it; one with nothing else is no source.
+    if parser.hasErrors() && unit.toplevelsList().isEmpty() { throw new IllegalArgumentException("syntax error") }
     val comments = scanComments(sourceText)
     val types = new ArrayList[DocType]()
     foreach top in unit.toplevelsList() {

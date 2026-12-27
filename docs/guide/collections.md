@@ -106,6 +106,17 @@ val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // Lis
 val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
 ```
 
+It may also start from one case of a sealed type. The result has the type the lambda gives:
+
+```onion
+sealed interface State { record Empty() conforms State; record Total(n: Int) conforms State }
+def add(s: State, n: Int): State = s match {
+  case State.Empty() => new State.Total(n)
+  case State.Total(k) => new State.Total(k + n)
+}
+val end = [1, 2].fold(new State.Empty()) { s, n -> add(s, n) }    // State
+```
+
 A lambda that only calls methods on `acc`, such as `acc.add(x)`, does not say it: declare the type then.
 
 ## Pipelines

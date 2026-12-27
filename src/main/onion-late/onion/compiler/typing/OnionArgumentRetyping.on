@@ -109,7 +109,7 @@ final class OnionArgumentRetyping {
   }
 
   def acceptsArity(method: TypedAST.Method, argCount: Int): Boolean {
-    if method.isVararg() { return argCount >= method.minArguments() - 1 }
+    if method.isVararg() { return argCount >= CallParts::fewestArguments(method) }
     return argCount >= method.minArguments() && argCount <= method.argumentCount()
   }
 

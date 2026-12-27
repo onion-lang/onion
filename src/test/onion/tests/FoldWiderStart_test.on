@@ -1,0 +1,27 @@
+import { regression.ShellSuite }
+
+/** `events.fold(new Empty()) { s, e -> evolve(s, e) }`: a start that is one case of what the lambda gives. */
+class FoldWiderStartSpec extends ShellSuite {
+  static val STATES: String = """sealed interface S { record E() conforms S; record O(n: Int) conforms S }
+def ev(s: S, n: Int): S = s match { case S.E() => new S.O(n); case S.O(k) => new S.O(k + n) }
+"""
+
+  def shown(body: String): String = captureScript(STATES + body, "None", []).output().trim()
+
+public:
+  def this {
+    test("the state is the type the lambda gives") {
+      assertEquals(shown("println([1, 2].fold(new S.E()) { s, n -> ev(s, n) })"), "O(n=3)")
+      assertEquals(shown("val r = [1, 2].fold(new S.E()) { s, n -> ev(s, n) }\nval t: S = r\nprintln(t)"), "O(n=3)")
+    }
+    test("a lambda that matches on the other cases compiles") {
+      assertEquals(shown("println([1, 2].fold(new S.E()) { s, n -> s match { case S.E() => new S.O(n); case S.O(k) => new S.O(k + n) } })"), "O(n=3)")
+      assertEquals(shown("println([1, 2].fold(new S.E()) { s, n -> if n == 1 { new S.O(1) } else { s } })"), "O(n=1)")
+    }
+    test("types that share nothing are still an error") {
+      assertEquals(errorCodes(STATES + "val r = [1, 2].fold(new S.E()) { s, n -> \"a\" }", "Test.on", 10).isEmpty(), false)
+    }
+  }
+}
+
+new FoldWiderStartSpec().run()

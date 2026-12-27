@@ -50,7 +50,7 @@ integers are `Int`.
 **Floating point:** `3.14`, `1.23e10`, `1_234.5` — `Double` by default,
 `f`/`F` for `Float`, `D` for explicit `Double`.
 
-**Strings:** `"text"` with the usual escapes; `"""..."""` for multi-line.
+**Strings:** `"text"` with the usual escapes, `\u00e9` and `\u{1F600}` among them; `"""..."""` for multi-line.
 A triple-quoted string may end with a quote of its own: `"""say "hi""""`.
 String interpolation embeds expressions with `#{expr}` (nested string
 literals inside the interpolation are allowed). `#{expr,8}` pads the value to
@@ -191,7 +191,7 @@ def generic[T](x: T): T { ... }                     // method type params
 ```
 
 Call sites may pass arguments by name (`f(b = 2, a = 1)`); omitted
-parameters fill from defaults. Methods, constructors and records all
+parameters fill from defaults, also those before a `T...`. Methods, constructors and records all
 support named arguments and defaults.
 The last argument may be `xs...`, an `Iterable` or an array whose elements fill a `T...` parameter (E0133 where
 there is none).

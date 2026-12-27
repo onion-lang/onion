@@ -169,6 +169,18 @@ final class OnionScanner {
 
 public:
   /**
+   * The index after the `u` and four hexadecimal digits at `from`, or -1. A backslash and `u`
+   * without them is no escape: `file"C:\\users"` is a path, and a string reports it where it is.
+   */
+  static def unicodeEscapeEnd(text: String, from: Int): Int {
+    var j = from
+    while j < text.length() && text.charAt(j) == 'u' { j += 1 }
+    if j == from || j + 4 > text.length() { return -1 }
+    for var h = 0; h < 4; h++ { if hexval(text.charAt(j + h)) < 0 { return -1 } }
+    return j + 4
+  }
+
+  /**
    * @param text         the source text
    * @param escapeMarker the image of the ERROR token for an unsupported string escape
    */
@@ -433,7 +445,7 @@ private:
           count += 1
           j += 1
         }
-        if j < length && text.charAt(j) == 'u' && (count & 1) == 1 {
+        if (count & 1) == 1 && unicodeEscapeEnd(text, j) >= 0 {
           // An odd run of backslashes and a `u`: the escape. Every backslash and the `u`
           // pass through decodeUpdate; the decoded char takes the position recorded
           // for the last backslash; the preceding backslashes stay literal.
@@ -454,13 +466,8 @@ private:
             dColumn += 1
             j += 1
           }
-          if j + 4 > length {
-            throw new Error("Invalid escape character at line " + dLine + " column " + dColumn + ".")
-          }
           var value = 0
-          for var h = 0; h < 4; h++ {
-            value = (value << 4) | hexval(text.charAt(j + h), dLine, dColumn)
-          }
+          for var h = 0; h < 4; h++ { value = (value << 4) | hexval(text.charAt(j + h)) }
           dColumn += 4
           decodeEmit(value as Char, lastLine, lastCol)
           i = j + 4
@@ -480,11 +487,11 @@ private:
     return dOut
   }
 
-  static def hexval(c: Char, line: Int, column: Int): Int {
+  static def hexval(c: Char): Int {
     if c >= '0' && c <= '9' { return c - '0' }
     if c >= 'a' && c <= 'f' { return c - 'a' + 10 }
     if c >= 'A' && c <= 'F' { return c - 'A' + 10 }
-    throw new Error("Invalid escape character at line " + line + " column " + column + ".")
+    return -1
   }
 
   // ---------------------------------------------------------------- token construction
@@ -828,6 +835,7 @@ private:
     val c = chars[i + 1]
     if c == 'n' || c == 't' || c == 'b' || c == 'r' || c == 'f' || c == '\\' || c == '\'' || c == '"' { return i + 2 }
     if c == '#' && allowHash { return i + 2 }
+    if c == 'u' && allowHash { return codePointEnd(i + 2) }
     if c >= '0' && c <= '7' {
       var j = i + 2
       val max = if c <= '3' { 3 } else { 2 }
@@ -839,6 +847,18 @@ private:
       return j
     }
     return -1
+  }
+
+  /** After a backslash and `u`: the index after `{1F600}`, one character by its number, or -1. */
+  def codePointEnd(from: Int): Int {
+    if from >= n || chars[from] != '{' { return -1 }
+    var j = from + 1
+    var value = 0
+    while j < n && j - from <= 6 && hexval(chars[j]) >= 0 {
+      value = (value << 4) | hexval(chars[j])
+      j += 1
+    }
+    return if j > from + 1 && j < n && chars[j] == '}' && value <= 0x10FFFF { j + 1 } else { -1 }
   }
 
   def characterEnd(from: Int): Int {

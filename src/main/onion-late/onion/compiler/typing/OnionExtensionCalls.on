@@ -186,7 +186,7 @@ final class OnionExtensionCalls {
 
   /** Typed against one overload: the call, the parameter types its arguments met, their types. */
   def attemptRanked(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],
-                    preliminaryParams: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): RankedAttempt? {
+                    givenParams: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): RankedAttempt? {
     val container = ext.containerClass()
     val receiverType = staticReceiver(target, ext).`type`()
     val name = node.name()
@@ -209,6 +209,7 @@ final class OnionExtensionCalls {
     if pool.isEmpty() { return null }
     // The most specific receiver that still accepts this one: `map(Set)` over `map(Iterable)`.
     val method = host.byReceiverSpecificity(pool.toArray(new TypedAST.Method[0]))[0]
+    val preliminaryParams = startingWider(node, method, staticReceiver(target, ext), args, givenParams, untyped, context, expected)
     // Closure slots stay null and are skipped when the known arguments pin the formals (#256).
     val knownStatic = prepend(staticReceiver(target, ext), preliminaryParams)
     val slots: TypedAST.Type[]? = host.preliminaryFormals(node, method, knownStatic, asType(expected))
@@ -249,6 +250,45 @@ final class OnionExtensionCalls {
       }
     }
     return formals
+  }
+
+  /**
+   * `events.fold(new Empty()) { state, e -> evolve(state, e) }`: the state starts as an `Empty`
+   * and goes on as what `evolve` gives. The start is then taken as the type both share. The
+   * arguments stay as they were when the start's own type will do.
+   */
+  def startingWider(node: AST.MethodCall, method: TypedAST.Method, receiver: TypedAST.Term, args: AST.Expression[],
+                    params: TypedAST.Term[], untyped: Int[], context: LocalContext, expected: TypedAST.Type?): TypedAST.Term[] {
+    if untyped.length != 1 { return params }
+    val slot = untyped[0]
+    for var i: Int = 0; i < params.length; i++ {
+      val given: TypedAST.Term? = params[i]
+      if given == null || !isTypeVariable(method.arguments()[i + 1]) || !host.isOwnClass(given.`type`()) { continue }
+      val start = given.`type`()
+      val formals: TypedAST.Type[]? = host.preliminaryFormals(node, method, prepend(receiver, params), asType(expected))
+      if formals == null || !returnsVariable(method.arguments()[slot + 1], method.arguments()[i + 1]) { return params }
+      val result: TypedAST.Type? = host.lambdaResult(args[slot], context, (formals as TypedAST.Type[])[slot + 1])
+      if result != null && host.isAssignableWithBoxing(start, result as TypedAST.Type) { return params }
+      // Without a result the lambda asks more of the state than its start is: `s match { case Open(n) => .. }`.
+      val wider: TypedAST.Type? = if result != null { host.sharedOwnType(start, result as TypedAST.Type) } else { host.onlyOwnParent(start) }
+      if wider == null { return params }
+      val raised = java.util.Arrays::copyOf(params, params.length)
+      raised[i] = new TypedAST.AsInstanceOf(given as TypedAST.Term, wider as TypedAST.Type)
+      if result != null { return raised }
+      val again: TypedAST.Type[]? = host.preliminaryFormals(node, method, prepend(receiver, raised), asType(expected))
+      if again == null { return params }
+      val second: TypedAST.Type? = host.lambdaResult(args[slot], context, (again as TypedAST.Type[])[slot + 1])
+      return if second != null && host.isAssignableWithBoxing(wider as TypedAST.Type, second as TypedAST.Type) { raised } else { params }
+    }
+    return params
+  }
+
+  /** Whether `function` is a function type whose result is `variable`. */
+  static def returnsVariable(function: TypedAST.Type, variable: TypedAST.Type): Boolean {
+    if !(function is TypedAST.AppliedClassType) { return false }
+    val parts = (function as TypedAST.AppliedClassType).typeArguments()
+    val last = parts[parts.length - 1]
+    return isTypeVariable(last) && asTypeVariable(last).name() == asTypeVariable(variable).name()
   }
 
   def attempt(node: AST.MethodCall, target: TypedAST.Term, ext: TypedAST.ExtensionMethodDefinition, args: AST.Expression[],

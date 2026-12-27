@@ -140,6 +140,15 @@ join("a", rest...)    // "abc"
   `String::format("%s-%s", parts...)`.
 - Where there is no `T...` parameter, it is E0133.
 
+A parameter before the `T...` may have a default. It is used when the call ends before it:
+
+```onion
+def log(text: String, level: Int = 1, tags: String...): String = "#{level} #{text} #{tags.length}"
+
+log("up")                  // "1 up 0"
+log("up", 2, "net", "db")  // "2 up 2"
+```
+
 A lambda in a varargs position converts to the element type, as anywhere else:
 
 ```onion

@@ -362,7 +362,7 @@ public:
     // Substitution keeps the arity, so impossible candidates go before any of it.
     val arity = method.argumentCount()
     if method.isVararg() && arity > 0 {
-      if params.length < arity - 1 || TypedAST.Spread::misplaced(params, arity - 1) { return false }
+      if params.length < MethodResolution::fewestArguments(method) || TypedAST.Spread::misplaced(params, arity - 1) { return false }
     } else {
       if TypedAST.Spread::endsWithOne(params) { return false }
       if params.length < method.minArguments() || params.length > arity { return false }
@@ -378,7 +378,7 @@ public:
       val component = asArray(varargType).base()
       val inferred = !own.isEmpty() && mentionsOwn(component, own)
 
-      for var i: Int = 0; i < fixed; i++ {
+      for var i: Int = 0; i < fixed && i < params.length; i++ {
         if !slotFits(i, expected, own, narrowConstants) { return false }
       }
       if params.length == expected.length {
@@ -585,6 +585,10 @@ public:
     only[0] = selected[0]
     return only
   }
+
+  /** The fewest arguments a call may give: a `T...` takes none, and defaults fill the rest. */
+  static def fewestArguments(method: TypedAST.Method): Int =
+    if method.isVararg() { Math::min(method.minArguments(), method.argumentCount() - 1) } else { method.minArguments() }
 
   static def candidatesOf(target: TypedAST.ObjectType, name: String, table: ClassTable): TypedAST.Method[] =
     table.methodCandidatesOf(target, name, () -> collectCandidates(target, name))

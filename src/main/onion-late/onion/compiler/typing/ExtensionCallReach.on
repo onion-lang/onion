@@ -77,6 +77,24 @@ public:
   def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer],
                   typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
     LambdaJoin::joined(typing, node, method, given, lambdas, classSubst(method.affiliation()), typed)
+  /** A class of the program or of a library written in Onion: not a number, a String or a collection. */
+  def isOwnClass(tp: TypedAST.Type): Boolean {
+    if !(tp is TypedAST.ClassType) || tp is TypedAST.TypeVariableType { return false }
+    return !tp.name().startsWith("java.") && !tp.name().startsWith("onion.")
+  }
+  def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
+    TypeCheckingHelpers::sharedOwnType(typing.table_(), left, right, typing.rootClass())
+  /** `State` for a `record Empty() conforms State`; null when `tp` has no such type, or more than one. */
+  def onlyOwnParent(tp: TypedAST.Type): TypedAST.Type? {
+    val views = new ArrayList[TypedAST.Type]()
+    val parents = new ArrayList[TypedAST.ClassType]()
+    val c = tp as TypedAST.ClassType
+    val above: TypedAST.ClassType? = c.superClass()
+    if above != null { parents.add(above as TypedAST.ClassType) }
+    foreach i in c.interfaces() { parents.add(i) }
+    foreach p in parents { if isOwnClass(p) { views.add(p) } }
+    return if views.size() == 1 { views[0] } else { null }
+  }
   /** What a lambda returns when typed against `slot`; null when it does not type, or leaves a variable open. */
   def lambdaResult(lambda: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Type? {
     val term: TypedAST.Term? = typing.withSuppressedReporting(() -> calls.typed(lambda, context, slot))

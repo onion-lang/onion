@@ -98,6 +98,17 @@ val doubled = [1, 2].fold([]) { acc, x -> acc + [x * 2] }                 // Lis
 val sizes = ["a", "bc"].fold([:]) { acc, w -> acc + [w: w.length()] }    // Map[String, Int]
 ```
 
+sealed な型の1つのケースからも始められます。結果は、ラムダが返す型になります：
+
+```onion
+sealed interface State { record Empty() conforms State; record Total(n: Int) conforms State }
+def add(s: State, n: Int): State = s match {
+  case State.Empty() => new State.Total(n)
+  case State.Total(k) => new State.Total(k + n)
+}
+val end = [1, 2].fold(new State.Empty()) { s, n -> add(s, n) }    // State
+```
+
 `acc.add(x)` のように `acc` のメソッドを呼ぶだけのラムダからは決まりません。その場合は型を宣言してください。
 
 ## パイプライン

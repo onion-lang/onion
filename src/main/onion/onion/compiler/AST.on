@@ -918,6 +918,13 @@ public:
     def declaredName(): String? = name
   }
 
+  /** `v @ P(x)`: a value that `pattern` takes, with a name of its own. */
+  record NamedPattern(location: Location, name: String, pattern: Pattern) conforms Pattern {
+  public:
+    def components(): Object[] = AST::values(location(), name(), pattern())
+    def declaredName(): String? = name
+  }
+
   record RegexPattern(location: Location, pattern: String, bindingsList: List[String]) conforms Pattern {
   public:
     def components(): Object[] = AST::values(location(), pattern(), bindingsList())

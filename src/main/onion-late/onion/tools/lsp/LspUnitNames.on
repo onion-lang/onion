@@ -468,6 +468,11 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       val b = p as AST.BindingPattern
       val word = nameWord(b, b.name())
       if word >= 0 { scope.declare(b.name(), local(word, b.name(), b.name())) }
+    } else if p is AST.NamedPattern {
+      val n = p as AST.NamedPattern
+      val word = nameWord(n, n.name())
+      if word >= 0 { scope.declare(n.name(), local(word, n.name(), n.name())) }
+      pattern(n.pattern(), scope, subject)
     } else if p is AST.DestructuringPattern {
       val d = p as AST.DestructuringPattern
       typeName(d.constructor(), words.near(d.location()), scope)

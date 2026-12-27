@@ -200,6 +200,7 @@ private:
     } else if node is AST.Argument && (node as AST.Argument).name() == name ||
               node is AST.DestructuringDeclaration && (node as AST.DestructuringDeclaration).namesList().contains(name) ||
               node is AST.BindingPattern && (node as AST.BindingPattern).name() == name ||
+              node is AST.NamedPattern && (node as AST.NamedPattern).name() == name ||
               node is AST.TypePattern && (node as AST.TypePattern).name() == name {
       unknown.add(name)
     }

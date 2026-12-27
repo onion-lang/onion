@@ -175,7 +175,7 @@ private:
 
   // ---------------------------------------------------------------- patterns
 
-  static def takesAll(p: AST.Pattern): Boolean = p is AST.WildcardPattern || p is AST.BindingPattern
+  internal static def takesAll(p: AST.Pattern): Boolean = p is AST.WildcardPattern || p is AST.BindingPattern
 
   /** Whether a type pattern takes every value of `t`; null is one of a `T?`. */
   def typeCovers(p: AST.TypePattern, t: TypedAST.Type): Boolean {
@@ -190,6 +190,7 @@ private:
   /** Whether `p` can fail on a value of `t`. */
   def canFail(p: AST.Pattern, t: TypedAST.Type): Boolean {
     if takesAll(p) { return false }
+    if p is AST.NamedPattern { return canFail((p as AST.NamedPattern).pattern(), t) }
     if p is AST.EitherPattern {
       foreach choice in (p as AST.EitherPattern).choicesList() { if !canFail(choice, t) { return false } }
       return true
@@ -279,14 +280,16 @@ private:
     return "[" + String::join(", ", parts) + "]"
   }
 
-  /** A row that begins with `a | b` as two rows, one for each. */
+  /** A row that begins with `a | b` as two rows, one for each; `v @ a` is `a`. */
   static def choicesApart(given: List[List[AST.Pattern]]): List[List[AST.Pattern]] {
     var several = false
-    foreach row in given { if !row.isEmpty() && row[0] is AST.EitherPattern { several = true } }
+    foreach row in given { if !row.isEmpty() && (row[0] is AST.EitherPattern || row[0] is AST.NamedPattern) { several = true } }
     if !several { return given }
     val out: List[List[AST.Pattern]] = new ArrayList[List[AST.Pattern]]()
     foreach row in given {
-      if row[0] is AST.EitherPattern {
+      if row[0] is AST.NamedPattern {
+        foreach one in OnionMatchExpressions::withoutNames(row[0]) { out.add(joined([one], tail(row))) }
+      } else if row[0] is AST.EitherPattern {
         foreach choice in (row[0] as AST.EitherPattern).choicesList() { out.add(joined([choice], tail(row))) }
       } else {
         out.add(row)

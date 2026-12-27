@@ -375,6 +375,7 @@ protected:
   static def isBindingName(t: Token): Boolean = t.kind == K::ID && !JCharacter::isUpperCase(t.image.charAt(0))
 
   def matchPattern(): AST.Pattern {
+    if namedPatternAhead() { return namedPattern() }
     val nameOnly = kind(2) == K::FATARROW || kind(2) == K::K_IF || kind(2) == K::BAR
     if nameOnly && isBindingName(peek(1)) && image(1) != "_" {
       val t = id()
@@ -503,13 +504,38 @@ protected:
     return new AST.EitherPattern(first.location(), choices)
   }
 
+  /** `v @`, before the pattern whose value `v` names. */
+  def namedPatternAhead(): Boolean = isId(kind(1)) && kind(2) == K::AT
+
+  /** `v @ P(x)`, or `v @ ("+" | "-")` for one of several patterns. */
+  def namedPattern(): AST.Pattern {
+    val t = id()
+    expect(K::AT)
+    if !accept(K::LPAREN) { return named(t, singlePattern()) }
+    eols()
+    val several = componentPattern()
+    eols()
+    expect(K::RPAREN)
+    return named(t, several)
+  }
+
+  def named(t: Token, pattern: AST.Pattern): AST.Pattern {
+    if c(t) == "_" { return pattern }
+    // `v @ _: T` is `v: T`.
+    if pattern is AST.TypePattern && (pattern as AST.TypePattern).name() == "_" {
+      return new AST.TypePattern(p(t), c(t), (pattern as AST.TypePattern).typeRef())
+    }
+    return new AST.NamedPattern(p(t), c(t), pattern)
+  }
+
   def singlePattern(): AST.Pattern {
+    if namedPatternAhead() { return namedPattern() }
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     if kind(1) == K::RE_STRING { return regexPattern() }
     // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
     // `yield` is no value here; `expect` says what fits.
-    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS ||
+    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS || kind(2) == K::FATARROW || kind(2) == K::K_IF ||
       kind(2) == K::BAR
     if (isId(kind(1)) && kind(1) != K::QUOTED_ID && nameOnly) || kind(1) == K::K_YIELD {
       val t = expect(K::ID)

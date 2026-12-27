@@ -28,7 +28,7 @@ The server communicates over stdin/stdout using LSP.
 | Rename symbol | Rename what the cursor is on, in every file of the project |
 | Quick fixes | Corrections for an error, such as adding an import |
 | Inlay hints | Inferred types and parameter names, shown in the text |
-| Formatting | Normalises spacing, sharing its implementation with `onion fmt` |
+| Formatting | Indents the code and tidies its spacing, sharing its implementation with `onion fmt` |
 | Semantic tokens | Colours each identifier by what the document declares it to be |
 
 ### Project diagnostics
@@ -156,8 +156,8 @@ record, method, field or local variable.
 
 The editor formats a file exactly as `onion fmt` does, so an editor and a CI check always agree.
 
-- It tightens punctuation. It does not reindent, move a line break or touch tabs.
-  [Why](project-cli.md#onion-fmt)
+- It indents the code and tidies the spacing. It never moves a line break.
+  [The rules](project-cli.md#onion-fmt)
 - Before it changes the file, it checks that the new text has the same tokens as the old. If not,
   the file stays as it is.
 

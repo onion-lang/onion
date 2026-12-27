@@ -1,7 +1,7 @@
 # Style Guide
 
-How to write Onion that other people can read at once. `onion fmt` takes care of the spacing. The rest
-is here.
+How to write Onion that other people can read at once. `onion fmt` takes care of the indentation
+and the spacing. The rest is here.
 
 ## Names
 
@@ -125,7 +125,7 @@ out of range: 99999
 ## Let the tools check
 
 ```bash
-onion fmt                         # tidy the spacing of src/ and tests/
+onion fmt                         # indent and tidy src/ and tests/
 onion fmt --check                 # in CI: fail if something is not tidy
 onion check --deny-warnings       # treat every warning as an error
 ```

@@ -3,20 +3,28 @@ module onion.tools.format
 import {
   java.util.ArrayList
   java.util.HashSet
-  onion.compiler.parser.TokenKinds
+  onion.compiler.parser.LayoutMarks
+  onion.compiler.parser.OnionFastParser
   onion.compiler.parser.OnionLexer
   onion.compiler.parser.Token
+  onion.compiler.parser.TokenKinds
 }
 
 record TokenImage(kind: Int, image: String)
 
+/** A comment or a token, with the whitespace the source has before it and what the parser says of it. */
+final class Lexeme(val image: String, val kind: Int, val isComment: Boolean, val newlinesBefore: Int, val gapBefore: String, val mark: Int) {
+public:
+  /** `+`, `-`, `!` or `~` in front of its operand. */
+  var isPrefix: Boolean = false
+}
+
 /**
  * The formatter behind `onion fmt` and the language server's format-on-save, written in Onion.
  *
- * It normalises the spacing of punctuation and reproduces every other byte of whitespace as
- * written: no reindenting, no moved line breaks, no rule on a bracket. `OnionFormatter`'s
- * documentation gives the reasons; it is how `onion fmt` and the language server reach this
- * class.
+ * It indents by block (`SourceIndentation`) and puts spaces around operators and braces. It never moves a
+ * line break, and never closes up a run of spaces: those often line things up. `OnionFormatter`'s
+ * documentation gives the reasons.
  */
 final class OnionSourceFormatting {
   /** Never a space before these: each binds to what precedes it. */
@@ -25,22 +33,28 @@ final class OnionSourceFormatting {
   /** Never a space after these, for the same reason in the other direction. */
   static val TIGHT_AFTER: List[String] = ["::", ".", "?.", "@"]
 
-  /** After one of these, a `+`/`-`/`!`/`~` is a prefix on what follows. */
-  static val PREFIX_CONTEXT: List[String] = [
-    "(", "[", "{", ",", ";", "=", "return", "ret", ":", "+", "-", "*", "/", "%",
-    "==", "!=", "<", ">", "<=", ">=", "&&", "||", "->", "<-"
+  /** A space on both sides. */
+  static val BINARY: List[String] = [
+    "=", "==", "!=", "===", "!==", "<=", ">=", "<", ">", "&&", "||", "->", "=>", "<-", "|>", "?:",
+    "+=", "-=", "*=", "/=", "%=", "&=", "|=", "^=", "<<=", ">>=", ">>>=",
+    "+", "-", "*", "/", "%", "&", "|", "^", "<<", ">>", ">>>"
+  ]
+
+  /** What a value may end with, besides a name or a literal: a `-` after it subtracts. */
+  static val VALUE_ENDS: List[String] = [")", "]", "}", "++", "--", "!!", "this", "super", "null", "true", "false"]
+
+  /** Words followed by a space even where `(` comes next. */
+  static val WORDS: List[String] = [
+    "if", "else", "while", "for", "foreach", "return", "case", "throw", "try", "catch", "finally", "as", "is"
   ]
 
   static val PREFIX_OPERATORS: List[String] = ["+", "-", "!", "~"]
 
   static val NEWLINE: Char = 10 as Char
-  static val SPACE: Char = 32 as Char
-  static val TAB: Char = 9 as Char
+  static val BACKSLASH: Char = 92 as Char
+  internal static val TAB: Char = 9 as Char
 
-  /** A comment or a token, with the whitespace sliced from the source before it. */
-  record Lexeme(image: String, isComment: Boolean, newlinesBefore: Int, gapBefore: String, isPrefix: Boolean)
-
-  static def repeat(text: String, count: Int): String {
+  internal static def repeat(text: String, count: Int): String {
     val out = new StringBuilder()
     for var i: Int = 0; i < count; i++ { out.append(text) }
     return out.toString()
@@ -65,142 +79,214 @@ final class OnionSourceFormatting {
     return attached
   }
 
-  /** The spaces and tabs at `cursor` in `text`. */
-  static def whitespaceAt(text: String, cursor: Int): String {
-    if cursor >= text.length() { return "" }
-    var end = cursor
-    while end < text.length() && (text.charAt(end) == SPACE || text.charAt(end) == TAB) { end = end + 1 }
-    return text.substring(cursor, end)
+  /** Whether an escape such as `\\u00E9`, which the scanner reads as one character, starts at `at`. */
+  static def isUnicodeEscape(source: String, at: Int): Boolean {
+    if source.charAt(at) != BACKSLASH || at + 1 >= source.length() || source.charAt(at + 1) != 'u' { return false }
+    var run = 0
+    while at - run - 1 >= 0 && source.charAt(at - run - 1) == BACKSLASH { run += 1 }
+    return run % 2 == 0
   }
 
-  /** Comments and tokens in source order, each carrying the whitespace that preceded it. */
-  static def lex(source: String): List[Lexeme] {
+  /** Where the text that the scanner read as `image` ends, when it starts at `from`; -1 when it is not there. */
+  static def endOf(source: String, from: Int, image: String): Int {
+    var at = from
+    for var i: Int = 0; i < image.length(); i++ {
+      if at >= source.length() { return -1 }
+      if isUnicodeEscape(source, at) {
+        at += 1
+        while at < source.length() && source.charAt(at) == 'u' { at += 1 }
+        at += 4
+      } else {
+        if source.charAt(at) != image.charAt(i) { return -1 }
+        at += 1
+      }
+    }
+    return if at > source.length() { -1 } else { at }
+  }
+
+  /** Comments and tokens in source order, spelled as in the source, each with the whitespace before it; null when they cannot be told. */
+  static def lex(source: String, marks: LayoutMarks?): List[Lexeme]? {
     val raw: List[Token] = new ArrayList[Token]()
     val comments: HashSet[Token] = new HashSet[Token]()
     val manager = new OnionLexer(source)
     var token: Token = manager.getNextToken()
-    var done = false
-    while !done {
+    while token.kind != TokenKinds::EOF {
       foreach comment in specialsOf(token) {
         comments.add(comment)
         raw.add(comment)
       }
-      if token.kind == TokenKinds::EOF {
-        done = true
-      } else {
-        raw.add(token)
-        token = manager.getNextToken()
-      }
+      raw.add(token)
+      token = manager.getNextToken()
+    }
+    foreach comment in specialsOf(token) {
+      comments.add(comment)
+      raw.add(comment)
     }
 
-    val lines = source.split("\n", -1)
-    var line = if raw.isEmpty() { 1 } else { raw[0].beginLine }
-    var cursor = 0
-    var previousEndLine = line
+    var at = 0
     val lexemes: List[Lexeme] = new ArrayList[Lexeme]()
     foreach t in raw {
-      val newlines = if t.beginLine - previousEndLine > 0 { t.beginLine - previousEndLine } else { 0 }
-      if newlines > 0 {
-        line = t.beginLine
-        cursor = 0
-      }
-      val text = if line >= 1 && line <= lines.length { lines[line - 1] } else { "" }
-      val whitespace = whitespaceAt(text, cursor)
-
-      // A block comment or a multi-line string ends on a later line: follow it there.
-      val image: String = t.image
-      val spanned = countNewlines(image)
-      if spanned > 0 {
-        line = t.beginLine + spanned
-        cursor = image.substring(image.lastIndexOf(NEWLINE as Int) + 1).length()
-      } else {
-        cursor = cursor + whitespace.length() + image.length()
-      }
-      previousEndLine = t.endLine
-      lexemes.add(new Lexeme(image, comments.contains(t), newlines, whitespace, false))
+      val from = at
+      while at < source.length() && (source.charAt(at) as Int) <= 32 { at += 1 }
+      val blank = source.substring(from, at)
+      val end = endOf(source, at, t.image)
+      if end < 0 { return null }
+      val isComment = comments.contains(t)
+      val mark = if marks == null || isComment { LayoutMarks::NONE } else { (marks as LayoutMarks).kindAt(t.beginLine, t.beginColumn) }
+      lexemes.add(new Lexeme(source.substring(at, end), t.kind, isComment, countNewlines(blank),
+        blank.substring(blank.lastIndexOf(NEWLINE as Int) + 1), mark))
+      at = end
     }
-    return markPrefixes(lexemes)
+    markPrefixes(lexemes)
+    return lexemes
   }
 
+  static def isWord(lexeme: Lexeme): Boolean =
+    Character::isLetter(lexeme.image.charAt(0)) && lexeme.image.indexOf('"' as Int) < 0
+
+  /** Whether a value can end with this token, so that a sign after it is an operator between two. */
+  static def endsValue(lexeme: Lexeme, before: Lexeme?): Boolean {
+    if VALUE_ENDS.contains(lexeme.image) { return true }
+    val c = lexeme.image.charAt(0)
+    if Character::isDigit(c) || c == '"' || c == '\'' || c == '`' { return true }
+    if !Character::isLetter(c) && c != '_' { return false }
+    if lexeme.image == "in" || lexeme.image == "or" || lexeme.image == "and" || lexeme.image == "yield" { return false }
+    // A keyword after `.` or `::` is a name: `p.is - 1`.
+    return !WORDS.contains(lexeme.image) || isMember(before)
+  }
+
+  static def isMember(before: Lexeme?): Boolean =
+    before != null && ((before as Lexeme).image == "." || (before as Lexeme).image == "?." || (before as Lexeme).image == "::" ||
+      (before as Lexeme).image == "def")
+
   /** Decides, for each `+`/`-`/`!`/`~`, whether it is a prefix operator. */
-  static def markPrefixes(lexemes: List[Lexeme]): List[Lexeme] {
-    var previousCode: String? = null
-    val out: List[Lexeme] = new ArrayList[Lexeme]()
+  static def markPrefixes(lexemes: List[Lexeme]): void {
+    var previous: Lexeme? = null
+    var beforePrevious: Lexeme? = null
     foreach lexeme in lexemes {
-      if lexeme.isComment() {
-        out.add(lexeme)
-      } else {
-        val isPrefix = PREFIX_OPERATORS.contains(lexeme.image()) &&
-          (previousCode == null || PREFIX_CONTEXT.contains(previousCode))
-        previousCode = lexeme.image()
-        out.add(new Lexeme(lexeme.image(), false, lexeme.newlinesBefore(), lexeme.gapBefore(), isPrefix))
+      if !lexeme.isComment {
+        if PREFIX_OPERATORS.contains(lexeme.image) {
+          lexeme.isPrefix = lexeme.mark != LayoutMarks::NONE || previous == null || lexeme.image == "~" || lexeme.image == "!" ||
+            !endsValue(previous as Lexeme, beforePrevious)
+        }
+        beforePrevious = previous
+        previous = lexeme
       }
     }
-    return out
+  }
+
+  static def isBinary(lexeme: Lexeme): Boolean = !lexeme.isPrefix && BINARY.contains(lexeme.image)
+
+  /** Whether two tokens that touch are set apart. A number and a name are not: `100px` may be a syntax of the program's. */
+  static def setApart(earlier: Lexeme?, before: Lexeme, next: Lexeme): Boolean {
+    val left = before.image
+    val right = next.image
+    if left == "," || left == ";" { return right != ")" && right != "]" && right != "," && right != ";" }
+    if left == ":" { return right != "]" && right != ")" && right != "," }
+    // `import { java.util.* }` and `onion.Files::*` name everything; they multiply nothing.
+    if right == "*" && isMember(before) { return false }
+    if left == "*" && isMember(earlier) { return right == "}" }
+    if isBinary(before) || isBinary(next) { return true }
+    if left == "{" { return right != "}" }
+    if right == "}" { return true }
+    if right == "{" { return left != "(" && left != "[" && left != "!" }
+    if (left == "}" || left == ")") && isWord(next) { return true }
+    return WORDS.contains(left) && !isMember(earlier) && (right == "(" || right == "[" || next.isPrefix)
   }
 
   /** The whitespace to put between two lexemes sharing a line. */
-  static def gap(before: Lexeme?, next: Lexeme): String {
-    if before == null { return next.gapBefore() }
-    val left = before.image()
-    val right = next.image()
+  static def gap(earlier: Lexeme?, before: Lexeme, next: Lexeme): String {
+    val left = before.image
+    val right = next.image
     // A comment keeps at least one space, so it never fuses onto the code before it.
-    if next.isComment() || before.isComment() {
-      return if next.gapBefore().isEmpty() { " " } else { next.gapBefore() }
+    if next.isComment || before.isComment {
+      return if next.gapBefore.isEmpty() { " " } else { next.gapBefore }
     }
     if TIGHT_AFTER.contains(left) { return "" }
     if TIGHT_BEFORE.contains(right) { return "" }
-    if PREFIX_OPERATORS.contains(left) && before.isPrefix() { return "" }
-    // Anything without a rule keeps what the author wrote, byte for byte.
-    return next.gapBefore()
+    if PREFIX_OPERATORS.contains(left) && before.isPrefix { return "" }
+    // A space the author wrote stays, alone or in a run.
+    if next.gapBefore.isEmpty() && setApart(earlier, before, next) { return " " }
+    return next.gapBefore
+  }
+
+  /** A comment over several lines moves as one; a ` * ` margin stands under its `/*`. */
+  static def moved(comment: String, from: Int, to: Int): String {
+    if comment.indexOf(NEWLINE as Int) < 0 { return comment }
+    val lines = comment.split("\n", -1)
+    val out = new StringBuilder(lines[0])
+    for var i: Int = 1; i < lines.length; i++ {
+      out.append("\n")
+      val rest = lines[i].stripLeading()
+      if rest.startsWith("*") {
+        out.append(repeat(" ", to + 1)).append(rest)
+      } else if !rest.isEmpty() {
+        val shifted = SourceIndentation::width(lines[i].substring(0, lines[i].length() - rest.length())) + to - from
+        out.append(repeat(" ", Math::max(0, shifted))).append(rest)
+      }
+    }
+    return out.toString()
   }
 
 public:
   def this { }
 
+  /** A file with Windows line ends keeps them. */
   def format(source: String): String {
-    val lexemes = lex(source)
+    if source.indexOf("\r\n") < 0 { return formatLines(source) }
+    return formatLines(source.replace("\r\n", "\n")).replace("\n", "\r\n")
+  }
+
+  /** The tokens and comments of `source`; the margin of a comment over several lines does not count. */
+  def signature(source: String): List[TokenImage] {
+    val out: List[TokenImage] = new ArrayList[TokenImage]()
+    val lexemes = lex(source, null)
+    if lexemes == null { return out }
+    foreach lexeme in lexemes as List[Lexeme] {
+      out.add(new TokenImage(if lexeme.isComment { -1 } else { lexeme.kind },
+        if lexeme.isComment { lexeme.image.replaceAll("\n[ \t]+", "\n") } else { lexeme.image }))
+    }
+    return out
+  }
+
+private:
+  def formatLines(source: String): String {
+    val marks = OnionFastParser::layoutOf(source)
+    val found = lex(source, marks)
+    if found == null { return source }
+    val lexemes = found as List[Lexeme]
     // Whitespace only, or empty: no rule anchors there, so it is left as written.
     if lexemes.isEmpty() { return source }
+    // A file that does not parse keeps its indentation: there are no blocks to go by.
+    val indents: Int[]? = if marks == null { null } else { new SourceIndentation(lexemes).indents() }
     val out = new StringBuilder()
     var previous: Lexeme? = null
-    foreach lexeme in lexemes {
-      if lexeme.newlinesBefore() > 0 {
-        // Blank lines and indentation go out as written.
-        out.append(repeat("\n", lexeme.newlinesBefore()))
-        out.append(lexeme.gapBefore())
+    var earlier: Lexeme? = null
+    for var i: Int = 0; i < lexemes.size(); i++ {
+      val lexeme = lexemes[i]
+      var image = lexeme.image
+      if lexeme.newlinesBefore > 0 || previous == null {
+        // Blank lines go out as written.
+        out.append(repeat("\n", lexeme.newlinesBefore))
+        if indents == null {
+          out.append(lexeme.gapBefore)
+        } else {
+          val indent = (indents as Int[])[i]
+          out.append(repeat(" ", indent))
+          if lexeme.isComment { image = moved(image, SourceIndentation::width(lexeme.gapBefore), indent) }
+        }
       } else {
-        out.append(gap(previous, lexeme))
+        out.append(gap(earlier, previous as Lexeme, lexeme))
       }
-      out.append(lexeme.image())
+      out.append(image)
+      earlier = previous
       previous = lexeme
     }
 
     // The file's trailing newlines come from the source; a file with none gets one.
-    var trailing = 0
-    while trailing < source.length() && source.charAt(source.length() - 1 - trailing) == NEWLINE { trailing = trailing + 1 }
-    if trailing < 1 { trailing = 1 }
+    val trailing = Math::max(1, countNewlines(source.substring(source.stripTrailing().length())))
     while out.length() > 0 && out.charAt(out.length() - 1) == NEWLINE { out.deleteCharAt(out.length() - 1) }
     if out.length() > 0 { out.append(repeat("\n", trailing)) }
     return out.toString()
-  }
-
-  def signature(source: String): List[TokenImage] {
-    val out: List[TokenImage] = new ArrayList[TokenImage]()
-    val manager = new OnionLexer(source)
-    var token: Token = manager.getNextToken()
-    var done = false
-    while !done {
-      foreach comment in specialsOf(token) {
-        out.add(new TokenImage(-1, comment.image))
-      }
-      if token.kind == TokenKinds::EOF {
-        done = true
-      } else {
-        out.add(new TokenImage(token.kind, token.image))
-        token = manager.getNextToken()
-      }
-    }
-    return out
   }
 }

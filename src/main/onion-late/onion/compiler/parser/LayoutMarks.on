@@ -1,0 +1,32 @@
+module onion.compiler.parser
+
+import {
+  java.util.HashMap
+  java.lang.Integer as JInteger
+  java.lang.Long as JLong
+}
+
+/**
+ * Where the statements, members, `case`s and access sections of a file begin, for `onion fmt`:
+ * a line that starts with one is indented by its block, any other line goes on with the one before.
+ */
+final class LayoutMarks {
+  val kinds: HashMap[JLong, JInteger] = new HashMap[JLong, JInteger]()
+
+  static def key(line: Int, column: Int): JLong = JLong::valueOf(((line as Long) << 32) | (column as Long))
+
+public:
+  static val NONE: Int = 0
+  static val STATEMENT: Int = 1
+  static val CASE: Int = 2
+  static val SECTION: Int = 3
+
+  def this { }
+
+  def add(line: Int, column: Int, kind: Int): void { kinds.putIfAbsent(key(line, column), JInteger::valueOf(kind)) }
+
+  def kindAt(line: Int, column: Int): Int {
+    val found: JInteger? = kinds.get(key(line, column))
+    return if found == null { NONE } else { (found as JInteger).intValue() }
+  }
+}

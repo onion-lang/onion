@@ -68,6 +68,8 @@ protected:
   var conds: Boolean[] = new Boolean[16]
   var condCount: Int = 0
 
+  var layout: LayoutMarks? = null  // filled for `onion fmt` only
+
   // Syntax definitions and their uses (docs/guide/macros.md).
   var inForHeader: Boolean = false  // the start of `for ...;`, where `x in xs` is a `foreach` written wrong
   var syntaxImported: Boolean = false  // the unit has an `import syntax`: `n s` may be a use of one
@@ -388,6 +390,14 @@ protected:
     cur = null
     doBlockDepth = m.doDepth
     if modeCount > m.depth { modeCount = m.depth }
+  }
+
+  /** Notes, for `onion fmt`, that a statement, member, `case` or section begins at the next token. */
+  def begins(kind: Int): void {
+    val marks = layout
+    if marks == null || speculating > 0 { return }
+    val t = peek(1)
+    (marks as LayoutMarks).add(t.beginLine, t.beginColumn, kind)
   }
 
   /** Whether `body` parses from here; the cursor is restored either way. */

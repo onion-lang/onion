@@ -490,7 +490,7 @@ Maven Central accepted io.github.someone:greeter:1.0.0. Press Publish to release
 
 ### `onion fmt`
 
-Tidies spacing. In a project it formats everything under `src/` and `tests/`:
+Indents the code and tidies its spacing. In a project it formats everything under `src/` and `tests/`:
 
 ```bash
 onion fmt
@@ -508,18 +508,46 @@ onion fmt scripts/
 onion fmt --check
 ```
 
-| It changes | Before | After |
-|---|---|---|
-| A space before a comma or a dot | `f(a , b)` | `f(a, b)` |
-| A space after a minus sign | `f(- 1)` | `f(-1)` |
-| A missing newline at the end of the file | | added |
+```onion
+def main(args: String[]): void {
+val total=args.length+1
+    if total>1 {
+  println("many")
+      } else { println("one") }
+}
+```
 
-Everything else stays byte for byte:
+becomes
 
-- **Indentation.** A line may continue the one above without a bracket, so the right indentation
-  cannot be told from the braces.
+```onion
+def main(args: String[]): void {
+  val total = args.length + 1
+  if total > 1 {
+    println("many")
+  } else { println("one") }
+}
+```
+
+The rules:
+
+| What | How |
+|---|---|
+| A block | Two spaces further in than the line it belongs to |
+| `public:`, `private:` | At the level of the `class` |
+| `case` | Two spaces further in than `match`; what it does, two more |
+| `else`, `catch`, `finally` | Under their `if` or `try` |
+| A line that goes on with the one above (`.map`, an argument, a value after `=`) | Keeps its distance from it |
+| A comment on its own line | Stands with the code below it |
+| A tab at the start of a line | Becomes spaces |
+| Operators, commas, braces | `a+b` becomes `a + b`, `f(a ,b)` becomes `f(a, b)`, `{x}` becomes `{ x }` |
+| A minus sign | `f(- 1)` becomes `f(-1)` |
+| A missing newline at the end of the file | Added |
+
+It leaves these alone:
+
 - **Line breaks.** A line break can end a statement, so moving one could change the program.
-- **Spaces around brackets.** They often line up columns.
+- **Several spaces in a row, and spaces inside `( )`.** They often line up columns.
+- **The indentation of a file with a syntax error.** Fix the error first; `onion check` shows it.
 
 Before it writes a file, it checks that the new text has the same tokens and comments as the old one.
 If not, the file stays as it was and the command reports a bug.

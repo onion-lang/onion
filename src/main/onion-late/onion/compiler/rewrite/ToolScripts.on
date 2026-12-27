@@ -1,0 +1,43 @@
+module onion.compiler.rewrite
+
+import { onion.compiler.AST }
+
+/** Whether a script that declares `tool`s is a command-line program of its own. */
+final class ToolScripts {
+  static val LITERALS: List[String] = ["re", "file", "http", "duration"]
+
+  /** A value that runs no code of the program: a literal, a name, `Color::RED`, and lists and maps of them. */
+  static def isPlain(e: Object?): Boolean {
+    if e is AST.UnqualifiedMethodCall {
+      // `re"\d+"`, which the parser reads as `re("\\d+")`.
+      val call = e as AST.UnqualifiedMethodCall
+      return LITERALS.contains(call.name()) && call.argsList().size() == 1 && call.argsList().get(0) is AST.StringLiteral
+    }
+    if e is AST.ListLiteral {
+      foreach item in (e as AST.ListLiteral).elementsList() { if !isPlain(item) { return false } }
+      return true
+    }
+    if e is AST.MapLiteral {
+      foreach entry in (e as AST.MapLiteral).entriesList() { if !isPlain(entry.first()) || !isPlain(entry.second()) { return false } }
+      return true
+    }
+    if e is AST.BinaryExpression {
+      val both = e as AST.BinaryExpression
+      return isPlain(both.lhs()) && isPlain(both.rhs())
+    }
+    if e is AST.Negate { return isPlain((e as AST.Negate).term()) }
+    return e is AST.StringLiteral || e is AST.IntegerLiteral || e is AST.LongLiteral || e is AST.DoubleLiteral ||
+      e is AST.FloatLiteral || e is AST.BooleanLiteral || e is AST.CharacterLiteral || e is AST.NullLiteral ||
+      e is AST.Id || e is AST.StaticMemberSelection || e is AST.ClassLiteral
+  }
+
+public:
+  /**
+   * Whether `top` runs something, so that the script does what its statements say. `val path = "a.txt"`
+   * does not: it gives the tools a value to share.
+   */
+  static def isStatement(top: Object?): Boolean {
+    if top is AST.LocalVariableDeclaration { return !isPlain((top as AST.LocalVariableDeclaration).init()) }
+    return top is AST.BlockElement
+  }
+}

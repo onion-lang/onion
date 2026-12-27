@@ -1,0 +1,38 @@
+import { regression.WarningSuite }
+
+/** A `tool` script whose top level also has a `val`: a plain one is shared, any other makes it a script. */
+class ToolSharedValueSpec extends WarningSuite {
+  val hi: String = "tool hi(n: Int = 1) requires { console } { println(PREFIX + n) }\n"
+
+  def prints(expected: String, source: String, args: List[String]): void {
+    assertEquals(captureScript(source, "None", args).output().replace("\r", "").trim(), expected)
+  }
+
+public:
+  def this {
+    test("a plain val beside a tool leaves the command line to the tool") {
+      prints("a3", "val PREFIX = \"a\"\n" + hi, ["--n", "3"])
+      prints("[1, 2]3", "val PREFIX = \"\" + [1, 2]\n" + hi, ["--n", "3"])
+      prints("true", "val DIGITS = re\"\\d+\"\ntool ok(s: String) requires { console } { println(DIGITS.matcher(s).matches()) }\n", ["12"])
+      assertEquals([], warningMessages("val PREFIX = \"a\"\n" + hi, "W0045"))
+    }
+
+    test("a call at the top level still makes an ordinary script, and W0045 says so") {
+      val source = "def base(): String = \"x\"\nval PREFIX = base()\n" + hi
+      prints("", source, ["--n", "3"])
+      assertEquals(1, warningMessages(source, "W0045").size)
+    }
+
+    test("no W0045 where the script calls the tool itself, or has a main") {
+      assertEquals([], warningMessages("val PREFIX = \"\".trim()\n" + hi + "hi(2)\n", "W0045"))
+      assertEquals([], warningMessages("val PREFIX = \"\".trim()\n" + hi + "def main(): void { hi(2) }\n", "W0045"))
+    }
+
+    test("a capability written with empty parentheses gets a hint") {
+      val said = messages("tool f(n: Int) requires { read() } { }\n", "test.on", 10, "\n")
+      assert(said.contains("`read`"), said)
+    }
+  }
+}
+
+new ToolSharedValueSpec().run()

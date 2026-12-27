@@ -105,7 +105,8 @@ existing code.
 
 A script whose top level declares tools — and has neither its own `main` nor top-level
 statements — *is* a command-line program. The compiler derives everything from the
-declarations. Here `ingest` also takes `count: Int = 3` and `loud: Boolean = false`, and
+declarations. The tools may share a plain value, such as `val path = "tasks.json"`; one that has
+to be worked out by a call belongs in a function (W0045 warns). Here `ingest` also takes `count: Int = 3` and `loud: Boolean = false`, and
 declares `console`:
 
 ```bash

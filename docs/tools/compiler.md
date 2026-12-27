@@ -171,6 +171,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0042` | `shared-element` | `[[0] * 3] * 2` holds one row twice; write `(0..<2).map { _ -> [0] * 3 }` |
 | `W0043` | `idle-annotation` | A bare `@Name` on a method has no effect; import the annotation or remove it |
 | `W0044` | `hidden-override` | A method marked `override` is private, so it overrides nothing; move it under `public:` |
+| `W0045` | `unreached-tool` | A script declares a `tool`, but a statement at its top level runs instead; move the statement into a tool, or write a `main` |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

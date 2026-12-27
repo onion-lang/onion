@@ -79,10 +79,22 @@ tool greet(name: String): Int requires { console } {
     }
 
     test("tools beside top-level statements are not a CLI, so they add no candidate") {
-      val units = parse([source(scratch(), "src/helpers.on", """val answer: Int = 42
+      val units = parse([source(scratch(), "src/helpers.on", """val answer: Int = "42".length()
 tool ping(): Int { return answer }
 """)])
       assert(entries.discover(scratch(), units).isEmpty())
+    }
+
+    test("tools beside a plain val are the entrypoint only when no other source is") {
+      val shared = """val answer: Int = 42
+tool ping(): Int { return answer }
+"""
+      val alone = parse([source(scratch(), "src/helpers.on", shared)])
+      assertEquals(entries.discover(scratch(), alone).map { item -> item.source() }, ["src/helpers.on"])
+      val both = parse([source(scratch(), "src/helpers.on", shared),
+        source(scratch(), "src/runner.on", """def main(): void {}
+""")])
+      assertEquals(entries.discover(scratch(), both).map { item -> item.source() }, ["src/runner.on"])
     }
 
     test("a tool source and an explicit main elsewhere are two candidates") {

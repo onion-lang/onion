@@ -170,6 +170,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0042` | `shared-element` | `[[0] * 3] * 2` は同じ行を2回持ちます。`(0..<2).map { _ -> [0] * 3 }` と書いてください |
 | `W0043` | `idle-annotation` | メソッドに付けた引数なしの `@Name` に効果がありません。import するか、消してください |
 | `W0044` | `hidden-override` | `override` を付けたメソッドが private で、何も上書きしません。`public:` の下に移してください |
+| `W0045` | `unreached-tool` | `tool` を宣言したスクリプトで、トップレベルの文が代わりに実行されます。文をツールの中に移すか、`main` を書きます |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

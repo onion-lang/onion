@@ -304,6 +304,7 @@ keeps what the language offers in one file.
 - [x] `s.isNullOrBlank()` on a `String?`, which is a `String` past the check; `var state = State::IDLE` and `val pool = Executors::newFixedThreadPool(4)` as fields; hints for `a ??= b`, `Regex::compile` and lists beside arrays.
 - [x] Hints for `xs.append(4)`, `runCatching { }`, `x: Int | String`, `enum A { X = 1 }` and a dozen more; `foreach i in xs.reversed()` without a false W0015.
 - [x] `retry(3, load)` and `val f: () -> Int = load` for a function without parameters.
+- [x] A `val path = "tasks.json"` beside `tool`s: the script is still a command-line program (W0045 where it is not).
 
 ## Not planned
 

@@ -260,6 +260,9 @@ private:
   }
 
   static def declaration(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    // `requires { read() }`: a capability without a value stands alone.
+    val capability = re"\brequires\s*\{[^}]*?\b(read|write|net|exec|env|clock|rand|console|unknown)\(\s*\z".matcher(before)
+    if found == ")" && capability.find() { return hint(capability.group(1) + "()", capability.group(1)) }
     if found == "!" && expected == "\")\"" && Operand.matcher(before).find() { return hint("x!", "x!!") }
     if found == "get" && expected.contains("def") { return hint("get x(): T", "def x(): T") }
     if found == "=" && re"\benum\s+\w+\s*\{[^}]*\w\s*\z".matcher(before).find() { return hint("enum A { X = 1 }", "enum A(value: Int) { X(1) }") }

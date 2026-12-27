@@ -1,0 +1,40 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.AST
+  onion.compiler.WarningReporter
+  onion.compiler.rewrite.ToolScripts
+}
+
+/**
+ * W0045: a script declares `tool`s, but a statement at its top level makes it an ordinary script,
+ * and that script calls none of them. Its command line would be ignored without a word.
+ */
+final class UnreachedTools {
+  static def isTool(f: AST.FunctionDeclaration): Boolean {
+    foreach annotation in f.annotationsList() { if annotation.name() == "onion.tool" { return true } }
+    return false
+  }
+
+public:
+  static def report(unit: AST.CompilationUnit, reporter: WarningReporter): void {
+    val tools = new java.util.ArrayList[AST.FunctionDeclaration]()
+    var first: AST.BlockElement? = null
+    foreach top in unit.toplevelsList() {
+      if top is AST.FunctionDeclaration {
+        val f = top as AST.FunctionDeclaration
+        if f.name() == "main" { return }
+        if isTool(f) { tools.add(f) }
+      } else if first == null && ToolScripts::isStatement(top) {
+        first = top as AST.BlockElement
+      }
+    }
+    if tools.isEmpty() || first == null { return }
+    val names = new MentionedNames()
+    foreach top in unit.toplevelsList() {
+      val mentioned = if top is AST.FunctionDeclaration { names.of((top as AST.FunctionDeclaration).block()) } else { names.of(top) }
+      foreach tool in tools { if mentioned.contains(tool.name()) { return } }
+    }
+    reporter.unreachedTool((first as AST.BlockElement).location(), tools.get(0).name())
+  }
+}

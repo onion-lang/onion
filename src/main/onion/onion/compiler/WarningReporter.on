@@ -185,6 +185,11 @@ public:
     report(WarningCategory::IdleAnnotation, location, MessageBundle::apply("warning.W0043", name, reason), null)
   }
 
+  /** `val x = f()` beside `tool`s: the script runs, and its arguments reach no tool. */
+  def unreachedTool(location: Location?, tool: String): void {
+    report(WarningCategory::UnreachedTool, location, MessageBundle::apply("warning.W0045", tool), null)
+  }
+
   /** `override` on a private method: the JVM never calls it for the supertype's. */
   def hiddenOverride(location: Location?, method: String, supertype: String): void {
     report(WarningCategory::HiddenOverride, location, MessageBundle::apply("warning.W0044", method, supertype), null)

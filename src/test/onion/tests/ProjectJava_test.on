@@ -1,0 +1,77 @@
+import {
+  java.nio.file.Files
+  java.nio.file.Path
+  regression.ProjectSuite
+}
+
+/** `.java` files under a project's `src`: Java and Onion use each other's classes. */
+class ProjectJavaSpec extends ProjectSuite {
+  static val PRICE: String = "package shop;\npublic class Price {\n  private final int yen;\n  public Price(int yen) { this.yen = yen; }\n  public int getYen() { return yen; }\n}\n"
+  static val REPORT: String = "package shop;\npublic class Report {\n  public static String of(Till till) { return \"total \" + till.total(new Price(100)); }\n}\n"
+  static val TILL: String = "module shop\nclass Till { public: def total(p: Price, count: Int = 2): Int = p.yen * count }\n"
+
+  /** Java `Price`, Onion's `Till` that uses it, Java `Report` that uses `Till`, and a test that uses all. */
+  def shop(): Path {
+    val root = createProject().root()
+    write(root, "src/shop/Price.java", PRICE)
+    write(root, "src/shop/Report.java", REPORT)
+    write(root, "src/till.on", TILL)
+    write(root, "src/main.on", "import { shop.* }\nprintln(new Till().total(new Price(30)))\n")
+    write(root, "tests/main_test.on", "import { shop.*; onion.test.FunSuite }\nclass T extends FunSuite { public: def this { test(\"report\") { assertEquals(\"total 200\", Report::of(new Till())) } } }\nnew T().run()\n")
+    return root
+  }
+
+  static def shown(result: regression.Invocation): String = result.exitCode() + "\n" + result.stdout() + result.stderr()
+
+public:
+  def this {
+    test("Onion uses Java, and Java uses Onion") {
+      val root = shop()
+      val built = invoke(["build"], root)
+      assertEquals(0, built.exitCode(), shown(built))
+      foreach name in ["Price", "Till", "Report"] { assert(Files::exists(root.resolve("target/classes/shop/" + name + ".class")), name) }
+      val tested = invoke(["test"], root)
+      assertEquals(0, tested.exitCode(), shown(tested))
+    }
+
+    test("a changed Java file rebuilds the project, and a removed one takes its class away") {
+      val root = shop()
+      assertEquals(0, invoke(["build"], root).exitCode())
+      write(root, "src/shop/Report.java", REPORT.replace("total \"", "sum \""))
+      val tested = invoke(["test"], root)
+      assertEquals(1, tested.exitCode(), shown(tested))
+      assert(shown(tested).contains("sum 200"), shown(tested))
+      Files::delete(root.resolve("src/shop/Report.java"))
+      assertEquals(0, invoke(["build"], root).exitCode())
+      assert(Files::notExists(root.resolve("target/classes/shop/Report.class")))
+    }
+
+    test("an error in Java fails the build and the check, at its place") {
+      val root = shop()
+      write(root, "src/shop/Report.java", REPORT.replace("till.total", "till.totl"))
+      foreach command in ["build", "check"] {
+        val result = invoke([command], root)
+        assertEquals(1, result.exitCode(), shown(result))
+        assert(shown(result).contains("Report.java:3"), shown(result))
+      }
+    }
+
+    test("when Onion misses a class, the error of its Java file is told as well") {
+      val root = shop()
+      write(root, "src/shop/Price.java", PRICE.replace("return yen;", "return yen"))
+      val result = invoke(["build"], root)
+      assert(shown(result).contains("E0003") && shown(result).contains("Price.java:5"), shown(result))
+    }
+
+    test("an error in Onion says nothing of the Java files that only wait for it") {
+      val root = shop()
+      write(root, "src/till.on", TILL.replace("p.yen", "p.yenn"))
+      foreach command in ["build", "check"] {
+        val result = invoke([command], root)
+        assert(shown(result).contains("E0004") && !shown(result).contains("Report.java"), shown(result))
+      }
+    }
+  }
+}
+
+new ProjectJavaSpec().run()

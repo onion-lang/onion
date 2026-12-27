@@ -108,7 +108,10 @@ public:
     return null
   }
 
-  def sourceFiles(directory: Path, root: Path, testsOnly: Boolean): java.util.List[ProjectSource] {
+  def sourceFiles(directory: Path, root: Path, testsOnly: Boolean): java.util.List[ProjectSource] =
+    filesEnding(directory, root, if testsOnly { "_test.on" } else { ".on" })
+
+  def filesEnding(directory: Path, root: Path, ending: String): java.util.List[ProjectSource] {
     val found = new ArrayList[ProjectSource]()
     try (val walk = Files::walk(directory)) {
       val each = walk.iterator()
@@ -116,7 +119,7 @@ public:
         val path: Path = each.next()
         val name = path.getFileName().toString()
         if Files::isRegularFile(path, LinkOption::NOFOLLOW_LINKS) && !Files::isSymbolicLink(path) &&
-           name.endsWith(".on") && (!testsOnly || name.endsWith("_test.on")) {
+           name.endsWith(ending) {
           found.add(new ProjectSource(path, root.relativize(path).toString().replace('\\', '/')))
         }
       }

@@ -373,6 +373,22 @@ till.tax(new Item("tea", 300), 2);
 - レコードは `java.lang.Record`、enum は `java.lang.Enum` になります。sealed 型は Java からも sealed です。
 - `prices.on` のトップレベル関数は、クラス `pricesMain` の static メソッドになります。
 
+### 1つのプロジェクトで Java と Onion を使う
+
+`src/` の `.on` ファイルの隣に `.java` ファイルを置けます。`onion build`、`run`、`test`、`check`、`package` が両方をコンパイルします。
+
+```
+src/
+  main.on
+  till.on             shop.Price を使う
+  shop/Price.java
+  shop/Report.java    till.on のクラス Till を使う
+```
+
+- どちらの言語からも、もう一方のクラスを使えます。互いに相手を必要とする Java のクラスと Onion のクラスだけは、
+  コンパイルできません。間にインターフェースを置いてください。
+- JDK が必要です。JRE には Java のコンパイラがありません。
+
 ## 次のステップ
 
 - [継承](inheritance.md) - Javaクラスの拡張方法

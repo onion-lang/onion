@@ -639,6 +639,22 @@ till.tax(new Item("tea", 300), 2);
 - A record is a `java.lang.Record`, an enum is a `java.lang.Enum`, and a sealed type is sealed for Java, too.
 - A top-level function of `prices.on` is a static method of the class `pricesMain`.
 
+### Java and Onion in one project
+
+Put `.java` files beside the `.on` files under `src/`. `onion build`, `run`, `test`, `check` and `package` compile both:
+
+```
+src/
+  main.on
+  till.on             uses shop.Price
+  shop/Price.java
+  shop/Report.java    uses the class Till of till.on
+```
+
+- Each language may use the other's classes. Only a Java class and an Onion class that need each other do not compile:
+  put an interface between them.
+- It takes a JDK. A JRE has no Java compiler.
+
 ## Next Steps
 
 - [Classes and Objects](classes-and-objects.md) - OOP in Onion

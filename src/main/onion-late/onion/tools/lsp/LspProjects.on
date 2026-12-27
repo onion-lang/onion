@@ -30,6 +30,7 @@ import {
   onion.compiler.pipeline.PhaseContext
   onion.compiler.pipeline.PipelineRunner
   onion.compiler.source.SourceHandle
+  onion.tools.project.JavaSources
   onion.tools.project.ProjectFailure
   onion.tools.project.ProjectLayout
   onion.tools.project.ProjectPaths
@@ -248,6 +249,15 @@ final class LspProjectValidator(val host: LspProjectHost, val analysis: OnionLsp
     host.publish(document.uri(), all)
   }
 
+  /** The class path with the project's own Java classes; without them when they cannot be compiled here. */
+  static def withJava(root: Path, classpath: List[String]): List[String] {
+    try {
+      return new JavaSources(ProjectPaths::at(root)).ahead(classpath)
+    } catch failure: Exception {
+      return classpath
+    }
+  }
+
   def validate(root: Path): void {
     val open = new LinkedHashMap[Path, OpenDocument]()
     foreach document in host.openDocuments() { if projectOf(document.path()) == root { open.put(document.path(), document) } }
@@ -260,7 +270,7 @@ final class LspProjectValidator(val host: LspProjectHost, val analysis: OnionLsp
       }
       return
     }
-    val jars = classpath as List[String]
+    val jars = withJava(root, classpath as List[String])
     val sources = sourcesOf(root)
     val production = sources.production(open)
     // Without any earlier version of a file that does not parse, every use of it would be
@@ -289,7 +299,7 @@ final class LspProjectValidator(val host: LspProjectHost, val analysis: OnionLsp
       }
     }
     foreach document in open.values() {
-      if !productionPaths.contains(document.path()) { validateOther(document, sources, units, complete, host.dependencies(document.path()) ?: jars) }
+      if !productionPaths.contains(document.path()) { validateOther(document, sources, units, complete, withJava(root, host.dependencies(document.path()) ?: jars)) }
     }
   }
 

@@ -235,6 +235,11 @@ eachLine!(l in 5) { println(l) }
       val lib = "module lib\nsyntax(two)[T] two!(a:Expr[T], b:Expr[T]) : T = b\n"
       assertEquals(presentCodes(errorsIn(["lib.on": lib, "main.on": "import syntax { lib.two }\nval x: Int = two!(1, 2)\n"])), [])
     }
+    test("a null in the first Expr[T] slot leaves T to the next one (#4223)") {
+      val lib = "module lib\nsyntax(two)[T] two!(a:Expr[T] \",\" b:Expr[T]) : T = b\n"
+      val main = "import syntax { lib.* }\nval s: String = two!(null, \"x\")\nval n: Int = two!(null, 3) + 1\nval o = two!(null, null)\n"
+      assertEquals(presentCodes(errorsIn(["lib.on": lib, "main.on": main])), [])
+    }
     test("a pattern that cannot be read is E0126") {
       assertEquals(definitionCodes("syntax(a) n:Expr[Int] \"d\" : Int = n\n"), ["E0126"])
       assertEquals(definitionCodes("syntax(a) a!(x:Expr[Int] y:Expr[Int]) : Int = x\n"), ["E0126"])

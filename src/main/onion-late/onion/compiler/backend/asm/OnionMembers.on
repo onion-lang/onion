@@ -41,7 +41,7 @@ final class OnionMembers {
   static val DOLLAR: Int = 36
 
   /** The internal names of a method's or constructor's `throws` types; null when it declares none. */
-  static def exceptions(thrown: TypedAST.ClassType[]): String[] {
+  internal static def exceptions(thrown: TypedAST.ClassType[]): String[] {
     val none: String[]? = null
     if thrown.length == 0 { return none as String[] }
     val names = new String[thrown.length]

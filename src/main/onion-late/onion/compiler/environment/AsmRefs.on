@@ -13,6 +13,7 @@ import {
   onion.compiler.Modifier
   onion.compiler.MultiTable
   onion.compiler.toolbox.OnionTypeConversions
+  onion.compiler.backend.asm.MemberMetadata
   onion.compiler.typing.DefaultNames
   onion.compiler.OrderedTable
   onion.compiler.TypedAST
@@ -311,7 +312,7 @@ public:
         val all = new ArrayList[MethodNode]()
         foreach item in node.methods {
           val m = item as MethodNode
-          if m.name != "<init>" { all.add(m) }
+          if m.name != "<init>" && !MemberMetadata::isForJava(m) { all.add(m) }
         }
         val shadowed = new HashSet[MethodNode]()
         foreach m in all {
@@ -396,7 +397,7 @@ public:
         val result = new ArrayList[TypedAST.ConstructorRef]()
         foreach item in node.methods {
           val m = item as MethodNode
-          if m.name == "<init>" { result.add(new AsmConstructorRef(m, this, new MemberTypes(m, table, info().env()))) }
+          if m.name == "<init>" && !MemberMetadata::isForJava(m) { result.add(new AsmConstructorRef(m, this, new MemberTypes(m, table, info().env()))) }
         }
         ctors = result.toArray(new TypedAST.ConstructorRef[0])
       }

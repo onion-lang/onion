@@ -291,6 +291,7 @@ public:
       }
     }
 
+    OnionDefaultOverloads::emitAll(cw, classDef)
     host.emitBridges(cw, classDef)
     // After the methods: writing them is what makes the closures that ask for accessors.
     accessors(cw, name)

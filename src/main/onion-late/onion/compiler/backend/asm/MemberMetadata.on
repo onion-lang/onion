@@ -11,6 +11,7 @@ import {
   org.objectweb.asm.FieldVisitor
   org.objectweb.asm.Label
   org.objectweb.asm.MethodVisitor
+  org.objectweb.asm.tree.MethodNode
 }
 
 /** UTF-8 text independent of the constant pool, so copying an unknown attribute preserves it. */
@@ -50,6 +51,8 @@ public:
   // The nullable marker is read only for older class files. New ones record every nested nullable type.
   static val NULLABLE: String = "Lonion/internal/Nullable;"
   static val DICTIONARY: String = "Lonion/internal/Dictionary;"
+  /** On an overload made for Java callers only, which stands for a default argument (`OnionDefaultOverloads`). */
+  static val FOR_JAVA: String = "Lonion/internal/ForJava;"
 
   def this {}
 
@@ -69,6 +72,15 @@ public:
       }
     }
     return null
+  }
+
+  static def markForJava(mv: MethodVisitor): void { mv.visitAnnotation(FOR_JAVA, false).visitEnd() }
+
+  static def isForJava(method: MethodNode): Boolean {
+    val notes = method.invisibleAnnotations
+    if notes == null { return false }
+    foreach note in notes { if note.desc == FOR_JAVA { return true } }
+    return false
   }
 
   static def emitMethod(mv: MethodVisitor, args: TypedAST.Type[], result: TypedAST.Type): void {

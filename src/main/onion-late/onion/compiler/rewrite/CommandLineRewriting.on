@@ -127,7 +127,7 @@ protected:
         val f = top as AST.FunctionDeclaration
         if isTool(f) { tools.add(f) }
         if f.name() == "main" { hasMain = true }
-      } else if top is AST.BlockElement {
+      } else if ToolScripts::isStatement(top) {
         hasStatement = true
       }
     }

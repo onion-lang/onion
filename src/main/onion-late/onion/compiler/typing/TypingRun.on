@@ -115,6 +115,7 @@ public:
       EmptyMapReads::report(unit, units.length == 1, typing.warningReporter_())
       WrittenTwice::report(unit, typing.warningReporter_())
       IdleStatements::report(unit, typing.warningReporter_())
+      if units.length == 1 { UnreachedTools::report(unit, typing.warningReporter_()) }
     }
     annotations(units)
     foreach unit in units { duplication.run(typing, session.activate(unit)) }

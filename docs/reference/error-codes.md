@@ -2238,6 +2238,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0042` | a repeated list whose element is a list or a map, such as `[[0] * 3] * 2`. Both rows are one list, so a change to one shows in both. Write `(0..<2).map { _ -> [0] * 3 }` |
 | `W0043` | a bare `@Name` on a method that has no effect: there is no such annotation, it may not stand on a method, or it needs a value. Import the annotation or remove it |
 | `W0044` | A method marked `override` is private, so it overrides nothing; move it under `public:` |
+| `W0045` | A script declares a `tool`, but a statement at its top level runs instead; move the statement into a tool, or write a `main` |
 
 ## Every diagnostic code
 

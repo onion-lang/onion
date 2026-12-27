@@ -7,6 +7,7 @@ import {
   java.util.TreeMap
   java.util.TreeSet
   onion.compiler.AST
+  onion.compiler.rewrite.ToolScripts
   java.nio.file.Paths as NioPaths
   onion.compiler.toolbox.Paths as CompilerPaths
 }
@@ -27,10 +28,12 @@ public:
     foreach unit in units { sources.add(normalizeUnit(canonicalRoot, unit)) }
     rejectClassNameCollisions(sources)
     val found = new ArrayList[EntryPoint]()
+    val spare = new ArrayList[EntryPoint]()
     foreach source in sources {
       val entry = entryPoint(source)
-      if entry != null { found.add(entry) }
+      if entry != null { if isToolsBesideValues(source) { spare.add(entry) } else { found.add(entry) } }
     }
+    if found.isEmpty() { found.addAll(spare) }
     Collections::sort(found, (a: EntryPoint, b: EntryPoint) -> EntryPoint::compare(a, b))
     return found
   }
@@ -105,11 +108,26 @@ private:
     }
   }
 
+  /**
+   * Tools and shared `val`s in a file other than `src/main.on`: the project's program only when no
+   * other file is, so that such a file of helpers never competes with the real entry point.
+   */
+  def isToolsBesideValues(source: SourceUnit): Boolean {
+    if source.source == "src/main.on" { return false }
+    var hasValue = false
+    foreach top in source.unit.toplevelsList() {
+      if top is AST.FunctionDeclaration && (top as AST.FunctionDeclaration).name() == "main" { return false }
+      if top is AST.BlockElement { hasValue = true }
+    }
+    return hasValue
+  }
+
   def entryPoint(source: SourceUnit): EntryPoint? {
     val toplevels = source.unit.toplevelsList()
     var explicit: AST.FunctionDeclaration? = null
     var firstStatement: AST.Toplevel? = null
     var firstTool: AST.FunctionDeclaration? = null
+    var runs = false
     foreach top in toplevels {
       if top is AST.FunctionDeclaration {
         val function = top as AST.FunctionDeclaration
@@ -117,9 +135,10 @@ private:
         if firstTool == null && isTool(function) { firstTool = function }
       }
       if firstStatement == null && top is AST.BlockElement { firstStatement = top }
+      if ToolScripts::isStatement(top) { runs = true }
     }
     if explicit != null { return at(source, explicit.location()) }
-    if firstStatement != null {
+    if firstStatement != null && (firstTool == null || runs) {
       return if source.source == "src/main.on" { at(source, firstStatement.location()) } else { null }
     }
     if firstTool != null {

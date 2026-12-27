@@ -442,6 +442,33 @@ final class OnionArgumentRetyping {
     return if settled != null { settled } else { params }
   }
 
+  /**
+   * `q.add(Option::none())` for a `q: List[Option[A]]`, where `A` belongs to the class or method
+   * around the call: `Option[A]` is as settled as `Option[Int]` would be. Such a parameter lets any
+   * `Option` through when the method is looked up, so the argument is typed for it here.
+   */
+  def typedForScope(method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[], classSubst: Object,
+                    context: LocalContext): TypedAST.Term[] {
+    if args.length != params.length || params.length > method.argumentCount() || method.isVararg() { return params }
+    val names = host.typeParameterNames(method)
+    var updated: TypedAST.Term[]? = null
+    for var i: Int = 0; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && isMalleable(args[i]) {
+        val formal: TypedAST.Type? = host.substitute(method.arguments()[i], classSubst, host.noSubstitution(), false)
+        if formal != null && TypeCheckingHelpers::containsTypeVariable(formal as TypedAST.Type) && !mentionsAny(formal as TypedAST.Type, names) &&
+           !host.fillsSlot(formal as TypedAST.Type, params[i]) {
+          val before = host.suppressedErrorCount()
+          val term: TypedAST.Term? = host.typedQuietly(args[i], context, formal as TypedAST.Type)
+          if term != null && host.suppressedErrorCount() == before && host.fillsSlot(formal as TypedAST.Type, term as TypedAST.Term) {
+            if updated == null { updated = copyOf(params) }
+            (updated as TypedAST.Term[])[i] = term as TypedAST.Term
+          }
+        }
+      }
+    }
+    return if updated == null { params } else { updated as TypedAST.Term[] }
+  }
+
   /** What the argument at `i` is given to: past the last parameter, an element of the `T...`. */
   static def slotOf(method: TypedAST.Method, i: Int): TypedAST.Type {
     val declared = method.arguments()
@@ -593,6 +620,8 @@ public:
   def retypeTargetTypedClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                                 classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     if Objects::isNull(params) { return params }
+    val inScope = typedForScope(method, args, params, classSubst, context)
+    if inScope !== params { return inScope }
     val settled = settleLambdas(callNode, method, args, params, classSubst, context)
     if settled !== params { return settled }
     val retyped = if Objects::isNull(expected) { params } else { retypeClosures(callNode, method, args, params, classSubst, context, expected) }

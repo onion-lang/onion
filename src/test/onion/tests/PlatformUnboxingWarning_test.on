@@ -777,6 +777,11 @@ println(total())
       assert(warnings(result, "W0015").isEmpty())
     }
 
+    test("does not warn for a fold whose lambda calls a function that gives an Int") {
+      val source = "def run(fs: List[(Int) -> Int]): Int = fs.fold(1) { x, f -> f(x) }\nprintln(run([]))\n"
+      assert(warnings(compileWarnings(source), "W0015").isEmpty())
+    }
+
     test("a var is not null after x!! or a number, until something else is assigned") {
       def lines(body: String): Int = warnings(compileWarnings("def f(q: java.util.ArrayDeque[Int]): Int {\n" + body + "\n}\nprintln(f(new java.util.ArrayDeque[Int]([1, 2])))\n"), "W0015").size
       assertEquals(0, lines("var n = q.poll()!!\nn = n + 1\nif q.isEmpty() { n = max(n, 2) }\nmax(n, 1)"))

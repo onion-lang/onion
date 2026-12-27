@@ -57,6 +57,12 @@ public:
       assert(warnings(result, "W0012").isEmpty())
     }
 
+    test("does not warn for a null case beside cases that share only Object") {
+      val body = "= v match { case null => null; case s: String => 3; case o => [1] }\nprintln(f(null))\n"
+      assert(warnings(compileWarnings("def f(v: Object?): Object? " + body), "W0012").isEmpty())
+      assertEquals(warnings(compileWarnings("def f(v: Object?): Object " + body), "W0012").size, 1)
+    }
+
     test("still warns when null flows into a genuinely non-nullable target") {
       val result = compileWarnings("""
 class Test {

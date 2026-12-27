@@ -120,6 +120,16 @@ protected:
     return args
   }
 
+  /** One of `[K, V]` after a type; `List[_]`, as in Scala, is `List[?]`. */
+  def typeArgument(): AST.TypeDescriptor {
+    if kind(1) == K::ID && image(1) == "_" {
+      next()
+      val none: AST.TypeDescriptor? = null
+      return new AST.WildcardType(slot(none), slot(none))
+    }
+    return typ().desc()
+  }
+
   def typ(): AST.TypeNode {
     val t = typeImpl()
     return if kind(1) == K::ARROW { functionTypeTail(t) } else { t }
@@ -185,8 +195,8 @@ protected:
       if kind(1) == K::LBRACKET && isTypeStart(kind(2)) {
         next()
         val args = new ArrayList[AST.TypeDescriptor]()
-        args.add(typ().desc())
-        while another(K::RBRACKET) { args.add(typ().desc()) }
+        args.add(typeArgument())
+        while another(K::RBRACKET) { args.add(typeArgument()) }
         expect(K::RBRACKET)
         core = new AST.ParameterizedType(cty.desc(), args)
       } else {

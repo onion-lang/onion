@@ -54,7 +54,8 @@ val b = true + 1   // E0001
 
 A generic type was used without type arguments.  Onion forbids raw generic
 types; supply the type arguments explicitly.  `new` may leave them out when the
-expected type or an argument gives them, as in `new ArrayList(xs)`.
+expected type or an argument gives them, as in `new ArrayList(xs)` or
+`val m: Map[String, Int] = new TreeMap()`.
 
 ```onion
 val xs: List = [1]        // E0066: raw List

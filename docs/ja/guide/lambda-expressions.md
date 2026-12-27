@@ -99,6 +99,16 @@ val commands: Map[String, (Int) -> Int] = [:]
 commands["square"] = x -> x * x
 val steps: List[(Int) -> Int] = []
 steps << (x -> x + 1)
+steps << { x -> x * 2 }     // 波かっこでも書けます
+```
+
+呼び出しに渡すリストやマップの中のラムダも同じです。別のラムダと並べても書けます：
+
+```onion
+def run(steps: List[(Int) -> Int], last: (Int) -> Int): Int =
+  last(steps.fold(1) { n, step -> step(n) })
+
+run([x -> x + 1, x -> x * 5], x -> x * 2)   // 20
 ```
 
 同じ型引数を返す2つのラムダは、`if` の枝と同じように型を合わせます。

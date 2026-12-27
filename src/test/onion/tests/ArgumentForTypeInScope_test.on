@@ -1,0 +1,112 @@
+import { regression.ShellSuite }
+
+/** An argument whose type is only settled by a parameter that mentions a type variable in scope,
+ *  and `new` for a type that is several supertypes up. */
+class ArgumentForTypeInScopeSpec extends ShellSuite {
+public:
+  def this {
+    test("new without type arguments, as the value of a lambda in a call") {
+      assertEquals(captureScript("""
+        import { java.util.* }
+        val rooms: Map[String, Map[Int, String]] = [:]
+        rooms.getOrPut("x") { new TreeMap() }[1] = "ann"
+        println(rooms)
+        def f(make: () -> Map[String, Int]): Int = make().size
+        println(f { new TreeMap() })
+        println(f(() -> new HashMap()))
+        def id[T](g: () -> T): T = g()
+        val r: Map[String, Int] = id { new TreeMap() }
+        println(r)
+        val sets: List[Set[Int]] = [1, 2].map { x -> new TreeSet() }
+        println(sets)
+        class Foo { public: def n(): Int = 1 }
+        println(id { new Foo() }.n() + Optional::of("x").map { s -> new Foo() }.get().n())
+      """, "None", []).output().lines().toList(), ["{x={1=ann}}", "0", "0", "{}", "[[], []]", "2"])
+    }
+
+    test("new without type arguments stays an error when the call does not settle them") {
+      assertEquals(errorCodes("val f = Future::async { new java.util.TreeMap() }\n", "Test.on", 10), ["E0066"])
+      assertEquals(errorCodes("def h(x: () -> Int): Int = x()\nprintln(h { new java.util.ArrayList() })\n", "Test.on", 10), ["E0066"])
+    }
+
+    test("a call takes Option::none() for the type variable of the function around it") {
+      assertEquals(captureScript("""
+        import { java.util.concurrent.* }
+        def close[A](q: BlockingQueue[Option[A]]): void { q.put(Option::none()) }
+        def fail[A](q: List[Result[A, String]]): void { q.add(Result::err("late")) }
+        val q: BlockingQueue[Option[Int]] = new LinkedBlockingQueue()
+        close(q)
+        println(q.take().isEmpty())
+        val rs: List[Result[Int, String]] = []
+        fail(rs)
+        println(rs)
+      """, "None", []).output().lines().toList(), ["true", "[Err(error=late)]"])
+    }
+
+    test("a method of a generic class is called with Option::none(), with and without this") {
+      assertEquals(captureScript("""
+        class Slot[A] {
+          var held: Option[A] = Option::none()
+        public:
+          def put(o: Option[A]): void { held = o }
+          def set(x: A): void { put(Option::of(x)) }
+          def clear(): void { put(Option::none()) }
+          def reset(): void { this.put(Option::none()) }
+          def isEmpty(): Boolean = held.isEmpty()
+        }
+        val s = new Slot[String]()
+        s.set("a"); println(s.isEmpty())
+        s.clear(); println(s.isEmpty())
+        s.set("b"); s.reset(); println(s.isEmpty())
+      """, "None", []).output().lines().toList(), ["false", "true", "true"])
+    }
+
+    test("an argument of another type is still an error") {
+      assertEquals(errorCodes("""
+        def g[A](q: List[Option[A]]): void { q.add(Option::some(1)) }
+      """, "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes("""
+        class C[A] { public: def t(o: Option[A]): void {}; def u(): void { t(Option::some("x")) } }
+      """, "Test.on", 10), ["E0000"])
+    }
+
+    test("new takes its type arguments from a supertype however far up") {
+      assertEquals(captureScript("""
+        import { java.util.*; java.util.concurrent.* }
+        interface Source[T] { def next(): T }
+        class Base[A](val v: A) conforms Source[A] { public: def next(): A = v }
+        class Mid[B](x: B) extends Base[B](x)
+        class Low[C](x: C) extends Mid[C](x)
+        class Jobs { public:
+          val waiting: BlockingQueue[Int] = new LinkedBlockingQueue()
+          val seen: Map[String, Int] = new ConcurrentHashMap()
+        }
+        val m: Map[String, List[Int]] = new TreeMap()
+        m["b"] = [1]; m["a"] = [2]
+        println(m)
+        val s: Set[Int] = new TreeSet([3, 1, 2])
+        println(s)
+        val q: Queue[Option[Int]] = new ArrayDeque()
+        q.add(Option::some(4)); println(q.size)
+        val source: Source[Double] = new Low(1.5)
+        println(source.next() * 2)
+        println(new Jobs().seen.size + new Jobs().waiting.size)
+      """, "None", []).output().lines().toList(), ["{a=[2], b=[1]}", "[1, 2, 3]", "1", "3.0", "0"])
+    }
+
+    test("a type argument no supertype settles is still asked for") {
+      assertEquals(errorCodes("""
+        interface Source[T] { def next(): T }
+        class Fixed[K] conforms Source[Int] { public: def next(): Int = 3 }
+        val f: Source[Int] = new Fixed()
+      """, "Test.on", 10), ["E0066"])
+    }
+
+    test("arguments that do not fit the expected type name the constructor") {
+      assertEquals(errorCodes("""
+        val m: Map[Int, Int] = new java.util.TreeMap(["a": 1])
+      """, "Test.on", 10), ["E0021"])
+    }
+  }
+}
+new ArgumentForTypeInScopeSpec().run()

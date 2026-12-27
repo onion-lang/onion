@@ -1,0 +1,46 @@
+import { regression.ShellSuite }
+
+/** `List[_]`, text in a date format, a null case beside unlike ones, `[a, b] ->`. */
+class WildcardAndQuotedFormatSpec extends ShellSuite {
+public:
+  def this {
+    test("_ is a wildcard among type arguments") {
+      assertEquals(captureScript("""
+        def kind(v: Object): String = v match {
+          case xs: List[_] => "list of " + xs.size
+          case m: Map[_, _] => "map of " + m.size
+          case _ => "other"
+        }
+        def size(xs: List[_]): Int = xs.size
+        println(kind([1, 2]) + ", " + kind(["a": 1]) + ", " + kind(3))
+        println(size(["a"]))
+        println([1] is List[_])
+      """, "None", []).output().lines().toList(), ["list of 2, map of 1, other", "1", "true"])
+    }
+
+    test("_ alone is no type") {
+      assertEquals(errorCodes("def f(x: _): Int = 1\n", "Test.on", 10), ["E0003"])
+    }
+
+    test("a date format holds text in quotes") {
+      assertEquals(captureScript("""
+        val at = java.time.LocalDateTime::of(2026, 3, 4, 15, 6)
+        println("@{at:yyyyMMdd'T'HHmmss'Z'}")
+        println("@{at:'on' d MMM} @{at:H 'h' mm 'min'}")
+        println("@{at:yyyy-MM-dd}")
+      """.replace("@", "#"), "None", []).output().lines().toList(), ["20260304T150600Z", "on 4 Mar 15 h 06 min", "2026-03-04"])
+    }
+
+    test("letters in quotes do not hide a wrong format") {
+      val wrong = "val at = java.time.LocalDate::of(2026, 3, 4)\nprintln(\"" + "#" + "{at:yyyy-mm-dd 'HH'}\")\n"
+      assert(!messages(wrong, "Test.on", 10, "\n").isEmpty(), wrong)
+    }
+
+    test("a list pattern as a lambda parameter points at parentheses") {
+      foreach source in ["println([[1, 2]].map { [a, b] -> a })\n", "val f = ([a, b]) -> a\n"] {
+        assert(messages(source, "Test.on", 10, "\n").contains("(a, b) -> ..."), source)
+      }
+    }
+  }
+}
+new WildcardAndQuotedFormatSpec().run()

@@ -10,18 +10,19 @@ final class Interpolation {
   static val NUMBER_FORMAT: java.util.regex.Pattern =
     java.util.regex.Pattern::compile("(?<!:):(?=(,|[-,+ (0]*([1-9]\\d*)?(\\.\\d+)?[dxXobfeE%])\\s*$)")
 
-  // `yyyy-MM-dd`, `HH:mm`, `MMM d`: letters of a date or a time, two of one kind somewhere. No space comes first,
+  // `yyyy-MM-dd`, `HH:mm`, `MMM d`: letters of a date or a time, two of one kind somewhere, and text in `'...'`. No space comes first,
   // so `ok ? a : dd` keeps its hint, and one letter such as `x` or `d` is a number's format.
   static val DATE_FORMAT: java.util.regex.Pattern =
-    java.util.regex.Pattern::compile("(?<![:?]):(?=[a-zA-Z])(?=.*([a-zA-Z])(\\1|[^a-zA-Z]+[a-zA-Z]))(?=[-yuMLdDEecahHkKmsSnQqwWGVzOxXZ /.:,_]+$)")
+    java.util.regex.Pattern::compile("(?<![:?]):(?=[a-zA-Z'])(?=.*([a-zA-Z])(\\1|[^a-zA-Z]+[a-zA-Z]))(?=(?:[-yuMLdDEecahHkKmsSnQqwWGVzOxXZ /.:,_]|'[^']*')+$)")
 
   static def hasAny(text: String, letters: String): Boolean = text.matches(".*[" + letters + "].*")
 
   /** Whether Java takes the pattern, and `m` is not written for a month (`yyyy-mm-dd`) nor `M` for minutes (`HH:MM`). */
   static def isDatePattern(pattern: String): Boolean {
-    val hour = hasAny(pattern, "HhKk")
-    val day = hasAny(pattern, "yudD")
-    if day && !hour && hasAny(pattern, "m") || hour && !day && hasAny(pattern, "M") { return false }
+    val letters = pattern.replaceAll("'[^']*'", "")
+    val hour = hasAny(letters, "HhKk")
+    val day = hasAny(letters, "yudD")
+    if day && !hour && hasAny(letters, "m") || hour && !day && hasAny(letters, "M") { return false }
     try {
       java.time.format.DateTimeFormatter::ofPattern(pattern)
       return true

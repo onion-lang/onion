@@ -151,7 +151,7 @@ public:
       return
     }
     val displayOrNull: String? = argDisplay
-    val items = new Object[16]
+    val items = new Object[17]
     items[0] = targetType
     items[1] = name
     items[2] = argTypes
@@ -167,7 +167,27 @@ public:
     items[12] = if isUnqualifiedCall && host.namesCreatableClass(name) { name } else { null }
     items[13] = extensions
     items[15] = extensionNames
+    items[16] = if displayOrNull == null { null } else { besideLambdas(given, argTypes) }
     host.report(SemanticError::METHOD_NOT_FOUND, node, items)
+  }
+
+  /**
+   * The types in `typed`, each at the place of its argument, with null for a lambda that has to know
+   * the parameter first. Null when the two do not come out even.
+   */
+  static def besideLambdas(args: List[AST.Expression], typed: TypedAST.Type[]): TypedAST.Type[]? {
+    val placed = new TypedAST.Type[args.size()]
+    var next = 0
+    for var i: Int = 0; i < placed.length; i++ {
+      val arg = args[i]
+      if arg is AST.NamedArgument { return null }
+      if !(CallParts::isClosure(arg) && ArgumentHelpers::isClosureWithUntypedParams(arg)) && !ArgumentHelpers::handsOnUntypedLambda(arg) {
+        if next >= typed.length { return null }
+        placed[i] = typed[next]
+        next++
+      }
+    }
+    return if next == typed.length { placed } else { null }
   }
 
   /** A lambda shows as `<lambda>`, a named argument as `name = ...`, a typed one by its type, else `?` (#3538). */

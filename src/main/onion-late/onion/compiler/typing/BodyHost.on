@@ -79,6 +79,7 @@ public:
     body.owner().mapFrom(node)
   def reportingEnabled(): Boolean = body.owner().reportingEnabled()
   def noteAccounted(): void { body.owner().noteAccounted() }
+  def problemCount(): Int = body.owner().problemCount()
   def inScope(context: LocalContext, body: java.util.function.Supplier[TypedAST.Term]): TypedAST.Term =
     context.openScope(body) as TypedAST.Term
   def typeBlockExpression(node: AST.BlockExpression, context: LocalContext, expected: TypedAST.Type): TypedAST.Term =

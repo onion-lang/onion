@@ -2238,7 +2238,7 @@ println("#{at:MMM d}")             // Mar 4
 | `f`、`e`、`%` | すべての数値。`%` は100倍します |
 | `d`、`x`、`X`、`o`、`b`（2進数） | 整数。ほかの数値では `IllegalArgumentException` になります |
 
-日付や時刻には、`java.time` のパターンを2文字以上で書きます。`yyyy` は年、`MM` は月、`dd` は日、`HH` は時、`mm` は分、`ss` は秒、`MMM` と `EEE` は英語の名前です。`mm` は分なので、`yyyy-mm-dd` はエラーになります。
+日付や時刻には、`java.time` のパターンを2文字以上で書きます。`yyyy` は年、`MM` は月、`dd` は日、`HH` は時、`mm` は分、`ss` は秒、`MMM` と `EEE` は英語の名前です。`'T'` のように引用符で囲むと、そのままの文字になります（`#{at:yyyyMMdd'T'HHmmss}`）。`mm` は分なので、`yyyy-mm-dd` はエラーになります。
 
 書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。`Format::number(price, ".2f", "n/a")` は、null のときにその文字列を返します。小数点は、ロケールによらず常に `.` です。
 

@@ -251,6 +251,8 @@ final class AssignmentConversion(val host: BodyHost) {
     if term is TypedAST.RefField { return heldNonNull(term as TypedAST.RefField) }
     if term is TypedAST.Call {
       val call = term as TypedAST.Call
+      // `fs.fold(1) { x, f -> f(x) }`: what a function that gives an `Int` gives.
+      if nonNullRead(call) { return true }
       if handedOn(call.method(), call.target(), call.parameters()) { return true }
       return primitiveBody(call.method(), call.parameters())
     }

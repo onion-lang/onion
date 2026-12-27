@@ -79,14 +79,51 @@ public:
   /**
    * The lambdas that end in a `try`, `if`, `match` or `synchronized`. Its branches may have no
    * common type, which is an error only when the method called takes the lambda's result.
+   *
+   * Also the calls that hand a lambda on, as in `xs.sort(Comparator::comparing(p -> p.age))`: what
+   * `p` is follows from what `sort` takes.
    */
   static def branchingClosures(args: List[AST.Expression]): Set[Integer] {
     val result = new LinkedHashSet[Integer]()
     for var i: Int = 0; i < args.size(); i++ {
       val arg: Object = args.get(i)
       if arg is AST.ClosureExpression && endsInBranches((arg as AST.ClosureExpression).body()) { result.add(i) }
+      if handsOnUntypedLambda(arg) { result.add(i) }
     }
     return result
+  }
+  /** The arguments of `call` as they are; null when one that hands a lambda on has to know its parameter first. */
+  static def typedAsking(calls: CallTyping, call: Object, args: List[AST.Expression], typed: java.util.function.Supplier[TypedAST.Term[]]): TypedAST.Term[] {
+    val handed = calls.typing().handedLambdas()
+    if handed.isPlain(call) { return typed.get() }
+    val asked = new ArrayList[Object]()
+    foreach arg in args { if handsOnUntypedLambda(arg) && handed.ask(arg) { asked.add(arg) } }
+    try { return typed.get() } finally { foreach arg in asked { handed.answered(arg) } }
+  }
+  /**
+   * `found`, the call typed with its lambdas waiting; when that gave nothing, `again` types it with
+   * the arguments as they are, and counts only without an error.
+   */
+  static def orPlainly(calls: CallTyping, call: Object, args: List[AST.Expression], start: Int, muted: Int, found: TypedAST.Term?,
+                       again: java.util.function.Supplier[TypedAST.Term?]): TypedAST.Term? {
+    if found != null { return found }
+    var any = false
+    foreach arg in args { if handsOnUntypedLambda(arg) { any = true } }
+    val typing = calls.typing()
+    if !any || !typing.handedLambdas().beginPlain(call) { return null }
+    try {
+      val before = typing.suppressedErrorCount()
+      val plain: TypedAST.Term? = typing.withSuppressedReporting(again)
+      if plain == null || typing.suppressedErrorCount() != before { return null }
+      typing.reporter_().dropProblemsSince(start, e -> true)
+      typing.mutedErrors().dropSince(muted)
+      return plain
+    } finally { typing.handedLambdas().endPlain(call) }
+  }
+  static def handsOnUntypedLambda(arg: Object): Boolean {
+    if arg is AST.StaticMethodCall { return helpers.hasUntypedClosure((arg as AST.StaticMethodCall).argsList()) }
+    if arg is AST.UnqualifiedMethodCall { return helpers.hasUntypedClosure((arg as AST.UnqualifiedMethodCall).argsList()) }
+    return false
   }
   static def endsInBranches(body: AST.BlockExpression): Boolean {
     if body == null || body.elementsList().isEmpty() { return false }
@@ -154,11 +191,24 @@ class MethodCallGlue {
     return names.size() > 1
   }
 
+  /** Whether `slot` takes what `Comparator::comparing(p -> p.age)` gives there. */
+  static def takesCall(calls: CallTyping, arg: AST.Expression, context: LocalContext, slot: TypedAST.Type): Boolean {
+    val found: TypedAST.Term? = calls.typing().withSuppressedReporting(() -> calls.typed(arg, context, slot))
+    if found == null { return false }
+    val wanted = if slot is TypedAST.NullableType { (slot as TypedAST.NullableType).innerType() } else { slot }
+    return TypedAST.TypeRules::isSuperType(rawOf(wanted), rawOf((found as TypedAST.Term).`type`()))
+  }
+  static def rawOf(t: TypedAST.Type): TypedAST.Type =
+    if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw() } else { t }
   static def compatible(calls: CallTyping, candidate: ApplicableMethod, indices: Set[Integer], xs: List[AST.Expression], context: LocalContext): Boolean {
     foreach index in indices {
       val i = index.intValue()
       val slot = candidate.lambdaSlot(i)
       if slot == null || i >= xs.size() { continue }
+      if ArgumentHelpers::handsOnUntypedLambda(xs.get(i)) {
+        if !takesCall(calls, xs.get(i), context, slot as TypedAST.Type) { return false }
+        continue
+      }
       if refusesLambda(slot as TypedAST.Type) { return false }
       val arg = xs.get(i)
       if arg is AST.ClosureExpression && calls.closureMatchesSam(arg as AST.ClosureExpression, context, slot as TypedAST.Type) == 0 { return false }

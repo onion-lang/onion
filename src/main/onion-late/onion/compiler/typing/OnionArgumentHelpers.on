@@ -169,6 +169,8 @@ public:
     return result
   }
 
+  def hasUntypedClosure(args: List[AST.Expression]): Boolean = untypedClosureIndices(args).length > 0
+
   def isClosureWithUntypedParams(expr: AST.Expression): Boolean {
     if CallParts::isClosure(expr) { return hasUntypedParams(CallParts::closure(expr)) }
     if expr is AST.BlockExpression {

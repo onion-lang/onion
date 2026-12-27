@@ -37,13 +37,16 @@ public:
     // A named lambda is typed against its parameter by the named-argument path (#2799).
     val deferred = !host.isEmptySet(untyped) || host.hasNamedUntypedClosure(args)
     var branching: Object? = null
+    var problemsBefore = 0
+    var mutedBefore = 0
     if !deferred && params == null {
-      val problemsBefore = host.problemCount()
-      params = host.typedTerms(args, context)
+      problemsBefore = host.problemCount()
+      mutedBefore = host.mutedMark()
+      params = host.typedAsking(node, args, context)
       if params == null {
         val found = host.branchingClosures(args)
         if host.isEmptySet(found) || host.hasNamedArguments(args) { return Absent::noTerm() }
-        host.dropProblemsSince(problemsBefore)
+        host.dropProblemsSince(problemsBefore, mutedBefore)
         branching = found
       }
     }
@@ -63,7 +66,10 @@ public:
       val call = new AST.MethodCall(node.location(), node.target(), "flatMap", args, node.typeArgsList())
       return host.bidirectional(call, r.term(), r.targetType(), context, expected, untyped)
     }
-    if branching != null { return host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object) }
+    if branching != null {
+      return host.orPlainly(node, args, problemsBefore, mutedBefore, host.bidirectional(node, r.term(), r.targetType(), context, expected, branching as Object),
+        () -> typeMethodCall(node, context, expected))
+    }
     return typeMethodCallOnObject(node, r.term(), r.targetType(), params as TypedAST.Term[], context, expected)
   }
 

@@ -50,6 +50,20 @@ public:
     calls.typed(node, context, expected as TypedAST.Type)
   def typedTerms(args: java.util.List[AST.Expression], context: LocalContext): TypedAST.Term[] =
     calls.typedTerms(expressionArray(args), context)
+  def typedAsking(call: Object, args: java.util.List[AST.Expression], context: LocalContext): TypedAST.Term[] =
+    ArgumentHelpers::typedAsking(calls, call, args, () -> typedTerms(args, context))
+  def orPlainly(call: Object, args: java.util.List[AST.Expression], start: Int, muted: Int, found: TypedAST.Term?,
+                again: java.util.function.Supplier[TypedAST.Term?]): TypedAST.Term =
+    ArgumentHelpers::orPlainly(calls, call, args, start, muted, found, again) as TypedAST.Term
+  def handsOnLambda(arg: AST.Expression): Boolean = ArgumentHelpers::handsOnUntypedLambda(arg)
+  /** `arg` when it says its type on its own; null when it waits. */
+  def asked(arg: AST.Expression, context: LocalContext): TypedAST.Term? {
+    val handed = typing.handedLambdas()
+    val isNew = handed.ask(arg)
+    try { return typedQuietly(arg, context, null) } finally { if isNew { handed.answered(arg) } }
+  }
+  def include(set: Object, i: Int): void { CallReachParts::indices(set).add(i) }
+  def isAsked(call: Object): Boolean = typing.handedLambdas().isAsked(call)
   def typedQuietly(node: AST.Expression, context: LocalContext, slot: TypedAST.Type): TypedAST.Term? =
     typing.withSuppressedReporting(() -> calls.typed(node, context, slot))
   /** The function type of a lambda typed against `slot`, without reporting; null when it does not type. */
@@ -104,7 +118,12 @@ public:
   def joinLambdas(node: AST.Node, method: TypedAST.Method, given: TypedAST.Term[], lambdas: java.util.Collection[Integer], classSubst: Object,
                   typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
     LambdaJoin::joined(typing, node, method, given, lambdas, classSubst, typed)
-  def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
+  def mutedMark(): Int = typing.mutedErrors().mark()
+  /** Forgets a try that failed: what it reported, and what it would have when it was itself only tried out. */
+  def dropProblemsSince(start: Int, muted: Int): void {
+    typing.reporter_().dropProblemsSince(start, e -> true)
+    typing.mutedErrors().dropSince(muted)
+  }
   def branchingClosures(xs: java.util.List[AST.Expression]): Object = ArgumentHelpers::branchingClosures(expressions(xs))
   def mapFrom(node: AST.TypeNode): TypedAST.Type = typing.mapFrom(node)
   def resolvesQuietly(node: AST.TypeNode): Boolean {

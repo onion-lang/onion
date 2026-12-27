@@ -1,0 +1,24 @@
+import { regression.ShellSuite }
+
+/** `() -> null` where the call has to give a `T?`. */
+class NullFromLambdaSpec extends ShellSuite {
+public:
+  def this {
+    test("a lambda that gives null leaves the type to the target") {
+      val program = """
+        |def pick[U](a: () -> U, b: Int -> U): U = b(1)
+        |def only[U](a: () -> U): U = a()
+        |def show(o: Option[String]): String? = o.fold(() -> null, x -> x)
+        |val r: String? = pick(() -> null, x -> "a")
+        |val s: String? = only { null }
+        |println([show(Option::some("b")), show(Option::none()), r, s])
+        |""".trimMargin()
+      assertEquals(captureScript(program, "None", []).output().trim(), "[b, null, a, null]")
+    }
+    test("a target that takes no null still refuses it") {
+      assertEquals(errorCodes("def only[U](a: () -> U): U = a()\nval s: String = only { null }\n", "Test.on", 10), ["E0000"])
+    }
+  }
+}
+
+new NullFromLambdaSpec().run()

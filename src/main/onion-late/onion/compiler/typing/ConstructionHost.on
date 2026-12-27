@@ -159,7 +159,7 @@ public:
         val term: TypedAST.Term? = body.typed(nodes[i], context, slot)
         if term != null && OpenTypeVariables::mentions((term as TypedAST.Term).`type`(), bodyContext.typeParams()) { return Absent::noTerm() }
         return term as TypedAST.Term
-      })
+      }, false)
     return if quietly { typing.withSuppressedReporting(() -> completed.call()) } else { completed.call() }
   }
   def checkInferredTypeArgumentBounds(node: AST.NewObject, applied: TypedAST.ClassType): void =

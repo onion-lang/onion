@@ -273,6 +273,25 @@ val asJava: java.util.function.Function[String, Int] = size
 
 変数は、`val` か、一度も代入しない引数に限ります。`var` のときは `s -> f(s)` と書きます。
 
+### 引数として渡す呼び出しの中のラムダ
+
+`Comparator::comparing(p -> p.age())` だけでは、`p` の型は分かりません。渡す先のメソッドから決まるので、
+型は書かなくて済みます。
+
+```onion
+import { java.util.Comparator; java.util.stream.Collectors }
+
+record Person(name: String, age: Int)
+
+val people = [new Person("Ann", 41), new Person("Bob", 29)]
+val oldest = Collections::max(people, Comparator::comparing(p -> p.age()))
+val names = people.stream().collect(
+  Collectors::groupingBy(p -> p.age() / 10, Collectors::mapping(p -> p.name(), Collectors::toList())))
+```
+
+メソッドをつなげるときは、最初の呼び出しの型を決めるものがありません。そこにだけ型を書きます。
+`Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`
+
 ### プリミティブな型引数
 
 Onionはジェネリックインターフェースの型引数をボックス化するため、

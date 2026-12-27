@@ -289,6 +289,25 @@ val asJava: java.util.function.Function[String, Int] = size
 
 The variable must be a `val`, or a parameter that is never assigned. Write `s -> f(s)` for a `var`.
 
+### A Lambda in a Call That Is an Argument
+
+A call such as `Comparator::comparing(p -> p.age())` does not know what `p` is. The method it is
+passed to does, so no type is needed:
+
+```onion
+import { java.util.Comparator; java.util.stream.Collectors }
+
+record Person(name: String, age: Int)
+
+val people = [new Person("Ann", 41), new Person("Bob", 29)]
+val oldest = Collections::max(people, Comparator::comparing(p -> p.age()))
+val names = people.stream().collect(
+  Collectors::groupingBy(p -> p.age() / 10, Collectors::mapping(p -> p.name(), Collectors::toList())))
+```
+
+In a chain nothing follows the first call to say it, so write the type once:
+`Comparator::comparing((p: Person) -> p.age()).thenComparing(p -> p.name())`.
+
 ### Primitive Type Arguments
 
 Onion boxes primitive type arguments at the generic-interface level, so

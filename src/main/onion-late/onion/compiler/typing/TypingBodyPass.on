@@ -180,7 +180,7 @@ public:
       if !tries.isEmpty() { tries.clear() }
       return typedNow(node, context, expected)
     }
-    if !Attempt::isWorthNoting(node) { return typedNow(node, context, expected) }
+    if !Attempt::isWorthNoting(node) || typing.handedLambdas().isAsked(node) { return typedNow(node, context, expected) }
     val attempt = new Attempt(node, expected, context, context.typingViewFor(mentionedNames.of(node)))
     val known: Tried? = tries.get(attempt)
     if known != null {

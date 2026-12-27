@@ -267,7 +267,22 @@ final class OnionConstraints {
     return actual
   }
 
-  def unifyVariable(name: String, actual: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
+  /** `P` of the `? super P` or `? extends P` that a Java method expects; null for a bare `?`. */
+  def boundOf(w: TypedAST.WildcardType): TypedAST.Type? {
+    val lower = host.lowerBound(w)
+    if lower != null { return lower as TypedAST.Type }
+    val upper = w.upperBound()
+    return if upper === asType(rootClass) { null } else { upper }
+  }
+
+  def unifyVariable(name: String, given: TypedAST.Type, position: AST.Node, returnContext: Boolean, viaView: Boolean): void {
+    // `xs.sort(Comparator::comparing(p -> p.age))` expects a `Comparator[? super P]`.
+    var actual = given
+    if returnContext && isWildcard(given) {
+      val inside = boundOf(asWildcard(given))
+      if inside == null { return }
+      actual = inside as TypedAST.Type
+    }
     val bound = bindingFor(name, actual, returnContext)
     val wasExact = fixedInside.contains(name)
     val exact = nesting > 0 && !inLiteral

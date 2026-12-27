@@ -63,10 +63,12 @@ public:
    *
    * `first` holds the parameter types under what `given` settles, and `slotsAfter` works them out
    * again once more arguments are typed. `typed` types argument `index` against its parameter type.
+   * With `waits`, a lambda that nothing settles is left alone, and the answer is null: the call around
+   * this one will say.
    */
   static def complete(method: TypedAST.Method, given: TypedAST.Term[], untyped: Collection[Integer], first: TypedAST.Type[],
                       slotsAfter: TypedAST.Term[] -> TypedAST.Type[],
-                      typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] {
+                      typed: (Int, TypedAST.Type) -> TypedAST.Term, waits: Boolean): TypedAST.Term[] {
     val names = new HashSet[String]()
     foreach p in method.typeParameters() { names.add(p.name()) }
     val open = new ArrayList[Integer]()
@@ -84,7 +86,7 @@ public:
         at = firstReady(method, open, slots, names)
       }
       // After an error, what still waits would only report the same gap again.
-      if at < 0 && failed { return Absent::noTerms() }
+      if at < 0 && (failed || waits) { return Absent::noTerms() }
       val index = open.remove(if at < 0 { 0 } else { at }).intValue()
       val term: TypedAST.Term? = typed.call(index, ApplicableMethod::lambdaSlotOf(method, slots, index) as TypedAST.Type)
       if term == null { failed = true } else {

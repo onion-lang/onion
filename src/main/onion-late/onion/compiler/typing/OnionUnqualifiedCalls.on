@@ -297,7 +297,7 @@ final class OnionUnqualifiedCalls {
                      muted: Boolean[]): TypedAST.Term[]? {
     val mutedBefore = host.suppressedErrorCount()
     val eager: TypedAST.Term[]? =
-      if hasMalleable { host.suppressed(() -> host.typedTerms(node, context)) } else { host.typedTerms(node, context) }
+      if hasMalleable { host.suppressed(() -> host.typedAsking(node, context)) } else { host.typedAsking(node, context) }
     muted[0] = hasMalleable && eager != null && host.suppressedErrorCount() != mutedBefore
     if eager != null || !hasMalleable { return eager }
     val target = host.definition()
@@ -358,13 +358,15 @@ final class OnionUnqualifiedCalls {
     val hasMalleable = host.hasMalleableArgs(node)
     val muted = new Boolean[1]
     val problemsBefore = host.problemCount()
+    val mutedBefore = host.mutedMark()
     val params0: TypedAST.Term[]? = eagerArguments(node, context, hasMalleable, muted)
     val eagerMutedErrors = muted[0]
     if params0 == null {
       val branching: Object? = host.branchingClosures(node)
       if branching != null {
-        host.dropProblemsSince(problemsBefore)
-        return typeWithClosures(node, context, expected, branching as Object)
+        host.dropProblemsSince(problemsBefore, mutedBefore)
+        return host.orPlainly(node, problemsBefore, mutedBefore, typeWithClosures(node, context, expected, branching as Object),
+          () -> typeUnqualifiedMethodCall(node, context, expected))
       }
       if hasMalleable { host.typedTerms(node, context) } // re-type unsuppressed to report the real error
       return Absent::noTerm()
@@ -464,8 +466,20 @@ final class OnionUnqualifiedCalls {
         found[1] as TypedAST.Term[]))
     }
     // No target class holds a method of this name: the eager path's fallbacks.
+    val problemsBefore = host.problemCount()
+    val mutedBefore = host.mutedMark()
     val params0: TypedAST.Term[]? = host.typedTerms(node, context)
-    if params0 == null { return Absent::noTerm() }
+    if params0 == null {
+      // `handler(x -> x + 1)` with `handler` a field: what it holds says what the lambda takes.
+      val held: Object[]? = host.heldValueWithClosures(node, context, expected, problemsBefore, mutedBefore)
+      if held != null { return lookupResult(held as Object[]) }
+      // `sortBy { x -> -x }`: nothing has that name, so the type of `x` is not what is missing.
+      if !context.isFailedDeclaration(name) && !host.isFailedGlobal(name) && !host.isCallable(node, context) {
+        host.dropProblemsSince(problemsBefore, mutedBefore)
+        host.reportUnknownFunction(node, extensionReceiverHintType(context))
+      }
+      return Absent::noTerm()
+    }
     val params = params0 as TypedAST.Term[]
     val localValue: Object[]? = localCallable(node, params, context, expected)
     if localValue != null { return lookupResult(localValue as Object[]) }
@@ -496,13 +510,16 @@ final class OnionUnqualifiedCalls {
       if withClosures != null { return lookupResult(withClosures as Object[]) }
     }
     val problemsBefore = host.problemCount()
-    val params0: TypedAST.Term[]? = host.typedTerms(node, context)
+    val mutedBefore = host.mutedMark()
+    val params0: TypedAST.Term[]? = host.typedAsking(node, context)
     if params0 == null {
       val branching: Object? = host.branchingClosures(node)
       if branching == null { return Absent::noTerm() }
-      host.dropProblemsSince(problemsBefore)
+      host.dropProblemsSince(problemsBefore, mutedBefore)
       val withClosures: Object[]? = localCallableWithClosures(node, context, expected, branching as Object)
-      if withClosures != null { return lookupResult(withClosures as Object[]) }
+      if withClosures != null {
+        return host.orPlainly(node, problemsBefore, mutedBefore, lookupResult(withClosures as Object[]), () -> typeLocalDefCall(node, context, expected))
+      }
       host.typedTerms(node, context) // re-type to report the real error
       return Absent::noTerm()
     }

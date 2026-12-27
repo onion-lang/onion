@@ -1056,6 +1056,27 @@ public:
       expr is AST.ListLiteral || expr is AST.MapLiteral || OnionArgumentRetyping::setLiteral(expr) != null ||
       OnionArgumentRetyping::isRepeatedLiteral(expr)
 
+  /**
+   * `new PriorityQueue[Job](Comparator::comparing(j -> j.due))`: only one of the constructors takes a
+   * comparator, and the lambda has a type only there. Leaves the constructors the arguments fit.
+   */
+  def keepTaking(typeRef: TypedAST.ClassType, args: AST.Expression[], context: LocalContext, indices: Int[],
+                 candidates: java.util.List[TypedAST.ConstructorRef]): void {
+    val kept = new java.util.ArrayList[TypedAST.ConstructorRef]()
+    foreach c in candidates {
+      val formals = host.substitutedFormals(typeRef, c)
+      var fits = true
+      foreach i in indices {
+        if !fits { continue }
+        val t: TypedAST.Term? = host.typedQuietly(args[i], context, formals[i])
+        fits = t != null && host.isConstructorArgAssignable(formals[i], (t as TypedAST.Term).`type`())
+      }
+      if fits { kept.add(c) }
+    }
+    candidates.clear()
+    candidates.addAll(kept)
+  }
+
   def resolveConstructorForMalleableArgs(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
     val args = expressions(node.argsList())
     val prelim = new TypedAST.Term[args.length]
@@ -1075,6 +1096,7 @@ public:
       }
       if fits { candidates.add(c) }
     }
+    if candidates.size() > 1 { keepTaking(typeRef, args, context, indices, candidates) }
     if candidates.size() != 1 { return null }
     val ctor = candidates[0]
     if !constructorAccessible(node, ctor) { return host.reported() }

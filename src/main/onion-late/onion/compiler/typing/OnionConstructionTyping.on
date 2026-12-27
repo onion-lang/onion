@@ -351,7 +351,10 @@ final class OnionConstructionTyping {
     return diamondTypeFromSupertype(raw, exp)
   }
 
-  /** `new Nothing()` for an `Opt[String]`: arguments recovered through a supertype that passes them on unchanged. */
+  /**
+   * `new Nothing()` for an `Opt[String]`, `new TreeMap()` for a `Map[String, Int]`: arguments
+   * recovered through a supertype, however far up, that passes them on unchanged.
+   */
   def diamondTypeFromSupertype(raw: TypedAST.ClassType, exp: TypedAST.AppliedClassType): TypedAST.ClassType? {
     val parents = new java.util.ArrayList[TypedAST.ClassType]()
     val superClass: TypedAST.ClassType? = raw.superClass()
@@ -362,6 +365,11 @@ final class OnionConstructionTyping {
       if parent == null && p is TypedAST.AppliedClassType {
         val ap = p as TypedAST.AppliedClassType
         if TypeRelations::sameClass(rawOf(ap), exp.raw()) && ap.typeArguments().length == exp.typeArguments().length { parent = ap }
+      }
+    }
+    if parent == null {
+      foreach view in AppliedTypeViews::viewsOf(raw) {
+        if parent == null && TypeRelations::sameClass(view.raw(), exp.raw()) && view.typeArguments().length == exp.typeArguments().length { parent = view }
       }
     }
     if parent == null { return null }
@@ -1159,8 +1167,11 @@ public:
   def resolveConstructorForClosures(node: AST.NewObject, typeRef: TypedAST.ClassType, context: LocalContext, indices: Int[]): Object? {
     val args = expressions(node.argsList())
     val prelim = new TypedAST.Term[args.length]
+    // `new Steps([x -> x + 1], x -> x * 2)`: the list waits for its parameter as the lambda does.
+    val waits = new Boolean[args.length]
+    for var i: Int = 0; i < args.length; i++ { waits[i] = !contains(indices, i) && ArgumentHelpers::holdsUntypedLambda(args[i]) }
     for var i: Int = 0; i < args.length; i++ {
-      if !contains(indices, i) {
+      if !contains(indices, i) && !waits[i] {
         val t: TypedAST.Term? = host.typed(args[i], context, null)
         if t == null { return null }
         prelim[i] = t as TypedAST.Term
@@ -1173,7 +1184,7 @@ public:
       for var i: Int = 0; fits && i < args.length; i++ {
         if contains(indices, i) {
           fits = closureCanTarget(formals[i], arityOf(args[i]))
-        } else {
+        } else if !waits[i] {
           fits = host.isConstructorArgAssignable(formals[i], prelim[i].`type`())
         }
       }
@@ -1186,8 +1197,8 @@ public:
       foreach c in candidates0 {
         val cf = host.substitutedFormals(typeRef, c)
         var all = true
-        foreach i in indices {
-          if all {
+        for var i: Int = 0; i < args.length; i++ {
+          if all && (waits[i] || contains(indices, i)) {
             val t: TypedAST.Term? = host.typedQuietly(args[i], context, cf[i])
             all = t != null && host.isConstructorArgAssignable(cf[i], (t as TypedAST.Term).`type`())
           }
@@ -1246,6 +1257,11 @@ public:
         // A slot that mentions a class type variable takes the assignment rule (#3018).
         if !host.lambdaSlotFits(formals[i], t as TypedAST.Term) { return null }
         finalParams[i] = t as TypedAST.Term
+      } else if waits[i] {
+        val t: TypedAST.Term? = host.typed(args[i], context, formals[i])
+        if t == null { return if host.problemCount() > problemsBefore { host.reported() } else { null } }
+        if !host.isConstructorArgAssignable(formals[i], (t as TypedAST.Term).`type`()) { return null }
+        finalParams[i] = host.adaptArgument(t as TypedAST.Term, formals[i])
       } else {
         finalParams[i] = host.adaptArgument(prelim[i], formals[i])
       }

@@ -37,6 +37,14 @@ final class OnionStaticCalls {
     return Absent::noTerm()
   }
 
+  /** As `notFound`, for a call with a lambda whose parameters were still to be typed. */
+  def notFoundBeside(node: AST.Node, typeRef: TypedAST.ClassType, name: String, args: java.util.List[AST.Expression], given: TypedAST.Term[]): TypedAST.Term {
+    val typed = new IdentityHashMap[AST.Expression, TypedAST.Term]()
+    for var i: Int = 0; i < given.length; i++ { if given[i] != null { typed.put(args[i], given[i]) } }
+    host.methodNotFound(node, typeRef, name, CallSupportGlue::knownArgumentTypes(given), true, host.untypedArgumentDisplay(args, typed))
+    return Absent::noTerm()
+  }
+
   def applicables(typeRef: TypedAST.ClassType, candidates: TreeSet[TypedAST.Method], node: AST.Node, params: TypedAST.Term[], expected: TypedAST.Type?): JList[ApplicableMethod] =
     host.staticApplicables(typeRef, candidates, node, params, expected as TypedAST.Type, Absent::noTypes())
 
@@ -183,7 +191,7 @@ public:
       if every != null {
         return typeStaticCallWithBidirectionalInferenceCore(node, name, args, typeArgs, typeRef, context, expected, every as Object, Absent::noTerms())
       }
-      return notFound(node, typeRef, name, CallSupportGlue::knownArgumentTypes(preliminary))
+      return notFoundBeside(node, typeRef, name, args, preliminary)
     }
     val disambiguated = host.disambiguateClosures(applicable, untyped, args, context)
     // Only when the parameters leave a tie: a function type then beats a SAM interface.
@@ -196,7 +204,7 @@ public:
       host.ambiguousMethod(node, CallBits::applicable(pick.first()).method(), CallBits::applicable(pick.second()).method(), name, CallBits::typesOrNull(preliminary))
       return Absent::noTerm()
     }
-    if pick.kind() == 0 { return notFound(node, typeRef, name, CallSupportGlue::knownArgumentTypes(preliminary)) }
+    if pick.kind() == 0 { return notFoundBeside(node, typeRef, name, args, preliminary) }
     val m = CallBits::applicable(pick.first()).method()
     if !ensureAccessible(node, m) { return Absent::noTerm() }
 

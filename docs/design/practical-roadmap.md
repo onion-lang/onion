@@ -293,6 +293,11 @@ keeps what the language offers in one file.
 - [x] No false W0015 for `foreach x in xs` over a `List[Int]` field or a record's list.
 - [x] A runtime error names the right line for a top-level `var` and a field, and the top-level statement that began it.
 - [x] A `Set[T]` in a record read from JSON, YAML or TOML; `m[k] ?: [].toSet`; `as` between a boxed number and `Char`.
+- [x] `compose([(req, next) -> ..., log], req -> "ok")`: a list or map of lambdas beside a lambda; `handlers << { e -> ... }`.
+- [x] `q.add(Option::none())` inside a generic class or function; `val m: Map[String, Int] = new TreeMap()`,
+  also at the end of a lambda: `rooms.getOrPut(name) { new TreeMap() }`.
+- [x] `case xs: List[_]`; text in a date format, `#{at:yyyyMMdd'T'HHmmss'Z'}`; a hint for `{ [a, b] -> ... }`.
+- [x] An error on a call with a lambda says which argument is wrong; a failed local `val` hides the outer one.
 
 ## Not planned
 

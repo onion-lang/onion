@@ -121,7 +121,7 @@ requires unwrapping:
 ### Generics
 
 Erasure-based generics with `[]` syntax: `class Box[T]`, `def first[T](xs: List[T]): T`,
-`record Pair[A, B](first: A, second: B)`. Wildcards `?`, `? extends T`,
+`record Pair[A, B](first: A, second: B)`. Wildcards `?` (or `_`), `? extends T`,
 `? super T` are accepted in type arguments.
 
 Type arguments are invariant, with two exceptions. An `Option`, `Result`, `Outcome`, `Future` or
@@ -896,7 +896,7 @@ Precedence (highest first):
 3. Unary: `!` `-` `+` `~`
 4. Multiplicative: `*` `/` `%`
 5. Additive: `+` `-`
-6. Shifts: `<<` `>>` `>>>` (`<<` on collections appends)
+6. Shifts: `<<` `>>` `>>>` (`<<` on collections appends; a lambda may follow it in braces: `handlers << { e -> log(e) }`)
 7. Range: `..` `..<`
 8. Relational: `<` `>` `<=` `>=` `is` `in` `!in`
 9. Equality: `==` `!=` (value), `===` `!==` (reference)

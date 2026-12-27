@@ -1,0 +1,100 @@
+import { regression.ShellSuite }
+
+/** A list or map of lambdas as an argument beside another lambda, and a lambda after `<<`. */
+class LambdasInLiteralArgumentSpec extends ShellSuite {
+  static val HEAD: String = """
+    type F = (Int) -> Int
+    def run(fs: List[F], last: F): Int = last(fs.fold(1) { x, f -> f(x) })
+    def named(fs: Map[String, F], last: F): Int = last(fs["a"]!!(1))
+    class K { public:
+      def m(fs: List[F], last: F): Int = run(fs, last)
+      static def s(fs: List[F], last: F): Int = run(fs, last)
+    }
+    class N(fs: List[F], last: F) { public: val r: Int = run(fs, last) }
+    def twice[T](fs: List[(T) -> T], x: T, last: (T) -> T): T = last(fs.fold(x) { v, f -> f(v) })
+  """
+
+public:
+  def this {
+    test("a list of lambdas goes beside a lambda") {
+      assertEquals(captureScript(HEAD + """
+        println(run([x -> x + 1, x -> x * 5], x -> x * 2))
+        println(run([x -> x + 1]) { x -> x * 5 })
+        println(named(["a": x -> x + 1], x -> x * 5))
+        println(new K().m([x -> x + 1], x -> x * 5))
+        println(K::s([x -> x + 1], x -> x * 5))
+        val k: K? = new K()
+        println(k?.m([x -> x + 1], x -> x * 5))
+        println(new N([x -> x + 1], x -> x * 5).r)
+        println(twice([x -> x + 1], 3, x -> x * 5))
+      """, "None", []).output().lines().toList(), ["20", "10", "10", "10", "10", "10", "10", "20"])
+    }
+
+    test("middleware in a list, with a last handler") {
+      assertEquals(captureScript("""
+        type Next = (Map[String, String]) -> String
+        type Layer = (Map[String, String], Next) -> String
+        def compose(layers: List[Layer], last: Next): Next =
+          layers.reversed().fold(last) { next, layer -> req -> layer(req, next) }
+        val app = compose([
+          (req, next) -> "<" + next(req) + ">",
+          (req, next) -> if req["user"] == null { "401" } else { next(req) }
+        ], req -> "hello " + req["user"])
+        println(app(["user": "bob"]))
+        println(app([:]))
+      """, "None", []).output().lines().toList(), ["<hello bob>", "<401>"])
+    }
+
+    test("a mistake inside such a lambda is the one error") {
+      foreach call in ["run([x -> x.foo()], x -> x)", "new K().m([x -> x.foo()], x -> x)", "K::s([x -> x.foo()], x -> x)", "new N([x -> x.foo()], x -> x)"] {
+        assertEquals(errorCodes(HEAD + call + "\n", "Test.on", 10), ["E0005"], call)
+      }
+    }
+
+    test("nothing says what the lambda takes") {
+      assertEquals(errorCodes("val fs = [x -> x + 1]\n", "Test.on", 10), ["E0052"])
+    }
+
+    test("a lambda in braces after <<") {
+      assertEquals(captureScript("""
+        val hs: List[(Int) -> void] = []
+        var sum = 0
+        hs << { n -> sum += n } << { n -> sum += n * 10 }
+        hs.forEach { h -> h(2) }
+        println(sum)
+        val named: Map[String, List[(Int) -> Int]] = [:]
+        named.getOrPut("a") { [] } << { n -> n + 1 }
+        println(named["a"]!![0](4))
+        val xs = [1]
+        if xs.size == 1 { xs << 2 }
+        println(xs)
+      """, "None", []).output().lines().toList(), ["22", "5", "[1, 2]"])
+    }
+
+    test("an error counts the lambda as an argument, and names the one that is wrong") {
+      val head = "def b(fs: List[String], last: (Int) -> Int): Int = last(fs.size)\n"
+      val wrong = text(head + "b(3, x -> x + 1)\n")
+      assert(wrong.contains("b(Int, <lambda>)"), wrong)
+      assert(wrong.contains("`fs`"), wrong)
+      assert(!wrong.contains("`last:"), wrong)
+      val element = text(head + "b([1], x -> x + 1)\n")
+      assert(element.contains("`fs`") && element.contains("`List[Int]`"), element)
+      val method = text("class K { public: def m(n: Int, f: (Int) -> Int): Int = f(n) }\nnew K().m(\"a\", x -> x)\n")
+      assert(method.contains("`n`") && method.contains("`String`"), method)
+    }
+
+    test("a local val that failed hides the top-level one of the same name") {
+      assertEquals(errorCodes("""
+        val m = ["a", "b"]
+        def f(xs: List[Int]): Int {
+          val m = xs.nope()
+          m.forEach { x -> println(x.zork) }
+          m.length2
+        }
+      """, "Test.on", 10), ["E0005"])
+    }
+  }
+
+  def text(source: String): String = messages(source, "Test.on", 10, "\n")
+}
+new LambdasInLiteralArgumentSpec().run()

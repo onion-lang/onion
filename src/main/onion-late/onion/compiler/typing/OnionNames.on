@@ -175,6 +175,11 @@ public:
       host.report(SemanticError::VARIABLE_NOT_FOUND, node, Items::of(name, host.localNames(context), null, null, JBoolean::TRUE))
       return Absent::noTerm()
     }
+    // `val m = bad()` in a function hides a top-level `m`, whatever became of it: `m.size` below means the local one.
+    if context.isFailedDeclaration(name) && host.problemCount() > 0 {
+      host.noteAccounted()
+      return Absent::noTerm()
+    }
     // In the body of `new L { ... }`, a member of that object comes before one of the class around it.
     val unnamed = OnionAnonymousObjects::selfIn(context)
     if unnamed != null && (unnamed.findField(name) != null || host.hasMember(unnamed, name)) {

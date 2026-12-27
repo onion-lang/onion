@@ -87,7 +87,10 @@ public:
     val result = new LinkedHashSet[Integer]()
     for var i: Int = 0; i < args.size(); i++ {
       val arg: Object = args.get(i)
-      if arg is AST.ClosureExpression && endsInBranches((arg as AST.ClosureExpression).body()) { result.add(i) }
+      if arg is AST.ClosureExpression {
+        val body = (arg as AST.ClosureExpression).body()
+        if endsInBranches(body) || endsInBareNew(body) { result.add(i) }
+      }
       if handsOnUntypedLambda(arg) { result.add(i) }
     }
     return result
@@ -120,15 +123,31 @@ public:
       return plain
     } finally { typing.handedLambdas().endPlain(call) }
   }
+  /** `[x -> x + 1, y -> y * 2]` or `["twice": x -> x * 2]`: only a parameter's type says what `x` is. */
+  static def holdsUntypedLambda(arg: Object): Boolean {
+    val held = new ArrayList[AST.Expression]()
+    if arg is AST.ListLiteral { held.addAll((arg as AST.ListLiteral).elementsList()) }
+    if arg is AST.MapLiteral { foreach entry in (arg as AST.MapLiteral).entriesList() { held.add(entry.second()) } }
+    foreach e in held { if CallParts::isClosure(e) && isClosureWithUntypedParams(e) || holdsUntypedLambda(e) { return true } }
+    return false
+  }
   static def handsOnUntypedLambda(arg: Object): Boolean {
     if arg is AST.StaticMethodCall { return helpers.hasUntypedClosure((arg as AST.StaticMethodCall).argsList()) }
     if arg is AST.UnqualifiedMethodCall { return helpers.hasUntypedClosure((arg as AST.UnqualifiedMethodCall).argsList()) }
-    return false
+    return holdsUntypedLambda(arg)
   }
   static def endsInBranches(body: AST.BlockExpression): Boolean {
     if body == null || body.elementsList().isEmpty() { return false }
     val last: Object = body.elementsList().get(body.elementsList().size() - 1)
     return last is AST.TryExpression || last is AST.IfExpression || last is AST.MatchExpression || last is AST.SynchronizedExpression
+  }
+  /** `{ new TreeMap() }`: of a generic class, only what the lambda is asked for says of what. */
+  static def endsInBareNew(body: AST.BlockExpression): Boolean {
+    if body == null || body.elementsList().isEmpty() { return false }
+    val last: Object = body.elementsList().get(body.elementsList().size() - 1)
+    if !(last is AST.NewObject) { return false }
+    val made = last as AST.NewObject
+    return made.argsList().isEmpty() && made.typeRef().desc() is AST.ReferenceType
   }
   static def isClosureWithUntypedParams(expr: AST.Expression): Boolean = helpers.isClosureWithUntypedParams(expr)
   static def evaluateInWrittenOrder(args: List[AST.Expression], names: List[String], params: TypedAST.Term[], context: LocalContext): TypedAST.Term[] =

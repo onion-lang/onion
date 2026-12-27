@@ -54,7 +54,7 @@ val b = true + 1   // E0001
 
 ジェネリック型が型引数なしで使われました。Onion は raw なジェネリック型を禁止して
 います。型引数を明示的に指定してください。`new` では、期待される型か引数から
-決まるときは省けます。例: `new ArrayList(xs)`。
+決まるときは省けます。例: `new ArrayList(xs)`、`val m: Map[String, Int] = new TreeMap()`。
 
 ```onion
 val xs: List = [1]        // E0066: raw な List

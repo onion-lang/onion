@@ -1892,13 +1892,14 @@ final class OnionSemanticMessages conforms SemanticMessageText {
    * missing, or the first of the wrong type. Null when they all look right, or their types are not known.
    */
   static def argumentHint(params: TypedAST.Type[], names: String[]?, required: Int, args: TypedAST.Type[]): String? {
-    foreach a: Object? in args { if a == null { return null } }
     if params.length == 0 && args.length > 0 { return message("suggestion.argumentsNone") }
     if args.length > params.length {
       return format(message("suggestion.argumentsTooMany"), [String::valueOf(params.length), String::valueOf(args.length)])
     }
     for var i: Int = 0; i < args.length; i++ {
-      if !argPassable(params[i], args[i]) {
+      // A lambda that has to know its parameter first has no type.
+      val given: Object? = args[i]
+      if given != null && !argPassable(params[i], args[i]) {
         val at = if names != null { (i + 1) + " (`" + (names as String[])[i] + "`)" } else { String::valueOf(i + 1) }
         return argumentType(at, params[i], args[i])
       }
@@ -1907,6 +1908,15 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       val next = typeName(params[args.length])
       val shown = if names != null { "`" + (names as String[])[args.length] + ": " + next + "`" } else { (args.length + 1) + " (`" + next + "`)" }
       return format1(message("suggestion.argumentMissing"), shown)
+    }
+    // `f([1])` for `f(xs: List[String])`: only the type arguments differ.
+    for var i: Int = 0; i < args.length; i++ {
+      val given: Object? = args[i]
+      if given != null && isApplied(args[i]) && isApplied(params[i]) && !onion.compiler.typing.TypeCheckingHelpers::containsTypeVariable(params[i]) &&
+         !TypedAST.TypeRules::isAssignable(params[i], args[i]) {
+        val at = if names != null { (i + 1) + " (`" + (names as String[])[i] + "`)" } else { String::valueOf(i + 1) }
+        return argumentType(at, params[i], args[i])
+      }
     }
     return null
   }
@@ -2223,9 +2233,11 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if found != null { return appendSuggestion(baseMessage, andThen(withListHint, found as String)) }
     }
     // The arguments themselves, unless a more precise hint names one or the call has another shape.
-    val argumentsTyped = !(items.length > 10 && items[10] != null)
+    val besideLambdas: Object? = if items.length > 16 { items[16] } else { null }
+    val argumentsTyped = !(items.length > 10 && items[10] != null) || besideLambdas != null
     if signaturesListed && argumentsTyped && nullableArg == null && listWanted == null && listHint == null {
-      val found = methodArgumentHint(targetType, if sameName.isEmpty() { extensionCandidates } else { sameName }, argTypes)
+      val found = methodArgumentHint(targetType, if sameName.isEmpty() { extensionCandidates } else { sameName },
+        if besideLambdas != null { besideLambdas as TypedAST.Type[] } else { argTypes })
       if found != null { withListHint = andThen(withListHint, found as String) }
     }
     var roots: List[String]? = null

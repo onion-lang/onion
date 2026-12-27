@@ -2670,7 +2670,8 @@ println("#{at:MMM d}")             // Mar 4
 | `d`, `x`, `X`, `o`, `b` (binary) | whole numbers; any other number throws `IllegalArgumentException` |
 
 A date or a time takes a pattern of `java.time`, of two letters or more: `yyyy` year, `MM` month, `dd` day,
-`HH` hour, `mm` minute, `ss` second, `MMM` and `EEE` the English names. `yyyy-mm-dd` is an error, since `mm` is minutes.
+`HH` hour, `mm` minute, `ss` second, `MMM` and `EEE` the English names,
+`'T'` the text between the quotes (`#{at:yyyyMMdd'T'HHmmss}`). `yyyy-mm-dd` is an error, since `mm` is minutes.
 
 `Format::number(price, ",.2f")` is the same with a format held in a variable. The decimal point
 is always `.`, whatever the locale. `Format::number(price, ".2f", "n/a")` gives the text for a null.

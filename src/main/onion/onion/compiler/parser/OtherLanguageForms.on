@@ -28,6 +28,7 @@ final class OtherLanguageForms {
   static val NamedDestructure: Pattern = re"\b(val|var|foreach)\s+([A-Z][\w.]*)\s*\z"
   static val PatternParts: Pattern = re"\A\s*\(([^()]*)\)"
   static val ForPair: Pattern = re"\bfor\s*\(\s*\(?\s*(\w+(?:\s*,\s*\w+)*)\s*\z"
+  static val BracketedNames: Pattern = re"[{(,]\s*\(?\[\s*(\w+(?:\s*,\s*\w+)*)\s*\]\)?\s*\z"
   static val RestDestructure: Pattern = re"\b(?:val|var)\s*\[\s*(\w+)\s*,\s*(\.\.\.|\*)(\w+)\s*\]\s*=\s*(\w+)?"
   static val ConditionValue: Pattern = re"\b(?:if|while)\s+(val|var)\s+(?:([A-Z][\w.]*\s*\([^()]*\))|(\w+))\s*="
   static val ParallelAssignment: Pattern = re"(?:^|[{;])\s*(\w+\s*,\s*\w+)\s*=(?!=)"
@@ -187,6 +188,13 @@ private:
         if VariableSoFar.matcher(before).find() { return hint("val a = 1, b = 2", "val a = 1; val b = 2") }
         val both = ParallelAssignment.matcher(sourceLine)
         if both.find() { return hint(both.group(1) + " = ...", "a = ...; b = ...") }
+      }
+    }
+    if found == "->" {
+      val names = BracketedNames.matcher(before)
+      if names.find() {
+        val taken = names.group(1)
+        return hint("[" + taken + "] -> ...", "(" + taken + ") -> ...")
       }
     }
     if found == "[" {

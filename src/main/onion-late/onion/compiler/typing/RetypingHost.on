@@ -26,6 +26,9 @@ public:
   }
   def fits(expected: TypedAST.Type, given: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(expected, given, typing.table_())
+  /** The same for a slot that mentions a type variable in scope, which `fits` takes for anything. */
+  def fillsSlot(slot: TypedAST.Type, given: TypedAST.Term): Boolean =
+    AssignabilitySupport::typeVariableSlotFits(slot, given, typing.table_())
   def rootClass(): TypedAST.ClassType = typing.rootClass()
   def noSubstitution(): Object =
     TypeSubstitution::noSubst()

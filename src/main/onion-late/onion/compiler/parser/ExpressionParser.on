@@ -466,7 +466,9 @@ protected:
       if k != K::L2S && k != K::R2S && k != K::R3S { return e1 }
       next()
       eols()
-      val e2 = additive()
+      // `handlers << { e -> log(e) }`: a lambda written as the trailing one of a call.
+      val e2: AST.Expression =
+        if k == K::L2S && kind(1) == K::LBRACE && looksLike(() -> { trailingLambdaHead() }) { trailingLambda() } else { additive() }
       if k == K::L2S {
         e1 = new AST.MathLeftShift(span(e1, e2), e1, e2)
       } else if k == K::R2S {

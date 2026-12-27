@@ -102,6 +102,16 @@ val commands: Map[String, (Int) -> Int] = [:]
 commands["square"] = x -> x * x
 val steps: List[(Int) -> Int] = []
 steps << (x -> x + 1)
+steps << { x -> x * 2 }     // the same, in braces
+```
+
+So does a list or a map of lambdas in a call, also beside another lambda:
+
+```onion
+def run(steps: List[(Int) -> Int], last: (Int) -> Int): Int =
+  last(steps.fold(1) { n, step -> step(n) })
+
+run([x -> x + 1, x -> x * 5], x -> x * 2)   // 20
 ```
 
 Two lambdas that give the same type parameter are joined as the branches of an `if` are:

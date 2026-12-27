@@ -320,6 +320,7 @@ public:
    */
   def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, branchTypes: TypedAST.Type[]): TypedAST.Type {
     if numberFits(asType(expected), join, branchTypes) { return expected }
+    if losesNull(expected, join, branchTypes) { return expected }
     var joinClass: TypedAST.Type? = strip(join)
     if isApplied(joinClass) {
       val ap = asApplied(joinClass as Object)
@@ -345,6 +346,15 @@ public:
       }
     }
     return join
+  }
+
+  /** `case null => null; case s: String => 3; case o => [1]` for an `Object?`: what the cases share leaves out the null. */
+  def losesNull(expected: TypedAST.Type?, join: TypedAST.Type, branchTypes: TypedAST.Type[]): Boolean {
+    if !(expected is TypedAST.NullableType) || !(join is TypedAST.ClassType) || isApplied(join) { return false }
+    val wanted: Object? = strip(expected as TypedAST.Type)
+    if !(wanted is TypedAST.ClassType) || isApplied(wanted) || !TypeRelations::sameClass(wanted as TypedAST.ClassType, join as TypedAST.ClassType) { return false }
+    foreach branch in branchTypes { if branch is TypedAST.NullableType || branch.isNullType() { return true } }
+    return false
   }
 
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement {

@@ -157,7 +157,7 @@ private:
       } else if found is Map && made.get(found) != CLOSED {
         table = found as Map[String, Object]
       } else if found is List && made.get(found) == TABLES {
-        table = (found as List[Object]).getLast() as Map[String, Object]
+        table = (found as List[Object]).get((found as List[Object]).size() - 1) as Map[String, Object]
       } else {
         throw failure("`" + name + "` is a value already, not a table that can hold more", start)
       }
@@ -167,7 +167,7 @@ private:
 
   def tableAt(path: List[String], start: Int): Map[String, Object] {
     val parent = parentOf(path, start)
-    val name = path.getLast()
+    val name = path.get(path.size() - 1)
     val found = parent.get(name)
     if found == null {
       val table = new LinkedHashMap[String, Object]()
@@ -185,7 +185,7 @@ private:
 
   def nextOfTables(path: List[String], start: Int): Map[String, Object] {
     val parent = parentOf(path, start)
-    val name = path.getLast()
+    val name = path.get(path.size() - 1)
     var tables = parent.get(name)
     if tables == null {
       tables = new ArrayList[Object]()
@@ -226,7 +226,7 @@ private:
         throw failure("`" + name + "` is defined already, and a dotted key cannot add to it", start)
       }
     }
-    val name = path.getLast()
+    val name = path.get(path.size() - 1)
     if at.containsKey(name) { throw failure("Duplicate key `" + String::join(".", path) + "`", start) }
     at.put(name, value)
     locate(at, name, start)

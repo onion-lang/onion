@@ -44,6 +44,14 @@ public:
       assertEquals(output("println([t, none].filter { x -> x.n() != null && x.n() > 1 }.size)"), "1")
     }
 
+    test("a record reads its own component by its bare name") {
+      val own = "record Tag(pre: String?, n: Int?) {\npublic:\n  def a(): Int { if pre() == null { return 0 }; pre().length() }\n" +
+        "  def b(): Int = if n() != null { n() + 1 } else { 0 }\n  def c(): Int { val f = () -> if pre() != null { pre().length() } else { -1 }; f() }\n}\n" +
+        "foreach x in [new Tag(\"abc\", 4), new Tag(null, null)] { print(\"\#{x.a()} \#{x.b()} \#{x.c()};\") }"
+      assertEquals(output(own), "3 5 3;0 0 -1;")
+      assertEquals(codes("class C {\npublic:\n  def other(): String? = null\n  def g(): Int { if other() == null { return 0 }; other().length() }\n}"), ["E0070"])
+    }
+
     test("is") {
       assertEquals(output("sealed interface E { record N(v: Int) conforms E; record Neg(e: E) conforms E }\nval e = new E.Neg(new E.N(7))\nif e.e() is E.N { println(e.e().v()) }"), "7")
     }

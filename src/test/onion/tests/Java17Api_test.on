@@ -1,0 +1,129 @@
+import {
+  java.io.File as JFile
+  java.util.zip.ZipFile
+  onion.test.FunSuite
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.tree.AbstractInsnNode
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.FieldInsnNode
+  org.objectweb.asm.tree.FieldNode
+  org.objectweb.asm.tree.MethodInsnNode
+  org.objectweb.asm.tree.MethodNode
+  org.objectweb.asm.tree.TypeInsnNode
+}
+
+/** The JDK of one release as `javac --release` sees it: class files without bodies in `lib/ct.sym`. */
+class PlatformApi(zip: ZipFile, release: Char) {
+  val files: Map[String, String] = [:]
+  val members: Map[String, Set[String]] = [:]
+  val signatures: ZipFile = zip
+
+public:
+  def this {
+    // `BCDEFGHIJK/java.base/java/util/List.sig`: a letter for each release the file holds for, 9 before A.
+    foreach entry in zip.stream().toList() {
+      val parts = entry.getName().split("/", 3)
+      if parts.length == 3 && parts[0].indexOf(release) >= 0 && parts[2].endsWith(".sig") {
+        files[parts[2].substring(0, parts[2].length() - 4)] = entry.getName()
+      }
+    }
+  }
+
+  def size(): Int = files.size
+
+  /** Whether the release has `owner`, or null for a class that is not the JDK's. */
+  def has(owner: String): Boolean = files.containsKey(owner)
+
+  /** The members of `owner`, those it inherits included, each as its name and descriptor. */
+  def membersOf(owner: String): Set[String] {
+    val known = members[owner]
+    if known != null { return known }
+    val found: Set[String] = new LinkedHashSet[String]()
+    members[owner] = found
+    val entry = files[owner]
+    if entry == null { return found }
+    val node = new ClassNode()
+    try (val in = signatures.getInputStream(signatures.getEntry(entry))) { new ClassReader(in).accept(node, 0) }
+    foreach m: Object in node.methods { found << (m as MethodNode).name + (m as MethodNode).desc }
+    foreach f: Object in node.fields { found << (f as FieldNode).name + ":" + (f as FieldNode).desc }
+    if node.superName != null { found.addAll(membersOf(node.superName)) }
+    foreach i: Object in node.interfaces { found.addAll(membersOf(i.toString())) }
+    if node.superName == "java/lang/Object" { found.addAll(membersOf("java/lang/Object")) }
+    return found
+  }
+}
+
+/** Onion runs on Java 17, and is built with a later one, whose newer methods the compiler offers too. */
+class Java17ApiSpec extends FunSuite {
+  def isPlatform(owner: String): Boolean = owner.startsWith("java/") || owner.startsWith("javax/")
+
+  /** What `bytes` asks of the JDK that `api` does not have. */
+  def missing(bytes: Byte[], api: PlatformApi): List[String] {
+    val node = new ClassNode()
+    new ClassReader(bytes).accept(node, ClassReader::SKIP_DEBUG)
+    val out: List[String] = []
+    foreach each: Object in node.methods {
+      val method = each as MethodNode
+      val where = node.name + "." + method.name + ": "
+      foreach insn: AbstractInsnNode in method.instructions.toArray() {
+        if insn is MethodInsnNode {
+          val call = insn as MethodInsnNode
+          if isPlatform(call.owner) && call.name + call.desc !in api.membersOf(call.owner) && !signaturePolymorphic(call.owner) {
+            out << where + call.owner + "." + call.name + call.desc
+          }
+        } else if insn is FieldInsnNode {
+          val read = insn as FieldInsnNode
+          if isPlatform(read.owner) && read.name + ":" + read.desc !in api.membersOf(read.owner) { out << where + read.owner + "." + read.name }
+        } else if insn is TypeInsnNode {
+          val named = (insn as TypeInsnNode).desc
+          if isPlatform(named) && !api.has(named) { out << where + named }
+        }
+      }
+    }
+    return out
+  }
+
+  def signaturePolymorphic(owner: String): Boolean = owner == "java/lang/invoke/MethodHandle" || owner == "java/lang/invoke/VarHandle"
+
+  /** The `lib/ct.sym` of the JDK this runs on; null for a runtime without a compiler, or for Java 17 itself. */
+  def java17(): PlatformApi? {
+    val file = new JFile(System::getProperty("java.home"), "lib/ct.sym")
+    if !file.isFile() { return null }
+    val api = new PlatformApi(new ZipFile(file), 'H')
+    return if api.size() == 0 { null } else { api }
+  }
+
+public:
+  def this {
+    val api = java17()
+    val jar = new JFile(onion.IO::class.getProtectionDomain().getCodeSource().getLocation().toURI())
+
+    test("onion.jar asks for nothing that Java 17 lacks") {
+      if api != null {
+        val out: List[String] = []
+        var classes = 0
+        try (val zip = new ZipFile(jar)) {
+          foreach entry in zip.stream().toList() {
+            if entry.getName().endsWith(".class") {
+              classes++
+              try (val in = zip.getInputStream(entry)) { out.addAll(missing(in.readAllBytes(), api)) }
+            }
+          }
+        }
+        assert(classes > 1000, "only " + classes + " classes in " + jar)
+        assertEquals(out.distinct.join("\n"), "")
+      }
+    }
+
+    test("the check knows what came after Java 17") {
+      if api != null {
+        assert("getLast()Ljava/lang/Object;" !in api.membersOf("java/util/List"))
+        assert("getLast()Ljava/lang/Object;" in api.membersOf("java/util/LinkedList"))
+        assert("size()I" in api.membersOf("java/util/ArrayList"))
+        assert(!api.has("java/util/SequencedCollection") && api.has("java/util/List"))
+      }
+    }
+  }
+}
+
+new Java17ApiSpec().run()

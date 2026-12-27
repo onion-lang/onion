@@ -25,6 +25,8 @@ public:
       val call = e as AST.MethodCall
       return call.argsList().isEmpty() && mayBegin(call.target())
     }
+    // `due()` inside the record is `this.due()`.
+    if e is AST.UnqualifiedMethodCall { return (e as AST.UnqualifiedMethodCall).argsList().isEmpty() }
     return false
   }
 

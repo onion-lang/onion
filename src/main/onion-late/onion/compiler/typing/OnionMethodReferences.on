@@ -24,6 +24,8 @@ import {
  *   xs.map(String::toInt)    xs.map { a: String -> a.toInt() }           an extension method, built in or not
  *   xs.map(parse)            xs.map { a -> parse(a) }                    a function or method in reach
  *   bus.on(log::add)         bus.on { a -> log.add(a) }                  a method of the object in a `val`
+ *   xs.map(User::new)        xs.map { a -> new User(a) }                 a constructor
+ *   s.toArray(String[]::new) s.toArray { n -> new String[n] }            a new array
  *   bus.on(this::add)        bus.on { a -> this.add(a) }                 a method of this object
  *
  * A static field, and a static method that gives a value for no arguments, keep the meaning
@@ -53,6 +55,7 @@ final class OnionMethodReferences {
 
   /** The lambdas `node` can stand for, by increasing parameter count; none when it is an ordinary value. */
   def lambdas(node: AST.StaticMemberSelection, context: LocalContext): ArrayList[AST.ClosureExpression] {
+    if node.name() == "new" { return constructors(node) }
     val result = new ArrayList[AST.ClosureExpression]()
     val owner = ownerOf(node.typeRef())
     if owner == null { return boundLambdas(node, context) }
@@ -78,6 +81,34 @@ final class OnionMethodReferences {
     // `List::size`: the receiver's type arguments are not written, so its type comes from the target.
     val receiver: AST.TypeNode? = if target.typeParameters().length == 0 { node.typeRef() } else { null }
     foreach count in counts { result.add(lambda(node, count.intValue(), isStatic, receiver)) }
+    return result
+  }
+
+  /** The lambdas `User::new` and `String[]::new` stand for. No method can be named `new`. */
+  def constructors(node: AST.StaticMemberSelection): ArrayList[AST.ClosureExpression] {
+    val result = new ArrayList[AST.ClosureExpression]()
+    val at: Location = node.location()
+    val desc: Object = node.typeRef().desc()
+    if desc is AST.ArrayType {
+      val sizes = new ArrayList[AST.Expression]()
+      val size = new ArrayList[AST.Argument]()
+      addParameters(at, 1, null, size, sizes)
+      val element = new AST.TypeNode(at, (desc as AST.ArrayType).component(), node.typeRef().isRelaxed())
+      result.add(closure(at, size, new AST.NewArray(at, element, sizes)))
+      return result
+    }
+    val owner = ownerOf(node.typeRef())
+    if owner == null { return result }
+    val counts = new TreeSet[JInteger]()
+    foreach c in (owner as TypedAST.ClassType).constructors() {
+      if Modifier::isPublic(c.modifier()) || owner is TypedAST.ClassDefinition { counts.add(c.getArgs().length) }
+    }
+    foreach count in counts {
+      val params = new ArrayList[AST.Argument]()
+      val values = new ArrayList[AST.Expression]()
+      addParameters(at, count.intValue(), null, params, values)
+      result.add(closure(at, params, new AST.NewObject(at, node.typeRef(), values)))
+    }
     return result
   }
 

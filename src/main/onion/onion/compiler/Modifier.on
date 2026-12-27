@@ -38,6 +38,7 @@ public:
   static val NESTED_PUBLIC: Int = 131072
   static val NESTED_PROTECTED: Int = 262144
   static val NESTED_PRIVATE: Int = 524288
+  static val TRANSIENT: Int = 1048576
   static val NESTED: Int = 917504
 
   /** The modifier bit of a nested type written in a section of this access (PUBLIC, PROTECTED or PRIVATE). */
@@ -61,6 +62,7 @@ public:
 
   static def isAbstract(modifier: Int): Boolean = check(modifier, ABSTRACT)
 
+  static def isTransient(modifier: Int): Boolean = check(modifier, TRANSIENT)
   static def isVolatile(modifier: Int): Boolean = check(modifier, VOLATILE)
 
   static def isInherited(modifier: Int): Boolean = check(modifier, INHERITED)

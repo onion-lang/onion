@@ -201,18 +201,21 @@ protected:
 
   def modifiers(): Int {
     val k0 = kind(1)
-    if !isModifierKind(k0) {
+    if !isModifierKind(k0) && !transientAhead() {
       recordExpectedAll(MODIFIER_KINDS)
       throw fail()
     }
+    var mset: Int = if transientAhead() { AST::M_TRANSIENT() } else { modifierBit(k0) }
     next()
-    var mset: Int = modifierBit(k0)
     var going: Boolean = true
     while going {
       val k = kind(1)
       if isModifierKind(k) && (modifierBit(k) & mset) == 0 {
         next()
         mset = mset | modifierBit(k)
+      } else if transientAhead() && (mset & AST::M_TRANSIENT()) == 0 {
+        next()
+        mset = mset | AST::M_TRANSIENT()
       } else {
         going = false
       }
@@ -223,7 +226,13 @@ protected:
   static def isMemberStart(k: Int): Boolean =
     isModifierKind(k) || k == K::K_VAL || k == K::K_VAR || k == K::K_FORWARD || k == K::K_DEF || k == K::ANNOTATION
 
-  def optionalModifiers(): Int = if isModifierKind(kind(1)) { modifiers() } else { 0 }
+  /** `transient var cache: Int = 0`: a modifier only here, a name everywhere else. */
+  def transientAhead(): Boolean =
+    kind(1) == K::ID && peek(1).image == "transient" && (kind(2) == K::K_VAR || kind(2) == K::K_VAL || isModifierKind(kind(2)))
+
+  def memberAhead(): Boolean = isMemberStart(kind(1)) || transientAhead()
+
+  def optionalModifiers(): Int = if isModifierKind(kind(1)) || transientAhead() { modifiers() } else { 0 }
 
   def defaultSection(): AST.AccessSection {
     val members = new ArrayList[AST.MemberDeclaration]()
@@ -240,7 +249,7 @@ protected:
       members.add(first)
       location = first.location()
     }
-    while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+    while memberAhead() || typeClauseAhead() || nestedTypeStart() {
       begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
@@ -270,7 +279,7 @@ protected:
     }
     expect(K::COLON)
     val members = new ArrayList[AST.MemberDeclaration]()
-    while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+    while memberAhead() || typeClauseAhead() || nestedTypeStart() {
       begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
@@ -563,7 +572,7 @@ protected:
           sections.add(accessSection())
         } else if typeClauseAhead() {
           typeClause()
-        } else if !sectioned && (isMemberStart(kind(1)) || nestedTypeStart()) {
+        } else if !sectioned && (memberAhead() || nestedTypeStart()) {
           // Before the first `public:` a member is private, as in a class.
           sections.add(defaultSection())
         } else if shapeClauseAhead() {
@@ -775,7 +784,7 @@ protected:
       // Java ends the constants with `;`.
       accept(K::SEMI)
       // Before the first `public:` a member is private, as in a class.
-      if isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() { sections.add(defaultSection()) }
+      if memberAhead() || typeClauseAhead() || nestedTypeStart() { sections.add(defaultSection()) }
       while isAccessSectionStart(kind(1)) { sections.add(accessSection()) }
     }
     expect(K::RBRACE)

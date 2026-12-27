@@ -574,9 +574,9 @@ public:
     def `type`(): Type = BasicType::SHORT
   }
 
-  class ClassLiteral(origin: Location?, val _target: ClassType, val _type: Type) extends Term(origin) {
+  class ClassLiteral(origin: Location?, val _target: ObjectType, val _type: Type) extends Term(origin) {
   public:
-    def target(): ClassType = _target
+    def target(): ObjectType = _target
     def `type`(): Type = _type
   }
 
@@ -1225,7 +1225,12 @@ public:
                                val target: TypeVariableType?) extends AbstractClassType() {
     var resolved: TypeVariableType? = null
     var narrowed: TypeVariableType? = null
+    var written: ClassType? = null
   public:
+    /** The bound with its type arguments, where a class file's variable has them: `Collection[T]`. The checks use the raw one. */
+    def writtenBound(): ClassType = widen().boundAsWritten()
+    def boundAsWritten(): ClassType = if written == null { bound } else { written as ClassType }
+    def setWrittenBound(value: ClassType): void { written = value }
     def this(name: String, upper: ClassType, mode: Nullability): this(name, upper, mode, null) {}
     def this(name: String, upper: ClassType): this(name, upper, Nullability::Platform, null) {}
     def name(): String = id

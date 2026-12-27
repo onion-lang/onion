@@ -307,10 +307,9 @@ public:
       }
     }
 
-    test("a class or a default method named as Java does") {
+    test("a class named as Java does") {
       assert(text("val e = 1\nprintln(e::class)\n").contains("`e.getClass()`"))
       assert(text("val e = \"a\"\nprintln(e.class)\n").contains("`x.getClass()`"))
-      assert(text("interface S { def t(): Int = 1 }\nclass Q conforms S { public: override def t(): Int = S.super.t() }\n").contains("`super.m()`"))
     }
 
     test("two values in parentheses inside a pattern, the object outside, a map with a default") {

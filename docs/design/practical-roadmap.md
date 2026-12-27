@@ -326,6 +326,7 @@ keeps what the language offers in one file.
 - [x] Java libraries called from scripts: Reactor's `subscribe { x -> .. }`, jOOQ's `transaction { c -> .. }`, JDBI's `withHandle { h -> .. }`, chained assertions of AssertJ, Logback beside the slf4j of Onion's tools; a busy repository is named.
 - [x] `t(List[E])` is called before `t[T](T)`, as in Java (breaking).
 - [x] A lambda goes to a `Supplier` parameter before an `Object` one, as in Java (breaking), and to a method whose `T...` is left out: Spring's `registerBean`.
+- [x] Java's own forms work as written: `ArrayList::new`, `String[]::new`, `String[]::class`, `L.super.m()`, `java.lang.Double`, `transient`, `toCollection(TreeSet::new)`; `match` covers a Java enum whose constants have bodies; `o.name = "a"` calls `setName` beside a private field.
 
 ## Not planned
 

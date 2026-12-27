@@ -31,7 +31,7 @@ syntax_use            ::= expr id                                            (* 
                         | id '!' '(' ... ')' block?
 
 access               ::= 'public' | 'protected' | 'private'
-modifier              ::= 'final' | 'internal' | 'volatile' | 'synchronized' | 'static' | 'inherited'
+modifier              ::= 'final' | 'internal' | 'volatile' | 'transient' | 'synchronized' | 'static' | 'inherited'
 modifiers             ::= modifier*
 
 primitive             ::= 'Byte' | 'Short' | 'Char' | 'Int' | 'Long' | 'Float' | 'Double' | 'Boolean' | 'Void'
@@ -162,6 +162,9 @@ primary               ::= id
                        | lambda
                        | if_expr                                    (* as an operand, `n + if c { 1 } else { 2 }`; not in a condition *)
                        | 'this' | 'self' | 'super'
+                       | (id '.')+ 'super' '.' id call_args            (* the default method of that interface *)
+                       | type '::' 'new'                            (* a constructor or a new array, as a function *)
+                       | type '::' 'class'
                        | literals
 
 /* One arrow, everywhere a function is written: function types, parenthesized

@@ -483,7 +483,7 @@ public:
     }
     if expr is AST.SuperMethodCall {
       val m = expr as AST.SuperMethodCall
-      return new AST.SuperMethodCall(m.location(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList())
+      return new AST.SuperMethodCall(m.location(), m.name(), rewriteExpressions(m.argsList()), m.typeArgsList(), m.owner())
     }
     throw new IllegalStateException("an expression the rewriting phase does not know: " + expr.getClass().getName())
   }

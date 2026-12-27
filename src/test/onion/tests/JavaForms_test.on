@@ -1,0 +1,96 @@
+import {
+  java.nio.file.Path
+  onion.tools.OnionShell
+  onion.tools.ShellOutcome
+  regression.JavaSuite
+}
+
+/** What Java programmers write, written the same way: constructor references, `L.super.m()`, array classes, full names. */
+class JavaFormsSpec extends JavaSuite {
+  static val LIBRARY: String = """
+package lib;
+public class J {
+  public interface L { default String hi() { return "L"; } }
+  public interface R { default String hi() { return "R"; } }
+  public enum Op { ADD { public int on(int a, int b) { return a + b; } }, MUL { public int on(int a, int b) { return a * b; } };
+    public abstract int on(int a, int b); }
+  private String name = "none";
+  public String getName() { return name; }
+  public void setName(String s) { name = s; }
+}
+"""
+  static val IMPORTS: String = "import { java.util.*; java.util.function.*; java.util.stream.*; lib.J; lib.J.* }\n"
+
+  var library: Path? = null
+
+  /** The value of an expression after `declarations`, with the Java class on the classpath. */
+  def valueOf(declarations: String, expression: String): ShellOutcome {
+    if library == null { library = compileJava(["lib/J.java": LIBRARY]) }
+    val program = IMPORTS + declarations + "\nclass Main { public: static def main(args: String[]): String { return \"\" + (" + expression + ") } }"
+    return OnionShell::forClasspath([library!!.toString()]).run(program, "None", new String[0])
+  }
+
+  def gives(expected: String, declarations: String, expression: String): void =
+    assertSuccess(expected, valueOf(declarations, expression))
+
+public:
+  def this {
+    test("a constructor is a function") {
+      gives("[U(n=a), U(n=b)]", "record U(n: String)", "[\"a\", \"b\"].map(U::new)")
+      gives("[1, 2]", "", "[\"1\", \"2\"].map(java.math.BigDecimal::new)")
+    }
+
+    test("a constructor without arguments takes its type arguments from the target") {
+      gives("0", "def made(s: Supplier[ArrayList[String]]): Int = s.get().size()", "made(ArrayList::new)")
+      gives("0", "def made(s: Supplier[ArrayList[String]]): Int = s.get().size()", "made(ArrayList[String]::new)")
+      gives("[a, b]", "", "[\"b\", \"a\", \"b\"].stream().collect(Collectors::toCollection(TreeSet::new))")
+      gives("{1=[a], 2=[bb, cc]}", "", "[\"bb\", \"a\", \"cc\"].stream().collect(Collectors::groupingBy(String::length, TreeMap::new, Collectors::toList()))")
+      gives("{a=2, b=1}", "", "[\"b\": 1, \"a\": 2].entrySet().stream().collect(Collectors::toMap(Map.Entry::getKey, Map.Entry::getValue, (a, b) -> a, TreeMap::new))")
+      gives("{a=2, b=1}", "", "[\"b\": 1, \"a\": 2].entrySet().stream().collect(Collectors::toMap(e -> e.getKey(), e -> e.getValue(), (a, b) -> a, () -> new TreeMap()))")
+    }
+
+    test("a new array is a function of its length") {
+      gives("2", "", "[\"b\", \"a\"].stream().toArray(String[]::new).length")
+      gives("3", "def made(f: IntFunction[Int[]]): Int = f.apply(3).length", "made(Int[]::new)")
+    }
+
+    test("an array has a class") {
+      gives("int[] String[] String[][] List[]", "",
+        "Int[]::class.getSimpleName() + \" \" + String[]::class.getSimpleName() + \" \" + String[][]::class.getSimpleName() + \" \" + List[]::class.getSimpleName()")
+    }
+
+    test("`L.super.m()` picks one interface's default method") {
+      gives("LR", "class D conforms L, R { public: override def hi(): String = L.super.hi() + J.R.super.hi() }", "new D().hi()")
+      gives("Lx", "interface N { def hi(s: String): String { return s } }\nclass D conforms L, N { public: def both(): String = L.super.hi() + N.super.hi(\"x\") }", "new D().both()")
+    }
+
+    test("`L.super.m()` wants an interface the class names, and a method it has") {
+      val sorts = "interface A { def a(): Int { return 1 } }\ninterface B { }\n"
+      assertEquals(["E0000"], errorCodes(sorts + "class C conforms B { public: def c(): Int = A.super.a() }", "Test.on", 10))
+      assertEquals(["E0005"], errorCodes(sorts + "class C conforms B { public: def c(): Int = B.super.a() }", "Test.on", 10))
+    }
+
+    test("a full name may end in a word that is a type of its own") {
+      gives("5.0", "def twice(d: java.lang.Double): java.lang.Double = d * 2", "twice(2.5)")
+      gives("5", "", "java.lang.Long::parseLong(\"4\") + 1")
+      gives("a", "", "new java.lang.String(\"a\")")
+    }
+
+    test("a Java enum whose constants have bodies is covered by its constants") {
+      gives("1", "def rank(o: Op): Int = o match { case ADD => 1; case MUL => 2 }", "rank(J.Op::ADD)")
+      gives("6", "", "J.Op::MUL.on(2, 3)")
+    }
+
+    test("a private field of a Java class does not hide its setter") {
+      gives("ann", "def named(j: J): String { j.name = \"ann\"; return j.name }", "named(new J())")
+    }
+
+    test("`transient` is a modifier before a field, and a name elsewhere") {
+      val source = "class T { public: transient var c: Int = 1; val transient: Int = 3 }"
+      gives("4 public transient", source,
+        "(new T().c + new T().transient) + \" \" + java.lang.reflect.Modifier::toString(T::class.getDeclaredField(\"c\").getModifiers())")
+    }
+  }
+}
+
+new JavaFormsSpec().run()

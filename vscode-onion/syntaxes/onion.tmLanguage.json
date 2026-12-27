@@ -300,7 +300,7 @@
         },
         {
           "name": "storage.modifier.onion",
-          "match": "\\b(public|private|protected|internal|static|final|abstract|sealed|override|synchronized|const|volatile)\\b"
+          "match": "\\b(public|private|protected|internal|static|final|abstract|sealed|override|synchronized|const|volatile|transient)\\b"
         },
         {
           "name": "storage.type.function.onion",

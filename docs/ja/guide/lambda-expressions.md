@@ -285,6 +285,18 @@ public:
 }
 ```
 
+`Type::new` はオブジェクトを、`Type[]::new` は配列を作ります。
+
+```onion
+import { java.util.*; java.util.stream.Collectors }
+
+record User(name: String)
+
+val users = ["ann", "bob"].map(User::new)                      // s -> new User(s)
+val sorted = ["b", "a"].stream().collect(Collectors::toCollection(TreeSet::new))
+val array: String[] = ["b", "a"].stream().toArray(String[]::new)
+```
+
 - static メソッドは、関数の引数をそのまま受け取ります。インスタンスメソッドと拡張メソッドは、最初の引数をレシーバ(呼び出す対象)にします。
 - 同じ名前のメソッドが両方にあるときは、static メソッドを選びます。
 - 呼び出しの引数では、引数の数が最も少ないオーバーロードを使います。ほかのものを使うときはラムダを書きます。

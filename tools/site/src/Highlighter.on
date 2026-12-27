@@ -113,6 +113,7 @@ final class Highlighter {
     val startsExpression = !next.isEmpty() && !["=", ",", ";", ":", ".", ")", "]", "}", "::", "|>"].contains(next)
     return tokens[index].image() match {
       case "conforms" | "in" => isWord(next) || next == "[" || next == "(" || startsExpression
+      case "transient" => isWord(next)
       case "tool" | "annotation" => isWord(next) && after == "("
       // `syntax(name) ...`, and `import syntax { ... }`
       case "syntax" => (next == "(" && imageAt(tokens, index + 3) == ")" && startsPattern(imageAt(tokens, index + 4))) || (before == "import" && next == "{")

@@ -342,7 +342,9 @@ final class OnionConstructionTyping {
   internal def diamondType(node: AST.NewObject, expected: TypedAST.Type?): TypedAST.ClassType? {
     if expected == null { return null }
     // `val b: Box[List[Int]]? = new Box([])`: the class it names is the same.
-    val wanted = withoutNullable(expected as TypedAST.Type)
+    var wanted = withoutNullable(expected as TypedAST.Type)
+    // `toCollection(TreeSet::new)`, with `C extends Collection[T]`: a `TreeSet[T]`.
+    if wanted is TypedAST.TypeVariableType { wanted = (wanted as TypedAST.TypeVariableType).writtenBound() }
     if !(wanted is TypedAST.AppliedClassType) { return null }
     val exp = wanted as TypedAST.AppliedClassType
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())

@@ -98,6 +98,7 @@ public:
     val found: TypedAST.Type? = state.mapFrom(node.typeRef())
     if found == null { return Absent::noTerm() }
     val target: Object = found
+    if target is TypedAST.ArrayType { return classLiteralOf(node, target as TypedAST.ObjectType) }
     if !(target is TypedAST.ClassType) {
       val items = new Object[2]
       items[0] = state.rootClass()
@@ -107,6 +108,10 @@ public:
     }
     var raw = target as TypedAST.ClassType
     if target is TypedAST.AppliedClassType { raw = (target as TypedAST.AppliedClassType).raw() }
+    return classLiteralOf(node, raw)
+  }
+
+  def classLiteralOf(node: AST.ClassLiteral, raw: TypedAST.ObjectType): TypedAST.Term {
     val args = new TypedAST.Type[1]
     args[0] = (raw as Object) as TypedAST.Type
     val tp: Object = AppliedTypeViews::appliedType(state.loadRequired("java.lang.Class"), args)

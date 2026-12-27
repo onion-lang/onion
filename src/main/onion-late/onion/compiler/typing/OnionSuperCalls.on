@@ -74,6 +74,7 @@ public:
       }
       return Absent::noTerm()
     }
+    if node.owner() != null { return interfaceSuperCall(node, context, expected) }
     val args = node.argsList()
     if host.hasNamedArguments(args) { return withNamedArgs(node, context, expected) }
     val contextClass = currentClass(context)
@@ -144,10 +145,48 @@ public:
    * `defaultOwner`), TRUE when there is none, FALSE when an error was reported. Two
    * different defaults are ambiguous (E0006) unless one interface extends the other.
    */
-  def interfaceDefault(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, parameters: TypedAST.Term[]): Object {
+  def interfaceDefault(node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, parameters: TypedAST.Term[]): Object =
+    defaultAmong(MethodCallGlue::interfaces(contextClass), node, contextClass, parameters)
+
+  static def rawName(t: TypedAST.Type): String =
+    if t is TypedAST.AppliedClassType { (t as TypedAST.AppliedClassType).raw().name() } else { t.name() }
+
+  /** `L.super.m()`: the default method of `L`, one of the interfaces the class names. */
+  def interfaceSuperCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
+    val contextClass = currentClass(context)
+    val written = host.mapFrom(node.owner()!!)
+    if written == null { return Absent::noTerm() }
+    var named: TypedAST.ClassType? = null
+    foreach iface: TypedAST.ClassType in MethodCallGlue::interfaces(contextClass) {
+      if OnionSuperCalls::rawName(iface) == OnionSuperCalls::rawName(written) { named = iface }
+    }
+    if named == null {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, node, Items::of(written, contextClass))
+      return Absent::noTerm()
+    }
+    val direct = new TypedAST.ClassType[1]
+    direct[0] = named!!
+    val args = node.argsList()
+    val typed: TypedAST.Term[]? = host.typedAsking(node, args, context)
+    if typed == null { return Absent::noTerm() }
+    val parameters = typed as TypedAST.Term[]
+    val found = defaultAmong(direct, node, contextClass, parameters)
+    if found is TypedAST.Method {
+      val m = found as TypedAST.Method
+      val iface = defaultOwner!!
+      return host.buildCall(node, m, parameters, node.typeArgsList(), host.hierarchySubstitution(iface, m.affiliation(), true), expected, context, args,
+        (finalParams: TypedAST.Term[]) -> interfaceCall(contextClass, m, finalParams, iface, context))
+    }
+    if (found as JBoolean).booleanValue() {
+      host.methodNotFound(node, direct[0], node.name(), host.types(parameters), false, Absent::noString())
+    }
+    return Absent::noTerm()
+  }
+
+  def defaultAmong(interfaces: TypedAST.ClassType[], node: AST.SuperMethodCall, contextClass: TypedAST.ClassDefinition, parameters: TypedAST.Term[]): Object {
     val owners = new ArrayList[TypedAST.ClassType]()
     val methods = new ArrayList[TypedAST.Method]()
-    foreach iface: TypedAST.ClassType in MethodCallGlue::interfaces(contextClass) {
+    foreach iface: TypedAST.ClassType in interfaces {
       foreach m: TypedAST.Method in onion.compiler.typing.MethodResolution::findMethods(iface, node.name(), parameters, host.table()) {
         if !Modifier::isAbstract(m.modifier()) && !Modifier::isStatic(m.modifier()) {
           var seen = false

@@ -1,0 +1,80 @@
+module onion.compiler.typing
+
+import {
+  java.util.IdentityHashMap
+  onion.compiler.AST
+  onion.compiler.TypedAST
+}
+
+/**
+ * Whether the list a method of this source returns can hold no null it did not say so about: `foreach n in primes(9)`
+ * with `def primes(max: Int): List[Int]` needs no W0015. The whole body is read. A `null`, a static call, a method
+ * that is not known to give values (`m.get(k)`), or a looked-up value that is stored makes the answer no.
+ */
+final class FilledByOnion(val source: (TypedAST.Method) -> AST.Node?) {
+  static val GIVING: String = " map filter filterNot flatMap mapNotNull sort sorted sortedBy sortedByDescending sortBy reverse reversed distinct " +
+    "distinctBy take drop takeWhile dropWhile takeLast dropLast slice partition plus concat toList toSet add addAll addFirst addLast " +
+    "size length isEmpty isNotEmpty contains containsKey abs min max pow clear step until indices withIndex toInt toLong toDouble " +
+    "digit split trim lines substring startsWith endsWith keys values sum sumBy count any all none forEach fold shuffled "
+
+  val known: IdentityHashMap[Object, JBoolean] = new IdentityHashMap[Object, JBoolean]()
+
+public:
+  def gives(method: TypedAST.Method): Boolean {
+    if !(method is TypedAST.MethodDefinition) { return false }
+    val before = known.get(method)
+    if before != null { return before!! }
+    // One that calls itself is judged by the rest of its body.
+    known.put(method, true)
+    val node: AST.Node? = source.call(method)
+    var body: Object? = null
+    if node is AST.MethodDeclaration { body = (node as AST.MethodDeclaration).block() }
+    if node is AST.FunctionDeclaration { body = (node as AST.FunctionDeclaration).block() }
+    val answer = body != null && plain(body, method)
+    known.put(method, answer)
+    return answer
+  }
+
+private:
+  def plain(node: Object?, method: TypedAST.Method): Boolean {
+    if node == null { return true }
+    if node is AST.NullLiteral || node is AST.StaticMethodCall || node is AST.StaticMemberSelection || node is AST.SuperMethodCall ||
+       node is AST.SafeMethodCall || node is AST.SafeMemberSelection || node is AST.SafeIndexing ||
+       node is AST.AnonymousObject || node is AST.DoExpression || node is AST.Cast { return false }
+    if node is AST.MethodCall && !givesValues((node as AST.MethodCall).name()) { return false }
+    if node is AST.MemberSelection && !givesValues((node as AST.MemberSelection).name()) { return false }
+    if node is AST.UnqualifiedMethodCall && !own(node as AST.UnqualifiedMethodCall, method) { return false }
+    // `cells[i] == 0` and `a[i] + 1` read a value that is unboxed there; another reading may be a map's.
+    val reads = node is AST.Equal || node is AST.NotEqual || node is AST.LessThan || node is AST.LessOrEqual || node is AST.GreaterThan ||
+      node is AST.GreaterOrEqual || node is AST.Addition || node is AST.Subtraction || node is AST.Multiplication || node is AST.Division ||
+      node is AST.Modulo || node is AST.Indexing
+    val parts = AST::parts(node)
+    if parts == null { return true }
+    foreach part: Object in parts {
+      if part is AST.Indexing && !reads && !(node is AST.Assignment && (node as AST.Assignment).lhs() === part) && !ofArray(part as AST.Indexing, method) { return false }
+      if !plain(part, method) { return false }
+    }
+    return true
+  }
+
+  static def givesValues(name: String): Boolean = GIVING.contains(" " + name + " ")
+
+  /** `cells[i]` of an `Int[]` that is a field. */
+  static def ofArray(read: AST.Indexing, method: TypedAST.Method): Boolean {
+    if !(read.lhs() is AST.Id) { return false }
+    val held: TypedAST.FieldRef? = method.affiliation().findField((read.lhs() as AST.Id).name())
+    return held != null && (held as TypedAST.FieldRef).`type`() is TypedAST.ArrayType &&
+      ((held as TypedAST.FieldRef).`type`() as TypedAST.ArrayType).base().isBasicType()
+  }
+
+  def own(call: AST.UnqualifiedMethodCall, method: TypedAST.Method): Boolean {
+    var found = false
+    foreach other in method.affiliation().methods(call.name()) {
+      if other.arguments().length == call.argsList().size() {
+        if !other.returnType().isBasicType() && !gives(other) { return false }
+        found = true
+      }
+    }
+    return found
+  }
+}

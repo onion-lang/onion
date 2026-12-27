@@ -15,6 +15,7 @@ import {
 /** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
 final class AssignmentConversion(val host: BodyHost) {
   val handed: HandedOn = new HandedOn((method: TypedAST.Method) -> host.sourceOf(method))
+  val filled: FilledByOnion = new FilledByOnion((method: TypedAST.Method) -> host.sourceOf(method))
 
   // Empty literals take their element types from the slot. Applied types are interned.
   // Another literal takes the slot's when it does not fit as it is and its elements do.
@@ -320,6 +321,8 @@ final class AssignmentConversion(val host: BodyHost) {
     !(method is TypedAST.MethodDefinition) && !(method.affiliation() is TypedAST.ClassDefinition) &&
       asType(method.affiliation()).name().startsWith("onion.")
 
+  def fills(method: TypedAST.Method): Boolean = libraryMethod(method) || filled.gives(method)
+
 public:
   def onionMadeCollection(value: TypedAST.Term?): Boolean {
     if value == null { return false }
@@ -328,8 +331,8 @@ public:
     if term is TypedAST.ListLiteral || term is TypedAST.MapLiteral { return true }
     if host.isClassType(term.`type`()) && term.`type`().name() == "onion.Range" { return true }
     if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).elementsNonNull() }
-    if term is TypedAST.Call { return libraryMethod((term as TypedAST.Call).method()) }
-    if term is TypedAST.CallStatic { return libraryMethod((term as TypedAST.CallStatic).method()) }
+    if term is TypedAST.Call { return fills((term as TypedAST.Call).method()) }
+    if term is TypedAST.CallStatic { return fills((term as TypedAST.CallStatic).method()) }
     return false
   }
 

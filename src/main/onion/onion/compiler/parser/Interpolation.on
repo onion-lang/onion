@@ -10,6 +10,26 @@ final class Interpolation {
   static val NUMBER_FORMAT: java.util.regex.Pattern =
     java.util.regex.Pattern::compile("(?<!:):(?=(,|[-,+ (0]*([1-9]\\d*)?(\\.\\d+)?[dxXobfeE%])\\s*$)")
 
+  // `yyyy-MM-dd`, `HH:mm`, `MMM d`: letters of a date or a time, two of one kind somewhere. No space comes first,
+  // so `ok ? a : dd` keeps its hint, and one letter such as `x` or `d` is a number's format.
+  static val DATE_FORMAT: java.util.regex.Pattern =
+    java.util.regex.Pattern::compile("(?<![:?]):(?=[a-zA-Z])(?=.*([a-zA-Z])(\\1|[^a-zA-Z]+[a-zA-Z]))(?=[-yuMLdDEecahHkKmsSnQqwWGVzOxXZ /.:,_]+$)")
+
+  static def hasAny(text: String, letters: String): Boolean = text.matches(".*[" + letters + "].*")
+
+  /** Whether Java takes the pattern, and `m` is not written for a month (`yyyy-mm-dd`) nor `M` for minutes (`HH:MM`). */
+  static def isDatePattern(pattern: String): Boolean {
+    val hour = hasAny(pattern, "HhKk")
+    val day = hasAny(pattern, "yudD")
+    if day && !hour && hasAny(pattern, "m") || hour && !day && hasAny(pattern, "M") { return false }
+    try {
+      java.time.format.DateTimeFormatter::ofPattern(pattern)
+      return true
+    } catch e: IllegalArgumentException {
+      return false
+    }
+  }
+
 public:
   static def isDecimal(image: String): Boolean {
     for var i: Int = 0; i < image.length(); i++ {
@@ -31,15 +51,17 @@ public:
   }
 
   /**
-   * Where the format of `#{x:.2f}` begins in the text between the braces, at its `:`, or -1. No expression ends
+   * Where the format of `#{x:.2f}` or `#{day:yyyy-MM-dd}` begins in the text between the braces, at its `:`, or -1. No expression ends
    * so: a `:` within one is followed by a type or a value and then a bracket, and `::` is another token.
    */
   static def formatStart(text: String): Int {
     val m = NUMBER_FORMAT.matcher(text)
-    return if m.find() { m.start() } else { -1 }
+    if m.find() { return m.start() }
+    val date = DATE_FORMAT.matcher(text)
+    return if date.find() && isDatePattern(text.substring(date.start() + 1)) { date.start() } else { -1 }
   }
 
-  /** `Format::number(expr, format)`. */
+  /** `Format::number(expr, format)`, or `Format::format(expr, pattern)` for a date or a time. */
   static def withFormat(expr: AST.Expression, format: String): AST.Expression {
     val loc = expr.location()
     val args = new ArrayList[AST.Expression]()
@@ -48,7 +70,8 @@ public:
     args.add(if spelled != null { (spelled as AST.Elvis).lhs() } else { expr })
     args.add(new AST.StringLiteral(loc, format))
     if spelled != null { args.add((spelled as AST.Elvis).rhs()) }
-    return new AST.StaticMethodCall(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Format", true), false), "number",
+    return new AST.StaticMethodCall(loc, new AST.TypeNode(loc, new AST.ReferenceType("onion.Format", true), false),
+      if NUMBER_FORMAT.matcher(":" + format).find() { "number" } else { "format" },
       args, new ArrayList[AST.TypeNode]())
   }
 

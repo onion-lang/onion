@@ -2187,12 +2187,17 @@ println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]。12桁の幅
 val none: Double? = null
 println("#{none ?: "n/a":.2f}")   // n/a。null のときの文字列
+val at = java.time.LocalDateTime::of(2026, 3, 4, 15, 6)
+println("#{at:yyyy-MM-dd HH:mm}")  // 2026-03-04 15:06
+println("#{at:MMM d}")             // Mar 4
 ```
 
 | 文字 | 対象 |
 |---|---|
 | `f`、`e`、`%` | すべての数値。`%` は100倍します |
 | `d`、`x`、`X`、`o`、`b`（2進数） | 整数。ほかの数値では `IllegalArgumentException` になります |
+
+日付や時刻には、`java.time` のパターンを2文字以上で書きます。`yyyy` は年、`MM` は月、`dd` は日、`HH` は時、`mm` は分、`ss` は秒、`MMM` と `EEE` は英語の名前です。`mm` は分なので、`yyyy-mm-dd` はエラーになります。
 
 書式を変数で渡すときは `Format::number(price, ",.2f")` と書きます。`Format::number(price, ".2f", "n/a")` は、null のときにその文字列を返します。小数点は、ロケールによらず常に `.` です。
 

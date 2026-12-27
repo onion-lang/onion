@@ -131,6 +131,11 @@ public:
     report(WarningCategory::SuspiciousInterpolation, location, MessageBundle::apply("warning.W0013", snippet), null)
   }
 
+  /** `http"#{base}/x"`: the text after the prefix is raw. */
+  def rawInterpolation(location: Location?, snippet: String, prefix: String): void {
+    report(WarningCategory::SuspiciousInterpolation, location, MessageBundle::apply("warning.W0013.raw", snippet, prefix), null)
+  }
+
   /** `split(".")`: `separator` is a special character of a regular expression, not a text to split at. */
   def splitByPattern(location: Location?, separator: String): void {
     report(WarningCategory::SplitByPattern, location, MessageBundle::apply("warning.W0034", separator), null)

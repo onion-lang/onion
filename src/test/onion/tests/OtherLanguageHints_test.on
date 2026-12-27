@@ -44,6 +44,13 @@ public:
       }
     }
 
+    test("a Result asked as another language's is") {
+      foreach (call, says) in ["ifErr { e -> println(e) }": "forEachError", "inspectErr { e -> println(e) }": "forEachError",
+        "ifOk { v -> println(v) }": "forEach", "value()": "getOrThrow"] {
+        assert(text("val r: Result[Int, String] = Result::ok(1)\nr." + call + "\n").contains(": " + says), call)
+      }
+    }
+
     test("a value chosen by a condition after it") {
       assert(text("val x = 1 if true else 2\n").contains("`if c { a } else { b }`"))
       assert(text("println(\"#" + "{1 if true else 2}\")\n").contains("`if c { a } else { b }`"))

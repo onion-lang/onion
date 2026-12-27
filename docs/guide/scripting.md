@@ -101,7 +101,7 @@ val body = http"https://api.example.com".get() // also: getJson() / post() / pos
 ```
 
 The literal and the function form are equivalent, so dynamic values just
-use `file(path)`.
+use `file(path)` or `http("#{base}/users")`. `http"#{base}/users"` is W0013, because the text is raw.
 
 The prefix is not limited to `re`/`file`/`http` — **any identifier** immediately
 followed by a raw string is a scheme literal that desugars to `prefix("...")`, so

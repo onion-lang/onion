@@ -97,6 +97,9 @@ val text = file"notes.txt".text()         // lines() / json() / csv() なども
 val body = http"https://api.example.com".get()
 ```
 
+リテラルと関数の形は同じ意味です。値から作るときは `file(path)` や `http("#{base}/users")` と書きます。
+`http"#{base}/users"` は、中身が RAW なので W0013 になります。
+
 プレフィックスは `re`/`file`/`http` に限りません。**任意の識別子**に直接続く RAW 文字列は
 `prefix("...")` に展開されるスキームリテラルなので、その名前の関数を定義するだけで
 自分のプレフィックスを作れます（新しい機構は不要）：

@@ -42,7 +42,7 @@ public:
     }
 
     test("a format it does not know is an error that says what to write") {
-      foreach bad in [".2", "yyyy", "2q"] {
+      foreach bad in [".2", "yyyy-bb", "2q"] {
         val found = errorMessages("val x = 5\nIO::println(\"#" + "{x:" + bad + "}\")\n", "F.on", 10)
         assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format")])
       }
@@ -57,6 +57,19 @@ public:
         } else {
           assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format_order", [hash + "{" + good + "}"].toArray(new Object[0]))])
         }
+      }
+    }
+
+    test("a date or a time is written by a pattern") {
+      val day = "val day = java.time.LocalDate::of(2026, 3, 4)\nval at = day.atTime(15, 6)\nval none: java.time.LocalDate? = null\n"
+      foreach (written, shown) in ["day:yyyy-MM-dd": "2026-03-04", "day:d MMM yyyy": "4 Mar 2026", "at:HH:mm": "15:06", "day:MMM d": "Mar 4",
+        "at:yyyy/MM/dd HH:mm": "2026/03/04 15:06", "day,8:MMM d": "   Mar 4", "day.plusDays(1):dd": "05", "none:yyyy": "null",
+        "none ?: \"never\":yyyy": "never"] {
+        assertEquals(captureScript(day + "println(\"#" + "{" + written + "}\")\n", "None", []).output().stripTrailing(), shown, written)
+      }
+      foreach wrong in ["day:yyyy-MM-ddd", "day:yyyy-mm-dd", "at:HH:MM", "day:YYYY"] {
+        val found = errorMessages(day + "println(\"#" + "{" + wrong + "}\")\n", "F.on", 10)
+        assertEquals(found, [MessageBundle::apply("error.parsing.interpolation_format")], wrong)
       }
     }
 

@@ -87,9 +87,13 @@ public:
   /**
    * A `java.time` value by a pattern: `date.format("yyyy-MM-dd")`. Names of months and days are
    * English, as in `DateTime::format`; an invalid pattern throws `IllegalArgumentException`.
+   * `null` is the text "null", as in a string.
    */
-  static def format(value: java.time.temporal.TemporalAccessor, pattern: String): String =
-    DateTime::patternFormatter(pattern).format(value)
+  static def format(value: java.time.temporal.TemporalAccessor?, pattern: String): String = format(value, pattern, "null")
+
+  /** The same, with the text for a null: `#{due ?: "none":yyyy-MM-dd}`. */
+  static def format(value: java.time.temporal.TemporalAccessor?, pattern: String, absent: String): String =
+    if value == null { absent } else { DateTime::patternFormatter(pattern).format(value as java.time.temporal.TemporalAccessor) }
 
   /** A 0..1 ratio in whole percent: 0.756 -> "76%". */
   static def percent(ratio: Double): String = percent(ratio, 0)

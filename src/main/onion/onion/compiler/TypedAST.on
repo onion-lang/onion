@@ -1386,6 +1386,8 @@ class MethodComparator extends onion.compiler.typed.MethodComparator()
     static def superWildcardAccepts(actual: Type, lower: Type): Boolean = rules.superWildcardAccepts(actual, lower)
     static def isSuperTypeByIdentity(left: Type, right: Type): Boolean = rules.isSuperTypeByIdentity(left, right)
     static def isSuperTypeForSpecificity(left: Type, right: Type): Boolean = rules.isSuperTypeForSpecificity(left, right)
+    static def onlyVaries(wide: Type, narrow: Type): Boolean = rules.onlyVaries(wide, narrow)
+    static def onlyVaries(wide: Type, narrow: Type, lambda: Boolean): Boolean = rules.onlyVaries(wide, narrow, lambda)
     static def isAllSuperType(left: Type[], right: Type[]): Boolean = rules.isAllSuperType(left, right)
     static def emptyCollectionLiteralAccepts(expected: Type, actual: Term): Boolean =
       rules.emptyCollectionLiteralAccepts(expected, actual)

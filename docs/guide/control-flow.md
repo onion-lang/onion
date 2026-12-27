@@ -440,6 +440,7 @@ def show(r: Result[Option[Int], String]): String = r match {
 - This works for the types nested in the matched type, and for the fields of a record pattern.
 - A type of that name in scope is taken instead when it is a case of the matched type.
 - A case without fields may stand alone, also inside a record pattern: `case None =>`, `case Ok(None) =>`.
+  Its full name works too: `case Option.None =>`.
 
 ### List Patterns
 

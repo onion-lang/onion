@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  onion.compiler.Items
   java.util.regex.Pattern
   onion.compiler.AST
   onion.compiler.Absent
@@ -68,6 +69,11 @@ public:
   def typingRootClass(): TypedAST.ClassType = typing.rootClass()
   def tableRootClass(): TypedAST.ClassType = bodyContext.table().rootClass()
   /** Reports through the typing facade, as record patterns always have. */
+  /** A record with a component of an unknown type has none at all: that was reported there. */
+  def reportBindingCount(node: AST.Node, has: Int, given: Int, name: String): void {
+    if has == 0 && typing.accountedCount() > 0 { return }
+    reportTyping(SemanticError::WRONG_BINDING_COUNT, node, Items::of(has, given, name))
+  }
   def reportTyping(error: SemanticError, node: AST.Node, items: Object[]): void {
     typing.report(error, node, items)
   }

@@ -92,6 +92,14 @@ final class MemberLookup {
     while it.hasNext() { collect(out, it.next(), name, params) }
   }
 
+  /** No argument fits only because an `Option` or a function of a subtype is one, too. */
+  static def fitsAsItStands(formal: TypedAST.Type[], actual: TypedAST.Term[]): Boolean {
+    for var i: Int = 0; i < formal.length && i < actual.length; i++ {
+      if TypedAST.TypeRules::onlyVaries(formal[i], actual[i].`type`()) { return false }
+    }
+    return true
+  }
+
   // Keep declaration order for incomparable candidates. The ambiguity
   // test prefers the first candidate when it is at least as specific.
   static def specificity(a: TypedAST.Type[], b: TypedAST.Type[]): Int {
@@ -124,6 +132,11 @@ public:
     foreach ctor in target.constructors() {
       if matches(ctor.getArgs(), params) { candidates.add(ctor) }
     }
+    if candidates.size() > 1 {
+      val asGiven = new ArrayList[TypedAST.ConstructorRef]()
+      foreach ctor in candidates { if fitsAsItStands(ctor.getArgs(), params) { asGiven.add(ctor) } }
+      if !asGiven.isEmpty() { candidates = asGiven }
+    }
     if candidates.size() > 1 && prefer != null {
       val preferred = new ArrayList[TypedAST.ConstructorRef]()
       foreach ctor in candidates {
@@ -149,6 +162,9 @@ public:
       if !method.isVararg() || matches(method.arguments(), params) { candidates.add(method) }
     }
     if candidates.isEmpty() { candidates.addAll(all) }
+    val asGiven = new ArrayList[TypedAST.Method]()
+    foreach method in candidates { if fitsAsItStands(method.arguments(), params) { asGiven.add(method) } }
+    if !asGiven.isEmpty() { candidates.retainAll(asGiven) }
     candidates.sort({ a, b -> specificity(a.arguments(), b.arguments()) })
     if candidates.size() > 1 && specificity(candidates.get(0).arguments(), candidates.get(1).arguments()) < 0 {
       val best = new TypedAST.Method[1]

@@ -147,7 +147,11 @@ public:
     }
   }
 
+  static def withRows[T](path: java.nio.file.Path, body: Lazy[List[String]] -> T): T throws IOException = withRows(path.toFile().getPath(), body)
+
   /** `withRows` for a file whose first row is a header: each row is a map, as `parseWithHeader` makes it. */
+  static def withRecords[T](path: java.nio.file.Path, body: Lazy[Map[String, String]] -> T): T throws IOException = withRecords(path.toFile().getPath(), body)
+
   static def withRecords[T](path: String, body: Lazy[Map[String, String]] -> T): T throws IOException =
     withRows(path, (rows: Lazy[List[String]]) -> body(new Lazy[Map[String, String]](() -> {
       val from = rows.iterator()

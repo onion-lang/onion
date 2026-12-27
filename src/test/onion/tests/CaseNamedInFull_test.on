@@ -1,0 +1,54 @@
+import { regression.ShellSuite }
+
+/** `case Cell.Blank =>` for a case without fields, and a regex pattern on a `String?`. */
+class CaseNamedInFullSpec extends ShellSuite {
+public:
+  def this {
+    test("a case without fields may be written with its enum's name") {
+      val program = """
+        |enum Cell { case Blank; case Num(n: Int) }
+        |record At(cell: Cell, row: Int)
+        |def show(c: Cell?): String = c match {
+        |  case null | Cell.Blank => "-"
+        |  case Cell.Num(n) => "" + n
+        |}
+        |def row(a: At): Int = a match {
+        |  case At(Cell.Blank, r) => -r
+        |  case At(_, r) => r
+        |}
+        |def whole(c: Cell): Int = c match { case Cell::Blank => 0; case Cell.Num(n) => n }
+        |val none: Option[Int] = Option::none()
+        |println(show(null) + show(new Cell.Blank()) + show(new Cell.Num(3)))
+        |println(row(new At(new Cell.Blank(), 2)) + " " + row(new At(new Cell.Num(1), 2)) + " " + whole(new Cell.Blank()))
+        |println(none match { case Option.None => "none"; case Option.Some(n) => "some" })
+        |""".trimMargin()
+      assertEquals(captureScript(program, "None", []).output().trim().split("\n").toList, ["--3", "-2 2 0", "none"])
+    }
+    test("it counts for exhaustiveness") {
+      val cases = "enum Cell { case Blank; case Num(n: Int); case Bad }\ndef f(c: Cell): Int = c match { case Cell.Blank => 1; case Cell.Num(n) => n }\n"
+      assertEquals(errorCodes(cases, "Test.on", 10), ["E0042"])
+    }
+    test("a name with dots that is no case without fields is still an error") {
+      assertEquals(errorCodes("enum Cell { case Blank; case Num(n: Int) }\nval c: Cell = new Cell.Blank()\nprintln(c match { case Cell.Num => 1; case _ => 2 })\n", "Test.on", 10), ["E0091"])
+    }
+    test("a value with that path is compared") {
+      val program = "class Box { public: val Low: Int = 3; def this { } }\nval box = new Box()\nprintln(3 match { case box.Low => \"low\"; case _ => \"other\" })\n"
+      assertEquals(captureScript(program, "None", []).output().trim(), "low")
+    }
+    test("a regex pattern takes a String?, and matches no null") {
+      val program = """
+        |def kind(s: String?): String = s match {
+        |  case re"(\d+)" (n) => "number " + n
+        |  case null => "nothing"
+        |  case re"[a-z]+" => "word"
+        |  case other => other.length() + " others"
+        |}
+        |println([kind("12"), kind(null), kind("ab"), kind("--")])
+        |""".trimMargin()
+      assertEquals(captureScript(program, "None", []).output().trim(), "[number 12, nothing, word, 2 others]")
+      assertEquals(errorCodes("val n: Int? = 3\nprintln(n match { case re\"a\" => 1; case _ => 2 })\n", "Test.on", 10), ["E0000"])
+    }
+  }
+}
+
+new CaseNamedInFullSpec().run()

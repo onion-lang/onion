@@ -32,6 +32,7 @@ import {
 
 /**
  * File I/O utilities for Onion programs.
+ * A file is named by a `String`, a `java.io.File` or a `java.nio.file.Path`.
  * All methods are static: call them qualified (`Files::readText(path)`), or import
  * them with `import { onion.Files::* }`.
  *
@@ -442,7 +443,48 @@ public:
     return if parent == null { name } else { parent + File::separator + name }
   }
 
+  // ========== The same for a java.nio.file.Path ==========
+
+  static def readText(path: Path): String throws IOException = readText(textOf(path))
+  static def readText(path: Path, charset: Charset): String throws IOException = readText(textOf(path), charset)
+  static def readLines(path: Path): List[String] throws IOException = readLines(textOf(path))
+  static def eachLine(path: Path, action: String -> ?): void throws IOException { eachLine(textOf(path), action) }
+  static def withLines[T](path: Path, body: Lazy[String] -> T): T throws IOException = withLines(textOf(path), body)
+  static def readBytes(path: Path): Byte[] throws IOException = readBytes(textOf(path))
+  static def writeText(path: Path, content: String): void throws IOException { writeText(textOf(path), content) }
+  static def writeText(path: Path, content: String, charset: Charset): void throws IOException { writeText(textOf(path), content, charset) }
+  static def replaceText(path: Path, content: String): void throws IOException { replaceText(textOf(path), content) }
+  static def writeLines(path: Path, lines: List[String]): void throws IOException { writeLines(textOf(path), lines) }
+  static def appendText(path: Path, content: String): void throws IOException { appendText(textOf(path), content) }
+  static def writeBytes(path: Path, data: Byte[]): void throws IOException { writeBytes(textOf(path), data) }
+  static def exists(path: Path): Boolean = exists(textOf(path))
+  static def isFile(path: Path): Boolean = isFile(textOf(path))
+  static def isDirectory(path: Path): Boolean = isDirectory(textOf(path))
+  static def delete(path: Path): Boolean = delete(textOf(path))
+  static def mkdirs(path: Path): Boolean = mkdirs(textOf(path))
+  static def deleteDir(path: Path): Boolean throws IOException = deleteDir(textOf(path))
+  static def listFiles(path: Path): List[File] = listFiles(textOf(path))
+  static def size(path: Path): Long = size(textOf(path))
+  static def lastModified(path: Path): Long = lastModified(textOf(path))
+  static def getFileName(path: Path): String = getFileName(textOf(path))
+  static def getParent(path: Path): String = getParent(textOf(path))
+  static def getAbsolutePath(path: Path): String = getAbsolutePath(textOf(path))
+  static def copy(src: Path, dst: Path): void throws IOException { copy(textOf(src), textOf(dst)) }
+  static def move(src: Path, dst: Path): void throws IOException { move(textOf(src), textOf(dst)) }
+  static def copyDir(src: Path, dst: Path): void throws IOException { copyDir(textOf(src), textOf(dst)) }
+  static def list(dir: Path): List[String] = list(textOf(dir))
+  static def walk(dir: Path): List[String] throws IOException = walk(textOf(dir))
+  static def glob(dir: Path, pattern: String): List[String] throws IOException = glob(textOf(dir), pattern)
+  static def watch(path: Path): FileWatcher throws IOException = watch(textOf(path))
+  static def watch(path: Path, action: List[String] -> ?): void throws IOException, InterruptedException { watch(textOf(path), action) }
+  static def ext(path: Path): String = ext(textOf(path))
+  static def stem(path: Path): String = stem(textOf(path))
+  static def withExtension(path: Path, newExtension: String?): String = withExtension(textOf(path), newExtension)
+
 private:
+  /** The path as text. One inside a ZIP has no file on the disk: that throws, and does not name another file. */
+  static def textOf(path: Path): String = path.toFile().getPath()
+
   def this { }
 
   /** The most patterns one glob expands to. */

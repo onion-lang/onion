@@ -290,12 +290,33 @@ public:
     return new TypedAST.ExpressionActionStatement(startOf(node), term)
   }
 
+  static def isNumber(tp: TypedAST.Type): Boolean {
+    if tp is TypedAST.BasicType { return (tp as TypedAST.BasicType).isInteger() || (tp as TypedAST.BasicType).isReal() }
+    return tp.isClassType() && onion.compiler.toolbox.OnionBoxingRules::primitiveOfBoxName(tp.name()) != null
+  }
+
+  /**
+   * Whether the branches are numbers that each go into `expected` though what they share does not: `xs.sum` and `3`
+   * share `Number`, and both are a `Double`.
+   */
+  def numberFits(expected: TypedAST.Type?, join: TypedAST.Type, branchTypes: TypedAST.Type[]): Boolean {
+    if expected == null { return false }
+    val wanted = expected as TypedAST.Type
+    val slot = if wanted is TypedAST.NullableType { (wanted as TypedAST.NullableType).innerType() } else { wanted }
+    if !isNumber(slot) || host.isAssignableWithBoxing(wanted, join) || TypeRelations::widens(wanted, join) { return false }
+    foreach branch in branchTypes {
+      if !branch.isBottomType() && !host.isAssignableWithBoxing(wanted, branch) && !TypeRelations::widens(wanted, branch) { return false }
+    }
+    return true
+  }
+
   /**
    * Branches whose type arguments differ join as their raw class; with an applied target
    * each branch is checked against the target instead, so the error stays on the branch
    * that does not fit (#3241, #3255).
    */
   def checkErasedJoinAgainst(expected: TypedAST.Type, join: TypedAST.Type, branchTypes: TypedAST.Type[]): TypedAST.Type {
+    if numberFits(asType(expected), join, branchTypes) { return expected }
     var joinClass: TypedAST.Type? = strip(join)
     if isApplied(joinClass) {
       val ap = asApplied(joinClass as Object)

@@ -181,6 +181,22 @@ val same: Box[Dog] = bd        // OK: 同一のパラメータ化
 
 不変性は型*引数*に適用されるもので、ジェネリッククラス自体は通常の派生関係に従います（例: `ArrayList[String]` は `List[String]`）。
 
+中身を取り出すだけの型は、型引数の派生関係に従います。`Option`、`Result`、`Outcome`、`Future`、
+`Pair` がそうです。関数も、結果についてはそうなります。引数については逆です。
+
+```onion
+sealed interface Refusal {}
+record Overdrawn(by: Int) conforms Refusal
+
+def withdraw(sum: Int): Result[Int, Overdrawn] = Result::err(new Overdrawn(sum))
+def order(sum: Int): Result[Int, Refusal] = withdraw(sum)   // Overdrawn は Refusal
+
+val make: Object -> Overdrawn = o -> new Overdrawn(1)
+val wide: String -> Refusal = make
+```
+
+`List`、`Map`、自分で書いたクラスの型引数は、同じでなければなりません。
+
 ## 次のステップ
 
 - [Null安全](null-safety.md) - nullable型とスマートキャスト

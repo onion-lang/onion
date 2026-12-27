@@ -84,6 +84,9 @@ public:
   static def download(url: String, path: String): Long throws IOException, InterruptedException =
     request("GET", url).download(path)
 
+  static def download(url: String, path: Path): Long throws IOException, InterruptedException =
+    download(url, path.toFile().getPath())
+
   // ========== Simple POST ==========
 
   /** Performs a POST request with the given body. */

@@ -1183,6 +1183,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "find" => return "indexOf"
       case "json" | "parseJson" | "fromJson" => return "Json::parse(text)"
       case "includes" => return "contains"
+      case "parseInt" => return "toInt"
       case "toByteArray" | "toBytes" | "encodeToByteArray" => return "getBytes()"
       case "title" | "titleCase" | "toTitleCase" => return "capitalizeWords"
       case "isNumeric" | "isNumber" | "isInteger" => return "toIntOrNull"
@@ -1296,7 +1297,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case _ => return clampName(name)
       }
     }
-    if t === TypedAST.BasicType::DOUBLE || isClassNamed(t, "java.lang.Double") { return clampName(name) }
+    if t === TypedAST.BasicType::DOUBLE || isClassNamed(t, "java.lang.Double") { return if name == "roundToInt" { "x.round().toInt()" } else { clampName(name) } }
     if !isClassType(t) { return null }
     val owner = rawName(asClassType(t as Object))
     if name == "copy" && implementsType(asClassType(t as Object), "java.util.Collection") {
@@ -1442,6 +1443,18 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       val view = entry.getValue()
       if (entry.getKey() as Object as TypedAST.Type).name() == "java.util.List" && view.typeArguments().length == 1 { return view.typeArguments()[0] }
     }
+    return null
+  }
+
+  /** `bytes.toArray(new Byte[0])`: Java's `toArray` makes no primitive array. What does, or null for another call. */
+  static def primitiveArrayMethod(list: Object?, wanted: Object?): String? {
+    if list == null || wanted == null || !isListType(list) || !isArray(wanted) { return null }
+    val array = asArray(wanted as Object)
+    val primitive: Object = array.component()
+    if array.dimension() != 1 { return null }
+    if primitive === TypedAST.BasicType::BYTE { return "xs.toByteArray()" }
+    if primitive === TypedAST.BasicType::INT { return "xs.toIntArray()" }
+    if primitive === TypedAST.BasicType::DOUBLE { return "xs.toDoubleArray()" }
     return null
   }
 
@@ -1984,6 +1997,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if !calledStatically && name == "iterator" && argTypes.length == 0 && sameName.isEmpty() && isClassType(targetType) {
       val steps = stepOf(targetType)
       suggestion = if steps == null { message("suggestion.notIterable") } else { format1(message("suggestion.stepOfInterval"), steps as String) }
+    } else if name == "toArray" && argTypes.length == 1 && primitiveArrayMethod(targetType, argTypes[0]) != null {
+      suggestion = format1(message("suggestion.writeInstead"), primitiveArrayMethod(targetType, argTypes[0]) as String)
     } else if mapValueRead(targetType, name) != null {
       suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {

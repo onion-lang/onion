@@ -1811,6 +1811,7 @@ Null-safe parsing (return `null`/fallback instead of throwing):
 ```onion
 Strings::toIntOrNull("42")               // 42, or null if not an int
 Strings::toLongOrNull("100")
+Strings::toIntOrNull("ff", 16)           // 255: a number in another base
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
@@ -1841,7 +1842,7 @@ Java's `String` has some methods of the same name. A call on the value runs Java
 
 File I/O (`onion.Files`). Text is read and written as UTF-8 on every JDK and platform;
 `Files::readText(path, charset)` and `Files::writeText(path, content, charset)` take a
-`java.nio.charset.Charset` for another encoding:
+`java.nio.charset.Charset` for another encoding. A path is a `String` or a `java.nio.file.Path`:
 
 ```onion
 Files::readText("path.txt")            // whole file as String

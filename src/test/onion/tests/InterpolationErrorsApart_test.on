@@ -1,0 +1,22 @@
+import { regression.CompilerSuite }
+
+/** A mistake inside `#{...}` says nothing about the code after the string. */
+class InterpolationErrorsApartSpec extends CompilerSuite {
+  static val OPEN: String = "#" + "{"
+
+  def lines(source: String): List[Int] = errors(source, "Test.on", 10).map { e -> e.location()!!.line() }
+
+public:
+  def this {
+    test("each mistake is reported, and nothing else") {
+      val source = "def f(x: Int): Int {\n  x match {\n    case 1 => println(\"a " + OPEN + "x:>5}\")\n    case 2 => println(\"b " + OPEN + "x +} " + OPEN + "}\")\n    case _ => println(\"c\")\n  }\n  return 0\n}\nval y = 1\n"
+      assertEquals(lines(source), [3, 4, 4])
+    }
+    test("a mistake after the string is reported too") {
+      val source = "def f(x: Int): Int {\n  println(\"a " + OPEN + "x:>5}\")\n  return 0 +\n}\n"
+      assertEquals(lines(source), [2, 4])
+    }
+  }
+}
+
+new InterpolationErrorsApartSpec().run()

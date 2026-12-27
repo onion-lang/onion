@@ -292,6 +292,12 @@ protected:
     return fail()
   }
 
+  /**
+   * Whether the failure just adopted is noted and the parse goes on. What is wrong inside one `#{...}` says
+   * nothing about the code after the string.
+   */
+  def carriesOn(): Boolean = false
+
   /** The expression of one `#{...}`, parsed as a term at its position in the enclosing file. */
   def interpolatedTerm(text: String, origin: Location): AST.Expression {
     val colon = Interpolation::formatStart(text)
@@ -310,6 +316,7 @@ protected:
     }
     if parsed == null {
       if sub.hasFailure() { adoptFailure(sub.failureLocation(), sub.furthestFoundImage, sub.expectedKinds) }
+      if carriesOn() { return new AST.StringLiteral(origin, "") }
       throw fail()
     }
     needsBodyRewrite = needsBodyRewrite || sub.needsBodyRewrite
@@ -367,7 +374,12 @@ protected:
         val exprStr = str.substring(interpStart + 2, interpEnd - 1)
         if exprStr.isBlank() {
           val marker = if single { OnionParser::EmptyInterpolationMarker() } else { OnionParser::EmptyMultiLineInterpolationMarker() }
-          throw failInterpolation(str, interpStart, loc, quoteLen, marker)
+          val failed = failInterpolation(str, interpStart, loc, quoteLen, marker)
+          if !carriesOn() { throw failed }
+          expressions.add(new AST.StringLiteral(loc, ""))
+          start = interpEnd
+          pos = interpEnd
+          continue
         }
         val origin = interpolationOrigin(str, interpStart + 2, loc, quoteLen)
         // `#{name}` is most interpolations; a plain identifier needs no sub-parser (and its

@@ -1,0 +1,37 @@
+import { regression.ShellSuite }
+
+/** `if`, `match` and `try` where the branches are numbers of several types and the target is one of them. */
+class BranchesOfNumbersSpec extends ShellSuite {
+public:
+  def this {
+    test("a boxed Double and an Int are a Double where one is wanted") {
+      val program = """
+        |def pick(name: String, xs: List[Double]): Double = name match {
+        |  case "SUM" => xs.sum
+        |  case "COUNT" => xs.size
+        |  case "FIRST" => xs[0]
+        |  case _ => throw new IllegalArgumentException(name)
+        |}
+        |val xs = [1.5, 2.0]
+        |val none = false
+        |val a: Double = if none { xs[0] } else { 3 }
+        |val b: Double? = if none { xs[0] } else { 4 }
+        |val c: Double = try { xs[9] } catch e: IndexOutOfBoundsException { 5 }
+        |val longs = [7L]
+        |val d: Long = none match { case true => longs[0]; case _ => 6 }
+        |println("" + pick("SUM", xs) + " " + pick("COUNT", xs) + " " + pick("FIRST", xs) + " " + a + " " + b + " " + c + " " + d)
+        |""".trimMargin()
+      assertEquals(captureScript(program, "None", []).output().trim(), "3.5 2.0 1.5 3.0 4.0 5.0 6")
+    }
+    test("a number that does not fit is still an error") {
+      assertEquals(errorCodes("val xs = [1.5]\nval n: Int = if xs.isEmpty() { xs[0] } else { 3 }\n", "Test.on", 10), ["E0000"])
+      assertEquals(errorCodes("val xs = [1.5]\nval n: Double = if xs.isEmpty() { xs[0] } else { \"3\" }\n", "Test.on", 10), ["E0000"])
+    }
+    test("without a target the branches share Number") {
+      val program = "val xs = [1.5]\nval n = if xs.isEmpty() { xs[0] } else { 3 }\nprintln(n)\n"
+      assertEquals(captureScript(program, "None", []).output().trim(), "3")
+    }
+  }
+}
+
+new BranchesOfNumbersSpec().run()

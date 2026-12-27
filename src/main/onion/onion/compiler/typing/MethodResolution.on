@@ -437,6 +437,15 @@ public:
     return true
   }
 
+  /** No argument fits only because an `Option` or a function of a subtype is one, too. */
+  def fitsAsItStands(method: TypedAST.Method): Boolean {
+    val expected = specializedArgs(method)
+    for var i: Int = 0; i < params.length && i < expected.length; i++ {
+      if typeOf(i) != null && TypedAST.TypeRules::onlyVaries(expected[i], typeOf(i)) { return false }
+    }
+    return true
+  }
+
   /**
    * Java's phasing: a varargs method competes only when nothing applies by fixed arity
    * (#2859). One handed its array (or null) in the last slot is a fixed-arity call.
@@ -551,6 +560,9 @@ public:
       val nullOk = new ArrayList[TypedAST.Method]()
       foreach method in found { if check.nullFitsNoPrimitive(method) { nullOk.add(method) } }
       if !nullOk.isEmpty() { found = nullOk }
+      val asGiven = new ArrayList[TypedAST.Method]()
+      foreach method in found { if check.fitsAsItStands(method) { asGiven.add(method) } }
+      if !asGiven.isEmpty() { found = asGiven }
     }
     if found.size < 2 { return toArray(found) }
 

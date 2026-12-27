@@ -1782,6 +1782,7 @@ Strings::toDouble("3.14")
 // null 安全なパース（例外を投げずに null/フォールバックを返す）
 Strings::toIntOrNull("42")
 Strings::toLongOrNull("100")
+Strings::toIntOrNull("ff", 16)           // 255。ほかの基数の数
 Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います
@@ -2585,7 +2586,7 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を
 
 ファイル I/O（`onion.Files`）。テキストはどの JDK・プラットフォームでも UTF-8 で読み書きします。
 別の文字コードには、`Files::readText(path, charset)` と `Files::writeText(path, content, charset)` に
-`java.nio.charset.Charset` を渡します:
+`java.nio.charset.Charset` を渡します。パスは `String` でも `java.nio.file.Path` でも渡せます:
 
 ```onion
 Files::readText("path.txt")            // ファイル全体を String として

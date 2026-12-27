@@ -584,7 +584,7 @@ enum は case ごとに `record` を持つ `sealed interface` に desugar され
 
 case は enum の名前を付けて書くこともできます。`new Shape.Circle(2.0)` や
 `case Shape.Circle(r) =>` です。どちらの名前も同じクラスを指します。フィールドのない case は、
-名前だけで調べられます（`case Origin =>`）。
+名前だけでも（`case Origin =>`）、enum の名前を付けても（`case Shape.Origin =>`）調べられます。
 
 1つのモジュールの2つの enum が、同じ名前の case を持てます。その case は enum の名前を付けて
 書きます。`match` の中では、調べる値の型から決まるので付けません。

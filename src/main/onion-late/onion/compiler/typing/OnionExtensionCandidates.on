@@ -215,6 +215,14 @@ public:
     return true
   }
 
+  static def fitsAsItStands(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {
+    val formals = extMethod.arguments()
+    for var i: Int = 0; i < params.length && i < formals.length; i++ {
+      if TypedAST.TypeRules::onlyVaries(formals[i], params[i].`type`(), params[i] is TypedAST.NewClosure) { return false }
+    }
+    return true
+  }
+
   /** Whether the last parameter is a `T...` that takes the arguments from its place on. */
   def takesMany(extMethod: TypedAST.ExtensionMethodDefinition, params: TypedAST.Term[]): Boolean {
     val backing: TypedAST.Method? = backingStaticMethod(extMethod)
@@ -268,6 +276,10 @@ public:
         if m.name() == name && takesMany(m, params) { applicableAll.add(m) }
       }
     }
+    // One that takes the arguments as they stand comes before one that needs a subtype inside.
+    val asGiven = new ArrayList[TypedAST.ExtensionMethodDefinition]()
+    foreach m in applicableAll { if fitsAsItStands(m, params) { asGiven.add(m) } }
+    if !asGiven.isEmpty() { applicableAll.retainAll(asGiven) }
     // An overload taking exactly the arguments written outranks one needing a default (#2401).
     val exactArity = new ArrayList[TypedAST.ExtensionMethodDefinition]()
     foreach m in applicableAll { if m.arguments().length == params.length { exactArity.add(m) } }

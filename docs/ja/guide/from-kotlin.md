@@ -115,7 +115,7 @@ ann: 30
 | 関数名を値にする `::describe` | `describe`。クラスのメソッドは `String::trim` |
 | コルーチン、`suspend` | `Future`、`Concurrent::pool`、または Java の executor |
 | `it` | 引数に名前を付けます |
-| `out T`、`in T` | ジェネリクスは不変です。`List[Dog]` は `List[Animal]` ではありません |
+| `out T`、`in T` | ジェネリクスは不変です。`List[Dog]` は `List[Animal]` ではありません。`Option`、`Result`、`Outcome`、`Future`、`Pair`、関数は例外で、`Option[Dog]` は `Option[Animal]` です |
 | `by lazy`、委譲 | 最初に使うときに値を入れるフィールド |
 | `inline`、`reified` | `db.queryAs(User::class, ...)` のように `Class[T]` を渡します |
 | マルチプラットフォーム | JVM のみ |

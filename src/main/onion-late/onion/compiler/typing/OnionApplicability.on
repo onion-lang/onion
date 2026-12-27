@@ -155,7 +155,8 @@ public:
     val best = choices[0]
     if choices.length > 1 { return ambiguous(best.method(), choices[1].method()) }
     foreach other in fitting {
-      if other !== best && TypedAST.TypeRules::isAllSuperType(best.expectedArgs(), other.expectedArgs()) {
+      val fillsMore = OnionOverloadSpecificity::takesJust(best, types) && !OnionOverloadSpecificity::takesJust(other, types)
+      if other !== best && !fillsMore && TypedAST.TypeRules::isAllSuperType(best.expectedArgs(), other.expectedArgs()) {
         return ambiguous(best.method(), other.method())
       }
     }

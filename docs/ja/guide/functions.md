@@ -350,6 +350,16 @@ println(Sizes::of([1, 2]))   // a list of 2
 println(Sizes::of("a"))      // one value
 ```
 
+渡した引数だけで足りるものは、デフォルト値を使うものより優先されます。
+
+```onion
+def pick(a: Int): String = "one"
+def pick(a: Int, b: Int = 2): String = "two"
+
+println(pick(1))      // one
+println(pick(1, 3))   // two
+```
+
 ラムダは、`Object` の引数より、関数や Java のインターフェースの引数に優先して渡されます。
 
 ```onion

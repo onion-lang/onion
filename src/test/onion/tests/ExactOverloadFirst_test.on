@@ -1,0 +1,51 @@
+import {
+  regression.ShellSuite
+}
+
+/** `f(a)` comes before `f(a, b = 2)`: the overload that takes just the given arguments. */
+class ExactOverloadFirstSpec extends ShellSuite {
+  def gives(expected: String, declarations: String, expression: String): void =
+    assertSuccess(expected, runScript(declarations + "\nclass Main { public: static def main(args: String[]): String { return \"\" + (" + expression + ") } }", "None"))
+
+  static val PAIR: String = "a: Int): String = \"one\"\n"
+  static val MORE: String = "a: Int, b: Int = 2): String = \"two\"\n"
+
+public:
+  def this {
+    test("a method, a static method and a constructor") {
+      gives("one two one", "class A { public:\ndef m(" + PAIR + "def m(" + MORE + "}", "new A().m(1) + \" \" + new A().m(1, 3) + \" \" + new A().m(a = 1)")
+      gives("one two", "class A { public:\nstatic def m(" + PAIR + "static def m(" + MORE + "}", "A::m(1) + \" \" + A::m(1, 3)")
+      gives("one two", "class A { public: val w: String\ndef this(a: Int) { w = \"one\" }\ndef this(a: Int, b: Int = 2) { w = \"two\" } }",
+        "new A(1).w + \" \" + new A(1, 3).w")
+    }
+
+    test("the order in the source does not matter") {
+      gives("one two", "class A { public:\ndef m(" + MORE + "def m(" + PAIR + "}", "new A().m(1) + \" \" + new A().m(1, 3)")
+    }
+
+    test("no arguments at all") {
+      gives("zero", "class A { public: def m(): String = \"zero\"\ndef m(" + MORE.replace("a: Int,", "a: Int = 1,") + "}", "new A().m()")
+    }
+
+    test("an inherited method that fits exactly") {
+      gives("one two", "class P { public:\ndef m(" + PAIR + "}\nclass Q extends P { public:\ndef m(" + MORE + "}", "new Q().m(1) + \" \" + new Q().m(1, 3)")
+    }
+
+    test("a function of a script, by a call, by its name and by a named argument") {
+      val declared = "def pick(" + PAIR + "def pick(" + MORE
+      gives("one two one one", declared + "def byName(): String { val f: (Int) -> String = pick; return f(1) }",
+        "pick(1) + \" \" + pick(1, 3) + \" \" + byName() + \" \" + pick(a = 1)")
+    }
+
+    test("a more specific parameter still decides") {
+      gives("two one", "class A { public:\ndef m(a: Object): String = \"one\"\ndef m(a: String, b: Int): String = \"two\"\n}", "new A().m(\"x\", 1) + \" \" + new A().m(\"x\")")
+      gives("one two", "class A { public:\ndef m(" + PAIR + "def m(a: Long, b: Int = 2): String = \"two\"\n}", "new A().m(1) + \" \" + new A().m(1L)")
+    }
+
+    test("varargs come last, as before") {
+      gives("one many", "class A { public:\ndef m(" + PAIR + "def m(a: Int, b: Int...): String = \"many\"\n}", "new A().m(1) + \" \" + new A().m(1, 2)")
+    }
+  }
+}
+
+new ExactOverloadFirstSpec().run()

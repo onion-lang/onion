@@ -559,6 +559,16 @@ println(Sizes::of([1, 2]))   // a list of 2
 println(Sizes::of("a"))      // one value
 ```
 
+One that takes just the given arguments comes before one that fills in a default:
+
+```onion
+def pick(a: Int): String = "one"
+def pick(a: Int, b: Int = 2): String = "two"
+
+println(pick(1))      // one
+println(pick(1, 3))   // two
+```
+
 A lambda goes to a parameter that is a function or a Java interface before one that is an `Object`:
 
 ```onion

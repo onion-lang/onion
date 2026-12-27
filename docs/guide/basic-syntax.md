@@ -63,6 +63,8 @@ val multiline: String = "Line 1\nLine 2\nLine 3"
 val withQuotes: String = "She said \"Hello\""
 ```
 
+A character can be written by its number: `"\u00e9"` has four digits, and `"\u{1F600}"` any number of them.
+
 Write a text of several lines between `"""`. Quotes and backslashes need no escape in it, and `#{...}` still works:
 
 ```onion

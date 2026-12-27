@@ -114,6 +114,15 @@ join("a", rest...)    // "abc"
 - `T...` の引数なら、どこでも使えます。コンストラクタ、拡張メソッド、`String::format("%s-%s", parts...)` のような Java のメソッドも同じです。
 - `T...` の引数がない呼び出しでは E0133 になります。
 
+`T...` の前の引数には、デフォルト値を書けます。呼び出しがその手前で終わると使われます：
+
+```onion
+def log(text: String, level: Int = 1, tags: String...): String = "#{level} #{text} #{tags.length}"
+
+log("up")                  // "1 up 0"
+log("up", 2, "net", "db")  // "2 up 2"
+```
+
 可変長引数の位置に書いたラムダも、ほかの位置と同じく要素の型に変換されます：
 
 ```onion

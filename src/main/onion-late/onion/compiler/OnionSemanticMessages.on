@@ -996,7 +996,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   }
 
   static def acceptsArity(m: TypedAST.Method, argc: Int): Boolean {
-    if m.isVararg() { return argc >= m.argumentCount() - 1 }
+    if m.isVararg() { return argc >= Math::min(m.minArguments(), m.argumentCount() - 1) }
     return argc >= m.minArguments() && argc <= m.argumentCount()
   }
 

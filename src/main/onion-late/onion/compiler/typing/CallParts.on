@@ -73,6 +73,9 @@ public:
     return names
   }
 
+  /** The fewest arguments a call may give. */
+  static def fewestArguments(method: TypedAST.Method): Int = MethodResolution::fewestArguments(method)
+
   static def parameterNames(method: TypedAST.Method): String[] {
     val args = method.argumentsWithDefaults()
     val names = new String[args.length]

@@ -227,7 +227,10 @@ public:
       val term: TypedAST.Term? = if expr != null {
         synthesizeDefault(args, argTypes, recordUsage, ownerName, ownerModifier, ownerTypeParameters, ownerClass, i, expr as AST.Expression)
       } else { null }
-      result[i] = host.methodArgument(args[i].name(), argTypes[i], term as TypedAST.Term)
+      // A call that may leave out the parameter before a `T...` may leave it out too.
+      val given: TypedAST.Term? =
+        if term == null && i > 0 && args[i - 1].defaultValue() != null && args[i].isVararg() && argTypes[i] is TypedAST.ArrayType { TypedAST.Spread::packed(argTypes[i] as TypedAST.ArrayType, new TypedAST.Term[0]) } else { term }
+      result[i] = host.methodArgument(args[i].name(), argTypes[i], given as TypedAST.Term)
     }
     return result
   }

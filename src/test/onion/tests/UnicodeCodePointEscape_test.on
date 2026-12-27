@@ -1,0 +1,30 @@
+import { regression.ShellSuite }
+
+/** `"\u{1F600}"`: a character by its number, however many digits that has. */
+class UnicodeCodePointEscapeSpec extends ShellSuite {
+  /** `@` stands for a backslash. */
+  def source(text: String): String = text.replace("@", "\\")
+  def shown(text: String): String = captureScript(source(text), "None", []).output().trim()
+
+public:
+  def this {
+    test("gives the character, a pair of `Char` beyond the first 65,536") {
+      assertEquals(shown("println(\"@u{41}@u{e9}\" == \"A@u00e9\")"), "true")
+      assertEquals(shown("println(\"@u{1F600}\".length)"), "2")
+      assertEquals(shown("println(\"@u{1F600}\".codePointAt(0) == 0x1F600)"), "true")
+    }
+    test("a number that is no character is an error at its place") {
+      foreach bad in ["\"@u{110000}\"", "\"@u{zz}\"", "\"@u12\""] {
+        val text = messages(source("val x = 1\nval y = " + bad), "test.on", 10, "\n")
+        assert(text.contains("u{1F600}"), bad + ": " + text)
+      }
+    }
+    test("a raw literal, a comment and an escaped backslash may hold any `u`") {
+      assertEquals(shown("// C:@users\nprintln(re\"@@user\".matcher(\"@@user\").matches())"), "true")
+      assertEquals(shown("println(file\"C:@users@x\".path())"), source("C:@users@x"))
+      assertEquals(shown("println(\"@@u12\")"), source("@u12"))
+    }
+  }
+}
+
+new UnicodeCodePointEscapeSpec().run()

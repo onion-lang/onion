@@ -63,6 +63,8 @@ val multiline: String = "Line 1\nLine 2\nLine 3"
 val withQuotes: String = "She said \"Hello\""
 ```
 
+文字は番号でも書けます。`"\u00e9"` は4桁で、`"\u{1F600}"` は何桁でも書けます。
+
 複数行の文字列は `"""` で囲みます。中の引用符やバックスラッシュにエスケープは要りません。`#{...}` は使えます。
 
 ```onion

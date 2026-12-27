@@ -1,6 +1,7 @@
 module onion.compiler.typing
 
 import {
+  java.util.regex.Pattern
   onion.compiler.AST
   onion.compiler.Location
   onion.compiler.WarningReporter
@@ -16,9 +17,10 @@ import {
  *   def f(a: Int, a: Int)                          // the second argument cannot be read
  *
  * The same walk finds W0039: `0755`, a decimal number that looks octal, and W0042: `[[0] * 3] * 2`, whose
- * rows are one list.
+ * rows are one list. And W0013 in a raw literal: `http"#{base}/users"`.
  */
 final class WrittenTwice(val reporter: WarningReporter) {
+  static val RawPart: Pattern = re"#\{[^{}]+\}"
   static val PURE: List[String] = ["+", "-", "*", "/", "%", "==", "!=", "===", "!==", "<", "<=", ">", ">=", "&&", "||", "&", "|", "^"]
 
   /** `e` as a text that is equal for equal code; null for code that may give another value the next time. */
@@ -57,6 +59,20 @@ final class WrittenTwice(val reporter: WarningReporter) {
   static def shown(text: String): String =
     if text.startsWith("(") && text.endsWith(")") { text.substring(1, text.length() - 1) } else { text }
 
+  /** `http"#{base}/users"`: such a literal is raw, so the `#` and the braces go into the address. */
+  def rawInterpolation(call: AST.UnqualifiedMethodCall): void {
+    if !["http", "file", "duration"].contains(call.name()) || call.argsList().size() != 1 { return }
+    val given: Object = call.argsList().get(0)
+    if !(given is AST.StringLiteral) { return }
+    val text = given as AST.StringLiteral
+    val at = call.location()
+    val written = text.location()
+    // Written as a call, the text begins after the `(`.
+    if at == null || written == null || at!!.line() != written!!.line() || at!!.column() != written!!.column() { return }
+    val found = RawPart.matcher(text.value())
+    if found.find() { reporter.rawInterpolation(at, found.group(), call.name()) }
+  }
+
   def visit(value: Object?): void {
     if value == null || value is String || value is java.lang.Number { return }
     if value is AST.MapLiteral { keys(value as AST.MapLiteral) }
@@ -74,6 +90,7 @@ final class WrittenTwice(val reporter: WarningReporter) {
     if value is AST.Multiplication && sharesElement(value as AST.Multiplication) {
       reporter.sharedElement((value as AST.Multiplication).location())
     }
+    if value is AST.UnqualifiedMethodCall { rawInterpolation(value as AST.UnqualifiedMethodCall) }
     val parts = AST::parts(value)
     if parts == null { return }
     foreach part: Object in parts as Object[] { visit(part) }

@@ -2166,7 +2166,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0010` | unnecessary type conversion (reserved) |
 | `W0011` | unchecked cast: `e as D` where the run-time check cannot test D's type arguments (`o as List[String]`) or a type-variable D (`o as T`); an upcast, all-`Object` arguments and a downcast whose arguments follow from the source (`ls as ArrayList[String]`) do not warn |
 | `W0012` | null assigned to non-nullable type |
-| `W0013` | suspicious string interpolation syntax |
+| `W0013` | suspicious string interpolation syntax: `${x}` in a string, or `#{x}` in a raw literal such as `http"#{base}/x"` (write `http("#{base}/x")`) |
 | `W0014` | top-level statements ignored because a main is defined |
 | `W0015` | boxed platform value implicitly unboxed to a non-null primitive |
 | `W0016` | `@TailRecursive` annotation present but the method or its mutual-recursion group could not be optimized |

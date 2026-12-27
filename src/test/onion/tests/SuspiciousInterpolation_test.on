@@ -59,6 +59,13 @@ public:
       assert(warnings(result, "W0013").isEmpty())
     }
 
+    test("warns where a raw literal is meant to interpolate") {
+      foreach (code, count) in ["http\"#" + "{a}/x\"": 1, "file\"#" + "{a}/x\".text()": 1, "file(\"#" + "{a}/x\")": 0,
+        "file(\"\\#" + "{a}\")": 0, "file\"a#b\"": 0, "re\"[#]{2}\"": 0] {
+        assertEquals(warnings(compileWarnings("val a = \"hi\"\nprintln(" + code + ")\n"), "W0013").size(), count, code)
+      }
+    }
+
     test("emits at most one warning per literal") {
       val result = compileWarnings("""
 class Test {

@@ -1340,6 +1340,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case _ => return null
       }
     }
+    if owner == "onion.Server" + DOLLAR + "Request" && ["remoteAddress", "remoteAddr", "ip", "getRemoteAddr"].contains(name) {
+      return "clientAddress"
+    }
     if owner == "onion.Defect" {
       name match {
         case "message" | "getMessage" | "text" | "reason" => return "describe"
@@ -1379,7 +1382,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "unwrapOrElse" | "unwrap_or_else" => return "orElseGet"
         case "getOrNull" | "valueOrNull" => return "orNull"
         case "andThen" | "and_then" => return "flatMap"
-        case "ifPresent" | "onSuccess" => return "forEach"
+        case "ifPresent" | "onSuccess" | "ifOk" | "onOk" | "ifSome" | "inspect" | "tap" => return "forEach"
+        case "ifPresentOrElse" => return "fold"
         case _ => { }
       }
     }
@@ -1390,7 +1394,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case "isFailure" | "isError" | "is_err" => return "isErr"
         case "unwrapErr" | "unwrap_err" => return "getError"
         case "mapErr" | "map_err" => return "mapError"
-        case "onFailure" | "onError" => return "forEachError"
+        case "onFailure" | "onError" | "onErr" | "ifErr" | "ifError" | "inspectErr" | "tapError" => return "forEachError"
+        case "value" => return "getOrThrow"
+        case "exception" => return "getError"
         case _ => return null
       }
     }

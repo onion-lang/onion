@@ -94,6 +94,7 @@ private:
     if value is AST.MethodCall {
       val made = value as AST.MethodCall
       if made.target() is AST.CurrentInstance { return sibling(made.name(), made.argsList(), depth) }
+      if callsItself(made) { return passesOn(made.argsList(), depth) }
       if made.name() != "call" || !(made.target() is AST.Id) { return false }
       val given = parameter((made.target() as AST.Id).name())
       return given != null && givesFunction(given as AST.Argument)
@@ -234,7 +235,18 @@ private:
         found = true
       }
     }
-    if !found { return false }
+    return found && passesOn(given, depth)
+  }
+
+  /** `tail.fold(f(init, head), f)` in `fold`: the same method of another object, given its function on. */
+  def callsItself(made: AST.MethodCall): Boolean {
+    if made.name() != method.name() || made.argsList().size() != args.size() { return false }
+    foreach value in made.argsList() { if passesFunction(value) { return true } }
+    return false
+  }
+
+  /** Whether a call with these values gets no null from them. */
+  def passesOn(given: JList[AST.Expression], depth: Int): Boolean {
     foreach value in given {
       val literal = value is AST.IntegerLiteral || value is AST.StringLiteral || value is AST.LongLiteral || value is AST.BooleanLiteral
       if !literal && !sound(value, depth + 1) && !passesFunction(value) { return false }

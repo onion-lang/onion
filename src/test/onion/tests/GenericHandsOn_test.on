@@ -29,6 +29,12 @@ public:
       quiet("interface Zero[T] { def zero: T }\ndef f(m: Zero[Int]): Int = m.zero + 1")
     }
 
+    test("a method that calls itself on the next node") {
+      quiet("class Node[T](val head: T, val tail: Node[T]?) {\npublic:\n  def fold[R](init: R, f: (R, T) -> R): R { val t = tail; if t == null { f(init, head) } else { t.fold(f(init, head), f) } }\n  def size: Int = fold(0) { n, _ -> n + 1 }\n}")
+      quiet("enum E[T] {\n  case K(head: T, tail: E[T])\n  case N\npublic:\n  def fold[R](init: R, f: (R, T) -> R): R = this match { case K(h, t) => t.fold(f(init, h), f); case N => init }\n  def size: Int = fold(0) { n, _ -> n + 1 }\n}")
+      warns("class C[T](val m: Map[String, T]) {\npublic:\n  def get(k: String): T = m.get(k)\n}\nval n: Int = new C[Int]([\"a\": 1]).get(\"a\")")
+    }
+
     test("a null of its own is still reported") {
       warns("def bad[T](body: () -> T): T { return null }\nval n: Int = bad { 1 }")
       warns("def find[T](xs: List[T]): T { foreach x in xs { if x == xs { return x } }; return null }\nval n: Int = find([1])")

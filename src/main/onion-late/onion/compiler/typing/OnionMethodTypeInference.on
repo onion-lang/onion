@@ -328,7 +328,11 @@ final class OnionConstraints {
    */
   def settledOn(name: String, prev: TypedAST.Type, bound: TypedAST.Type, actual: TypedAST.Type, before: TypedAST.Type?,
                 wasExact: Boolean, exact: Boolean): TypedAST.Type? {
-    if inFunction || boundByView.contains(name) || mentionsTypeParam(prev, paramNames) || mentionsTypeParam(bound, paramNames) { return null }
+    if boundByView.contains(name) || mentionsTypeParam(prev, paramNames) || mentionsTypeParam(bound, paramNames) { return null }
+    if inFunction {
+      // `pick(circle, () -> shape)`: what the lambda gives is exact, and the bare argument fits it.
+      return if !wasExact && bound !== asType(rootClass) && isAssignableForBounds(bound, prev) { bound } else { null }
+    }
     // Everything fits `Object`, so settling on it would hide a mistake.
     if !wasExact && !exact && (prev === asType(rootClass) || bound === asType(rootClass)) { return null }
     val given = primitiveGiven(actual)

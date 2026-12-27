@@ -150,9 +150,8 @@ public:
   def retypeBeforeBuild(node: AST.Node, method: TypedAST.Method, params: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode], classSubst: Object,
                         expected: TypedAST.Type, context: LocalContext): void {
     val ps: TypedAST.Term[]? = params
-    val ex: TypedAST.Type? = expected
     val cx: LocalContext? = context
-    if ex == null || cx == null || ps == null || !host.isEmptyTypeArgs(typeArgs) { return }
+    if cx == null || ps == null || !host.isEmptyTypeArgs(typeArgs) { return }
     val args = host.callArgs(node)
     // Only when each argument is its own parameter: an extension call's receiver takes slot 0.
     if host.isEmptyList(args) || host.args(args).length != params.length || host.hasNamedArguments(args) { return }

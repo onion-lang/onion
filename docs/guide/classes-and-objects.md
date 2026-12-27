@@ -592,6 +592,19 @@ def size(s: String): Int = s.length()
 val sizes = new Loader(size)                            // Loader[String, Int]
 ```
 
+Where a lambda and another argument disagree, the other argument decides, so a lambda may
+give a subtype or a narrower number:
+
+```onion
+interface Clock { def now(): Long }
+class FixedClock(val at: Long) conforms Clock { public: def now(): Long = at }
+
+def bind[T](kind: Class[T], make: () -> T): T = make()
+
+val clock = bind(Clock::class) { new FixedClock(42L) }  // T is Clock
+// bind(Clock::class) { "x" }                           // ERROR E0000: not a Clock
+```
+
 Argument inference requires every type parameter to be pinned by an argument.
 When nothing determines them, the bare generic is still rejected — supply an
 expected type or explicit type arguments:

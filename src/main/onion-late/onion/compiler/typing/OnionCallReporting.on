@@ -142,8 +142,8 @@ public:
       else if isDoStatementBind(node, name) { SemanticErrorReporter::DoStatementVoidHint }
       else { null }
     if doBindValueHint != null {
-      // A step of the right class, which lacks the method: say which one.
-      if doBindValueHint === SemanticErrorReporter::DoBindVoidHint && targetType is TypedAST.ClassType {
+      // A class of one's own that lacks the method: say which one. Nobody can add it to an `Integer`.
+      if doBindValueHint === SemanticErrorReporter::DoBindVoidHint && targetType is TypedAST.ClassType && !targetType.name().startsWith("java.") {
         host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(targetType, doBindValueHint, "flatMap"))
       } else {
         host.report(SemanticError::DO_STEP_NOT_MONAD, node, Items::of(targetType, doBindValueHint))

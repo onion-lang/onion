@@ -325,6 +325,7 @@ keeps what the language offers in one file.
 - [x] `[1, 2.5]` is a `List[Double]`, and a `Result[Int, String]` beside a `Result[User, String]` a list of results; `if s?.isEmpty() ?: true { return }` settles that `s` is there; `val seen: Set[N] = [].toSet`.
 - [x] Java libraries called from scripts: Reactor's `subscribe { x -> .. }`, jOOQ's `transaction { c -> .. }`, JDBI's `withHandle { h -> .. }`, chained assertions of AssertJ, Logback beside the slf4j of Onion's tools; a busy repository is named.
 - [x] `t(List[E])` is called before `t[T](T)`, as in Java (breaking).
+- [x] A lambda goes to a `Supplier` parameter before an `Object` one, as in Java (breaking), and to a method whose `T...` is left out: Spring's `registerBean`.
 
 ## Not planned
 

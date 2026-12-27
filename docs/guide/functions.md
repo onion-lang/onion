@@ -559,6 +559,20 @@ println(Sizes::of([1, 2]))   // a list of 2
 println(Sizes::of("a"))      // one value
 ```
 
+A lambda goes to a parameter that is a function or a Java interface before one that is an `Object`:
+
+```onion
+import { java.util.function.Supplier }
+
+class Cache {
+  public:
+    static def add(x: Object): String = "kept"
+    static def add(x: Supplier[String]): String = "asked: " + x.get()
+}
+
+println(Cache::add(() -> "a"))   // asked: a
+```
+
 ## Static Methods
 
 Methods can be static (class-level) rather than instance-level:

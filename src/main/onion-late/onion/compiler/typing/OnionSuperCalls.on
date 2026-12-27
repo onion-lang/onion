@@ -100,6 +100,13 @@ public:
         host.report(SemanticError::SUPER_CALL_ABSTRACT_METHOD, node, Items::of(node.name(), m.affiliation()))
         return Absent::noTerm()
       }
+      if declared && MethodCallGlue::passedOverInterface(m, host.candidates(contextClass.superClass(), node.name(), false), args) {
+        val start = host.problemCount()
+        val muted = host.mutedMark()
+        val asFunction: TypedAST.Term? = superCallWithClosures(node, contextClass, context, expected, host.closureIndices(args, false))
+        if asFunction != null { return asFunction as TypedAST.Term }
+        host.dropProblemsSince(start, muted)
+      }
       // The method may be declared further up, so substitute along the whole chain (#2308).
       val classSubst = host.hierarchySubstitution(contextClass.superClass(), m.affiliation(), true)
       return host.buildCall(node, m, parameters, node.typeArgsList(), classSubst, expected, context, args,

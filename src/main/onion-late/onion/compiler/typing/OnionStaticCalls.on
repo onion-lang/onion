@@ -153,6 +153,14 @@ public:
       val selected = CallBits::applicable(pick.first())
       val m = selected.method()
       if !ensureAccessible(node, m) { return Absent::noTerm() }
+      if MethodCallGlue::passedOverInterface(m, candidates, args) {
+        val start = host.problemCount()
+        val muted = host.mutedMark()
+        val asFunction: TypedAST.Term? = typeStaticCallWithBidirectionalInferenceCore(node, node.name(), args, node.typeArgsList(), typeRef, context, expected, host.closureIndices(args, false), Absent::noTerms())
+        if asFunction != null { return asFunction as TypedAST.Term }
+        // The lambda gives something else than the interface asks for: an object, then.
+        host.dropProblemsSince(start, muted)
+      }
       val classSubst = host.classSubstitution(typeRef)
       return host.buildCall(node, m, params, node.typeArgsList(), classSubst, expected, context, args,
         (finalParams: TypedAST.Term[]) -> (new TypedAST.CallStatic(typeRef, m, finalParams) as TypedAST.Term))

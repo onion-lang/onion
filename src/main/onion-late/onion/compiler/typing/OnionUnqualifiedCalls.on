@@ -246,10 +246,24 @@ final class OnionUnqualifiedCalls {
     return result
   }
 
+  /** The call with its lambdas typed against the interfaces of `owner`'s method; null, and nothing reported, when they do not fit. */
+  def asFunctionCall(node: AST.UnqualifiedMethodCall, owner: TypedAST.ClassType, context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    val start = host.problemCount()
+    val muted = host.mutedMark()
+    val call: TypedAST.Term? = host.staticCallWithClosures(node, owner, context, expected, host.closureIndices(node), null)
+    if call == null { host.dropProblemsSince(start, muted) }
+    return call
+  }
+
   def topLevelCall(node: AST.UnqualifiedMethodCall, top: TypedAST.ClassType, method: TypedAST.Method,
-                   params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term? =
-    host.buildCall(node, method, params, host.noSubstitution(), expected, context, false,
+                   params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): TypedAST.Term? {
+    if host.passedOverInterface(node, top, method) {
+      val asFunction = asFunctionCall(node, top, context, expected)
+      if asFunction != null { return asFunction }
+    }
+    return host.buildCall(node, method, params, host.noSubstitution(), expected, context, false,
       (finalParams: TypedAST.Term[]) -> new TypedAST.CallStatic(top, method, finalParams))
+  }
 
   /** `old(e)`: allowed in a postcondition and a history, E0107 elsewhere and inside a lambda (#2732). */
   def typeOld(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term {
@@ -463,6 +477,11 @@ final class OnionUnqualifiedCalls {
         val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?
         if term == null { return Absent::noTerm() }
         val found = term as TypedAST.Term
+        val picked: TypedAST.Method? = staticImportCallee(found)
+        if picked != null && host.passedOverInterface(node, (picked as TypedAST.Method).affiliation(), picked as TypedAST.Method) {
+          val asFunction = asFunctionCall(node, (picked as TypedAST.Method).affiliation(), context, expected)
+          if asFunction != null { return asFunction as TypedAST.Term }
+        }
         checkSchemeLiteral(node, found)
         if eagerMutedErrors {
           val callee: TypedAST.Method? = staticImportCallee(found)
@@ -497,6 +516,13 @@ final class OnionUnqualifiedCalls {
       return Absent::noTerm()
     }
     val method = methods[0]
+    if host.passedOverInterface(node, host.definition(), method) {
+      val start = host.problemCount()
+      val muted = host.mutedMark()
+      val asFunction: TypedAST.Term? = typeWithClosures(node, context, expected, host.closureIndices(node))
+      if asFunction != null { return asFunction as TypedAST.Term }
+      host.dropProblemsSince(start, muted)
+    }
     // An inherited private method cannot be called from here (#3012), unless a top-level
     // function of the same name is in reach (#3160).
     if !MemberAccess::isMemberAccessible(method, target) {

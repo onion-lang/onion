@@ -1,0 +1,57 @@
+import { regression.ShellSuite }
+
+/** A lambda goes to a parameter that is a function or a Java interface before one that is an `Object`. */
+class LambdaBeforeObjectSpec extends ShellSuite {
+  static val IMPORTS: String = "import { java.util.function.Supplier; java.util.function.Consumer }\n"
+
+  def called(declarations: String, call: String): String =
+    captureScript(IMPORTS + declarations + "\nprint(" + call + ")", "None", []).output()
+
+  def inClass(methods: String, call: String): String = called("class H { public: " + methods + " }", call)
+
+  static val OBJECT: String = "static def t(x: Object): String = \"object\"; "
+  static val SUPPLIER: String = "static def t(x: Supplier[String]): String = \"supplier \" + x.get(); "
+
+public:
+  def this {
+    test("a static method, in either order of declaration") {
+      assertEquals("supplier a", inClass(OBJECT + SUPPLIER, "H::t(() -> \"a\")"))
+      assertEquals("supplier a", inClass(SUPPLIER + OBJECT, "H::t { \"a\" }"))
+    }
+
+    test("a method of an object, of this class, of the superclass, and a constructor") {
+      val both = "def t(x: Object): String = \"object\"; def t(x: Supplier[String]): String = \"supplier\"; "
+      assertEquals("supplier", inClass(both, "new H().t(() -> \"a\")"))
+      assertEquals("supplier", inClass(both + "def own(): String = t(() -> \"a\")", "new H().own()"))
+      assertEquals("supplier", called("class H { public: " + both + " }\nclass D extends H { public: def up(): String = super.t(() -> \"a\") }", "new D().up()"))
+      val made = "class C { public: val how: String; def this(x: Object) { how = \"object\" }; def this(x: Supplier[String]) { how = \"supplier\" } }"
+      assertEquals("supplier", called(made, "new C(() -> \"a\").how"))
+    }
+
+    test("a function of the file") {
+      val both = "def t(x: Object): String = \"object\"\ndef t(x: Supplier[String]): String = \"supplier\""
+      assertEquals("supplier", called(both, "t(() -> \"a\")"))
+    }
+
+    test("beside a vararg of objects, as Spring declares registerBean") {
+      val both = "static def t(n: Int, x: Object...): String = \"objects\"; static def t(n: Int, x: Supplier[String], y: Object...): String = \"supplier\"; "
+      assertEquals("supplier objects", inClass(both, "H::t(1, () -> \"a\") + \" \" + H::t(1, \"a\")"))
+    }
+
+    test("a vararg after the lambda may be left out") {
+      assertEquals("3", inClass("static def t(f: String -> Int, y: Object...): Int = f(\"abc\")", "H::t { s -> s.length() }"))
+      assertEquals("a", inClass("static def t(f: Supplier[String], y: Object...): String = f.get()", "H::t(() -> \"a\")"))
+    }
+
+    test("a lambda the interface does not take is an object") {
+      assertEquals("object", inClass(OBJECT + "static def t(x: Consumer[String]): String = \"consumer\"", "H::t(() -> \"a\")"))
+      assertEquals("object", inClass(OBJECT + "static def t(x: Supplier[Int]): String = \"supplier\"", "H::t(() -> \"a\")"))
+    }
+
+    test("a cast picks the object") {
+      assertEquals("object", inClass(OBJECT + SUPPLIER, "H::t((() -> \"a\") as Object)"))
+    }
+  }
+}
+
+new LambdaBeforeObjectSpec().run()

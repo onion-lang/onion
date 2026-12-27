@@ -221,6 +221,50 @@ class MethodCallGlue {
     return names.size() > 1
   }
 
+  /** Whether `slot` takes any value at all: `Object`, or a type variable. */
+  static def takesAnything(slot: TypedAST.Type): Boolean {
+    val t = if slot is TypedAST.NullableType { (slot as TypedAST.NullableType).innerType() } else { slot }
+    return t is TypedAST.TypeVariableType || (t is TypedAST.ClassType && t.name() == "java.lang.Object")
+  }
+
+  /** Whether the call may leave the overload `a`, where a lambda is only an `Object`, for `b`, where it is a function. */
+  static def lambdasSayMore(a: ApplicableMethod, b: ApplicableMethod, indices: Set[Integer], count: Int): Boolean {
+    var more = false
+    for var i: Int = 0; i < count; i++ {
+      val one = a.lambdaSlot(i)
+      val other = b.lambdaSlot(i)
+      if one == null || other == null { return false }
+      val s = one as TypedAST.Type
+      val t = other as TypedAST.Type
+      if indices.contains(i) {
+        if takesAnything(s) && !takesAnything(t) { more = true } else if takesAnything(t) && !takesAnything(s) { return false }
+      } else if s !== t && !takesAnything(s) && !TypedAST.TypeRules::isSuperType(rawOf(s), rawOf(t)) {
+        return false
+      }
+    }
+    return more
+  }
+
+  /** `applicable` without the overloads that take a lambda as an `Object` where another takes it as a function, as in Java. */
+  static def functionsBeforeObject(applicable: List[ApplicableMethod], indices: Set[Integer], count: Int): List[ApplicableMethod] {
+    if applicable.size() <= 1 { return applicable }
+    val kept = new ArrayList[ApplicableMethod]()
+    foreach a in applicable {
+      var beaten = false
+      foreach b in applicable { if a !== b && lambdasSayMore(a, b, indices, count) { beaten = true } }
+      if !beaten { kept.add(a) }
+    }
+    return kept
+  }
+
+  /** Whether `slot` is a Java interface whose one method takes `arity` arguments. */
+  static def interfaceTaking(slot: TypedAST.Type, arity: Int): Boolean {
+    val t = if slot is TypedAST.NullableType { (slot as TypedAST.NullableType).innerType() } else { slot }
+    if refusesLambda(t) || takesAnything(t) || rawOf(t).name().startsWith("onion.Function") { return false }
+    foreach m in AppliedTypeViews::declaredAbstracts(t as TypedAST.ClassType) { return m.arguments().length == arity }
+    return false
+  }
+
   /** Whether `slot` takes what `Comparator::comparing(p -> p.age)` gives there. */
   static def takesCall(calls: CallTyping, arg: AST.Expression, context: LocalContext, slot: TypedAST.Type): Boolean {
     val found: TypedAST.Term? = calls.typing().withSuppressedReporting(() -> calls.typed(arg, context, slot))
@@ -320,8 +364,28 @@ public:
       // `ctx.transaction { c -> c.delete() }`: a method that returns nothing drops the lambda's value.
       foreach candidate in applicable { if compatible(calls, candidate, indices, xs, context, true) { kept.add(candidate) } }
     }
-    if kept.isEmpty() { return applicable }
-    return kept
+    return functionsBeforeObject(if kept.isEmpty() { applicable } else { kept }, indices, xs.size())
+  }
+
+  /**
+   * Whether `chosen` takes a lambda of `xs` only as an `Object`, while another of `candidates` has a Java
+   * interface there: `registerBean(Class, Supplier, ..)` beside `registerBean(Class, Object...)`. The
+   * lambda was typed on its own, so that one did not fit yet.
+   */
+  static def passedOverInterface(chosen: TypedAST.Method, candidates: Collection[TypedAST.Method], xs: List[AST.Expression]): Boolean {
+    for var i: Int = 0; i < xs.size(); i++ {
+      if !(xs.get(i) is AST.ClosureExpression) { continue }
+      val taken = ApplicableMethod::lambdaSlotOf(chosen, chosen.arguments(), i)
+      if taken == null || !takesAnything(taken as TypedAST.Type) { continue }
+      val arity = (xs.get(i) as AST.ClosureExpression).argsList().size()
+      foreach m in candidates {
+        if m === chosen || xs.size() < CallParts::fewestArguments(m) { continue }
+        if !m.isVararg() && xs.size() > m.arguments().length { continue }
+        val slot = ApplicableMethod::lambdaSlotOf(m, m.arguments(), i)
+        if slot != null && interfaceTaking(slot as TypedAST.Type, arity) { return true }
+      }
+    }
+    return false
   }
   static def preferDirectLambdaSlots(overloads: OnionApplicability, applicable: List[ApplicableMethod], set: Object,
       xs: List[AST.Expression]): List[ApplicableMethod] {

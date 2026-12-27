@@ -105,6 +105,9 @@ public:
     }
     return indices
   }
+  def passedOverInterface(node: AST.UnqualifiedMethodCall, owner: TypedAST.ClassType, chosen: TypedAST.Method): Boolean =
+    hasClosureArgument(node) && MethodCallGlue::passedOverInterface(chosen,
+      MethodCallGlue::candidates(calls, owner, node.name(), Modifier::isStatic(chosen.modifier())), node.argsList())
   def hasClosureArgument(node: AST.UnqualifiedMethodCall): Boolean {
     foreach arg in node.argsList() { if arg is AST.ClosureExpression { return true } }
     return false

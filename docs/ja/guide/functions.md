@@ -350,6 +350,20 @@ println(Sizes::of([1, 2]))   // a list of 2
 println(Sizes::of("a"))      // one value
 ```
 
+ラムダは、`Object` の引数より、関数や Java のインターフェースの引数に優先して渡されます。
+
+```onion
+import { java.util.function.Supplier }
+
+class Cache {
+  public:
+    static def add(x: Object): String = "kept"
+    static def add(x: Supplier[String]): String = "asked: " + x.get()
+}
+
+println(Cache::add(() -> "a"))   // asked: a
+```
+
 ## staticメソッド
 
 クラスレベルのメソッドは `static` で定義し、`::` でアクセスします：

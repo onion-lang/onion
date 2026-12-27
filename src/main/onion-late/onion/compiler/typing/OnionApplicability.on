@@ -177,7 +177,7 @@ public:
     val result = new ArrayList[ApplicableMethod]()
     val classSubst = TypeSubstitution::classSubstitution(receiver)
     foreach m in candidates {
-      if partial && (params.length < m.minArguments() || (!m.isVararg() && params.length > m.argumentCount())) { continue }
+      if partial && (params.length < CallParts::fewestArguments(m) || (!m.isVararg() && params.length > m.argumentCount())) { continue }
       val bindings = if mapped == null {
         GenericMethodTypeArguments::inferApplicable(typing, node, m, params, classSubst, expected, converting)
       } else {

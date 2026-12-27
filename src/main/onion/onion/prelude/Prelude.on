@@ -132,6 +132,51 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The entries `p` does not accept.
+  def filterNot(p: (K, V) -> Boolean): Map[K, V] = this.filter((k, v) -> !p(k, v))
+
+  // `m - ["a", "b"]`: a copy without these keys.
+  def minus(keys: Iterable[K]): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V](this)
+    foreach key in keys { out.remove(key) }
+    return out
+  }
+
+  // Takes the entries `p` accepts out of this map; whether there were any.
+  def removeIf(p: (K, V) -> Boolean): Boolean {
+    val left = this.entrySet().iterator()
+    var removed = false
+    while left.hasNext() {
+      val e = left.next()
+      if p(e.getKey(), e.getValue()) { left.remove(); removed = true }
+    }
+    return removed
+  }
+
+  def isNotEmpty(): Boolean = !this.isEmpty()
+
+  // The first `n` entries, in iteration order.
+  def take(n: Int): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.entrySet() {
+      if out.size() >= n { break }
+      out.put(e.getKey(), e.getValue())
+    }
+    return out
+  }
+
+  // What `f` makes of each entry, as one text: m.join("&") { k, v -> k + "=" + v }.
+  def join(separator: String, f: (K, V) -> Object): String {
+    val out = new StringBuilder()
+    var first = true
+    foreach e in this.entrySet() {
+      if !first { out.append(separator) }
+      first = false
+      out.append(f(e.getKey(), e.getValue()))
+    }
+    return out.toString()
+  }
+
   // The same keys with `f` applied to each value.
   def mapValues[R](f: V -> R): Map[K, R] {
     val out: Map[K, R] = new LinkedHashMap[K, R]()
@@ -186,6 +231,13 @@ extension[K, V] Map[K, V] {
   def sortedBy(key: (K, V) -> ?): Map[K, V] {
     val out: Map[K, V] = new LinkedHashMap[K, V]()
     foreach e in this.toList().sortedBy { e -> key.call(e.getKey(), e.getValue()) } { out.put(e.getKey(), e.getValue()) }
+    return out
+  }
+
+  // A copy whose entries stand in the order of `key(k, v)`, greatest first.
+  def sortedByDescending(key: (K, V) -> ?): Map[K, V] {
+    val out: Map[K, V] = new LinkedHashMap[K, V]()
+    foreach e in this.toList().sortedByDescending { e -> key.call(e.getKey(), e.getValue()) } { out.put(e.getKey(), e.getValue()) }
     return out
   }
 

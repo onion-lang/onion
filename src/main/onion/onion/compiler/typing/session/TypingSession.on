@@ -121,6 +121,9 @@ public:
   }
 }
 
+/** How many errors there were at some point, to see whether a try adds any and to forget them. */
+record ErrorMark(problems: Int, accounted: Int, suppressed: Long, muted: Int)
+
 /** The body pass reads the active unit as each declaration is entered. */
 interface BodyTypingContext {
   def table(): ClassTable
@@ -148,6 +151,11 @@ interface BodyTypingContext {
   def report(error: SemanticError, node: AST.Node, items: Object[]): void
   def problemCount(): Int
   def dropProblemsSince(start: Int): void
+  def errorMark(): ErrorMark
+  def failedSince(mark: ErrorMark, result: Object?): Boolean
+  def forgetErrorsSince(mark: ErrorMark): void
+  /** Counts one more try of `node`; false when it has had enough of them. */
+  def mayTryAgain(node: AST.Node): Boolean
   def tryCount(): Int
   def `tryCount_$eq`(value: Int): void
   def deferredAssignedNames(): Names[String]

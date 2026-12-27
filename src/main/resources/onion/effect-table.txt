@@ -557,6 +557,7 @@ onion.SepByShape#*=pure
 onion.prelude.Extension$Set_T#*=pure
 onion.prelude.Extension$Map_K_V#*=pure
 onion.prelude.Extension$Map_K_V#getOrPut=mutate
+onion.prelude.Extension$Map_K_V#removeIf=mutate
 onion.prelude.Extension$List_T#*=pure
 onion.prelude.Extension$List_C#*=pure
 onion.prelude.Extension$Iterable_T#*=pure

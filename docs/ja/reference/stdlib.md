@@ -1867,6 +1867,13 @@ m.filterKeys((k: String) -> k.startsWith("a")) // キーで絞る。変更可能
 m.filterValues((v: Int) -> v > 0)              // 値で絞る。変更可能
 m.invert()                                     // キーと値を入れ替え。変更可能
 m.sortedByKey()                                // キーの順。変更可能
+m.filterNot((k: String, v: Int) -> v > 0)      // 条件を満たさないエントリ。変更可能
+m.minus(["a", "b"])                            // `m - ["a", "b"]` のこと。これらのキーを除いた複製。変更可能
+m.sortedByDescending((k: String, v: Int) -> v) // `v` が大きい順。変更可能
+m.take(3)                                      // 先頭の3件。変更可能
+m.join("&", (k: String, v: Int) -> k + "=" + v) // 1つの文字列
+m.isNotEmpty()                                 // isEmpty の否定
+m.removeIf((k: String, v: Int) -> v == 0)      // m 自身を変えます。取り除いたものがあれば true
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // 各エントリから f が作ったエントリの新しい Map。変更可能
 m.map((k: String, v: Int) -> k + "=" + v)      // エントリごとに1つの値。変更可能な List
 m.toList((k: String, v: Int) -> k + "=" + v)   // map と同じ
@@ -2272,6 +2279,14 @@ Text::table([["Name", "Dept"], ["Alice", "Eng"], ["Bob", "Sales"]])
 // セルの型は自由です。見出しを付けると、数値は右にそろいます。
 Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // Item   Qty
+// -----  ---
+// Apple    5
+// Melon   12
+
+// レコードや、`db.query(..)` の行のようなマップは、名前がそのまま見出しになります。
+record Fruit(name: String, qty: Int)
+Text::tableOf([new Fruit("Apple", 5), new Fruit("Melon", 12)])
+// name   qty
 // -----  ---
 // Apple    5
 // Melon   12

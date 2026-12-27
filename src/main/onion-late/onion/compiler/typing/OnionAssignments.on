@@ -150,6 +150,13 @@ final class OnionAssignments {
     context.noteAssigned(null, null)
     val narrowed: TypedAST.Type? = OnionNarrowings::nonNull(declared)
     val given = value.`type`()
+    val relied: TypedAST.Type? = context.reliedType(name)
+    if relied != null && relied is TypedAST.ClassType && !OnionBlockElements::isBoxType(relied as TypedAST.Type) &&
+       !given.isNullType() && !given.isBottomType() && !given.isBasicType() && OnionNarrowings::nonNull(given) == null &&
+       TypedAST.TypeRules::isAssignable(relied as TypedAST.Type, given) {
+      context.noteAssigned(name, relied)
+      return
+    }
     if narrowed == null {
       // `n = queue.poll()!!` keeps its type, and is no longer a value that may be null.
       if OnionBlockElements::isBoxType(declared) && (given.isBasicType() || host.knownNonNullBoxed(value)) { context.noteAssigned(name, declared) }

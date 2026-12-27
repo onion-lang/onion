@@ -325,6 +325,22 @@ public:
   /** The errors so far, and the reads of names whose own declaration failed. */
   def accountedCount(): Int = problemCount() + diagnostics.accountedCount()
   def noteAccounted(): void { diagnostics.noteAccounted() }
+  def errorMark(): onion.compiler.typing.session.ErrorMark =
+    new onion.compiler.typing.session.ErrorMark(problemCount(), diagnostics.accountedCount(), suppressedErrorCount(), mutedErrors().mark())
+  /** Whether typing `result` since then found an error, reported or muted. */
+  def failedSince(mark: onion.compiler.typing.session.ErrorMark, result: Object?): Boolean {
+    if problemCount() != mark.problems() || diagnostics.accountedCount() != mark.accounted() { return true }
+    val muted = mutedErrors()
+    if muted.mark() != mark.muted() { return true }
+    if result == null || muted.isEmpty() { return false }
+    return new OnionTermScans().exists(result, true, true, (inner: Object) -> muted.has(inner))
+  }
+  /** Undoes a try: what it reported, and what it would have when it was itself only tried out. */
+  def forgetErrorsSince(mark: onion.compiler.typing.session.ErrorMark): void {
+    reporter_().dropProblemsSince(mark.problems(), e -> true)
+    mutedErrors().dropSince(mark.muted())
+    diagnostics.restoreCounts(mark.suppressed(), mark.accounted())
+  }
   def reportingEnabled(): Boolean = current().reportingSuppressed() == 0
 
   def reportRetiredSelf(node: AST.Node): void {

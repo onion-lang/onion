@@ -4,6 +4,7 @@ import {
   onion.compiler.AST
   onion.compiler.AssignedVariableScanner
   onion.compiler.LocalContext
+  onion.compiler.LoopFacts
   onion.compiler.typing.session.BodyTypingContext
   onion.compiler.TypedAST
   java.util.HashMap
@@ -59,7 +60,61 @@ final class FlowNarrowingGuard {
         clear(context, hit)
       }
     }
+    val loop = loopOf(element)
+    if loop != null { return typeLoop(body, loop as AST.Node, context, hit, typeIt) }
     clear(context, hit)
+    return typeIt.get()
+  }
+
+  static def loopOf(element: AST.Node): AST.Node? {
+    if element is AST.LabeledLoop { return loopOf((element as AST.LabeledLoop).loop()) }
+    if element is AST.WhileExpression || element is AST.DoWhileExpression || element is AST.ForExpression || element is AST.ForeachExpression { return element }
+    return null
+  }
+
+  /** Whether a part of the loop other than its body assigns `name`. */
+  static def headAssigns(body: BodyTypingContext, loop: AST.Node, name: String): Boolean {
+    if loop is AST.WhileExpression { return partAssigns(body, (loop as AST.WhileExpression).condition(), name) }
+    if loop is AST.DoWhileExpression { return partAssigns(body, (loop as AST.DoWhileExpression).condition(), name) }
+    if loop is AST.ForeachExpression { return partAssigns(body, (loop as AST.ForeachExpression).collection(), name) }
+    val each = loop as AST.ForExpression
+    return partAssigns(body, each.init(), name) || partAssigns(body, each.condition(), name) || partAssigns(body, each.update(), name)
+  }
+  static def partAssigns(body: BodyTypingContext, part: AST.Node?, name: String): Boolean =
+    part != null && body.assignedNames(part as AST.Node).contains(name)
+
+  /**
+   * A loop that assigns variables something is known of. It is typed without those facts; when that
+   * finds errors, it is typed again with the facts that hold each time the body starts over:
+   * `while true { at.go(); val next = at.next; if next == null { return }; at = next }`.
+   */
+  static def typeLoop[A](body: BodyTypingContext, loop: AST.Node, context: LocalContext, hit: HashSet[String], typeIt: Supplier[A]): A {
+    val facts = new HashMap[String, TypedAST.Type]()
+    foreach name in hit {
+      if !headAssigns(body, loop, name) { facts.put(name, context.getFlowNarrowing(name) as TypedAST.Type) }
+    }
+    clear(context, hit)
+    val start = body.errorMark()
+    val failed = context.failedDeclarations()
+    val plain = typeIt.get()
+    if facts.isEmpty() || !body.failedSince(start, plain) { return plain }
+    while !facts.isEmpty() && body.mayTryAgain(loop) {
+      body.forgetErrorsSince(start)
+      context.restoreFailedDeclarations(failed)
+      foreach (name, tp) in facts { context.addFlowNarrowing(name, tp) }
+      val relied = new LoopFacts(loop, facts)
+      val typed = context.relyingOn(relied, typeIt)
+      clear(context, hit)
+      if relied.entered && relied.lostAtTop.isEmpty() {
+        // The loop ends at its top or at a `break`.
+        foreach (name, tp) in facts { if !relied.lostAtBreak.contains(name) { context.addFlowNarrowing(name, tp) } }
+        return typed
+      }
+      if relied.entered { foreach name in relied.lostAtTop { facts.remove(name) } } else { facts.clear() }
+    }
+    // Nothing holds: the errors to report are those of the plain way.
+    body.forgetErrorsSince(start)
+    context.restoreFailedDeclarations(failed)
     return typeIt.get()
   }
 

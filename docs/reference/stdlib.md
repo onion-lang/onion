@@ -2710,6 +2710,14 @@ Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // -----  ---
 // Apple    5
 // Melon   12
+
+// Records, and maps such as the rows of `db.query(..)`, bring their own header.
+record Fruit(name: String, qty: Int)
+Text::tableOf([new Fruit("Apple", 5), new Fruit("Melon", 12)])
+// name   qty
+// -----  ---
+// Apple    5
+// Melon   12
 ```
 
 `wrap` and `table` measure width in terminal columns: a full-width (Japanese,
@@ -4435,6 +4443,13 @@ m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable
 m.invert()                                     // keys and values swapped; mutable
 m.sortedByKey()                                // in the order of the keys; mutable
+m.filterNot((k: String, v: Int) -> v > 0)      // the entries it does not accept; mutable
+m.minus(["a", "b"])                            // `m - ["a", "b"]`: a copy without these keys; mutable
+m.sortedByDescending((k: String, v: Int) -> v) // the greatest `v` first; mutable
+m.take(3)                                      // the first three entries; mutable
+m.join("&", (k: String, v: Int) -> k + "=" + v) // one text
+m.isNotEmpty()                                 // the negation of isEmpty
+m.removeIf((k: String, v: Int) -> v == 0)      // changes m itself; true when something was removed
 m.mapMap((e) -> new AbstractMap.SimpleEntry[Int, String](e.getValue(), e.getKey()))   // a new Map of what f makes of each entry; mutable
 m.map((k: String, v: Int) -> k + "=" + v)      // one value per entry, as a mutable List
 m.toList((k: String, v: Int) -> k + "=" + v)   // the same as map

@@ -317,6 +317,9 @@ keeps what the language offers in one file.
 - [x] `Yaml::stringify` writes what PyYAML and other YAML 1.1 tools read back unchanged: `"no"`, `"0x1F"`, control characters.
 - [x] `Collectors::toMap(Emp::name, Emp::pay, (a, b) -> a + b)`: Java's collectors take functions by their names.
 - [x] `map.compute(k, (key, n) -> (n ?: 0) + 1)`: a lambda copes with the null that Java passes for a number.
+- [x] `counts.sortedByDescending { word, n -> n }.take(3)`, `m - ["a"]`, `m.join("&") { k, v -> .. }` and more on a `Map`.
+- [x] `Text::tableOf(people)` prints records, or the rows of `db.query(..)`, as a table.
+- [x] `while true { .. at = next }`: a variable that every turn leaves non-null keeps what was checked before the loop.
 
 ## Not planned
 

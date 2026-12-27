@@ -1,0 +1,33 @@
+import { regression.HintSuite }
+
+/** The parser stops at the line after the one where a value is missing; the hint names that one. */
+class MissingValueHintSpec extends HintSuite {
+  /** `=` and the line, as the hint of either locale writes them. */
+  def hints(source: String): String = messages(source, "Test.on", 10, "\n")
+  def names(source: String, sign: String, line: Int): Boolean {
+    val said = hints(source)
+    return said.contains("`" + sign + "` on line " + line) || said.contains(line + "行目の `" + sign + "`")
+  }
+
+public:
+  def this {
+    checkTranslation("error.parsing.hint.missing_value", "Hint:")
+
+    test("a value missing before a section, a brace, a case, a declaration") {
+      assert(names("class A {\n  val x: Int =\npublic:\n  def f(): Int = x\n}", "=", 2))
+      assert(names("def f(): Int {\n  val x = 1 +\n}", "+", 2))
+      assert(names("val a = true &&\nval b = 1", "&&", 1))
+    }
+
+    test("a comment and blank lines in between do not matter") {
+      assert(names("val a = 1 + // the rest\n\n// later\nval b = 1", "+", 1))
+    }
+
+    test("a reserved word used as a name keeps its own hint") {
+      val said = hints("val x = 1\nval case = 2")
+      assert(said.contains("`case`") && !said.contains("on line 1") && !said.contains("1行目"), said)
+    }
+  }
+}
+
+new MissingValueHintSpec().run()

@@ -229,7 +229,7 @@ Source Files (.on)
 - `Args` - Command-line argument parsing
 - `Cli` - Lower-level runtime behind auto-CLI (spec-string parsing, typed conversion, usage text)
 - `Colls` - What a List's pipeline methods run (map/filter/fold, chunked/windowed, sumBy/maxBy); no source can name it (#3284), write `xs.map { }`
-- `Text` - Console text layout (wrap, indent, aligned tables); `Text::diff(before, after)` as `diff -u`; `Text::closest(word, words)` for "did you mean", `Text::slug(title)`
+- `Text` - Console text layout (wrap, indent, aligned tables; `Text::tableOf(people)` for records or `db.query` rows); `Text::diff(before, after)` as `diff -u`; `Text::closest(word, words)` for "did you mean", `Text::slug(title)`
 - `OnionMath` - Hyperbolic trig, safe rounding/clamping, random Double
 - `Stats` - Numeric aggregation (sum, average, median, percentile, mode, stddev, correlation)
 - `Format` - Locale-independent formatting (grouping, byte sizes, durations; `parseDuration("1h30m")`)

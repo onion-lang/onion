@@ -58,6 +58,9 @@ public:
       assert(text("println(\"#" + "{1 if true else 2}\")\n").contains("`if c { a } else { b }`"))
     }
 
+    test("a `;` between constants whose values hold brackets") {
+      assert(text("enum Plan(n: Int) { BASIC(Math::max(1, 2)); PRO(2) }\n").contains("BASIC, PRO"))
+    }
     test("what is wrong inside an interpolation is not taken for an enum's constant") {
       val found = text("println(\"#" + "{true ? 1 : 2}\")\n")
       assert(found.contains("cond ? a : b") && found.contains("\"}\"") && !found.contains("enum"))

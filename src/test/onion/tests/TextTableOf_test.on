@@ -1,0 +1,24 @@
+import { regression.ShellSuite }
+
+/** `Text::tableOf` takes the header from the rows. */
+class TextTableOfSpec extends ShellSuite {
+  def lines(body: String): String = captureScript(body, "None", []).output().stripTrailing()
+
+public:
+  def this {
+    test("records give their component names") {
+      assertEquals(expected = "name  age\n----  ---\nann     9\nbob    10",
+        actual = lines("record P(name: String, age: Int)\nprintln(Text::tableOf([new P(\"ann\", 9), new P(\"bob\", 10)]))"))
+    }
+    test("a record of a class, private or not, is read as well") {
+      assertEquals(expected = "n\n-\n1",
+        actual = lines("class A {\n  record R(n: Int)\npublic:\n  static def show(): String = Text::tableOf([new R(1)])\n}\nprintln(A::show())"))
+    }
+    test("maps give every name that one of them has") {
+      assertEquals(expected = "a  b\n-  -\n1\n2  x", actual = Text::tableOf([["a": 1], ["a": 2, "b": "x"]]))
+    }
+    test("no rows give no lines") { assertEquals(expected = "", actual = Text::tableOf(new java.util.ArrayList[String]()).strip()) }
+    test("anything else is refused") { intercept(IllegalArgumentException::class) { Text::tableOf([1, 2]) } }
+  }
+}
+new TextTableOfSpec().run()

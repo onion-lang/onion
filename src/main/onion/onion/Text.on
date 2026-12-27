@@ -187,6 +187,28 @@ public:
   }
 
   /**
+   * A table of records or of maps, such as the rows of `db.query(..)`, with their names as the header:
+   * `Text::tableOf(people)`. A map without one of the names leaves that cell empty.
+   */
+  static def tableOf[T](rows: List[T]): String {
+    val named = new ArrayList[java.util.Map[String, Object?]]()
+    val names = new java.util.LinkedHashSet[String]()
+    foreach row in rows {
+      val cells = namedCells(row)
+      named.add(cells)
+      names.addAll(cells.keySet())
+    }
+    val header = new ArrayList[String](names)
+    val lines = new ArrayList[List[Object?]]()
+    foreach cells in named {
+      val line = new ArrayList[Object?]()
+      foreach name in header { line.add(cells.get(name)) }
+      lines.add(line)
+    }
+    return table(header, lines)
+  }
+
+  /**
    * What changed from `before` to `after`, line by line, as `diff -u` writes it: hunks of `-` and `+`
    * lines with three lines around them. Empty when the texts are equal.
    */
@@ -256,6 +278,22 @@ private:
       row = oldest
     }
     return before[b.length()]
+  }
+
+  static def namedCells(row: Object?): java.util.Map[String, Object?] {
+    val cells = new java.util.LinkedHashMap[String, Object?]()
+    if row is java.util.Map {
+      foreach entry in (row as java.util.Map[Object, Object]).entrySet() { cells.put(String::valueOf(entry.getKey()), entry.getValue()) }
+    } else if row is Record {
+      foreach part in (row as Object).getClass().getRecordComponents() {
+        val read = part.getAccessor()
+        read.setAccessible(true)
+        cells.put(part.getName(), read.invoke(row as Object, new Object[0]))
+      }
+    } else {
+      throw new IllegalArgumentException("tableOf takes records or maps, not " + (if row == null { "null" } else { (row as Object).getClass().getName() }))
+    }
+    return cells
   }
 
   static def cellText(cell: Object?): String = if cell == null { "" } else { String::valueOf(cell) }

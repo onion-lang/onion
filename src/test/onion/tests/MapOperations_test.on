@@ -1,0 +1,39 @@
+import { regression.ShellSuite }
+
+/** The operations a map shares with a list. */
+class MapOperationsSpec extends ShellSuite {
+  static val SETUP: String = "val m: Map[String, Int] = [\"b\": 2, \"a\": 1, \"c\": 3]\n"
+
+  def output(body: String): String = captureScript(SETUP + body, "None", []).output()
+
+public:
+  def this {
+    test("filterNot keeps what filter leaves out") {
+      assertEquals(expected = "{a=1}\n", actual = output("println(m.filterNot { k, v -> v > 1 })"))
+    }
+    test("sortedByDescending and take give the greatest") {
+      assertEquals(expected = "{c=3, b=2}\n{b=2, a=1, c=3}\n{}\n{b=2, a=1, c=3}\n",
+        actual = output("println(m.sortedByDescending { k, v -> v }.take(2))\nprintln(m)\nprintln(m.take(0))\nprintln(m.take(9))"))
+    }
+    test("minus gives a copy without the keys") {
+      assertEquals(expected = "{c=3}\n{b=2, c=3}\n3\n", actual = output("println(m - [\"a\", \"b\", \"z\"])\nprintln(m - [\"a\"].toSet)\nprintln(m.size)"))
+    }
+    test("join writes the entries in order") {
+      assertEquals(expected = "b=2&a=1&c=3\n[]\n", actual = output("println(m.join(\"&\") { k, v -> k + \"=\" + v })\nval none: Map[String, Int] = [:]\nprintln(\"[\" + none.join(\",\") { k, v -> v } + \"]\")"))
+    }
+    test("removeIf changes the map and tells whether it did") {
+      assertEquals(expected = "true\nfalse\n{a=1}\n", actual = output("println(m.removeIf { k, v -> v > 1 })\nprintln(m.removeIf { k, v -> v > 1 })\nprintln(m)"))
+    }
+    test("isNotEmpty, of any kind of map") {
+      assertEquals(expected = "true\nfalse\n", actual = output("println(m.isNotEmpty)\nprintln(new java.util.TreeMap[String, Int]().isNotEmpty)"))
+    }
+    test("an extension of one's own comes first") {
+      assertEquals(expected = "mine\n", actual = output("extension Map[String, Int] { def take(n: Int): String = \"mine\" }\nprintln(m.take(1))"))
+    }
+    test("a tool that calls removeIf only changes its own memory") {
+      assertEquals(expected = [], actual = errorCodes("tool f() requires { console } { val m = [\"a\": 1]; m.removeIf { k, v -> v > 0 }; println(m.size) }", "Test.on", 10))
+    }
+  }
+}
+
+new MapOperationsSpec().run()

@@ -28,6 +28,11 @@ public:
   def noteSuppressed(): void { suppressed++ }
   def accountedCount(): Int = accounted
   def noteAccounted(): void { accounted++ }
+  /** Forgets the failures counted since, with the try that had them. */
+  def restoreCounts(suppressed: Long, accounted: Int): void {
+    this.suppressed = suppressed
+    this.accounted = accounted
+  }
   def problems(): CompileError[] = reporter().getProblems()
   def problemCount(): Int = reporter().problemCount()
 

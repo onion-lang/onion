@@ -1,0 +1,123 @@
+import { regression.ShellSuite }
+
+/** What a check before a loop says holds inside it while every turn leaves it true. */
+class LoopKeepsNarrowingSpec extends ShellSuite {
+  static val NODE: String = "class N(val v: Int, var next: N?) { }\nval list = new N(1, new N(2, new N(3, null)))\n"
+
+  def output(body: String): String = captureScript(NODE + body, "None", []).output()
+  def codes(body: String): List[String] = errorCodes(NODE + body, "Test.on", 10)
+
+public:
+  def this {
+    test("a walk down a list needs no second check") {
+      assertEquals(expected = "3\n", actual = output("""
+def last(h: N?): Int {
+  var at = h
+  if at == null { return 0 }
+  while true {
+    val m = at.next
+    if m == null { return at.v }
+    at = m
+  }
+}
+println(last(list))
+"""))
+    }
+
+    test("a tree insert walks to its place") {
+      assertEquals(expected = "[1, 3, 5, 8]\n", actual = output("""
+class T(val key: Int) { public: var l: T? = null; var r: T? = null }
+class Tree {
+  var root: T? = null
+  def walk(n: T?, out: List[Int]): void { if n != null { walk(n.l, out); out << n.key; walk(n.r, out) } }
+public:
+  def put(k: Int): void {
+    var at = root
+    if at == null { root = new T(k); return }
+    while true {
+      if k == at.key { return }
+      val next = if k < at.key { at.l } else { at.r }
+      if next == null { if k < at.key { at.l = new T(k) } else { at.r = new T(k) }; return }
+      at = next
+    }
+  }
+  def keys(): List[Int] { val out: List[Int] = []; walk(root, out); out }
+}
+val t = new Tree()
+foreach k in [5, 3, 8, 1, 3] { t.put(k) }
+println(t.keys())
+"""))
+    }
+
+    test("the condition of the loop, `do`, `for` and `foreach` read it, too") {
+      assertEquals(expected = "3\n3\n2\n2\n", actual = output("""
+var a: N? = list
+if a != null { while a.v < 3 { a = a.next!! }; println(a.v) }
+a = list
+if a != null { do { a = a.next ?: a } while a.v < 3; println(a.v) }
+a = list
+if a != null { for var i = 0; i < 1; i++ { val m = a.next; a = m ?: a }; println(a.v) }
+a = list
+if a != null { foreach i in 0..<1 { val m = a.next; if m == null { continue }; a = m }; println(a.v) }
+"""))
+    }
+
+    test("a type test holds in the same way") {
+      assertEquals(expected = "3\n", actual = output("""
+sealed interface S { record Leaf() conforms S; record Node(n: Int, below: S) conforms S }
+def depth(s: S): Int {
+  var at = s
+  if !(at is S.Node) { return 0 }
+  var sum = 0
+  while true {
+    sum += at.n()
+    val below = at.below()
+    if !(below is S.Node) { return sum }
+    at = below
+  }
+}
+println(depth(new S.Node(1, new S.Node(2, new S.Leaf()))))
+"""))
+    }
+
+    test("a nested loop and a lambda body work out on their own") {
+      assertEquals(expected = "1\n2\n[2]\n", actual = output("""
+var a: N? = list
+if a != null { for var i = 0; i < 3; i++ { println(a.v); while i < 1 { a = a.next!!; i++ }; i-- ; if a.v == 2 { i++ } } }
+println([1].map { _ -> var b: N? = list; if b == null { 0 } else { while b.v < 2 { b = b.next!! }; b.v } })
+"""))
+    }
+
+    test("one way back with a null ends it") {
+      assertEquals(expected = ["E0070"], actual = codes("var a: N? = list\nif a != null { while a.v < 5 { a = a.next } }").distinct)
+      assertEquals(expected = ["E0070"], actual = codes("var a: N? = list\nif a != null { while true { if a.v > 1 { a = null; continue }; a = a.next!! } }").distinct)
+      assertEquals(expected = ["E0070"], actual = codes("var a: N? = list\nif a != null { out: while true { println(a.v); foreach j in 0..3 { if j == 1 { a = null; continue out } } } }"))
+      assertEquals(expected = ["E0070"], actual = codes("var a: N? = list\nif a != null { while true { println(a.v); try { a = null } catch e: Exception { } } }"))
+    }
+
+    test("after a `break` with a null it is not known") {
+      assertEquals(expected = ["E0070"], actual = codes("var a: N? = list\nif a != null { while true { if a.v > 1 { a = null; break }; a = a.next!! }; println(a.v) }"))
+    }
+
+    test("of two variables the one that holds is kept") {
+      val lines = errors(NODE + "var a: N? = list\nvar p: N? = list\nif a != null && p != null { foreach i in 0..2 {\nprintln(a.v)\nprintln(p.v)\np = a.next\na = a.next ?: a } }", "Test.on", 10).map { e -> e.location()!!.line() }
+      assertEquals(expected = [7], actual = lines)
+    }
+
+    test("another mistake in the loop is reported once") {
+      assertEquals(expected = ["E0000"], actual = codes("var a: N? = list\nif a != null { while true { println(a.v); val q: String = 1; a = a.next!!; break } }"))
+    }
+
+    test("a loop that compiled as it was keeps its types") {
+      assertEquals(expected = "[1, 1]\n", actual = output("""
+def nullable(xs: List[N?]): Int = xs.size
+var a: N? = list
+val sizes: List[Int] = []
+if a != null { foreach i in 0..<2 { val l = [a]; sizes << nullable(l); a = new N(i, null) } }
+println(sizes)
+"""))
+    }
+  }
+}
+
+new LoopKeepsNarrowingSpec().run()

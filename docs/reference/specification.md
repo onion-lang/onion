@@ -110,7 +110,8 @@ requires unwrapping:
   `Node[Int]`
 - A `var` is narrowed by a null check, by `is`, or by assigning it a non-null value, until
   something may assign it again. After an `if`, what holds at the end of every
-  branch still holds
+  branch still holds. What holds before a loop that assigns the variable holds in the
+  loop, too, when it holds again on every way back to its top
 - The same holds for a path that gives one value each time, such as
   `task.due()`: record components and `val` fields, from an immutable local,
   `this` or a static `val`. Inside the record `due()` is `this.due()`, and is

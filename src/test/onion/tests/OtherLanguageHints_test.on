@@ -32,7 +32,8 @@ public:
       assert(text("val r = [1].iterator()\nwhile (var l = r.next()) != null { }\n").contains("while (l = r.next()) != null"))
       assert(text("val r = [1].iterator()\nwhile val l = r.next() { }\n").contains("while (l = ...) != null"))
       assert(text("val m = [\"a\": 1]\nif true { for (k, v) in m { } }\n").contains("foreach (k"))
-      assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("val rest = xs.drop(1)"))
+      assert(text("val xs = [1]\nval [first, ...rest] = xs\n").contains("`val (first, rest...) = xs`"))
+      assert(text("val xs = [1, 2]\nval [a, b] = xs\n").contains("val (a, b)"))
     }
 
     test("an operator defined under its symbol") {

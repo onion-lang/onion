@@ -136,6 +136,28 @@ protected:
     innerParts.clear()
   }
 
+  /**
+   * `val (first, rest...) = xs`: the value gets a hidden name, each name reads one element of it,
+   * and the last name reads what is left, as `xs[1..]`.
+   */
+  def withRest(at: Location, modifiers: Int, names: JList[String], inner: JList[AST.BlockElement], value: AST.Expression): AST.BlockElement {
+    val whole = AST::partsParameter(at)
+    val last = names.size() - 1
+    for var i: Int = 0; i <= last; i++ {
+      val name: String = names.get(i)
+      if name == "_" { continue }
+      // The reads all stand at the declaration, so a value that has no elements is reported once.
+      val place = new AST.IntegerLiteral(at, i, false, false)
+      val index: AST.Expression = if i == last { openRange(at, place) } else { place }
+      innerParts.add(new AST.LocalVariableDeclaration(namePlaces.get(i), modifiers, name, null, new AST.Indexing(at, new AST.Id(at, whole), index)))
+    }
+    foreach element: AST.BlockElement in inner {
+      val part = element as AST.DestructuringDeclaration
+      innerParts.add(new AST.DestructuringDeclaration(part.location(), modifiers, part.namesList(), part.init()))
+    }
+    return new AST.LocalVariableDeclaration(at, AST::M_FINAL(), whole, null, value)
+  }
+
   def localVarDeclaration(): AST.BlockElement {
     innerParts.clear()
     enterSection()
@@ -149,11 +171,12 @@ protected:
     if kind(1) == K::LPAREN {
       next()
       val inner = new ArrayList[AST.BlockElement]()
-      val names = partNames(inner)
+      val names = namesAndRest(inner)
       expect(K::ASSIGN)
       eols()
       val e = term()
       eosOrBlockEnd()
+      if restName != null { return withRest(p(keyword), declMods, names, inner, e) }
       foreach element: AST.BlockElement in inner {
         val part = element as AST.DestructuringDeclaration
         innerParts.add(new AST.DestructuringDeclaration(part.location(), declMods, part.namesList(), part.init()))

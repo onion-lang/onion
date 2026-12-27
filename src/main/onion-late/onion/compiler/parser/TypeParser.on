@@ -351,12 +351,37 @@ protected:
     expect(K::COMMA)
     names.add(partName(inner))
     while accept(K::COMMA) { names.add(partName(inner)) }
+    if takesRest && kind(1) == K::ELLIPSIS {
+      next()
+      restName = names.get(names.size() - 1)
+    }
     expect(K::RPAREN)
     return names
   }
 
+  // Whether the names being read may end in `rest...`, and the name that did.
+  var takesRest: Boolean = false
+  var restName: String? = null
+  // Where each name of that list stands.
+  val namePlaces: ArrayList[Location] = new ArrayList[Location]()
+
+  /** The names of a declaration, `val (first, rest...) = xs`. Only its own list has a rest. */
+  def namesAndRest(inner: JList[AST.BlockElement]): JList[String] {
+    restName = null
+    namePlaces.clear()
+    takesRest = true
+    try { return partNames(inner) } finally { takesRest = false }
+  }
+
   def partName(inner: JList[AST.BlockElement]): String {
+    if takesRest { namePlaces.add(p(peek(1))) }
     if kind(1) != K::LPAREN { return c(id()) }
+    val outer = takesRest
+    takesRest = false
+    try { return deeperPart(inner) } finally { takesRest = outer }
+  }
+
+  def deeperPart(inner: JList[AST.BlockElement]): String {
     val at = p(next())
     val hidden = AST::partsParameter(at)
     val deeper = new ArrayList[AST.BlockElement]()

@@ -166,7 +166,7 @@ private:
       if rest.find() {
         val from = rest.group(4) ?: "xs"
         return hint("[" + rest.group(1) + ", " + rest.group(2) + rest.group(3) + "] = " + from,
-          "val " + rest.group(1) + " = " + from + "[0]; val " + rest.group(3) + " = " + from + ".drop(1)")
+          "val (" + rest.group(1) + ", " + rest.group(3) + "...) = " + from)
       }
     }
     if found == "val" || found == "var" {

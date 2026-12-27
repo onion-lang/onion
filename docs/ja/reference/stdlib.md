@@ -1766,6 +1766,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // 誤差のない10進数。金額に使います
 "19.99".toBigDecimal() * 3               // 59.97。Strings::toBigDecimal は、読めなければ例外を投げます
+Strings::toLocalDateOrNull("2026-02-28")             // LocalDate。"2026-02-30" なら null
+Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // LocalDateTime
 ```
 
 正規表現リテラルを受け取るメソッドもあります。

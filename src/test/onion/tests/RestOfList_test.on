@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+/** `val (first, rest...) = xs`, and reading dates from text. */
+class RestOfListSpec extends ShellSuite {
+public:
+  def this {
+    test("the last name takes what is left of a list or an array") {
+      check("""
+        val (first, rest...) = [1, 2, 3]
+        println(first + rest.sum())
+        val (a, _, more...) = ["p", "q", "r"]
+        println(a + more)
+        val (cmd, args...) = "add milk eggs".split(" ")
+        println(cmd + args.length)
+        val (only, none...) = [7]
+        println(none.isEmpty())
+      """, "6\np[r]\nadd2\ntrue\n")
+    }
+
+    test("inside a method and a lambda, mutable, and beside a part that is taken apart") {
+      check("""
+        def f(xs: List[List[Int]]): String {
+          var ((x, y), others...) = xs
+          x += 1
+          others = others.drop(1)
+          "" + x + " " + y + " " + others
+        }
+        println(f([[1, 2], [3], [4]]))
+        println([[1, 2, 3]].map { xs -> val (h, t...) = xs; t.size + h }[0])
+      """, "2 2 [[4]]\n3\n")
+    }
+
+    test("the value is read once, and an empty list throws") {
+      check("""
+        def next(): List[Int] { println("read"); [1, 2] }
+        val (a, b...) = next()
+        val none: List[Int] = []
+        try { val (x, y...) = none; println("no") } catch e: IndexOutOfBoundsException { println("empty") }
+      """, "read\nempty\n")
+    }
+
+    test("a record has no rest, and only the last name can take it") {
+      assertEquals(["E0005"], errorCodes("record P(a: Int, b: Int)\nval (a, r...) = new P(1, 2)\n", "Test.on", 10))
+      assertFailure(-1, runScript("val (a..., b) = [1, 2]\n", "None"))
+      assertFailure(-1, runScript("val ((a, b...), c) = [[1], [2]]\n", "None"))
+      assertFailure(-1, runScript("[[1]].forEach { (a, b...) -> }\n", "None"))
+    }
+
+    test("a date is read from text, or is null") {
+      check("""
+        println("2026-02-28".toLocalDateOrNull()?.plusDays(1L))
+        println("2026-02-30".toLocalDateOrNull())
+        println(" 2026-02-28T09:30 ".toLocalDateTimeOrNull())
+        println("tomorrow".toLocalDateTimeOrNull())
+      """, "2026-03-01\nnull\n2026-02-28T09:30\nnull\n")
+    }
+  }
+
+  def check(body: String, expected: String): void {
+    assertEquals(expected, captureScript(body, "None", []).output().replace("\r\n", "\n"))
+  }
+}
+
+new RestOfListSpec().run()

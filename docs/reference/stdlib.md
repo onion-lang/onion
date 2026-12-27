@@ -1787,6 +1787,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
 "19.99".toBigDecimal() * 3               // 59.97; Strings::toBigDecimal throws on bad text
+Strings::toLocalDateOrNull("2026-02-28")             // a LocalDate; null for "2026-02-30"
+Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // a LocalDateTime
 ```
 
 `toDoubleOrNull` accepts only a plain decimal or scientific-notation number (`3.14`, `-2.5e10`); Java literal forms such as `1d`, `0x1p3`, `NaN` and `Infinity` give `null`.

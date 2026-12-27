@@ -602,7 +602,7 @@ try {
 | 標準ライブラリが配列を返す？ | いいえ - 標準ライブラリは常に`List`を受け取り、返す。配列は返さない（`Strings::split`、`Regex::findAll`、`Files::readLines`、`Rand::shuffle`、`Http`のヘッダー/パラメータ、`Future::all`）。配列が現れるのはJavaとの境界だけ：`main(args: String[])`、`byte[]`によるバイナリI/O、varargs。境界を越えるには`args.toList`を使う |
 | `foreach (x : list)` | `foreach x: Type in list { }` - 構文が異なる |
 | `for (k, v) in map` | `foreach (k, v) in map { }` - マップのエントリをデストラクチャリング |
-| `val (a, b) = pair` は非サポート？ | ✓ 正しい - レコード（と`Map.Entry`）を位置ベースでデストラクチャリングする。可変にするには`var (x, y) = ...` |
+| `val (a, b) = pair` は非サポート？ | ✓ 正しい - レコード（と`Map.Entry`）を位置ベースでデストラクチャリングする。リストの残りは`val (first, rest...) = xs`。可変にするには`var (x, y) = ...` |
 
 ### リテラル
 

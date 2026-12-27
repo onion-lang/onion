@@ -18,9 +18,26 @@ def square(x: Int): Int = x * x           // 式ボディ
 
 def max(a: Int, b: Int): Int {            // 文ボディ
   if a > b { return a }
-  return b
+  b
 }
 ```
+
+### 複数行の本体を持つ関数
+
+本体の最後の式が、関数の値になります。ラムダと同じです。途中で返すには `return` を使います：
+
+```onion
+def grade(points: Int): String {
+  if points < 0 { return "invalid" }
+  val percent = points * 100 / 40
+  if percent >= 80 { "good" } else { "fair" }
+}
+
+println(grade(35))  // good
+```
+
+- `else` のある `if`、`match`、`try` では、実行されたブロックの最後の式が値になります。
+- `else` のない `if` のように、値がないまま終わるパスは E0067 です。
 
 長いパラメータリストは複数行に分けられます。`(` の後、`,` の後、`)` の前で改行できます。
 

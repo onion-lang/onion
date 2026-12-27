@@ -4,11 +4,11 @@ class E0067MissingReturnArticleSpec extends HintSuite {
 public:
   def this {
     test("error.semantic.missingReturn (E0067) reads 'an Int' for a vowel-initial return type") {
-      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "Int", "an Int"]), "method bar may reach the end of its body without returning an Int. Every path must return a value (or throw); use an explicit `return`, or the `= expr` body form.")
+      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "Int", "an Int"]), "method bar may reach the end of its body without returning an Int. Every path must return a value (or throw): the last expression of the body is its value, and `return` gives one earlier.")
     }
 
     test("error.semantic.missingReturn (E0067) reads 'a String' for a consonant-initial return type") {
-      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "String", "a String"]), "method bar may reach the end of its body without returning a String. Every path must return a value (or throw); use an explicit `return`, or the `= expr` body form.")
+      assertEquals(formatMessage(english(), "error.semantic.missingReturn", ["bar", "String", "a String"]), "method bar may reach the end of its body without returning a String. Every path must return a value (or throw): the last expression of the body is its value, and `return` gives one earlier.")
     }
 
     test("Japanese translation is unaffected (no articles in Japanese)") {

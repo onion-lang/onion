@@ -1,0 +1,75 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  onion.compiler.AST
+}
+
+/**
+ * The last expression of a method's body is its result, as it is in a lambda:
+ *
+ *   def size(n: Int): String { if n > 9 { "large" } else { "small" } }
+ *
+ * The body is read as if `return` stood before that expression. An `if` with an `else`, a `match`, a `try` and a
+ * `synchronized` hand the question to the last expression of each of their blocks. A value that turns out to be
+ * `void` is no result: the statement stays one, and the body is E0067.
+ */
+final class TailReturns {
+public:
+  static def in(body: AST.BlockExpression): AST.BlockExpression {
+    val elements = body.elementsList()
+    if elements.isEmpty() { return body }
+    val last = elements.get(elements.size() - 1)
+    val result = tail(last)
+    if result === last { return body }
+    val replaced = new ArrayList[AST.BlockElement](elements)
+    replaced.set(elements.size() - 1, result)
+    return new AST.BlockExpression(body.location(), replaced, body.assignedNamesSet())
+  }
+
+  /** Whether the source does not write this `return`: it then shares the place of its value. */
+  static def isImplied(node: AST.ReturnExpression): Boolean {
+    val value: AST.Expression? = node.result()
+    return value != null && node.location() === (value as AST.Expression).location()
+  }
+
+private:
+  static def tail(node: AST.BlockElement): AST.BlockElement {
+    if node is AST.BlockExpression { return in(node as AST.BlockExpression) }
+    if node is AST.IfExpression {
+      val n = node as AST.IfExpression
+      val otherwise: AST.BlockExpression? = n.elseBlock()
+      if otherwise == null { return node }
+      return new AST.IfExpression(n.location(), n.condition(), in(n.thenBlock()), in(otherwise as AST.BlockExpression))
+    }
+    if node is AST.MatchExpression {
+      val n = node as AST.MatchExpression
+      return new AST.MatchExpression(n.location(), n.condition(), blocks(n.casesList()), inOrNone(n.elseBlock()))
+    }
+    if node is AST.SynchronizedExpression {
+      val n = node as AST.SynchronizedExpression
+      return new AST.SynchronizedExpression(n.location(), n.condition(), in(n.block()))
+    }
+    if node is AST.TryExpression {
+      val n = node as AST.TryExpression
+      return new AST.TryExpression(n.location(), n.resourcesList(), in(n.tryBlock()), blocks(n.recClausesList()), n.finBlock())
+    }
+    if !(node is AST.Expression) || isStatement(node) { return node }
+    return new AST.ReturnExpression(node.location(), node as AST.Expression)
+  }
+
+  static def blocks[T](parts: List[AST.Pair[T, AST.BlockExpression]]): List[AST.Pair[T, AST.BlockExpression]] {
+    val result = new ArrayList[AST.Pair[T, AST.BlockExpression]]()
+    foreach part in parts { result.add(AST::pair(part.first(), in(part.second()))) }
+    return result
+  }
+
+  static def inOrNone(block: AST.BlockExpression?): AST.BlockExpression =
+    if block == null { block as AST.BlockExpression } else { in(block as AST.BlockExpression) }
+
+  /** What never has a value. */
+  static def isStatement(node: AST.BlockElement): Boolean =
+    node is AST.ReturnExpression || node is AST.ThrowExpression || node is AST.BreakExpression || node is AST.ContinueExpression ||
+    node is AST.WhileExpression || node is AST.DoWhileExpression || node is AST.ForExpression || node is AST.ForeachExpression ||
+    node is AST.LabeledLoop
+}

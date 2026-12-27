@@ -1,0 +1,63 @@
+import { regression.ShellSuite }
+
+/** `case P(RED, n) =>`: a capitalised name inside a record pattern is what has that name already. */
+class ConstantInRecordPatternSpec extends ShellSuite {
+  static val PAINT: String = "enum C { RED, GREEN }\nrecord P(c: C, n: Int)\n"
+
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+
+public:
+  def this {
+    test("an enum's constant is compared, and all of them cover the record") {
+      assertEquals("green3red1", output(PAINT + """def f(p: P): String = p match {
+  case P(RED, n) => "red" + n
+  case P(GREEN, n) => "green" + n
+}
+println(f(new P(C::GREEN, 3)) + f(new P(C::RED, 1)))"""))
+      assertEquals(["E0129"], codes(PAINT + "def f(p: P): Int = p match {\n  case P(RED, n) => n\n}"))
+    }
+
+    test("a case without fields") {
+      assertEquals("nonesome1", output("""def f(r: Result[Option[Int], String]): String = r match {
+  case Ok(None) => "none"
+  case Ok(Some(v)) => "some" + v
+  case Err(e) => e
+}
+println(f(Result::ok(Option::none())) + f(Result::ok(Option::some(1))))"""))
+      assertEquals("3", output("""enum E { case Leaf; case Node(l: E, r: E) }
+def f(e: E): Int = e match {
+  case Leaf => 1
+  case Node(Leaf, Leaf) => 2
+  case Node(l, r) => f(l) + f(r)
+}
+println(f(new E.Node(new E.Leaf(), new E.Node(new E.Leaf(), new E.Leaf()))))"""))
+    }
+
+    test("a value in scope") {
+      assertEquals("max2 no", output("""val MAX: Int = 9
+record P(a: Int, b: Int)
+def f(p: P): String = p match {
+  case P(MAX, b) => "max" + b
+  case P(a, b) => "no"
+}
+println(f(new P(9, 2)) + " " + f(new P(8, 2)))"""))
+    }
+
+    test("a name that nothing has binds, as does one of another type") {
+      assertEquals("11", output("record P(a: Int, b: Int)\nprintln(new P(9, 2) match { case P(X, b) => X + b })"))
+      assertEquals("a", output("record P(a: String, n: Int)\nenum C { RED }\nprintln(new P(\"a\", 1) match { case P(RED, n) => RED })"))
+    }
+
+    test("an element of a list") {
+      assertEquals("r1 g -", output("""enum C { RED, GREEN }
+def f(cs: List[C]): String = cs match {
+  case [RED, rest...] => "r" + rest.size
+  case [GREEN] => "g"
+  case _ => "-"
+}
+println(f([C::RED, C::RED]) + " " + f([C::GREEN]) + " " + f([]))"""))
+    }
+  }
+}
+new ConstantInRecordPatternSpec().run()

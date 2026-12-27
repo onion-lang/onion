@@ -884,6 +884,12 @@ public:
     def components(): Object[] = AST::values(location(), constructor(), bindingsList())
   }
 
+  /** `[first, _, rest...]`: `rest` is the position of the part that takes any number of elements, or -1. */
+  record ListPattern(location: Location, elementsList: List[Pattern], rest: Int) conforms Pattern {
+  public:
+    def components(): Object[] = AST::values(location(), elementsList(), rest())
+  }
+
   record BindingPattern(location: Location, name: String) conforms Pattern {
   public:
     def components(): Object[] = AST::values(location(), name())

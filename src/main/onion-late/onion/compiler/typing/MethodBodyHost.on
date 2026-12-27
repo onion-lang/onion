@@ -245,11 +245,10 @@ public:
     pass.addReturnNode(statement, returnType)
   def statementsOf(block: TypedAST.StatementBlock): TypedAST.ActionStatement[] =
     block.statements()
-  def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type, line: Integer): void {
-    val args = new Object[3]
+  def reportMissingReturn(at: AST.Node, name: String, returnType: TypedAST.Type): void {
+    val args = new Object[2]
     args[0] = name
     args[1] = returnType
-    args[2] = line
     report(SemanticError::MISSING_RETURN, at, args)
   }
   def reportUnused(context: LocalContext): void =

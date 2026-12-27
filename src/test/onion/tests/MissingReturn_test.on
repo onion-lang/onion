@@ -1,10 +1,9 @@
 import { regression.ShellSuite }
 
 /**
- * A value-returning method whose block body can complete without returning must
- * be rejected (E0067). Onion block bodies use an explicit `return`; the `= expr`
- * form is the expression body. Previously such a method silently returned the
- * JVM default (0 / null) with no diagnostic.
+ * A value-returning method whose block body can complete without a value must
+ * be rejected (E0067). The last expression of the body is its value. Previously
+ * such a method silently returned the JVM default (0 / null) with no diagnostic.
  */
 class MissingReturnSpec extends ShellSuite {
   def errorCodes(program: String): List[String?] = allCodes(program, "MissingReturn.on", 10)
@@ -22,11 +21,11 @@ public:
       assert(codes.contains("E0067"), codes.toString())
     }
 
-    test("rejects a body whose tail expression is not returned") {
+    test("rejects a body whose last expression has no value on some path") {
       val codes = errorCodes("""
 class Foo {
 public:
-  def compute(): Int { 5 + 10 }
+  def compute(n: Int): Int { if n > 0 { 5 + 10 } else { println("none") } }
 }
 """)
       assert(codes.contains("E0067"), codes.toString())

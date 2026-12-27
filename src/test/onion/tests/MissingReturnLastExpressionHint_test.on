@@ -1,43 +1,68 @@
 import { regression.ShellSuite }
 
-/**
- * #3605: a block-bodied method whose last line is a value of the declared
- * type is E0067. Lambdas and `if` blocks return their last expression, so
- * the error should point at that line and say to write `return`.
- */
+/** The last expression of a method's body is its value, as in a lambda. Before, it was E0067 (#3605). */
 class MissingReturnLastExpressionHintSpec extends ShellSuite {
-  def messages(src: String): List[String] = {
-    errors(src, "test.on", 10).map { e -> "#{e.errorCodeOrNull() ?: ""}: #{e.message}" }
-  }
-
-  // The hint names the last line: "line 3" (en) or "3 行目" (ja).
-  def names(m: String): Boolean = m.contains("line 3") || m.contains("3 行目")
+  def lines(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
 
 public:
   def this {
-    // E0067 on a method whose last statement is a value of the return type
-    test("hints to write `return` before that value") {
-      val msgs = messages(
-        """def count(dir: String): Int {
+    test("a function gives its last expression") {
+      assertEquals("3", lines("""def count(dir: String): Int {
   val r = 3
   r
 }
 println(count("x"))
-""").join("\n")
-      assert(msgs.contains("E0067"), msgs)
-      assert(names(msgs), "expected a hint naming line 3, got: #{msgs}")
+"""))
     }
 
-    test("gives no such hint when the last statement has another type") {
-      val msgs = messages(
-        """def count(dir: String): Int {
-  val r = 3
-  println(r)
-}
-println(count("x"))
-""").join("\n")
-      assert(msgs.contains("E0067"), msgs)
-      assert(!names(msgs), "unexpected hint: #{msgs}")
+    test("so do the blocks of an if, a match, a try and a synchronized") {
+      assertEquals("[large, mid, small, 10, 5, 3, 4, -1, 2]", lines("""
+def size(n: Int): String { if n > 9 { "large" } else if n > 4 { return "mid" } else { "small" } }
+def pick(n: Int): Long { n match { case 1 => 10L; case 2 => return 5L; case _ => n } }
+def read(s: String): Int { try { s.toInt() } catch e: NumberFormatException { -1 } }
+def next(n: Int): Int { synchronized "lock" { n + 1 } }
+println([size(10), size(5), size(1), pick(1), pick(2), pick(3), read("4"), read("x"), next(1)])
+"""))
+    }
+
+    test("methods, extensions, tools and objects made on the spot do the same") {
+      assertEquals("[3, true, 8, called]", lines("""
+class C(val k: Int) { public: def get(): Int { k }; static def ok(): Boolean { "a".startsWith("a") } }
+extension Int { def twice(): Int { this * 2 } }
+val task = new java.util.concurrent.Callable[String] { def call(): String { "called" } }
+println([new C(3).get(), C::ok(), 4.twice(), task.call()])
+"""))
+      assertEquals([], codes("tool inc(n: Int): Int { n + 1 }"))
+    }
+
+    test("the declared type reaches the expression, and a call of itself in the last place needs no stack") {
+      assertEquals("[1.0, 2.0] 100000", lines("""
+def xs(): List[Double] { [1, 2] }
+def count(n: Int, acc: Int): Int { if n == 0 { acc } else { count(n - 1, acc + 1) } }
+println(xs() + " " + count(100000, 0))
+"""))
+    }
+
+    test("a value of another type is an error at that value") {
+      assertEquals(["E0000"], codes("def f(): Int { \"abc\" }"))
+      assertEquals(["E0070"], codes("def f(n: Int?): Int { n }"))
+    }
+
+    test("a last expression without a value is E0067") {
+      assertEquals(["E0067"], codes("def f(): Int { println(1) }"))
+      assertEquals(["E0067"], codes("def f(n: Int): Int { if n > 0 { 1 } }"))
+      assertEquals(["E0067"], codes("def f(n: Int): Int { n match { case 1 => 2 } }"))
+      assertEquals(["E0067"], codes("def f(n: Int): Int { while n > 0 { 1 } }"))
+    }
+
+    test("a match that misses a case is one error") {
+      assertEquals(["E0042"], codes("""sealed interface S { record A(n: Int) conforms S; record B() conforms S }
+def f(s: S): Int { s match { case S.A(n) => n } }"""))
+    }
+
+    test("a void body gives nothing") {
+      assertEquals("", lines("def f(): void { 5 }\nf()"))
     }
   }
 }

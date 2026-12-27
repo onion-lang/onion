@@ -42,8 +42,11 @@ final class OnionMatchExpressions {
   static val MULTI: Int = 2
   static val REGEX: Int = 3
 
-  /** One step of a record binding's access path: a cast, then the component's getter (none: cast only). */
-  record AccessStep(castType: TypedAST.ClassType, getter: TypedAST.Method?)
+  /** What a list pattern reads: the element at `from` (from the end when negative), or all from there but the last `dropped`. */
+  record ListPart(from: Int, dropped: Int, many: Boolean)
+
+  /** One step of a record binding's access path: a cast, then the component's getter (none: cast only), or a part of a list. */
+  record AccessStep(castType: TypedAST.ClassType, getter: TypedAST.Method?, part: ListPart?)
 
   record BindingEntry(name: String, bindingType: TypedAST.Type, path: List[AccessStep])
 
@@ -122,11 +125,32 @@ final class OnionMatchExpressions {
   def accessor(base: TypedAST.Term, path: List[AccessStep]): TypedAST.Term {
     var current = base
     foreach step in path {
+      val part = step.part()
+      if part != null {
+        current = readPart(current, part as ListPart)
+        continue
+      }
       val cast: TypedAST.Term = new TypedAST.AsInstanceOf(host.asReference(current), asType(step.castType()))
       val getter = step.getter()
       current = if getter == null { cast } else { new TypedAST.Call(cast, getter as TypedAST.Method, Items::noTerms()) }
     }
     return current
+  }
+
+  /** A call of `onion.runtime.ListParts`, on a list and two numbers. */
+  def listCall(name: String, subject: TypedAST.Term, rest: List[TypedAST.Term]): TypedAST.Term {
+    val owner = host.load("onion.runtime.ListParts")
+    val args: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    args.add(new TypedAST.AsInstanceOf(host.asReference(subject), asType(host.rootClass())))
+    args.addAll(rest)
+    return new TypedAST.CallStatic(asObjectType(owner), owner.methods(name)[0], termArray(args))
+  }
+
+  def readPart(subject: TypedAST.Term, part: ListPart): TypedAST.Term {
+    val rest: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    rest.add(new TypedAST.IntValue(part.from()))
+    if part.many() { rest.add(new TypedAST.IntValue(part.dropped())) }
+    return listCall(if part.many() { "between" } else { "at" }, subject, rest)
   }
 
   static def plusStep(path: List[AccessStep], step: AccessStep): List[AccessStep] {
@@ -217,7 +241,25 @@ final class OnionMatchExpressions {
     return if isCase { new AST.TypePattern(id.location(), "_", sel.recordTypeNode(id.location(), name)) } else { p }
   }
 
+  /**
+   * `case P(RED, n) =>`: a name with a capital letter inside a record pattern is the constant, the value or the case
+   * without fields of that name, as it is outside one. One that means nothing here is still a new name.
+   */
+  def namedValue(p: AST.BindingPattern, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
+    if !Character::isUpperCase(p.name().charAt(0)) { return p }
+    val id = new AST.Id(p.location(), p.name())
+    val value = new AST.ExpressionPattern(id)
+    val one: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+    one.add(value)
+    val constant = rewriteBareEnumConstants(one, matched, context)[0]
+    if !(constant === value) { return constant }
+    if context.lookup(id.name()) != null || sel.typesQuietly(id, context) { return value }
+    val named = caseWithoutFields(value, id, matched, context)
+    return if named === value { p } else { named }
+  }
+
   def ownCase(p: AST.Pattern, matched: TypedAST.Type, context: LocalContext): AST.Pattern {
+    if p is AST.BindingPattern { return namedValue(p as AST.BindingPattern, matched, context) }
     if p is AST.GuardedPattern {
       val g = p as AST.GuardedPattern
       return new AST.GuardedPattern(g.location(), ownCase(g.pattern(), matched, context), g.guard())
@@ -231,6 +273,17 @@ final class OnionMatchExpressions {
     }
     if p is AST.ExpressionPattern && (p as AST.ExpressionPattern).expr() is AST.Id {
       return caseWithoutFields(p, (p as AST.ExpressionPattern).expr() as AST.Id, matched, context)
+    }
+    if p is AST.ListPattern {
+      val lp = p as AST.ListPattern
+      val element = elementTypeOf(matched)
+      if element == null { return p }
+      val items: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+      for var i: Int = 0; i < lp.elementsList().size(); i++ {
+        val item = lp.elementsList()[i]
+        items.add(if i == lp.rest() { item } else { ownCase(item, element, context) })
+      }
+      return new AST.ListPattern(lp.location(), items, lp.rest())
     }
     if !(p is AST.DestructuringPattern) { return p }
     val dp = p as AST.DestructuringPattern
@@ -275,7 +328,7 @@ final class OnionMatchExpressions {
         return null
       }
       val path: List[AccessStep] = new ArrayList[AccessStep]()
-      path.add(new AccessStep(recordType, getter))
+      path.add(new AccessStep(recordType, getter, null))
       val fieldType = TypeSubst::withClassOnly(field.`type`(), applied)
       if !nestedFieldPattern(patterns[i], fieldType, path, entries, nested, dp, bind, context) { return null }
     }
@@ -314,7 +367,7 @@ final class OnionMatchExpressions {
           sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, inner, Items::of(ctorName))
           return false
         }
-        val nestedPath = plusStep(path, new AccessStep(nestedType, getter))
+        val nestedPath = plusStep(path, new AccessStep(nestedType, getter, null))
         val nestedFieldType = TypeSubst::withClassOnly(field.`type`(), nestedApplied)
         if !nestedFieldPattern(fieldPats[i], nestedFieldType, nestedPath, entries, nested, inner, bind, context) { return false }
       }
@@ -337,9 +390,10 @@ final class OnionMatchExpressions {
       }
       nested.add(new TypedAST.InstanceOf(host.asReference(accessor(ref(bind), path)), m))
       // A final cast-only step down to the narrowed type, so the loaded value has it.
-      if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null)))) }
+      if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null, null)))) }
       return true
     }
+    if pattern is AST.ListPattern { return listParts(pattern as AST.ListPattern, fieldType, path, entries, nested, bind, context) }
     if pattern is AST.ExpressionPattern {
       // `Bin("+", l, r)`: the component compared with a value, as `case "+" =>` compares the whole.
       val read = TypeSubst::withCast(accessor(ref(bind), path), fieldType)
@@ -350,6 +404,75 @@ final class OnionMatchExpressions {
     }
     sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, parent, Items::of("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
     return false
+  }
+
+  /** Whether `p` gives one name to two parts (`P(a, a)`): E0007. `names` holds those met so far. */
+  def bindsTwice(p: AST.Pattern, names: List[String]): Boolean {
+    if p is AST.GuardedPattern { return bindsTwice((p as AST.GuardedPattern).pattern(), names) }
+    if p is AST.BindingPattern { return repeats((p as AST.BindingPattern).name(), p, names) }
+    if p is AST.TypePattern { return repeats((p as AST.TypePattern).name(), p, names) }
+    if p is AST.RegexPattern {
+      foreach name in (p as AST.RegexPattern).bindingsList() { if repeats(name, p, names) { return true } }
+      return false
+    }
+    val parts: List[AST.Pattern] = if p is AST.DestructuringPattern { (p as AST.DestructuringPattern).bindingsList() }
+      else if p is AST.ListPattern { (p as AST.ListPattern).elementsList() } else { new ArrayList[AST.Pattern]() }
+    foreach part in parts { if bindsTwice(part, names) { return true } }
+    return false
+  }
+
+  def repeats(name: String, at: AST.Pattern, names: List[String]): Boolean {
+    if name == "_" { return false }
+    if names.contains(name) {
+      host.report(SemanticError::DUPLICATE_LOCAL_VARIABLE, at, Items::of(name))
+      return true
+    }
+    names.add(name)
+    return false
+  }
+
+  // ---------------------------------------------------------------- list patterns
+
+  /** What the elements of `t` are when a list pattern reads it: of a list, an array, or a value that may be a list. Null for others. */
+  internal def elementTypeOf(t: TypedAST.Type): TypedAST.Type? {
+    val present = if isNullable(t) { asType(innerOf(t)) } else { t }
+    if present.isArrayType() { return (present as TypedAST.ArrayType).base() }
+    val raw = rawOf(present)
+    if !isClassType(raw) { return null }
+    val list = asType(host.load("java.util.List"))
+    if !TypedAST.TypeRules::isSuperType(list, raw) && !TypedAST.TypeRules::isSuperType(raw, list) { return null }
+    return sel.elementType(present) ?: asType(host.rootClass())
+  }
+
+  /** Whether every value of `t` is a list or an array. */
+  internal def isListType(t: TypedAST.Type): Boolean =
+    t.isArrayType() || isClassType(rawOf(t)) && TypedAST.TypeRules::isSuperType(asType(host.load("java.util.List")), rawOf(t))
+
+  /** `[first, 1, rest...]` over what `path` reads: how many elements it needs, then each one's pattern; false when one fails (reported). */
+  def listParts(pattern: AST.ListPattern, whole: TypedAST.Type, path: List[AccessStep], entries: List[BindingEntry],
+                nested: List[TypedAST.Term], bind: ClosureLocalBinding, context: LocalContext): Boolean {
+    val list = host.load("java.util.List")
+    val element = elementTypeOf(whole)
+    if element == null {
+      host.report(SemanticError::INCOMPATIBLE_TYPE, pattern, Items::of(list, whole))
+      return false
+    }
+    val items = pattern.elementsList()
+    val rest = pattern.rest()
+    val size: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+    size.add(new TypedAST.IntValue(if rest < 0 { items.size() } else { items.size() - 1 }))
+    size.add(new TypedAST.BoolValue(pattern.location(), rest >= 0))
+    nested.add(listCall("holds", accessor(ref(bind), path), size))
+    for var i: Int = 0; i < items.size(); i++ {
+      val many = i == rest
+      val from = if rest >= 0 && i > rest { i - items.size() } else { i }
+      val here = plusStep(path, new AccessStep(list, null, new ListPart(from, items.size() - 1 - i, many)))
+      val args = new TypedAST.Type[1]
+      args[0] = if isBasic(element) { boxedPresent(element) } else { element }
+      val tp: TypedAST.Type = if many { asType(new TypedAST.AppliedClassType(list, args)) } else { element }
+      if !nestedFieldPattern(items[i], tp, here, entries, nested, pattern, bind, context) { return false }
+    }
+    return true
   }
 
   // ---------------------------------------------------------------- patterns
@@ -365,6 +488,10 @@ final class OnionMatchExpressions {
       return false
     }
     if p is AST.BindingPattern { return true }
+    if p is AST.ListPattern {
+      foreach element in (p as AST.ListPattern).elementsList() { if introducesBinding(element) { return true } }
+      return false
+    }
     if p is AST.GuardedPattern { return introducesBinding((p as AST.GuardedPattern).pattern()) }
     return false
   }
@@ -559,6 +686,7 @@ final class OnionMatchExpressions {
     val conditions: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
     val matched: List[TypedAST.Type] = new ArrayList[TypedAST.Type]()
     foreach p in patterns {
+      if bindsTwice(p, new ArrayList[String]()) { return failed() }
       if p is AST.WildcardPattern {
         hasWildcard = true
         conditions.add(new TypedAST.BoolValue((p as AST.WildcardPattern).location(), true))
@@ -620,6 +748,18 @@ final class OnionMatchExpressions {
           foreach nested in d.binding().nested() { check = sel.both(check, nested) }
           conditions.add(check)
         }
+      } else if p is AST.ListPattern {
+        val entries: List[BindingEntry] = new ArrayList[BindingEntry]()
+        val nested: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+        val start: List[AccessStep] = new ArrayList[AccessStep]()
+        if !listParts(p as AST.ListPattern, conditionType, start, entries, nested, bind, context) { return failed() }
+        var check = nested[0]
+        for var i: Int = 1; i < nested.size(); i++ { check = sel.both(check, nested[i]) }
+        if introducesBinding(p) {
+          val present = if isNullable(conditionType) { asType(innerOf(conditionType)) } else { conditionType }
+          binding = new Binding(MULTI, null, present, entries, new ArrayList[TypedAST.Term](), null, new ArrayList[String](), true)
+        }
+        conditions.add(check)
       } else if p is AST.GuardedPattern {
         val gp = p as AST.GuardedPattern
         val innerPatterns: List[AST.Pattern] = new ArrayList[AST.Pattern]()
@@ -812,6 +952,7 @@ final class OnionMatchExpressions {
     for var i: Int = 0; i < cases.size(); i++ {
       if data[i].guard() != null { continue }
       foreach p in cases[i] {
+        if p is AST.ListPattern { return true }
         if p is AST.DestructuringPattern && coverage().isPartial(p as AST.DestructuringPattern, conditionType) { return true }
       }
     }
@@ -1131,7 +1272,11 @@ public:
     if node.elseBlock() == null && !wildcard[0] {
       val verdict = exhaustiveness(node, conditionType, cases, data)
       if verdict == 1 { isExhaustive = true }
-      if verdict == 2 { reportedNonExhaustive = true }
+      if verdict == 2 {
+        reportedNonExhaustive = true
+        // The missing case is one error: what the present ones do decides the rest, so no E0067 follows.
+        if asStatement || discarded { isExhaustive = true }
+      }
     }
 
     var elseTerm: TypedAST.Term? = null

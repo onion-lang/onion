@@ -121,11 +121,11 @@ println(xs.map { x -> x * 2 }.filter { x -> x > 2 }.sorted())
 foreach (person, age) in ages { println(person + " " + age) }
 val table = new Table[String, Int]()
 
-// 関数。最後の式が返り値になるのは、式の本体とラムダだけ。
+// 関数。本体の最後の式が戻り値になる。途中で返すには return を書く。
 def add(a: Int, b: Int = 1): Int = a + b
 def sign(n: Int): String {
   if n < 0 { return "-" }
-  return "+"
+  "+"
 }
 val twice: Int -> Int = x -> x * 2
 println(add(b = 5, a = twice(2)) + sign(-1))

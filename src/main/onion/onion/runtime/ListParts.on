@@ -1,0 +1,35 @@
+module onion.runtime
+
+import {
+  java.lang.reflect.Array
+  java.util.ArrayList
+  java.util.List
+}
+
+/** Behind `case [first, rest...] =>`: reads a List or an array by position. */
+final class ListParts {
+  static def isArray(value: Object?): Boolean = value != null && value.getClass().isArray()
+
+  static def size(value: Object): Int = if value is List { (value as List[Object]).size() } else { Array::getLength(value) }
+
+  static def element(value: Object, i: Int): Object = if value is List { (value as List[Object]).get(i) } else { Array::get(value, i) }
+
+public:
+  /** Whether `value` is a List or an array of `count` elements, or of at least that many. */
+  static def holds(value: Object?, count: Int, orMore: Boolean): Boolean {
+    if !(value is List) && !isArray(value) { return false }
+    val n = size(value as Object)
+    return if orMore { n >= count } else { n == count }
+  }
+
+  /** The element at `i`, counted from the end when it is negative. */
+  static def at(value: Object, i: Int): Object = element(value, if i < 0 { size(value) + i } else { i })
+
+  /** The elements after the first `skipped`, without the last `dropped`: a new List. */
+  static def between(value: Object, skipped: Int, dropped: Int): Object {
+    val part: List[Object] = new ArrayList[Object]()
+    val end = size(value) - dropped
+    for var i: Int = skipped; i < end; i++ { part.add(element(value, i)) }
+    return part
+  }
+}

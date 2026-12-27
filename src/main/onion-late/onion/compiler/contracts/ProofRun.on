@@ -6,6 +6,7 @@ import {
   onion.compiler.AST
   onion.compiler.NodeVisitor
   onion.compiler.OnionAstScans
+  onion.compiler.typing.TailReturns
   onion.compiler.contracts.smt.SatSolver
   onion.compiler.contracts.smt.RupCheck
 }
@@ -101,7 +102,7 @@ public:
     val pre = viewed(own, aliases)
     val assumptions = conditions(pre)
     if assumptions == null { return unsupported() }
-    val post = exec(method.block().elementsList(), own, true)
+    val post = exec(TailReturns::in(method.block()).elementsList(), own, true)
     if post == null { return unsupported() }
     if returned == null { return unsupported() }
     // `old(e)` is e at entry, so it is read from `pre`; a bare name is read from `post`.

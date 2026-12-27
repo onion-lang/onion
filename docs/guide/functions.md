@@ -15,6 +15,23 @@ val message: String = greet("Alice")
 println(message)  // "Hello, Alice!"
 ```
 
+### Function with a Body of Several Lines
+
+The last expression of the body is the value of the function, as in a lambda. `return` gives one earlier:
+
+```onion
+def grade(points: Int): String {
+  if points < 0 { return "invalid" }
+  val percent = points * 100 / 40
+  if percent >= 80 { "good" } else { "fair" }
+}
+
+println(grade(35))  // good
+```
+
+- An `if` with an `else`, a `match` and a `try` give the last expression of the block that ran.
+- A path that ends without a value, such as an `if` without an `else`, is E0067.
+
 ### Function with Multiple Parameters
 
 ```onion

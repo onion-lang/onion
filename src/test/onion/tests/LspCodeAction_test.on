@@ -120,11 +120,6 @@ public:
           "Add the missing cases"))
     }
 
-    test("a block that does not return its last expression gets 'return'") {
-      assertEquals("def f(k: Int): Int { return k + 1 }\n", fixed("def f(k: Int): Int { k + 1 }\n", "Add 'return'"))
-      assertEquals("def f(k: Int): Int {\n  println(k)\n  return k + 1\n}\n", fixed("def f(k: Int): Int {\n  println(k)\n  k + 1\n}\n", "Add 'return'"))
-    }
-
     test("a class gets the methods it must implement") {
       assertEquals(lines(["class A conforms Runnable {", "public:", "  def run(): void {",
           "    throw new UnsupportedOperationException(\"run\")", "  }", "}"]),

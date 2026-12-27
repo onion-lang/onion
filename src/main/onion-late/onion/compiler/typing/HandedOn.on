@@ -54,7 +54,7 @@ public:
     val block = body
     if block == null { return true }
     val results = new ArrayList[Object]()
-    collectReturns(block, results)
+    collectReturns(TailReturns::in(block as AST.BlockExpression), results)
     if results.isEmpty() { return false }
     foreach result: Object in results {
       val value: AST.Expression? = (result as AST.ReturnExpression).result()

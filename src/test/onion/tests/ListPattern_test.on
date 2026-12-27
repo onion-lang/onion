@@ -1,0 +1,103 @@
+import { regression.ShellSuite }
+
+/** `case [first, rest...] =>`: a list or an array taken apart, and which lengths a `match` leaves out. */
+class ListPatternSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+  def codes(program: String): List[String] = errorCodes(program, "Test.on", 10)
+  def said(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("elements, and the rest as a list") {
+      assertEquals("[none, 2, 12, 1+[2, 3]]", output("""def f(xs: List[Int]): String = xs match {
+  case [] => "none"
+  case [a] => "" + (a + 1)
+  case [a, b] => "" + a + b
+  case [a, rest...] => a + "+" + rest
+}
+println([f([]), f([1]), f([1, 2]), f([1, 2, 3])])"""))
+    }
+
+    test("the rest stands anywhere") {
+      assertEquals("[1|[2, 3]|4, 1|[]|2, short]", output("""def f(xs: List[Int]): String = xs match {
+  case [a, mid..., z] => a + "|" + mid + "|" + z
+  case _ => "short"
+}
+println([f([1, 2, 3, 4]), f([1, 2]), f([1])])"""))
+    }
+
+    test("an element is any pattern") {
+      assertEquals("[pair, same, 7, long]", output("""val limit = 7
+def f(xs: List[Int]): String = xs match {
+  case [1, 2] | [2, 1] => "pair"
+  case [a, b] if a == b => "same"
+  case [`limit`, n: Int] => "7"
+  case _ => "long"
+}
+println([f([2, 1]), f([4, 4]), f([7, 3]), f([3, 4])])"""))
+      assertEquals("[e1, a, b5]", output("""record P(xs: List[String], n: Int)
+def f(p: P): String = p match {
+  case P([], n) => "e" + n
+  case P([a, _...], 0) => a
+  case P([_..., z], n) => z + n
+}
+println([f(new P([], 1)), f(new P(["a", "b"], 0)), f(new P(["a", "b"], 5))])"""))
+      assertEquals("6", output("println([[1, 2], [3]] match {\n  case [[a, b], [c]] => a + b + c\n  case _ => 0\n})"))
+    }
+
+    test("arrays, and an Object that may be a list") {
+      assertEquals("add x", output("println(\"add x\".split(\" \") match {\n  case [\"add\", n] => \"add \" + n\n  case _ => \"?\"\n})"))
+      assertEquals("12", output("println(new Int[] {3, 4} match {\n  case [x, y] => x * y\n  case _ => 0\n})"))
+      assertEquals("[l2, s, other]", output("""def f(o: Object): String = o match {
+  case [1, x] => "l" + x
+  case s: String => s
+  case _ => "other"
+}
+println([f([1, 2]), f("s"), f(3)])"""))
+    }
+
+    test("a map literal is still compared") {
+      assertEquals("[yes, empty, no]", output("""def f(m: Map[String, Int]): String = m match {
+  case ["a": 1] => "yes"
+  case [:] => "empty"
+  case _ => "no"
+}
+println([f(["a": 1]), f([:]), f(["b": 1])])"""))
+    }
+
+    test("null and every length covered") {
+      assertEquals([], codes("def f(xs: List[Int]?): Int = xs match {\n  case null => 0\n  case [] => 1\n  case [_, _...] => 2\n}"))
+      assertEquals([], codes("def f(xs: List[Boolean]): Int = xs match {\n  case [] => 0\n  case [true, _...] => 1\n  case [false, _...] => 2\n}"))
+      assertEquals([], codes("def f(xs: List[Int]): Int = xs match {\n  case [all...] => all.size\n}"))
+    }
+
+    test("a length left out is named") {
+      val long = "def f(xs: List[Int]): Int = xs match {\n  case [] => 0\n  case [x] => x\n}"
+      assertEquals(["E0129"], codes(long))
+      assert(said(long).contains("[_, _, _...]"))
+      val empty = "def f(xs: List[Int]): Int = xs match {\n  case [x, rest...] => x\n}"
+      assertEquals(["E0129"], codes(empty))
+      assert(said(empty).contains(" []"))
+    }
+
+    test("no list, and one name twice") {
+      assertEquals(["E0000"], codes("def f(n: Int): Int = n match {\n  case [a] => a\n  case _ => 0\n}"))
+      assertEquals(["E0000"], codes("def f(n: Set[Int]): Int = n match {\n  case [a] => a\n  case _ => 0\n}"))
+      assertEquals(["E0007"], codes("def f(xs: List[Int]): Int = xs match {\n  case [a, a] => a\n  case _ => 0\n}"))
+      assertEquals(["E0007"], codes("record P(a: Int, b: Int)\ndef f(p: P): Int = p match {\n  case P(a, a) => a\n}"))
+      assertEquals(["E0007"], codes("def f(s: String): String = s match {\n  case re\"(.)(.)\" (a, a) => a\n  case _ => s\n}"))
+    }
+
+    test("other languages' spellings show Onion's") {
+      foreach written in ["...rest", "*rest"] {
+        assert(said("def f(xs: List[Int]): Int = xs match {\n  case [a, " + written + "] => a\n  case _ => 0\n}").contains("[x, rest...]"), written)
+      }
+      assert(said("def f(xs: List[Int]): Int = xs match {\n  case [a..., b...] => 1\n  case _ => 0\n}").contains("[a, b...]"))
+    }
+
+    test("a tool may compare an Object with a number") {
+      assertEquals([], codes("tool f(n: Int): Int {\n  val x: Object = n\n  if x == 3 { return 1 }\n  [n, 2] match { case [a, _] => a; case _ => 0 }\n}"))
+    }
+  }
+}
+new ListPatternSpec().run()

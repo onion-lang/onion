@@ -32,8 +32,8 @@ public:
  *   - The context: the parameters, a parameter a closure captures while the body assigns it in a
  *     box (#2335), a parameter the body never assigns narrowable like a `val` (#273).
  *   - The defaults, reused when they were typed ahead of the bodies (#2637).
- *   - A value-returning body that can complete without `return` is E0035-style MISSING_RETURN,
- *     with the line of a last expression that fits the return type (#3605).
+ *   - A value-returning body that can complete without a result is MISSING_RETURN; its last expression is
+ *     one (TailReturns).
  *   - The class's `invariant` guards a constructor after its body under `--contracts runtime`,
  *     unless the body has a `return` of its own (W0026).
  *
@@ -130,8 +130,9 @@ public:
     return context
   }
 
-  def processMethodLikeBody(method: TypedAST.MethodDefinition, args: AST.Argument[], block: AST.BlockExpression,
+  def processMethodLikeBody(method: TypedAST.MethodDefinition, args: AST.Argument[], written: AST.BlockExpression,
                             requires: AST.Expression[], ensures: AST.Expression[]): void {
+    val block = withResult(written, method.returnType())
     val context = prepareMethodContext(method, args, block)
     // Preconditions see the parameters and the object, before the body runs.
     if requires.length > 0 {
@@ -178,26 +179,13 @@ public:
   /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null. */
   def checkMissingReturn(returnType: TypedAST.Type, translated: TypedAST.ActionStatement, name: String, at: AST.Node): void {
     if returnType != TypedAST.BasicType::VOID && !returnType.isBottomType() && !OnionTypingChecks::definitelyReturns(translated) {
-      host.reportMissingReturn(at, name, returnType, lastValueLine(returnType, translated) as java.lang.Integer)
+      host.reportMissingReturn(at, name, returnType)
     }
   }
 
-  /** The line of the body's last statement when its value fits the return type (#3605); null otherwise. */
-  def lastValueLine(returnType: TypedAST.Type, body: TypedAST.ActionStatement): java.lang.Integer? {
-    var last: TypedAST.ActionStatement? = body
-    if body is TypedAST.StatementBlock {
-      val statements = host.statementsOf(body as TypedAST.StatementBlock)
-      if statements.length == 0 { last = null } else { last = statements[statements.length - 1] }
-    }
-    if last == null || !(last is TypedAST.ExpressionActionStatement) { return null }
-    val e = last as TypedAST.ExpressionActionStatement
-    val tp: TypedAST.Type? = e.term().`type`()
-    val location: onion.compiler.Location? = e.location()
-    if tp != null && tp != TypedAST.BasicType::VOID && TypedAST.TypeRules::isAssignable(returnType, tp as TypedAST.Type) && location != null {
-      return JInteger::valueOf((location as onion.compiler.Location).line())
-    }
-    return null
-  }
+  /** The body with its last expression as the result, unless the method has none. */
+  def withResult(body: AST.BlockExpression, returnType: TypedAST.Type): AST.BlockExpression =
+    if returnType == TypedAST.BasicType::VOID || returnType.isBottomType() { body } else { TailReturns::in(body) }
 
   def prepareConstructorContext(constructor: TypedAST.ConstructorDefinition, args: AST.Argument[], block: AST.Node): LocalContext {
     val context = new onion.compiler.LocalContext()
@@ -269,7 +257,7 @@ public:
 
   def processExtensionMethodBody(extMethod: TypedAST.ExtensionMethodDefinition, staticMethod: TypedAST.MethodDefinition,
                                  node: AST.MethodDeclaration, receiverType: TypedAST.Type): void {
-    val block = host.extensionBlockOf(node)
+    val block = withResult(host.extensionBlockOf(node), staticMethod.returnType())
     val context = prepareExtensionContext(staticMethod, node, receiverType)
     // The clauses see the receiver as `this` and the parameters, as a class method's do (#2577).
     val requires = host.requiresOf(node)

@@ -117,9 +117,11 @@ match_case            ::= 'case' pattern ('|' pattern)* ['if' term] '=>' block_e
 pattern               ::= '_' [':' type]
                        | id [':' type]                                              (* a small-letter id binds; `quoted` or capitalised compares *)
                        | fqcn_or_id '(' [pattern (',' pattern)* ','?] ')'                (* a record's components *)
+                       | '[' [list_part (',' list_part)* ','?] ']'                 (* a list's or an array's elements; one '...' at most *)
                        | regex_literal ['(' id (',' id)* ')']
                        | term ('..' | '..<') term                                   (* a value between the two *)
                        | term                                                       (* compared with ==; parenthesize a '|' *)
+list_part             ::= pattern | (id | '_') '...'                                (* '...' takes any number of elements *)
 while_expr            ::= 'while' term block
 for_expr              ::= 'for' (local_var_decl | expr_element | ';') [term] ';' [term] block
 foreach_expr          ::= 'foreach' (argument | id | parts) 'in' term block

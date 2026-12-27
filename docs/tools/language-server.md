@@ -118,7 +118,6 @@ Put the cursor on an error and open the light bulb (`Ctrl+.` in VS Code).
 | `readText(p)`, not imported by default | write `Files::readText(p)` |
 | E0070, a value that may be null | `?.`, `?[` or `!!` |
 | E0042, a `match` that misses cases | add the cases |
-| E0067, a last expression that is not returned | add `return` |
 | E0037, abstract methods not implemented | write them, with their types and imports |
 
 - An import goes into the file's `import { … }` in alphabetical order, or starts one.

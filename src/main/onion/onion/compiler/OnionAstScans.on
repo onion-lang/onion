@@ -143,6 +143,8 @@ public:
         visitor.visit(n.guard())
       case n: AST.DestructuringPattern =>
         each(n.bindingsList(), visitor)
+      case n: AST.ListPattern =>
+        each(n.elementsList(), visitor)
       case n: AST.YieldStatement =>
         visitor.visit(n.expr())
       case n: AST.DoExpression =>
@@ -260,7 +262,7 @@ private:
     node is AST.DoWhileExpression || node is AST.LabeledLoop || node is AST.SafeMethodCall ||
     node is AST.SafeMemberSelection || node is AST.TraitMethodCall || node is AST.ForInitDeclaration ||
     node is AST.ForInitExpression || node is AST.ExpressionPattern || node is AST.GuardedPattern ||
-    node is AST.DestructuringPattern || node is AST.YieldStatement || node is AST.DoExpression ||
+    node is AST.DestructuringPattern || node is AST.ListPattern || node is AST.YieldStatement || node is AST.DoExpression ||
     node is AST.DoBinding || node is AST.DestructuringDeclaration
 }
 

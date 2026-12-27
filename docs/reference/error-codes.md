@@ -63,19 +63,21 @@ val ok: List[Int] = [1]   // fixed
 
 ### `E0067` — Missing return
 
-A value-returning method has a block body that can complete without returning a
-value.  Return on every path, or use an expression body.
+A value-returning method has a block body that can complete without a value. The last
+expression of the body is its value, so every path has to end in one, in a `return` or in a `throw`.
 
 ```onion
 class C {
 public:
-  static def f(): Int { 5 + 10 }   // E0067: value is never returned
+  static def f(n: Int): Int {
+    if n > 0 { n * 2 }              // E0067: no value when n is 0
+  }
 }
 ```
 
 Fixes:
-- Add an explicit `return`: `{ return 5 + 10 }`.
-- Use an expression body: `def f(): Int = 5 + 10`.
+- Give the other path a value: `if n > 0 { n * 2 } else { 0 }`.
+- Or put a value last: `if n > 0 { return n * 2 }; 0`.
 
 ### `E0027` — Type is not boxable
 

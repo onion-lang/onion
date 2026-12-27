@@ -306,6 +306,7 @@ keeps what the language offers in one file.
 - [x] `retry(3, load)` and `val f: () -> Int = load` for a function without parameters.
 - [x] A `val path = "tasks.json"` beside `tool`s: the script is still a command-line program (W0045 where it is not).
 - [x] `new L { def name() = "a" }`: the return type comes from `L`; W0046 for a server the program does not wait for.
+- [x] `case Add(l, r) | Sub(l, r) =>`: alternatives that bind the same names.
 
 ## Not planned
 

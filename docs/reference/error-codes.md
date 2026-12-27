@@ -1737,24 +1737,24 @@ enum Color[T] { RED, GREEN }
 Fix: drop the type parameters, or restructure as an ADT (`case`) enum if each
 case genuinely needs its own type argument.
 
-### `E0100` — Alternatives that bind a name in one `case`
+### `E0100` — Alternatives that bind different names in one `case`
 
-A `case` separates patterns with `|`, and one of them binds a name: a type, destructuring or regex
-pattern, or a plain name. Another alternative would leave that name without a value.
+A `case` separates patterns with `|`, and they do not all bind the same names. Whichever matches,
+the others' names would have no value.
 
 ```onion
 enum Shape { case Circle(radius: Double); case Square(side: Double); case Triangle(base: Double, height: Double) }
 def isRound(sh: Shape): Boolean {
   return sh match {
     case c: Circle => true
-    case s: Square | t: Triangle => false   // E0100: only Triangle's binding survives
+    case s: Square | t: Triangle => false   // E0100: `s` or `t`?
     case _ => false
   }
 }
-isRound(new Square(2.0))   // would throw: class Square cannot be cast to class Triangle
 ```
 
-Fix: write one `case` for each:
+Fix: bind the same names in each, here `case s: Square | s: Triangle =>` (`s` is a `Shape`), or leave
+the name out with `_`. Or write one `case` for each:
 
 ```onion
 def isRound(sh: Shape): Boolean {
@@ -1766,7 +1766,7 @@ def isRound(sh: Shape): Boolean {
 }
 ```
 
-Plain values (`case 1 | 2 | 3 =>`) are fine.
+Alternatives inside a pattern, as in `P(1 | 2, n)`, bind no name at all.
 
 ### `E0101` — Lambda has the wrong number of parameters
 
@@ -2342,7 +2342,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0097` | instance … is already defined (at most one instance is allowed per (trait, type)) |
 | `E0098` | enum … mixes shared parameters with `case` cases |
 | `E0099` | enum … cannot take type parameters |
-| `E0100` | this `case` combines more than one type/destructuring/regex/binding pattern with `,` |
+| `E0100` | the alternatives of a `case`, separated by `\|`, bind different names |
 | `E0101` | this lambda takes … parameter(s), but the expected function type … takes … |
 | `E0102` | an extension block for … is already defined (combine the methods for the same type into one block) |
 | `E0103` | `foreach (a, b) in ...` walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is … |

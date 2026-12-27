@@ -1,0 +1,66 @@
+import { regression.ShellSuite }
+
+/** `case Add(l, r) | Sub(l, r) =>`: alternatives that bind the same names. */
+class AlternativesBindNamesSpec extends ShellSuite {
+  val types: String = """sealed interface Ex {
+  record Num(v: Double) conforms Ex; record Var(n: String) conforms Ex
+  record Add(l: Ex, r: Ex) conforms Ex; record Sub(l: Ex, r: Ex) conforms Ex
+}
+enum Kind { case A(n: Int); case B(n: Int); case C(n: Double); case D }
+"""
+
+  def lines(program: String): String = captureScript(types + program, "None", []).output().trim().replace("\r", "").replace("\n", " ")
+
+  def codes(program: String): List[String] = errorCodes(types + program, "Test.on", 10)
+
+public:
+  def this {
+    test("records, with the same name in different places") {
+      assertEquals(lines("""def kids(e: Ex): List[Ex] = e match { case Add(l, r) | Sub(l, r) => [l, r]; case Num(_) | Var(_) => [] }
+println(kids(new Ex.Sub(new Ex.Var("a"), new Ex.Var("b"))).size)
+def plain(e: Ex): Ex = e match { case Add(Num(0.0), x) | Add(x, Num(0.0)) => x; case x => x }
+println(plain(new Ex.Add(new Ex.Num(0.0), new Ex.Var("a"))))
+println(plain(new Ex.Add(new Ex.Var("b"), new Ex.Num(0.0))))
+println(plain(new Ex.Var("c")))
+"""), "2 Var(n=a) Var(n=b) Var(n=c)")
+    }
+
+    test("a primitive keeps its type, and unlike numbers share Number") {
+      assertEquals(lines("""def f(k: Kind): Int = k match { case A(n) | B(n) => n + 1; case C(_) | D() => 0 }
+println(f(new B(2)))
+def g(k: Kind): Long = k match { case A(n) | C(n) => n.longValue(); case _ => -1L }
+println(g(new C(4.5))); println(g(new A(7))); println(g(new D()))
+"""), "3 4 7 -1")
+    }
+
+    test("regex and list patterns, with one guard for all") {
+      assertEquals(lines("""def go(s: String): String = s match { case re"go (\w+)" (d) | re"(\w+)!" (d) if d != "back" => d; case _ => "-" }
+println(["go north", "south!", "go back", "back!", "x"].map(go))
+def of(xs: List[String]): String = xs match { case ["go", d] | ["walk", d, "now"] => d; case _ => "-" }
+println([["go", "a"], ["walk", "b", "now"], ["walk", "c"]].map(of))
+"""), "[north, south, -, -, -] [a, b, -]")
+    }
+
+    test("a lambda in the body keeps the name, and a loop gives each its own") {
+      assertEquals(lines("""val fs: List[() -> Int] = []
+foreach k in [new A(1), new B(2)] as List[Kind] { k match { case A(n) | B(n) => fs << (() -> n * 10); case _ => {} } }
+println(fs.map { f -> f() })
+"""), "[10, 20]")
+    }
+
+    test("they count for exhaustiveness, but not with a guard") {
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(n) | B(n) => n; case C(_) => 1; case D() => 2 }"), [])
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(n) | B(n) => n; case C(_) => 1 }"), ["E0042"])
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(n) | B(n) if n > 0 => n; case C(_) => 1; case D() => 2 }"), ["E0042"])
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(1) | B(1) => 0; case A(n) | B(n) => n; case _ => 1 }"), [])
+    }
+
+    test("different names, or a name in only one, are E0100") {
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(n) | B(m) => 1; case _ => 0 }"), ["E0100"])
+      assertEquals(codes("def f(k: Kind): Int = k match { case A(n) | D() => 1; case _ => 0 }"), ["E0100"])
+      assertEquals(codes("def f(n: Int): Int = n match { case 1 | x => 1 }"), ["E0100"])
+    }
+  }
+}
+
+new AlternativesBindNamesSpec().run()

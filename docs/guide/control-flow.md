@@ -391,6 +391,7 @@ def eval(e: Expr): Int = e match {
 - Such a case does not cover its record: without the last `case`, this `match` is E0042.
 - Cases may cover a record together: `F(true, _)`, `F(false, true)` and `F(false, false)` need no `case _`.
 - Give several values for one part with `|`: `case Bin("+" | "-", l, r) =>`. A choice binds no name.
+- Join whole patterns with `|` when they bind the same names: `case Add(l, r) | Sub(l, r) => [l, r]`.
 - A name with a capital letter is compared too, when a constant, a value or a case has it: `case Paint(RED, n) =>`.
   A name that starts with a small letter, or that nothing has, is a new variable.
 

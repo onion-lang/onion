@@ -1733,24 +1733,24 @@ enum Color[T] { RED, GREEN }
 対処: 型パラメータを外すか、各ケースが本当に自分の型引数を必要とするなら
 ADT（`case`）enum として再構成してください。
 
-### `E0100` — 1つの `case` に名前を束縛する選択肢を並べている
+### `E0100` — 1つの `case` に、違う名前を束縛する選択肢を並べている
 
-`|` で区切ったパターンの中に、名前を束縛するものがあります。型、分解、正規表現のパターンや、ただの名前です。
-別の選択肢が一致すると、その名前に値がなくなってしまいます。
+`|` で区切ったパターンが、同じ名前を束縛していません。
+どれか1つが一致しても、ほかの選択肢の名前には値がありません。
 
 ```onion
 enum Shape { case Circle(radius: Double); case Square(side: Double); case Triangle(base: Double, height: Double) }
 def isRound(sh: Shape): Boolean {
   return sh match {
     case c: Circle => true
-    case s: Square | t: Triangle => false   // E0100: Triangle側のバインディングしか残らない
+    case s: Square | t: Triangle => false   // E0100: `s` と `t` のどちら？
     case _ => false
   }
 }
-isRound(new Square(2.0))   // 本来: class Square cannot be cast to class Triangle で例外になる
 ```
 
-対処: それぞれを別の `case` に分けてください。
+対処: `case s: Square | s: Triangle =>` のように、同じ名前を束縛します（`s` は `Shape` です）。名前が要らなければ `_` にします。
+別々の `case` に分けることもできます。
 
 ```onion
 def isRound(sh: Shape): Boolean {
@@ -1762,7 +1762,7 @@ def isRound(sh: Shape): Boolean {
 }
 ```
 
-ただの値（`case 1 | 2 | 3 =>`）は問題ありません。
+`P(1 | 2, n)` のようなパターンの内側の選択肢では、名前を束縛できません。
 
 ### `E0101` — ラムダの引数の数が合わない
 
@@ -2327,7 +2327,7 @@ Test.on:2:10: Syntax error. Encountered "{", but expecting ";"
 | `E0097` | instance … is already defined (at most one instance is allowed per (trait, type)) |
 | `E0098` | enum … mixes shared parameters with `case` cases |
 | `E0099` | enum … cannot take type parameters |
-| `E0100` | this `case` combines more than one type/destructuring/regex/binding pattern with `,` |
+| `E0100` | `\|` で区切った `case` の選択肢が、違う名前を束縛しています |
 | `E0101` | this lambda takes … parameter(s), but the expected function type … takes … |
 | `E0102` | an extension block for … is already defined (combine the methods for the same type into one block) |
 | `E0103` | `foreach (a, b) in ...` walks the entries of a Map, or takes apart elements that are records, entries, lists or arrays, but this is … |

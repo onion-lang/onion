@@ -32,7 +32,10 @@ println(["aaa", "b"].sortedWith(byLength))
 println(byLength)
 abstract class Shape { public: def area(): Double; def twice(): Double = area() * 2.0 }
 println(new Shape { def area() = 2.5 }.twice())
-""") == "5 [b, aaa] length 5.0")
+interface Monoid[T] { def zero(): T; def plus(a: T, b: T): T }
+val sum = new Monoid[Int] { def zero() = 0; def plus(a: Int, b: Int) = a + b }
+println(sum.plus(2, sum.zero()))
+""") == "5 [b, aaa] length 5.0 2")
     }
 
     test("the body reads and writes the locals around it") {

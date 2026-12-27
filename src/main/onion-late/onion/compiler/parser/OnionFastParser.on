@@ -324,6 +324,12 @@ protected:
     return new AST.SyntaxPart(p(t), null, unescape(t.image.substring(1, t.image.length() - 1)), "", null)
   }
 
+  /** A bare `,` between two variables is the word `","`. */
+  def syntaxComma(): AST.SyntaxPart {
+    val t = expect(K::COMMA)
+    return new AST.SyntaxPart(p(t), null, ",", "", null)
+  }
+
   def syntaxDefinition(): AST.SyntaxDefinition {
     val from = pos
     val definition = readSyntaxDefinition()
@@ -347,7 +353,9 @@ protected:
       next()
       call = c(first)
       expect(K::LPAREN)
-      while kind(1) != K::RPAREN { parts.add(if kind(1) == K::STRING { syntaxWord() } else { syntaxVariable(id()) }) }
+      while kind(1) != K::RPAREN {
+        parts.add(if kind(1) == K::STRING { syntaxWord() } else if kind(1) == K::COMMA { syntaxComma() } else { syntaxVariable(id()) })
+      }
       expect(K::RPAREN)
       if isId(kind(1)) {
         trailing = syntaxVariable(id())

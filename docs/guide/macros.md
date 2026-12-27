@@ -166,7 +166,7 @@ syntax(expect) expect!(cond:Expr[Boolean]) : void =
 The compiler checks a definition even when nobody uses it (E0126, or the usual type errors).
 
 - A word that ends an expression is one identifier. It cannot be a number suffix: `3d` is a Double.
-- A word or a comma stands between two variables.
+- A word or a comma stands between two variables. Write the comma bare or quoted: `two!(a:Expr[T], b:Expr[T])`.
 - A template cannot use `return`, `this`, `super` or a loop label.
 - A template names its block once. Put it in a loop to run it again.
 - A template uses public members only, and no `internal` class: it runs inside other modules.

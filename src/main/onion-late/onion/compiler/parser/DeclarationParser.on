@@ -1009,8 +1009,11 @@ protected:
     params.add(new AST.Argument(method.location(), "this", slot(null as AST.TypeNode?), slot(null as AST.Expression?), false))
     params.addAll(method.argsList())
     val header = AST::withoutBody(method)
+    val result: AST.TypeNode? = method.returnType()
+    // One that never returns says so to the lambda its body becomes, as a local function does.
+    val never = if result != null && result.desc() is AST.ReferenceType && (result.desc() as AST.ReferenceType).name() == "Nothing" { result } else { null }
     return new AST.AnonymousMethod(header,
-      new AST.ClosureExpression(method.location(), functionTypeNode(at, params.size()), "call", params, null, body as AST.BlockExpression))
+      new AST.ClosureExpression(method.location(), functionTypeNode(at, params.size()), "call", params, slot(never), body as AST.BlockExpression))
   }
 
   /** The type of a field with no type written: what its value names, or that of the constructor parameter it is. */

@@ -156,6 +156,8 @@ public:
   def typesOf(args: List[AST.Argument]): TypedAST.Type[] {
     return typing.typesOf(args)
   }
+  /** A method's result type: as `mapFrom`, and `Nothing` for one that never returns. */
+  def resultFrom(node: AST.TypeNode): TypedAST.Type = if NeverReturns::isNothing(node, typing) { TypedAST.BottomType::BOTTOM } else { mapFrom(node) }
   def mapFrom(node: AST.TypeNode): TypedAST.Type =
     typing.mapFromDeclared(node)
   def mapFrom(node: AST.TypeNode, mapper: TypeNameResolver): TypedAST.Type =

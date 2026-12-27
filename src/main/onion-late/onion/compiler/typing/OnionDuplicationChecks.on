@@ -355,7 +355,7 @@ public:
               DuplicationHost::paramDescriptor(impl.arguments()) == DuplicationHost::paramDescriptor(contract.arguments()) &&
               impl.returnType() != contract.returnType() {
             val location = host.locationOf(impl, fallback)
-            if impl.returnType().isBasicType() || contract.returnType().isBasicType() {
+            if impl.returnType().isBasicType() || contract.returnType().isBasicType() || impl.returnType().isBottomType() || contract.returnType().isBottomType() {
               host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), contract.returnType()))
             } else if !returnFits(contract, contract.returnType(), impl.returnType(), host) {
               host.report(SemanticError::INCOMPATIBLE_TYPE, location, Items::of(contract.returnType(), impl.returnType()))
@@ -436,7 +436,9 @@ public:
               isBoxable(impl.returnType()) && TypedAST.TypeRules::isSuperType(specializedRet, host.boxed(impl.returnType()))
             val descriptorClash = !isTypeVariable(contract.returnType()) && !boxedByBridge &&
               (specializedRet.isBasicType() || impl.returnType().isBasicType()) && specializedRet != impl.returnType()
-            if descriptorClash {
+            // `Nothing` is `void` to the JVM, so it overrides only another `Nothing`.
+            val neverReturns = impl.returnType().isBottomType() != specializedRet.isBottomType()
+            if descriptorClash || neverReturns {
               host.report(SemanticError::OVERRIDE_RETURN_TYPE_MISMATCH, location, Items::of(impl.name(), impl.returnType(), view.raw(), specializedRet))
             } else if !boxedByBridge && !returnFits(contract, specializedRet, impl.returnType(), host) &&
                 !returnFits(contract, specializeGeneric(contract.returnType(), contract, subst), impl.returnType(), host) {

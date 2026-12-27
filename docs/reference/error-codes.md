@@ -79,6 +79,8 @@ Fixes:
 - Give the other path a value: `if n > 0 { n * 2 } else { 0 }`.
 - Or put a value last: `if n > 0 { return n * 2 }; 0`.
 
+A method whose type is `Nothing` never returns, so every path of its body has to throw or go on for ever.
+
 ### `E0027` — Type is not boxable
 
 A `void`-typed expression (the result of calling a `void` method) was used

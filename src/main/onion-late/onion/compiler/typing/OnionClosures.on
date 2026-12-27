@@ -142,7 +142,7 @@ final class OnionClosures {
 
     var producesOnlyNull = false
     var inferredReturnType: TypedAST.Type? = null
-    if !Objects::isNull(node.returns()) {
+    if !Objects::isNull(node.returns()) && !NeverReturns::namesNothing((node.returns() as AST.TypeNode).desc()) {
       // A local `def` declared `void`: whatever its last expression gives is dropped.
       inferredReturnType = TypedAST.BasicType::VOID
     } else if (inferredTarget == null || needsReturnTypeInference) && relaxed {
@@ -278,23 +278,31 @@ final class OnionClosures {
     // A tail inferred to have no value is typed as one: its branches need not join.
     val tailExpected = if inferredVoid && isObjectResult(expectedRet) { TypedAST.BasicType::VOID } else { expectedRet }
     var baseBlock: TypedAST.ActionStatement? = null
+    var ends = false
     try {
       if useExpressionBody {
         // The body's last expression is typed against the expected result, so a generic call
         // there takes its type arguments from it (#230).
         val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
+        if bodyTerm != null { ends = !neverCompletes(bodyTerm as TypedAST.Term) }
         if bodyTerm != null { baseBlock = buildReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk, openNull) }
       } else if hasValueTail(node.body()) {
         // With an early `return`, the last expression is one more `return` (#3025).
         val bodyTerm: TypedAST.Term? = host.typed(node.body(), context, tailExpected)
+        if bodyTerm != null { ends = !neverCompletes(bodyTerm as TypedAST.Term) }
         if bodyTerm != null { baseBlock = buildTailReturnBlock(node.body(), bodyTerm as TypedAST.Term, expectedRet, voidTailOk, openNull) }
       } else {
         baseBlock = host.translate(node.body(), context)
+        ends = baseBlock != null && !OnionTypingChecks::definitelyReturns(baseBlock as TypedAST.ActionStatement)
       }
     } finally {
       host.setBareReturnYieldsNull(context, savedBareReturn)
     }
     if baseBlock == null { return nothing() }
+    if ends && givesNothing(node, staticType) {
+      host.report(SemanticError::MISSING_RETURN, node, Items::of(node.mname(), TypedAST.BottomType::BOTTOM))
+      return nothing()
+    }
     var block = baseBlock as TypedAST.ActionStatement
     if !prologue.isEmpty() {
       prologue.add(block)
@@ -302,6 +310,13 @@ final class OnionClosures {
     }
     if !useExpressionBody { block = host.addReturnNode(block, expectedRet) }
     return host.newClosure(staticType, typedMethod, block, host.tryCount() != triesBefore, producesOnlyNull, context)
+  }
+
+  /** Whether the lambda is a local `def` whose type is `Nothing`. */
+  def givesNothing(node: AST.ClosureExpression, function: TypedAST.ClassType): Boolean {
+    if Objects::isNull(node.returns()) { return false }
+    val last: TypedAST.Type? = lastTypeArgument(function)
+    return last != null && (last as TypedAST.Type).isBottomType()
   }
 
   /** `(State, E) -> State` as `(State, Event) -> State`, where the call leaves `E` to the lambda and the lambda takes an `Event`. */
@@ -873,7 +888,8 @@ public:
                      isVoid: Boolean): TypedAST.Term? {
     val call = host.methods(host.rawOf(function))[0]
     val subst = TypeSubstitution::classSubstitution(asType(function))
-    val result = host.typeArguments(asType(function))[argTypes.length]
+    val given = host.typeArguments(asType(function))[argTypes.length]
+    val result = if given.isBottomType() { asType(host.rootClass()) } else { given }
     val typedMethod = new ClosureMethod(call, argTypes, result)
     val inferred: TypedAST.Type? = if isVoid { TypedAST.BasicType::VOID } else { null }
     val term: Object? = host.inClosure(context, () -> closureBody(node, context, argTypes, substitutedArgs(call, subst), result, call,

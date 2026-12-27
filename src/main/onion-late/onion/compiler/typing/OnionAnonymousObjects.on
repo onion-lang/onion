@@ -137,7 +137,7 @@ final class OnionAnonymousObjects {
     val made = new ArrayList[AnonymousBody]()
     outline.withTypeParams(params, false, () -> {
       val args: TypedAST.Type[]? = outline.typesOf(header.argsList())
-      val result: TypedAST.Type? = outline.mapFrom(written as AST.TypeNode)
+      val result: TypedAST.Type? = outline.resultFrom(written as AST.TypeNode)
       if args != null && result != null {
         val isVararg = !header.argsList().isEmpty() && header.argsList()[header.argsList().size() - 1].isVararg()
         val method = outline.newMethod(header.location(), header.modifiers() | Modifier::PUBLIC, unnamed, header.name(), args as TypedAST.Type[],
@@ -169,6 +169,9 @@ final class OnionAnonymousObjects {
     if host.isVoid(result) {
       statements.add(new TypedAST.ExpressionActionStatement(call))
       statements.add(new TypedAST.Return(null))
+    } else if result.isBottomType() {
+      statements.add(new TypedAST.ExpressionActionStatement(call))
+      statements.add(new TypedAST.Throw(new TypedAST.NullValue()))
     } else {
       val value = new TypedAST.AsInstanceOf(call, boxed(result))
       statements.add(new TypedAST.Return(if result is TypedAST.BasicType { host.unboxing(value, result as TypedAST.BasicType) } else { value }))

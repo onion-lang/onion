@@ -1,0 +1,66 @@
+import {
+  regression.ShellSuite
+  onion.compiler.toolbox.MessageBundle
+}
+
+/** `def fail(message: String): Nothing { throw ... }`: a call of it stands wherever a `throw` may stand. */
+class NothingResultSpec extends ShellSuite {
+  static val FAIL: String = "def fail(m: String): Nothing { throw new IllegalStateException(m) }\n" +
+    "def show(f: () -> Object): void { try { println(f()) } catch e: IllegalStateException { println(\"! \" + e.message()) } }\n"
+
+  def prints(source: String, expected: String): void {
+    assertEquals(captureScript(FAIL + source, "None", []).output().trim(), expected, source)
+  }
+  def code(source: String, expected: String): void { assertEquals(errorCodes(source, "Test.on", 10), [expected], source) }
+
+public:
+  def this {
+    test("a call is a branch of an if, a match, a try and an elvis") {
+      prints("def f(n: Int?): Int = n ?: fail(\"none\")\nshow { f(3) }\nshow { f(null) }", "3\n! none")
+      prints("def f(n: Int): Long = if n == 1 { 5L } else { fail(\"if\") }\nshow { f(1) }\nshow { f(2) }", "5\n! if")
+      prints("def f(n: Int): String = n match { case 1 => \"one\" case _ => fail(\"match\") }\nshow { f(1) }\nshow { f(2) }", "one\n! match")
+      prints("val n: Int = try { fail(\"x\") } catch e: IllegalStateException { 7 }\nprintln(n)", "7")
+      prints("show { [1, 2].map { x -> if x > 1 { fail(\"lambda\") } else { x } } }", "! lambda")
+    }
+
+    test("a call ends a body and narrows what was checked before it") {
+      prints("def f(n: Int): Int { if n == 1 { return 1 }; fail(\"end\") }\nshow { f(1) }\nshow { f(2) }", "1\n! end")
+      prints("def f(s: String?): Int { if s == null { fail(\"null\") }; s.length() }\nshow { f(\"abc\") }\nshow { f(null) }", "3\n! null")
+      prints("def f(): Int { fail(\"first\"); println(3); 4 }\nshow { f() }", "! first")
+    }
+
+    test("methods, extensions, local functions, interfaces and anonymous objects have it too") {
+      prints("class C {\npublic:\n  def die(): Nothing = fail(\"method\")\n  static def out(): Nothing = fail(\"static\")\n  def f(b: Boolean): Int = if b { 1 } else { this.die() }\n}\n" +
+        "show { new C().f(true) }\nshow { new C().f(false) }\nshow { C::out() }", "1\n! method\n! static")
+      prints("extension String { def die(): Nothing { fail(\"ext \" + this) } }\nshow { \"q\".die() }", "! ext q")
+      prints("def f(b: Boolean): Int { def die(s: String): Nothing = fail(s); if b { 1 } else { die(\"local\") } }\nshow { f(true) }\nshow { f(false) }", "1\n! local")
+      prints("interface Out { def now(code: Int): Nothing }\nval out: Out = new Out { def now(code: Int): Nothing { fail(\"code \" + code) } }\n" +
+        "def f(n: Int?): Int = n ?: out.now(3)\nshow { f(1) }\nshow { f(null) }", "1\n! code 3")
+      prints("def spin(n: Int): Nothing { var i = n; while true { if i == 0 { fail(\"spun\") }; i-- } }\nshow { spin(9) }", "! spun")
+    }
+
+    test("a body that may reach its end is E0067") {
+      code("def f(): Nothing { println(1) }", "E0067")
+      code("def f(b: Boolean): Nothing { if b { throw new Exception(\"\") } }", "E0067")
+      code("def g(): Int { def f(): Nothing { println(1) }; f() }", "E0067")
+      code("interface D { def die(): Nothing }\nval d: D = new D { def die(): Nothing { println(1) } }", "E0067")
+      code("def f(): Nothing { return 1 }", "E0000")
+      code("def f(): Nothing { return }", "E0020")
+    }
+
+    test("it overrides only a method that never returns either") {
+      code("class A { public: def f(): String = \"a\" }\nclass B extends A { public: override def f(): Nothing = throw new Exception(\"\") }", "E0104")
+      code("interface A { def f(): Int }\nclass B conforms A { public: def f(): Nothing = throw new Exception(\"\") }", "E0104")
+    }
+
+    test("no value has the type, and a class of one's own may have the name") {
+      foreach source in ["val x: Nothing = 1", "def f(x: Nothing): Int = 1", "def f(g: () -> Nothing): Int = 1"] {
+        code(source, "E0003")
+        assert(errorMessages(source, "Test.on", 10)[0].contains(MessageBundle::apply("suggestion.nothingIsAResult")), source)
+      }
+      prints("enum Opt { case Some(n: Int); case Nothing }\ndef f(): Nothing = new Nothing()\nprintln(f())", "Nothing()")
+    }
+  }
+}
+
+new NothingResultSpec().run()

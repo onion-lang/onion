@@ -60,6 +60,16 @@ println(count(["a", "b"]))
       assertEquals(["E0003"], codes("import { geo.Nothing }\nprintln(1)"))
     }
 
+    test("a method that never returns ends the path of its caller") {
+      val errors = compiled([], ["errs.on": "module errs\nclass Errs { public: static def fail(m: String): Nothing = throw new IllegalStateException(m) }\n" +
+        "interface Out { def now(): Nothing }\ndef stop(m: String): Nothing = throw new IllegalStateException(m)\n"])
+      val program = "import { errs.* }\ndef a(n: Int?): Int = n ?: Errs::fail(\"a\")\ndef b(n: Int?): Int { if n == null { stop(\"b\") }; n + 1 }\n" +
+        "class Quit conforms Out { public: def now(): Nothing = throw new IllegalStateException(\"q\") }\n" +
+        "println(a(1) + b(2))\nforeach f in [() -> a(null), () -> b(null)] { try { f() } catch e: IllegalStateException { println(e.message()) } }"
+      val app = compiled([errors], ["App.on": program])
+      assertEquals("4\na\nb", mainOutput(loadFrom([app, errors], "AppMain")))
+    }
+
     test("match names the constants of an enum from a class file") {
       assertEquals("g\nab", run("""import { geo.* }
 def letter(c: Color): String = c match { case RED => "r" case GREEN => "g" }

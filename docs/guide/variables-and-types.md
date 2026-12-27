@@ -115,6 +115,19 @@ See [Null Safety](null-safety.md) for detailed information about nullable types 
 
 `Nothing` is the subtype of all types and is used for expressions that never return, such as `return`, `throw`, `break`, and `continue`.
 
+Give it to a function that always throws, or that never ends. A call of it then stands where a value is expected:
+
+```onion
+def fail(message: String): Nothing { throw new IllegalArgumentException(message) }
+
+def port(text: String): Int = text.toIntOrNull() ?: fail("not a port: #{text}")
+println(port("8080"))   // 8080
+```
+
+- After `if x == null { fail("no x") }`, `x` is not null.
+- A body that may reach its end is E0067.
+- Only the result of a `def` has this type; a variable, a parameter and `() -> Nothing` do not.
+
 ## Type Casting
 
 ### Using the `as` Operator

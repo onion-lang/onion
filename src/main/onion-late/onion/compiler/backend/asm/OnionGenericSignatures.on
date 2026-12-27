@@ -126,7 +126,7 @@ private:
 
   /** Whether a type says more than a descriptor and a JVM signature can. */
   static def needsAttribute(tp: TypedAST.Type): Boolean {
-    if tp is TypedAST.NullableType { return true }
+    if tp is TypedAST.NullableType || tp is TypedAST.BottomType { return true }
     if tp is TypedAST.TypeVariableType { return narrowed(tp as TypedAST.TypeVariableType) }
     if tp is TypedAST.AppliedClassType {
       foreach argument in (tp as TypedAST.AppliedClassType).typeArguments() {

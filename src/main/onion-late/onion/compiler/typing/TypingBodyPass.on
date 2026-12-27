@@ -214,6 +214,7 @@ public:
       if controlHost.lookupChecked(node, result as TypedAST.Term, context) { checkedLookups.put(result, true) }
       result = controlHost.narrowedPath(node, result as TypedAST.Term, context)
     }
+    if result != null { result = NeverReturns::ending(node, result as TypedAST.Term) }
     if result != null { typing.put(node, result) }
     // An error found while this was only tried out is reported once the term is used (#2538).
     if result != null {

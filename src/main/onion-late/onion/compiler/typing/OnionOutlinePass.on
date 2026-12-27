@@ -220,7 +220,7 @@ final class OnionOutlinePass {
       run.host.report(SemanticError::RETURN_TYPE_REQUIRED, node, Items::of(shownName))
       return null
     }
-    return run.host.mapFrom(written as AST.TypeNode)
+    return run.host.resultFrom(written as AST.TypeNode)
   }
 
   /**
@@ -981,7 +981,7 @@ final class OnionOutlinePass {
           host.report(SemanticError::RETURN_TYPE_REQUIRED, node, Items::of(node.name()))
         }
       } else {
-        returnType = host.mapFrom(written as AST.TypeNode)
+        returnType = host.resultFrom(written as AST.TypeNode)
       }
       if args != null && returnType != null {
         val top: Object = host.topClass()

@@ -176,9 +176,9 @@ public:
     host.reportUnused(context)
   }
 
-  /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null. */
+  /** MISSING_RETURN: a value-returning body that can complete without returning yields 0 or null; one of `Nothing` may not end. */
   def checkMissingReturn(returnType: TypedAST.Type, translated: TypedAST.ActionStatement, name: String, at: AST.Node): void {
-    if returnType != TypedAST.BasicType::VOID && !returnType.isBottomType() && !OnionTypingChecks::definitelyReturns(translated) {
+    if returnType != TypedAST.BasicType::VOID && !OnionTypingChecks::definitelyReturns(translated) {
       host.reportMissingReturn(at, name, returnType)
     }
   }

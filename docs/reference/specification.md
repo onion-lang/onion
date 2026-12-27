@@ -677,7 +677,9 @@ class MyClass conforms Interface {
 
 Control-flow forms are expressions: blocks evaluate to their last
 expression, `if`/`match`/`try` produce values, loops evaluate to `void`,
-and `return`/`throw`/`break`/`continue` are bottom-typed.
+and `return`/`throw`/`break`/`continue` are bottom-typed. So is a call of a method whose
+result type is written `Nothing`: its body may not reach its end (E0067), and it overrides only a
+method of the same type. No other place takes the type.
 
 ### Conditionals
 

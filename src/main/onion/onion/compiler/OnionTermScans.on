@@ -205,6 +205,10 @@ public:
       val parts = (term as TypedAST.Begin).terms()
       return parts.length > 0 && jumpsAway(parts[parts.length - 1])
     }
+    // A method of the type `Nothing` is `void` to the JVM.
+    if term is TypedAST.Call { return (term as TypedAST.Call).method().returnType().isBottomType() }
+    if term is TypedAST.CallStatic { return (term as TypedAST.CallStatic).method().returnType().isBottomType() }
+    if term is TypedAST.CallSuper { return (term as TypedAST.CallSuper).method().returnType().isBottomType() }
     return term is TypedAST.StatementTerm
   }
 

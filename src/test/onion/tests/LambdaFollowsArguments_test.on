@@ -1,0 +1,50 @@
+import { regression.ShellSuite }
+
+/** `bind(Clock::class) { new FixedClock() }`: the other arguments say what a lambda is to give. */
+class LambdaFollowsArgumentsSpec extends ShellSuite {
+  val types: String = """
+interface Clock { def now(): Long }
+class FixedClock(at: Long) conforms Clock { val t: Long = at; public: def now(): Long = t }
+class OtherClock conforms Clock { public: def now(): Long = 7L }
+def make[T](c: Class[T], f: () -> T): T = f()
+def orElse[T](xs: List[T], f: () -> T): T = if xs.isEmpty() { f() } else { xs[0] }
+def lists[T](xs: List[T], f: () -> List[T]): List[T] = f()
+def pick[T](x: T, f: () -> T): T = f()
+class Registry {
+  val made: Map[String, Object] = [:]
+public:
+  def bind[T](c: Class[T], f: () -> T): Registry { made[c.getSimpleName()] = f(); return this }
+  def get(name: String): Object? = made[name]
+  static def build[T](c: Class[T], f: () -> T): T = f()
+}
+class Lazily[T](c: Class[T], val f: () -> T) { public: def get(): T = f() }
+"""
+public:
+  def this {
+    test("a class literal decides what the lambda gives") {
+      assertEquals(eval("make(Clock::class) { new FixedClock(5L) }.now()"), "5")
+      assertEquals(eval("make(Clock::class, () -> new FixedClock(5L)).now()"), "5")
+    }
+    test("also for an instance method, a static method and a constructor") {
+      assertEquals(eval("(new Registry().bind(Clock::class) { new FixedClock(6L) }.get(\"Clock\") as Clock).now()"), "6")
+      assertEquals(eval("Registry::build(Clock::class) { new FixedClock(6L) }.now()"), "6")
+      assertEquals(eval("new Lazily(Clock::class, () -> new FixedClock(8L)).get().now()"), "8")
+    }
+    test("a number and a list in the lambda take the type of the list beside it") {
+      assertEquals(eval("orElse([1.5].filter { x -> x > 9.0 }) { 3 }"), "3.0")
+      assertEquals(eval("lists([1L]) { [3] }[0] + 1L"), "4")
+    }
+    test("a wider lambda decides for a bare argument") {
+      assertEquals(eval("pick(new FixedClock(1L)) { new OtherClock() as Clock }.now()"), "7")
+    }
+    test("a lambda that gives something else is still an error") {
+      assertEquals(errorCodes(types + "\nmake(Clock::class) { \"x\" }\n", "Test.on", 10).contains("E0000"), true)
+      assertEquals(errorCodes(types + "\norElse([1L]) { \"x\" }\n", "Test.on", 10).contains("E0000"), true)
+      assertEquals(errorCodes(types + "\norElse([1L]) { nowhere }\n", "Test.on", 10).contains("E0002"), true)
+    }
+  }
+
+  def eval(expression: String): String =
+    captureScript(types + "\nprintln(" + expression + ")\n", "None", []).output().trim()
+}
+new LambdaFollowsArgumentsSpec().run()

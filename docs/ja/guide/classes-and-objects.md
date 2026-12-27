@@ -722,6 +722,18 @@ def size(s: String): Int = s.length()
 val sizes = new Loader(size)                            // Loader[String, Int]
 ```
 
+ラムダとほかの引数の型が違うときは、ほかの引数で決まります。ラムダは、サブタイプや、より小さい数の型を返せます：
+
+```onion
+interface Clock { def now(): Long }
+class FixedClock(val at: Long) conforms Clock { public: def now(): Long = at }
+
+def bind[T](kind: Class[T], make: () -> T): T = make()
+
+val clock = bind(Clock::class) { new FixedClock(42L) }  // T は Clock
+// bind(Clock::class) { "x" }                           // E0000: Clock ではない
+```
+
 引数からの推論は、すべての型パラメータが引数によって決まる場合にのみ働きます。決め手が無い場合、raw なジェネリック型は従来どおりエラーになります（E0066）。期待型を注釈するか、型引数を明示してください：
 
 ```onion

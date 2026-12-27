@@ -360,6 +360,53 @@ final class OnionArgumentRetyping {
     return updated
   }
 
+  /** `{ new FixedClock() }` as an argument that was typed on its own: its parameters are declared, or it has none. */
+  static def isOpenLambda(e: AST.Expression): Boolean =
+    CallParts::isClosure(e) && Objects::isNull(CallParts::closure(e).returns())
+
+  /**
+   * `bind(Clock::class) { new FixedClock() }` for `def bind[T](c: Class[T], make: () -> T)`: the lambda
+   * alone gives a `FixedClock` and the other argument says that `T` is `Clock`. Where the two
+   * disagree, the other arguments decide, and the lambda is typed again for what they say.
+   */
+  def settleLambdas(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
+                    classSubst: Object, context: LocalContext): TypedAST.Term[] {
+    if !host.hasTypeParameters(method) || method.isVararg() || args.length < 2 { return params }
+    if params.length != method.argumentCount() || args.length != params.length { return params }
+    val others = copyOf(params)
+    var lambdas = 0
+    for var i: Int = 0; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && isOpenLambda(args[i]) { others[i] = Absent::noTerm(); lambdas++ }
+    }
+    if lambdas == 0 || lambdas == args.length { return params }
+    val before = host.suppressedErrorCount()
+    host.inferWithoutDefaults(callNode, method, params, classSubst, Absent::noType())
+    if host.suppressedErrorCount() == before { return params }
+    val settled = typedForOthers(callNode, method, args, params, others, classSubst, context)
+    return if settled != null { settled } else { params }
+  }
+
+  /** The arguments with each lambda typed for what `others` make of its parameter; null when one does not fit. */
+  def typedForOthers(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[], others: TypedAST.Term[],
+                     classSubst: Object, context: LocalContext): TypedAST.Term[]? {
+    var before = host.suppressedErrorCount()
+    val subst = host.inferWithoutDefaults(callNode, method, others, classSubst, Absent::noType())
+    if host.suppressedErrorCount() != before { return null }
+    val names = host.typeParameterNames(method)
+    val updated = copyOf(params)
+    for var i: Int = 0; i < args.length; i++ {
+      if !Objects::isNull(params[i]) && Objects::isNull(others[i]) {
+        val formal: TypedAST.Type? = host.substitute(method.arguments()[i], classSubst, subst, false)
+        if formal == null || mentionsAny(formal as TypedAST.Type, names) { return null }
+        before = host.suppressedErrorCount()
+        val term: TypedAST.Term? = host.typedQuietly(args[i], context, formal as TypedAST.Type)
+        if term == null || host.suppressedErrorCount() != before { return null }
+        updated[i] = term as TypedAST.Term
+      }
+    }
+    return updated
+  }
+
   def retypeClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                      classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
     if !host.hasTypeParameters(method) || method.isVararg() { return params }
@@ -463,7 +510,9 @@ public:
 
   def retypeTargetTypedClosures(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                                 classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[] {
-    if Objects::isNull(expected) || Objects::isNull(params) { return params }
+    if Objects::isNull(params) { return params }
+    val settled = settleLambdas(callNode, method, args, params, classSubst, context)
+    if settled !== params || Objects::isNull(expected) { return settled }
     return retypeClosures(callNode, method, args, params, classSubst, context, expected)
   }
 

@@ -340,8 +340,11 @@ final class OnionConstructionTyping {
 
   /** `val b: Box[String] = new Box("x")`: the expected type's arguments for a bare generic class. */
   internal def diamondType(node: AST.NewObject, expected: TypedAST.Type?): TypedAST.ClassType? {
-    if !(expected is TypedAST.AppliedClassType) { return null }
-    val exp = expected as TypedAST.AppliedClassType
+    if expected == null { return null }
+    // `val b: Box[List[Int]]? = new Box([])`: the class it names is the same.
+    val wanted = withoutNullable(expected as TypedAST.Type)
+    if !(wanted is TypedAST.AppliedClassType) { return null }
+    val exp = wanted as TypedAST.AppliedClassType
     val mapped: TypedAST.Type? = host.mapFromQuietly(node.typeRef())
     if !isBareGeneric(mapped) { return null }
     val raw = mapped as TypedAST.ClassType

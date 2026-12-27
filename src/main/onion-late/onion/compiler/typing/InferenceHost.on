@@ -52,6 +52,10 @@ public:
   def joinsStrictly(upper: TypedAST.Type, other: TypedAST.Type): Boolean =
     TypeCheckingHelpers::joinsStrictly(table(), upper, other)
 
+  /** The type of an argument with a variable in each place its own call left open; null when there is none. */
+  def openForm(arg: TypedAST.Term): TypedAST.Type? = OpenResults::openFormWithEmpty(arg, new java.util.HashMap[TypedAST.Term, TypedAST.Type](), typing.rootClass())
+  def agreed(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? = OpenTypeVariables::agreed(left, right, typing.typeParams_())
+
   def sharedOwnType(left: TypedAST.Type, right: TypedAST.Type): TypedAST.Type? =
     TypeCheckingHelpers::sharedOwnType(table(), left, right, typing.rootClass())
 

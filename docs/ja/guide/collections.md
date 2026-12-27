@@ -109,6 +109,17 @@ def add(s: State, n: Int): State = s match {
 val end = [1, 2].fold(new State.Empty()) { s, n -> add(s, n) }    // State
 ```
 
+`Result::ok(0)` から始めると、エラーの型は決まりません。結果の型を宣言すると、その型で補われます：
+
+```onion
+def digit(s: String): Result[Int, String] =
+  if s.matches("[0-9]") { Result::ok(s.toInt()) } else { Result::err("not a digit: " + s) }
+
+val sum: Result[Int, String] = ["1", "2"].fold(Result::ok(0)) { acc, s ->
+  acc.flatMap { n -> digit(s).map { d -> n + d } }
+}
+```
+
 `acc.add(x)` のように `acc` のメソッドを呼ぶだけのラムダからは決まりません。その場合は型を宣言してください。
 
 ## パイプライン

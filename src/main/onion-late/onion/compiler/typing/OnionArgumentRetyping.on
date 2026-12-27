@@ -405,8 +405,8 @@ final class OnionArgumentRetyping {
    * disagree, the other arguments decide, and the lambda is typed again for what they say.
    */
   def settleLambdas(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
-                    classSubst: Object, context: LocalContext): TypedAST.Term[] {
-    val settled = settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isOpenLambda(e), 0)
+                    classSubst: Object, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term[] {
+    val settled = settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isOpenLambda(e), 0, expected)
     if settled !== params { return settled }
     return settleNestedCalls(callNode, method, args, params, classSubst, context, 0)
   }
@@ -417,11 +417,12 @@ final class OnionArgumentRetyping {
    */
   internal def settleNestedCalls(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
                                  classSubst: Object, context: LocalContext, first: Int): TypedAST.Term[] =
-    settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isNestedGenericCall(e) || holdsNestedCall(e), first)
+    settledByOthers(callNode, method, args, params, classSubst, context, (e: AST.Expression) -> isNestedGenericCall(e) || holdsNestedCall(e), first, null)
 
   /** The arguments, where they disagree, with each one that `gives` way typed for what the others say. */
   def settledByOthers(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[],
-                      classSubst: Object, context: LocalContext, gives: (AST.Expression) -> Boolean, first: Int): TypedAST.Term[] {
+                      classSubst: Object, context: LocalContext, gives: (AST.Expression) -> Boolean, first: Int,
+                      expected: TypedAST.Type?): TypedAST.Term[] {
     if !host.hasTypeParameters(method) || args.length < 2 || args.length != params.length { return params }
     if method.isVararg() {
       // `all(f, mids...)` hands an array over as it is.
@@ -438,7 +439,10 @@ final class OnionArgumentRetyping {
     val before = host.suppressedErrorCount()
     host.inferWithoutDefaults(callNode, method, params, classSubst, Absent::noType())
     if host.suppressedErrorCount() == before { return params }
-    val settled = typedForOthers(callNode, method, args, params, others, classSubst, context)
+    // `pick(Result::ok(1)) { Result::err("x") }`: what the call is to give settles the error's type.
+    val wanted = if expected == null { null } else { typedForOthers(callNode, method, args, params, others, classSubst, context, expected as TypedAST.Type) }
+    if wanted != null { return wanted }
+    val settled = typedForOthers(callNode, method, args, params, others, classSubst, context, Absent::noType())
     return if settled != null { settled } else { params }
   }
 
@@ -479,9 +483,9 @@ final class OnionArgumentRetyping {
 
   /** The arguments with each lambda typed for what `others` make of its parameter; null when one does not fit. */
   def typedForOthers(callNode: AST.Node, method: TypedAST.Method, args: AST.Expression[], params: TypedAST.Term[], others: TypedAST.Term[],
-                     classSubst: Object, context: LocalContext): TypedAST.Term[]? {
+                     classSubst: Object, context: LocalContext, expected: TypedAST.Type): TypedAST.Term[]? {
     var before = host.suppressedErrorCount()
-    val subst = host.inferWithoutDefaults(callNode, method, others, classSubst, Absent::noType())
+    val subst = host.inferWithoutDefaults(callNode, method, others, classSubst, expected)
     if host.suppressedErrorCount() != before { return null }
     val names = host.typeParameterNames(method)
     val updated = copyOf(params)
@@ -666,7 +670,7 @@ public:
     if Objects::isNull(params) { return params }
     val inScope = typedForScope(method, args, params, classSubst, context)
     if inScope !== params { return inScope }
-    val settled = settleLambdas(callNode, method, args, params, classSubst, context)
+    val settled = settleLambdas(callNode, method, args, params, classSubst, context, expected)
     if settled !== params { return settled }
     val retyped = if Objects::isNull(expected) { settleNestedGenerics(callNode, method, args, params, classSubst, context) } else { retypeClosures(callNode, method, args, params, classSubst, context, expected) }
     if args.length != retyped.length { return retyped }

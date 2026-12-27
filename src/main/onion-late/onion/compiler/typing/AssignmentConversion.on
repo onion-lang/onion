@@ -28,6 +28,8 @@ final class AssignmentConversion(val host: BodyHost) {
     val t: Object = expected
     if !(t is TypedAST.AppliedClassType) { return term }
     val app = t as TypedAST.AppliedClassType
+    val settled = host.openAs(expected, term)
+    if settled != null { return settled as TypedAST.Term }
     val args = app.typeArguments()
     if term is TypedAST.ListLiteral && args.length == 1 {
       val list = term as TypedAST.ListLiteral

@@ -186,7 +186,7 @@ public:
     if TypeRelations::widensIntoBox(slot, term.`type`()) { return host.boxForSlot(term, slot) }
     val widened = onion.compiler.toolbox.OnionBoxingRules::widenedFromBox(state.table_(), term, slot)
     if widened != null { return widened as TypedAST.Term }
-    return pass.collectionLiterals().adoptedBy(slot, term) ?: term
+    return pass.collectionLiterals().adoptedBy(slot, term) ?: (host.openAs(slot, term) ?: term)
   }
 
   /** Whether `t` mentions a type variable of a method being called, still to be inferred. */

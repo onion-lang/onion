@@ -176,6 +176,18 @@ public:
     }
     return agreed
   }
+  /**
+   * `Result::ok(0)` as a `Result[Int, String]` where one is expected: it holds nothing of the type it leaves
+   * open. Null when nothing was open, or it does not fit.
+   */
+  def openAs(expected: TypedAST.Type, term: TypedAST.Term): TypedAST.Term? {
+    if term.`type`() === expected { return null }
+    val form = OpenResults::openFormWithEmpty(term, bodyContext.openForms(), bodyContext.rootClass())
+    if form == null || !OpenResults::hasLeft(form as TypedAST.Type) { return null }
+    val settled = settledType(form as TypedAST.Type, expected)
+    if settled == null || !TypedAST.TypeRules::isAssignable(expected, settled as TypedAST.Type) { return null }
+    return new TypedAST.AsInstanceOf(term, settled as TypedAST.Type)
+  }
   /** Remembers what an `if` or `match` still leaves open, for the one it stands in. */
   def noteOpen(result: TypedAST.Term, form: TypedAST.Type?): void {
     if form != null && OpenResults::hasLeft(form as TypedAST.Type) {

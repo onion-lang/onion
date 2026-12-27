@@ -2,6 +2,7 @@ module onion
 
 import {
   java.util.ArrayList
+  onion.runtime.LineDiff
 }
 
 /**
@@ -183,6 +184,18 @@ public:
       sb.append(text.toString().stripTrailing())
     }
     return sb.toString()
+  }
+
+  /**
+   * What changed from `before` to `after`, line by line, as `diff -u` writes it: hunks of `-` and `+`
+   * lines with three lines around them. Empty when the texts are equal.
+   */
+  static def diff(before: String, after: String): String = LineDiff::unified(before, after)
+
+  /** The same under `---` and `+++` lines with the names, which `patch` and `git apply` read. */
+  static def diff(before: String, after: String, beforeName: String, afterName: String): String {
+    val hunks = LineDiff::unified(before, after)
+    return if hunks.isEmpty() { "" } else { "--- " + beforeName + "\n+++ " + afterName + "\n" + hunks }
   }
 
 private:

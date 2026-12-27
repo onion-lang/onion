@@ -1,0 +1,107 @@
+import {
+  java.io.ByteArrayOutputStream
+  java.nio.charset.StandardCharsets
+  java.nio.file.Files as JFiles
+  java.nio.file.Path
+  onion.runtime.TarFormat
+  regression.ShellSuite
+}
+
+/** `Archive::tar`, `tarDir`, `tarEntries` and `untar`; hostile archives are written byte by byte. */
+class TarSpec extends ShellSuite {
+  /** An archive with one entry whose header is `kind`, with a link to `link`. */
+  def crafted(at: Path, entries: List[List[String]]): String {
+    val out = new ByteArrayOutputStream()
+    foreach e in entries {
+      val header = new ByteArrayOutputStream()
+      TarFormat::writeHeader(header, e[0], 0L, false)
+      val h = header.toByteArray()
+      h[156] = e[1][0] as Byte
+      val link = e[2].getBytes(StandardCharsets::UTF_8)
+      foreach i in 0..<link.length { h[157 + i] = link[i] }
+      foreach i in 148..155 { h[i] = 32 as Byte }
+      var sum = 0
+      foreach b in h { sum += (b as Int) & 255 }
+      val digits = (JInteger::toOctalString(sum).padLeft(6, '0')).getBytes(StandardCharsets::UTF_8)
+      foreach i in 0..5 { h[148 + i] = digits[i] }
+      h[154] = 0 as Byte
+      out.write(h)
+    }
+    TarFormat::writeEnd(out)
+    JFiles::write(at, out.toByteArray())
+    at.toString()
+  }
+
+public:
+  def this {
+    test("a directory comes back as it was, compressed or not") {
+      val dir = JFiles::createTempDirectory("onion-tar")
+      val site = dir.resolve("site")
+      val long = "d".repeat(70)
+      JFiles::createDirectories(site.resolve(long).resolve(long))
+      JFiles::writeString(site.resolve("a.txt"), "hello")
+      JFiles::writeString(site.resolve("empty"), "")
+      JFiles::writeString(site.resolve("日本語.txt"), "x".repeat(1000))
+      JFiles::writeString(site.resolve(long).resolve(long).resolve("deep.txt"), "deep")
+      foreach name in ["o.tar", "o.tar.gz", "o.tgz"] {
+        val archive = dir.resolve(name).toString()
+        Archive::tarDir(archive, site.toString())
+        assertEquals(Archive::tarEntries(archive), ["a.txt", long + "/" + long + "/deep.txt", "empty", "日本語.txt"])
+        val to = dir.resolve("out-" + name)
+        assertEquals(Archive::untar(archive, to.toString()).size, 4)
+        assertEquals(JFiles::readString(to.resolve("日本語.txt")), "x".repeat(1000))
+        assertEquals(JFiles::readString(to.resolve(long).resolve(long).resolve("deep.txt")), "deep")
+      }
+      assert(JFiles::size(dir.resolve("o.tgz")) < JFiles::size(dir.resolve("o.tar")))
+    }
+
+    test("the same files always give the same bytes") {
+      val dir = JFiles::createTempDirectory("onion-tar")
+      val a = JFiles::writeString(dir.resolve("a.txt"), "hello").toString()
+      Archive::tar(dir.resolve("1.tar").toString(), [a])
+      Thread::sleep(5L)
+      JFiles::writeString(dir.resolve("a.txt"), "hello")
+      Archive::tar(dir.resolve("2.tar").toString(), [a])
+      assertEquals(JFiles::mismatch(dir.resolve("1.tar"), dir.resolve("2.tar")), -1L)
+    }
+
+    test("nothing is written outside the target directory") {
+      val dir = JFiles::createTempDirectory("onion-tar")
+      val hostile: List[List[List[String]]] = [
+        [["../evil", "0", ""]],
+        [["/evil", "0", ""]],
+        [["up", "2", "../.."]],
+        [["hard", "1", "../../passwd"]]
+      ]
+      foreach entries in hostile {
+        val archive = crafted(dir.resolve("bad.tar"), entries)
+        intercept(SecurityException::class) { Archive::untar(archive, dir.resolve("a/b").toString()) }
+        assert(!JFiles::exists(dir.resolve("a/evil")))
+      }
+    }
+
+    test("what is not a tar archive, or ends too early, says so") {
+      val dir = JFiles::createTempDirectory("onion-tar")
+      val a = JFiles::writeString(dir.resolve("a.txt"), "x".repeat(2000)).toString()
+      val tar = dir.resolve("a.tar")
+      Archive::tar(tar.toString(), [a])
+      val cut = JFiles::write(dir.resolve("cut.tar"), JFiles::readAllBytes(tar)[0..<900]).toString()
+      val e = intercept(RuntimeException::class) { Archive::untar(cut, dir.resolve("out").toString()) }
+      assert(e.getMessage().contains("ends too early"))
+      val text = JFiles::writeString(dir.resolve("text.tar"), "not tar ".repeat(100)).toString()
+      val f = intercept(RuntimeException::class) { Archive::tarEntries(text) }
+      assert(f.getMessage().contains("not tar data"))
+      val g = intercept(RuntimeException::class) { Archive::untar(dir.resolve("none.tar").toString(), dir.toString()) }
+      assert(g.getMessage().contains("no such file"))
+    }
+
+    test("an archive is not one of its own sources") {
+      val dir = JFiles::createTempDirectory("onion-tar")
+      val a = JFiles::writeString(dir.resolve("a.txt"), "keep").toString()
+      intercept(IllegalArgumentException::class) { Archive::tar(a, [a]) }
+      assertEquals(JFiles::readString(dir.resolve("a.txt")), "keep")
+    }
+  }
+}
+
+new TarSpec().run()

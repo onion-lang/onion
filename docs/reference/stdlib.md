@@ -9,7 +9,7 @@ Onion's standard library consists of built-in modules and interfaces for common 
 | **I/O & system** | `IO` (console), `Terminal` (questions, colours, progress), `Files` (files + paths), `FileResource` (the `file"…"` literal), `Resources` (backs the `file"…"`/`http"…"`/`re"…"` literals as bare functions), `System`, `Proc` (subprocesses), `Args` (CLI), `Cli` (auto-CLI runtime) |
 | **Network** | `Http` (HTTP client), `Url` (addresses, part by part), `HttpResource` (the `http"…"` literal), `Net` (TCP sockets), `Server` (HTTP server), `WebApi` (typed JSON API for a single-page app), `Sessions` (who is signed in), `RateLimit` (how often something may be tried), `Mail` (sending mail) |
 | **Data stores** | `Db` (SQL over JDBC) |
-| **Archives** | `Archive` (zip, gzip) |
+| **Archives** | `Archive` (zip, tar, gzip) |
 | **Concurrency** | `Future`, `Concurrent` (pools, repeated work, counters, locks, channels), `Cron` (work at given times) |
 | **Collections** | [collection methods](#collection-methods) (map/filter/fold, chunked/windowed, sumBy/maxBy), [`Iterable` methods](#iterable-methods), [`Map` methods](#map-methods), [`Set` methods](#set-methods), `Range` (the `a..b`/`a..<b` literal type), [`Lazy`](#lazy) (one value at a time), `Pair` (two typed values) |
 | **Text** | `Strings` (case, split, pad, parse), `Text` (wrap/indent/table), `Regex` |
@@ -1789,6 +1789,7 @@ Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
 "19.99".toBigDecimal() * 3               // 59.97; Strings::toBigDecimal throws on bad text
 Strings::toLocalDateOrNull("2026-02-28")             // a LocalDate; null for "2026-02-30"
 Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // a LocalDateTime
+Strings::toEnumOrNull("MID", Level::class)            // the constant MID; null when Level has none
 ```
 
 `toDoubleOrNull` accepts only a plain decimal or scientific-notation number (`3.14`, `-2.5e10`); Java literal forms such as `1d`, `0x1p3`, `NaN` and `Infinity` give `null`.
@@ -2629,7 +2630,21 @@ Closing punctuation (`。`, `」`) never starts a line, and an opening bracket (
 never ends one. Korean separates words with spaces, so a Korean word is never split:
 `Text::wrap("나는 학교에 갑니다", 10)` is `["나는", "학교에", "갑니다"]`.
 
-Each is also a builtin extension method on its receiver (`String` for
+`Text::diff(before, after)` says what changed, line by line, as `diff -u` does. It is empty when the texts are
+equal. With two names it is a patch that `patch` and `git apply` read:
+
+```onion
+Text::diff("a\nb\nc\n", "a\nB\nc\n")
+// @@ -1,3 +1,3 @@
+//  a
+// -b
+// +B
+//  c
+
+Files::writeText("fix.patch", Text::diff(before, after, "a/app.conf", "b/app.conf"))
+```
+
+`wrap`, `indent`, `dedent` and `table` are also builtin extension methods on their receiver (`String` for
 `wrap`/`indent`/`dedent`, `List` for `table`):
 
 ```onion
@@ -3725,7 +3740,7 @@ reports, not the proxy's own.
 
 ## Archive
 
-Zip and gzip (`onion.Archive`). There is no tar.
+Zip, tar and gzip (`onion.Archive`).
 
 ```onion
 Archive::zip("out.zip", ["a.txt", "b.txt"])
@@ -3733,14 +3748,21 @@ Archive::zipDir("site.zip", "site")          // keeps paths relative to "site"
 val names = Archive::entries("out.zip")      // without extracting
 val written = Archive::unzip("out.zip", "extracted")
 
+Archive::tar("out.tar", ["a.txt", "b.txt"])
+Archive::tarDir("site.tar.gz", "site")       // `.gz` and `.tgz` are compressed
+val inside = Archive::tarEntries("site.tar.gz")
+val files = Archive::untar("site.tar.gz", "extracted")
+
 Archive::gzipFile("big.log", "big.log.gz")   // streams, rather than reading it all in
 Archive::gunzipFile("big.log.gz", "big.log") // and the reverse
 val bytes = Archive::gunzip(Archive::gzip(text.getBytes()))
 ```
 
-- **`unzip` writes nothing outside the target directory.** An entry named `../../.ssh/authorized_keys` (the "zip slip"
+- **`unzip` and `untar` write nothing outside the target directory.** An entry named `../../.ssh/authorized_keys` (the "zip slip"
   attack) throws, and the message names the entry.
-- `unzip` returns absolute paths, also for a relative `targetDir`.
+- `unzip` and `untar` return absolute paths, also for a relative `targetDir`.
+- `untar` reads what GNU, BSD and POSIX `tar` write, long names and links included. A link that leads outside the target
+  directory throws. A file's right to be executed is kept. Owners and times are not.
 - The entries' time is fixed, so the same files always give the same bytes. The archive can be checksummed and cached.
 
 ---

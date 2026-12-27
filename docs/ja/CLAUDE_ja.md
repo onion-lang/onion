@@ -194,7 +194,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Regex` - 正規表現
 - `Option`, `Result`, `Future` - 関数型
 - `Db` - JDBCアクセス (connect, query, update, トランザクション)
-- `Archive` - Zip/gzipの作成と展開
+- `Archive` - Zip・tar・gzipの作成と展開
 - `Retry` - `new Retry(3).run { download(url) }`。待ち時間を延ばしながらやり直します。`onlyIf { e -> }`、`runUntil(() -> call()) { r -> r.isOk() }`
 - `Cache` - `new Cache[Long, User](1000, 60000L)`。`get(key) { load }` は、複数のスレッドからでも1つのキーを1度だけ読み込みます。`find`、`put`、`remove`
 - `Concurrent` - スレッドプール、カウンタ、ロック、チャネル。`xs.parallelMap(16) { x -> }` は複数の要素を同時に処理します
@@ -211,7 +211,7 @@ Onionコンパイラは、古典的なコンパイラアーキテクチャに従
 - `Colls` - コレクションのファクトリとパイプライン (map/filter/fold、chunked/windowed、sumBy/maxBy)
 - `Format`、`Stats`、`Hash`、`Text`、`Assert`、`OnionMath`、`Codec`、`Scalars`、`Strings`、`Rand`、`Timing`、`Resources`、`Csv`、`Regex`、`Archive`、`HttpResource`、`ContractViolation`、`Residue` も Onion で書かれています（`src/main/onion/onion/*.on`、`module onion`）。
 - `Iterable`、`Map`、`Set` のメソッドと、`List` の `sort`/`groupBy`/`countBy` は Onion で書かれています: `src/main/onion/onion/prelude/Prelude.on`（`Iterables`、`Maps`、`Sets` の代わりです）
-- `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)
+- `Text` - コンソール向けテキストレイアウト (wrap、indent、テーブル整形)。`Text::diff(before, after)` は `diff -u` と同じ形の差分
 - `OnionMath` - 双曲線三角関数、安全な丸め/クランプ、範囲付き乱数整数
 - `Stats` - 数値集計 (sum、average、median、percentile、mode、stddev、correlation)
 - `Format` - ロケール非依存のフォーマット (桁区切り、バイトサイズ、時間長、`parseDuration("1h30m")`)

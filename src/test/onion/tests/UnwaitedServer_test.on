@@ -1,0 +1,27 @@
+import { regression.WarningSuite }
+
+/** W0046: a program that starts a server and ends before anyone can ask it anything. */
+class UnwaitedServerSpec extends WarningSuite {
+  def count(source: String): Int = warningMessages(source, "W0046").size
+
+public:
+  def this {
+    test("a server nobody waits for is reported") {
+      assertEquals(1, count("val s = Server::start(0)\ns.get(\"/\") { r -> Server::text(\"x\") }\n"))
+      assertEquals(1, count("def main(): void { Server::start(0).get(\"/\") { r -> Server::text(\"x\") } }\n"))
+    }
+
+    test("a program that waits, stops it or talks to it is not") {
+      assertEquals(0, count("Server::start(0).await()\n"))
+      assertEquals(0, count("val s = Server::start(0)\ns.stop()\n"))
+      assertEquals(0, count("val s = Server::start(0)\nprintln(Http::get(\"http://localhost:\" + s.port()))\n"))
+      assertEquals(0, count("val s = Server::start(0)\nIO::readLine()\n"))
+    }
+
+    test("a function that hands the server back is not") {
+      assertEquals(0, count("def open(): Server.Instance = Server::start(0)\n"))
+    }
+  }
+}
+
+new UnwaitedServerSpec().run()

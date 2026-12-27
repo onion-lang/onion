@@ -121,14 +121,38 @@ final class OnionAnonymousObjects {
 
   static def callOf(function: TypedAST.ClassType): TypedAST.Method = rawOf(function).methods("call")[0]
 
+  static def sameTypes(left: TypedAST.Type[], right: TypedAST.Type[]): Boolean {
+    for var i: Int = 0; i < left.length; i++ { if left[i].name() != right[i].name() { return false } }
+    return true
+  }
+
+  /**
+   * What the method of `supertype` that `header` implements returns, for a method written without
+   * its return type. Null when there is no such method.
+   */
+  def inheritedResult(supertype: TypedAST.ClassType, header: AST.MethodDeclaration, args: TypedAST.Type[]): TypedAST.Type? {
+    var exact: TypedAST.Type? = null
+    val above = new ArrayList[TypedAST.AppliedClassType]()
+    foreach view in AppliedTypeViews::viewsOf(supertype) { above.add(view) }
+    foreach view in AppliedTypeViews::viewsOf(host.rootClass()) { above.add(view) }
+    foreach view in above {
+      val subst = TypeSubstitution::substOf(TypeSubstitution::parameterNames(view.raw()), view.typeArguments())
+      foreach m in view.raw().methods(header.name()) {
+        val open = !Modifier::isStatic(m.modifier()) && !Modifier::isPrivate(m.modifier()) && !Modifier::isFinal(m.modifier())
+        if open && m.arguments().length == args.length && m.typeParameters().length == 0 {
+          val result = TypeSubstitution::substituteType(m.returnType(), subst, TypeSubstitution::noSubst(), true)
+          // The nearest declaration comes first, and may narrow what the ones above it return.
+          if exact == null && sameTypes(AppliedTypeViews::args(m, subst, TypeSubstitution::noSubst()), args) { exact = result }
+        }
+      }
+    }
+    return exact
+  }
+
   /** Declares a method, and the field its body goes into. Null after an error. */
-  def declare(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousMethod, index: Int): AnonymousBody? {
+  def declare(unnamed: TypedAST.ClassDefinition, node: AST.AnonymousMethod, index: Int, supertype: TypedAST.ClassType): AnonymousBody? {
     val header = node.header()
     val written: AST.TypeNode? = header.returnType()
-    if written == null {
-      host.report(SemanticError::RETURN_TYPE_REQUIRED, header, Items::of(header.name()))
-      return null
-    }
     if header.argsList().size() > 9 {
       host.report(SemanticError::LAMBDA_ARITY_MISMATCH, header, Items::of(header.argsList().size(), unnamed, 9))
       return null
@@ -137,7 +161,13 @@ final class OnionAnonymousObjects {
     val made = new ArrayList[AnonymousBody]()
     outline.withTypeParams(params, false, () -> {
       val args: TypedAST.Type[]? = outline.typesOf(header.argsList())
-      val result: TypedAST.Type? = outline.resultFrom(written as AST.TypeNode)
+      var result: TypedAST.Type? = null
+      if written != null {
+        result = outline.resultFrom(written as AST.TypeNode)
+      } else if args != null {
+        result = inheritedResult(supertype, header, args as TypedAST.Type[])
+        if result == null { host.report(SemanticError::RETURN_TYPE_REQUIRED, header, Items::of(header.name())) }
+      }
       if args != null && result != null {
         val isVararg = !header.argsList().isEmpty() && header.argsList()[header.argsList().size() - 1].isVararg()
         val method = outline.newMethod(header.location(), header.modifiers() | Modifier::PUBLIC, unnamed, header.name(), args as TypedAST.Type[],
@@ -330,7 +360,7 @@ public:
     var fine = declareFields(unnamed, node, context)
     val bodies = new ArrayList[AnonymousBody]()
     foreach method in node.methodsList() {
-      val body = declare(unnamed, method, bodies.size())
+      val body = declare(unnamed, method, bodies.size(), supertype)
       if body == null { fine = false } else {
         bodies.add(body as AnonymousBody)
         unnamed.add(body.method())

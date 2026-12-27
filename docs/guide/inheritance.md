@@ -189,6 +189,7 @@ println(c.total())   // 15
 - The body reads and assigns the locals around it, and uses the private members of the class around it.
 - `this` is the new object. To reach the object around it, name that one first: `val outer = this`.
 - A class takes its constructor arguments: `new Thread("worker") { override def run(): void { ... } }`.
+- A method that `L` declares may leave out its return type: `new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }`.
 - Type arguments come from the expected type: `val it: Iterator[Int] = new Iterator { ... }`.
 - The value has the type `L`, so a method that `L` does not declare is visible only in the body.
 - After `if`, `while`, `foreach` or `match`, put the expression in parentheses, or its `{` starts the block.

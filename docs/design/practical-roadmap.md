@@ -305,6 +305,7 @@ keeps what the language offers in one file.
 - [x] Hints for `xs.append(4)`, `runCatching { }`, `x: Int | String`, `enum A { X = 1 }` and a dozen more; `foreach i in xs.reversed()` without a false W0015.
 - [x] `retry(3, load)` and `val f: () -> Int = load` for a function without parameters.
 - [x] A `val path = "tasks.json"` beside `tool`s: the script is still a command-line program (W0045 where it is not).
+- [x] `new L { def name() = "a" }`: the return type comes from `L`; W0046 for a server the program does not wait for.
 
 ## Not planned
 

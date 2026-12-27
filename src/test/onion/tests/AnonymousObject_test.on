@@ -23,6 +23,18 @@ println(c.total())
 """) == "5")
     }
 
+    test("a method takes its return type from the one it implements") {
+      assert(lines(counter + """val c = new Counter { var sum: Int = 0; def add(n: Int) { sum += n }; def total() = sum }
+c.add(2); c.add(3)
+println(c.total())
+val byLength = new java.util.Comparator[String] { def compare(a: String, b: String) = a.length() - b.length(); def toString() = "length" }
+println(["aaa", "b"].sortedWith(byLength))
+println(byLength)
+abstract class Shape { public: def area(): Double; def twice(): Double = area() * 2.0 }
+println(new Shape { def area() = 2.5 }.twice())
+""") == "5 [b, aaa] length 5.0")
+    }
+
     test("the body reads and writes the locals around it") {
       assert(lines(counter + """def make(start: Int): Counter {
   var sum = start

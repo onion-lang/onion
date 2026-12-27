@@ -91,11 +91,12 @@ println((1..4).parallelMap(4) { x -> gate.await(20L, java.util.concurrent.TimeUn
     test("percentiles, the most frequent value and correlation") {
       assertEquals(lines("""println(Stats::percentile([40, 10, 30, 20], 95.0))
 println(Stats::percentile([1, 2], 0.0) + Stats::percentile([1, 2], 100.0))
+println(Stats::percentile([28, 31, 36, 56], 95.0))
 println(Stats::percentile([] as List[Int], 50.0))
 println(Stats::mode(["a", "b", "b", "a"]))
 println(Stats::mode([] as List[Int]))
 println("" + Stats::correlation([1, 2, 3], [2.0, 4.0, 6.0]) + " " + Stats::correlation([1, 2], [2, 1]) + " " + Stats::correlation([1, 1], [2, 1]))"""),
-        ["38.5", "3.0", "0.0", "a", "null", "1.0 -1.0 0.0"])
+        ["38.5", "3.0", "53.0", "0.0", "a", "null", "1.0 -1.0 0.0"])
     }
 
     test("a seed makes choices repeat") {

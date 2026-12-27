@@ -17,6 +17,8 @@ public:
       assert(codes(counter + "val c = new Counter { def add(n: Int): void { }\ndef total(): Int = \"x\" }\n") == "[E0000]")
       assert(codes(counter + "val c = new Counter { def add(n: Int): void { return 1 }\ndef total(): Int = 1 }\n") == "[E0020]")
       assert(codes(counter + "val c = new Counter { override def ad(n: Int): void { }\ndef add(n: Int): void { }\ndef total(): Int = 1 }\n") == "[E0068]")
+      assert(codes("val r = new Runnable { def run() { }\ndef more() = 1 }\n") == "[E0051]")
+      assert(codes("val r = new Runnable { def run() = 5 }\n") == "[E0020]")
       assert(codes("val s = new String(\"a\") { }\n") == "[E0018]")
       assert(codes("record R(a: Int)\nval r = new R(1) { }\n") == "[E0018]")
       assert(codes("val r = new Runnable { val name: String; def run(): void { } }\n") == "[E0130]")

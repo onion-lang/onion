@@ -185,6 +185,11 @@ public:
     report(WarningCategory::IdleAnnotation, location, MessageBundle::apply("warning.W0043", name, reason), null)
   }
 
+  /** `Server::start(8080)` in a program that then ends. */
+  def unwaitedServer(location: Location?): void {
+    report(WarningCategory::UnwaitedServer, location, MessageBundle::apply("warning.W0046"), null)
+  }
+
   /** `val x = f()` beside `tool`s: the script runs, and its arguments reach no tool. */
   def unreachedTool(location: Location?, tool: String): void {
     report(WarningCategory::UnreachedTool, location, MessageBundle::apply("warning.W0045", tool), null)

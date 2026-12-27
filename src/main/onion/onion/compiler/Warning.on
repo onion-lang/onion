@@ -55,7 +55,8 @@ enum WarningCategory(code: String, description: String, alias: String) {
   SharedElement("W0042", "A repeated list holds the same list or map several times", "shared-element"),
   IdleAnnotation("W0043", "An annotation has no effect", "idle-annotation"),
   HiddenOverride("W0044", "An `override` in a private section overrides nothing", "hidden-override"),
-  UnreachedTool("W0045", "A script declares a `tool`, and its statements keep the command line from reaching it", "unreached-tool")
+  UnreachedTool("W0045", "A script declares a `tool`, and its statements keep the command line from reaching it", "unreached-tool"),
+  UnwaitedServer("W0046", "A program starts a server and ends at once, because nothing waits", "unwaited-server")
 public:
   static def fromStringOrNull(value: String): WarningCategory? {
     val key = value.trim().toLowerCase()

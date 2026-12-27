@@ -2328,7 +2328,8 @@ evens.size                   // 5
 | `1L..n`（`Long` と並ぶ `Int` は広がる） | `Interval.Longs` | 使える |
 | `'a'..'z'` | `Interval.Chars` | 使える |
 | `from..to`（2つの `LocalDate`） | `Interval.Days` | 使える。1日ずつ進む |
-| `0.0..<1.0` | `Interval.Doubles` | 使えない |
+| `0.0..<1.0` | `Interval.Doubles` | `step(0.1)` を付けて使う |
+| `LocalDateTime` など、2つの時刻 | `Interval[T]` | `step(duration"1h")` を付けて使う |
 | ほかの `Comparable` の2つの値 | `Interval[T]` | 使えない |
 
 ```onion
@@ -2338,11 +2339,18 @@ foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 0
 (from..<from.plusDays(15)).size         // 15
 0.5 in 0.0..<1.0                        // true
 "m" in "a".."n"                         // true: Comparable なら何でもよい
+
+val open = java.time.LocalTime::of(9, 0)
+(open..<open.plusHours(2)).step(duration"30m")   // 09:00, 09:30, 10:00, 10:30
+(from..from.plusMonths(2)).step(java.time.Period::ofMonths(1))   // 2026-01-30, 02-28, 03-30
+(0.0..1.0).step(0.25)                   // 0.0, 0.25, 0.5, 0.75, 1.0
 ```
 
 - どれにも `start()`、`end()`、`isInclusive()`、`isEmpty()`、`contains(x)` があります。`in` は
   `contains` を呼びます。
 - `foreach` で使えるものには、`size`、`step(n)` と、次の節のメソッドもあります。
+- `step` は、最初の値から一定の間隔で並ぶ値を `List` で返します。前に進まない幅を渡すと、
+  `IllegalArgumentException` を投げます。
 - `1.."x"` のように、大小を比べられない両端は E0000 です。
 - コンパイラは、これらに `Interval::longs`、`Interval::doubles`、`Interval::chars`、`Interval::days`、
   `Interval::of` を呼びます。`Interval::of(a, b, true)` は `a..b` です。`false` なら終わりを含みません。

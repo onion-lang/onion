@@ -11,13 +11,18 @@ extension onion.Range {
   def step(n: Int): List[Int] {
     if n <= 0 { throw new IllegalArgumentException("step must be positive, but was " + n) }
     val out: List[Int] = []
-    var i: Int = 0
-    foreach x in this {
-      if i % n == 0 { out.add(x) }
-      i += 1
+    var x: Long = this.start()
+    while x <= JInteger::MAX_VALUE && this.contains(x as Int) {
+      out.add(x as Int)
+      x += n
     }
     return out
   }
+}
+
+/** `(open..close).step(duration"30m")`: the times from the first on, at that distance. */
+extension[T extends java.time.temporal.Temporal] onion.Interval[T] {
+  def step(by: java.time.temporal.TemporalAmount): List[T] = onion.Interval::stepped(this.start(), this.end(), this.isInclusive(), by)
 }
 
 // What a Map can do beyond java.util.Map. A result map keeps the receiver's iteration

@@ -99,6 +99,15 @@ public:
       assertEquals(text("val to = 1\nval mod = to\nval then = mod\ndef len(x: Int): Int = x\nval loop = len(then)\n"), "")
     }
 
+    test("a text where a list of texts is wanted") {
+      each([
+        "def f(xs: List[String]): void { }\nval path = [\"a\"]\nf(path + \"b\")": "`xs + [x]`",
+        "val path = [\"a\"]\nval more: List[String] = path + \"b\"": "`xs + [x]`",
+        "val one: List[String] = \"b\"": "`[x]`"
+      ])
+      assert(!text("val one: List[Int] = \"b\"\n").contains("`[x]`"))
+    }
+
     test("a list knows its positions") {
       assertEquals(text("val xs = [1, 2]\nval r: Range = xs.indices\nval n: Int = xs.lastIndex\nforeach i in xs.indices { println(xs[i]) }\n"), "")
     }

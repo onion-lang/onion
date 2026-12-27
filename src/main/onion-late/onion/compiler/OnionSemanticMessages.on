@@ -395,6 +395,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val wanted = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
       if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }
+      if isListOfText(expected) { return message("suggestion.textForList") }
       return null
     }
     if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
@@ -415,6 +416,17 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return null
   }
 
+  /** How to walk an `a..b` that has no next value of its own; null for any other type. */
+  static def stepOf(t: Object?): String? {
+    if isClassNamed(t, "onion.Interval" + DOLLAR + "Doubles") { return "(a..b).step(0.1)" }
+    if !(t is TypedAST.AppliedClassType) || !isClassNamed((t as TypedAST.AppliedClassType).raw(), "onion.Interval") { return null }
+    val element = (t as TypedAST.AppliedClassType).typeArguments()[0]
+    if ["java.time.LocalDateTime", "java.time.LocalTime", "java.time.Instant", "java.time.ZonedDateTime", "java.time.OffsetDateTime"].contains(element.name()) {
+      return "(a..b).step(duration\"1h\")"
+    }
+    return if element.name() == "java.time.YearMonth" { "(a..b).step(Period::ofMonths(1))" } else { null }
+  }
+
   /** How an argument of type `actual` is turned into the `expected` one; null when no single call does it. */
   static def argumentForm(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
@@ -433,7 +445,16 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return if isClassNamed(expected, "java.lang.String") { "x.toString()" } else { null }
   }
 
+  static def isListOfText(t: Object?): Boolean {
+    if !(t is TypedAST.AppliedClassType) || !isListType(t) { return false }
+    val arguments = (t as TypedAST.AppliedClassType).typeArguments()
+    return arguments.length == 1 && isClassNamed(arguments[0], "java.lang.String")
+  }
+
   static def argumentType(at: String, expected: TypedAST.Type, actual: TypedAST.Type): String {
+    if isListOfText(expected) && isClassNamed(actual, "java.lang.String") {
+      return format(message("suggestion.argumentType"), [at, typeName(actual), typeName(expected)]) + "\n  " + message("suggestion.textForList")
+    }
     val form = argumentForm(expected, actual)
     if form == null { return format(message("suggestion.argumentType"), [at, typeName(actual), typeName(expected)]) }
     return format(message("suggestion.argumentTypeConvert"), [at, typeName(actual), typeName(expected), form as String])
@@ -1901,7 +1922,8 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     } else if !calledStatically && argTypes.length == 0 && radixOf(name) != null && isWholeNumber(targetType) {
       suggestion = format1(message("suggestion.toRadix"), radixOf(name) as String)
     } else if !calledStatically && name == "iterator" && argTypes.length == 0 && sameName.isEmpty() && isClassType(targetType) {
-      suggestion = message("suggestion.notIterable")
+      val steps = stepOf(targetType)
+      suggestion = if steps == null { message("suggestion.notIterable") } else { format1(message("suggestion.stepOfInterval"), steps as String) }
     } else if mapValueRead(targetType, name) != null {
       suggestion = format1(message("suggestion.mapValueRead"), mapValueRead(targetType, name) as String)
     } else if name == "get" && argTypes.length == 1 && isWholeNumber(argTypes[0]) && !componentsOf(targetType).isEmpty() {

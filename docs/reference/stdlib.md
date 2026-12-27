@@ -1017,7 +1017,8 @@ Bounds that are not both `Int` give a class of `onion.Interval`:
 | `1L..n` (an `Int` beside a `Long` widens) | `Interval.Longs` | yes |
 | `'a'..'z'` | `Interval.Chars` | yes |
 | `from..to`, two `LocalDate`s | `Interval.Days` | yes, one day at a time |
-| `0.0..<1.0` | `Interval.Doubles` | no |
+| `0.0..<1.0` | `Interval.Doubles` | with `step(0.1)` |
+| two times, such as `LocalDateTime`s | `Interval[T]` | with `step(duration"1h")` |
 | two values of any other `Comparable` | `Interval[T]` | no |
 
 ```onion
@@ -1027,10 +1028,17 @@ foreach day in from..from.plusDays(2) { println(day) }   // 2026-01-30, 01-31, 0
 (from..<from.plusDays(15)).size         // 15
 0.5 in 0.0..<1.0                        // true
 "m" in "a".."n"                         // true: any Comparable
+
+val open = java.time.LocalTime::of(9, 0)
+(open..<open.plusHours(2)).step(duration"30m")   // 09:00, 09:30, 10:00, 10:30
+(from..from.plusMonths(2)).step(java.time.Period::ofMonths(1))   // 2026-01-30, 02-28, 03-30
+(0.0..1.0).step(0.25)                   // 0.0, 0.25, 0.5, 0.75, 1.0
 ```
 
 - All have `start()`, `end()`, `isInclusive()`, `isEmpty()` and `contains(x)`, which `in` calls.
 - Those that `foreach` takes also have `size`, `step(n)` and the methods below.
+- `step` gives a `List` of the values at one distance, starting with the first. A step that does not
+  go forward throws an `IllegalArgumentException`.
 - Bounds that have no order between them, such as `1.."x"`, are E0000.
 - The compiler calls `Interval::longs`, `Interval::doubles`, `Interval::chars`, `Interval::days` and
   `Interval::of` for these. `Interval::of(a, b, true)` is `a..b`, and `false` leaves the end out.

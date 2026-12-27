@@ -20,6 +20,9 @@ public:
   /** A file resource for the given path. */
   static def file(path: String): FileResource = new FileResource(path)
 
+  /** The same for a path, such as one from `Path::of` or `Path.resolve`. */
+  static def file(path: java.nio.file.Path): FileResource = new FileResource(path.toFile().getPath())
+
   /** An HTTP resource for the given URL. */
   static def http(url: String): HttpResource = new HttpResource(url)
 

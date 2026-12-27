@@ -92,6 +92,8 @@ public:
     }
   }
 
+  static def zipDir(zipPath: Path, directory: Path): void { zipDir(zipPath.toFile().getPath(), directory.toFile().getPath()) }
+
   /** The entry names in a zip, sorted, without extracting anything. */
   static def entries(zipPath: String): List[String] {
     val names: List[String] = new ArrayList[String]()
@@ -182,6 +184,8 @@ public:
     return written
   }
 
+  static def unzip(zipPath: Path, targetDir: Path): List[String] = unzip(zipPath.toFile().getPath(), targetDir.toFile().getPath())
+
   // ========== Tar ==========
 
   /**
@@ -213,6 +217,8 @@ public:
       throw new RuntimeException("Archive: could not write " + tarPath + " (" + e.getMessage() + ")", e)
     }
   }
+
+  static def tarDir(tarPath: Path, directory: Path): void { tarDir(tarPath.toFile().getPath(), directory.toFile().getPath()) }
 
   /** The names of the files and links in a tar archive, sorted. Reads gzip whatever the name ends in. */
   static def tarEntries(tarPath: String): List[String] {
@@ -300,6 +306,8 @@ public:
     Collections::sort(written)
     return written
   }
+
+  static def untar(tarPath: Path, targetDir: Path): List[String] = untar(tarPath.toFile().getPath(), targetDir.toFile().getPath())
 
   // ========== Gzip ==========
 

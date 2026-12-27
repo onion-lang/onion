@@ -2585,7 +2585,7 @@ val ys = xs.sort((a, b) -> a - b)     // [E0000]: このメソッドは void を
 
 ファイル I/O（`onion.Files`）。テキストはどの JDK・プラットフォームでも UTF-8 で読み書きします。
 別の文字コードには、`Files::readText(path, charset)` と `Files::writeText(path, content, charset)` に
-`java.nio.charset.Charset` を渡します:
+`java.nio.charset.Charset` を渡します。パスは `String` でも `java.nio.file.Path` でも渡せます:
 
 ```onion
 Files::readText("path.txt")            // ファイル全体を String として

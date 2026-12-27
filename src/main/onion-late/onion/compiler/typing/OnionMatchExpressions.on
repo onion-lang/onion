@@ -314,7 +314,7 @@ final class OnionMatchExpressions {
     val fields = componentsOf(recordType)
     val patterns = sel.fieldPatterns(dp)
     if patterns.size() != fields.size() {
-      sel.reportTyping(SemanticError::WRONG_BINDING_COUNT, dp, Items::of(fields.size(), patterns.size(), constructor))
+      sel.reportBindingCount(dp, fields.size(), patterns.size(), constructor)
       return null
     }
     val check: TypedAST.Term = new TypedAST.InstanceOf(ref(bind), asType(recordType))
@@ -353,7 +353,7 @@ final class OnionMatchExpressions {
       val nestedFields = componentsOf(nestedType)
       val fieldPats = sel.fieldPatterns(inner)
       if fieldPats.size() != nestedFields.size() {
-        sel.reportTyping(SemanticError::WRONG_BINDING_COUNT, inner, Items::of(nestedFields.size(), fieldPats.size(), ctorName))
+        sel.reportBindingCount(inner, nestedFields.size(), fieldPats.size(), ctorName)
         return false
       }
       // The enclosing field's type is the scrutinee for this record's own type arguments.

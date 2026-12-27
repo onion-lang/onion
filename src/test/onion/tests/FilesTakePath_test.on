@@ -1,0 +1,78 @@
+import {
+  java.nio.file.FileSystems
+  java.nio.file.Path
+  regression.ShellSuite
+}
+
+/** A `java.nio.file.Path` names a file wherever its text does. */
+class FilesTakePathSpec extends ShellSuite {
+public:
+  def this {
+    test("reading and writing") {
+      Files::withTempDir { d ->
+        val p = Path::of(d).resolve("in/x.txt")
+        assert(Files::mkdirs(p.getParent()))
+        Files::writeText(p, "one\ntwo")
+        Files::appendText(p, "\nthree")
+        assertEquals(Files::readLines(p), ["one", "two", "three"])
+        assertEquals(Files::readText(p), "one\ntwo\nthree")
+        assertEquals(file(p).text(), "one\ntwo\nthree")
+        assertEquals(Files::withLines(p) { lines -> lines.map(String::length).toList }, [3, 3, 5])
+        val seen: List[String] = []
+        Files::eachLine(p) { line -> seen << line }
+        assertEquals(seen.size, 3)
+        Files::replaceText(p, "new")
+        assertEquals(Files::size(p), 3L)
+      }
+    }
+    test("moving, listing and deleting") {
+      Files::withTempDir { d ->
+        val a = Path::of(d).resolve("a.txt")
+        val b = Path::of(d).resolve("b.md")
+        Files::writeLines(a, ["x"])
+        Files::copy(a, b)
+        assertEquals(Files::list(Path::of(d)).sorted, ["a.txt", "b.md"])
+        assertEquals(Files::glob(Path::of(d), "*.md").size, 1)
+        assert(Files::exists(b) && Files::isFile(b) && !Files::isDirectory(b))
+        assertEquals([a, b].map(Files::ext), ["txt", "md"])
+        assertEquals(Files::stem(b), "b")
+        assert(Files::delete(b))
+        assert(!Files::exists(b))
+      }
+    }
+    test("archives and CSV files") {
+      Files::withTempDir { d ->
+        val root = Path::of(d)
+        Files::mkdirs(root.resolve("in"))
+        Files::writeText(root.resolve("in/a.csv"), "id,name\n1,x\n2,y\n")
+        Archive::zipDir(root.resolve("o.zip"), root.resolve("in"))
+        assertEquals(Archive::unzip(root.resolve("o.zip"), root.resolve("zip")).size, 1)
+        Archive::tarDir(root.resolve("o.tar"), root.resolve("in"))
+        assertEquals(Archive::untar(root.resolve("o.tar"), root.resolve("tar")).size, 1)
+        val csv = root.resolve("zip/a.csv")
+        assertEquals(Csv::withRecords(csv) { rows -> rows.map { r -> r["name"] }.toList }, ["x", "y"])
+        assertEquals(Csv::withRows(csv) { rows -> rows.toList.size }, 3)
+      }
+    }
+    test("a path inside a ZIP is refused, not taken for a file on the disk") {
+      Files::withTempDir { d ->
+        val root = Path::of(d)
+        Files::mkdirs(root.resolve("in"))
+        Files::writeText(root.resolve("in/a.txt"), "x")
+        Archive::zipDir(root.resolve("o.zip"), root.resolve("in"))
+        try (val zip = FileSystems::newFileSystem(root.resolve("o.zip"))) {
+          intercept(UnsupportedOperationException::class) { Files::exists(zip.getPath("/a.txt")) }
+        }
+      }
+    }
+    test("a method reference still finds its overload") {
+      assertEquals(["a/b.txt", "c.md"].map(Files::stem), ["b", "c"])
+    }
+    test("a record with an unknown type is one error, not one more at each pattern") {
+      assertEquals(errorCodes("record P(a: Nope, b: Int)\nval p: Object = \"x\"\nprintln(p match { case P(a, b) => b; case _ => 0 })\n", "Test.on", 10), ["E0003"])
+      assertEquals(errorCodes("record E()\nval p: Object = new E()\nprintln(p match { case E(a) => 1; case _ => 0 })\n", "Test.on", 10), ["E0046"])
+    }
+  }
+}
+
+new FilesTakePathSpec().run()

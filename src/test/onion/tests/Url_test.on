@@ -52,6 +52,9 @@ public:
         "../..": "http://a/", "../../g": "http://a/g", "../../../g": "http://a/g"]
       foreach (link, to) in expected { assertEquals(base.resolve(link).toString(), to) }
       assertEquals(Url::of("http://h").resolve("a").toString(), "http://h/a")
+      foreach (link, to) in ["/a/./b/../c": "/a/c", "/./x": "/x", "/..": "/", "/a/..": "/", "/a/b/.": "/a/b/", "/../../g?q=/../": "/g?q=/../", "/a//../b": "/a/b", "/.well-known/..x": "/.well-known/..x"] {
+        assertEquals(Url::of("http://h/p/q").resolve(link).toString(), "http://h" + to)
+      }
     }
 
     test("parse gives null for what is not an address") {

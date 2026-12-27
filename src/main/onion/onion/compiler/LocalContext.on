@@ -10,6 +10,31 @@ import {
   java.util.Set
 }
 
+/**
+ * What a loop is typed to rely on at the top of every turn: `name` still has the type a check gave it before the
+ * loop. Each way back to the top confirms it, or tells of the names for which it does not hold.
+ */
+final class LoopFacts {
+public:
+  val facts: Map[String, TypedAST.Type]
+  var loop: AST.Node
+  /** Whether the body was reached; without that nothing was confirmed. */
+  var entered: Boolean = false
+  val lostAtTop: HashSet[String] = new HashSet[String]()
+  val lostAtBreak: HashSet[String] = new HashSet[String]()
+  def this(loop: AST.Node, facts: Map[String, TypedAST.Type]) {
+    this.loop = loop
+    this.facts = facts
+  }
+
+  def confirm(now: Map[String, TypedAST.Type], lost: HashSet[String]): void {
+    foreach (name, tp) in facts {
+      val current: TypedAST.Type? = now.get(name)
+      if current == null || !TypedAST.TypeRules::isAssignable(tp, current as TypedAST.Type) { lost.add(name) }
+    }
+  }
+}
+
 final class HiddenSlot(val owner: LocalFrame, val index: Int)
 
 record OldValue(slot: Int, term: TypedAST.Term)
@@ -95,6 +120,7 @@ final class LocalContext {
   var branchesEnd: Map[String, TypedAST.Type]? = null
   var assignedName: String? = null
   var assignedType: TypedAST.Type? = null
+  var loopFacts: ArrayList[LoopFacts] = new ArrayList[LoopFacts]()
 
 public:
   def newName(): String = generator.generate()
@@ -493,9 +519,53 @@ public:
 
   def withoutFlowNarrowings[A](body: java.util.function.Supplier[A]): A {
     val saved = flow
+    val savedLoops = loopFacts
     flow = new HashMap[String, TypedAST.Type]()
+    loopFacts = new ArrayList[LoopFacts]()
     try { return body.get() }
-    finally { flow = saved }
+    finally {
+      flow = saved
+      loopFacts = savedLoops
+    }
+  }
+
+  /** Types a loop that relies on `relied`. */
+  def relyingOn[A](relied: LoopFacts, body: java.util.function.Supplier[A]): A {
+    loopFacts.add(relied)
+    try { return body.get() }
+    finally { loopFacts.remove(loopFacts.size() - 1) }
+  }
+  /** The type a loop around relies on `name` to have; null when none does. */
+  def reliedType(name: String): TypedAST.Type? {
+    for var i: Int = loopFacts.size() - 1; i >= 0; i = i - 1 {
+      val tp: TypedAST.Type? = loopFacts.get(i).facts.get(name)
+      if tp != null { return tp }
+    }
+    return null
+  }
+  /** The loop `node` is typed as the loop `other`. */
+  def replaceLoop(node: AST.Node, other: AST.Node): void {
+    foreach relied in loopFacts { if relied.loop === node { relied.loop = other } }
+  }
+  /** The body of the loop `node` was typed; `end` holds at its end, null when that is never reached. */
+  def noteTurnEnd(node: AST.Node, end: Map[String, TypedAST.Type]?): void {
+    foreach relied in loopFacts {
+      if relied.loop === node {
+        relied.entered = true
+        if end != null { relied.confirm(end as Map[String, TypedAST.Type], relied.lostAtTop) }
+      }
+    }
+  }
+  /** A `break` or a `continue`, of any loop around it. */
+  def noteJump(isBreak: Boolean): void {
+    foreach relied in loopFacts { relied.confirm(flow, if isBreak { relied.lostAtBreak } else { relied.lostAtTop }) }
+  }
+
+  /** The names whose declaration failed so far, for a try that is undone. */
+  def failedDeclarations(): Set[String] = new HashSet[String](failed)
+  def restoreFailedDeclarations(names: Set[String]): void {
+    failed.clear()
+    failed.addAll(names)
   }
 
   def saveNarrowings(): Object = new NarrowingSnapshot(copyFacts(stable), copyFacts(flow))

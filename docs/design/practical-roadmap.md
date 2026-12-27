@@ -318,6 +318,8 @@ keeps what the language offers in one file.
 - [x] `Collectors::toMap(Emp::name, Emp::pay, (a, b) -> a + b)`: Java's collectors take functions by their names.
 - [x] `map.compute(k, (key, n) -> (n ?: 0) + 1)`: a lambda copes with the null that Java passes for a number.
 - [x] `counts.sortedByDescending { word, n -> n }.take(3)`, `m - ["a"]`, `m.join("&") { k, v -> .. }` and more on a `Map`.
+- [x] `Text::tableOf(people)` prints records, or the rows of `db.query(..)`, as a table.
+- [x] `while true { .. at = next }`: a variable that every turn leaves non-null keeps what was checked before the loop.
 
 ## Not planned
 

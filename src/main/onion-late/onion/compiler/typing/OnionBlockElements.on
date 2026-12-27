@@ -68,7 +68,7 @@ final class OnionBlockElements {
   }
 
   /** A statement that never falls through to the next one. */
-  static def isTerminating(stmt: TypedAST.ActionStatement?): Boolean {
+  internal static def isTerminating(stmt: TypedAST.ActionStatement?): Boolean {
     if stmt is TypedAST.Return || stmt is TypedAST.Throw || stmt is TypedAST.Break || stmt is TypedAST.Continue { return true }
     if stmt is TypedAST.StatementBlock {
       val inner = (stmt as TypedAST.StatementBlock).statements()
@@ -167,6 +167,7 @@ final class OnionBlockElements {
       return new TypedAST.NOP(node.location())
     }
     host.acceptLoopJump(node)
+    context.noteJump(isBreak)
     val target = if label == null { context.jumpLabel() } else { label }
     return if isBreak { new TypedAST.Break(node.location(), nameSlot(target)) } else { new TypedAST.Continue(node.location(), nameSlot(target)) }
   }
@@ -597,6 +598,7 @@ final class OnionBlockElements {
         } else if takesApart(inferredElementType(targetTerm.`type`())) {
           val each = host.destructuringForeach(node, name)
           context.nameLoop(each, context.takeLoopName(node))
+          context.replaceLoop(node, each)
           return host.block(pair(prelude as TypedAST.ActionStatement, lowerForeach(each, context)))
         } else {
           host.report(SemanticError::FOREACH_PAIR_NOT_MAP, node, Items::of(targetTerm.`type`()))

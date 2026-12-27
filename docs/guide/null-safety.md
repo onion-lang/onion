@@ -389,6 +389,23 @@ while cur != null {
 }
 ```
 
+A check before a loop holds inside it, when every turn leaves the variable non-null again:
+
+```onion
+class Node(val value: Int) { public: var next: Node? = null }
+def lastOf(head: Node?): Int {
+  var cur = head
+  if cur == null { return -1 }
+  while true {
+    val after = cur.next          // cur is a Node
+    if after == null { return cur.value }
+    cur = after                   // so it is one in the next turn, too
+  }
+}
+```
+
+It ends when some way back to the top of the loop, `continue` included, may leave a null.
+
 Guarding with `if x == null || cond { return }` narrows `x` on the fall-through,
 so an early-return guard leaves `x` non-null afterwards. For a `var`, that lasts until its next assignment.
 

@@ -52,6 +52,7 @@ public:
   }
 
   def isEmpty(): Boolean = byTerm.isEmpty()
+  def has(node: Object): Boolean = byTerm.containsKey(node)
   /** The errors of this very node, handed out once; null when it has none. */
   def takeOf(node: Object): List[Runnable]? = byTerm.remove(node)
 

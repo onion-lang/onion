@@ -328,6 +328,23 @@ while cur != null {
 }
 ```
 
+ループの前の検査は、ループの中でも有効です。ただし、どの周回の終わりでも変数が null でないことが条件です。
+
+```onion
+class Node(val value: Int) { public: var next: Node? = null }
+def lastOf(head: Node?): Int {
+  var cur = head
+  if cur == null { return -1 }
+  while true {
+    val after = cur.next          // cur は Node
+    if after == null { return cur.value }
+    cur = after                   // 次の周回でも Node
+  }
+}
+```
+
+`continue` も含めて、null のままループの先頭に戻る道が1つでもあれば、有効ではなくなります。
+
 `if x == null || cond { return }` でガードすると、フォールスルー側で `x` が絞り込まれるので、早期リターンのガードの後では `x` は非nullになります。`var` では、次に代入するまで続きます。
 
 ## nullableに対する `==` はnull安全な値等価

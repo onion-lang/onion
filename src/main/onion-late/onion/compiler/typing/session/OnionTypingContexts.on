@@ -24,6 +24,7 @@ final class OnionBodyContext conforms BodyTypingContext {
   val ctx: TypingUnitContext
   val root: TypedAST.ClassType
   var tries: Int = 0
+  val loopTries: IdentityHashMap[AST.Node, JInteger] = new IdentityHashMap[AST.Node, JInteger]()
   val memo: IdentityHashMap[AST.Node, Names[String]] = new IdentityHashMap[AST.Node, Names[String]]()
   var deferred: Names[String]? = null
 
@@ -81,6 +82,15 @@ public:
   def report(error: SemanticError, node: AST.Node, items: Object[]): void { typing.report(error, node, items) }
   def problemCount(): Int = typing.problemCount()
   def dropProblemsSince(start: Int): void { typing.reporter_().dropProblemsSince(start, e -> true) }
+  def errorMark(): ErrorMark = typing.errorMark()
+  def failedSince(mark: ErrorMark, result: Object?): Boolean = typing.failedSince(mark, result)
+  def forgetErrorsSince(mark: ErrorMark): void { typing.forgetErrorsSince(mark) }
+  def mayTryAgain(node: AST.Node): Boolean {
+    val before: JInteger? = loopTries.get(node)
+    val count = if before == null { 0 } else { before.intValue() }
+    loopTries.put(node, count + 1)
+    return count < 4
+  }
   def tryCount(): Int = tries
   def `tryCount_$eq`(value: Int): void { tries = value }
 

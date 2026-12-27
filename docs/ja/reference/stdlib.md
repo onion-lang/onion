@@ -288,6 +288,7 @@ val e: Double = Math::E         // 2.71828...
 2.5.round()             // 3。Long になります
 2.0.sqrt()              // 1.4142135623730951。floor、ceil、pow もあります
 2.9.toInt()             // 2。toLong、toDouble もあります
+0.1.toBigDecimal()      // ちょうど 0.1。Int と Long でも使えます
 ```
 
 - `Int` と `Long` の `abs` と `pow` は、結果が型に収まらないと `ArithmeticException` を投げます。

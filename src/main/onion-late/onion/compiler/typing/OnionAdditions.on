@@ -16,6 +16,7 @@ import {
  *   numeric           Int + Int, Integer + Long: unboxed, then widened
  *   operator method   `v + w` calls `v.plus(w)` when neither side is a String
  *   list + list       a `List[Shape]` takes a `List[Circle]`: the result is a new list
+ *   array + array     two arrays of one type: a new array
  *   concatenation     "a" + x, through String.valueOf, so null reads "null"
  *   anything else     E0001 (or the null-safety error for a nullable operand)
  */
@@ -110,6 +111,21 @@ final class OnionAdditions {
     return null
   }
 
+  /** `bytes + more`: two arrays of one type, joined into a new one. */
+  def arrays(left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    val whole = left.`type`()
+    val more = right.`type`()
+    if !whole.isArrayType() || !more.isArrayType() { return null }
+    if !TypedAST.TypeRules::isSuperType(whole, more) || !TypedAST.TypeRules::isSuperType(more, whole) { return null }
+    val parts = host.load("onion.runtime.ArrayParts")
+    // An empty array of the type written down: a `Shape[]` may hold a `Circle[]` at run time.
+    val args = new TypedAST.Term[3]
+    args[0] = new TypedAST.NewArrayWithValues(whole as TypedAST.ArrayType, new TypedAST.Term[0])
+    args[1] = left
+    args[2] = right
+    return new TypedAST.AsInstanceOf(new TypedAST.CallStatic(asObjectType(parts), parts.methods("plus")[0], args), whole)
+  }
+
   static def isLiteral(e: AST.Expression): Boolean =
     e is AST.ListLiteral || e is AST.MapLiteral || OnionArgumentRetyping::setLiteral(e) != null
 
@@ -197,6 +213,7 @@ public:
     if result == null { result = plusOperator(node, l, r) }
     if result == null { result = listsOfSubtype(node, l, r) }
     if result == null { result = literalBeside(node, l, r, context) }
+    if result == null { result = arrays(l, r) }
     if result == null { result = concatenationOrReport(node, l, r) }
     if result == null { return Absent::noTerm() }
     return result as TypedAST.Term

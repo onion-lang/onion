@@ -72,6 +72,9 @@ public:
     }
     val apart = takenApart(found, expected, before, sourceLine)
     if apart != null { return apart }
+    if found == "derive" && re"^\s*enum\s+\w+\s*\z".matcher(before).find() {
+      return hint(before.trim() + " derive!(...)", before.trim() + " { shape doc = json; case ... }")
+    }
     if found == "to" && afterValue { return hint("a to b", "new Pair(a, b)` / `[\"key\": value]") }
     if found == "step" && afterValue { return hint("a..b step n", "(a..b).step(n)") }
     if found == "downTo" && afterValue { return hint("a downTo b", "(b..a).reversed()") }
@@ -117,7 +120,12 @@ public:
     }
     if expected == "\"->\"" {
       val tuple = TupleType.matcher(sourceLine)
-      if tuple.find() { return hint("(" + tuple.group(1).trim() + ")", "Pair[" + tuple.group(1).trim() + "]" + tuple.group(2)) }
+      if tuple.find() {
+        // `(Pair[String, Int])?`: one type in parentheses, whose comma stands inside `[...]`.
+        val whole = tuple.group(1).trim()
+        if whole.indexOf('[') >= 0 && whole.indexOf('[') < whole.indexOf(',') && whole.indexOf(',') < whole.indexOf(']') { return hint("(" + whole + ")" + tuple.group(2), whole + tuple.group(2)) }
+      }
+      if tuple.reset().find() { return hint("(" + tuple.group(1).trim() + ")", "Pair[" + tuple.group(1).trim() + "]" + tuple.group(2)) }
     }
     return null
   }
@@ -132,6 +140,8 @@ public:
 private:
   static def takenApart(found: String, expected: String, before: String, sourceLine: String): List[String]? {
     if found == "(" {
+      val opened = re"^\s*\((\w+)\)\s*\{".matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length())))
+      if re"\btry\s*\z".matcher(before).find() && opened.find() { return hint("try (" + opened.group(1) + ")", "try (val r = " + opened.group(1) + ") { ... }") }
       val named = NamedDestructure.matcher(before)
       val parts = PatternParts.matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length())))
       if named.find() && parts.find() {
@@ -231,6 +241,7 @@ private:
     // A member of a class: what may start one is `val`, `var`, `def`.
     if expected.contains("\"forward\"") {
       if found == "constructor" || found == "init" { return hint(found, "def this(...) { ... }") }
+      if found == "type" { return ["error.parsing.hint.type_in_class"] }
       val field = TypeFirst.matcher(sourceLine)
       if field.find() && field.group(1) == found { return hint(field.group(1) + " " + field.group(2), "var " + field.group(2) + ": " + named(field.group(1))) }
     }

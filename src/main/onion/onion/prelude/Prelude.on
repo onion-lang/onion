@@ -1008,6 +1008,7 @@ extension Char {
 extension Int {
   def toLong(): Long = this as Long
   def toDouble(): Double = this as Double
+  def toBigDecimal(): java.math.BigDecimal = java.math.BigDecimal::valueOf(this as Long)
 
   // Throws ArithmeticException for the smallest Int, whose absolute value is no Int.
   def abs(): Int = Math::absExact(this)
@@ -1054,6 +1055,7 @@ extension Long {
   // Throws ArithmeticException when the value is no Int; `n as Int` drops the high bits instead.
   def toInt(): Int = Math::toIntExact(this)
   def toDouble(): Double = this as Double
+  def toBigDecimal(): java.math.BigDecimal = java.math.BigDecimal::valueOf(this)
 
   // Throws ArithmeticException for the smallest Long, whose absolute value is no Long.
   def abs(): Long = Math::absExact(this)
@@ -1104,6 +1106,9 @@ extension Double {
     if !(this >= -9223372036854775808.0 && this < 9223372036854775808.0) { throw new ArithmeticException("no Long holds " + this) }
     return this as Long
   }
+
+  // The decimal that the number is written as: `0.1.toBigDecimal()` is exactly 0.1.
+  def toBigDecimal(): java.math.BigDecimal = java.math.BigDecimal::valueOf(this)
 
   def abs(): Double = Math::abs(this)
   def min(other: Double): Double = Math::min(this, other)

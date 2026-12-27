@@ -345,6 +345,7 @@ val e: Double = Math::E         // 2.71828...
 2.5.round()             // 3, a Long
 2.0.sqrt()              // 1.4142135623730951, also floor, ceil, pow
 2.9.toInt()             // 2, also toLong, toDouble
+0.1.toBigDecimal()      // exactly 0.1; also of an Int or a Long
 ```
 
 - `abs` and `pow` of an `Int` or a `Long` throw `ArithmeticException` when the result does not fit.

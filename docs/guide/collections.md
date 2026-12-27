@@ -173,6 +173,8 @@ s[..1]               // "he": from the start
 s.getBytes()[0..3]   // a new Byte[] of four
 ```
 
+`a + b` joins two arrays of one type into a new array, as it does two lists.
+
 A position outside throws `IndexOutOfBoundsException`, as `s[9]` does. To clamp instead, use
 `xs.slice(from, to)` or `Strings::substring(s, from, to)`.
 

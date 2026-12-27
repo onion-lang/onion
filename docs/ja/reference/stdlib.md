@@ -2282,6 +2282,14 @@ Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // -----  ---
 // Apple    5
 // Melon   12
+
+// レコードや、`db.query(..)` の行のようなマップは、名前がそのまま見出しになります。
+record Fruit(name: String, qty: Int)
+Text::tableOf([new Fruit("Apple", 5), new Fruit("Melon", 12)])
+// name   qty
+// -----  ---
+// Apple    5
+// Melon   12
 ```
 
 `wrap` と `table` は幅を端末の桁数で数えます。全角文字（日本語・中国語・韓国語）は

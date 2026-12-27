@@ -2710,6 +2710,14 @@ Text::table(["Item", "Qty"], [["Apple", 5], ["Melon", 12]])
 // -----  ---
 // Apple    5
 // Melon   12
+
+// Records, and maps such as the rows of `db.query(..)`, bring their own header.
+record Fruit(name: String, qty: Int)
+Text::tableOf([new Fruit("Apple", 5), new Fruit("Melon", 12)])
+// name   qty
+// -----  ---
+// Apple    5
+// Melon   12
 ```
 
 `wrap` and `table` measure width in terminal columns: a full-width (Japanese,

@@ -257,7 +257,7 @@ final class SyntaxHintRules {
   // (a bare identifier immediately followed by `(args)`).
   static val ConstantName: Pattern = re"[A-Z]\w*"
   // An enum's constants up to the last one, with nothing or a `;` after it.
-  static val ConstantsBefore: Pattern = re"\benum\s+\w+[^{}]*\{\s*(?:[A-Z]\w*(?:\([^()]*\))?\s*,\s*)*([A-Z]\w*)(?:\([^()]*\))?\s*;?\s*\z"
+  static val ConstantsBefore: Pattern = re"\benum\s+\w+[^{}]*\{\s*(?:[A-Z]\w*(?:\((?:[^()]|\([^()]*\))*+\))?\s*,\s*)*([A-Z]\w*)(?:\((?:[^()]|\([^()]*\))*+\))?\s*;?\s*\z"
   static val EnumConstantMissingComma: Pattern = re"^\s*([A-Za-z_]\w*)\s*\([^()]*\)\s*$"
   // An ADT enum's `case Name(fields)` line takes nothing after its field list, so
   // a `{ body }`, `derive!(...)` or `from re"..."` there fails with only "}"

@@ -157,6 +157,15 @@ final class OnionArgumentRetyping {
     return malleableResult || host.containsReturn(closure.body()) || isBranching(last)
   }
 
+  /** `() -> null`: its result is whatever a nullable target wants. */
+  static def isNullClosure(expr: AST.Expression): Boolean {
+    val closure = OnionConstructionTyping::closureOf(expr)
+    if closure == null || !Objects::isNull(closure.returns()) || Objects::isNull(closure.body()) { return false }
+    foreach arg in closure.argsList() { if Objects::isNull(arg.typeRef()) { return false } }
+    val elements = closure.body().elementsList()
+    return elements.size() == 1 && elements.get(0) is AST.NullLiteral
+  }
+
   /** `() -> R` as `() -> R?`: the last type argument of a function type made nullable. */
   def withNullableResult(t: TypedAST.Type): TypedAST.Type {
     if !host.isApplied(t) { return t }
@@ -423,7 +432,7 @@ final class OnionArgumentRetyping {
     var literals = 0
     for var i: Int = 0; i < args.length; i++ {
       if !Objects::isNull(params[i]) && isCollectionLiteral(args[i]) { literals++ }
-      if !Objects::isNull(params[i]) && (isTargetTypedClosure(args[i]) || isNestedGenericCall(args[i]) || isCollectionLiteral(args[i])) { weak.add(i) }
+      if !Objects::isNull(params[i]) && (isTargetTypedClosure(args[i]) || (nullableTarget && isNullClosure(args[i])) || isNestedGenericCall(args[i]) || isCollectionLiteral(args[i])) { weak.add(i) }
     }
     // A literal gives way to the target only when it does not fit as it is: `val o: Object = first([1, 2])`
     // keeps its `List[Int]`.

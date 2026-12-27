@@ -292,7 +292,9 @@ public:
 - A static method is chosen when both kinds have the name.
 - As a call's argument, the overload with the fewest parameters is used. Write a lambda for another one.
 - The object must be in a `val`, a parameter or a field that never changes. For a `var`, write a lambda.
-- A static field, or a function that returns a value without arguments, is still that value.
+- A static field is still its value.
+- A function without parameters is called where its value fits, and passed where a function is wanted:
+  `retry(3, load)`, `val f: () -> Int = load`.
 - `val f = String::trim` is E0004 and `val f = twice` is E0002, because nothing says which function
   type is meant.
 

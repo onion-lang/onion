@@ -135,7 +135,7 @@ public:
       case n: AST.PostDecrement => return host.postUpdate(n, n.term(), "--", subtract, context)
       case n: AST.PostIncrement => return host.postUpdate(n, n.term(), "++", add, context)
       case n: AST.StaticMemberSelection => return host.staticMemberSelection(n, context, expected)
-      case n: AST.ClassLiteral => return host.classLiteral(n)
+      case n: AST.ClassLiteral => return host.classLiteral(n, context)
       case n: AST.SuperMethodCall => return host.superMethodCall(n, context, expected)
       case n: AST.BlockExpression => return host.block(n, context, expected)
       case n: AST.BreakExpression => return host.breakExpression(n, context)

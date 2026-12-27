@@ -82,6 +82,24 @@ println(new C().c([[1]]))""")
       assertEquals(["E0002"], codes("def f(n: Int): Int = n\nprintln(f)"))
       assert(codes("def f(n: String): Int = 1\nprintln([1].map(f))").contains("E0005"))
     }
+
+    test("a function that takes nothing, where such a function is expected") {
+      val load = "def load(): Int = 3\ndef two(): Int = 2\n"
+      gives("3", load + "val f: () -> Int = load\nprintln(f())")
+      gives("3", load + "val s: java.util.function.Supplier[Int] = load\nprintln(s.get())")
+      gives("[3, 2]", load + "val fs: List[() -> Int] = [load, two]\nprintln(fs.map { f -> f() })")
+      gives("3", load + "println(Future::async(load).await())")
+      gives("6", load + "def retry[T](n: Int, f: () -> T): T { var r = f(); foreach i in 1..<n { r = f() }; r }\nprintln(retry(two, load) + retry(f = load, n = 1))")
+      gives("5", "class K {\n  val n: Int = 4\n  def mine(): Int = n\npublic:\n  def go(): Int = run(mine)\n  def run(f: () -> Int): Int = f() + 1\n}\nprintln(new K().go())")
+    }
+
+    test("a function that gives a function, a variable and an overload that takes the value keep their meaning") {
+      gives("9", "def make(): () -> Int = () -> 9\ndef run(f: () -> Int): Int = f()\nprintln(run(make))")
+      gives("9", "def f(): Int = 1\ndef run(g: () -> Int): Int = g()\ndef go(f: () -> Int): Int = run(f)\nprintln(go(() -> 9))")
+      gives("int", "def f(): Int = 1\ndef over(n: Int): String = \"int\"\ndef over(g: () -> Int): String = \"fn\"\nprintln(over(f))")
+      assertEquals(["E0000"], codes("def f(): Int = 1\nval g: () -> String = f"))
+      assertEquals(["E0005"], codes("def f(): Int = 1\ndef run(g: () -> String): String = g()\nprintln(run(f))"))
+    }
   }
 }
 

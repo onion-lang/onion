@@ -2605,12 +2605,18 @@ println("#{0.1256:.1%}")      // 12.6%
 println("[#{price,12:.1f}]")  // [      1234.5]: 12 columns wide
 val none: Double? = null
 println("#{none ?: "n/a":.2f}")   // n/a: the text stands for null
+val at = java.time.LocalDateTime::of(2026, 3, 4, 15, 6)
+println("#{at:yyyy-MM-dd HH:mm}")  // 2026-03-04 15:06
+println("#{at:MMM d}")             // Mar 4
 ```
 
 | Letter | For |
 |---|---|
 | `f`, `e`, `%` | any number; `%` multiplies by 100 |
 | `d`, `x`, `X`, `o`, `b` (binary) | whole numbers; any other number throws `IllegalArgumentException` |
+
+A date or a time takes a pattern of `java.time`, of two letters or more: `yyyy` year, `MM` month, `dd` day,
+`HH` hour, `mm` minute, `ss` second, `MMM` and `EEE` the English names. `yyyy-mm-dd` is an error, since `mm` is minutes.
 
 `Format::number(price, ",.2f")` is the same with a format held in a variable. The decimal point
 is always `.`, whatever the locale. `Format::number(price, ".2f", "n/a")` gives the text for a null.

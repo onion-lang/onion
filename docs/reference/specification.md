@@ -55,7 +55,7 @@ A triple-quoted string may end with a quote of its own: `"""say "hi""""`.
 String interpolation embeds expressions with `#{expr}` (nested string
 literals inside the interpolation are allowed). `#{expr,8}` pads the value to
 8 columns, right-aligned; `#{expr,-8}` left-aligns it. `#{expr:.2f}` formats a
-number: see [Format](stdlib.md#format-module).
+number and `#{day:yyyy-MM-dd}` a date: see [Format](stdlib.md#format-module).
 
 **Characters:** `'A'`, `'\n'`. **Booleans:** `true`, `false`. **Null:** `null`.
 

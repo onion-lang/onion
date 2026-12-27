@@ -363,20 +363,65 @@ public:
     return lambda(node, arity)
   }
 
-  /** `args` with each such variable written as its lambda; null when there is none. */
-  def functionValues(args: JList[AST.Expression], context: LocalContext): JList[AST.Expression]? {
-    var found: ArrayList[AST.Expression]? = null
+  /** The function named `name` that takes nothing and gives a value; null when a variable or no such function has the name. */
+  def giver(name: String, context: LocalContext): TypedAST.Method? {
+    if context.lookup(name) != null || isVariable(name, context) { return null }
+    foreach m in functionsNamed(name, context) {
+      if m.arguments().length == 0 && m.returnType() !== TypedAST.BasicType::VOID { return m }
+    }
+    return null
+  }
+
+  /**
+   * `load` where a function without parameters is expected, as in `val f: () -> Int = load`: the lambda
+   * `() -> load()`. Null when what `load` gives is itself such a function.
+   */
+  def asGiver(node: AST.Id, expected: TypedAST.Type?, context: LocalContext): AST.ClosureExpression {
+    if expected == null { return absent() }
+    val target: Object = if expected is TypedAST.NullableType { (expected as TypedAST.NullableType).innerType() } else { expected }
+    if !(target is TypedAST.ClassType) || !(target as TypedAST.ClassType).isInterface() { return absent() }
+    if !closures.takes(target as TypedAST.ClassType, 0) { return absent() }
+    val method = giver(node.name(), context)
+    if method == null || method!!.typeParameters().length > 0 { return absent() }
+    val given = method!!.returnType()
+    val plain: TypedAST.Type = if given is TypedAST.NullableType { (given as TypedAST.NullableType).innerType() } else { given }
+    if TypedAST.TypeRules::isSuperType(target as TypedAST.Type, plain) || plain.isNullType() { return absent() }
+    return lambda(node, 0)
+  }
+
+  /** The lambda for a variable that holds a function, or for a function that takes nothing; null for any other argument. */
+  def asLambda(arg: AST.Expression, context: LocalContext): AST.Expression? {
+    if arg is AST.NamedArgument {
+      val named = arg as AST.NamedArgument
+      val value = asLambda(named.value(), context)
+      return if value == null { null } else { new AST.NamedArgument(named.location(), named.name(), value as AST.Expression) }
+    }
+    if !(arg is AST.Id) { return null }
+    val id = arg as AST.Id
+    val arity = arityOf(fixedType(id.name(), context))
+    if arity >= 0 { return lambda(id, arity) }
+    return if giver(id.name(), context) != null { lambda(id, 0) } else { null }
+  }
+
+  /**
+   * The argument lists to try when nothing takes `args`: every such name written as its lambda, then
+   * one name at a time, since `retry(times, load)` wants the value of `times`. Null when there is none.
+   */
+  def functionValues(args: JList[AST.Expression], context: LocalContext): JList[JList[AST.Expression]]? {
+    val every = new ArrayList[AST.Expression](args)
+    val single = new ArrayList[JList[AST.Expression]]()
     for var i: Int = 0; i < args.size(); i++ {
-      val arg = args.get(i)
-      if arg is AST.Id {
-        val arity = arityOf(fixedType((arg as AST.Id).name(), context))
-        if arity >= 0 {
-          if found == null { found = new ArrayList[AST.Expression](args) }
-          found!!.set(i, lambda(arg as AST.Id, arity))
-        }
+      val made = asLambda(args.get(i), context)
+      if made != null {
+        every.set(i, made as AST.Expression)
+        val one = new ArrayList[AST.Expression](args)
+        one.set(i, made as AST.Expression)
+        single.add(one)
       }
     }
-    return found
+    if single.isEmpty() { return null }
+    if single.size() > 1 { single.add(0, every) }
+    return single
   }
 
   def fitting(expected: TypedAST.Type?, candidates: () -> ArrayList[AST.ClosureExpression]): AST.ClosureExpression {

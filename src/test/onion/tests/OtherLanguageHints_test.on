@@ -301,6 +301,16 @@ public:
         assert(text(source + "\n").contains(says), source + ": " + text(source + "\n"))
       }
     }
+
+    test("a class or a default method named as Java does") {
+      assert(text("val e = 1\nprintln(e::class)\n").contains("`e.getClass()`"))
+      assert(text("val e = \"a\"\nprintln(e.class)\n").contains("`x.getClass()`"))
+      assert(text("interface S { def t(): Int = 1 }\nclass Q conforms S { public: override def t(): Int = S.super.t() }\n").contains("`super.m()`"))
+    }
+
+    test("a handler that gives a text") {
+      assert(text("val s = Server::start(0)\ns.get(\"/a\") { req -> \"x\" }\n").contains("`Server::text(s)`"))
+    }
   }
 }
 

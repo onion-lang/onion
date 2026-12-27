@@ -251,6 +251,14 @@ private:
     }
   }
 
+  /** `x.class` and `A.super.m()`, as Java writes them. */
+  internal static def afterDot(found: String, before: String): List[String]? {
+    if !re"\w\s*\.\s*\z".matcher(before).find() { return null }
+    return if found == "class" { hint("x.class", "x.getClass()` / `String::class") }
+      else if found == "super" { hint("A.super.m()", "super.m()") }
+      else { null }
+  }
+
   static def declaration(found: String, expected: String, before: String, sourceLine: String): List[String]? {
     if found == "!" && expected == "\")\"" && Operand.matcher(before).find() { return hint("x!", "x!!") }
     if found == "get" && expected.contains("def") { return hint("get x(): T", "def x(): T") }

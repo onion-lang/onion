@@ -276,6 +276,8 @@ public:
     if lambda != null { return closures.typeClosure(lambda, context, expected) }
     val adapted: AST.ClosureExpression? = references.asInterface(node, expected, context)
     if adapted != null { return closures.typeClosure(adapted, context, expected) }
+    val giver: AST.ClosureExpression? = references.asGiver(node, expected, context)
+    if giver != null { return closures.typeClosure(giver, context, expected) }
     return names.typeIdentifier(node, context)
   }
 
@@ -479,19 +481,28 @@ public:
   /**
    * The call `typeIt` types. Where nothing takes a variable that holds a function, as in
    * `map.computeIfAbsent(key, f)`, it is tried again with `f` as a lambda, which fits a Java interface.
+   * The same goes for `runTwice(load)`, where `load` is a function that takes nothing.
    */
   def withFunctionValues(node: AST.Node, args: java.util.List[AST.Expression], context: LocalContext, typeIt: () -> TypedAST.Term?): TypedAST.Term? {
     val lambdas = references.functionValues(args, context)
     if lambdas == null { return typeIt.call() }
-    notFound.put(node, false)
-    val made = typeIt.call()
-    if !(notFound.remove(node) as Boolean) { return made }
-    val written = new java.util.ArrayList[AST.Expression](args)
-    for var i: Int = 0; i < args.size(); i++ { args.set(i, lambdas!!.get(i)) }
-    val fitted = typing.withSuppressedReporting(() -> typeIt.call())
-    if fitted == null {
-      for var i: Int = 0; i < args.size(); i++ { args.set(i, written.get(i)) }
+    var named = false
+    foreach arg in args { if arg is AST.NamedArgument { named = true } }
+    if named {
+      // A call with names finds its method by them, and reports the argument that does not fit.
+      if typing.withSuppressedReporting(() -> typeIt.call()) != null { return typeIt.call() }
+    } else {
+      notFound.put(node, false)
+      val made = typeIt.call()
+      if !(notFound.remove(node) as Boolean) { return made }
     }
+    val written = new java.util.ArrayList[AST.Expression](args)
+    foreach attempt in lambdas!! {
+      for var i: Int = 0; i < args.size(); i++ { args.set(i, attempt.get(i)) }
+      val fitted = typing.withSuppressedReporting(() -> typeIt.call())
+      if fitted != null { return typeIt.call() }
+    }
+    for var i: Int = 0; i < args.size(); i++ { args.set(i, written.get(i)) }
     return typeIt.call()
   }
   /** Whether [[withFunctionValues]] has another try for a call that found no method, so that nothing is reported yet. */
@@ -625,8 +636,18 @@ public:
   }
   def postUpdate(node: AST.Expression, term: AST.Expression, symbol: String, kind: Object, context: LocalContext): TypedAST.Term =
     ops.typePostUpdate(node, term, symbol, kind, context)
-  def classLiteral(node: AST.ClassLiteral): TypedAST.Term =
-    calls.typeClassLiteral(node)
+  def classLiteral(node: AST.ClassLiteral, context: LocalContext): TypedAST.Term {
+    // `x::class` of a variable: only a type has a class known at compile time.
+    val desc: Object = node.typeRef().desc()
+    if desc is AST.ReferenceType {
+      val name = (desc as AST.ReferenceType).name()
+      if references.isVariable(name, context) && typing.withSuppressedReporting(() -> typing.mapFrom(node.typeRef())) == null {
+        host.report(SemanticError::CLASS_NOT_FOUND, node.typeRef(), Items::of(name, new String[0], "classOfValue"))
+        return Absent::noTerm()
+      }
+    }
+    return calls.typeClassLiteral(node)
+  }
   def superMethodCall(node: AST.SuperMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     references.inArguments(node.argsList(), context)
     return calls.typeSuperMethodCall(node, context, expected)

@@ -667,6 +667,8 @@ public:
     if found == "yield" && has(YieldExpression, context) && !yieldNamed(expected, context, before) {
       return ["error.parsing.hint.yield_not_supported"]
     }
+    val member = OtherLanguageForms::afterDot(found, before)
+    if member != null { return member }
     if ReservedWords.contains(found) && (expected.contains("<ID>") || expected.contains("<QUOTED_ID>")) {
       return ["error.parsing.hint.reserved_word_identifier", found]
     }

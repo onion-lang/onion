@@ -400,6 +400,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if isClassNamed(actual, "java.lang.String") {
       if wanted == "Int" || wanted == "Long" || wanted == "Double" { return format1(message("suggestion.textToNumber"), wanted as String) }
       if isListOfText(expected) { return message("suggestion.textForList") }
+      if isClassNamed(strip(expected), "onion.Server$Response") { return format1(message("suggestion.writeInstead"), "Server::text(s)` / `Server::json(s)` / `Server::html(s)") }
       return null
     }
     if wanted != null && conversionName(strip(actual)) != null { return format1(message("suggestion.numericConversion"), wanted as String) }
@@ -714,6 +715,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       }
     if name == "Array" || name.startsWith("Array[") {
       return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), "Int[]` / `List[Int]"))
+    }
+    if items.length > 2 && same(items[2], "classOfValue") {
+      return appendSuggestion(baseMessage, format1(message("suggestion.writeInstead"), name + ".getClass()"))
     }
     val foreign = foreignTypeName(name)
     if foreign != null { suggestion = format1(message("suggestion.didYouMean"), foreign as String) }

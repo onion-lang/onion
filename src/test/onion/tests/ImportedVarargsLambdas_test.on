@@ -1,0 +1,24 @@
+import { regression.CompilerSuite }
+
+/** `assertAll({ -> f() }, { -> g() })`, imported by name from a class of another file. */
+class ImportedVarargsLambdasSpec extends CompilerSuite {
+  static val CHECKS: String = "module lib\ninterface Step { def run(): void }\n" +
+    "class Checks { public: static def steps(name: String, all: Step...): Int = 10 + all.length; static def steps(all: Step...): Int = all.length }\n"
+
+  def inFiles(call: String): List[String] =
+    presentCodes(errorsIn(["Checks.on": CHECKS, "Main.on": "import { lib.Checks::* }\n" + call]))
+
+public:
+  def this {
+    test("lambdas fill an imported function's varargs of an interface") {
+      assertEquals([], inFiles("println(steps({ -> println(1) }, { -> println(2) }))\nprintln(steps(\"both\", () -> println(1)))"))
+    }
+
+    test("an argument that fits nothing is still an error, and so is one inside the lambda") {
+      assertEquals(["E0005"], inFiles("println(steps(() -> println(1), 3))"))
+      assertEquals(["E0000"], inFiles("println(steps(() -> { val x: Int = \"a\" }))"))
+    }
+  }
+}
+
+new ImportedVarargsLambdasSpec().run()

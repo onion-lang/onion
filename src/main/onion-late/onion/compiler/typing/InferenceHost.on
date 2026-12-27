@@ -29,8 +29,7 @@ public:
     val items = new Object[2]
     items[0] = left
     items[1] = right
-    if finalInference { typing.reportBoundError(call, error, node, items) }
-    else { typing.report(error, node, items) }
+    typing.report(error, node, items)
   }
 
   /** What the receiver gives its class's type parameters. */

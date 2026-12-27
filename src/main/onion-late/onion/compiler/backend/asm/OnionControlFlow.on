@@ -3,6 +3,7 @@ module onion.compiler.backend.asm
 import {
   java.util.ArrayList
   onion.compiler.ClosureLocalBinding
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   org.objectweb.asm.Label
   org.objectweb.asm.Opcodes
@@ -109,7 +110,7 @@ public:
       // A wrapped statement (`throw`/`return`/`break`/`continue`) has transferred
       // control and left nothing. A bottom-typed value (an erased generic call whose
       // type argument was inferred as bottom) does leave a reference (#314).
-      if !(term is TypedAST.StatementTerm) { gen.pop() }
+      if !OnionTermScans::jumpsAway(term) { gen.pop() }
     } else if tp === TypedAST.BasicType::VOID {
       // nothing on the stack
     } else if tp === TypedAST.BasicType::LONG || tp === TypedAST.BasicType::DOUBLE {
@@ -190,7 +191,7 @@ public:
       // A bottom-typed statement term has already transferred control on every path
       // (its inner `return`/`throw`), each running the pending finallies itself. The
       // stack is empty after it: an `areturn` here would underflow it.
-      if term is TypedAST.StatementTerm && term.`type`().isBottomType() { return }
+      if term.`type`().isBottomType() && OnionTermScans::jumpsAway(term) { return }
     }
     if !finallyStack.isEmpty() {
       // Run the enclosing finally blocks before returning; the result waits in a local.

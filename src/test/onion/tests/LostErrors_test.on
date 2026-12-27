@@ -1,0 +1,68 @@
+import { regression.CompilerSuite }
+
+/**
+ * An argument is often typed only to try it out first. An error inside it must not disappear
+ * when that try is what the program ends up using.
+ */
+class LostErrorsSpec extends CompilerSuite {
+  static val FUNCTIONS: String =
+    "def f(a: Int): Int = a\n" +
+    "def g(a: Int, b: Int = 2): Int = a + b\n" +
+    "def all(a: String, rest: Object...): Int = rest.length\n" +
+    "def same[T](a: List[T]): List[T] = a\n" +
+    "class Box[A](val a: A) {}\n"
+  /** Places a value may stand, with `@` for the value: an `Int` whose block has an error. */
+  static val PLACES: List[String] = [
+    "f(f(@))", "g(@, f(1))", "g(1, g(@))", "all(\"a\", all(\"b\", @))", "f(java.lang.Math::min(@, 1))",
+    "same[Int](same[Int]([@]))", "same([@])", "new Box(@)", "new Box[Int](f(@))", "new Box(new Box(@))",
+    "[1].map { x -> f(f(@)) }", "[\"+\": (a: Int) -> a + @]", "\"a\".substring(f(@))", "Option::some(@)"
+  ]
+  static val BLOCKS: List[String] = [
+    "(if true { val q: Int = \"s\"; 1 } else { 1 })",
+    "(() -> { val q: Int = \"s\"; 1 }).call()",
+    "(try { val q: Int = \"s\"; 1 } catch e: Exception { 1 })",
+    "(1 match { case 1 => { val q: Int = \"s\"; 1 } case _ => 1 })"
+  ]
+
+public:
+  def this {
+    foreach place in PLACES {
+      test("an error inside an argument is reported: " + place) {
+        foreach block in BLOCKS {
+          val program = FUNCTIONS + "println(" + place.replace("@", block) + ")\n"
+          assertEquals(errorCodes(program, "Lost.on", 10), ["E0000"])
+        }
+      }
+    }
+
+    test("the same places compile with a value that is right") {
+      foreach place in PLACES {
+        val program = FUNCTIONS + "println(" + place.replace("@", "(if true { val q: Int = 1; q } else { 1 })") + ")\n"
+        assertEquals(errorCodes(program, "Right.on", 10), [])
+      }
+    }
+
+    test("an attempt that is given up leaves no error behind") {
+      val program = "def h(f: Int -> Int): Int = f(1)\ndef h(f: String -> Int, s: String): Int = f(s)\n" +
+        "println(h { x -> val y: Int = x; y + 1 })\n" +
+        "println([1, 2].fold([]) { acc, x -> acc + [x] })\n" +
+        "val xs: List[Double] = [1, 2.5]\nprintln(xs)\n"
+      assertEquals(errorCodes(program, "GivenUp.on", 10), [])
+    }
+
+    test("a function without a value cannot be compared") {
+      foreach op in ["==", "!=", "==="] {
+        assertEquals(errorCodes("def v(): void {}\nprintln(\"a\" #{op} v())\n", "Void.on", 10), ["E0001"])
+        assertEquals(errorCodes("def v(): void {}\nprintln(v() #{op} null)\n", "Void.on", 10), ["E0001"])
+      }
+    }
+
+    test("a bare return names the type it lacks") {
+      val text = messages("def f(): Int { return }\n", "Bare.on", 10, "\n")
+      assert(text.contains("Int"), text)
+      assertEquals(errorCodes("def f(): Int { return }\n", "Bare.on", 10), ["E0020"])
+    }
+  }
+}
+
+new LostErrorsSpec().run()

@@ -11,6 +11,7 @@ import {
   onion.compiler.LocalContext
   onion.compiler.Location
   onion.compiler.SemanticError
+  onion.compiler.OnionTermScans
   onion.compiler.TypedAST
   onion.compiler.Types::*
 }
@@ -323,7 +324,7 @@ public:
   }
 
   def assignBranch(node: AST.Node, term: TypedAST.Term, resultVar: ClosureLocalBinding, resultType: TypedAST.Type): TypedAST.ActionStatement {
-    if term.`type`().isBottomType() { return termToStatement(node, term) }
+    if term.`type`().isBottomType() && OnionTermScans::jumpsAway(term) { return termToStatement(node, term) }
     val assigned: TypedAST.Term? = host.processAssignable(node, resultType, term)
     if assigned == null { return new TypedAST.NOP(node.location()) }
     return host.setLocalStatement(startOf(node), resultVar, assigned as TypedAST.Term)

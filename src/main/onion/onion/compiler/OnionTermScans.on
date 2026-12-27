@@ -196,6 +196,18 @@ public:
     return found as TypedAST.ClassType
   }
 
+  /**
+   * Whether a term whose type is the bottom type has gone elsewhere (`throw`, `return`) and left
+   * nothing. An erased call whose type argument is the bottom type leaves a reference instead (#314).
+   */
+  static def jumpsAway(term: Object): Boolean {
+    if term is TypedAST.Begin {
+      val parts = (term as TypedAST.Begin).terms()
+      return parts.length > 0 && jumpsAway(parts[parts.length - 1])
+    }
+    return term is TypedAST.StatementTerm
+  }
+
   static def isNode(child: Object?): Boolean = child is TypedAST.Term || child is TypedAST.ActionStatement
 
 private:

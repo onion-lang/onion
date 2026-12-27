@@ -1,0 +1,63 @@
+module onion.compiler.typing.session
+
+import {
+  java.util.ArrayList
+  java.util.IdentityHashMap
+  onion.compiler.TypedAST
+}
+
+/**
+ * The errors found while an expression was only tried out, so that none is lost when the
+ * result is used after all.
+ *
+ * An error waits in a queue with the depth of the try it was found in. The innermost
+ * expression typed at that depth that still gives a term takes it: the term says something
+ * wrong. A try that ends drops what nobody took: its caller saw it fail. When a term is
+ * used, the errors of the terms inside it are reported.
+ */
+final class MutedErrors {
+  val waiting: ArrayList[Waiting] = new ArrayList[Waiting]()
+  val byTerm: IdentityHashMap[Object, List[Runnable]] = new IdentityHashMap[Object, List[Runnable]]()
+
+  record Waiting(depth: Int, problem: Runnable)
+
+public:
+  def this {}
+
+  def add(depth: Int, problem: Runnable): void { waiting.add(new Waiting(depth, problem)) }
+  def mark(): Int = waiting.size()
+
+  /** Ends a try: what is left since `mark` belongs to an attempt that failed. */
+  def dropSince(mark: Int): void {
+    if waiting.size() > mark { waiting.subList(mark, waiting.size()).clear() }
+  }
+
+  /** What waits since `mark`, for an attempt whose failure is remembered. */
+  def since(mark: Int): List[Runnable] {
+    val found = new ArrayList[Runnable]()
+    for var i: Int = mark; i < waiting.size(); i++ { found.add(waiting.get(i).problem()) }
+    return found
+  }
+
+  /** `term` came out although something in it is wrong. */
+  def giveTo(term: TypedAST.Term, mark: Int): void {
+    if waiting.size() <= mark { return }
+    val problems = since(mark)
+    dropSince(mark)
+    attach(term, problems)
+    // A conversion may keep only the parts of a block or a lambda.
+    if term is TypedAST.Begin { foreach part in (term as TypedAST.Begin).terms() { attach(part, problems) } }
+    if term is TypedAST.StatementTerm { attach((term as TypedAST.StatementTerm).statement(), problems) }
+    if term is TypedAST.NewClosure { attach((term as TypedAST.NewClosure).block(), problems) }
+  }
+
+  def isEmpty(): Boolean = byTerm.isEmpty()
+  /** The errors of this very node, handed out once; null when it has none. */
+  def takeOf(node: Object): List[Runnable]? = byTerm.remove(node)
+
+private:
+  def attach(node: Object, problems: List[Runnable]): void {
+    val known: List[Runnable]? = byTerm.get(node)
+    if known == null { byTerm.put(node, new ArrayList[Runnable](problems)) } else { known!!.addAll(problems) }
+  }
+}

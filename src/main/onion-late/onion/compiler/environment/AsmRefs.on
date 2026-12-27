@@ -357,6 +357,11 @@ public:
       return names!!.get(m.name + m.desc)
     }
 
+    /** The class this one is declared in; null for a top-level class. */
+    def enclosing(): TypedAST.ClassType? {
+      val at = className.lastIndexOf("$")
+      return if at <= 0 { null } else { table.loadOrNull(className.substring(0, at)) }
+    }
     def name(): String = className
     def isInterface(): Boolean = (node.access & Opcodes::ACC_INTERFACE) != 0
     def modifier(): Int {

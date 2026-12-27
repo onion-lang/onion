@@ -346,33 +346,33 @@ public:
 
   def withSuppressedReporting[A](block: Supplier[A]): A {
     val context = current()
+    val mark = context.mutedErrors.mark()
     context.setReportingSuppressed(context.reportingSuppressed() + 1)
     try { return block.get() }
-    finally { context.setReportingSuppressed(context.reportingSuppressed() - 1) }
-  }
-
-  /** A rejected overload may leave a bound error behind. Attach each error
-   *  to the corresponding typed term and report only those retained (#2538). */
-  def reportBoundError(call: AST.Node, error: SemanticError, node: AST.Node, items: Object[]): void {
-    if reportingEnabled() { report(error, node, items) }
-    else {
-      val later: Runnable = () -> { report(error, node, items) }
-      current().mutedBoundErrors.add(AST::pair(call, later))
+    finally {
+      context.setReportingSuppressed(context.reportingSuppressed() - 1)
+      context.mutedErrors.dropSince(mark)
     }
   }
 
-  def mutedBoundErrorMark(): Int = current().mutedBoundErrors.size()
-  def claimMutedBoundErrors(mark: Int, node: AST.Node, term: TypedAST.Term?): void =
-    current().claimMutedBoundErrors(mark, node, term)
-  def reportBoundErrorsKeptIn(term: TypedAST.Term): void {
-    val kept = current().boundErrorsByTerm
-    if !kept.isEmpty() && reportingEnabled() {
-      new OnionTermScans().exists(term, true, true, (node: Object) -> {
-        val errors = kept.remove(node)
-        if errors != null { foreach error in errors { error.run() } }
-        kept.isEmpty()
-      })
-    }
+  /** Reports the errors that were muted while `node`, which the program now uses, was only tried out. */
+  def reportErrorsKeptIn(node: Object): void {
+    val muted = current().mutedErrors
+    if muted.isEmpty() || !reportingEnabled() { return }
+    new OnionTermScans().exists(node, true, true, (inner: Object) -> {
+      val problems = muted.takeOf(inner)
+      if problems != null { foreach problem in problems { problem.run() } }
+      muted.isEmpty()
+    })
+  }
+  def mute(problem: Runnable): void {
+    val context = current()
+    context.mutedErrors.add(context.reportingSuppressed(), problem)
+  }
+  def mutedErrors(): onion.compiler.typing.session.MutedErrors = current().mutedErrors
+  /** Lets the failure of a try that is remembered count again in this one. */
+  def muteAgain(problems: List[Runnable]): void {
+    foreach problem in problems { mute(problem) }
   }
 
   /** Flush at the outermost scope only, once all F-bounds are available. */
@@ -400,10 +400,12 @@ public:
   def deferBoundCheck(check: Runnable): void { current().deferredBoundChecks.add(check) }
 
   def report(error: SemanticError, node: AST.Node, items: Object[]): void {
+    if !reportingEnabled() { mute(() -> { report(error, node, items) }) }
     if diagnostics.enabled() && cascades(error, items) { diagnostics.noteAccounted() }
     else { diagnostics.report(error, node.location(), items, InPlaceSort::note(node, items)) }
   }
   def report(error: SemanticError, location: Location, items: Object[]): void {
+    if !reportingEnabled() { mute(() -> { report(error, location, items) }) }
     if diagnostics.enabled() && cascades(error, items) { diagnostics.noteAccounted() }
     else { diagnostics.report(error, location, items) }
   }

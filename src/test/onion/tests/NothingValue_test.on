@@ -1,0 +1,28 @@
+import { regression.ShellSuite }
+
+/** A call whose type argument is settled by a `throw` leaves a value to the JVM, where a `throw` itself leaves none. */
+class NothingValueSpec extends ShellSuite {
+  static val THROWS: String = "(do[Option] { x <- Option::some(3); yield (throw new Exception(\"a\")) }).get()"
+public:
+  def this {
+    test("such a call is a branch of an if, a match and a try") {
+      val program = "def go(c: Boolean): String {\n" +
+        "  val a: String = if c { \"ok\" } else { " + THROWS + " }\n" +
+        "  val n: Int = if c { 1 } else { println(1); " + THROWS + " }\n" +
+        "  val m: Int = c match { case true => 2 case _ => " + THROWS + " }\n" +
+        "  val t: Int = try { 3 } catch e: Exception { " + THROWS + " }\n" +
+        "  if !c { " + THROWS + "; println(3) }\n" +
+        "  return a + n + m + t\n}\nprintln(go(true))\ntry { println(go(false)) } catch e: Exception { println(\"thrown\") }\n"
+      assertEquals(captureScript(program, "None", []).output().trim(), "ok123\nthrown")
+    }
+
+    test("such a call is the default of a record's component") {
+      val program = "record R(host: String = \"l\", port: Int = " + THROWS + ") { shape doc = json }\n" +
+        "println(R::doc().parse(\"{\\\"port\\\": 1}\"))\ntry { println(R::doc().parse(\"{}\")) } catch e: Exception { println(\"thrown\") }\n"
+      val output = captureScript(program, "None", []).output()
+      assert(output.contains("port=1") && output.contains("thrown"), output)
+    }
+  }
+}
+
+new NothingValueSpec().run()

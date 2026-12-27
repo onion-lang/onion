@@ -88,6 +88,7 @@ println(Map.Entry::class.getName())         // "java.util.Map$Entry"
 
 - 型は `Class[T]` です。ジェネリッククラスは raw クラス（型引数のないクラス）になります。`List::class` は Java の `List.class` と同じです。
 - 配列にも書けます。`Int[]::class` は Java の `int[].class`、`String[]::class` は `String[].class` です。
+- ジェネリックなクラスの配列は、型引数なしで作れます。`new Class[0]` の型は `Class[?][]` です。
 - 基本型は、そのボックス化クラスを指します。`Int::class` は `java.lang.Integer` です。
   プリミティブのクラス（`int.class`）には `JInteger::TYPE` を使います。
 - 値は定数です（`ldc` 命令ひとつ）。実行時にクラス名で検索することはありません。

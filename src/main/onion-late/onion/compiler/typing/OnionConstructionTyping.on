@@ -814,8 +814,18 @@ public:
     return Absent::noTerm()
   }
 
+  /** The `Class` of `new Class[0]` as `Class[?]`: an array holds no type arguments, so none are asked for. */
+  def arrayElement(written: AST.TypeNode): AST.TypeNode {
+    if !(written.desc() is AST.ReferenceType) { return written }
+    val bare: TypedAST.Type? = host.mapFromQuietly(written)
+    if !isBareGeneric(bare) { return written }
+    val any = new java.util.ArrayList[AST.TypeDescriptor]()
+    foreach parameter in (bare as TypedAST.ClassType).typeParameters() { any.add(new AST.WildcardType(null, null)) }
+    return new AST.TypeNode(written.location(), new AST.ParameterizedType(written.desc(), any), written.isRelaxed())
+  }
+
   def typeNewArray(node: AST.NewArray, context: LocalContext): TypedAST.Term {
-    val typeRef: TypedAST.Type? = host.mapFromDeclared(node.typeRef())
+    val typeRef: TypedAST.Type? = host.mapFromDeclared(arrayElement(node.typeRef()))
     val untypedArgs = expressions(node.argsList())
     val parameters: TypedAST.Term[]? = host.typedTerms(untypedArgs, context)
     if typeRef == null || parameters == null { return Absent::noTerm() }

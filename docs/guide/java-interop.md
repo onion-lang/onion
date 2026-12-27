@@ -183,6 +183,7 @@ println(Map.Entry::class.getName())         // "java.util.Map$Entry"
 
 - The type is `Class[T]`. A generic class gives its raw class: `List::class` is `List.class` in Java.
 - An array has a class, too: `Int[]::class` is `int[].class`, and `String[]::class` is `String[].class`.
+- A new array of a generic class needs no type arguments: `new Class[0]` is a `Class[?][]`.
 - A basic type names its boxed class: `Int::class` is `java.lang.Integer`.
   For the primitive class (`int.class`), use `JInteger::TYPE`.
 - The value is a constant (one `ldc` instruction), so no class is looked up by name at run time.

@@ -38,6 +38,7 @@ protected:
     expect(K::LBRACE)
     val methods = new ArrayList[AST.MethodDeclaration]()
     while kind(1) != K::RBRACE {
+      begins(LayoutMarks::STATEMENT)
       val mset = if isModifierKind(kind(1)) { modifiers() } else { 0 }
       methods.add(methodDecl(mset))
     }
@@ -51,6 +52,7 @@ protected:
     expect(K::LBRACE)
     val methods = new ArrayList[AST.MethodDeclaration]()
     while kind(1) != K::RBRACE {
+      begins(LayoutMarks::STATEMENT)
       val mset = if isModifierKind(kind(1)) { modifiers() } else { 0 }
       methods.add(methodDecl(mset))
     }
@@ -219,6 +221,7 @@ protected:
     val members = new ArrayList[AST.MemberDeclaration]()
     // A body may open with a clause (`invariant n >= 0`); then the section starts at the first member.
     while typeClauseAhead() { typeClause() }
+    begins(LayoutMarks::STATEMENT)
     var mset: Int = optionalModifiers()
     var location: Location? = null
     if nestedTypeStart() {
@@ -229,6 +232,7 @@ protected:
       location = first.location()
     }
     while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+      begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
       } else {
@@ -241,6 +245,7 @@ protected:
   }
 
   def accessSection(): AST.AccessSection {
+    begins(LayoutMarks::SECTION)
     val t = next()
     var sectionType: Int = 0
     if t.kind == K::K_PUBLIC {
@@ -256,6 +261,7 @@ protected:
     expect(K::COLON)
     val members = new ArrayList[AST.MemberDeclaration]()
     while isMemberStart(kind(1)) || typeClauseAhead() || nestedTypeStart() {
+      begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
       } else {
@@ -595,6 +601,7 @@ protected:
     if kind(1) == K::LBRACE {
       next()
       while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+        begins(LayoutMarks::STATEMENT)
         if typeClauseAhead() {
           typeClause()
         } else if nestedTypeAfterModifiers() {
@@ -636,6 +643,7 @@ protected:
     val signatures = new ArrayList[AST.MethodDeclaration]()
     beginTypeClauses()
     while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+      begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
       } else if nestedTypeAfterModifiers() {
@@ -657,6 +665,7 @@ protected:
 
   /** `shape doc = json` or `shape line = re"..."`. */
   def shapeClause(): AST.ShapeClause {
+    begins(LayoutMarks::STATEMENT)
     next()
     val st = expect(K::ID)
     expect(K::ASSIGN)
@@ -710,6 +719,7 @@ protected:
   }
 
   def enumCaseConstant(): AST.EnumConstant {
+    begins(LayoutMarks::STATEMENT)
     expect(K::K_CASE)
     val name = id()
     val fields = parenthesizedArgs()
@@ -717,6 +727,7 @@ protected:
   }
 
   def enumConstant(): AST.EnumConstant {
+    begins(LayoutMarks::STATEMENT)
     val name = id()
     val args = parenthesizedTerms()
     return AST::enumConstant(p(name), c(name), args)
@@ -749,6 +760,7 @@ protected:
       val t = next()
       anns.add(new AST.Annotation(p(t), t.image.substring(1)))
       eols()
+      begins(LayoutMarks::STATEMENT) // the next annotation, or what they are on
     }
     return anns
   }
@@ -857,6 +869,7 @@ protected:
 
   /** Reads one `invariant e` / `history e` clause into the buffers; the expression ends at the line. */
   def typeClause(): void {
+    begins(LayoutMarks::STATEMENT)
     // A member declaration pairs enterSection() with the leaveSection() inside eosOrBlockEnd();
     // a clause is a member of the body in that respect, so it keeps the pair.
     enterSection()
@@ -963,6 +976,7 @@ protected:
     expect(K::LBRACE)
     enterOperand()
     if kind(1) == K::K_PUBLIC && kind(2) == K::COLON {
+      begins(LayoutMarks::SECTION)
       next()
       next()
     }
@@ -971,6 +985,7 @@ protected:
     val fields = new ArrayList[AST.FieldDeclaration]()
     val methods = new ArrayList[AST.AnonymousMethod]()
     while kind(1) == K::K_VAL || kind(1) == K::K_VAR || kind(1) == K::K_DEF || kind(1) == K::K_OVERRIDE {
+      begins(LayoutMarks::STATEMENT)
       if kind(1) == K::K_VAL || kind(1) == K::K_VAR { fields.add(fieldDecl(0)) } else { methods.add(anonymousMethod()) }
     }
     recordExpected4(K::K_VAL, K::K_VAR, K::K_DEF, K::K_OVERRIDE)

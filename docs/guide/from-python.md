@@ -156,7 +156,7 @@ module in the [standard library](../reference/stdlib.md).
 | `venv` | Not needed. Each project names its own libraries |
 | PyPI | [Maven Central](https://central.sonatype.com), and `onion search` for Onion libraries |
 | `pytest` | `onion test`. See [Testing](testing.md) |
-| `black` | `onion fmt`, which changes spacing only |
+| `black` | `onion fmt`; it never moves a line break |
 | `pdb` | A JVM debugger. See [Debugging](debugging.md) |
 
 ## Next Steps

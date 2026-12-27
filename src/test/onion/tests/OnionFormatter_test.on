@@ -1,5 +1,6 @@
 import {
   java.nio.file.Files
+  onion.compiler.parser.OnionParser
   onion.tools.format.OnionFormatter
   regression.CorpusSuite
 }
@@ -8,6 +9,10 @@ class OnionFormatterSpec extends CorpusSuite {
   def formatted(source: String): String = OnionFormatter::format(source).text()
 
   def breaks(source: String): Int = source.length() - source.replace("\n", "").length()
+
+  /** The parsed program without its positions. */
+  def program(source: String): String =
+    OnionParser::parse(source).toString().replaceAll("Location\\[[^\\]]*\\]|Location\\([^)]*\\)|\\b\\d+:\\d+|@[0-9a-f]+", "")
 
 public:
   def this {
@@ -34,9 +39,63 @@ public:
       }
     }
 
-    test("leaves indentation exactly as the author wrote it") {
-      val source = "class C {\n" + "public:\n" + "        def f(): Int {\n" + "  return 1\n" + "        }\n" + "}\n"
+    test("indents a member and its statements by the block they are in") {
+      assertEquals(formatted("class C {\n  public:\n        def f(): Int {\n  return 1\n        }\n}\n"),
+        "class C {\npublic:\n  def f(): Int {\n    return 1\n  }\n}\n")
+    }
+
+    test("indents cases and else") {
+      assertEquals(formatted("n match {\ncase 1 =>\nf()\ncase _ => g()\n}\nif a {\nf()\n  } else {\n      g()\n  }\n"),
+        "n match {\n  case 1 =>\n    f()\n  case _ => g()\n}\nif a {\n  f()\n} else {\n  g()\n}\n")
+    }
+
+    test("puts a comment with the code below it, or in the block that ends") {
+      assertEquals(formatted("def f(): void {\n// one\ng()\n// two\n}\n"),
+        "def f(): void {\n  // one\n  g()\n  // two\n}\n")
+    }
+
+    test("moves the continuation of a statement along with it") {
+      assertEquals(formatted("def f(): Int {\nval n = first +\n        second\nn\n}\n"),
+        "def f(): Int {\n  val n = first +\n          second\n  n\n}\n")
+    }
+
+    test("puts a space around an operator, not after a sign") {
+      assertEquals(formatted("val n=a+b*-c\n"), "val n = a + b * -c\n")
+      assertEquals(formatted("val xs=[1,2]\n"), "val xs = [1, 2]\n")
+    }
+
+    test("keeps the indentation of a file that does not parse") {
+      val source = "class C {\n        def f( {\n  x\n"
       assertEquals(formatted(source), source)
+    }
+
+    test("keeps an escape as it is spelled") {
+      val source = "val bom = \"\\uFEFF\\u0041\"\n"
+      assertEquals(formatted(source), source)
+      assertEquals(formatted(source.replace(" = ", "=")), source)
+    }
+
+    test("keeps the line ends of Windows") {
+      assertEquals(formatted("if a {\r\nf()\r\n}\r\n"), "if a {\r\n  f()\r\n}\r\n")
+    }
+
+    test("formatting every run/ sample leaves the same program") {
+      foreach path in samples {
+        val source = Files::readString(path)
+        assert(program(formatted(source)) == program(source), path.toString())
+      }
+    }
+
+    test("finds the indentation of every run/ sample again after it was lost") {
+      foreach path in samples {
+        val source = Files::readString(path)
+        // Lines inside a text or a comment of several lines are content.
+        if source.contains("\"\"\"") || source.contains("/*") { continue }
+        val flat = source.split("\n", -1).toList.map { line -> line.stripLeading() }.join("\n")
+        val once = formatted(flat)
+        assert(program(once) == program(source), path.toString())
+        assert(formatted(once) == once, path.toString())
+      }
     }
 
     test("keeps a line that continues an expression where the author put it") {
@@ -45,7 +104,7 @@ public:
     }
 
     test("keeps a method chain aligned as written") {
-      val source = "val open = bookings.filter { b => b.active() }\n      .map { b => b.id() }\n"
+      val source = "val open = bookings.filter { b -> b.active() }\n      .map { b -> b.id() }\n"
       assertEquals(formatted(source), source)
     }
 
@@ -58,8 +117,8 @@ public:
       assertEquals(formatted(source), source)
     }
 
-    test("keeps tabs, which an early version silently expanded to eight spaces") {
-      assertEquals(formatted("import {\n\tjava.util.*\n}\n"), "import {\n\tjava.util.*\n}\n")
+    test("indents with spaces where the author used tabs") {
+      assertEquals(formatted("import {\n\tjava.util.*\n}\n"), "import {\n  java.util.*\n}\n")
     }
 
     test("adds the newline a file is missing at its end") {

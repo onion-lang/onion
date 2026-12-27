@@ -178,6 +178,7 @@ protected:
   }
 
   def moduleDecl(): AST.ModuleDeclaration {
+    begins(LayoutMarks::STATEMENT)
     enterSection()
     val t1 = expect(K::K_MODULE)
     val sb = new StringBuilder()
@@ -191,6 +192,7 @@ protected:
   }
 
   def importDecl(): AST.ImportClause {
+    begins(LayoutMarks::STATEMENT)
     val t = expect(K::K_IMPORT)
     expect(K::LBRACE)
     val imports = new ArrayList[AST.Pair[String, String]]()
@@ -198,6 +200,7 @@ protected:
     val places = new java.util.HashMap[String, Location]()
     while kind(1) != K::RBRACE {
       enterSection()
+      begins(LayoutMarks::STATEMENT)
       val place = p(peek(1))
       val sb = new StringBuilder()
       // (import_id ".")+ : at least one dotted prefix
@@ -244,12 +247,14 @@ protected:
   /** `import syntax { timing.seconds; timing.* }`, any number of them. */
   def syntaxImports(tops: ArrayList[AST.Toplevel]): void {
     while kind(1) == K::K_IMPORT && kind(2) == K::ID && image(2) == "syntax" && kind(3) == K::LBRACE {
+      begins(LayoutMarks::STATEMENT)
       val t = next()
       next()
       next()
       val names = new ArrayList[String]()
       while kind(1) != K::RBRACE {
         enterSection()
+        begins(LayoutMarks::STATEMENT)
         val sb = new StringBuilder(c(id()))
         var more = kind(1) == K::DOT
         while more {
@@ -376,6 +381,7 @@ protected:
   }
 
   def topLevel(): AST.Toplevel {
+    begins(LayoutMarks::STATEMENT)
     val k = kind(1)
     val img = image(1)
     if img == "break" || img == "continue" { return topLevelElement() }
@@ -422,6 +428,19 @@ protected:
 
 public:
   def this(text: String) : this(text, 0, 0) { }
+
+  /** The statements, members and `case`s begin at these places; null when the text does not parse. */
+  static def layoutOf(text: String): LayoutMarks? {
+    val parser = new OnionFastParser(text)
+    val marks = new LayoutMarks()
+    parser.layout = marks
+    try {
+      parser.unit()
+    } catch e: OnionParser.Fail {
+      return null
+    }
+    return marks
+  }
 
   /** Collect several syntax errors per file instead of failing on the first: `unit()` then
    *  resynchronizes at the next top-level declaration after each error, and returns a partial

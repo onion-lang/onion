@@ -1,6 +1,6 @@
 # コーディング規約
 
-ほかの人がすぐに読める Onion の書き方です。空白は `onion fmt` が整えます。それ以外の決まりを、ここに
+ほかの人がすぐに読める Onion の書き方です。字下げと空白は `onion fmt` が整えます。それ以外の決まりを、ここに
 まとめます。
 
 ## 名前
@@ -127,7 +127,7 @@ out of range: 99999
 ## 道具に検査させる
 
 ```bash
-onion fmt                         # src/ と tests/ の空白を整える
+onion fmt                         # src/ と tests/ の字下げと空白を整える
 onion fmt --check                 # CI で使う。整っていなければ失敗する
 onion check --deny-warnings       # 警告をすべてエラーにする
 ```

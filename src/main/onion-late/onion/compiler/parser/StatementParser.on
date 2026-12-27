@@ -66,6 +66,7 @@ protected:
   }
 
   def blockElement(): AST.BlockElement {
+    begins(LayoutMarks::STATEMENT)
     if kind(1) == K::ID && image(2) == ":" &&
         (image(3) == "while" || image(3) == "for" || image(3) == "foreach" || image(3) == "do") {
       val lbl = id()
@@ -516,6 +517,7 @@ protected:
       throw fail()
     }
     while kind(1) == K::K_CASE && otherwise == null {
+      begins(LayoutMarks::CASE)
       val start = next()
       val patterns = matchPatterns()
       if rawAt(rawIndexSkippingEol(0)).kind == K::FATARROW { eols() }

@@ -150,15 +150,15 @@ public:
     test("Regex is available without imports") {
       assert(read("src/main/onion/onion/Regex.on").contains("can be used without import"))
     }
-    test("formatter preserves a leading tab") {
+    test("formatter indents with spaces where a tab was") {
       val source = "import {\n\tjava.util.*\n}\n"
-      assertEquals(onion.tools.format.OnionFormatter::format(source).text(), source)
+      assertEquals(onion.tools.format.OnionFormatter::format(source).text(), "import {\n  java.util.*\n}\n")
     }
-    test("English server docs agree with tab preservation") {
-      assert(!read("docs/tools/language-server.md").contains("converts leading tabs to spaces"))
+    test("English docs say that a leading tab becomes spaces") {
+      assert(read("docs/tools/project-cli.md").contains("| A tab at the start of a line | Becomes spaces |"))
     }
-    test("Japanese server docs agree with tab preservation") {
-      assert(!read("docs/ja/tools/language-server.md").contains("行頭のタブをスペースに変換"))
+    test("Japanese docs say that a leading tab becomes spaces") {
+      assert(read("docs/ja/tools/project-cli.md").contains("| 行頭のタブ | 空白になります |"))
     }
   }
 }

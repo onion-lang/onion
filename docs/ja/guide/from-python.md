@@ -156,7 +156,7 @@ ANN
 | `venv` | 不要。使うライブラリはプロジェクトごとに書きます |
 | PyPI | [Maven Central](https://central.sonatype.com)。Onion のライブラリは `onion search` で探せます |
 | `pytest` | `onion test`。[テスト](testing.md)を参照 |
-| `black` | `onion fmt`。変えるのは空白だけです |
+| `black` | `onion fmt`。改行は動かしません |
 | `pdb` | JVM のデバッガ。[デバッグ](debugging.md)を参照 |
 
 ## 次のステップ

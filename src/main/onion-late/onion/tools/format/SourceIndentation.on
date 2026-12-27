@@ -1,0 +1,247 @@
+module onion.tools.format
+
+import {
+  java.util.ArrayList
+  onion.compiler.parser.LayoutMarks
+}
+
+/** An open bracket, or the file itself: what the lines inside it are measured from. */
+final class IndentFrame(val bracket: String, val line: Int, val closeLine: Int, val endsLine: Boolean) {
+public:
+  /** The line whose indentation the block's own steps in from; -1 until a line inside asks. */
+  var anchor: Int = -1
+  /** The line the current statement, or the current item of a list, begins on; -1 before the first. */
+  var current: Int = -1
+  /** The last line of the current statement that starts with `if` or `try`; -1 without one. */
+  var branch: Int = -1
+  /** Where the `.map` lines of the current statement stand; -1 before the first. */
+  var chain: Int = -1
+  var inCase: Boolean = false
+  /** How far the items of a list stand in from the line of the bracket; -1 before the first. */
+  var step: Int = -1
+
+  def isBlock: Boolean = bracket == "{"
+}
+
+/**
+ * The indentation of each line, two spaces a block.
+ *
+ * The parser says which tokens begin a statement, a member, a `case` or a section (`LayoutMarks`). A line that
+ * starts with one stands where its block puts it. Any other line goes on with a statement: an expression after
+ * `=`, a `.map` of a chain, an argument. Where those stand is the author's choice, so they keep their distance
+ * from the line they belong to and move with it.
+ */
+final class SourceIndentation(lexemes: List[Lexeme]) {
+  static val STEP: Int = 2
+
+  val all: List[Lexeme] = lexemes
+  /** Of each line that holds something, the index of its first lexeme. */
+  val firsts: ArrayList[Int] = new ArrayList[Int]()
+  /** The indentation of those lines, as written and as it will be. */
+  val old: Int[] = new Int[lexemes.size()]
+  val now: Int[] = new Int[lexemes.size()]
+  /** For an opening bracket, the lexeme that closes it; -1 without one. */
+  val closers: Int[] = new Int[lexemes.size()]
+  val lineOf: Int[] = new Int[lexemes.size()]
+  val frames: ArrayList[IndentFrame] = new ArrayList[IndentFrame]()
+
+  static def isOpening(image: String): Boolean = image == "{" || image == "(" || image == "[" || image == "?["
+  static def isClosing(image: String): Boolean = image == "}" || image == ")" || image == "]"
+
+  def startsLine(i: Int): Boolean = i == 0 || all[i].newlinesBefore > 0
+
+  /** The first token at or after `i` that is no comment; -1 at the end. */
+  def codeAt(i: Int): Int {
+    for var k: Int = i; k < all.size(); k++ { if !all[k].isComment { return k } }
+    return -1
+  }
+
+  /** Whether nothing but a comment follows `i` on its line. */
+  def endsLine(i: Int): Boolean {
+    for var k: Int = i + 1; k < all.size(); k++ {
+      if startsLine(k) { return true }
+      if !all[k].isComment { return false }
+    }
+    return true
+  }
+
+  def measure(): void {
+    val open = new ArrayList[Int]()
+    for var i: Int = 0; i < all.size(); i++ {
+      closers[i] = -1
+      if startsLine(i) {
+        old[firsts.size()] = width(all[i].gapBefore)
+        firsts.add(i)
+      }
+      lineOf[i] = firsts.size() - 1
+      if !all[i].isComment {
+        if isOpening(all[i].image) { open.add(i) }
+        else if isClosing(all[i].image) && !open.isEmpty() { closers[open.remove(open.size() - 1)] = i }
+      }
+    }
+  }
+
+  def top(): IndentFrame = frames[frames.size() - 1]
+
+  /** The code token that starts `line`, past a comment; -1 when it is a comment only. */
+  def firstCode(line: Int): Int {
+    val k = codeAt(firsts[line])
+    return if k >= 0 && lineOf[k] == line { k } else { -1 }
+  }
+
+  static def opensBlock(image: String): Boolean =
+    continuesChain(image) || image == "if" || image == "try" || image == "foreach" || image == "for" || image == "while"
+
+  static def continuesChain(image: String): Boolean = image == "." || image == "?." || image == "|>"
+
+  /**
+   * The line a block steps in from. It is mostly the line of its `{`, but `if a ||` may have `b {` below it, and
+   * a call its last argument. The `}` as the author placed it tells which; without that, the statement does.
+   */
+  def anchorOf(depth: Int): Int {
+    val frame = frames[depth]
+    if frame.anchor >= 0 { return frame.anchor }
+    val candidates = new ArrayList[Int]()
+    candidates.add(frame.line)
+    var k = depth - 1
+    while k > 0 && !frames[k].isBlock {
+      candidates.add(frames[k].line)
+      if frames[k].current >= 0 { candidates.add(frames[k].current) }
+      k -= 1
+    }
+    if k >= 0 && frames[k].current >= 0 { candidates.add(frames[k].current) }
+    // A line that starts a statement, closes a block or goes on with a chain is the block's own.
+    val first = firstCode(frame.line)
+    val ownLine = first < 0 || all[first].mark != LayoutMarks::NONE || isClosing(all[first].image) || opensBlock(all[first].image)
+    var found = if ownLine { frame.line } else { -1 }
+    if found < 0 && frame.closeLine >= 0 {
+      foreach line in candidates { if found < 0 && old[line] == old[frame.closeLine] { found = line } }
+    }
+    if found < 0 { found = candidates[candidates.size() - 1] }
+    frame.anchor = found
+    return found
+  }
+
+  /** Where the statements of the innermost block stand. */
+  def blockIndent(): Int = if frames.size() == 1 { 0 } else { now[anchorOf(frames.size() - 1)] + STEP }
+
+  /** The indentation of `line`, which starts with the code token `i`. */
+  def indentOf(i: Int, line: Int): Int {
+    val lexeme = all[i]
+    val frame = top()
+    if frames.size() > 1 && lexeme.image == "}" { return now[anchorOf(frames.size() - 1)] }
+    if frame.isBlock {
+      if lexeme.mark == LayoutMarks::SECTION { return Math::max(0, blockIndent() - STEP) }
+      if lexeme.mark == LayoutMarks::CASE { return blockIndent() }
+      if lexeme.mark == LayoutMarks::STATEMENT { return blockIndent() + (if frame.inCase { STEP } else { 0 }) }
+      val from = if frame.current >= 0 { frame.current } else { frame.line }
+      if from < 0 { return old[line] }
+      val word = lexeme.image
+      if word == "else" || word == "catch" || word == "finally" {
+        // Under the `if` or `try` it belongs to, when that starts a line; else as far in as it was written.
+        if frame.branch >= 0 { return now[frame.branch] }
+        return now[from] + Math::max(0, old[line] - old[from])
+      }
+      if word == "{" && old[line] <= old[from] { return now[from] }
+      return if continuesChain(word) { link(frame, line, from) } else { goesOn(line, from) }
+    }
+    if isClosing(lexeme.image) {
+      return if frame.endsLine { now[frame.line] } else { Math::max(0, now[frame.line] + old[line] - old[frame.line]) }
+    }
+    val previous = previousCode(i)
+    if frame.endsLine && (previous == "," || isOpening(previous)) {
+      if frame.step < 0 {
+        val written = old[line] - old[frame.line]
+        frame.step = if written == STEP || written == STEP * 2 { written } else { STEP }
+      }
+      frame.current = line
+      return now[frame.line] + frame.step
+    }
+    // Two operands of an item may stand below each other: `"a" +` above `"b"`.
+    if frame.current >= 0 { return now[frame.current] + Math::max(0, old[line] - old[frame.current]) }
+    // Below the first item of a line that starts with the bracket itself: `["a",` above ` "b"]`.
+    if isOpening(all[firsts[frame.line]].image) && old[line] == old[frame.line] + 1 { return now[frame.line] + 1 }
+    return goesOn(line, frame.line)
+  }
+
+  def goesOn(line: Int, from: Int): Int = now[from] + Math::max(STEP, old[line] - old[from])
+
+  /** The `.map` and `.filter` of one chain stand below each other. */
+  def link(frame: IndentFrame, line: Int, from: Int): Int {
+    if frame.chain < 0 { frame.chain = goesOn(line, from) }
+    return frame.chain
+  }
+
+  def previousCode(i: Int): String {
+    for var k: Int = i - 1; k >= 0; k -= 1 { if !all[k].isComment { return all[k].image } }
+    return ""
+  }
+
+  /** A comment on lines of its own stands with the code below it, or with the block that ends there. */
+  def placeComment(line: Int, next: Int, nextLine: Int): void {
+    val content = blockIndent() + (if top().inCase { STEP } else { 0 })
+    if next < 0 || all[next].image == "}" { now[line] = if top().isBlock { content } else { now[nextLine] } }
+    else if isClosing(all[next].image) { now[line] = now[nextLine] + Math::max(0, old[line] - old[nextLine]) }
+    else if old[line] > old[nextLine] && (all[next].mark == LayoutMarks::CASE || all[next].mark == LayoutMarks::SECTION) {
+      now[line] = content
+    } else { now[line] = now[nextLine] }
+  }
+
+public:
+  /** The columns the whitespace at the start of a line takes; a tab goes to the next multiple of four. */
+  static def width(blank: String): Int {
+    var n = 0
+    for var i: Int = 0; i < blank.length(); i++ {
+      if blank.charAt(i) == OnionSourceFormatting::TAB { n = (n / 4 + 1) * 4 } else { n += 1 }
+    }
+    return n
+  }
+
+  /** The new indentation at the index of each lexeme that starts a line. */
+  def indents(): Int[] {
+    measure()
+    frames.add(new IndentFrame("{", -1, -1, false))
+    val waiting = new ArrayList[Int]()
+    var i = 0
+    while i < all.size() {
+      val line = lineOf[i]
+      if startsLine(i) {
+        val code = codeAt(i)
+        if code >= 0 && lineOf[code] == line {
+          // The block's own state is still that of the lines above, where the comments are.
+          now[line] = indentOf(code, line)
+          foreach comment in waiting { placeComment(comment, code, line) }
+          waiting.clear()
+        } else {
+          waiting.add(line)
+        }
+      }
+      if !all[i].isComment { take(i, line) }
+      i += 1
+    }
+    foreach comment in waiting { placeComment(comment, -1, comment) }
+    val result = new Int[all.size()]
+    for var k: Int = 0; k < firsts.size(); k++ { result[firsts[k]] = now[k] }
+    return result
+  }
+
+private:
+  def take(i: Int, line: Int): void {
+    val lexeme = all[i]
+    if lexeme.mark != LayoutMarks::NONE && top().isBlock {
+      top().current = line
+      top().branch = -1
+      top().chain = -1
+      if lexeme.mark != LayoutMarks::STATEMENT { top().inCase = lexeme.mark == LayoutMarks::CASE }
+    }
+    if (lexeme.image == "if" || lexeme.image == "try") && firstCode(line) == i { top().branch = line }
+    if isOpening(lexeme.image) {
+      val close = closers[i]
+      val closeLine = if close >= 0 && startsLine(close) { lineOf[close] } else { -1 }
+      frames.add(new IndentFrame(if lexeme.image == "{" { "{" } else { "(" }, line, closeLine, endsLine(i)))
+      if lexeme.image == "{" { anchorOf(frames.size() - 1) }
+    } else if isClosing(lexeme.image) && frames.size() > 1 {
+      frames.remove(frames.size() - 1)
+    }
+  }
+}

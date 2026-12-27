@@ -312,7 +312,7 @@ It goes before the modifiers (`@Route("/") static def index()`).
 - A value without a name is given to `value`, and may stand beside named ones: `@Get("/", codes = 200)`.
 - A component without a default must be given.
 - On a `val` parameter of a class or a component of a record, the annotation goes on
-  each of the parameter, the field and the accessor that its `on` allows.
+  each of the parameter, the field, the accessor and the `RECORD_COMPONENT` that its `on` allows.
 - A `@Repeatable` annotation may be written more than once.
 - An annotation that breaks these rules is E0134. A bare `@Name` on a method is the
   exception: it is the warning W0043, and has no effect.
@@ -352,6 +352,9 @@ Components become private final fields with public accessor *methods*
 supports full clones, positional and named partial copies
 (`p.copy(y = 9)`). Records destructure in `val (a, b) = p` and in `match`
 patterns.
+
+A record is a `java.lang.Record` on the JVM, so Java code and Java libraries
+such as Jackson treat it as one of theirs.
 
 A record may also carry a `{ ... }` body of methods — instance
 methods, static factories, private helpers, and operator methods — just like a

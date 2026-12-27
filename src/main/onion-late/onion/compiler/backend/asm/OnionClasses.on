@@ -119,6 +119,17 @@ final class OnionClasses {
     return classDef.annotationDefault(method.name())
   }
 
+  def recordComponents(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
+    if !classDef.isRecord() { return }
+    val names = CodegenGlue::recordNames(classDef)
+    val types = CodegenGlue::recordTypes(classDef)
+    for var i: Int = 0; i < names.length; i++ {
+      val rv = cw.visitRecordComponent(names[i], AsmUtil::asmType(types[i]).getDescriptor(), MemberMetadata::SIGNATURES.fieldSignature(types[i]))
+      AnnotationWriting::onComponent(rv, classDef.applied(), i)
+      rv.visitEnd()
+    }
+  }
+
   def fields(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
     val inEnum = Modifier::isEnum(classDef.modifier())
     val all = classDef.fields()
@@ -201,6 +212,9 @@ public:
     } else if Modifier::isEnum(classDef.modifier()) {
       // java.lang.Enum.valueOf insists on the ACC_ENUM class flag.
       flags = flags | Opcodes::ACC_SUPER | Opcodes::ACC_ENUM
+    } else if classDef.isRecord() {
+      // ASM writes the attribute of a record without components because of ACC_RECORD.
+      flags = flags | Opcodes::ACC_SUPER | Opcodes::ACC_RECORD
     } else {
       flags = flags | Opcodes::ACC_SUPER
     }
@@ -232,8 +246,8 @@ public:
       }
     }
 
-    // A record names its components in an annotation: reflection-based code (onion.Json)
-    // recognizes a record by it. A marker interface would have been a second supertype.
+    // The class file's own record components do not say which are `T?`. The annotation does, and
+    // it tells an Onion record from a Java one.
     if classDef.isRecord() {
       val annotation = cw.visitAnnotation("Lonion/OnionRecordMarker;", true)
       val names = annotation.visitArray("value")
@@ -252,6 +266,7 @@ public:
     if classDef.annotationSpec() != null { metaAnnotations(cw, classDef.annotationSpec() as AST.AnnotationSpec) }
     AnnotationWriting::onClass(cw, classDef.applied())
 
+    recordComponents(cw, classDef)
     fields(cw, classDef)
 
     if !classDef.isInterface() {

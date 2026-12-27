@@ -1,0 +1,86 @@
+import { regression.ShellSuite }
+
+/** A record's class file is that of a Java record, and nothing else about records changes. */
+class RecordIsJavaRecordSpec extends ShellSuite {
+  def prints(expected: String, program: String): void {
+    val out = captureScript(program, "None", [])
+    assert(out.result().succeeded(), out.output())
+    assertEquals(out.output().trim(), expected)
+  }
+
+public:
+  def this {
+    test("the JVM knows it as a record, with its components and their types") {
+      prints("true true\nx int 1\nxs java.util.List<java.lang.String> [a]\nn class java.lang.String null", """
+record P(x: Int, xs: List[String], n: String?)
+val p = new P(1, ["a"], null)
+println(P::class.isRecord() + " " + (p is Record))
+foreach c in P::class.getRecordComponents().toList { println(c.getName() + " " + c.getGenericType() + " " + c.getAccessor().invoke(p)) }
+""")
+    }
+
+    test("a record without components, a generic one, one in a class and the cases of an enum") {
+      prints("true 0\ntrue 1\ntrue 1\ntrue 1", """
+record E()
+record G[T](v: T) conforms Comparable[G[T]] { public: def compareTo(o: G[T]): Int = 0 }
+class Host { public: record In(n: Int) }
+enum S { case A(n: Int); case B }
+foreach c in [E::class, G::class, Host.In::class, S.A::class] as List[Class[?]] { println(c.isRecord() + " " + c.getRecordComponents().length) }
+""")
+    }
+
+    test("an annotation for RECORD_COMPONENT stands on the component, one for any place there too") {
+      prints("[@Name(\"k\"), @Any()]", """
+import { java.lang.annotation.* }
+annotation Name(value: String) on RECORD_COMPONENT retention RUNTIME
+annotation Any() retention RUNTIME
+record P(@Name("k") @Any x: Int)
+println(P::class.getRecordComponents()[0].getAnnotations().toList)
+""")
+    }
+
+    test("RECORD_COMPONENT is no place on a class's parameter") {
+      assertEquals(errorCodes("""
+annotation Name(value: String) on RECORD_COMPONENT
+class P(@Name("k") val x: Int)
+""", "Test.on", 10), ["E0134"])
+    }
+
+    test("`super` in a record still means Object, in a lambda too") {
+      prints("true true true false", """
+record P(x: Int) {
+public:
+  def toString(): String = super.toString()
+  def id(): Int = super.hashCode()
+  def idLater(): Int = [1].map { _ -> super.hashCode() }[0]
+  def same(o: Object): Boolean = super.equals(o)
+}
+val p = new P(1)
+println(p.toString().startsWith("P@") + " " + (p.id() == System::identityHashCode(p) && p.idLater() == p.id()) + " " + p.same(p) + " " + p.same(new P(1)))
+""")
+    }
+
+    test("two unlike records still share only Object") {
+      prints("[P(x=1), Q(y=2), s]", """
+record P(x: Int)
+record Q(y: Int)
+val xs = [new P(1), new Q(2)]
+val ys: List[Object] = xs
+ys << "s"
+println(xs)
+""")
+    }
+
+    test("Java serialization goes through the constructor") {
+      prints("made 7\nmade 7\nQ(a=7)", """
+import { java.io.* }
+record Q(a: Int) conforms Serializable { public: def this { println("made " + a) } }
+val bytes = new ByteArrayOutputStream()
+new ObjectOutputStream(bytes).writeObject(new Q(7))
+println(new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray())).readObject())
+""")
+    }
+  }
+}
+
+new RecordIsJavaRecordSpec().run()

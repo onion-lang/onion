@@ -1,0 +1,12 @@
+module onion.runtime
+
+/**
+ * What `super.toString()`, `super.hashCode()` and `super.equals(other)` mean in a record: the
+ * methods of `Object`. The JVM cannot call them past `java.lang.Record`, which declares them abstract.
+ */
+final class RecordParts {
+public:
+  static def toStringOfObject(value: Object): String = value.getClass().getName() + "@" + JInteger::toHexString(value.hashCode())
+  static def hashCodeOfObject(value: Object): Int = System::identityHashCode(value)
+  static def equalsOfObject(value: Object, other: Object?): Boolean = value === other
+}

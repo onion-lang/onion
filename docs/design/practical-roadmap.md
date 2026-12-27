@@ -264,6 +264,7 @@ keeps what the language offers in one file.
 - [x] A null check holds for a `var` that a lambda declares and changes itself.
 - [x] `case null =>` in a `match` on a `T?`.
 - [x] `class Parser(private val src: String)`, and `def this { ... }` beside a primary constructor.
+- [x] A record is a Java record: Jackson and other libraries read and write it.
 - [x] `Event.Added` names a case of `enum Event`, and a bare `Closed` is answered with `new Closed()`.
 - [x] A field that holds a function is called like a method: `parser.run(text)`.
 - [x] `Files::watch("src") { changes -> .. }` runs when files change.

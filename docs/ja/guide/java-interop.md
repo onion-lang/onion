@@ -180,6 +180,27 @@ public:
 }
 ```
 
+## Java のライブラリで record を使う
+
+Onion の record は、Java の record です。`isRecord()` は true で、`java.lang.Record` を継承します。
+Jackson のように Java の record を扱えるライブラリは、そのまま読み書きできます。
+
+```onion
+//> using dep "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+import {
+  com.fasterxml.jackson.annotation.JsonProperty
+  com.fasterxml.jackson.databind.ObjectMapper
+}
+
+record User(id: Int, @JsonProperty("full_name") name: String)
+
+val mapper = new ObjectMapper()
+println(mapper.writeValueAsString(new User(1, "Ann")))   // {"id":1,"full_name":"Ann"}
+println(mapper.readValue("{\"id\":2,\"full_name\":\"Bob\"}", User::class))   // User(id=2, name=Bob)
+```
+
+Onion だけで JSON を扱うなら、`derive!(Json)` や `shape` を使えます。ライブラリは要りません。
+
 ## アノテーション
 
 アノテーションは、Java と同じように対象の前に書きます。次は JUnit 5 のテストクラスです。

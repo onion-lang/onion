@@ -789,10 +789,10 @@ final class OnionOutlinePass {
     val recordTypeParams = host.declaredOr(node, node.typeParametersList())
     host.setDeclared(node, recordTypeParams)
     host.setOwnTypeParameters(definition, recordTypeParams)
-    // A record extends Object and may implement interfaces, resolved with its type
+    // A record extends java.lang.Record and may implement interfaces, resolved with its type
     // parameters in scope (`record Foo[T](v: T) conforms Bar[T]`). It is a subtype of each
     // sealed one, through the raw class of a generic one (#311).
-    definition.setSuperClass(host.rootClass())
+    definition.setSuperClass(host.recordType())
     val interfaces = new ArrayList[TypedAST.ClassType]()
     host.withTypeParams(recordTypeParams, true, () -> {
       foreach typeSpec in node.superInterfacesList() {

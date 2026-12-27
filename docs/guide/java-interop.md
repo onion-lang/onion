@@ -353,6 +353,27 @@ public:
 }
 ```
 
+## Records in Java Libraries
+
+An Onion record is a Java record: `isRecord()` is true, and it extends `java.lang.Record`.
+Libraries that know Java's records, such as Jackson, read and write it as it is:
+
+```onion
+//> using dep "com.fasterxml.jackson.core:jackson-databind:2.17.2"
+import {
+  com.fasterxml.jackson.annotation.JsonProperty
+  com.fasterxml.jackson.databind.ObjectMapper
+}
+
+record User(id: Int, @JsonProperty("full_name") name: String)
+
+val mapper = new ObjectMapper()
+println(mapper.writeValueAsString(new User(1, "Ann")))   // {"id":1,"full_name":"Ann"}
+println(mapper.readValue("{\"id\":2,\"full_name\":\"Bob\"}", User::class))   // User(id=2, name=Bob)
+```
+
+For JSON in Onion alone, `derive!(Json)` and `shape` need no library.
+
 ## Annotations
 
 Write an annotation before what it describes, as in Java. This is a JUnit 5 test class:

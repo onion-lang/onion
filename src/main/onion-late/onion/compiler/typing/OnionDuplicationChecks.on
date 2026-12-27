@@ -374,7 +374,8 @@ public:
     // descriptor; only its interface and record-supertype contracts are checked.
     val views = new ArrayList[TypedAST.AppliedClassType]()
     foreach view in supertypeViews(host, clazz) {
-      if !(skipObject && nameOf(view.raw()) == "java.lang.Object") { views.add(view) }
+      val inherited = nameOf(view.raw())
+      if !(skipObject && (inherited == "java.lang.Object" || inherited == "java.lang.Record")) { views.add(view) }
     }
     if views.isEmpty() { return }
 

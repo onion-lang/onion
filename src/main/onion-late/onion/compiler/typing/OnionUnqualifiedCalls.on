@@ -311,6 +311,14 @@ final class OnionUnqualifiedCalls {
     return recovered
   }
 
+  /** The arguments typed for the one function `node` can mean, after one with a lambda failed on its own; else null. */
+  def argsForOnlyFunction(node: AST.UnqualifiedMethodCall, context: LocalContext): TypedAST.Term[]? {
+    val here: TypedAST.Term[]? = host.argsForOnlyMethod(host.definition(), node.name(), node.argsList(), context, false, null)
+    val top: TypedAST.ClassType? = host.otherTopLevel()
+    if here != null || top == null { return here }
+    return host.argsForOnlyMethod(top as TypedAST.ClassType, node.name(), node.argsList(), context, true, null)
+  }
+
   def tryCopy(node: AST.UnqualifiedMethodCall, context: LocalContext): Object[]? {
     val target = host.definition()
     return host.tryRecordCopy(node, context, receiver(target, context), target,
@@ -359,8 +367,15 @@ final class OnionUnqualifiedCalls {
     val muted = new Boolean[1]
     val problemsBefore = host.problemCount()
     val mutedBefore = host.mutedMark()
-    val params0: TypedAST.Term[]? = eagerArguments(node, context, hasMalleable, muted)
+    var params0: TypedAST.Term[]? = eagerArguments(node, context, hasMalleable, muted)
     val eagerMutedErrors = muted[0]
+    if params0 == null && !hasMalleable {
+      val settled = argsForOnlyFunction(node, context)
+      if settled != null {
+        host.dropProblemsSince(problemsBefore, mutedBefore)
+        params0 = settled
+      }
+    }
     if params0 == null {
       val branching: Object? = host.branchingClosures(node)
       if branching != null {

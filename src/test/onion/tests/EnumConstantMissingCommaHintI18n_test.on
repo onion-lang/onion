@@ -25,6 +25,19 @@ enum Planet(mass: Double) {
       // identical in both bundles, so this assertion holds regardless of locale.
       assert(msgs.contains(", VENUS("), "expected the enum-constant-missing-comma hint, got: " + msgs)
     }
+
+    test("fires for constants on one line, with nothing or a `;` between them") {
+      foreach src in ["enum Level { LOW MID HIGH }", "enum Level { LOW, MID; HIGH }", "enum Planet(mass: Double) { MID(3.3) HIGH(4.8) }", "enum Level {\n  LOW // the least\n  MID\n}", "// levels\nenum Level { LOW; MID }"] {
+        val msgs = messages(src, "test.on", 10, "\n")
+        assert(msgs.contains("`LOW, MID`") || msgs.contains("`MID, HIGH`") || msgs.contains(", HIGH("), src + ": " + msgs)
+      }
+    }
+
+    test("says nothing of commas for what is no constant") {
+      foreach src in ["enum Level { LOW, MID; def f(): Int = 1 }", "class A { val x: Int = 1 }\nHIGH }"] {
+        assert(!messages(src, "test.on", 10, "\n").contains("`MID, "), src)
+      }
+    }
   }
 }
 

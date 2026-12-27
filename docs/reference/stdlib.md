@@ -1774,6 +1774,7 @@ Shaping and decomposition:
 
 ```onion
 Strings::removePrefix("unhappy", "un")   // "happy"
+Strings::removeSurrounding("[a]", "[", "]")   // "a"; `s.removeSurrounding("'")` for one text at both ends. Unchanged unless both are there
 Strings::substringBefore("a.tar.gz", ".")      // "a", also "a.tar.gz".substringBefore("."); the whole text when there is no separator
 Strings::substringAfter("a.tar.gz", ".")       // "tar.gz"
 Strings::substringBeforeLast("a.tar.gz", ".")  // "a.tar"
@@ -1819,6 +1820,8 @@ Strings::toDoubleOrNull("3.14")
 Strings::toIntOr("nope", 0)              // 0
 Strings::toBigDecimalOrNull("19.99")     // an exact decimal, for money
 "19.99".toBigDecimal() * 3               // 59.97; Strings::toBigDecimal throws on bad text
+Strings::toLocalDate("2026-02-28")                   // a LocalDate; throws for "2026-02-30"
+Strings::toLocalDateTime("2026-02-28T09:30")         // a LocalDateTime, or throws
 Strings::toLocalDateOrNull("2026-02-28")             // a LocalDate; null for "2026-02-30"
 Strings::toLocalDateTimeOrNull("2026-02-28T09:30")   // a LocalDateTime
 Strings::toEnumOrNull("MID", Level::class)            // the constant MID; null when Level has none
@@ -4512,9 +4515,9 @@ A result set keeps the receiver's iteration order.
 
 | Call | Result |
 |------|--------|
-| `a.union(b)`, `a + b`, `a.plus(b)` | every element of either set; mutable |
+| `a.union(b)`, `a + b`, `a.plus(b)` | every element of either set; mutable. With `+`, `b` may also be a list, a range or any `Iterable`: `a + [x]` |
 | `a.intersection(b)` | the elements in both; mutable |
-| `a.difference(b)`, `a - b`, `a.minus(b)` | the elements of `a` that are not in `b`; mutable |
+| `a.difference(b)`, `a - b`, `a.minus(b)` | the elements of `a` that are not in `b`; mutable. With `-`, `b` may also be any `Iterable`: `a - [x]` |
 | `a.symmetricDifference(b)` | the elements in exactly one of the two; mutable |
 | `a.isSubsetOf(b)` | `true` if every element of `a` is in `b` |
 | `a.isSupersetOf(b)` | `true` if every element of `b` is in `a` |

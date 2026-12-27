@@ -21,6 +21,13 @@ public:
     this.host = new MethodCallReach(calls, bodyContext, fallback)
   }
 
+  /** The arguments typed for the one method `node` can mean, after one with a lambda failed on its own; else null. */
+  internal def argsForOnlyMethod(node: AST.MethodCall, target: TypedAST.Term, context: LocalContext): TypedAST.Term[]? {
+    val receiver: Object = target.`type`()
+    if !(receiver is TypedAST.ObjectType) || host.hasNamedArguments(node.argsList()) { return null }
+    return host.argsForOnlyMethod(receiver as TypedAST.ObjectType, node.name(), node.argsList(), context, false, target.`type`())
+  }
+
   def typeMethodCall(node: AST.MethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     val args = node.argsList()
     val untyped = host.untypedClosureIndicesOf(args)
@@ -45,9 +52,13 @@ public:
       params = host.typedAsking(node, args, context)
       if params == null {
         val found = host.branchingClosures(args)
-        if host.isEmptySet(found) || host.hasNamedArguments(args) { return Absent::noTerm() }
+        if host.isEmptySet(found) || host.hasNamedArguments(args) {
+          params = argsForOnlyMethod(node, target as TypedAST.Term, context)
+          if params == null { return Absent::noTerm() }
+        } else {
+          branching = found
+        }
         host.dropProblemsSince(problemsBefore, mutedBefore)
-        branching = found
       }
     }
     val resolved: ResolvedMethodTarget? = host.takingNull(node, target as TypedAST.Term) ?: host.beforeNarrowing(node, target as TypedAST.Term) ?: host.normalizeTarget(node, target as TypedAST.Term)

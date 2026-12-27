@@ -456,6 +456,17 @@ public:
     return str
   }
 
+  /** `str` without `around` at both ends; as it is when one of the two is missing. */
+  static def removeSurrounding(str: String?, around: String?): String = removeSurrounding(str, around, around)
+
+  /** `"[a]"` without `"["` and `"]"`: `a`. The string is as it was unless it has both. */
+  static def removeSurrounding(str: String?, prefix: String?, suffix: String?): String {
+    if str == null { return "" }
+    if prefix == null || suffix == null { return str }
+    if str.length() < prefix.length() + suffix.length() || !str.startsWith(prefix) || !str.endsWith(suffix) { return str }
+    return str.substring(prefix.length(), str.length() - suffix.length())
+  }
+
   // Shaping
 
   /** Truncates `str` to `maxLength` total characters, appending `suffix`. */
@@ -624,6 +635,18 @@ public:
   static def toLocalDateTimeOrNull(str: String?): LocalDateTime? {
     if str == null { return null }
     try { return LocalDateTime::parse(str.trim()) } catch e: DateTimeParseException { return null }
+  }
+
+  /** Reads a date such as `2026-12-27`; throws a `DateTimeParseException` if `str` is not one. */
+  static def toLocalDate(str: String?): LocalDate {
+    if str == null { throw new DateTimeParseException("Cannot read a date from null", "", 0) }
+    return LocalDate::parse(str.trim())
+  }
+
+  /** Reads a date and time such as `2026-12-27T09:30`; throws a `DateTimeParseException` if `str` is not one. */
+  static def toLocalDateTime(str: String?): LocalDateTime {
+    if str == null { throw new DateTimeParseException("Cannot read a date and time from null", "", 0) }
+    return LocalDateTime::parse(str.trim())
   }
 
   /** Reads an exact decimal by the rules of `toBigDecimalOrNull`, throwing like `toDouble`. */

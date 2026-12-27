@@ -353,6 +353,7 @@ public:
     bodyContext.warningReporter().suspiciousInterpolation((location as Location), snippet)
   }
   /** What a method was declared as, or null when its source is not compiled now. */
+  def sourceOfNode(node: TypedAST.Node): AST.Node? = body.owner().lookupAST(node)
   def sourceOf(method: TypedAST.Method): AST.Node? = body.owner().lookupAST(method as TypedAST.Node)
   def loadOrNull(name: String): TypedAST.ClassType? = bodyContext.table().loadOrNull(name)
   def namesResolvableClass(name: String): Boolean {

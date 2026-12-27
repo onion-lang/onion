@@ -120,6 +120,12 @@ public:
   // Building calls.
   /** `container.method(staticArgs)` with its arguments checked; `fillDefaults` fills left-out
    *  trailing arguments before a `[T: Trait]` method's dictionaries are injected (#3223). */
+  /** `xs.merge(mapOf(sum))`: a generic call as an argument, typed for what the receiver says where it does not fit. */
+  def settleNestedCalls(node: AST.MethodCall, method: TypedAST.Method, staticArgs: TypedAST.Term[], context: LocalContext): TypedAST.Term[] {
+    val args = new java.util.ArrayList[AST.Expression](node.argsList())
+    args.add(0, node.target())
+    return calls.settleNestedCalls(node, method, args, staticArgs, classSubst(method.affiliation()), context, 1)
+  }
   def buildStaticCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], typeArgs: java.util.List[AST.TypeNode],
                       expected: TypedAST.Type?, context: LocalContext, fillDefaults: Boolean): TypedAST.Term {
     val container = method.affiliation()

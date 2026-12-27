@@ -1,0 +1,82 @@
+import { regression.ShellSuite }
+
+/**
+ * `show(xs.fold([]) { acc, x -> join(acc, [x]) })`: nothing in the call of `fold` tells what `acc`
+ * is, and the parameter of `show` does.
+ */
+class LambdaInsideArgumentSpec extends ShellSuite {
+  static val Join: String = "def join(a: List[Int], b: List[Int]): List[Int] = a + b\n"
+  static val Fold: String = "[1, 2].fold([]) { acc, x -> join(acc, [x]) }"
+
+public:
+  def this {
+    test("a function's parameter settles the lambda in its argument") {
+      assertEquals(captureScript(Join + "def show(xs: List[Int]): String = \"\" + xs\nprint(show(" + Fold + "))", "None", []).output(), "[1, 2]")
+    }
+
+    test("so does the parameter of a method, a static method and a constructor") {
+      assertEquals(captureScript(Join +
+        "class K { public:\n  static def st(xs: List[Int]): String = \"\" + xs\n  def me(xs: List[Int]): String = \"\" + xs\n}\n" +
+        "record R(xs: List[Int])\n" +
+        "print(K::st(" + Fold + ") + new K().me(" + Fold + ") + \"R[xs=\" + new R(" + Fold + ").xs() + \"]\")", "None", []).output(), "[1, 2][1, 2]R[xs=[1, 2]]")
+    }
+
+    test("another argument is typed as before") {
+      assertEquals(captureScript(Join + "def show(n: Int, xs: List[Int]): String = \"\" + n + \": \" + xs\nprint(show([1, 2].map { x -> x }.size, " + Fold + "))", "None", []).output(), "2: [1, 2]")
+    }
+
+    test("an error of the lambda's own is reported once, where it is") {
+      val source = Join + "def show(xs: List[Int]): void { }\nshow([1, 2].fold([]) { acc, x -> join(acc, [y]) })\n"
+      assertEquals(errorCodes(source, "Test.on", 10), ["E0002"])
+    }
+
+    test("two functions that fit leave it open") {
+      val source = Join + "def show(xs: List[Int]): void { }\ndef show(n: Int): void { }\nshow(" + Fold + ")\n"
+      assertEquals(errorCodes(source, "Test.on", 10), ["E0005"])
+    }
+
+    test("a mistake deep inside nested calls does not take long") {
+      var source = "missing(x)"
+      foreach i in 1..14 { source = "id([1].map { x -> " + source + " })" }
+      val started = Timing::millis()
+      assert(errorCodes("def id(xs: Object): Int = 1\n" + source, "Test.on", 10).isNotEmpty)
+      assert(Timing::millis() - started < 20000L, "took " + (Timing::millis() - started) + " ms")
+    }
+
+    test("a call as an argument takes what nothing in it tells from the other arguments") {
+      val source = "interface Monoid[T] { def zero(): T }\n" +
+        "val one = new Monoid[Int] { def zero(): Int = 1 }\n" +
+        "def mapOf[K, V](m: Monoid[V]): Monoid[Map[K, V]] = new Monoid[Map[K, V]] { def zero(): Map[K, V] { m.zero(); [:] } }\n" +
+        "def zeroOf[T](like: List[T], m: Monoid[T]): T { like.size; m.zero() }\n" +
+        "extension[T] List[T] { def zeroIn(m: Monoid[T]): T = m.zero() }\n"
+      assertEquals(captureScript(source + "val a: Map[String, Int] = zeroOf([[\"a\": 1]], mapOf(one))\nval b: Map[String, Int] = [[\"a\": 1]].zeroIn(mapOf(one))\nprint(a.size + b.size)", "None", []).output(), "0")
+      // A type that disagrees whatever `K` is stays an error.
+      assertEquals(errorCodes(source + "[[\"a\": \"b\"]].zeroIn(mapOf(one))", "Test.on", 10), ["E0000"])
+    }
+
+    test("so do the calls in a list and in the place of a `T...`") {
+      val source = "type Mid[A, B] = ((A) -> B) -> ((A) -> B)\n" +
+        "def twice[A, B](n: Int): Mid[A, B] = f -> (a -> { print(n); f(a) })\n" +
+        "def all[A, B](f: (A) -> B, mids: List[Mid[A, B]]): (A) -> B { var g = f; foreach m in mids { g = m(g) }; g }\n" +
+        "def chain[A, B](f: (A) -> B, mids: Mid[A, B]...): (A) -> B { var g = f; foreach m in mids { g = m(g) }; g }\n" +
+        "val f: (Int) -> String = n -> \"<\" + n + \">\"\n"
+      assertEquals(captureScript(source + "print(all(f, [twice(1), twice(2)])(7).length())\nprint(chain(f, twice(3), twice(4))(8).length())", "None", []).output(), "213433")
+    }
+
+    test("a set takes a list, a range or a set on the right of `+` and `-`") {
+      assertEquals(captureScript("val s = [1, 2].toSet\nprint(\"\" + (s + [3, 1]) + (s - [2, 9]) + (s + (4..5) + s))", "None", []).output(), "[1, 2, 3][1][1, 2, 4, 5]")
+      assert(messages("val s = [1].toSet\nprintln(s + 2)", "Test.on", 10, "\n").contains("a + [x]"))
+    }
+
+    test("toLocalDate and toLocalDateTime read a date or throw") {
+      assertEquals(captureScript("print(\" 2026-02-28 \".toLocalDate())\nprint(\"2026-02-28T09:30\".toLocalDateTime())\nprint(try { \"\" + \"2026-02-30\".toLocalDate() } catch e: java.time.format.DateTimeParseException { \" no\" })", "None", []).output(),
+        "2026-02-282026-02-28T09:30 no")
+    }
+
+    test("removeSurrounding takes off both ends or nothing") {
+      assertEquals(captureScript("print([\"[a]\".removeSurrounding(\"[\", \"]\"), \"[a\".removeSurrounding(\"[\", \"]\"), \"'\".removeSurrounding(\"'\"), \"'a'\".removeSurrounding(\"'\")].join(\"|\"))", "None", []).output(), "a|[a|'|a")
+    }
+  }
+}
+
+new LambdaInsideArgumentSpec().run()

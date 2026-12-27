@@ -119,6 +119,9 @@ public:
                   typed: (Int, TypedAST.Type) -> TypedAST.Term): TypedAST.Term[] =
     LambdaJoin::joined(typing, node, method, given, lambdas, classSubst, typed)
   def mutedMark(): Int = typing.mutedErrors().mark()
+  def argsForOnlyMethod(target: TypedAST.ObjectType, name: String, args: java.util.List[AST.Expression], context: LocalContext,
+                        onlyStatic: Boolean, receiverType: TypedAST.Type?): TypedAST.Term[]? =
+    calls.argsForOnlyMethod(target, name, args, context, onlyStatic, receiverType)
   /** Forgets a try that failed: what it reported, and what it would have when it was itself only tried out. */
   def dropProblemsSince(start: Int, muted: Int): void {
     typing.reporter_().dropProblemsSince(start, e -> true)

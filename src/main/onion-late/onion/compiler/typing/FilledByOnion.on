@@ -11,7 +11,7 @@ import {
  * with `def primes(max: Int): List[Int]` needs no W0015. The whole body is read. A `null`, a static call, a method
  * that is not known to give values (`m.get(k)`), or a looked-up value that is stored makes the answer no.
  */
-final class FilledByOnion(val source: (TypedAST.Method) -> AST.Node?) {
+final class FilledByOnion(val source: (TypedAST.Node) -> AST.Node?) {
   static val GIVING: String = " map filter filterNot flatMap mapNotNull sort sorted sortedBy sortedByDescending sortBy reverse reversed distinct " +
     "distinctBy take drop takeWhile dropWhile takeLast dropLast slice partition plus concat toList toSet add addAll addFirst addLast " +
     "size length isEmpty isNotEmpty contains containsKey abs min max pow clear step until indices withIndex toInt toLong toDouble " +
@@ -35,8 +35,55 @@ public:
     return answer
   }
 
+  /**
+   * The same of a field: `class Node(val peers: List[Int])` holds what its caller gave, as a parameter
+   * does. Its first value and each one its class assigns are read; a `var` that others may assign counts too.
+   */
+  def holds(field: TypedAST.FieldRef): Boolean {
+    if !(field is TypedAST.FieldDefinition) { return false }
+    val before = known.get(field)
+    if before != null { return before!! }
+    known.put(field, true)
+    val answer = filledIn(field as TypedAST.FieldDefinition)
+    known.put(field, answer)
+    return answer
+  }
+
 private:
-  def plain(node: Object?, method: TypedAST.Method): Boolean {
+  def filledIn(field: TypedAST.FieldDefinition): Boolean {
+    val owner = field.affiliation()
+    val written: AST.Node? = source.call(field)
+    if !(written is AST.FieldDeclaration) || owner.methods().isEmpty() && owner.constructors().length == 0 { return false }
+    // Any method stands for the class here: `plain` asks it only for the names of its siblings.
+    val site: TypedAST.Method? = if !owner.methods().isEmpty() { owner.methods()[0] } else { null }
+    if !plain((written as AST.FieldDeclaration).init(), site) { return false }
+    foreach method in owner.methods() {
+      val node: AST.Node? = source.call(method as TypedAST.Node)
+      if node is AST.MethodDeclaration && !assignsPlain((node as AST.MethodDeclaration).block(), field.name(), site) { return false }
+    }
+    foreach made in owner.constructors() {
+      val node: AST.Node? = if made is TypedAST.Node { source.call(made as TypedAST.Node) } else { null }
+      if node is AST.ConstructorDeclaration && !assignsPlain((node as AST.ConstructorDeclaration).block(), field.name(), site) { return false }
+    }
+    return true
+  }
+
+  /** Whether each value that `node` gives to the field is one Onion made or was handed. */
+  def assignsPlain(node: Object?, name: String, site: TypedAST.Method?): Boolean {
+    if node == null { return true }
+    if node is AST.Assignment {
+      val target = (node as AST.Assignment).lhs()
+      val named = target is AST.Id && (target as AST.Id).name() == name ||
+        target is AST.UnqualifiedFieldReference && (target as AST.UnqualifiedFieldReference).name() == name ||
+        target is AST.MemberSelection && (target as AST.MemberSelection).name() == name
+      if named && !plain((node as AST.Assignment).rhs(), site) { return false }
+    }
+    val parts = AST::parts(node)
+    if parts != null { foreach part: Object in parts { if !assignsPlain(part, name, site) { return false } } }
+    return true
+  }
+
+  def plain(node: Object?, method: TypedAST.Method?): Boolean {
     if node == null { return true }
     if node is AST.NullLiteral || node is AST.StaticMethodCall || node is AST.StaticMemberSelection || node is AST.SuperMethodCall ||
        node is AST.SafeMethodCall || node is AST.SafeMemberSelection || node is AST.SafeIndexing ||
@@ -60,14 +107,15 @@ private:
   static def givesValues(name: String): Boolean = GIVING.contains(" " + name + " ")
 
   /** `cells[i]` of an `Int[]` that is a field. */
-  static def ofArray(read: AST.Indexing, method: TypedAST.Method): Boolean {
-    if !(read.lhs() is AST.Id) { return false }
+  static def ofArray(read: AST.Indexing, method: TypedAST.Method?): Boolean {
+    if method == null || !(read.lhs() is AST.Id) { return false }
     val held: TypedAST.FieldRef? = method.affiliation().findField((read.lhs() as AST.Id).name())
     return held != null && (held as TypedAST.FieldRef).`type`() is TypedAST.ArrayType &&
       ((held as TypedAST.FieldRef).`type`() as TypedAST.ArrayType).base().isBasicType()
   }
 
-  def own(call: AST.UnqualifiedMethodCall, method: TypedAST.Method): Boolean {
+  def own(call: AST.UnqualifiedMethodCall, method: TypedAST.Method?): Boolean {
+    if method == null { return false }
     var found = false
     foreach other in method.affiliation().methods(call.name()) {
       if other.arguments().length == call.argsList().size() {

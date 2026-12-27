@@ -618,6 +618,37 @@ foreach u in new Holder().xs { println(f(u)) }
       assert(w15.size() == 3)
     }
 
+    test("does not warn for the elements of a field or a record's list that Onion filled") {
+      val result = compileWarnings("""
+def f(n: Int): Int = n
+class A(val xs: List[Int]) { public: def go(): void { foreach x in xs { println(f(x)) } } }
+class B { val xs: List[Int]; var ys: List[Int] = []; public:
+  def this(given: List[Int]) { xs = given }
+  def more(x: Int): void { ys = ys + [x] }
+  def go(): void { foreach x in xs { println(f(x)) }; foreach y in this.ys { println(f(y)) } }
+}
+record R(xs: List[Int]) { public: def go(): void { foreach x in xs() { println(f(x)) } } }
+foreach x in new R([1]).xs() { println(f(x)) }
+""")
+      assertEquals(warnings(result, "W0015").size(), 0)
+    }
+
+    test("still warns for a field that is given what Java made, anywhere in its class") {
+      val result = compileWarnings("""
+import { java.util.* }
+def f(n: Int): Int = n
+class A { var xs: List[Int] = []; public:
+  def fill(): void { xs = Arrays::asList(new Integer[1]) as List[Int] }
+  def go(): void { foreach x in xs { println(f(x)) } }
+}
+class B { val xs: List[Int]; public:
+  def this { this.xs = Arrays::asList(new Integer[1]) as List[Int] }
+  def go(): void { foreach x in xs { println(f(x)) } }
+}
+""")
+      assertEquals(warnings(result, "W0015").size(), 2)
+    }
+
     test("warns for an element read straight out of a Java-made collection, annotated or not (RFC #3612)") {
       foreach read in ["l[0]", "k[0]", "l.get(0)", "k.iterator().next()", "Arrays::asList(new Integer[1])[0]"] {
         val result = compileWarnings("""

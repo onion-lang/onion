@@ -15,7 +15,7 @@ import {
 /** Assignment conversion and the non-null proofs used to suppress platform unboxing warnings. */
 final class AssignmentConversion(val host: BodyHost) {
   val handed: HandedOn = new HandedOn((method: TypedAST.Method) -> host.sourceOf(method))
-  val filled: FilledByOnion = new FilledByOnion((method: TypedAST.Method) -> host.sourceOf(method))
+  val filled: FilledByOnion = new FilledByOnion((node: TypedAST.Node) -> host.sourceOfNode(node))
 
   // Empty literals take their element types from the slot. Applied types are interned.
   // Another literal takes the slot's when it does not fit as it is and its elements do.
@@ -331,7 +331,12 @@ public:
     if term is TypedAST.ListLiteral || term is TypedAST.MapLiteral { return true }
     if host.isClassType(term.`type`()) && term.`type`().name() == "onion.Range" { return true }
     if term is TypedAST.RefLocal { return (term as TypedAST.RefLocal).elementsNonNull() }
-    if term is TypedAST.Call { return fills((term as TypedAST.Call).method()) }
+    if term is TypedAST.RefField { return filled.holds((term as TypedAST.RefField).field()) }
+    if term is TypedAST.Call {
+      val call = term as TypedAST.Call
+      // `r.xs()`: a record holds the list its maker gave it, as a parameter does.
+      return fills(call.method()) || call.method() is TypedAST.MethodDefinition && componentRead(call)
+    }
     if term is TypedAST.CallStatic { return fills((term as TypedAST.CallStatic).method()) }
     return false
   }

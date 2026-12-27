@@ -101,6 +101,8 @@ final class SyntaxHintRules {
   static val DeclarationWithoutTypeName: Pattern = re"\b(va[lr])\s+([A-Za-z_]\w*)\s*:\s*$"
   static val LambdaWithOldArrow: Pattern = re"\(\s*\w+\s*(?::\s*\w+\s*)?(?:,\s*\w+\s*(?::\s*\w+\s*)?)+\)\s*=>"
   static val InterfaceExtends: Pattern = re"^\s*(?:sealed\s+|internal\s+)*interface\s+([A-Za-z_]\w*)\s*(?:\[.*\])?\s*extends\s+([^{]+?)\s*(?:\{.*)?$"
+  /** What a value has to follow, at the end of a line. */
+  static val WantsValue: Pattern = re"(=>|->|&&|\|\||[=!<>]=|[-+*/%&|^<>=(,])\s*\z"
   static val NotInOperator: Pattern = re"\bnot\s+in\b"
   static val ForeachParenMistake: Pattern = re"\bforeach\s*\("
   static val JavaStyleImport: Pattern = re"^\s*import\s+(?!\{)\S"
@@ -189,6 +191,24 @@ final class SyntaxHintRules {
       if m.start() < before.length() && before.length() < m.end() {
         foreach name in m.group(1).split("\\s*,\\s*") { if ReservedWords.contains(name) { return name } }
       }
+    }
+    return null
+  }
+
+  /**
+   * `val x: Int =` with nothing behind it: the parser stops at the first word of the next line,
+   * where the mistake is not.
+   */
+  static def missingValue(found: String, expected: String, before: String, precedingText: String): List[String]? {
+    if !before.trim().isEmpty() || !expected.contains("<ID>") || !expected.contains("\"[\"") { return null }
+    if !ReservedWords.contains(found) && found != "}" && found != ")" && found != "]" { return null }
+    val lines = precedingText.split("\n", -1)
+    for var i: Int = lines.length - 1; i >= 0; i-- {
+      val line = lines[i].replaceFirst("(^|\\s)//.*", "").trim()
+      if line.isEmpty() { continue }
+      if line.endsWith("*/") { return null }
+      val end = WantsValue.matcher(line)
+      return if end.find() { ["error.parsing.hint.missing_value", end.group(1), "" + (i + 1)] } else { null }
     }
     return null
   }
@@ -669,6 +689,8 @@ public:
     }
     val member = OtherLanguageForms::afterDot(found, before)
     if member != null { return member }
+    val cut = missingValue(found, expected, before, precedingText)
+    if cut != null { return cut }
     if ReservedWords.contains(found) && (expected.contains("<ID>") || expected.contains("<QUOTED_ID>")) {
       return ["error.parsing.hint.reserved_word_identifier", found]
     }

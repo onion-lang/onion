@@ -292,6 +292,10 @@ class Cache {
 
 - A list or map literal counts when its values are all of one kind: `val weights = ["a": 1, "b": 2]`.
 - Any other value, such as a call or an empty list, needs the type: `val history: List[Int] = []`.
+- An enum constant counts: `var state = State::IDLE`.
+- So does a constant or a static call of a library: `val pool = Executors::newFixedThreadPool(4)`.
+  A call of a class in the same program needs the type (`E0135`), as does one whose result depends on
+  its arguments, such as `Math::abs(x)`.
 - A field that keeps a constructor parameter takes its type: `class Lru(limit: Int) { val max = limit }`.
 - `new T(...)` gives exactly `T`. Write the type to keep a wider one: `val seen: Set[String] = ...`.
 

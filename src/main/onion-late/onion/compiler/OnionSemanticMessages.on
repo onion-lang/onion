@@ -197,6 +197,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "SYNTAX_DEFINITION" => return "error.semantic.syntaxProblem|s0"
       case "MISSING_NUMERIC_INSTANCE" => return "error.semantic.missingNumericInstance|s0|s1"
       case "ILLEGAL_ANNOTATION_DECLARATION" => return "error.semantic.illegalAnnotation|s0|q1|s2"
+      case "FIELD_TYPE_REQUIRED" => return "error.semantic.fieldTypeRequired|s0"
       case "ILLEGAL_ANNOTATION" => return "error.semantic.wrongAnnotation|s0|s1"
       case "SELF_RETIRED" => return "error.semantic.selfRetired"
       case "RETURN_TYPE_REQUIRED" => return "error.semantic.returnTypeRequired|s0"
@@ -410,6 +411,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       if isClassNamed(expected, "java.math.BigInteger") { return format1(message("suggestion.writeInstead"), "BigInteger::valueOf(n)") }
     }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return format1(message("suggestion.writeInstead"), "xs.toSet") }
+    if isArray(actual) && !isNullable(actual) && takesList(expected) { return format1(message("suggestion.writeInstead"), "xs.toList") }
     // `text.lines()` is Java's, which gives a stream.
     if isListType(expected) && isClassNamed(actual, "java.util.stream.Stream") { return format1(message("suggestion.writeInstead"), "stream.toList()") }
     if isArray(expected) && (isListType(actual) || isArray(actual) && isClassNamed(asArray(actual as Object).base(), "java.lang.Object")) {
@@ -458,14 +460,20 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if isClassNamed(actual, "java.lang.String") {
       return if number == "Int" || number == "Long" || number == "Double" { "s.to" + number + "()" } else { null }
     }
-    if isArray(expected) && isListType(actual) {
+    if isArray(actual) && takesList(expected) { return "xs.toList" }
+    if isArray(expected) && (isListType(actual) || isArray(actual) && isClassNamed(asArray(actual as Object).base(), "java.lang.Object")) {
       val element = conversionName(asArray(expected as Object).base())
+      if isClassNamed(asArray(expected as Object).base(), "java.lang.String") { return "xs.toArray(new String[0])" }
       return if ["Int", "Long", "Double", "Byte"].contains(element) { "xs.to" + element + "Array()" } else { null }
     }
     if conversionName(strip(actual)) == null { return null }
     if number != null { return if ["Int", "Long", "Double"].contains(number) { "x.to" + number + "()" } else { "(x as " + number + ")" } }
     return if isClassNamed(expected, "java.lang.String") { "x.toString()" } else { null }
   }
+
+  /** Whether `t` is `List`, `Collection` or `Iterable`: an array is none of them. */
+  static def takesList(t: Object?): Boolean =
+    isListType(t) || isClassNamed(t, "java.util.Collection") || isClassNamed(t, "java.lang.Iterable")
 
   static def isListOfText(t: Object?): Boolean {
     if !(t is TypedAST.AppliedClassType) || !isListType(t) { return false }
@@ -1265,6 +1273,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if owner == "java.lang.System" && name == "env" { return "getenv" }
     if owner == "onion.Result" && ["of", "attempt", "catching", "runCatching", "try", "from"].contains(name) { return "trying" }
     if owner == "onion.Result" && ["sequence", "combine", "collect", "traverse"].contains(name) { return "all" }
+    if owner == "onion.Regex" && ["compile", "of", "pattern"].contains(name) { return "re(text)" }
     if owner == "onion.Config" && ["load", "read", "fromFile"].contains(name) { return "loadJson" }
     if owner == "onion.Future" {
       if ["run", "supplyAsync", "runAsync", "submit", "start", "spawn", "launch"].contains(name) { return "async" }
@@ -2642,7 +2651,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     val primitiveTypeArgumentNull = (extra === SemanticErrorReporter::PrimitiveTypeArgumentNullHint)
     val doBindErrorType = (extra === SemanticErrorReporter::DoBindErrorTypeHint)
     val voidInitializer = if extra is SemanticErrorReporter.VoidInitializerHint { extra as SemanticErrorReporter.VoidInitializerHint } else { null }
-    val conversion: String? = if extra == null || castSource != null { conversionHint(expected, actual) } else { null }
+    // A cast names its source, which may be null: `arr!!.toList`.
+    val namedArray = castSource != null && castArray != null && !listToArray
+    val conversion: String? = if extra == null || castSource != null && !namedArray { conversionHint(expected, actual) } else { null }
     val noValue = extra == null && voidAsValue("INCOMPATIBLE_TYPE", items)
     val noCast = conversion != null || noValue || castArray != null || widen != null || primitiveTypeArgumentNull || doBindErrorType || voidInitializer != null ||
       castSource != null || contractClause != null

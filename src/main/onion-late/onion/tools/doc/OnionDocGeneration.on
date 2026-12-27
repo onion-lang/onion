@@ -141,7 +141,10 @@ public:
 private:
   static def renderDesc(desc: AST.TypeDescriptor?): String {
     if desc == null { return "null" }
-    if desc is AST.PrimitiveType { return (desc as AST.PrimitiveType).kind().name() }
+    if desc is AST.PrimitiveType {
+      val name = (desc as AST.PrimitiveType).kind().name()
+      return if name == "void" { name } else { name.substring(0, 1).toUpperCase(java.util.Locale::ROOT) + name.substring(1) }
+    }
     if desc is AST.ReferenceType { return simpleName((desc as AST.ReferenceType).name()) }
     if desc is AST.ArrayType { return renderDesc((desc as AST.ArrayType).component()) + "[]" }
     if desc is AST.NullableType { return renderDesc((desc as AST.NullableType).inner()) + "?" }
@@ -171,6 +174,13 @@ private:
   }
 
   static def renderType(node: AST.TypeNode?): String = if node == null { "void" } else { renderDesc((node as AST.TypeNode).desc()) }
+
+  /** `: T` for a field; for `val log = Logger::getLogger("a")` the value, since no type is written. */
+  static def fieldType(f: AST.FieldDeclaration): String {
+    if !AST::takesTypeFromMember(f) { return ": " + renderType(f.typeRef()) }
+    if f.init() is AST.StaticMemberSelection { return " = " + renderType(f.typeRef()) + "::" + (f.init() as AST.StaticMemberSelection).name() }
+    return " = " + renderType(f.typeRef()) + "::" + (f.init() as AST.StaticMethodCall).name() + "(...)"
+  }
 
   static def renderTypes(nodes: List[AST.TypeNode]): String {
     val shown = new ArrayList[String]()
@@ -295,7 +305,7 @@ private:
       } else if m is AST.FieldDeclaration {
         val f = m as AST.FieldDeclaration
         fields.add(member("field", f.name(),
-          visibility(f.modifiers()) + staticWord(f.modifiers()) + valOrVar(f.modifiers()) + " " + f.name() + ": " + renderType(f.typeRef()),
+          visibility(f.modifiers()) + staticWord(f.modifiers()) + valOrVar(f.modifiers()) + " " + f.name() + fieldType(f),
           f.location(), comments))
       } else if m is AST.DelegatedFieldDeclaration {
         val f = m as AST.DelegatedFieldDeclaration

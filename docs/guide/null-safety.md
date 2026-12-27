@@ -208,6 +208,17 @@ def f(s: String?): String {
 if !(o is String) { return "not a string" }
 ```
 
+### Missing or Blank Text {#missing-or-blank-text}
+
+`isNullOrBlank()` and `isNullOrEmpty()` work on a `String?`. Past the check, the text is a `String`:
+
+```onion
+def greet(name: String?): String {
+  if name.isNullOrBlank() { return "Hello, guest" }
+  return "Hello, " + name.trim()   // name is a String here
+}
+```
+
 ### Smart-Casting Nullable Fields
 
 A null check narrows not only local variables but also immutable (`val`)

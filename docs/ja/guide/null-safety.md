@@ -161,6 +161,17 @@ def f(s: String?): String {
 }
 ```
 
+### 文字列がないか空白だけか {#missing-or-blank-text}
+
+`isNullOrBlank()` と `isNullOrEmpty()` は `String?` にも使えます。確かめた後の文字列は `String` です。
+
+```onion
+def greet(name: String?): String {
+  if name.isNullOrBlank() { return "Hello, guest" }
+  return "Hello, " + name.trim()   // name はここでは String
+}
+```
+
 ### nullableフィールドのスマートキャスト
 
 null チェックはローカル変数だけでなく、イミュータブル（`val`）な nullable フィールドも絞り込みます。`if field != null { ... }` のブロック内では、`T?` 型の `val` フィールドは `T` として扱われ、そのままメソッドを呼べます。

@@ -1,0 +1,42 @@
+import { regression.ShellSuite }
+
+/** What the error suggests for `a ??= b`, `Regex::compile`, and a list where an array is wanted or the reverse. */
+class ConvertedArgumentHintSpec extends ShellSuite {
+  def shown(program: String): String = messages(program, "Test.on", 10, "\n")
+
+public:
+  def this {
+    test("an assignment to what is null") {
+      foreach op in ["??=", "||=", "?=", "?:="] {
+        val text = shown("var a: String? = null\na " + op + " \"b\"\n")
+        assert(text.contains("a = a ?: b"), op + ": " + text)
+      }
+    }
+
+    test("a loop over pairs with its body on the same line") {
+      foreach head in ["for (k, v) in m", "for k, v in m", "for ((k, v) in m)"] {
+        val text = shown("val m = [\"a\": 1]\n" + head + " { println(k) }\n")
+        assert(text.contains("foreach"), head + ": " + text)
+      }
+    }
+
+    test("a regex from a text") {
+      val text = shown("val r = Regex::compile(\"a\")\n")
+      assert(text.contains("re(text)"), text)
+    }
+
+    test("an array of another kind, and a list for an array or the reverse") {
+      foreach (program, hint) in [
+        "def f(a: Double[]): Int = 1\nf([1.0].toArray)\n": "xs.toDoubleArray()",
+        "def f(a: String[]): Int = 1\nf([\"a\"].toArray)\n": "xs.toArray(new String[0])",
+        "val l: List[String] = \"a b\".split(\" \")\n": "xs.toList",
+        "def f(l: Iterable[String]): Int = 1\nf(\"a b\".split(\" \"))\n": "xs.toList",
+      ] {
+        val text = shown(program)
+        assert(text.contains(hint), text)
+      }
+    }
+  }
+}
+
+new ConvertedArgumentHintSpec().run()

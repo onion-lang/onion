@@ -7,6 +7,7 @@ import {
   java.util.LinkedHashSet
   java.util.List
   onion.compiler.AST
+  onion.compiler.Absent
   onion.compiler.AnnotationTypes
   onion.compiler.DeriveMarkers
   onion.compiler.Items
@@ -201,9 +202,51 @@ final class OnionOutlinePass {
     return declared | run.host.currentAccess()
   }
 
+  /**
+   * The type of the field or call `owner::name` a field without a type takes its value from, or
+   * null when that does not settle one. A class of this compilation may not have its members yet,
+   * so only an enum's constant counts there. A name `owner` lacks is left for the body pass to report.
+   */
+  static def typeOfMember(owner: TypedAST.Type, value: AST.Expression): TypedAST.Type? {
+    if !(owner is TypedAST.ClassType) { return Absent::noType() }
+    val raw = rawOf(owner as TypedAST.ClassType)
+    if raw is TypedAST.ClassDefinition {
+      return if value is AST.StaticMemberSelection && Modifier::isEnum((raw as TypedAST.ClassDefinition).modifier()) { raw } else { Absent::noType() }
+    }
+    val name: String = if value is AST.StaticMethodCall { (value as AST.StaticMethodCall).name() } else { (value as AST.StaticMemberSelection).name() }
+    if value is AST.StaticMemberSelection {
+      val field: Object = raw.field(name)
+      if field != null { return (field as TypedAST.FieldRef).`type`() }
+    }
+    // `System::getenv("A")` is a text and `System::getenv()` a map: the number of arguments chooses.
+    val given = if value is AST.StaticMethodCall { (value as AST.StaticMethodCall).argsList().size() } else { 0 }
+    var fits = false
+    foreach method in raw.methods(name) { if Modifier::isStatic(method.modifier()) && method.arguments().length == given { fits = true } }
+    var shared: TypedAST.Type? = null
+    foreach method in raw.methods(name) {
+      if Modifier::isStatic(method.modifier()) && (!fits || method.arguments().length == given) {
+        if shared != null && !(shared as TypedAST.Type).equals(method.returnType()) { return Absent::noType() }
+        shared = method.returnType()
+      }
+    }
+    if shared == null { return owner }
+    val found = shared as TypedAST.Type
+    return if found === TypedAST.BasicType::VOID || OnionConstraints::mentionsTypeVariable(found) { Absent::noType() } else { found }
+  }
+
+  /** A field's type: written, or that of the member it takes its value from. E0135 when that settles none. */
+  static def fieldTypeOf(run: OutlineRun, node: AST.FieldDeclaration): TypedAST.Type? {
+    val written: Object = run.host.mapFrom(node.typeRef())
+    if written == null { return Absent::noType() }
+    if !AST::takesTypeFromMember(node) { return written as TypedAST.Type }
+    val found = typeOfMember(written as TypedAST.Type, node.init())
+    if found == null { run.host.report(SemanticError::FIELD_TYPE_REQUIRED, node, Items::of(node.name())) }
+    return found
+  }
+
   static def processField(run: OutlineRun, node: AST.FieldDeclaration): void {
     val host = run.host
-    val typeRef: Object = host.mapFrom(node.typeRef())
+    val typeRef: Object = fieldTypeOf(run, node)
     if typeRef == null {
       host.currentDefinition().leaveOut(node.name())
       return

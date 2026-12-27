@@ -1750,6 +1750,7 @@ Strings::isEmpty("")  // true
 Strings::isBlank("   ")  // true
 Strings::isNotEmpty("a")  // true
 Strings::isNotBlank("   ")  // false
+name.isNullOrBlank()                     // String? に使う。null、空、空白だけなら true。`isNullOrEmpty()` もあります
 Strings::reverse("abc")                  // "cba"
 Strings::lines("a\nb\r\nc")              // List[String] ["a","b","c"]
 Strings::removePrefix("unhappy", "un")   // "happy"

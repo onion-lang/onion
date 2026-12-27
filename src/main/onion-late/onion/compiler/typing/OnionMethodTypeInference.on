@@ -105,7 +105,7 @@ final class OnionConstraints {
   }
 
   /** Whether `t` mentions any type variable, a method's or an enclosing class's. */
-  static def mentionsTypeVariable(t: TypedAST.Type): Boolean {
+  internal static def mentionsTypeVariable(t: TypedAST.Type): Boolean {
     if isTypeVariable(t) { return true }
     if isApplied(t) {
       foreach a in argumentsOf(asApplied(t)) { if mentionsTypeVariable(a) { return true } }

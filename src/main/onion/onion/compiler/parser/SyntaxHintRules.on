@@ -177,6 +177,18 @@ final class SyntaxHintRules {
   // expression (`yield as String`, `class yield extends`, `case yield if`), and so is
   // a `yield` that a declaration names (`class yield Foo`, `class B[yield ...]`).
   static val FieldWithoutType: Pattern = re"^[\w\s@]*\b((?:val|var)\s+[A-Za-z_]\w*)\s*="
+  static val LambdaParameters: Pattern = re"[{(]\s*(\w+(?:\s*,\s*\w+)+)\s*\)?\s*->"
+
+  /** `{ k, is -> ... }`: the parameter that is a reserved word, where the parser stops at a comma. */
+  static def reservedParameter(before: String, sourceLine: String): String? {
+    val m = LambdaParameters.matcher(sourceLine)
+    while m.find() {
+      if m.start() < before.length() && before.length() < m.end() {
+        foreach name in m.group(1).split("\\s*,\\s*") { if ReservedWords.contains(name) { return name } }
+      }
+    }
+    return null
+  }
   static val YieldExpression: Pattern = re"\Ayield[ \t]+(?!->|-\s|!=|match\s*\{)[^\s=:)\],;{}.+*/%<>&|?^]"
   static val WordAfterYield: Pattern = re"\Ayield[ \t]+([A-Za-z_]\w*)"
   static val ExpressionKeywords: HashSet[String] = new HashSet[String]([
@@ -408,6 +420,10 @@ public:
     if found == "extends" {
       val extended = find(InterfaceExtends, sourceLine)
       if extended != null { return ["error.parsing.hint.interface_extends", extended.group(1), extended.group(2).trim()] }
+    }
+    if found == "," {
+      val word = reservedParameter(before, sourceLine)
+      if word != null { return ["error.parsing.hint.reserved_word_identifier", word] }
     }
     val otherForm = OtherLanguageForms::classify(found, expected, before, sourceLine)
     if otherForm != null { return otherForm }

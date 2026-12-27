@@ -15,7 +15,24 @@ final class GenericMethodTypeArguments {
   static def constraints(typing: Typing, callNode: AST.Node, method: TypedAST.Method, args: TypedAST.Term[],
                          classSubst: Subst[String, TypedAST.Type], expectedReturn: TypedAST.Type,
                          reportErrors: Boolean, joins: Boolean): OnionConstraints =
-    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, unshadowed(classSubst, method), expectedReturn), method, args, joins)
+    new OnionConstraints(new InferenceHost(typing, callNode, reportErrors, unshadowed(classSubst, method), telling(method, expectedReturn)), method, args, joins)
+
+  /**
+   * What the place of the call tells of its type arguments. `val o: Object = xs.sumBy { x -> x.price }` says nothing of
+   * a `[U: Numeric]`: no trait has an instance for `Object`, and the lambda settles it.
+   */
+  static def telling(method: TypedAST.Method, expected: TypedAST.Type?): TypedAST.Type {
+    val none: TypedAST.Type? = null
+    if expected == null || !(method.returnType() is TypedAST.TypeVariableType) { return expected as TypedAST.Type }
+    val wanted = if expected is TypedAST.NullableType { (expected as TypedAST.NullableType).innerType() } else { expected as TypedAST.Type }
+    if !(wanted is TypedAST.ClassType) || !WIDE.contains(" " + wanted.name() + " ") { return expected as TypedAST.Type }
+    foreach p in method.typeParameters() {
+      if p.name() == method.returnType().name() && !p.constraints().isEmpty() { return none as TypedAST.Type }
+    }
+    return expected as TypedAST.Type
+  }
+
+  static val WIDE: String = " java.lang.Object java.lang.Number java.lang.Comparable java.io.Serializable "
 
   /** A method's own `T` hides its class's: `static def some[T](value: T)` in `Option[T]`. */
   static def unshadowed(classSubst: Subst[String, TypedAST.Type], method: TypedAST.Method): Subst[String, TypedAST.Type] {

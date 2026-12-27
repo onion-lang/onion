@@ -1,0 +1,23 @@
+import { regression.ShellSuite }
+
+/** A wide target (`Object`, `Number`) does not settle what `sumBy` adds up. */
+class SumByAsObjectSpec extends ShellSuite {
+public:
+  def this {
+    test("the result of sumBy goes where an Object or a Number is expected") {
+      val program = "val o: Object = [1, 2].sumBy { x -> x * 2 }\nval n: Number = [1.5, 2.5].sumBy { x -> x }\nprintln([o, n])\n"
+      assertEquals(captureScript(program, "None", []).output().trim(), "[6, 4.0]")
+    }
+
+    test("sumBy inside a mixed list literal") {
+      val program = "foreach row in [[\"a\", [1L, 2L].sumBy { x -> x }], [\"b\", null]] { println(row) }\n"
+      assertEquals(captureScript(program, "None", []).output().trim().split("\n").toList, ["[a, 3]", "[b, null]"])
+    }
+
+    test("a sum of what is not a number is still an error") {
+      assert(!captureScript("val o: Object = [\"a\"].sumBy { x -> x }\n", "None", []).result().succeeded())
+    }
+  }
+}
+
+new SumByAsObjectSpec().run()

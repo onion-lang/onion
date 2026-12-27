@@ -1,0 +1,27 @@
+import { regression.ShellSuite }
+
+/** An argument whose type a constructor does not take is an error, also beside one like `new TreeMap()`. */
+class ConstructorArgumentMisfitSpec extends ShellSuite {
+  static val TREE: String = "import { java.util.* }\nclass R(m: Map[String, Int], s: Set[String]) { val all = s\npublic: def n(): Int = all.size() + m().size()\n def m(): Map[String, Int] = [:] }\n"
+
+public:
+  def this {
+    test("a list literal for a Set, beside `new TreeMap()`") {
+      assertEquals(["E0021"], errorCodes(TREE + "println(new R(new TreeMap(), []).n())\n", "Test.on", 10))
+      assertEquals(["E0021"], errorCodes(TREE + "println(new R(new TreeMap(), [\"x\"]).n())\n", "Test.on", 10))
+    }
+    test("a list literal for a String") {
+      val source = "import { java.util.* }\nclass R(m: Map[String, Int], s: String) { val s = s }\nprintln(new R(new TreeMap(), [5]))\n"
+      assertEquals(["E0021"], errorCodes(source, "Test.on", 10))
+    }
+    test("inside a lambda") {
+      assertEquals(["E0021"], errorCodes(TREE + "println([\"a\"].map { a -> new R(new TreeMap(), []) }.size())\n", "Test.on", 10))
+    }
+    test("arguments that fit still pass, and numbers widen") {
+      assertEquals("1 1.0", captureScript(TREE + "class W(m: Map[String, Int], d: Double) { val d = d\npublic: def get(): Double = d }\ndef one(): Int = 1\n" +
+        "println(\"\" + new R(new TreeMap(), [\"x\"].toSet).n() + \" \" + new W(new TreeMap(), one()).get())\n", "None", []).output().trim())
+    }
+  }
+}
+
+new ConstructorArgumentMisfitSpec().run()

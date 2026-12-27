@@ -41,6 +41,12 @@ final class BodyHost(bodyContext: BodyTypingContext, body: TypingBodyPass) exten
     if ["min", "max", "removeFirst", "removeLast"].contains(name) { name } else { null }
 
 public:
+  /** W0047 at `names + name`, which gives a text and not a longer list. */
+  def listBecomesText(location: Location): void {
+    bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
+    bodyContext.warningReporter().listBecomesText(location)
+  }
+
   /**
    * `n` of `n == null` or `n ?: 0`, where a statement before settled that an `Int?` variable is
    * an `Int`: read as declared, since asking again is needless and no mistake.

@@ -190,6 +190,11 @@ public:
     report(WarningCategory::UnwaitedServer, location, MessageBundle::apply("warning.W0046"), null)
   }
 
+  /** `names + name`, where `names + [name]` was meant. */
+  def listBecomesText(location: Location?): void {
+    report(WarningCategory::ListBecomesText, location, MessageBundle::apply("warning.W0047"), null)
+  }
+
   /** `val x = f()` beside `tool`s: the script runs, and its arguments reach no tool. */
   def unreachedTool(location: Location?, tool: String): void {
     report(WarningCategory::UnreachedTool, location, MessageBundle::apply("warning.W0045", tool), null)

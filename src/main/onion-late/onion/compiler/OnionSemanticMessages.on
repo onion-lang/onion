@@ -2052,6 +2052,16 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     return if known.contains(read) { read } else { null }
   }
 
+  /** What `(A, B) -> R` takes; null when its type arguments are not known. */
+  static def functionParameters(t: Object?): TypedAST.Type[]? {
+    if !(t is TypedAST.AppliedClassType) { return null }
+    val all = (t as TypedAST.AppliedClassType).typeArguments()
+    if all.length == 0 { return null }
+    val result = new TypedAST.Type[all.length - 1]
+    for var i: Int = 0; i < result.length; i++ { result[i] = all[i] }
+    return result
+  }
+
   static def isFunctionType(t: Object?): Boolean =
     t != null && isClassType(t) && rawName(asClassType(t as Object)).matches("onion\\.Function\\d+")
 
@@ -2076,7 +2086,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     // Set only where the arguments were not all typed (a lambda or named argument, #3538).
     val args = if items.length > 10 && items[10] != null { str(items[10]) } else { typeNames(argTypes) }
     if name == "call" && isFunctionType(targetType) {
-      return format(message("error.semantic.functionValueArguments"), [typeName(targetType), args])
+      val base = format(message("error.semantic.functionValueArguments"), [typeName(targetType), args])
+      val takes: TypedAST.Type[]? = functionParameters(targetType)
+      val why: String? = if takes == null || argTypes == null { null } else { argumentHint(takes, null, takes.length, argTypes) }
+      return if why == null { base } else { base + "\n  " + why }
     }
     val isUnqualifiedCall = items.length > 3 && isTrue(items[3])
     val calledStatically = items.length > 6 && isTrue(items[6])

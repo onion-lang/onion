@@ -142,11 +142,13 @@ final class OnionSyntaxTyping(val typing: Typing) {
   static def mentions(tp: TypedAST.Type, signature: SyntaxSignature): Boolean =
     !signature.typeNames.isEmpty() && TypeCheckingHelpers::containsTypeVariable(tp)
 
-  /** Reads `formal` against `actual`; the first answer for a type parameter stays. */
+  /** Reads `formal` against `actual`; the first answer for a type parameter stays, unless it was only a null. */
   static def solve(formal: TypedAST.Type, actual: TypedAST.Type, names: HashSet[String], solved: HashMap[String, TypedAST.Type]): void {
     if formal is TypedAST.TypeVariableType {
       val name = (formal as TypedAST.TypeVariableType).name()
-      if names.contains(name) && !solved.containsKey(name) { solved.put(name, actual) }
+      // A null decides nothing while a later argument can: two!(null, "x") makes T a String (#4223).
+      val held = solved.get(name)
+      if names.contains(name) && (held == null || (held.isNullType() && !actual.isNullType())) { solved.put(name, actual) }
       return
     }
     if formal is TypedAST.NullableType {

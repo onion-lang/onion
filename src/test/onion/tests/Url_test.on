@@ -16,6 +16,17 @@ public:
       assertEquals(u.fragment(), "top")
     }
 
+    test("a host may have _ or letters outside ASCII (#4194)") {
+      val compose = Url::of("http://my_service:8080/health")
+      assertEquals([compose.host(), compose.port(), compose.path()], ["my_service", 8080, "/health"])
+      assertEquals(compose.child("x").toString(), "http://my_service:8080/health/x")
+      val jp = Url::of("https://user@例え.JP/")
+      assertEquals([jp.host(), jp.port()], ["例え.jp", 443])
+      assertEquals(Url::parse("http://a b/"), null)
+      assertEquals(Url::parse("http://my_service:80x/"), null)
+      assertEquals(Url::parse("http://bad..host/"), null)
+    }
+
     test("escapes what is put in, and keeps the rest as written") {
       val u = Url::of("http://h/v1?y=a+b#f")
       assertEquals(u.child("a b/c?").toString(), "http://h/v1/a%20b%2Fc%3F")

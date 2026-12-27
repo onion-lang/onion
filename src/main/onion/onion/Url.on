@@ -20,12 +20,15 @@ final class Url {
   def this(uri: URI) { this.uri = uri }
 
 public:
-  /** The address in `text`, or null when it is not one with a scheme and a host. */
+  /**
+   * The address in `text`, or null when it is not one with a scheme and a host. A host may have
+   * `_` or letters outside ASCII: `http://my_service:8080/`, `https://例え.jp/`.
+   */
   static def parse(text: String?): Url? {
     if text == null { return null }
     try {
       val uri = new URI(text as String)
-      if uri.getScheme() == null || uri.getHost() == null { return null }
+      if uri.getScheme() == null || hostOf(uri) == null { return null }
       return new Url(uri)
     } catch e: URISyntaxException { return null }
   }
@@ -41,11 +44,13 @@ public:
   def scheme(): String = uri.getScheme().toLowerCase(java.util.Locale::ROOT)
 
   /** The host in small letters. An IPv6 address keeps its brackets. */
-  def host(): String = uri.getHost().toLowerCase(java.util.Locale::ROOT)
+  def host(): String = (hostOf(uri) as String).toLowerCase(java.util.Locale::ROOT)
 
   /** The port, or the scheme's own when the address names none; -1 when that is not known. */
   def port(): Int {
     if uri.getPort() >= 0 { return uri.getPort() }
+    val named = registryPort(uri)
+    if named >= 0 { return named }
     return scheme() match {
       case "http" | "ws" => 80
       case "https" | "wss" => 443
@@ -155,6 +160,38 @@ public:
   override def hashCode(): Int = toString().hashCode()
 
 private:
+  /**
+   * The host `java.net.URI` reads, or, for a name it does not take as a server (`my_service`,
+   * `例え.jp`), the host part of the authority: after any `user@`, before any `:port`.
+   */
+  static def hostOf(uri: URI): String? {
+    if uri.getHost() != null { return uri.getHost() }
+    val authority = uri.getAuthority()
+    if authority == null { return null }
+    var rest = authority as String
+    val at = rest.lastIndexOf("@")
+    if at >= 0 { rest = rest.substring(at + 1) }
+    val colon = rest.lastIndexOf(":")
+    if colon >= 0 {
+      val digits = rest.substring(colon + 1)
+      if !digits.chars().allMatch((c: Int) -> c >= 48 && c <= 57) { return null }
+      rest = rest.substring(0, colon)
+    }
+    if rest.isEmpty() || rest.startsWith(".") || rest.contains("..") { return null }
+    // Letters of any script, digits, `-`, `_` and `.`: what DNS names and Compose services use.
+    if !rest.codePoints().allMatch((c: Int) -> Character::isLetterOrDigit(c) || c == 45 || c == 95 || c == 46) { return null }
+    return rest
+  }
+
+  static def registryPort(uri: URI): Int {
+    if uri.getHost() != null || uri.getAuthority() == null { return -1 }
+    val authority = uri.getAuthority() as String
+    val rest = authority.substring(authority.lastIndexOf("@") + 1)
+    val colon = rest.lastIndexOf(":")
+    if colon < 0 || colon == rest.length() - 1 { return -1 }
+    try { return Integer::parseInt(rest.substring(colon + 1)) } catch e: NumberFormatException { return -1 }
+  }
+
   def prefix(): String = uri.getScheme() + "://" + uri.getRawAuthority()
 
   def queryParts(): ArrayList[String] {

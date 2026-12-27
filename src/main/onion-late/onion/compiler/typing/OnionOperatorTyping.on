@@ -388,12 +388,19 @@ public:
     return l != null && r != null && l.`type`() !== r.`type`()
   }
 
+  /** Whether `t` is `BigDecimal` or `BigDecimal?`. */
+  def isAmount(t: TypedAST.Type): Boolean {
+    val inner = if isNullable(t) { (t as TypedAST.NullableType).innerType() } else { t }
+    return inner.isClassType() && inner.name() == "java.math.BigDecimal"
+  }
+
   /**
    * `==` of a primitive with a value that may hold it: an `Object`, a `Number`, a `T`. A number is
    * compared by value whatever class it is in, since JSON's `3` is a Long; also with a BigDecimal.
-   * Null when the types are others.
+   * Two amounts are compared by value too: 1.0 is 1.00. Null when the types are others.
    */
   def looseEquals(kind: Object, left: TypedAST.Term, right: TypedAST.Term): TypedAST.Term? {
+    if isAmount(left.`type`()) && isAmount(right.`type`()) { return staticEquals(kind, "onion.runtime.NumberEquality", "same", left, right) }
     if left.isBasicType() == right.isBasicType() { return null }
     val l = if left.isBasicType() { host.boxing(left) } else { left }
     val r = if right.isBasicType() { host.boxing(right) } else { right }

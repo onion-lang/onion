@@ -791,7 +791,8 @@ final class OnionMatchExpressions {
     val labelType = label.`type`()
     // A primitive label against a reference scrutinee that is not a box (`Object`, `Number`,
     // `Comparable`) is compared as `==` compares the two (#3944).
-    if unboxedScrutinee == null && label.isBasicType() {
+    // So are two amounts: 1.0 is 1.00.
+    if unboxedScrutinee == null && (label.isBasicType() || labelType.isClassType() && labelType.name() == "java.math.BigDecimal") {
       val loose = sel.looseEqualsForRef(subject, label)
       if loose != null { return loose }
     }

@@ -174,3 +174,4 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `parse(line)`（プロジェクトの別のファイルに `def parse` がある） | `Csv::parse` | プロジェクトの関数 | `Csv::parse(line)` |
 | キーがないときの `shapes[name] match { case Circle(r) => r; case Square(s) => s }` | 0 か `null` | `NullPointerException` | `case null => 0` |
 | ファイルかクラスに `def f(): Int` があるときの、`def run(f: () -> Int)` の中の `f()` | `def` の関数 | 引数 | 別の名前にするか、`this.f()` |
+| `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true。`==` は値を比べます | `a.equals(b)` |

@@ -174,3 +174,4 @@ These programs still compile and may now do something else. Search your code for
 | `parse(line)`, with `def parse` in another file of the project | `Csv::parse` | the function of the project | `Csv::parse(line)` |
 | `shapes[name] match { case Circle(r) => r; case Square(s) => s }` for an absent key | 0, or `null` | `NullPointerException` | `case null => 0` |
 | `f()` in `def run(f: () -> Int)`, beside a `def f(): Int` of the file or class | the `def` | the parameter | another name, or `this.f()` |
+| `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true: `==` compares the value | `a.equals(b)` |

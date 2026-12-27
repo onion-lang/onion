@@ -62,6 +62,23 @@ public:
       assertFailure(-1, value("""  val b = new java.math.BigDecimal("1")
   return "" + (b == true)"""))
     }
+
+    test("two amounts are compared by value, whatever their scale") {
+      assertSuccess("true false false true false true one", value("""  val a = new java.math.BigDecimal("1.0")
+  val b: java.math.BigDecimal? = new java.math.BigDecimal("1.00")
+  val none: java.math.BigDecimal? = null
+  val c = new java.math.BigDecimal("1.00")
+  val word = a match { case `c` => "one"; case _ => "other" }
+  return "" + (a == b) + " " + (a != b) + " " + (a == none) + " " + (none == null) + " " + (none == b) + " " + (none != a) + " " + word"""))
+    }
+
+    test("a record and a list still compare amounts as equals does") {
+      assertSuccess("false false", runScript("""record M(x: java.math.BigDecimal)
+val a = new java.math.BigDecimal("1.0")
+val b = new java.math.BigDecimal("1.00")
+def main(args: String[]): String = "" + (new M(a) == new M(b)) + " " + [a].contains(b)
+""", "None"))
+    }
   }
 }
 

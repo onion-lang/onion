@@ -180,10 +180,13 @@ final class OnionControlExpressions {
 
     // Where nothing takes the value (a void lambda's tail) branches that do not join are no error.
     val discarded = expected != null && (expected as TypedAST.Type) == TypedAST.BasicType::VOID
+    val both = new TypedAST.Type[2]
+    both[0] = thenTerm.`type`()
+    both[1] = elseTerm.`type`()
     val joined: TypedAST.Type? = if discarded {
-      host.leastUpperBoundSilently(node, thenTerm.`type`(), elseTerm.`type`())
+      host.leastUpperBoundSilently(node, both[0], both[1])
     } else {
-      host.leastUpperBound(node, thenTerm.`type`(), elseTerm.`type`())
+      heldAsWritten(node, asType(expected), both) ?: host.leastUpperBound(node, both[0], both[1])
     }
     if joined == null && !discarded { return Absent::noTerm() }
     var resultType = if joined == null { TypedAST.BasicType::VOID } else { joined as TypedAST.Type }
@@ -349,6 +352,23 @@ public:
     val assigned: TypedAST.Term? = host.processAssignable(node, resultType, term)
     if assigned == null { return new TypedAST.NOP(node.location()) }
     return host.setLocalStatement(startOf(node), resultVar, assigned as TypedAST.Term)
+  }
+
+  /**
+   * What `if c { true } else { 1.5 }` is where an `Object` is expected: branches that share no type are each
+   * boxed for it. Null when they do share one, or when `expected` does not take them all.
+   */
+  def heldAsWritten(node: AST.Node, expected: TypedAST.Type?, types: TypedAST.Type[]): TypedAST.Type? {
+    if expected == null { return null }
+    val target = expected as TypedAST.Type
+    if !target.isObjectType() || target.isBottomType() || host.mentionsOpenVariable(target) { return null }
+    var acc: TypedAST.Type? = types[0]
+    foreach t in types {
+      if t.isBottomType() { continue }
+      if t == TypedAST.BasicType::VOID || !host.isAssignableWithBoxing(target, t) { return null }
+      if acc != null { acc = host.leastUpperBoundSilently(node, acc as TypedAST.Type, t) }
+    }
+    return if acc == null { target } else { null }
   }
 
   def foldLub(node: AST.Node, types: TypedAST.Type[]): TypedAST.Type {

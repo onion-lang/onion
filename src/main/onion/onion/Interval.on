@@ -29,7 +29,7 @@ import {
  * An `Interval` only tells whether a value lies in it. `Longs`, `Chars` and `Days` also
  * give their values in order. It is empty when the end comes before the start.
  */
-final class Interval[T extends Object] {
+class Interval[T extends Object] {
   val low: T
   val high: T
   val closed: Boolean
@@ -215,34 +215,16 @@ public:
   }
 
   /** The days between two dates. */
-  final class Days conforms Iterable[LocalDate] {
-    val low: LocalDate
-    val high: LocalDate
-    val closed: Boolean
-
+  final class Days(start: LocalDate, end: LocalDate, inclusive: Boolean) extends Interval[LocalDate](start, end, inclusive) conforms Iterable[LocalDate] {
   public:
-    internal def this(start: LocalDate, end: LocalDate, inclusive: Boolean) {
-      this.low = start
-      this.high = end
-      this.closed = inclusive
-    }
-
-    def start(): LocalDate = low
-    def end(): LocalDate = high
-    def isInclusive(): Boolean = closed
-    def isEmpty(): Boolean = !Interval::before(low, high, closed)
-    def contains(value: LocalDate): Boolean = !value.isBefore(low) && Interval::before(value, high, closed)
     /** The number of days: nights of a stay are `(arrival..<departure).size`. */
-    def size(): Int = Interval::count(low.toEpochDay(), high.toEpochDay(), closed)
+    def size(): Int = Interval::count(start().toEpochDay(), end().toEpochDay(), isInclusive())
     /** Every n-th day, starting with the first: `step(7)` is once a week. */
     def step(n: Int): List[LocalDate] = Interval::every[LocalDate](iterator(), n)
     /** The first day and then `by` further each time: `step(Period::ofMonths(1))`. */
-    def step(by: Period): List[LocalDate] = Interval::stepped[LocalDate](low, high, closed, by)
+    def step(by: Period): List[LocalDate] = Interval::stepped[LocalDate](start(), end(), isInclusive(), by)
     override def iterator(): Iterator[LocalDate] =
-      new Steps[LocalDate](low.toEpochDay(), high.toEpochDay(), closed, (n) -> LocalDate::ofEpochDay(n))
-    override def equals(o: Object?): Boolean = o is Days && toString() == o.toString()
-    override def hashCode(): Int = toString().hashCode()
-    override def toString(): String = low + (if closed { ".." } else { "..<" }) + high
+      new Steps[LocalDate](start().toEpochDay(), end().toEpochDay(), isInclusive(), (n) -> LocalDate::ofEpochDay(n))
   }
 
   /** Counts in Longs, stopping before the last one would overflow. */

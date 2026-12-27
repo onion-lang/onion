@@ -175,11 +175,32 @@ public:
     val cs = classSubst(method.affiliation())
     val known = lambdaCallSubst(node, method, knownStatic, expected, false)
     if known == null { return null }
-    val subst = known as java.util.Map[String, TypedAST.Type]
+    val result = formalsWith(method, cs, known as java.util.Map[String, TypedAST.Type])
+    if !(node is AST.MethodCall) || !lambdaTakesOpen(method, result) { return result }
+    // `xs.fold[List[Int]]([]) { acc, x -> .. }`: nothing else tells what `acc` is.
+    val written = (node as AST.MethodCall).typeArgsList()
+    if written.isEmpty() || written.size() >= method.typeParameters().length { return result }
+    val told = typing.withSuppressedReporting(() -> GenericMethodTypeArguments::explicitTail(typing, node, method, written, knownStatic, cs)) as java.util.Map[String, TypedAST.Type]?
+    return if told == null { result } else { formalsWith(method, cs, told) }
+  }
+  static def formalsWith(method: TypedAST.Method, cs: java.util.Map[String, TypedAST.Type], subst: java.util.Map[String, TypedAST.Type]): TypedAST.Type[] {
     val formals = method.arguments()
     val result = new TypedAST.Type[formals.length]
     for var i: Int = 0; i < formals.length; i++ { result[i] = TypeSubstitution::substituteType(formals[i], cs, subst, false) }
     return result
+  }
+  /** Whether a function in `formals` takes a type variable of the method that nothing has settled. */
+  static def lambdaTakesOpen(method: TypedAST.Method, formals: TypedAST.Type[]): Boolean {
+    val own = new java.util.HashSet[String]()
+    foreach p in method.typeParameters() { own.add(p.name()) }
+    foreach formal in formals {
+      if !(formal is TypedAST.AppliedClassType) || !formal.name().startsWith("onion.Function") { continue }
+      val parts = (formal as TypedAST.AppliedClassType).typeArguments()
+      for var i: Int = 0; i < parts.length - 1; i++ {
+        if parts[i] is TypedAST.TypeVariableType && own.contains(parts[i].name()) { return true }
+      }
+    }
+    return false
   }
   /** The lambda call built once every argument is typed; null when an argument does not fit (reported). */
   def finishLambdaCall(node: AST.Node, method: TypedAST.Method, staticArgs: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type?,

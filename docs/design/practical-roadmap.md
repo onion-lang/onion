@@ -286,6 +286,8 @@ keeps what the language offers in one file.
 - [x] `case Bin("+" | "-", l, r) =>`: several values for one part of a record or list pattern.
 - [x] After `if shape is Closeable`, `shape` is still a `Shape`; `tree is Node` keeps the type arguments.
 - [x] A `T?` in a generic interface implemented for a number: `record User(id: Long?) conforms Entity[Long]`.
+- [x] `case WEEKLY if n > 1 =>` on an enum constant; a `match` statement whose cases end in unlike branches.
+- [x] `2.0 * v` through an `extension Double`; `val x: Object = if c { true } else { 1.5 }`.
 
 ## Not planned
 

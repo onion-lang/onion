@@ -173,6 +173,22 @@ println(nick.orText("none"))                        // none
 - 上限を付けると、対象の値を絞れます：`extension[C extends Comparable[C]] C`。`[T extends Object]` と書くと、null があり得る値には先に確認が必要です。
 - クラス自身が持つメソッドが優先されます。その場合も、null の確認が必要です。
 
+演算子の名前（`plus`、`minus`、`times`、`div`、`rem`）のメソッドは、その演算子になります。左側が数のときも同じです：
+
+```onion
+record Vec(x: Double, y: Double) {
+public:
+  def times(k: Double): Vec = new Vec(x * k, y * k)
+}
+extension Double {
+  def times(v: Vec): Vec = v * this
+}
+
+println(2.0 * new Vec(1.0, 3.0))   // Vec(x=2.0, y=6.0)
+```
+
+`Int` は `Double` として扱えるので、`2 * v` でも同じメソッドが見つかります。
+
 Onionには、importなしで使える次の拡張メソッドが付いています。Onion自身で書かれています（`src/main/onion/onion/prelude/Prelude.on`）：
 
 | 呼び出し | 結果 |

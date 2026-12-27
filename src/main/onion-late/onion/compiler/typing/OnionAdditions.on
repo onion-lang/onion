@@ -69,6 +69,7 @@ final class OnionAdditions {
       }
       return host.tryOperatorMethod(node, "+", left, right)
     }
+    if left.`type`().isBasicType() && !isString(right) { return host.tryOperatorMethod(node, "+", left, right) }
     return null
   }
 

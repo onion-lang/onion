@@ -2903,7 +2903,7 @@ xs.filterIsInstance(Circle::class) // the elements that are a Circle, as a List[
 xs.reversed()                     // from the last to the first; also (1..3).reversed()
 xs.mapIndexed { i, x -> x + i }   // map with each element's index
 xs.forEachIndexed { i, x -> ... } // forEach with each element's index
-[[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed
+[[1, 2], [3, 4]].flatten()        // [1, 2, 3, 4] - one level of nesting removed; also for a map's `m.values.flatten`
 xs.flatMap { x -> [x, x] }        // maps each element to a list, a set or a range (`1..x`), then flattens one level
                                    // (bind is an alias, used by do[List] { x <- xs; ... })
 xs.partition { x -> x > 1 }       // [matching, nonMatching] - two Lists
@@ -4422,6 +4422,7 @@ A result map keeps the receiver's iteration order.
 m.mapValues((v: Int) -> v * 2)                 // same keys, new values; mutable
 m.mapValues { k, v -> "#{k}=#{v}" }            // the block may take the key too
 m.mapKeys((k: String) -> k.toUpperCase())      // new keys; mutable. Equal new keys: the later entry wins
+m.mapKeys { k, v -> "#{k}#{v}" }               // or a key made of both
 m.filter((k: String, v: Int) -> v > 0)         // the accepted entries; mutable
 m.filterKeys((k: String) -> k.startsWith("a")) // by key; mutable
 m.filterValues((v: Int) -> v > 0)              // by value; mutable

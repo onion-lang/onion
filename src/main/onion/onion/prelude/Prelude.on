@@ -153,6 +153,13 @@ extension[K, V] Map[K, V] {
     return out
   }
 
+  // The same values, each under what `f` makes of its key and itself: `m.mapKeys { _, user -> user.id() }`.
+  def mapKeys[R](f: (K, V) -> R): Map[R, V] {
+    val out: Map[R, V] = new LinkedHashMap[R, V]()
+    foreach e in this.entrySet() { out.put(f(e.getKey(), e.getValue()), e.getValue()) }
+    return out
+  }
+
   // Keys and values swapped. When two entries share a value, the later entry wins.
   def invert(): Map[V, K] {
     val out: Map[V, K] = new LinkedHashMap[V, K]()
@@ -766,6 +773,13 @@ extension[T extends Object] Iterable[T?] {
 
 // What a table, a list of rows, can do.
 extension[T] Iterable[List[T]] {
+  // The lists put end to end: `groups.values.flatten`.
+  def flatten(): List[T] {
+    val out: List[T] = new ArrayList[T]()
+    foreach row in this { out.addAll(row) }
+    return out
+  }
+
   // The columns as rows: `[[1, 2], [3, 4]].transpose()` is [[1, 3], [2, 4]]. Every row must be as long as the first.
   def transpose(): List[List[T]] {
     val out: List[List[T]] = new ArrayList[List[T]]()

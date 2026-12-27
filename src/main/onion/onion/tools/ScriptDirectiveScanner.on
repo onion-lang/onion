@@ -51,8 +51,12 @@ public:
     }
     val start = block.firstCodeLine()
     if start >= 0 {
+      // A script that writes scripts has such lines in its texts.
+      var inText = false
       for var i: Int = start; i < lines.length; i++ {
-        if usingLine(lines[i]) {
+        val startsInText = inText
+        if textMarks(lines[i]) % 2 == 1 { inText = !inText }
+        if !startsInText && usingLine(lines[i]) {
           return new DirectiveScan(directives, new DirectiveProblem(i + 1, lines[i].indexOf("//>") + 1,
             "`//> using` directives must come before any code, in the comment block at the top of the script"))
         }
@@ -86,6 +90,17 @@ public:
     if !line.startsWith("using", pos) { return false }
     val after = pos + 5
     return after >= line.length() || !wordChar(line.charAt(after))
+  }
+
+  /** How many `"""` the line has. */
+  static def textMarks(line: String): Int {
+    var count = 0
+    var at = line.indexOf("\"\"\"")
+    while at >= 0 {
+      count = count + 1
+      at = line.indexOf("\"\"\"", at + 3)
+    }
+    return count
   }
 
   static def leadingBlock(lines: String[]): LeadingBlock {

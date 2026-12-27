@@ -44,6 +44,12 @@ val x: Int = 1
       assertEquals(error.column(), 3)
       assert(error.message().contains("must come before any code"))
     }
+    test("a directive line in a text of the script is not one of its own") {
+      val quotes = "\"\"\""
+      val script = "val inner = #{quotes}//> using dep \"a:b:1\"\n//> using dep \"c:d:2\"\nval x = 1#{quotes}\n"
+      assertEquals(expected = 0, actual = ScriptDirectives::parse(script).get().dependencies().size)
+      assertEquals(expected = 5, actual = ScriptDirectives::parse(script + "\n//> using dep \"e:f:3\"\n").getError().line())
+    }
     test("code sharing a line with the end of a block comment ends the leading block") {
       val error = ScriptDirectives::parse("""/* header */ val x: Int = 1
 //> using dep "a:b:1"

@@ -117,6 +117,12 @@ public:
       assertFailure(-1, runScript("interface G { private def mark(): String }\nprintln(1)", "None"))
     }
 
+    test("a new array of a generic class needs no type arguments") {
+      gives("2 null", "", "new Class[2].length + \" \" + (new java.util.List[3])[1]")
+      gives("true", "", "java.lang.reflect.Proxy::newProxyInstance(J::class.getClassLoader(), [Runnable::class].toArray(new Class[0]), (p, m, a) -> null) is Runnable")
+      gives("1", "def first(): Int { val ls = new java.util.List[2]; ls[0] = [1]; return ls[0].size() }", "first()")
+    }
+
     test("`transient` is a modifier before a field, and a name elsewhere") {
       val source = "class T { public: transient var c: Int = 1; val transient: Int = 3 }"
       gives("4 public transient", source,

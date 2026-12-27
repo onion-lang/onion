@@ -123,22 +123,22 @@ public:
   }
 
   /**
-   * Renders rows of cells as a left-justified text table: each column is padded
+   * Renders rows of cells of any type as a left-justified text table: each column is padded
    * to its widest cell and columns are separated by two spaces. Ragged rows are
    * padded with empty cells. Widths are measured in terminal columns, so
    * full-width (CJK) characters count as two and combining marks as zero.
    */
-  static def table(rows: List[List[String]]?): String {
+  static def table[T](rows: List[List[T]]?): String {
     if rows == null || rows.isEmpty() { return "" }
     var cols = 0
-    foreach row: List[String] in rows {
+    foreach row in rows {
       if row != null { cols = Math::max(cols, row.size) }
     }
     val widths = new Int[cols]
-    foreach row: List[String] in rows {
+    foreach row in rows {
       if row == null { continue }
       for var c = 0; c < row.size; c++ {
-        val cell = if row[c] == null { "" } else { row[c] }
+        val cell = cellText(row[c])
         widths[c] = Math::max(widths[c], displayWidth(cell))
       }
     }
@@ -147,7 +147,7 @@ public:
       val row = rows[r]
       if r > 0 { sb.append('\n') }
       for var c = 0; c < cols; c++ {
-        val cell = if row != null && c < row.size && row[c] != null { row[c] } else { "" }
+        val cell = if row != null && c < row.size { cellText(row[c]) } else { "" }
         sb.append(cell)
         if c < cols - 1 {
           for var p = displayWidth(cell); p < widths[c]; p++ { sb.append(' ') }
@@ -201,11 +201,12 @@ public:
 private:
   def this { }
 
+  static def cellText(cell: Object?): String = if cell == null { "" } else { String::valueOf(cell) }
+
   static def padded[T](row: List[T], cols: Int): List[String] {
     val cells: List[String] = new ArrayList[String]()
     for var c = 0; c < cols; c++ {
-      val cell: Object? = if c < row.size() { row[c] } else { null }
-      cells.add(if cell == null { "" } else { String::valueOf(cell) })
+      cells.add(cellText(if c < row.size() { row[c] } else { null }))
     }
     return cells
   }

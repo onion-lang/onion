@@ -108,6 +108,14 @@ Bob       5""")
       assert(wrapped("가나다라마바 사", 4) == "가나다라마바|사")
     }
 
+    test("a table without a header takes cells of any type") {
+      assertEquals(Text::table([["a", 1, 2.5], ["bcd", null, 10]]), "a    1  2.5\nbcd     10")
+      assertEquals(Text::table([[1, 2], [30, 4]]), "1   2\n30  4")
+      val none: List[List[String]]? = null
+      assertEquals(Text::table(none), "")
+      assertEquals(Text::table([]), "")
+    }
+
     test("keeps Latin-only wrapping unchanged") {
       assert(wrapped("the quick brown fox jumps over the lazy dog", 15) == "the quick brown|fox jumps over|the lazy dog")
     }

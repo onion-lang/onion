@@ -172,6 +172,8 @@ extension String {
 println("hello".shout())   // HELLO!
 ```
 
+`this.` may be left out: `toUpperCase() + "!"` means the same. A local variable or a function of that name comes first.
+
 A block declares its own type parameters after the keyword. They are in scope for the
 receiver type and for every method, and a call infers them from the receiver:
 

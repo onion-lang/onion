@@ -103,6 +103,13 @@ final class OnionUnqualifiedCalls {
     return host.asObjectType(context.getEffectiveType("this"))
   }
 
+  /** Whether the receiver of the `extension` block around has a method of that name, its own or an extension. */
+  def receiverOffers(name: String, context: LocalContext): Boolean {
+    val bound = context.lookup("this")
+    if bound == null || OnionAnonymousObjects::selfIn(context) != null { return false }
+    return host.offers(context.getEffectiveType("this") as TypedAST.Type, name)
+  }
+
   /** The type of the variable or field `name` when it is an interface with one method to implement; else null. */
   def heldInterface(name: String, context: LocalContext): TypedAST.Type? {
     var held: Object? = context.getEffectiveType(name)
@@ -344,8 +351,22 @@ final class OnionUnqualifiedCalls {
     this.host = host
   }
 
+  /**
+   * `f(x)`. In an `extension` block a name that nothing else takes is a method of the receiver:
+   * `toUpperCase()` there is `this.toUpperCase()`.
+   */
   def typeUnqualifiedMethodCall(node: AST.UnqualifiedMethodCall, context: LocalContext,
                                 expected: TypedAST.Type): TypedAST.Term {
+    if !receiverOffers(node.name(), context) { return typeByName(node, context, expected) }
+    val problemsBefore = host.problemCount()
+    val mutedBefore = host.mutedMark()
+    val found: TypedAST.Term? = typeByName(node, context, expected)
+    if found != null { return found as TypedAST.Term }
+    host.dropProblemsSince(problemsBefore, mutedBefore)
+    return host.callOnSelf(node, context, expected)
+  }
+
+  def typeByName(node: AST.UnqualifiedMethodCall, context: LocalContext, expected: TypedAST.Type): TypedAST.Term {
     // Inside a contract clause, `old(e)` is the value of `e` on entry (RFC #2557); a soft keyword.
     if node.name() == "old" && host.args(node).length == 1 && host.contractScope(context) != null {
       return typeOld(node, context)
@@ -395,7 +416,7 @@ final class OnionUnqualifiedCalls {
       if branching != null {
         host.dropProblemsSince(problemsBefore, mutedBefore)
         return host.orPlainly(node, problemsBefore, mutedBefore, typeWithClosures(node, context, expected, branching as Object),
-          () -> typeUnqualifiedMethodCall(node, context, expected))
+          () -> typeByName(node, context, expected))
       }
       if hasMalleable { host.typedTerms(node, context) } // re-type unsuppressed to report the real error
       return Absent::noTerm()

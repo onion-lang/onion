@@ -100,11 +100,12 @@ final class OnionNames {
     }
     val outer = enclosingStatic(name)
     if outer != null { return outer }
-    // In an `extension` block the receiver is the local `this`: hint `this.name` (#2013).
-    if context.lookup("this") == null { return null }
-    if host.hasMember(context.getEffectiveType("this"), name) { return "this." + name }
     return null
   }
+
+  /** Whether the receiver of the `extension` block around has a member of that name. */
+  def ofReceiver(name: String, context: LocalContext): Boolean =
+    context.lookup("this") != null && host.receiverOffers(context.getEffectiveType("this") as TypedAST.Type, name)
 
   /** `Outer::name` when a class around this one has that static field: a nested class does not see it bare. */
   def enclosingStatic(name: String): String? {
@@ -209,6 +210,11 @@ public:
     // The top-level val/var of another file: never narrowed, since that file may set it.
     val foreign = if context.isFailedDeclaration(name) { null } else { host.foreignValue(name) }
     if foreign != null { return host.staticFieldRef(node.location(), foreign[0], foreign[1] as TypedAST.FieldRef) }
+    // In an `extension` block, a member of the receiver: `length` is `this.length`.
+    if !context.isFailedDeclaration(name) && !host.isFailedGlobal(name) && !host.namesResolvableClass(name) && ofReceiver(name, context) {
+      val loc = node.location()
+      return host.typeMemberSelection(new AST.MemberSelection(loc, new AST.CurrentInstance(loc), name), context)
+    }
     reportNotFound(node, context)
     return Absent::noTerm()
   }

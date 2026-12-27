@@ -222,6 +222,15 @@ public:
   internal def extensionsNamed(targetType: Object, name: String, notOnValue: Boolean): Object =
     if notOnValue || !(targetType is TypedAST.ObjectType) { new TypedAST.ExtensionMethodDefinition[0] }
     else { extensionCalls.collect(targetType as TypedAST.ObjectType, name, null) }
+  /** Whether a value of that type has a method `name`, its own or an extension. */
+  internal def offers(tp: TypedAST.Type, name: String): Boolean {
+    var target: Object = tp
+    if target is TypedAST.NullableType { target = (target as TypedAST.NullableType).innerType() }
+    if target is TypedAST.BasicType { target = onion.compiler.toolbox.OnionBoxingRules::boxedType(state.table_(), target as TypedAST.BasicType) }
+    if !(target is TypedAST.ObjectType) { return false }
+    return existsMethodMatching(target as TypedAST.ObjectType, name, m -> isInstanceMethod(m)) ||
+      (extensionsNamed(target, name, false) as TypedAST.ExtensionMethodDefinition[]).length > 0
+  }
   /** The names of the extensions on a receiver of that type; worked out when an error needs them. */
   internal def extensionNames(targetType: Object, notOnValue: Boolean, bare: Boolean): java.util.function.Supplier[java.util.List[String]]? =
     if notOnValue || !(targetType is TypedAST.ObjectType) { null }

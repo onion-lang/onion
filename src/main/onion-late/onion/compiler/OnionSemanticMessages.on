@@ -1228,6 +1228,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
         case _ => return null
       }
     }
+    if ["mod", "modulo", "rem"].contains(name) && isNumber(target as TypedAST.Type) { return if name == "rem" { "a % b" } else { "a.floorMod(b)" } }
     if (name == "format" || name == "toFixed" || name == "toStringAsFixed") && isNumber(target as TypedAST.Type) { return "\"#" + "{x:.2f}\"" }
     return null
   }

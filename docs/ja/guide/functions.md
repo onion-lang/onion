@@ -335,6 +335,21 @@ val increment: (Int) -> Int = (x: Int) -> { return x + 1; }
 val result: Int = applyTwice(increment, 5)  // 7
 ```
 
+## メソッドのオーバーロード
+
+引数の型が違えば、同じ名前のメソッドを複数書けます。当てはまるメソッドが複数あるときは、Java と同じく、最も具体的なものが呼ばれます。`of(xs: List[E])` は、何でも受け取る `of(x: T)` より優先されます。
+
+```onion
+class Sizes {
+  public:
+    static def of[T](x: T): String = "one value"
+    static def of[E](xs: List[E]): String = "a list of #{xs.size}"
+}
+
+println(Sizes::of([1, 2]))   // a list of 2
+println(Sizes::of("a"))      // one value
+```
+
 ## staticメソッド
 
 クラスレベルのメソッドは `static` で定義し、`::` でアクセスします：

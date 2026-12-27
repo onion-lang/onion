@@ -1,0 +1,35 @@
+import { regression.ShellSuite }
+
+/** `t(List[E])` is more specific than `t(T)`, whatever the argument makes of `T`. */
+class MostSpecificOverloadSpec extends ShellSuite {
+  def called(methods: String, call: String): String =
+    captureScript("interface Shape { }\nrecord Circle(r: Int) conforms Shape\nclass H { public: " + methods + " }\nprint(" + call + ")", "None", []).output()
+
+  static val ANY: String = "static def t[T](x: T): String = \"any\"; "
+
+public:
+  def this {
+    test("a parameterized parameter comes before a bare type variable") {
+      val both = ANY + "static def t[E](x: List[? extends E]): String = \"list\"; static def t[E](x: Iterable[? extends E]): String = \"iterable\""
+      assertEquals("list any iterable", called(both, "H::t([1]) + \" \" + H::t(1) + \" \" + H::t([1].toSet)"))
+    }
+
+    test("so does a plain supertype, in either order of declaration") {
+      val shape = "static def t(x: Shape): String = \"shape\"; "
+      assertEquals("shape any", called(ANY + shape, "H::t(new Circle(1)) + \" \" + H::t(\"a\")"))
+      assertEquals("shape any", called(shape + ANY, "H::t(new Circle(1)) + \" \" + H::t(\"a\")"))
+    }
+
+    test("a bound counts, and the cast picks the general one") {
+      assertEquals("bounded any", called(ANY + "static def t[N extends Number](x: N): String = \"bounded\"", "H::t(1) + \" \" + H::t(\"a\")"))
+      assertEquals("any", called(ANY + "static def t[E](x: List[E]): String = \"list\"", "H::t([1] as Object)"))
+    }
+
+    test("a type parameter of the class stands for what the object has") {
+      val source = "class Box[T] { public: def t(x: T): String = \"own\"; def t(x: CharSequence): String = \"chars\" }\nprint(new Box[String]().t(\"a\"))"
+      assertEquals("own", captureScript(source, "None", []).output())
+    }
+  }
+}
+
+new MostSpecificOverloadSpec().run()

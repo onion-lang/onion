@@ -546,6 +546,19 @@ println(calc.add(2.5, 3.7))       // 6.2
 println(calc.add("Hello", "!"))   // "Hello!"
 ```
 
+Of several that fit, the most specific one is called, as in Java. `of(xs: List[E])` comes before a `of(x: T)` that takes anything:
+
+```onion
+class Sizes {
+  public:
+    static def of[T](x: T): String = "one value"
+    static def of[E](xs: List[E]): String = "a list of #{xs.size}"
+}
+
+println(Sizes::of([1, 2]))   // a list of 2
+println(Sizes::of("a"))      // one value
+```
+
 ## Static Methods
 
 Methods can be static (class-level) rather than instance-level:

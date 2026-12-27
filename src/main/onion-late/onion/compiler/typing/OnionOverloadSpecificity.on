@@ -143,10 +143,29 @@ final class OnionOverloadSpecificity {
     return assignable(component, actual, table)
   }
 
+  /** The parameter types with each bare type variable of the method itself at its bound: `t(T)` takes any `Object`. */
+  static def ownVariablesAtBound(a: ApplicableMethod): TypedAST.Type[] {
+    val declared = a.method().arguments()
+    val out = a.expectedArgs().clone() as TypedAST.Type[]
+    for var i: Int = 0; i < out.length && i < declared.length; i++ {
+      if isTypeVariable(declared[i]) {
+        foreach own in a.method().typeParameters() {
+          if own.name() == asTypeVariable(declared[i]).name() { out[i] = asType(asTypeVariable(declared[i]).upperBound()) }
+        }
+      }
+    }
+    return out
+  }
+
 public:
   def this { }
 
   static def compareApplicable(a1: ApplicableMethod, a2: ApplicableMethod, relevant: Int[], argTypes: TypedAST.Type[]?): Int {
+    // As in Java, `t(List[E])` is more specific than `t(T)`, whatever the arguments made of `T`.
+    val b1 = ownVariablesAtBound(a1)
+    val b2 = ownVariablesAtBound(a2)
+    val oneByBound = isMoreSpecific(b1, b2, relevant)
+    if oneByBound != isMoreSpecific(b2, b1, relevant) { return if oneByBound { -1 } else { 1 } }
     val oneMore = isMoreSpecific(a1.expectedArgs(), a2.expectedArgs(), relevant)
     val twoMore = isMoreSpecific(a2.expectedArgs(), a1.expectedArgs(), relevant)
     if oneMore && twoMore {

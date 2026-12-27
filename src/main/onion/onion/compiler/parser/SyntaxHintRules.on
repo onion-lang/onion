@@ -586,7 +586,7 @@ public:
     }
     if expected == "\"}\"" {
       val constant = find(EnumConstantMissingComma, sourceLine)
-      if constant != null { return ["error.parsing.hint.enum_constant_missing_comma", constant.group(1)] }
+      if constant != null && constant.group(1) == found { return ["error.parsing.hint.enum_constant_missing_comma", constant.group(1)] }
     }
     if found == "?" {
       // Onion has no grouped type `(T)` -- type_impl()'s `(` branch always reads a

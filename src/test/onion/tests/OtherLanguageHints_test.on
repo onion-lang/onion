@@ -36,6 +36,24 @@ public:
       assert(text("val xs = [1, 2]\nval [a, b] = xs\n").contains("val (a, b)"))
     }
 
+    test("a function another language has built in") {
+      foreach (call, says) in ["require(1 > 0, \"no\")": "IllegalArgumentException", "error(\"bad\")": "IllegalStateException",
+        "TODO()": "UnsupportedOperationException", "sorted([2, 1])": "xs.sorted()", "enumerate([1])": "xs.withIndex",
+        "zip([1], [2])": "xs.zip(ys)", "open(\"a\")": "file(path)"] {
+        assert(text(call + "\n").contains(says), call)
+      }
+    }
+
+    test("a value chosen by a condition after it") {
+      assert(text("val x = 1 if true else 2\n").contains("`if c { a } else { b }`"))
+      assert(text("println(\"#" + "{1 if true else 2}\")\n").contains("`if c { a } else { b }`"))
+    }
+
+    test("what is wrong inside an interpolation is not taken for an enum's constant") {
+      val found = text("println(\"#" + "{true ? 1 : 2}\")\n")
+      assert(found.contains("cond ? a : b") && found.contains("\"}\"") && !found.contains("enum"))
+    }
+
     test("an operator defined under its symbol") {
       assert(text("class V {\npublic:\n  def +(o: V): V = o\n}\n").contains("`def plus(...)`"))
       assert(text("class V {\npublic:\n  def operator==(o: V): Boolean = true\n}\n").contains("`def equals(other: Object?): Boolean`"))

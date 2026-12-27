@@ -167,6 +167,8 @@ public:
     val l = if isNullable(left) { asType(innerOf(left)) } else { left }
     val r = if isNullable(right) { asType(innerOf(right)) } else { right }
     if !isClassType(l) || !isClassType(r) || isTypeVariable(l) || isTypeVariable(r) { return null }
+    val handedOut = sharedContainer(table, l, r, rootClass)
+    if handedOut != null { return if isNullable(left) || isNullable(right) { TypedAST.NullableType::of(handedOut as TypedAST.Type) } else { handedOut } }
     val join = nearestCommonAncestor(asClassType(l), asClassType(r), rootClass)
     if !isClassType(join) || asClassType(join) === rootClass { return null }
     val name = nameOf(join)
@@ -183,6 +185,26 @@ public:
       return null
     }
     return if isNullable(left) || isNullable(right) { TypedAST.NullableType::of(join) } else { join }
+  }
+
+  /**
+   * `Result[Object, String]` for a `Result[Int, String]` and a `Result[String, String]`: a type
+   * that only hands its values out holds both. Null for two types that are not one such class.
+   */
+  static def sharedContainer(table: ClassTable, l: TypedAST.Type, r: TypedAST.Type, rootClass: TypedAST.ClassType): TypedAST.Type? {
+    if l === r || !isApplied(l) || !isApplied(r) { return null }
+    val raw = asApplied(l).raw()
+    if raw !== asApplied(r).raw() || !onion.compiler.typed.TypeRules::handsOut(raw.name()) { return null }
+    val ls = asApplied(l).typeArguments()
+    val rs = asApplied(r).typeArguments()
+    if ls.length != rs.length { return null }
+    val held = new TypedAST.Type[ls.length]
+    for var i: Int = 0; i < ls.length; i++ {
+      if isWildcard(ls[i]) || isWildcard(rs[i]) { return null }
+      val wider = widerOf(table, ls[i], rs[i], rootClass)
+      held[i] = if wider != null { wider } else if isNullable(ls[i]) || isNullable(rs[i]) { TypedAST.NullableType::of(asType(rootClass)) } else { asType(rootClass) }
+    }
+    return asType(AppliedTypeViews::appliedType(raw, held))
   }
 
   /**

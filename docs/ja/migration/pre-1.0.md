@@ -80,6 +80,9 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `String?` の `s` で `val l = [Option::of(s)]` とし、`List[Option[String?]]` として使う | E0000。`List[Option[String]]` になる（`Result::ofNullable` も同じ） | `val l: List[Option[String?]] = ...` |
 | `var t: Tree` を `if t is Node` で確かめたあとの `val l = [t]` を `List[Tree]` として使う | E0000。`List[Node]` です | `val l: List[Tree] = [t]` |
 | `xs: List[Int]` の `val s = xs.stream().collect(Collectors::toList())` を `List[Object]` として使う | E0000。`List[Int]` です | `val s: List[Object] = ...` |
+| `val xs = [1, 2.5]` を `List[Object]` として使う | E0000。`List[Double]` です | `val xs: List[Object] = ...` |
+| 型の違う `Result` を並べた `[a, b]` を `List[Object]` として使う | E0000。`List[Result[Object, String]]` です | `val xs: List[Object] = ...` |
+| `if s == "a"` の中や `if s?.isEmpty() ?: true { return }` のあとの `val l = [s]` を `List[String?]` として使う | E0000。`List[String]` です | `val l: List[String?] = ...` |
 
 ## クラス・レコード・enum
 

@@ -322,6 +322,7 @@ keeps what the language offers in one file.
 - [x] `while true { .. at = next }`: a variable that every turn leaves non-null keeps what was checked before the loop.
 - [x] `f()` calls the parameter `f` that holds a function, before a function of the file with that name.
 - [x] `==` compares two `BigDecimal` values by value, so a balance of `0.00` is `BigDecimal::ZERO`.
+- [x] `[1, 2.5]` is a `List[Double]`, and a `Result[Int, String]` beside a `Result[User, String]` a list of results; `if s?.isEmpty() ?: true { return }` settles that `s` is there; `val seen: Set[N] = [].toSet`.
 
 ## Not planned
 

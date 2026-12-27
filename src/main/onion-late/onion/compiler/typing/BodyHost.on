@@ -193,7 +193,7 @@ public:
   }
   /**
    * What `target.name(..)` takes in argument `position`, when every such method of `arity`
-   * parameters agrees and says more than `Object`; else null. `m[k] = x -> x + 1` and
+   * parameters agrees; else null. `m[k] = x -> x + 1` and
    * `xs << [1, 2]` read their right side against it.
    */
   def slotOf(target: TypedAST.Term, name: String, arity: Int, position: Int): TypedAST.Type? {
@@ -206,7 +206,7 @@ public:
       if slot != null && !(slot === found) { return null }
       slot = found
     }
-    if slot == null || slot.isBasicType() || nameOf(slot) == "java.lang.Object" { return null }
+    if slot == null || slot.isBasicType() { return null }
     return slot
   }
   /** `T` or `T?` of the method or class around, and not one that a call has yet to settle. */

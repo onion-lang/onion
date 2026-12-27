@@ -80,6 +80,9 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 | `val l = [Option::of(s)]`, where `s` is a `String?`, used as a `List[Option[String?]]` | E0000: a `List[Option[String]]` (likewise `Result::ofNullable`) | `val l: List[Option[String?]] = ...` |
 | `if t is Node { val l = [t] }` for a `var t: Tree`, `l` used as a `List[Tree]` | E0000: a `List[Node]` | `val l: List[Tree] = [t]` |
 | `val s = xs.stream().collect(Collectors::toList())`, with `xs: List[Int]`, used as a `List[Object]` | E0000: a `List[Int]` | `val s: List[Object] = ...` |
+| `val xs = [1, 2.5]`, used as a `List[Object]` | E0000: a `List[Double]` | `val xs: List[Object] = ...` |
+| `[a, b]` of two unlike `Result`s, used as a `List[Object]` | E0000: a `List[Result[Object, String]]` | `val xs: List[Object] = ...` |
+| `val l = [s]` after `if s == "a"` or `if s?.isEmpty() ?: true { return }`, used as a `List[String?]` | E0000: a `List[String]` | `val l: List[String?] = ...` |
 
 ## Classes, records and enums
 

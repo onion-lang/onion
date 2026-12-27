@@ -269,6 +269,24 @@ public:
   }
 
   /**
+   * The number type of a list where every element is a whole-number literal or of that one type:
+   * `[1, 2.5]` holds Doubles, `[0, 5L]` Longs. A variable keeps its own type, so `[count, price]`
+   * is still a list of `Object`. Null for any other list.
+   */
+  def sharedNumberType(terms: TypedAST.Term[]): TypedAST.Type? {
+    var shared: TypedAST.Type? = null
+    foreach t in terms {
+      val own = t.`type`()
+      if OnionTypingChecks::constantInt(t) == null && !own.isNullType() {
+        if !(own === TypedAST.BasicType::DOUBLE || own === TypedAST.BasicType::LONG || own === TypedAST.BasicType::FLOAT) { return null }
+        if shared != null && !(shared === own) { return null }
+        shared = own
+      }
+    }
+    return if shared == null { null } else { normalize(shared as TypedAST.Type) }
+  }
+
+  /**
    * What literals written side by side hold together: `[["a", 1], ["b", null]]` is a
    * `List[List[Object?]]`, not a `List[Object]`. Null unless every term is a list literal, or
    * every one a map literal.
@@ -284,7 +302,9 @@ public:
     if lists {
       val inner = new java.util.ArrayList[TypedAST.Term]()
       foreach t in terms { foreach e in (t as TypedAST.ListLiteral).elements() { inner.add(e) } }
-      val element = heldBy(inner.toArray(new TypedAST.Term[0]))
+      val held = inner.toArray(new TypedAST.Term[0])
+      val number = sharedNumberType(held)
+      val element = if number == null { heldBy(held) } else { withNull(number as TypedAST.Type, held) }
       return if element == null { null } else { host.listOf(element) as Object as TypedAST.Type }
     }
     if maps {
@@ -299,6 +319,12 @@ public:
       return if key == null || value == null { null } else { host.mapOf(key, value) as Object as TypedAST.Type }
     }
     return null
+  }
+
+  /** `element`, nullable when a `null` stands among `terms`. */
+  static def withNull(element: TypedAST.Type, terms: TypedAST.Term[]): TypedAST.Type {
+    foreach t in terms { if t.`type`().isNullType() { return TypedAST.NullableType::of(element) } }
+    return element
   }
 
   /** The element type of one literal with all of `terms` in it; null when there is none. */
@@ -320,6 +346,9 @@ public:
 
   /** Whether the join of the elements lost what they are: `Object` for lists that differ. */
   def isRootClass(t: TypedAST.Type): Boolean = nameOf(t) == "java.lang.Object"
+
+  def isRootOrNull(t: TypedAST.Type): Boolean =
+    isRootClass(if t is TypedAST.NullableType { (t as TypedAST.NullableType).innerType() } else { t })
 
   def typeListLiteral(node: AST.ListLiteral, context: LocalContext, expected: TypedAST.Type?): TypedAST.Term {
     val elements = host.listElements(node)
@@ -362,8 +391,10 @@ public:
     }
     val elementFinal = finalType(expectedElem, typedElements, elementType, sawNull)
     var out = typedElements
-    if elementFinal !== expectedElem && isRootClass(elementFinal) {
-      val shared = sharedLiteralType(typedElements)
+    if elementFinal !== expectedElem && isRootOrNull(elementFinal) {
+      // Where an `Object` is wanted (`json["row"] = [1, 2.5]`) the numbers stay as written.
+      val number = if expected != null && isRootOrNull(expected) { null } else { sharedNumberType(typedElements) }
+      val shared = if number == null { sharedLiteralType(typedElements) } else { withNull(number as TypedAST.Type, typedElements) }
       val adopted = if shared == null { null } else { adoptAll(shared as TypedAST.Type, typedElements) }
       if adopted != null { return new TypedAST.ListLiteral(adopted as TypedAST.Term[], host.listOf(shared as TypedAST.Type)) }
     }

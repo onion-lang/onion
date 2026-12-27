@@ -406,6 +406,17 @@ def lastOf(head: Node?): Int {
 
 It ends when some way back to the top of the loop, `continue` included, may leave a null.
 
+A safe call with a default, or a comparison with a literal, settles it too:
+
+```onion
+def initial(name: String?): String {
+  if name?.isEmpty() ?: true { return "?" }
+  return name.substring(0, 1)          // name is a String here
+}
+
+def isShort(name: String?): Boolean = name?.length == 3 && name.startsWith("A")
+```
+
 Guarding with `if x == null || cond { return }` narrows `x` on the fall-through,
 so an early-return guard leaves `x` non-null afterwards. For a `var`, that lasts until its next assignment.
 

@@ -162,6 +162,9 @@ final class OnionNameResolution conforms TypeNameResolver {
   static def isDefaultOrJava(pkg: String): Boolean =
     pkg == "onion" || pkg.startsWith("java.") || pkg.startsWith("javax.")
 
+  def isHidden(found: TypedAST.ClassType): Boolean =
+    (found.modifier() & AST::M_INTERNAL()) != 0 && packageOf(found.name()) != ownerPackage()
+
   /** The class (or type parameter) a name denotes; null when none. */
   def forName(name: String, qualified: Boolean): TypedAST.ClassType? {
     if qualified {
@@ -186,11 +189,19 @@ final class OnionNameResolution conforms TypeNameResolver {
     // An explicit import shadows a class an on-demand import would give (#2025). A candidate
     // is already qualified: a class, or a member class under one.
     var found: TypedAST.ClassType? = null
+    // A class its module keeps to itself is meant only when no other class has the name.
+    var hidden: TypedAST.ClassType? = null
     val matches = importCandidates(name)
+    val explicit = host.explicitMatchCount(name)
     for var i: Int = 0; i < matches.length && found == null; i++ {
       found = host.loadOrNull(matches[i])
       if found == null { found = forDollarNested(matches[i]) }
+      if found != null && i >= explicit && isHidden(found as TypedAST.ClassType) {
+        if hidden == null { hidden = found }
+        found = null
+      }
     }
+    if found == null { found = hidden }
     // A record pattern's name comes here with its dots.
     if found == null && name.contains(".") { found = caseOfEnum(name) }
     host.memoizeScan(name, found as TypedAST.ClassType, generation)

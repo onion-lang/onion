@@ -1,0 +1,89 @@
+module onion.compiler.backend.asm
+
+import {
+  org.objectweb.asm.AnnotationVisitor
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.FieldVisitor
+  org.objectweb.asm.MethodVisitor
+  org.objectweb.asm.TypePath
+  org.objectweb.asm.TypeReference
+  onion.compiler.TypedAST
+}
+
+/** Writes the annotations of a class, a field, a method and its parameters to the class file. */
+final class AnnotationWriting {
+  static def descriptor(a: TypedAST.AppliedAnnotation): String = AsmUtil::asmType(a.annotationType()).getDescriptor()
+  static def noPath(): TypePath = null as Object as TypePath
+
+  static def fill(av: AnnotationVisitor, a: TypedAST.AppliedAnnotation): void {
+    foreach c in a.components() { value(av, c.name(), c.value()) }
+    av.visitEnd()
+  }
+
+  static def value(av: AnnotationVisitor, name: String?, v: Object): void {
+    if v is TypedAST.EnumValue {
+      val constant = v as TypedAST.EnumValue
+      av.visitEnum(name as String, AsmUtil::asmType(constant.enumType()).getDescriptor(), constant.name())
+    } else if v is TypedAST.ClassValue {
+      av.visit(name as String, AsmUtil::asmType((v as TypedAST.ClassValue).valueType()))
+    } else if v is TypedAST.AppliedAnnotation {
+      val nested = v as TypedAST.AppliedAnnotation
+      fill(av.visitAnnotation(name as String, descriptor(nested)), nested)
+    } else if v is java.util.List {
+      val items = av.visitArray(name as String)
+      foreach item: Object in (v as java.util.List[Object]) { value(items, null, item) }
+      items.visitEnd()
+    } else {
+      av.visit(name as String, v)
+    }
+  }
+
+public:
+  /** The value a component of an annotation type has when it is left out. */
+  static def asDefault(mv: MethodVisitor, given: Object): void {
+    val av = mv.visitAnnotationDefault()
+    value(av, null, given)
+    av.visitEnd()
+  }
+
+  static def onClass(cw: ClassWriter, written: TypedAST.Annotations?): void {
+    if written == null { return }
+    foreach a in (written as TypedAST.Annotations).own() { fill(cw.visitAnnotation(descriptor(a), a.visible()), a) }
+  }
+
+  static def onField(fv: FieldVisitor, written: TypedAST.Annotations?): void {
+    if written == null { return }
+    foreach a in (written as TypedAST.Annotations).own() {
+      if a.onType() {
+        val place = TypeReference::newTypeReference(TypeReference::FIELD).getValue()
+        fill(fv.visitTypeAnnotation(place, noPath(), descriptor(a), a.visible()), a)
+      } else {
+        fill(fv.visitAnnotation(descriptor(a), a.visible()), a)
+      }
+    }
+  }
+
+  static def onMethod(mv: MethodVisitor, written: TypedAST.Annotations?, parameters: Int, returnsNothing: Boolean): void {
+    if written == null { return }
+    val found = written as TypedAST.Annotations
+    foreach a in found.own() {
+      if a.onType() && !returnsNothing {
+        val place = TypeReference::newTypeReference(TypeReference::METHOD_RETURN).getValue()
+        fill(mv.visitTypeAnnotation(place, noPath(), descriptor(a), a.visible()), a)
+      } else {
+        fill(mv.visitAnnotation(descriptor(a), a.visible()), a)
+      }
+    }
+    if !found.onParameters() { return }
+    for var i: Int = 0; i < parameters; i++ {
+      foreach a in found.parameter(i) {
+        if a.onType() {
+          val place = TypeReference::newFormalParameterReference(i).getValue()
+          fill(mv.visitTypeAnnotation(place, noPath(), descriptor(a), a.visible()), a)
+        } else {
+          fill(mv.visitParameterAnnotation(i, descriptor(a), a.visible()), a)
+        }
+      }
+    }
+  }
+}

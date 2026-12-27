@@ -115,11 +115,8 @@ final class OnionClasses {
 
   /** The value an annotation component has when it is left out; null for any other method. */
   static def annotationDefault(classDef: TypedAST.ClassDefinition, method: TypedAST.MethodDefinition): Object? {
-    val spec = classDef.annotationSpec()
-    if spec == null { return null }
-    val written = (spec as AST.AnnotationSpec).defaults()[method.name()]
-    if written == null { return null }
-    return AnnotationTypes::constant(written as AST.Expression, method.returnType())
+    if classDef.annotationSpec() == null { return null }
+    return classDef.annotationDefault(method.name())
   }
 
   def fields(cw: ClassWriter, classDef: TypedAST.ClassDefinition): void {
@@ -142,6 +139,7 @@ final class OnionClasses {
       val fv = cw.visitField(flags, field.name(), AsmUtil::asmType(field.`type`()).getDescriptor(),
                              MemberMetadata::SIGNATURES.fieldSignature(field.`type`()), constant as Object)
       MemberMetadata::emitField(fv, field.`type`())
+      if declared is TypedAST.FieldDefinition { AnnotationWriting::onField(fv, (declared as TypedAST.FieldDefinition).applied()) }
       fv.visitEnd()
     }
   }
@@ -252,6 +250,7 @@ public:
     }
 
     if classDef.annotationSpec() != null { metaAnnotations(cw, classDef.annotationSpec() as AST.AnnotationSpec) }
+    AnnotationWriting::onClass(cw, classDef.applied())
 
     fields(cw, classDef)
 

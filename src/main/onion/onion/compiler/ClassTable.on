@@ -137,6 +137,8 @@ public:
   static def classpathFirst(): Boolean = JBoolean::getBoolean("onion.bootstrap.classpathFirst")
 
   def classes(): OrderedTable[TypedAST.ClassDefinition] = definitions
+  /** The class file of a library class, or null for a class of the program. */
+  def classBytes(className: String): Byte[]? = files.loadBytes(className)
   def packageExistsOnClasspath(pkg: String): Boolean = files.packageExists(pkg)
   /** Whether a library, not directory `output`, has a class file for this `extension` block. */
   def hasExtensionOutside(className: String, output: String): Boolean = files.hasExtensionOutside(className, output)

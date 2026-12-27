@@ -1,0 +1,149 @@
+import { regression.ShellSuite }
+
+/** `@Name(...)` on a declaration: where it may stand, what it may hold, what the class file says. */
+class AnnotationUseSpec extends ShellSuite {
+  val types: String = """import { java.lang.annotation.*; java.lang.reflect.* }
+annotation Column(name: String, length: Int = 255, tags: String[] = []) on FIELD, METHOD, PARAMETER
+annotation Entity(value: String = "", ids: Column[] = []) on TYPE
+annotation Get(value: String, codes: Int[] = [200], kind: RetentionPolicy = RetentionPolicy::CLASS, of: Class[?] = Object::class, column: Column = @Column(name = "id")) on METHOD
+annotation Param(value: String) on PARAMETER
+annotation Mark()
+def show(a: AnnotatedElement): String = a.getAnnotations().toList.map { x -> x.toString() }.filter { s -> !s.contains("onion.") }.sorted().join(" ")
+"""
+
+  def prints(expected: String, program: String): void {
+    val out = captureScript(types + program, "None", [])
+    assert(out.result().succeeded(), out.output())
+    assertEquals(out.output().trim(), expected)
+  }
+
+  def codes(program: String): List[String] = errorCodes(types + program, "Test.on", 10)
+
+public:
+  def this {
+    test("values: names, defaults, one value for an array, enum constants, classes, nested annotations") {
+      prints("@Get(codes={201}, column=@Column(length=255, tags={}, name=\"id\"), kind=RUNTIME, of=java.lang.String.class, value=\"/users\")\n" +
+        "@Entity(ids={@Column(length=255, tags={}, name=\"a\"), @Column(length=3, tags={\"x\", \"y\"}, name=\"b\")}, value=\"users\")", """
+@Entity("users", ids = [@Column(name = "a"), @Column(name = "b", length = 3, tags = ["x", "y"])])
+class User {
+public:
+  @Get("/users", codes = 201, kind = RUNTIME, of = String::class) def all(): void { }
+}
+val g = User::class.getMethod("all").getAnnotation(Get::class)
+println("@Get(codes={" + g.codes()[0] + "}, column=" + g.column() + ", kind=" + g.kind() + ", of=" + g.of().getName() + ".class, value=\"" + g.value() + "\")")
+val e = User::class.getAnnotation(Entity::class)
+println("@Entity(ids={" + e.ids().toList.map { c -> c.toString() }.join(", ") + "}, value=\"" + e.value() + "\")")
+""")
+    }
+
+    test("constants: a `static val`, by its class or in its own class, and arithmetic") {
+      prints("/api/users 59999 -7", """
+class Const { public: static val ROOT: String = "/api"; static val LOW: Int = -7 }
+class Users {
+public:
+  static val BASE: String = Const::ROOT + "/users"
+  @Get(BASE, codes = [60 * 1000 - 1, Const::LOW]) def all(): void { }
+}
+val g = Users::class.getMethod("all").getAnnotation(Get::class)
+println(g.value() + " " + g.codes()[0] + " " + g.codes()[1])
+""")
+    }
+
+    test("a constant of a Java class") {
+      prints("2147483647", """
+class A { public: @Get("", codes = JInteger::MAX_VALUE) def f(): void { } }
+println(A::class.getMethod("f").getAnnotation(Get::class).codes()[0])
+""")
+    }
+
+    test("places: class, constructor, field, parameter, interface, enum, enum constant, nested class, function") {
+      prints("@Mark()\n@Mark()\n@Column(length=255, tags={}, name=\"n\")\n@Param(\"p\")\n@Mark()@Mark()\n@Mark()@Mark()\n@Mark()\n@Mark()", """
+@Mark class A(@Param("q") q: Int) {
+  @Column(name = "n") var n: Int = q
+public:
+  @Mark def this(): this(1) { }
+  @Mark static def f(@Param("p") s: String): String = s
+  @Mark class Inner { }
+}
+@Mark interface I { @Mark def g(): Int }
+@Mark enum E { @Mark RED, GREEN }
+@Mark
+def top(): String = new Exception().getStackTrace()[0].getClassName()
+println(show(A::class))
+println(show(A::class.getDeclaredConstructor()))
+println(show(A::class.getDeclaredField("n")))
+println(A::class.getMethod("f", String::class).getParameterAnnotations()[0][0])
+println(show(I::class) + show(I::class.getMethod("g")))
+println(show(E::class) + show(E::class.getField("RED")))
+println(show(A.Inner::class))
+println(show(A::class.getClassLoader().loadClass(top()).getMethod("top")))
+""")
+    }
+
+    test("a `val` parameter and a record's component: every place the annotation allows") {
+      prints("@Column(length=255, tags={}, name=\"id\") @Column(length=255, tags={}, name=\"id\")\n" +
+        "@Column(length=255, tags={}, name=\"px\") @Column(length=255, tags={}, name=\"px\") @Param(\"y\")", """
+class A(@Column(name = "id") val id: Int) { }
+record P(@Column(name = "px") x: Int, @Param("y") y: Int)
+println(show(A::class.getField("id")) + " " + A::class.getConstructors()[0].getParameterAnnotations()[0][0])
+println(show(P::class.getMethod("x")) + " " + show(P::class.getDeclaredField("x")) + " " + P::class.getConstructors()[0].getParameterAnnotations()[1][0])
+""")
+    }
+
+    test("a Java annotation, with its values and by its full name") {
+      prints("3 true true", """
+class A {
+public:
+  @Deprecated(since = "3", forRemoval = true) def f(): void { }
+  @java.lang.Deprecated def g(): void { }
+}
+val d = A::class.getMethod("f").getAnnotation(Deprecated::class)
+println(d.since() + " " + d.forRemoval() + " " + A::class.getMethod("g").isAnnotationPresent(Deprecated::class))
+""")
+    }
+
+    test("a repeatable annotation, of the program, and one on an annotation type") {
+      prints("[@Role(\"a\"), @Role(\"b\"), @Role(\"c\")]\ntrue", """
+@Role("a") @Role("b") @Role("c") class R { }
+@Repeatable(Roles::class) annotation Role(value: String)
+annotation Roles(value: Role[])
+@Inherited annotation Mk()
+println(R::class.getAnnotationsByType(Role::class).toList)
+println(Mk::class.isAnnotationPresent(Inherited::class))
+""")
+    }
+
+    test("an annotation kept in the source only is checked, but not written") {
+      prints("[]", """
+@SuppressWarnings(["unused", "x"]) class A { }
+println(A::class.getAnnotations().toList)
+""")
+    }
+
+    test("E0134: what is not an annotation, or may not stand there") {
+      foreach program in ["@Nope class A { }", "@String class A { }", "@Param(\"x\") class A { }", "@Mark @Mark class A { }",
+          "class A { public: @Entity var n: Int = 1 }", "def f(@Nope x: Int): Int = x", "enum E { @Nope RED }"] {
+        assertEquals(codes(program), ["E0134"], program)
+      }
+    }
+
+    test("E0134: a component that is unknown, missing, or given twice, and a value that is no constant") {
+      foreach use in ["@Get()", "@Get(\"a\", x = 1)", "@Get(\"a\", value = \"b\")", "@Get(1)", "@Get(\"a\", codes = \"b\")",
+          "@Get(\"a\", codes = JInteger::parseInt(\"3\"))", "@Get(\"a\", kind = NOPE)", "@Get(\"a\", column = @Mark)", "@Mark(1)"] {
+        assertEquals(codes("class A { public: " + use + " def f(): void { } }"), ["E0134"], use)
+      }
+    }
+
+    test("E0134: a constant made of itself") {
+      assertEquals(codes("class A { public: static val X: String = A::X + \"a\"; @Get(X) def f(): void { } }"), ["E0134"])
+    }
+
+    test("a default may be any constant, and E0120 is for one that is none") {
+      assertEquals(codes("annotation D(k: RetentionPolicy = SOURCE, c: Column = @Column(name = \"a\"), n: Int = 2 * 3)"), [])
+      assertEquals(codes("annotation D(k: RetentionPolicy = NOPE)"), ["E0120"])
+      assertEquals(codes("annotation D(n: Int = \"a\")"), ["E0120"])
+    }
+  }
+}
+
+new AnnotationUseSpec().run()

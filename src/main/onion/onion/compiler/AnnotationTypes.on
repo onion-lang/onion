@@ -20,9 +20,6 @@ final class AnnotationTypes {
     "LOCAL_VARIABLE", "ANNOTATION_TYPE", "PACKAGE", "TYPE_PARAMETER", "TYPE_USE", "MODULE", "RECORD_COMPONENT")
   static val RETENTIONS: List[String] = Arrays::asList("SOURCE", "CLASS", "RUNTIME")
 
-  static def rawOf(tp: Object): Object =
-    if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
-
   static def isElement(tp: Object): Boolean {
     if tp is TypedAST.BasicType { return !(tp === TypedAST.BasicType::VOID) }
     val raw = rawOf(tp)
@@ -74,7 +71,19 @@ final class AnnotationTypes {
   }
 
 public:
+  static def rawOf(tp: Object): Object =
+    if tp is TypedAST.AppliedClassType { (tp as TypedAST.AppliedClassType).raw() } else { tp }
+
   static val ANNOTATION: String = "java.lang.annotation.Annotation"
+
+  /** Whether `tp` is an annotation type, of this program or of a library. */
+  static def isAnnotation(tp: Object): Boolean {
+    val raw = rawOf(tp)
+    if raw is TypedAST.ClassDefinition { return (raw as TypedAST.ClassDefinition).annotationSpec() != null }
+    if !(raw is TypedAST.ClassType) || raw is TypedAST.TypeVariableType { return false }
+    foreach iface in (raw as TypedAST.ClassType).interfaces() { if nameOf(iface) == ANNOTATION { return true } }
+    return false
+  }
 
   static def isTarget(name: String): Boolean = TARGETS.contains(name)
   static def isRetention(name: String): Boolean = RETENTIONS.contains(name)

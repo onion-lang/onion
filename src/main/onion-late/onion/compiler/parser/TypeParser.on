@@ -236,8 +236,103 @@ protected:
     }
   }
 
+  /** The annotations read so far, each with what it is on. */
+  val annotationUses: ArrayList[AST.AnnotationUse] = new ArrayList[AST.AnnotationUse]()
+
+  def annotate(written: JList[AST.Annotation], place: String, on: Location): void {
+    foreach a in written { annotationUses.add(new AST.AnnotationUse(a, place, on, false)) }
+  }
+
+  /** The kind of token after the annotations and modifiers that begin here. */
+  def kindAfterAnnotations(): Int {
+    var i = 1
+    while kind(i) == K::ANNOTATION || isModifierKind(kind(i)) || kind(i) == K::EOL {
+      i += 1
+      while kind(i) == K::DOT && isId(kind(i + 1)) { i += 2 }
+      if kind(i) == K::LPAREN && kind(i - 1) != K::EOL {
+        var depth = 0
+        var going = true
+        while going && kind(i) != K::EOF {
+          if kind(i) == K::LPAREN { depth += 1 }
+          if kind(i) == K::RPAREN { depth -= 1 }
+          going = depth > 0
+          i += 1
+        }
+      }
+    }
+    // `annotation Name(` declares a type, though `annotation` is no reserved word.
+    if kind(i) == K::ID && image(i) == "annotation" && kind(i + 1) == K::ID && kind(i + 2) == K::LPAREN { return K::K_INTERFACE }
+    return kind(i)
+  }
+
+  /** `@Name`, `@jakarta.persistence.Column(name = "id")`. */
+  def annotation(): AST.Annotation {
+    val t = expect(K::ANNOTATION)
+    val name = new StringBuilder(t.image.substring(1))
+    while kind(1) == K::DOT && isId(kind(2)) {
+      next()
+      name.append('.').append(c(id()))
+    }
+    if kind(1) != K::LPAREN { return new AST.Annotation(p(t), name.toString(), null) }
+    next()
+    eols()
+    val arguments = new ArrayList[AST.AnnotationArgument]()
+    if kind(1) != K::RPAREN {
+      arguments.add(annotationArgument())
+      while another(K::RPAREN) { arguments.add(annotationArgument()) }
+    }
+    eols()
+    expect(K::RPAREN)
+    return new AST.Annotation(p(t), name.toString(), arguments)
+  }
+
+  def annotationArgument(): AST.AnnotationArgument {
+    eols()
+    if isId(kind(1)) && kind(2) == K::ASSIGN {
+      val name = id()
+      next()
+      eols()
+      return new AST.AnnotationArgument(p(name), c(name), annotationValue())
+    }
+    val value = annotationValue()
+    return new AST.AnnotationArgument(value.location(), "value", value)
+  }
+
+  /** An expression, or another annotation, or a list of these. */
+  def annotationValue(): AST.Expression {
+    if kind(1) == K::ANNOTATION {
+      val nested = annotation()
+      return new AST.AnnotationValue(nested.location(), nested)
+    }
+    if kind(1) != K::LBRACKET { return term() }
+    val open = next()
+    val values = new ArrayList[AST.Expression]()
+    eols()
+    while kind(1) != K::RBRACKET {
+      values.add(annotationValue())
+      eols()
+      if !accept(K::COMMA) { break }
+      eols()
+    }
+    expect(K::RBRACKET)
+    return new AST.ListLiteral(p(open), values)
+  }
+
+  /** The annotations that begin here; often none. */
+  def annotations(): JList[AST.Annotation] {
+    if kind(1) != K::ANNOTATION { return Collections::emptyList[AST.Annotation]() }
+    val anns = new ArrayList[AST.Annotation]()
+    while kind(1) == K::ANNOTATION {
+      anns.add(annotation())
+      eols()
+    }
+    return anns
+  }
+
   def argument(): AST.Argument {
+    val annotated = annotations()
     val t = id()
+    annotate(annotated, "PARAMETER", p(t))
     expect(K::COLON)
     val ty = typ()
     val isVararg = accept(K::ELLIPSIS)
@@ -252,7 +347,7 @@ protected:
   // A parameter list may break across lines: after `(`, after a `,` and before `)`.
   def argsList(): JList[AST.Argument] {
     eols()
-    if !isId(kind(1)) { return NO_ARGS }
+    if !isId(kind(1)) && kind(1) != K::ANNOTATION { return NO_ARGS }
     val args = new ArrayList[AST.Argument]()
     args.add(argument())
     eols()

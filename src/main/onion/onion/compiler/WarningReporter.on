@@ -180,6 +180,11 @@ public:
     report(WarningCategory::NegativeIndex, location, MessageBundle::apply("warning.W0041", "" + distance, instead), null)
   }
 
+  /** A bare `@Name` on a `def` that names no annotation, or one that cannot stand there. */
+  def idleAnnotation(location: Location?, name: String, reason: String): void {
+    report(WarningCategory::IdleAnnotation, location, MessageBundle::apply("warning.W0043", name, reason), null)
+  }
+
   /** `[[0] * 3] * 2`: both rows are one list. */
   def sharedElement(location: Location?): void {
     report(WarningCategory::SharedElement, location, MessageBundle::apply("warning.W0042"), null)

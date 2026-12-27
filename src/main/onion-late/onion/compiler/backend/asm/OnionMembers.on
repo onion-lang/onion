@@ -240,6 +240,7 @@ public:
     val gen = MethodEmitter::newGenerator(cw, access, "<init>", AsmType::VOID_TYPE, argTypes, exceptions(ctor.throwsTypes()), signature)
     parameterNames(gen, ctor.argumentsWithDefaults(), argTypes.length)
     MemberMetadata::emitMethod(gen, ctor.arguments(), TypedAST.BasicType::VOID as TypedAST.Type)
+    AnnotationWriting::onMethod(gen, ctor.applied(), argTypes.length, false)
 
     if ctor.location() != null {
       val label = gen.mark()
@@ -290,16 +291,9 @@ public:
     val signature = CodegenGlue::methodSignature(node)
     val mv = cw.visitMethod(access, node.name(), descriptor, signature, exceptions(node.throwsTypes()))
     describe(mv, node, argTypes.length)
+    AnnotationWriting::onMethod(mv, node.applied(), argTypes.length, node.returnType() === TypedAST.BasicType::VOID)
     if default_ != null {
-      val av = mv.visitAnnotationDefault()
-      if default_ is java.util.List {
-        val values = av.visitArray(null)
-        foreach value: Object in (default_ as java.util.List[Object]) { values.visit(null, value) }
-        values.visitEnd()
-      } else {
-        av.visit(null, default_ as Object)
-      }
-      av.visitEnd()
+      AnnotationWriting::asDefault(mv, default_ as Object)
     }
     mv.visitEnd()
   }
@@ -312,6 +306,7 @@ public:
     val signature = CodegenGlue::methodSignature(node)
     val gen = MethodEmitter::newGenerator(cw, access, node.name(), returnType, argTypes, exceptions(node.throwsTypes()), signature)
     describe(gen, node, argTypes.length)
+    AnnotationWriting::onMethod(gen, node.applied(), argTypes.length, node.returnType() === TypedAST.BasicType::VOID)
 
     // The declaration's line covers the code before the first statement. It is recorded
     // after the body, and only when no statement starts at the same instruction (#2800).

@@ -180,6 +180,38 @@ public:
 }
 ```
 
+## アノテーション
+
+アノテーションは、Java と同じように対象の前に書きます。次は JUnit 5 のテストクラスです。
+
+```onion
+//> using dep "org.junit.jupiter:junit-jupiter:5.10.2"
+import {
+  org.junit.jupiter.api.*
+  org.junit.jupiter.params.ParameterizedTest
+  org.junit.jupiter.params.provider.CsvSource
+}
+
+@DisplayName("Strings")
+class StringTest {
+public:
+  def this { }
+
+  @Test
+  def isEmpty(): void { Assertions::assertTrue("".isEmpty()) }
+
+  @ParameterizedTest
+  @CsvSource(["a, 1", "bb, 2"])
+  def lengths(s: String, n: Int): void { Assertions::assertEquals(n, s.length()) }
+}
+```
+
+- 配列はリストで書きます：`["a, 1", "bb, 2"]`。値が1つなら、角括弧を省けます。
+- enum の定数は、名前だけで書けます：`@Retention(RUNTIME)`。
+- 自分のアノテーションは `annotation Route(path: String) on METHOD` で宣言します。
+
+書ける場所と値の一覧は、[アノテーションを付ける](../reference/specification.md#using-annotations)にあります。
+
 ## Javaクラスの拡張
 
 `extends` でJavaクラスを継承できます：

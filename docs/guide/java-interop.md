@@ -353,6 +353,38 @@ public:
 }
 ```
 
+## Annotations
+
+Write an annotation before what it describes, as in Java. This is a JUnit 5 test class:
+
+```onion
+//> using dep "org.junit.jupiter:junit-jupiter:5.10.2"
+import {
+  org.junit.jupiter.api.*
+  org.junit.jupiter.params.ParameterizedTest
+  org.junit.jupiter.params.provider.CsvSource
+}
+
+@DisplayName("Strings")
+class StringTest {
+public:
+  def this { }
+
+  @Test
+  def isEmpty(): void { Assertions::assertTrue("".isEmpty()) }
+
+  @ParameterizedTest
+  @CsvSource(["a, 1", "bb, 2"])
+  def lengths(s: String, n: Int): void { Assertions::assertEquals(n, s.length()) }
+}
+```
+
+- An array is a list: `["a, 1", "bb, 2"]`. One value may stand without the brackets.
+- An enum constant may be written by its name alone: `@Retention(RUNTIME)`.
+- Declare your own with `annotation Route(path: String) on METHOD`.
+
+See [Using Annotations](../reference/specification.md#using-annotations) for every place and value.
+
 ## Extending Java Classes
 
 ### JFrame Example

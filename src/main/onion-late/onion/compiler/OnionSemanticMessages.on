@@ -197,6 +197,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       case "SYNTAX_DEFINITION" => return "error.semantic.syntaxProblem|s0"
       case "MISSING_NUMERIC_INSTANCE" => return "error.semantic.missingNumericInstance|s0|s1"
       case "ILLEGAL_ANNOTATION_DECLARATION" => return "error.semantic.illegalAnnotation|s0|q1|s2"
+      case "ILLEGAL_ANNOTATION" => return "error.semantic.wrongAnnotation|s0|s1"
       case "SELF_RETIRED" => return "error.semantic.selfRetired"
       case "RETURN_TYPE_REQUIRED" => return "error.semantic.returnTypeRequired|s0"
       case "LAMBDA_PARAM_TYPE_REQUIRED" => return "error.semantic.lambdaParamTypeRequired|s0"
@@ -440,6 +441,7 @@ final class OnionSemanticMessages conforms SemanticMessageText {
   static def argumentForm(expected: Object?, actual: Object?): String? {
     if expected == null || actual == null { return null }
     if isClassNamed(expected, "java.util.Set") && isListType(actual) { return "xs.toSet" }
+    if isClassNamed(expected, "java.util.regex.Pattern") && isClassNamed(actual, "java.lang.String") { return "re\"...\"` / `re(s)" }
     if isListType(expected) && isClassNamed(actual, "java.util.stream.Stream") { return "stream.toList()" }
     val number = conversionName(strip(expected))
     if isClassNamed(actual, "java.lang.String") {
@@ -2095,6 +2097,10 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       suggestion = format1(message("suggestion.writeInstead"), foreignFunction(name, args) as String)
     } else if name == "let" && !calledStatically && !isUnqualifiedCall {
       suggestion = format1(message("suggestion.writeInstead"), "f(x)` / `x |> f")
+    } else if (name == "takeIf" || name == "takeUnless") && !calledStatically && !isUnqualifiedCall {
+      suggestion = format1(message("suggestion.writeInstead"), "if c { x } else { null }")
+    } else if (name == "also" || name == "tap") && !calledStatically && !isUnqualifiedCall {
+      suggestion = format1(message("suggestion.writeInstead"), "x |> { v -> f(v); v }")
     } else if (name == "downTo" || name == "downto") && !calledStatically && !isUnqualifiedCall && isNumber(targetType as TypedAST.Type) {
       suggestion = format1(message("suggestion.writeInstead"), "(0..n).reversed()")
     } else if ["findAll", "matches", "replaceAll"].contains(name) && !calledStatically && !isUnqualifiedCall && isClassNamed(targetType, "java.util.regex.Pattern") {

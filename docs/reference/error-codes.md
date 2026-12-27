@@ -1505,7 +1505,7 @@ Fix: add a body, or drop `static` to declare an abstract instance method.
 ### `E0120` — Illegal annotation declaration
 
 An `annotation` declaration asks for something a class file cannot hold: a component
-of another type, a default that is not a literal of the component's type, or an unknown
+of another type, a default that is not a constant of the component's type, or an unknown
 `on` or `retention` name.
 
 ```onion
@@ -1514,7 +1514,7 @@ annotation Retry(times: Int = "three")    // E0120: the default is not an Int
 ```
 
 Fix: use a primitive, `String`, `Class`, an enum, an annotation, or an array of these,
-and a literal of that type as the default.
+and a constant of that type as the default.
 
 ### `E0096` — Private abstract method
 
@@ -2121,6 +2121,29 @@ area(size...)   // E0133
 
 Fix: pass the elements one by one, `area(size[0], size[1])`, or declare the parameter `T...`.
 
+### `E0134` — Illegal annotation
+
+An annotation cannot be used as it is written. The message says why:
+
+- there is no annotation of this name; import it, or write its full name
+- it may not stand here; the message lists where it may
+- a component does not exist, is given twice, or has no value and no default
+- a value is not a constant of the component's type
+
+```onion
+annotation Route(path: String, method: String = "GET") on METHOD
+
+@Route("/")                       // E0134: it may stand on METHOD only
+class Users {
+public:
+  @Route(path = 1) def a(): void { }    // E0134: `path` takes a String
+  @Route(method = "GET") def b(): void { }  // E0134: `path` must be given a value
+}
+```
+
+Fix: give each component a literal, a `static val`, an enum constant, `T::class`, or a
+list of these ([Using Annotations](specification.md#using-annotations)).
+
 ### `E0060` — Regex capture group / binding count mismatch
 
 A `case re"..." (b1, b2, ...)` pattern (or a `record ... from re"..."`
@@ -2197,6 +2220,7 @@ pass reports it yet -- it can never actually appear in a build log.
 | `W0040` | a default or a null check for a call that throws when there are no elements, such as `xs.max ?: 0`. Write `xs.maxOrNull() ?: 0`. For `removeFirst()` and `removeLast()`, check `isEmpty` first |
 | `W0041` | a negative index, such as `xs[-1]`. It throws: an index counts from the start only. Write `xs[xs.size - 1]`, or `xs.last`, which is null for an empty list |
 | `W0042` | a repeated list whose element is a list or a map, such as `[[0] * 3] * 2`. Both rows are one list, so a change to one shows in both. Write `(0..<2).map { _ -> [0] * 3 }` |
+| `W0043` | a bare `@Name` on a method that has no effect: there is no such annotation, it may not stand on a method, or it needs a value. Import the annotation or remove it |
 
 ## Every diagnostic code
 
@@ -2333,6 +2357,7 @@ up; see [Warnings](#warnings) above for the `W` codes.
 | `E0131` | "…" is not a length of time |
 | `E0132` | … is too large, takes too many values, or is nested too deeply |
 | `E0133` | `xs...` fills a parameter declared `T...`, and there is none here |
+| `E0134` | an annotation that does not exist, may not stand there, or has a wrong value |
 
 ## See also
 

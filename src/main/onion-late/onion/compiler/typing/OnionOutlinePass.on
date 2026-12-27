@@ -400,11 +400,8 @@ final class OnionOutlinePass {
     foreach component in node.methodsList() {
       val tp: Object = host.mapFrom(component.returnType())
       if tp != null {
-        val default_: AST.Expression? = spec.defaults()[component.name()]
         if !AnnotationTypes::isComponentType(tp as TypedAST.Type) {
           host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, component, Items::of(node.name(), "component", component.name()))
-        } else if default_ != null && AnnotationTypes::constant(default_ as AST.Expression, tp as TypedAST.Type) == null {
-          host.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, component, Items::of(node.name(), "default", component.name()))
         }
       }
     }

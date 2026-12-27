@@ -230,6 +230,13 @@ public:
       assert(text("val n = 10px\n").contains("import syntax"))
     }
 
+    test("Kotlin's takeIf and also, and a String where a Pattern is wanted") {
+      assert(text("println(\"a\".takeIf { s -> s != \"\" })\n").contains("else { null }"))
+      assert(text("println([1].takeUnless { x -> true })\n").contains("else { null }"))
+      assert(text("println(\"a\".also { s -> println(s) })\n").contains("|>"))
+      assert(text("println(\"a1\".findAll(\"\\\\d\"))\n").contains("re\""))
+    }
+
     test("a lambda's parameter that is a reserved word") {
       foreach source in ["[1:2].map { k, is -> k }\n", "[1:2].map { is, k -> k }\n", "[[1, 2]].map { (a, is) -> a }\n"] {
         assert(text(source).contains("`is`"), source)

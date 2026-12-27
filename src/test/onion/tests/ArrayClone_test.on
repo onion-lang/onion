@@ -1,0 +1,26 @@
+import { regression.ShellSuite }
+
+/** `clone()` of an array is an array of its type, as in Java. */
+class ArrayCloneSpec extends ShellSuite {
+public:
+  def this {
+    test("a primitive array, a row of a matrix, an array of references") {
+      assertSuccess("1 9 [7, 2] ab", runScript("""
+class Main { public: static def main(args: String[]): String {
+val a = new Int[2]
+a[0] = 1
+val b = a.clone()
+b[0] = 9
+val grid = new Int[1][2]
+grid[0][0] = 7
+grid[0][1] = 2
+val rows = grid.toList.map { r -> r.clone() }
+val words = "a b".split(" ").clone()
+return a[0] + " " + b[0] + " " + rows[0].toList + " " + words[0] + words[1]
+} }
+""", "None"))
+    }
+  }
+}
+
+new ArrayCloneSpec().run()

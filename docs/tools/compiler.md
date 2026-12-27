@@ -169,6 +169,7 @@ actually reports -- there is no pass yet that detects it, so suppressing it is a
 | `W0040` | `throws-when-empty` | `xs.max ?: 0`: `max` throws for an empty list; write `xs.maxOrNull() ?: 0` |
 | `W0041` | `negative-index` | `xs[-1]` throws; write `xs[xs.size - 1]` or `xs.last` |
 | `W0042` | `shared-element` | `[[0] * 3] * 2` holds one row twice; write `(0..<2).map { _ -> [0] * 3 }` |
+| `W0043` | `idle-annotation` | A bare `@Name` on a method has no effect; import the annotation or remove it |
 | `W0027` | `contract-trusted` | A contract is relied on without being verified (`@Trusted`) |
 
 ### `--contract-seed <n>` / `--contract-samples <n>`

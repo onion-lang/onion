@@ -170,6 +170,12 @@ public:
       assertEquals(OnionFormatter::format("f(a , b)\n").changed(), true)
     }
 
+    test("annotations on lines of their own stand where the declaration does") {
+      val source = "class A {\npublic:\n  @Deprecated(since = \"1\")\n  @SuppressWarnings(\"x\")\n  def f(): Int = 1\n}\n"
+      assertEquals(OnionFormatter::format(source).changed(), false)
+      assertEquals(formatted(source.replace("  @S", "@S").replace("  def", "def")), source)
+    }
+
     test("leaves a whitespace-only file untouched, since it has no tokens for a rule to apply to") {
       val source = "   \n\n  \t \n"
       assertEquals(OnionFormatter::format(source), new OnionFormatter.FormatResult(source, false))

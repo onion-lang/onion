@@ -1,0 +1,113 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.LinkedHashMap
+  org.objectweb.asm.ClassReader
+  org.objectweb.asm.Type as AsmType
+  org.objectweb.asm.tree.AnnotationNode
+  org.objectweb.asm.tree.ClassNode
+  org.objectweb.asm.tree.FieldNode
+  org.objectweb.asm.tree.MethodNode
+  onion.compiler.AST
+  onion.compiler.ClassTable
+  onion.compiler.TypedAST
+}
+
+/** What an annotation type says of itself, whether it is declared in the program or read from a class file. */
+final class AnnotationFacts {
+  /** Its `@Target` names; null when it has none and may stand on any declaration. */
+  var _targets: ArrayList[String]? = null
+  var _retention: String = "CLASS"
+  /** The name of the annotation that holds several of this one. */
+  var _container: String? = null
+  /** Each component's name, and whether it has a default. */
+  val _components: LinkedHashMap[String, JBoolean] = new LinkedHashMap[String, JBoolean]()
+
+  static def node(bytes: Byte[]): ClassNode {
+    val found = new ClassNode()
+    new ClassReader(bytes).accept(found, ClassReader::SKIP_CODE | ClassReader::SKIP_DEBUG | ClassReader::SKIP_FRAMES)
+    return found
+  }
+
+  /** The value of the component `name` in a class file's annotation. */
+  static def written(a: AnnotationNode, name: String): Object? {
+    if a.values == null { return null }
+    val values = a.values as Object as java.util.List[Object]
+    for var i: Int = 0; i + 1 < values.size(); i += 2 { if values.get(i) == name { return values.get(i + 1) } }
+    return null
+  }
+
+  static def enumName(value: Object): String = (value as String[])[1]
+
+  def read(found: ClassNode): void {
+    if found.visibleAnnotations != null {
+      foreach item in found.visibleAnnotations {
+        val a = item as AnnotationNode
+        val value: Object? = written(a, "value")
+        if value != null {
+          if a.desc == "Ljava/lang/annotation/Target;" {
+            val names = new ArrayList[String]()
+            foreach place: Object in (value as java.util.List[Object]) { names.add(enumName(place)) }
+            _targets = names
+          } else if a.desc == "Ljava/lang/annotation/Retention;" {
+            _retention = enumName(value as Object)
+          } else if a.desc == "Ljava/lang/annotation/Repeatable;" {
+            _container = (value as AsmType).getClassName()
+          }
+        }
+      }
+    }
+    foreach item in found.methods {
+      val m = item as MethodNode
+      if (m.access & 1024) != 0 { _components.put(m.name, m.annotationDefault != null) }
+    }
+  }
+
+public:
+  def this(tp: TypedAST.ClassType, table: ClassTable) {
+    if tp is TypedAST.ClassDefinition && (tp as TypedAST.ClassDefinition).annotationSpec() != null {
+      val spec = (tp as TypedAST.ClassDefinition).annotationSpec() as AST.AnnotationSpec
+      if !spec.targets().isEmpty() { _targets = new ArrayList[String](spec.targets()) }
+      _retention = spec.retention()
+      val applied = (tp as TypedAST.ClassDefinition).applied()
+      if applied != null {
+        foreach a in (applied as TypedAST.Annotations).own() {
+          if a.annotationType().name() == "java.lang.annotation.Repeatable" {
+            _container = ((a.components().get(0).value() as TypedAST.ClassValue).valueType() as TypedAST.Type).name()
+          }
+        }
+      }
+      foreach m in tp.methods() { _components.put(m.name(), spec.defaults().containsKey(m.name())) }
+    } else {
+      val bytes = table.classBytes(tp.name())
+      if bytes != null { read(node(bytes as Byte[])) }
+    }
+  }
+
+  def targets(): List[String]? = _targets
+  def retention(): String = _retention
+  def container(): String? = _container
+  def components(): LinkedHashMap[String, JBoolean] = _components
+
+  /** The value a `static final` field of a class file has for the compiler; null when it has none. */
+  static def constantOf(tp: TypedAST.ClassType, name: String, table: ClassTable): Object? {
+    val bytes = table.classBytes(tp.name())
+    if bytes == null { return null }
+    foreach item in node(bytes as Byte[]).fields {
+      val f = item as FieldNode
+      if f.name == name {
+        val value: Object? = f.value
+        if value is JInteger {
+          val n = (value as JInteger).intValue()
+          if f.desc == "Z" { return JBoolean::valueOf(n != 0) }
+          if f.desc == "C" { return JCharacter::valueOf(n as Char) }
+          if f.desc == "B" { return JByte::valueOf(n as Byte) }
+          if f.desc == "S" { return JShort::valueOf(n as Short) }
+        }
+        return value
+      }
+    }
+    return null
+  }
+}

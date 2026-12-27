@@ -656,7 +656,14 @@ public:
       val _type: Type) conforms Node, FieldRef {
     var _readOnly: Boolean = false
     var _constantValue: Object? = null
+    var _applied: Annotations? = null
   public:
+    /** The annotations written on it; null when there are none. */
+    def applied(): Annotations? = _applied
+    def annotated(): Annotations {
+      if _applied == null { _applied = new Annotations() }
+      return _applied as Annotations
+    }
     def location(): Location = _location as Location
     def modifier(): Int = _modifier
     def affiliation(): ClassType = _affiliation
@@ -669,6 +676,31 @@ public:
   }
 
   record RecordComponent(name: String, valueType: Type)
+
+  /** An enum constant, and a class, as the value of an annotation's component. */
+  record EnumValue(enumType: ClassType, name: String)
+  record ClassValue(valueType: Type)
+  record AnnotationComponent(name: String, value: Object)
+
+  /**
+   * An annotation as the class file has it. A value is a boxed primitive, a String, an EnumValue, a
+   * ClassValue, another AppliedAnnotation, or a List of these. `onType` is true when its only place
+   * here is the type of the declaration (`@Target(TYPE_USE)`).
+   */
+  record AppliedAnnotation(annotationType: ClassType, visible: Boolean, onType: Boolean, components: List[AnnotationComponent])
+
+  /** The annotations of one declaration, and of its parameters. */
+  class Annotations {
+    val _own: ArrayList[AppliedAnnotation] = new ArrayList[AppliedAnnotation]()
+    val _parameters: HashMap[JInteger, List[AppliedAnnotation]] = new HashMap[JInteger, List[AppliedAnnotation]]()
+  public:
+    def own(): List[AppliedAnnotation] = _own
+    def parameter(index: Int): List[AppliedAnnotation] {
+      if !_parameters.containsKey(index) { _parameters.put(index, new ArrayList[AppliedAnnotation]()) }
+      return _parameters.get(index) as List[AppliedAnnotation]
+    }
+    def onParameters(): Boolean = !_parameters.isEmpty()
+  }
   record HistoryGuardKey(method: String, clause: String)
   record EnsuresGuardKey(method: String, location: Location)
 
@@ -701,7 +733,15 @@ public:
     var _isResolutionComplete: Boolean = false
     val _leftOut: HashSet[String] = new HashSet[String]()
     var _annotation: AST.AnnotationSpec? = null
+    val _annotationDefaults: java.util.Map[String, Object] = new HashMap[String, Object]()
+    var _applied: Annotations? = null
   public:
+    /** The annotations written on it; null when there are none. */
+    def applied(): Annotations? = _applied
+    def annotated(): Annotations {
+      if _applied == null { _applied = new Annotations() }
+      return _applied as Annotations
+    }
     def this(location: Location?, isInterface: Boolean, modifier: Int, name: String?, superClass: ClassType?,
         interfaces: List[ClassType]?):
       this(location, isInterface, modifier, name, superClass, interfaces, new TypeParameter[0]) {}
@@ -756,6 +796,10 @@ public:
     def annotationSpec(): AST.AnnotationSpec? = _annotation
     def setAnnotationSpec(x: AST.AnnotationSpec?): void { _annotation = x }
 
+    /** The value a component of an annotation type has when it is left out; null when it has none. */
+    def annotationDefault(component: String): Object? = _annotationDefaults[component]
+    def setAnnotationDefault(component: String, value: Object): void { _annotationDefaults.put(component, value) }
+
     def selfType(): ClassType {
       if _ownTypeVariables.length == 0 || _ownTypeVariables.length != _typeParameters.length { return this }
       val args = new ArrayList[Type]()
@@ -808,7 +852,14 @@ public:
     var _defaultsHeldBackBy: List[String]? = null
     var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
+    var _applied: Annotations? = null
   public:
+    /** The annotations written on it; null when there are none. */
+    def applied(): Annotations? = _applied
+    def annotated(): Annotations {
+      if _applied == null { _applied = new Annotations() }
+      return _applied as Annotations
+    }
     def this(location: Location?, modifier: Int, classType: ClassType, arguments: Type[], block: StatementBlock,
         superInitializer: Super):
       this(location, modifier, classType, arguments, block, superInitializer, new TypeParameter[0]) {}
@@ -886,7 +937,14 @@ public:
     var _defaultsHeldBackBy: List[String]? = null
     var _defaultsHeldBackVia: List[String] = TypedAST::emptyList()
     var _defaultsOmittableFrom: Int = 2147483647
+    var _applied: Annotations? = null
   public:
+    /** The annotations written on it; null when there are none. */
+    def applied(): Annotations? = _applied
+    def annotated(): Annotations {
+      if _applied == null { _applied = new Annotations() }
+      return _applied as Annotations
+    }
     def this(location: Location?, modifier: Int, classType: ClassType, name: String, arguments: Type[],
         returnType: Type, block: StatementBlock):
       this(location, modifier, classType, name, arguments, returnType, block, new TypeParameter[0], new ClassType[0],

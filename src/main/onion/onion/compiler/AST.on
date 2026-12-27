@@ -336,7 +336,8 @@ public:
    * rewriting can keep method bodies intact. A null set of assigned names means the parser
    * did not record the unit's assignments and typing must collect them. */
   record CompilationUnit(location: Location, sourceFile: String, `module`: ModuleDeclaration, imports: ImportClause,
-      toplevelsList: List[Toplevel], needsBodyRewrite: Boolean, topLevelAssignedNamesSet: Set[String]?) conforms Node {
+      toplevelsList: List[Toplevel], needsBodyRewrite: Boolean, topLevelAssignedNamesSet: Set[String]?,
+      annotationUsesList: List[AnnotationUse] = java.util.Collections::emptyList()) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), sourceFile(), `module`(), imports(), toplevelsList(), needsBodyRewrite(),
         topLevelAssignedNamesSet())
@@ -1050,7 +1051,24 @@ public:
     def declaredName(): String? = name
   }
 
-  record Annotation(location: Location, name: String) conforms Node {
+  /** One `key = value` of an annotation; a value alone is the one of `value`. */
+  record AnnotationArgument(location: Location, name: String, value: Expression)
+
+  /** An annotation as the value of another one's component: `@Index(columns = [@Column("a")])`. */
+  record AnnotationValue(location: Location, annotation: Annotation) conforms Expression {
+  public:
+    def components(): Object[] = AST::values(location(), annotation())
+  }
+
+  /**
+   * An annotation and what it is written on: the declaration's location, and TYPE, METHOD, FIELD,
+   * CONSTRUCTOR or PARAMETER. `mayBeIdle` is true for a bare `@Name` on a `def`, which has always
+   * been accepted whatever it names: a problem with it is a warning.
+   */
+  record AnnotationUse(annotation: Annotation, place: String, on: Location, mayBeIdle: Boolean)
+
+  /** `@Name(value, key = value)`; `argumentsOrNull` is null when it is written without parentheses. */
+  record Annotation(location: Location, name: String, argumentsOrNull: List[AnnotationArgument]? = null) conforms Node {
   public:
     def components(): Object[] = AST::values(location(), name())
     def declaredName(): String? = name

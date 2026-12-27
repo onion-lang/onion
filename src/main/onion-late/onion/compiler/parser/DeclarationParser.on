@@ -529,22 +529,28 @@ protected:
     val args = argsList()
     expect(K::RPAREN)
     var fromRaw: String? = null
-    if kind(1) == K::ID && image(1) == "from" && kind(2) == K::RE_STRING {
-      next()
-      val rt = next()
-      fromRaw = schemeBody(rt, 2)
-    }
     val derives = new ArrayList[String]()
-    if kind(1) == K::ID && image(1) == "derive" && kind(2) == K::NOT {
-      next()
-      next()
-      expect(K::LPAREN)
-      derives.add(c(id()))
-      while accept(K::COMMA) { derives.add(c(id())) }
-      expect(K::RPAREN)
+    var superTypes = new ArrayList[AST.TypeNode]()
+    // `from re"..."`, `derive!(Json)` and `conforms I`, each once and in any order.
+    var clauses: Boolean = true
+    while clauses {
+      if fromRaw == null && kind(1) == K::ID && image(1) == "from" && kind(2) == K::RE_STRING {
+        next()
+        fromRaw = schemeBody(next(), 2)
+      } else if derives.isEmpty() && kind(1) == K::ID && image(1) == "derive" && kind(2) == K::NOT {
+        next()
+        next()
+        expect(K::LPAREN)
+        derives.add(c(id()))
+        while accept(K::COMMA) { derives.add(c(id())) }
+        expect(K::RPAREN)
+      } else if superTypes.isEmpty() && kind(1) == K::ID && image(1) == "conforms" {
+        superTypes = conformsClause()
+      } else {
+        clauses = false
+      }
     }
     val shapes = new ArrayList[AST.ShapeClause]()
-    val superTypes = conformsClause()
     val sections = new ArrayList[AST.AccessSection]()
     beginTypeClauses()
     if accept(K::LBRACE) {

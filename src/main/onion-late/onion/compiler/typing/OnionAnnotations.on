@@ -151,7 +151,11 @@ final class OnionAnnotations(val typing: Typing, val context: TypingUnitContext)
     val node = new AST.TypeNode(a.location(), new AST.ReferenceType(a.name(), a.name().indexOf('.') >= 0), false)
     val mark = typing.suppressedErrorCount()
     val found: Object? = typing.withSuppressedReporting(() -> typing.mapFrom(node))
-    if found == null || typing.suppressedErrorCount() > mark { throw new AnnotationProblem(text("unknown"), a.location()) }
+    if found == null || typing.suppressedErrorCount() > mark {
+      // Kotlin's and Scala's name for what is a modifier here.
+      val problem = if a.name().equalsIgnoreCase("Volatile") { text("modifier", "volatile var") } else { text("unknown") }
+      throw new AnnotationProblem(problem, a.location())
+    }
     if found is TypedAST.ClassType && AnnotationTypes::isAnnotation(found as Object) { return found as TypedAST.ClassType }
     throw new AnnotationProblem(text("notOne"), a.location())
   }

@@ -318,6 +318,11 @@ final class OnionMatchExpressions {
       }
       return new AST.ListPattern(lp.location(), items, lp.rest())
     }
+    if p is AST.EitherPattern {
+      val choices: List[AST.Pattern] = new ArrayList[AST.Pattern]()
+      foreach choice in (p as AST.EitherPattern).choicesList() { choices.add(ownCase(choice, matched, context)) }
+      return new AST.EitherPattern(p.location(), choices)
+    }
     if !(p is AST.DestructuringPattern) { return p }
     val dp = p as AST.DestructuringPattern
     val name = ownCaseName(dp.constructor(), matched, dp.location()) ?: dp.constructor()
@@ -426,6 +431,9 @@ final class OnionMatchExpressions {
       if tp.name() != "_" { entries.add(new BindingEntry(tp.name(), m, plusStep(path, new AccessStep(asClassType(m), null, null, null)))) }
       return true
     }
+    if pattern is AST.EitherPattern {
+      return eitherPart(pattern as AST.EitherPattern, fieldType, path, nested, parent, bind, context)
+    }
     if pattern is AST.ListPattern { return listParts(pattern as AST.ListPattern, fieldType, path, entries, nested, bind, context) }
     if pattern is AST.RegexPattern {
       // `[re"(\w+)=(.*)" (key, value), rest...]`: tried where the part stands; a name reads its group from what was found.
@@ -456,6 +464,26 @@ final class OnionMatchExpressions {
     }
     sel.reportTyping(SemanticError::NOT_A_RECORD_TYPE, parent, Items::of("unsupported pattern type in destructuring: " + sel.patternClassName(pattern)))
     return false
+  }
+
+  /** `Bin("+" | "-", l, r)`: the part is one that any of the choices takes. A choice binds nothing (E0100). */
+  def eitherPart(pattern: AST.EitherPattern, fieldType: TypedAST.Type, path: List[AccessStep], nested: List[TypedAST.Term],
+                 parent: AST.Node, bind: ClosureLocalBinding, context: LocalContext): Boolean {
+    var any: TypedAST.Term? = null
+    foreach choice in pattern.choicesList() {
+      if introducesBinding(choice) {
+        host.report(SemanticError::MULTIPLE_BINDING_PATTERNS_IN_CASE, choice, Items::none())
+        return false
+      }
+      val entries: List[BindingEntry] = new ArrayList[BindingEntry]()
+      val checks: List[TypedAST.Term] = new ArrayList[TypedAST.Term]()
+      if !nestedFieldPattern(choice, fieldType, path, entries, checks, parent, bind, context) { return false }
+      var all: TypedAST.Term = new TypedAST.BoolValue(choice.location(), true)
+      for var i: Int = 0; i < checks.size(); i++ { all = if i == 0 { checks[i] } else { sel.both(all, checks[i]) } }
+      any = if any == null { all } else { sel.either(any as TypedAST.Term, all) }
+    }
+    nested.add(any as TypedAST.Term)
+    return true
   }
 
   /** Whether `p` gives one name to two parts (`P(a, a)`): E0007. `names` holds those met so far. */
@@ -542,6 +570,10 @@ final class OnionMatchExpressions {
     if p is AST.BindingPattern { return true }
     if p is AST.ListPattern {
       foreach element in (p as AST.ListPattern).elementsList() { if introducesBinding(element) { return true } }
+      return false
+    }
+    if p is AST.EitherPattern {
+      foreach choice in (p as AST.EitherPattern).choicesList() { if introducesBinding(choice) { return true } }
       return false
     }
     if p is AST.GuardedPattern { return introducesBinding((p as AST.GuardedPattern).pattern()) }

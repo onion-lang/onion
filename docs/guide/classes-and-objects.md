@@ -787,7 +787,7 @@ enum Msg {
   case Pong(id: Int)
 }
 
-record Pang(id: Int) derive!(Json) conforms Msg {   // derive!/from go before conforms
+record Pang(id: Int) derive!(Json) conforms Msg {
 public:
   static def idIsKept(): Boolean
     ensures result

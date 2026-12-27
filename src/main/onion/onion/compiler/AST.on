@@ -893,6 +893,12 @@ public:
     def components(): Object[] = AST::values(location(), elementsList(), rest())
   }
 
+  /** `"+" | "-"` as a part of a record or list pattern: a value that one of them takes. */
+  record EitherPattern(location: Location, choicesList: List[Pattern]) conforms Pattern {
+  public:
+    def components(): Object[] = AST::values(location(), choicesList())
+  }
+
   record BindingPattern(location: Location, name: String) conforms Pattern {
   public:
     def components(): Object[] = AST::values(location(), name())

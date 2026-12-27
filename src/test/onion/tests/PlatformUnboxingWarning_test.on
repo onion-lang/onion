@@ -707,6 +707,20 @@ xs.add(null)
       assert(result.hasErrors(), result.diagnostics().toString())
     }
 
+    test("does not warn for the parts that a var takes and keeps") {
+      val result = compileWarnings("""
+class A {
+  def two(): Pair[Int, Int] = new Pair(1, 2)
+  def f(n: Int): Int = n
+public:
+  def a(): Int { var (x, y) = two(); f(x) + f(y) }
+}
+println(new A().a())
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty())
+    }
+
     test("does not warn for elements of a range, a literal kept in a val, or an onion.* result (RFC #3612)") {
       val result = compileWarnings("""
 def f(n: Int): Int = n

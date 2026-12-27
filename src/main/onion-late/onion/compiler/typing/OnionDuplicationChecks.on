@@ -191,11 +191,13 @@ final class OnionDuplicationChecks {
     return true
   }
 
-  /** `Int?` where the slot is a boxed class: `JInteger` is that slot, `Int?` another method (#3291). */
+  /**
+   * `Int?` where the slot is a boxed class: `JInteger` is that slot, `Int?` another method (#3291).
+   * A slot that may be null, the `T?` of a `Store[Int]`, is `Int?`.
+   */
   static def nullablePrimitiveForBoxed(own: TypedAST.Type[], base: TypedAST.Type[]): Boolean {
     for var i: Int = 0; i < own.length; i++ {
-      if isNullable(own[i]) && innerOf(own[i]).isBasicType() && !base[i].isBasicType() && !isTypeVariable(base[i]) &&
-          !(isNullable(base[i]) && innerOf(base[i]).isBasicType()) { return true }
+      if isNullable(own[i]) && innerOf(own[i]).isBasicType() && !base[i].isBasicType() && !isTypeVariable(base[i]) && !isNullable(base[i]) { return true }
     }
     return false
   }
@@ -228,6 +230,8 @@ final class OnionDuplicationChecks {
     if TypedAST.TypeRules::isSuperType(implArg, contractArg) { return true }
     if isBoxable(implArg) && isClassType(contractArg) { return nameOf(host.boxed(implArg)) == nameOf(contractArg) }
     if isClassType(implArg) && isBoxable(contractArg) { return nameOf(host.boxed(contractArg)) == nameOf(implArg) }
+    // `def set(j: Long?)` for the `set(i: T?)` of an `Entity[Long]`.
+    if isNullable(implArg) && isNullable(contractArg) { return primitiveAwareSuperType(innerOf(implArg), innerOf(contractArg), host) }
     // `Int?` is a nullable `java.lang.Integer`, the same slot as `JInteger` (#3179).
     if isNullable(implArg) && isClassType(contractArg) && isBasic(innerOf(implArg)) {
       return primitiveAwareSuperType(innerOf(implArg), contractArg, host)
@@ -239,6 +243,8 @@ final class OnionDuplicationChecks {
     if TypedAST.TypeRules::isAssignable(contractType, implType) { return true }
     if isBoxable(contractType) && isClassType(implType) { return nameOf(host.boxed(contractType)) == nameOf(implType) }
     if isClassType(contractType) && isBoxable(implType) { return nameOf(host.boxed(implType)) == nameOf(contractType) }
+    // `def id(): Long?` for the `T?` of an `Entity[Long]`.
+    if isNullable(contractType) && isNullable(implType) { return assignableAcrossBoxing(innerOf(contractType), innerOf(implType), host) }
     return false
   }
 

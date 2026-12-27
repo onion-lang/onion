@@ -34,7 +34,15 @@ public:
     return FlowNarrowingGuard::typeElement(bodyContext, element, context, typeIt)
   }
 
-  def typeOf(node: AST.TypeNode): TypedAST.Type = typing.mapFrom(node)
+  def tested(node: AST.TypeNode, declared: TypedAST.Type): TypedAST.Type {
+    val written: TypedAST.Type? = typing.mapFrom(node)
+    if written == null { return Absent::noType() }
+    // `xs is List` for an `xs: ArrayList[Int]?` says only that it is not null.
+    val known = if declared is TypedAST.NullableType { (declared as TypedAST.NullableType).innerType() } else { declared }
+    if known is TypedAST.ClassType && !(known is TypedAST.TypeVariableType) && TypedAST.TypeRules::isAssignable(written as TypedAST.Type, known) { return known }
+    // `t is Node` for a `t: Tree[Int, String]` finds a `Node[Int, String]`, as `case n: Node` does.
+    return TypeSubst::specializeFromScrutinee(written as TypedAST.Type, declared, typing.currentDefinition(), typing.typeParams_())
+  }
 
   def fieldNarrowed(name: String): TypedAST.Type {
     val field: TypedAST.FieldRef? = bodyContext.definition().findField(name)

@@ -335,6 +335,7 @@ val e: Double = Math::E         // 2.71828...
 
 ```onion
 (-3).abs()              // 3
+(-3).sign()             // -1, 0 or 1
 10.max(3)               // 10, also min
 120.clamp(0, 100)       // 100, the nearest value of the range
 2.pow(10)               // 1024, an Int

@@ -1,0 +1,64 @@
+import { regression.ShellSuite }
+
+/** `case Bin("+" | "-", l, r) =>`: several patterns for one part of a record or a list. */
+class ChoicesInPatternSpec extends ShellSuite {
+  static val TYPES: String = """
+    |enum Color { RED, GREEN, BLUE }
+    |record P(c: Color, n: Int)
+    |sealed interface T { record A(x: Int) conforms T; record B(x: Int) conforms T; record C() conforms T }
+    |record W(t: T, s: String?)
+    |"""
+
+  def printed(program: String): String = captureScript((TYPES + program).trimMargin(), "None", []).output().trim()
+
+  def codes(program: String): List[String] = errorCodes((TYPES + program).trimMargin(), "Test.on", 10)
+
+public:
+  def this {
+    test("constants, numbers and ranges as choices for a component") {
+      assertEquals(printed("""
+        |def f(p: P): String = p match {
+        |  case P(RED | GREEN, 1 | 2 | 10..20) => "low"
+        |  case P(RED | GREEN, n) if n > 5 => "big" + n
+        |  case P(BLUE, n) => "blue" + n
+        |  case P(RED | GREEN, _) => "other"
+        |}
+        |println([new P(Color::RED, 2), new P(Color::GREEN, 15), new P(Color::GREEN, 7), new P(Color::BLUE, 1), new P(Color::RED, 3)].map(f))
+        |"""), "[low, low, big7, blue1, other]")
+    }
+
+    test("types, records and null as choices") {
+      assertEquals(printed("""
+        |def g(w: W): String = w match {
+        |  case W(_: A | B(1), null | "" | "none") => "a"
+        |  case W(B(2 | 3) | C, s) => "b" + s
+        |  case W(_, s) => "c" + s
+        |}
+        |println([new W(new T.A(1), null), new W(new T.B(1), "none"), new W(new T.B(3), "x"), new W(new T.C(), "y"), new W(new T.B(9), "z")].map(g))
+        |"""), "[a, a, bx, by, cz]")
+    }
+
+    test("choices for an element of a list, over several lines too") {
+      assertEquals(printed("""
+        |def h(xs: List[Object]): String = xs match {
+        |  case [1 |
+        |        2, rest...] => "s" + rest
+        |  case [_: String | _: Double, _] => "t"
+        |  case _ => "u"
+        |}
+        |println([h([1, 9]), h(["a", 4]), h([1.5, 4]), h([])])
+        |"""), "[s[9], t, t, u]")
+    }
+
+    test("the choices count together for exhaustiveness") {
+      assertEquals(codes("def f(p: P): Int = p match { case P(RED | GREEN, _) => 1; case P(BLUE, _) => 2 }"), [])
+      assertEquals(codes("def f(p: P): Int = p match { case P(RED | GREEN, _) => 1; case P(BLUE, 1 | 2) => 2 }"), ["E0129"])
+    }
+
+    test("a choice binds no name") {
+      assertEquals(codes("def f(p: P): Int = p match { case P(RED | c, _) => 1; case _ => 2 }"), ["E0100"])
+    }
+  }
+}
+
+new ChoicesInPatternSpec().run()

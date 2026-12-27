@@ -874,7 +874,7 @@ final class OnionBlockElements {
         return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val mutable = !Modifier::isFinal(node.modifiers())
+      val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(name)
       val index = context.add(name, compType, mutable)
       context.recordDeclaration(name, node.location(), false)
       val call = new TypedAST.Call(host.refSlot(tmpIndex, initType), method, Items::noTerms())
@@ -924,7 +924,7 @@ final class OnionBlockElements {
         return new TypedAST.NOP(node.location())
       }
       host.checkAndReportShadowing(name, node.location(), context)
-      val mutable = !Modifier::isFinal(node.modifiers())
+      val mutable = !Modifier::isFinal(node.modifiers()) && context.isReassigned(name)
       val index = context.add(name, elementType, mutable)
       context.recordDeclaration(name, node.location(), false)
       if !mutable && isBoxType(elementType) && host.elementsTrusted(initTerm) { context.markKnownNonNull(name) }

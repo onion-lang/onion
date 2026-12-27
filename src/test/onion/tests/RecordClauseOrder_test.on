@@ -1,0 +1,34 @@
+import { regression.ShellSuite }
+
+/** `from`, `derive!` and `conforms` after a record's components stand in any order. */
+class RecordClauseOrderSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program.trimMargin(), "None", []).output().trim()
+
+public:
+  def this {
+    test("derive! and from may follow conforms") {
+      val program = """
+        |interface Named { def name(): String }
+        |record A(name: String, n: Int) conforms Named derive!(Json) from re"(\w+)=(\d+)"
+        |record B(name: String, n: Int) derive!(Json) conforms Named, Comparable[B] {
+        |public:
+        |  def compareTo(o: B): Int = n - o.n()
+        |}
+        |record C(n: Int)
+        |  conforms Object
+        |""".trimMargin().replace("  conforms Object", "  derive!(Json)")
+      assertEquals(printed(program + """
+println(A::parse("x=1")?.toJson())
+val named: List[Named] = [new A("a", 1), new B("b", 2)]
+println(named.map { x -> x.name() })
+println(new C(3).toJson())
+"""), "{\"name\":\"x\",\"n\":1}\n[a, b]\n{\"n\":3}")
+    }
+
+    test("each stands once") {
+      assert(!captureScript("record A(n: Int) derive!(Json) conforms Runnable derive!(Yaml)", "None", []).result().succeeded())
+    }
+  }
+}
+
+new RecordClauseOrderSpec().run()

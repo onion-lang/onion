@@ -1,0 +1,24 @@
+module onion.compiler.typing
+
+import {
+  onion.compiler.TypedAST
+  onion.compiler.Types::*
+}
+
+/**
+ * What a value was before `is` narrowed it: after `if x is Closeable`, an `x: Shape` is still a
+ * `Shape`. The checks have proved both, so a use that the new type does not allow falls back to it.
+ */
+final class BeforeNarrowing {
+public:
+  /** `term` as the type it had, when neither type says what the other does; else null. */
+  static def of(term: TypedAST.Term): TypedAST.Term? {
+    if !(term is TypedAST.AsInstanceOf) { return null }
+    val narrowed = term.`type`()
+    val written = (term as TypedAST.AsInstanceOf).target().`type`()
+    val before = if isNullable(written) { asType(innerOf(written)) } else { written }
+    if !isClassType(before) || !isClassType(narrowed) || isTypeVariable(before) || isTypeVariable(narrowed) { return null }
+    if TypedAST.TypeRules::isAssignable(before, narrowed) || TypedAST.TypeRules::isAssignable(narrowed, before) { return null }
+    return new TypedAST.AsInstanceOf(term, before)
+  }
+}

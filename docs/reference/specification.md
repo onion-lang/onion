@@ -105,7 +105,9 @@ requires unwrapping:
 - `x!!` — non-null assertion (throws `NullPointerException` when null)
 - Smart casts: `if x != null { ... }` narrows immutable locals and
   never-assigned parameters; `is`-checks narrow similarly, and `!(cond)`
-  swaps which branch narrows
+  swaps which branch narrows. After `if x is Closeable`, an `x: Shape` may
+  still be used as a `Shape` too, and `x is Node` on a `Tree[Int]` gives a
+  `Node[Int]`
 - A `var` is narrowed by a check or by assigning it a non-null value, until
   something may assign it again. After an `if`, what holds at the end of every
   branch still holds
@@ -467,7 +469,7 @@ shape over a type you did not declare.
 #### `derive!` — record serde derivation
 
 `derive!(Format, ...)` after a record's component list makes the compiler write its serialization
-methods. It comes after a `from re"..."` clause, and before `conforms`.
+methods. `from re"..."`, `derive!` and `conforms` may stand in any order.
 
 ```onion
 record User(name: String, age: Int) derive!(Json)
@@ -766,6 +768,7 @@ case _ => ...                        // anything else
   `a + b match { ... }` matches on `a + b`.
 - `|` separates alternatives. An alternative cannot bind a name (E0100). One guard applies
   to all of them. Put a value that itself uses `|` in parentheses: `case (A | B) =>`.
+- `|` also separates choices for one part of a record or list pattern: `case Bin("+" | "-", l, r) =>`.
 - A name that starts with a small letter binds the value. A capitalised name, or one in
   backticks (`` case `limit` => ``), is compared with it. Inside a match over an enum, a constant's
   name is always the constant.

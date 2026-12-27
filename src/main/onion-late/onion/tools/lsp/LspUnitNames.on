@@ -474,6 +474,8 @@ final class LspUnitNames(val shared: LspSharedNames, val unit: AST.CompilationUn
       foreach b in d.bindingsList() { pattern(b, scope, null) }
     } else if p is AST.ListPattern {
       foreach b in (p as AST.ListPattern).elementsList() { pattern(b, scope, null) }
+    } else if p is AST.EitherPattern {
+      foreach b in (p as AST.EitherPattern).choicesList() { pattern(b, scope, null) }
     } else if p is AST.RegexPattern {
       declareNames(p.location(), (p as AST.RegexPattern).bindingsList(), scope)
     } else if p is AST.GuardedPattern {

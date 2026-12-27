@@ -989,6 +989,24 @@ public:
     return false
   }
 
+  /** The arguments with one or all that `is` narrowed as what they were, when a constructor then takes them. */
+  def beforeNarrowing(typeRef: TypedAST.ClassType, params: TypedAST.Term[],
+                      fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]]): TypedAST.Term[]? {
+    val all = OnionArgumentRetyping::copyOf(params)
+    var narrowed = 0
+    for var i: Int = 0; i < params.length; i++ {
+      val before = BeforeNarrowing::of(params[i])
+      if before != null {
+        all[i] = before as TypedAST.Term
+        narrowed++
+        val one = OnionArgumentRetyping::copyOf(params)
+        one[i] = before as TypedAST.Term
+        if host.findConstructorWhere(typeRef, one, fits).length > 0 { return one }
+      }
+    }
+    return if narrowed > 0 && host.findConstructorWhere(typeRef, all, fits).length > 0 { all } else { null }
+  }
+
   def retypeConstructorArguments(typeRef: TypedAST.ClassType, args: AST.Expression[], params: TypedAST.Term[], context: LocalContext,
                                  fits: java.util.function.BiPredicate[TypedAST.ConstructorRef, TypedAST.Term[]]): TypedAST.Term[] {
     val nothing: TypedAST.Term[]? = null
@@ -997,6 +1015,8 @@ public:
     if given == null { return none }
     val ps = params
     if ps.length == 0 { return none }
+    val before = beforeNarrowing(typeRef, ps, fits)
+    if before != null { return before as TypedAST.Term[] }
     val malleable = new java.util.ArrayList[java.lang.Integer]()
     for var i: Int = 0; i < args.length; i++ {
       if i < ps.length && (isMalleableArgument(args[i]) || OnionArgumentRetyping::isCallWithLambda(args[i])) { malleable.add(i) }

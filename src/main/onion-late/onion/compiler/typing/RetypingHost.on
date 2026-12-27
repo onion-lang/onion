@@ -26,6 +26,7 @@ public:
   }
   def fits(expected: TypedAST.Type, given: TypedAST.Type): Boolean =
     TypeRelations::isAssignableWithBoxing(expected, given, typing.table_())
+  def rootClass(): TypedAST.ClassType = typing.rootClass()
   def noSubstitution(): Object =
     TypeSubstitution::noSubst()
   def substitute(tp: TypedAST.Type, classSubst: Object, methodSubst: Object, defaultToBound: Boolean): TypedAST.Type =

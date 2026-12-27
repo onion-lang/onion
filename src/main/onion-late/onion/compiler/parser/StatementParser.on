@@ -454,7 +454,7 @@ protected:
   }
 
   def typeColon(i: Int): Boolean =
-    isId(kind(i - 1)) && (kind(i - 2) == K::LBRACKET || kind(i - 2) == K::COMMA || kind(i - 2) == K::EOL) &&
+    isId(kind(i - 1)) && (kind(i - 2) == K::LBRACKET || kind(i - 2) == K::COMMA || kind(i - 2) == K::BAR || kind(i - 2) == K::EOL) &&
       kind(i + 1) != K::STRING && JCharacter::isUpperCase(image(i + 1).charAt(0))
 
   /** `[a, 1, P(x), rest...]`: one part may take any number of elements. */
@@ -493,13 +493,24 @@ protected:
 
   static def takesAll(p: AST.Pattern): Boolean = p is AST.BindingPattern || p is AST.WildcardPattern
 
+  /** A part of a record or list pattern: one pattern, or several between `|`. */
   def componentPattern(): AST.Pattern {
+    val first = singlePattern()
+    if kind(1) != K::BAR { return first }
+    val choices = new ArrayList[AST.Pattern]()
+    choices.add(first)
+    while accept(K::BAR) { eols(); choices.add(singlePattern()) }
+    return new AST.EitherPattern(first.location(), choices)
+  }
+
+  def singlePattern(): AST.Pattern {
     val structured = matchStructuredPatternOpt()
     if structured != null { return structured }
     if kind(1) == K::RE_STRING { return regexPattern() }
     // A name alone binds, a capitalised one too. `s is String` is the old type pattern: stop at `is`.
     // `yield` is no value here; `expect` says what fits.
-    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS
+    val nameOnly = kind(2) == K::COMMA || kind(2) == K::RPAREN || kind(2) == K::RBRACKET || kind(2) == K::ELLIPSIS || kind(2) == K::K_IS ||
+      kind(2) == K::BAR
     if (isId(kind(1)) && kind(1) != K::QUOTED_ID && nameOnly) || kind(1) == K::K_YIELD {
       val t = expect(K::ID)
       return new AST.BindingPattern(p(t), c(t))

@@ -22,7 +22,8 @@ import {
  *   f { x -> .. }   a lambda with untyped parameters: the overload decides its type
  *   copy()          a record's clone
  *   f(a, b)         a method of the current class; else a local holding a function
- *                   value, a statically imported function, a top-level function
+ *                   value, a top-level function of this file, a statically
+ *                   imported function, a top-level function of another file
  *
  * An argument that fails with no expected type (a bare generic `new Leaf()`) is retried
  * against the parameter type of the only candidate before the call is given up.
@@ -170,14 +171,8 @@ final class OnionUnqualifiedCalls {
    */
   def resolveTopLevelStaticCall(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext,
                                 expected: TypedAST.Type): Object[]? {
-    val top: TypedAST.ClassType? = host.otherTopLevel()
-    if top != null {
-      val owner = top as TypedAST.ClassType
-      val methods = staticMethodsOf(owner, node.name(), params)
-      if methods.size == 1 {
-        return Items::of(topLevelCall(node, owner, methods[0], params, context, expected))
-      }
-    }
+    val own: Object[]? = resolveOwnTopLevel(node, params, context, expected)
+    if own != null { return own }
     var foundTop: TypedAST.ClassType? = null
     var foundMethod: TypedAST.Method? = null
     var count = 0
@@ -198,6 +193,16 @@ final class OnionUnqualifiedCalls {
       return Items::of(topLevelCall(node, foundTop as TypedAST.ClassType, foundMethod as TypedAST.Method, params, context, expected))
     }
     return null
+  }
+
+  /** The part of `resolveTopLevelStaticCall` about the file itself. */
+  def resolveOwnTopLevel(node: AST.UnqualifiedMethodCall, params: TypedAST.Term[], context: LocalContext, expected: TypedAST.Type): Object[]? {
+    val top: TypedAST.ClassType? = host.otherTopLevel()
+    if top == null { return null }
+    val owner = top as TypedAST.ClassType
+    val methods = staticMethodsOf(owner, node.name(), params)
+    if methods.size != 1 { return null }
+    return Items::of(topLevelCall(node, owner, methods[0], params, context, expected))
   }
 
   def staticMethodsOf(top: TypedAST.ClassType, name: String, params: TypedAST.Term[]): List[TypedAST.Method] {
@@ -379,6 +384,9 @@ final class OnionUnqualifiedCalls {
       return typeWithClosures(node, context, expected, host.closureIndices(node))
     }
     if methods.length == 0 {
+      // This file's own `parse` comes before the one of `onion.Csv`, which every file imports.
+      val own: Object[]? = resolveOwnTopLevel(node, params, context, expected)
+      if own != null { return lookupResult(own as Object[]) }
       val imported: Object[]? = host.resolveStaticImport(node, params, expected, context)
       if imported != null {
         val term: TypedAST.Term? = (imported as Object[])[0] as TypedAST.Term?

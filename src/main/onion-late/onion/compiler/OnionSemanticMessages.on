@@ -2253,10 +2253,6 @@ final class OnionSemanticMessages conforms SemanticMessageText {
       // `OnionMath::randomInt(min, max)` included max; it was removed (#3069).
       val migrates = if items.length > 9 { isTrue(items[9]) } else { !isUnqualifiedCall }
       suggestion = message(if migrates { "suggestion.onionMathRandomInt" } else { "suggestion.onionMathRandomIntByHand" })
-    } else if name == "call" && items.length > 3 && items[3] is java.util.List[Object] {
-      val methods = new java.util.ArrayList[String]()
-      foreach left in (items[3] as java.util.List[Object]) { methods.add("def " + left + "(...) { ... }") }
-      suggestion = format(message("suggestion.lambdaForSeveral"), [typeName(targetType), String::join("; ", methods)])
     } else if name == "call" && !calledStatically && memberName == null {
       val only = onion.compiler.typing.TypeRelations::onlyAbstractMethod(targetType as Object)
       suggestion =

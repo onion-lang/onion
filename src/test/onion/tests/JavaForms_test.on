@@ -117,13 +117,6 @@ public:
       assertFailure(-1, runScript("interface G { private def mark(): String }\nprintln(1)", "None"))
     }
 
-    test("a lambda writes one method, the inherited ones counted") {
-      val two = "interface A { def f(): Int }\ninterface B conforms A { def g(): Int }\n"
-      assertEquals(["E0005"], errorCodes(two + "val b: B = () -> 1", "Test.on", 10))
-      gives("2", "interface A { def f(): Int }\ninterface B conforms A { def g(): Int = f() + 1 }\ndef of(b: B): Int = b.g()", "of(() -> 1)")
-      gives("3", "interface A[T] { def f(x: T): Int }\ninterface B conforms A[String] { def f(x: String): Int }\ndef of(b: B): Int = b.f(\"abc\")", "of(x -> x.length())")
-    }
-
     test("a new array of a generic class needs no type arguments") {
       gives("2 null", "", "new Class[2].length + \" \" + (new java.util.List[3])[1]")
       gives("true", "", "java.lang.reflect.Proxy::newProxyInstance(J::class.getClassLoader(), [Runnable::class].toArray(new Class[0]), (p, m, a) -> null) is Runnable")

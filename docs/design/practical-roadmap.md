@@ -291,6 +291,7 @@ keeps what the language offers in one file.
 - [x] A call settles the types of the calls and lambdas inside its arguments: `show(xs.fold([]) { ... })`,
   `chain(f, retrying(3), memo())`; `set + [3]`, `removeSurrounding`, `toLocalDate`.
 - [x] No false W0015 for `foreach x in xs` over a `List[Int]` field or a record's list.
+- [x] A runtime error names the right line for a top-level `var` and a field, and the top-level statement that began it.
 - [x] A `Set[T]` in a record read from JSON, YAML or TOML; `m[k] ?: [].toSet`; `as` between a boxed number and `Char`.
 
 ## Not planned

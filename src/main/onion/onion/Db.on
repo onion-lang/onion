@@ -632,6 +632,10 @@ public:
         val at: Int = if i < marks!!.size() { marks!!.get(i).intValue() } else { sql.length() }
         val list = IN_LIST.matcher(sql.substring(0, at))
         if at == sql.length() || !list.find() {
+          if params.length == 1 && marks!!.size() > 1 {
+            throw new IllegalArgumentException("Db: the values stand one by one after the SQL, not in a list: " +
+              "db.query(sql, a, b), or db.query(sql, values...) for a list: " + sql)
+          }
           throw new IllegalArgumentException("Db: parameter " + (i + 1) +
             " is a List, but one ? takes one value, except inside in (?): " + sql)
         }

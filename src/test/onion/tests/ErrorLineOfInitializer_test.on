@@ -1,0 +1,46 @@
+import { regression.ShellSuite }
+
+/** An exception in an initializer names the line of that initializer. */
+class ErrorLineOfInitializerSpec extends ShellSuite {
+  def output(source: String): String = captureScript(source, "None", []).output().trim()
+
+public:
+  def this {
+    test("a field, with and without a primary constructor") {
+      assertEquals("5 14", output("""val m: Map[String, Int] = ["a": 1]
+def line(f: () -> Object): Int = try { f(); 0 } catch e: Exception { e.getStackTrace()[0].getLineNumber() }
+class A {
+  val y: String = "q"
+  val z: Int = m.get("b")!!
+public:
+  def this { }
+}
+class B(m: Map[String, Int]) {
+  val y: String = "q"
+
+  val z: Int =
+
+    m.get("b")!!
+}
+println("" + line { new A() } + " " + line { new B(m) })
+"""))
+    }
+
+    test("a static val, set up when its class is first used") {
+      assertEquals("start 5 start", output("""class C {
+public:
+  static val y: String = "q"
+
+  static val z: Int = "x".toInt()
+}
+print("start ")
+try { println(C::z) } catch e: ExceptionInInitializerError {
+  val steps = e.getCause()!!.getStackTrace().toList.filter { f -> f.getFileName() == "None" }
+  print("" + steps[0].getLineNumber() + " " + steps[1].getMethodName())
+}
+"""))
+    }
+  }
+}
+
+new ErrorLineOfInitializerSpec().run()

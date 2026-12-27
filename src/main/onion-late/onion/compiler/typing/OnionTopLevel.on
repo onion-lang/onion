@@ -199,7 +199,7 @@ public:
     if scope != null {
       val value: TypedAST.Term? = (scope as PrimaryParameterScope).typed(host, init as AST.Expression, field.`type`())
       if value != null {
-        instances.add(new TypedAST.ExpressionActionStatement(
+        instances.add(new TypedAST.ExpressionActionStatement((init as AST.Expression).location(),
           new TypedAST.SetField(new TypedAST.This(definition), field, value as TypedAST.Term)))
       }
       return
@@ -214,9 +214,9 @@ public:
     val value: Object = host.assignable(expression, fieldType, term as TypedAST.Term)
     if value == null { return }
     val store = if isStatic {
-      new TypedAST.ExpressionActionStatement(new TypedAST.SetStaticField(definition, field, value as TypedAST.Term))
+      new TypedAST.ExpressionActionStatement(expression.location(), new TypedAST.SetStaticField(definition, field, value as TypedAST.Term))
     } else {
-      new TypedAST.ExpressionActionStatement(new TypedAST.SetField(new TypedAST.This(definition), field, value as TypedAST.Term))
+      new TypedAST.ExpressionActionStatement(expression.location(), new TypedAST.SetField(new TypedAST.This(definition), field, value as TypedAST.Term))
     }
     val statement = host.initializer(context.getContextFrame(), store)
     if isStatic { statics.add(statement) } else { instances.add(statement) }

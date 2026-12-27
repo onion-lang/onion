@@ -120,6 +120,8 @@ public:
       return failure()
     } catch e: InvocationTargetException {
       throw new ScriptException(e.getCause())
+    } catch e: ExceptionInInitializerError {
+      throw new ScriptException(e.getCause() ?: e)
     } finally {
       thread.setContextClassLoader(previous as ClassLoader)
     }

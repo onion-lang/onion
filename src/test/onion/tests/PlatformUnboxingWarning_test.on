@@ -766,6 +766,26 @@ println(f(o))
       val w15 = warnings(result, "W0015")
       assert(w15.isEmpty())
     }
+
+    test("does not warn for a fold whose lambda has a loop") {
+      val result = compileWarnings("""
+val xs: List[Int] = [1, 2]
+def total(): Int = xs.fold(1) { acc, x -> var c = acc; foreach _ in 1..2 { c = c + x }; c }
+println(total())
+""")
+      assert(!result.hasErrors(), result.diagnostics().toString())
+      assert(warnings(result, "W0015").isEmpty())
+    }
+
+    test("a var is not null after x!! or a number, until something else is assigned") {
+      def lines(body: String): Int = warnings(compileWarnings("def f(q: java.util.ArrayDeque[Int]): Int {\n" + body + "\n}\nprintln(f(new java.util.ArrayDeque[Int]([1, 2])))\n"), "W0015").size
+      assertEquals(0, lines("var n = q.poll()!!\nn = n + 1\nif q.isEmpty() { n = max(n, 2) }\nmax(n, 1)"))
+      assertEquals(0, lines("var n = q.poll()\nn = 5\nmax(n, 1)"))
+      assertEquals(1, lines("var n = q.poll()!!\nn = q.poll()\nmax(n, 1)"))
+      assertEquals(1, lines("var n = q.poll()!!\nif n > 1 { n = q.poll() }\nmax(n, 1)"))
+      assertEquals(2, lines("var n = q.poll()!!\nwhile !q.isEmpty() { println(max(n, 1)); n = q.poll() }\nmax(n, 1)"))
+      assertEquals(1, lines("var n = q.poll()!!\nval g = () -> { n = q.poll(); }\ng()\nmax(n, 1)"))
+    }
   }
 }
 

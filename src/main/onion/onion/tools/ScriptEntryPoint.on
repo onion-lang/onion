@@ -17,10 +17,10 @@ record EntryPointSearch(method: Method?, nonPublicClass: String?)
 /** Finds a compiled script's entry point (`onion script.on`, the test shell). */
 final class ScriptEntryPoint {
 public:
-  /** Loads each class through `loader` (initializing it, as the run will) and finds `main`. */
+  /** Loads each class through `loader` and finds `main`. A class is initialized when it is first used, as `java` does. */
   static def find(loader: ClassLoader, classNames: List[String]): EntryPointSearch {
     foreach name: String in classNames {
-      val main = publicMethod(Class::forName(name, true, loader))
+      val main = publicMethod(Class::forName(name, false, loader))
       if main != null {
         val modifiers = (main as Method).getModifiers()
         if (modifiers & Modifier::PUBLIC) != 0 && (modifiers & Modifier::STATIC) != 0 {
@@ -29,7 +29,7 @@ public:
       }
     }
     foreach name: String in classNames {
-      val main = declaredMethod(Class::forName(name, true, loader))
+      val main = declaredMethod(Class::forName(name, false, loader))
       if main != null {
         val modifiers = (main as Method).getModifiers()
         if (modifiers & Modifier::STATIC) != 0 && (modifiers & Modifier::PUBLIC) == 0 {

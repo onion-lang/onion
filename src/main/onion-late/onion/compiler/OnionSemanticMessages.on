@@ -551,7 +551,9 @@ final class OnionSemanticMessages conforms SemanticMessageText {
     if items.length > 2 && items[2] != null { candidates.addAll((items[2] as java.util.function.Supplier[List[String]]).get()) }
     val streamHint = streamToListHint(targetType, name)
     val constant = foreignNumberConstant(targetType, name)
+    val radix = if isWholeNumber(targetType) { radixOf(name) } else { null }
     val hint = if streamHint != null { streamHint }
+      else if radix != null { format1(message("suggestion.toRadix"), radix) }
       else if constant != null { format1(message("suggestion.didYouMean"), constant) }
       else if isClassNamed(targetType, "java.lang.Object") { message("suggestion.onlyObject") }
       else { methodAsValueHint(targetType, name) }

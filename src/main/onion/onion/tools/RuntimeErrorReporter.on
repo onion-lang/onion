@@ -52,7 +52,7 @@ public:
    * with no line at all (FRICTION F12).
    */
   static def firstUserFrame(t: Throwable): StackTraceElement? {
-    foreach frame: StackTraceElement in t.getStackTrace() {
+    foreach frame: StackTraceElement in cause(t).getStackTrace() {
       if isUserFrame(frame) || isStartFrame(frame) { return frame }
     }
     return null
@@ -93,7 +93,8 @@ public:
    * position, so the message still says which script failed; when the first user frame
    * is in that script, its source line is shown under the headline.
    */
-  static def render(t: Throwable, scriptName: String): String {
+  static def render(thrown: Throwable, scriptName: String): String {
+    val t = cause(thrown)
     val trailer = if firstUserFrame(t) == null { "note: " + bundleText("runtime.noUserFrames") } else { bundleText("runtime.stacktraceHint") }
     return position(t, scriptName) + "  " + trailer + "\n"
   }
@@ -110,7 +111,8 @@ public:
   }
 
   /** `position` for a program of several files; `places` has them by the bare name a frame records. */
-  static def position(t: Throwable, scriptName: String, places: Map[String, SourcePlace]): String {
+  static def position(thrown: Throwable, scriptName: String, places: Map[String, SourcePlace]): String {
+    val t = cause(thrown)
     val sb = new StringBuilder()
     val friendly: String? = friendlyName(t)
     val headline = if friendly != null { friendly } else { simpleName(t) }
@@ -150,10 +152,20 @@ public:
     val shown = Math::min(rest.size(), 10)
     for var i = 0; i < shown; i += 1 {
       val f = rest.get(i)
-      sb.append("  " + message3("runtime.calledFrom", shown(f, places), JInteger::valueOf(f.getLineNumber()), sourceMethodName(f.getMethodName())) + "\n")
+      sb.append("  " + message3("runtime.calledFrom", shown(f, places), JInteger::valueOf(f.getLineNumber()), stepName(f)) + "\n")
     }
     if rest.size() > shown {
       sb.append("  " + message1("runtime.moreFrames", JInteger::valueOf(rest.size() - shown)) + "\n")
+    }
+
+    // The top-level statement that began it all, unless the path ends in the program's own `main`.
+    val top: StackTraceElement? = topLevelFrame(t)
+    if top != null && located != null && located !== top && !frames.isEmpty() &&
+       frames.get(frames.size() - 1).getMethodName() != "main" {
+      val at = new Object[2]
+      at[0] = shown(top, places)
+      at[1] = JInteger::valueOf(top.getLineNumber())
+      sb.append("  " + MessageFormat::format(bundleText("runtime.calledFromTop"), at) + "\n")
     }
 
     val extra: String? = note(t)
@@ -176,6 +188,26 @@ public:
 
 private:
   def this { }
+
+  /** A lambda is compiled to a class of its own, whose method has a name nobody wrote. */
+  static def stepName(f: StackTraceElement): String =
+    if f.getClassName().contains("$" + "Closure") { "lambda" } else { sourceMethodName(f.getMethodName()) }
+
+  /** What a `static val` threw while its class was set up, in place of the JVM's wrapper around it. */
+  static def cause(t: Throwable): Throwable {
+    var found = t
+    while found is ExceptionInInitializerError {
+      val inner: Throwable? = found.getCause()
+      if inner == null { return found }
+      found = inner as Throwable
+    }
+    return found
+  }
+
+  static def topLevelFrame(t: Throwable): StackTraceElement? {
+    foreach frame: StackTraceElement in t.getStackTrace() { if isStartFrame(frame) { return frame } }
+    return null
+  }
 
   static def shown(frame: StackTraceElement, places: Map[String, SourcePlace]): String {
     val place: SourcePlace? = places.get(frame.getFileName())

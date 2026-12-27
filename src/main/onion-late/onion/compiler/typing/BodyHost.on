@@ -209,8 +209,8 @@ public:
   }
   def isStaticMember(modifier: Int): Boolean =
     (modifier & AST::M_STATIC()) != 0
-  def setStaticFieldOf(owner: Object, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.Term =
-    new TypedAST.SetStaticField((owner as TypedAST.ClassType), field, value)
+  def setStaticFieldOf(location: Location, owner: Object, field: TypedAST.FieldRef, value: TypedAST.Term): TypedAST.Term =
+    new TypedAST.SetStaticField(location, (owner as TypedAST.ClassType), field, value)
   def fieldOf(owner: Object, name: String): TypedAST.FieldRef =
     (owner as TypedAST.ClassType).field(name)
   def isFailedGlobal(name: String): Boolean = bodyContext.isFailedGlobal(name)
@@ -310,6 +310,7 @@ public:
   def primitiveOfBoxName(name: String): TypedAST.Type =
     OnionBoxingRules::primitiveOfBoxName(name) as TypedAST.Type
   def lookupWasChecked(term: TypedAST.Term): Boolean = body.lookupWasChecked(term)
+  def knownNonNullBoxed(term: TypedAST.Term): Boolean = body.knownNonNullBoxed(term)
   def warnPlatformUnboxing(location: Location, from: String, to: String): void {
     bodyContext.warningReporter().setSourceFile(bodyContext.sourceFile())
     bodyContext.warningReporter().platformUnboxing(location, from, to)

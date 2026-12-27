@@ -179,6 +179,7 @@ public:
     test("Java's conversions to a base point at toRadix") {
       assert(text("println(255.toHexString())\n").contains("toRadix(16)"))
       assert(text("println(255L.toBinaryString())\n").contains("toRadix(2)"))
+      assert(text("val n = 255\nprintln(n.toHexString)\n").contains("toRadix(16)"))
     }
 
     test("a BigDecimal compared with a Double, and a default of another type") {

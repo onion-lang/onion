@@ -3641,6 +3641,7 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | `feed.send(value) { page -> ... }` | pushes only to the pages the condition picks, by `page.param("id")` for one |
 | `feed.onOpen { page -> ... }`, `feed.onClose { page -> ... }` | runs when a page starts to listen, and once it is gone; `page.send(value)` sends to that page only, `page.request()` is its request |
 | `typescript()`, `javascript()` | the browser's client, with and without types |
+| `openapi(title, version)` | the routes added so far as an OpenAPI 3.1 document, in JSON |
 | `allowOrigin(origin)` | lets an app served from another origin call the API |
 
 The client is also served as `client.js` under the prefix. The guide is

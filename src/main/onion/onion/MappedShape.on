@@ -158,7 +158,7 @@ public:
 
   /** A schema as JSON text, with what its `$ref`s point at. */
   internal static def schemaText(tree: (Set[Object], SchemaDefs) -> Map[String, Object]): String {
-    val defs = new SchemaDefs()
+    val defs = new SchemaDefs(false)
     val visiting: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
     val schema = tree(visiting, defs)
     if defs.schemas.isEmpty() { return Json::stringify(schema) }
@@ -315,7 +315,11 @@ public:
    * Once a type has been referenced that way, its own finished schema is also published
    * into `$defs` under that name, alongside its natural inline occurrence.
    */
-  def schemaTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
+  def schemaTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] =
+    if defs.shared { defs.refTo(typeKey(), typeName(), () -> ownTree(visiting, defs)) } else { ownTree(visiting, defs) }
+
+  /** The record's own object schema, never a `$ref` unless the record is being described already. */
+  internal def ownTree(visiting: Set[Object], defs: SchemaDefs): Map[String, Object] {
     val key: Object = build.getClass()
     if !visiting.add(key) {
       val ref: Map[String, Object] = new LinkedHashMap[String, Object]()
@@ -737,12 +741,38 @@ public:
     }
   }
 
-  /** The record schemas a recursive shape's `$ref`s point at, assigned on first cycle. */
+  /**
+   * The record schemas a recursive shape's `$ref`s point at, assigned on first cycle. A `shared`
+   * one holds every record under its own name, as an OpenAPI document's components do.
+   */
   internal final class SchemaDefs {
     internal val schemas: Map[String, Object] = new LinkedHashMap[String, Object]()
     internal val names: Map[Object, String] = new IdentityHashMap[Object, String]()
 
-    internal def this { }
+    internal val shared: Boolean
+
+    internal def this(shared: Boolean) { this.shared = shared }
+
+    /** A `$ref` to the record of that key, whose schema `make` writes the first time. */
+    internal def refTo(key: Object, wanted: String, make: () -> Map[String, Object]): Map[String, Object] {
+      var name: String? = names[key]
+      if name == null {
+        var free = wanted
+        var n = 2
+        while schemas.containsKey(free) {
+          free = wanted + n
+          n++
+        }
+        // Named before its fields are read, for a record that contains itself.
+        names[key] = free
+        schemas[free] = new LinkedHashMap[String, Object]()
+        schemas[free] = make()
+        name = free
+      }
+      val ref: Map[String, Object] = new LinkedHashMap[String, Object]()
+      ref["$ref"] = "#/components/schemas/" + name
+      return ref
+    }
 
     internal def nameFor(key: Object): String {
       val known = names[key]

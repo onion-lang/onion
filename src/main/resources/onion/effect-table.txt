@@ -357,6 +357,7 @@ onion.Server$Filter#*=pure
 onion.Server$Failure#*=pure
 onion.WebApi#*=pure
 onion.WebClient#*=pure
+onion.WebSpec#*=pure
 onion.WebApi$Route#*=pure
 onion.WebApi$InputRoute#*=pure
 onion.WebApi$QueryRoute#*=pure

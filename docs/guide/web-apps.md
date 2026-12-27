@@ -227,6 +227,20 @@ every place in the page to change.
 - **In production**, serve what it built: `server.spa("web/dist")`.
 - A `Long` is a `number` in the page, which is exact up to 2^53.
 
+## OpenAPI
+
+`api.openapi(title, version)` describes the same routes as an OpenAPI 3.1 document. A page that shows the API,
+a client in another language, or a gateway reads it:
+
+```onion
+server.get("/openapi.json") { req -> Server::json(api.openapi("Todos", "1.0")) }
+```
+
+- Each record and each enum is a schema under its own name.
+- `Search::doc().describe("text", "Words to look for")` puts a description in the document.
+- An error is described as the problem JSON that the server sends.
+- Everything that can reach the address reads the whole API. Add a check when it is not public.
+
 ## Serving the page
 
 `server.spa(directory)` serves the app's files, and `index.html` for any address the page routes

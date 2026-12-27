@@ -3740,6 +3740,7 @@ api.delete("/todos/:id").runs { req -> store.remove(req.longParam("id")) }
 | `feed.send(value) { page -> ... }` | 条件に合うページだけへ送ります。条件には `page.param("id")` などを使います |
 | `feed.onOpen { page -> ... }`、`feed.onClose { page -> ... }` | ページが聞き始めたときと、いなくなったときに動きます。`page.send(value)` はそのページだけへ送り、`page.request()` はそのページのリクエストです |
 | `typescript()`、`javascript()` | ブラウザ側のクライアント。型ありと型なしです |
+| `openapi(title, version)` | それまでに加えたルートを、OpenAPI 3.1 の文書（JSON）で返す |
 | `allowOrigin(origin)` | 別オリジンから配信するアプリに API を許可します |
 
 クライアントは接頭辞の下の `client.js` としても配信されます。使い方は

@@ -1,0 +1,73 @@
+import {
+  onion.Server
+  onion.test.FunSuite
+}
+
+record OaTag(name: String) { shape doc = json }
+record OaTodo(id: Long, title: String, due: java.time.LocalDate?, tags: List[OaTag], parent: OaTodo?) { shape doc = json }
+record OaDraft(title: String, count: Int = 1) { shape doc = json }
+record OaSearch(text: String, page: Int?, tags: List[String]) { shape doc = json }
+enum OaChange { shape doc = json; case Added(todo: OaTodo); case Gone(id: Long) }
+
+/** `api.openapi(title, version)`. */
+class WebApiSpecSpec extends FunSuite {
+  def document(): Map[String, Object?] {
+    val server = Server::start("localhost", 0)
+    try {
+      val api = server.api("/api")
+      api.get("/todos").query(OaSearch::doc().describe("text", "Words to look for")).returns(OaTodo::doc().list()) { req, s -> [] }
+      api.post("/todos").takes(OaDraft::doc()).returns(OaTodo::doc()) { req, d -> null }
+      api.delete("/todos/:id").runs { req -> }
+      api.events("/changes", OaChange::doc())
+      return Json::parse(api.openapi("Todos", "1.2")) as Map[String, Object?]
+    } finally { server.stop() }
+  }
+
+  /** The value at a path such as `paths|/api/todos|get`; a number is a place in a list. */
+  def at(path: String): Object? =
+    path.split("\\|").toList.fold(document() as Object?) { here, key ->
+      if here is List { (here as List[Object?])[key.toInt()] } else { (here as Map[String, Object?])[key] }
+    }
+
+public:
+  def this {
+    test("says what it is, and which routes there are") {
+      assertEquals("3.1.0", at("openapi"))
+      assertEquals(["title": "Todos", "version": "1.2"], at("info"))
+      assertEquals(["/api/todos", "/api/todos/{id}", "/api/changes"], (at("paths") as Map[String, Object]).keys)
+      assertEquals("deleteTodosById", at("paths|/api/todos/{id}|delete|operationId"))
+      assertEquals("listenChanges", at("paths|/api/changes|get|operationId"))
+    }
+
+    test("parameters") {
+      assertEquals(["name": "id", "in": "path", "required": true, "schema": ["type": "string"]], at("paths|/api/todos/{id}|delete|parameters|0"))
+      val query = "paths|/api/todos|get|parameters|"
+      assertEquals(["name": "text", "in": "query", "required": true, "schema": ["type": "string"], "description": "Words to look for"], at(query + "0"))
+      assertEquals(["name": "page", "in": "query", "required": false, "schema": ["type": "integer"]], at(query + "1"))
+      assertEquals(false, at(query + "2|required"))
+    }
+
+    test("a record is one schema, by its name, also when it contains itself") {
+      val ref = ["$ref": "#/components/schemas/OaTodo"]
+      assertEquals(["type": "array", "items": ref], at("paths|/api/todos|get|responses|200|content|application/json|schema"))
+      assertEquals(["anyOf": [ref, ["type": "null"]]], at("components|schemas|OaTodo|properties|parent"))
+      assertEquals(["$ref": "#/components/schemas/OaDraft"], at("paths|/api/todos|post|requestBody|content|application/json|schema"))
+      assertEquals(["title"], at("components|schemas|OaDraft|required"))
+      assertEquals(["Problem", "OaTodo", "OaTag", "OaDraft", "OaChange"], (at("components|schemas") as Map[String, Object]).keys)
+    }
+
+    test("an enum's cases, no answer, and errors") {
+      assertEquals("Added", at("components|schemas|OaChange|anyOf|0|properties|type|const"))
+      assertEquals(["$ref": "#/components/schemas/OaTodo"], at("components|schemas|OaChange|anyOf|0|properties|todo"))
+      assertEquals(["description": "Done"], at("paths|/api/todos/{id}|delete|responses|204"))
+      assertEquals(["$ref": "#/components/schemas/Problem"], at("paths|/api/todos|get|responses|default|content|application/problem+json|schema"))
+    }
+
+    test("a shape's own JSON Schema is as before") {
+      assertEquals(false, OaDraft::doc().jsonSchema().contains("components"))
+      assert(OaTodo::doc().jsonSchema().contains("#/$defs/Def1"))
+    }
+  }
+}
+
+new WebApiSpecSpec().run()

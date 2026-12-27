@@ -104,7 +104,10 @@ public:
   }
 
   /** `{"anyOf": [...]}`, one object for each case, its `type` fixed to the case's name. */
-  def schemaTree(visiting: Set[Object], defs: MappedShape.SchemaDefs): Map[String, Object] {
+  def schemaTree(visiting: Set[Object], defs: MappedShape.SchemaDefs): Map[String, Object] =
+    if defs.shared { defs.refTo(typeKey(), typeName(), () -> ownTree(visiting, defs)) } else { ownTree(visiting, defs) }
+
+  def ownTree(visiting: Set[Object], defs: MappedShape.SchemaDefs): Map[String, Object] {
     val schema = new LinkedHashMap[String, Object]()
     if !visiting.add(typeKey()) {
       schema["$ref"] = "#/$defs/" + defs.nameFor(typeKey())
@@ -113,7 +116,7 @@ public:
     try {
       val cases: List[Object] = new ArrayList[Object]()
       for var i = 0; i < tags.size(); i++ {
-        val fields = member(i).schemaTree(visiting, defs)
+        val fields = member(i).ownTree(visiting, defs)
         val fixed = new LinkedHashMap[String, Object]()
         fixed["type"] = "string"
         fixed["const"] = tags[i]

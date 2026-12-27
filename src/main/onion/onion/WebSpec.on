@@ -1,0 +1,144 @@
+module onion
+
+import {
+  java.util.Collections
+  java.util.IdentityHashMap
+  java.util.LinkedHashMap
+  java.util.List
+  java.util.Map
+  java.util.Set
+  java.lang.Boolean as JBoolean
+}
+
+/** Writes a `WebApi` as an OpenAPI document. */
+internal final class WebSpec {
+  val prefix: String
+  val operations: List[WebApi.Operation]
+  val defs: MappedShape.SchemaDefs = new MappedShape.SchemaDefs(true)
+  val visiting: Set[Object] = Collections::newSetFromMap(new IdentityHashMap[Object, JBoolean]())
+
+  internal def this(prefix: String, operations: List[WebApi.Operation]) {
+    this.prefix = prefix
+    this.operations = operations
+  }
+
+  internal def openapi(title: String, version: String): String {
+    defs.schemas["Problem"] = Json::parseOrNull(PROBLEM) as Object
+    val paths: Map[String, Object] = new LinkedHashMap[String, Object]()
+    val ids = new java.util.HashSet[String]()
+    foreach op: WebApi.Operation in operations {
+      val path = prefix + op.path.replaceAll("/:([^/]+)", "/{$1}")
+      if !paths.containsKey(path) { paths[path] = new LinkedHashMap[String, Object]() }
+      val item = paths[path] as Map[String, Object]
+      val method = if op.method == "events" { "get" } else { op.method }
+      item[method] = operation(op, freeId(op, ids))
+    }
+    return Json::stringifyPretty(objectOf([
+      "openapi", "3.1.0",
+      "info", objectOf(["title", title, "version", version]),
+      "paths", paths,
+      "components", objectOf(["schemas", defs.schemas])
+    ]))
+  }
+
+private:
+  /** What an error answers with: `Server.Failure`. */
+  static val PROBLEM: String = """{
+  "type": "object",
+  "properties": {
+    "title": {"type": "string"},
+    "status": {"type": "integer"},
+    "detail": {"type": "string"},
+    "errors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {"path": {"type": "string"}, "expected": {"type": "string"}, "actual": {"type": "string"}},
+        "required": ["path", "expected", "actual"]
+      }
+    }
+  },
+  "required": ["title", "status"]
+}"""
+
+  /** Keys and values in turn, in the order they are written. */
+  static def objectOf(parts: List[Object]): Map[String, Object] {
+    val out: Map[String, Object] = new LinkedHashMap[String, Object]()
+    for var i = 0; i < parts.size(); i += 2 { out[parts[i] as String] = parts[i + 1] }
+    return out
+  }
+
+  /** `getTodosById` for `GET /todos/:id`: the name a generated client gives the call. */
+  static def freeId(op: WebApi.Operation, taken: java.util.HashSet[String]): String {
+    val id = new StringBuilder(if op.method == "events" { "listen" } else { op.method })
+    foreach part in op.path.substring(1).split("/").toList {
+      if part.startsWith(":") { id.append("By") }
+      foreach word in part.split("[^A-Za-z0-9]+").toList {
+        if !word.isEmpty() { id.append(word.substring(0, 1).toUpperCase(java.util.Locale::ROOT)).append(word.substring(1)) }
+      }
+    }
+    var name = id.toString()
+    var n = 2
+    while !taken.add(name) {
+      name = id.toString() + n
+      n++
+    }
+    return name
+  }
+
+  def operation(op: WebApi.Operation, id: String): Map[String, Object] {
+    val out = objectOf(["operationId", id])
+    val parameters: List[Object] = new java.util.ArrayList[Object]()
+    foreach part in op.path.substring(1).split("/").toList {
+      if part.startsWith(":") {
+        parameters.add(objectOf(["name", part.substring(1), "in", "path", "required", true, "schema", objectOf(["type", "string"])]))
+      }
+    }
+    val query = op.query
+    if query != null { addQuery(query as MappedShape[Object], parameters) }
+    if !parameters.isEmpty() { out["parameters"] = parameters }
+    val input = op.input
+    if input != null { out["requestBody"] = objectOf(["required", true, "content", content("application/json", input)]) }
+    val output = op.output
+    val responses: Map[String, Object] = new LinkedHashMap[String, Object]()
+    if output == null {
+      responses["204"] = objectOf(["description", "Done"])
+    } else if op.method == "events" {
+      responses["200"] = objectOf(["description", "A feed: the data of each event is this JSON", "content", content("text/event-stream", output)])
+    } else {
+      responses["200"] = objectOf(["description", "OK", "content", content("application/json", output)])
+    }
+    responses["default"] = objectOf(["description", "An error", "content",
+      objectOf(["application/problem+json", objectOf(["schema", objectOf(["$ref", "#/components/schemas/Problem"])])])])
+    out["responses"] = responses
+    return out
+  }
+
+  def content(media: String, shape: Object): Map[String, Object] =
+    objectOf([media, objectOf(["schema", schemaOf(shape as Shape[Object])])])
+
+  def schemaOf(shape: Shape[Object]): Map[String, Object] {
+    if (shape as Object) is JsonListShape {
+      return objectOf(["type", "array", "items", schemaOf(((shape as Object) as JsonListShape[Object]).element)])
+    }
+    if (shape as Object) is TreeShape { return ((shape as Object) as TreeShape[Object]).schemaTree(visiting, defs) }
+    return Json::parseOrNull(shape.jsonSchema()) as Map[String, Object]
+  }
+
+  /** One parameter for each component. One that may be left out is not required, nor is a list, and none is `null`. */
+  def addQuery(shape: MappedShape[Object], parameters: List[Object]): void {
+    val tree = shape.ownTree(visiting, defs)
+    val required = tree["required"] as List[Object]
+    foreach entry in (tree["properties"] as Map[String, Object]).entrySet() {
+      val schema = new LinkedHashMap[String, Object](entry.getValue() as Map[String, Object])
+      val description: Object? = schema.remove("description")
+      val types: Object? = schema["type"]
+      if types is List { schema["type"] = (types as List[Object])[0] }
+      val choices: Object? = schema["anyOf"]
+      val one = objectOf(["name", entry.getKey(), "in", "query", "required", required.contains(entry.getKey()) && schema["type"] != "array",
+        "schema", if choices != null { (choices as List[Object])[0] } else { schema as Object }])
+      if description != null { one["description"] = description as Object }
+      parameters.add(one)
+    }
+  }
+}

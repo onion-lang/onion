@@ -132,6 +132,16 @@ public:
   /** The same client without its types, as served at `client.js` under the prefix. */
   def javascript(): String = new WebClient(prefix, operations).javascript()
 
+  /**
+   * The routes added so far as an OpenAPI 3.1 document, for a page that shows the API, a client
+   * in another language, or a gateway:
+   *
+   *   server.get("/openapi.json") { req -> Server::json(api.openapi("Todos", "1.0")) }
+   *
+   * Each record is a schema under its own name.
+   */
+  def openapi(title: String, version: String): String = new WebSpec(prefix, operations).openapi(title, version)
+
   override def toString(): String = "WebApi(" + prefix + ")"
 
   /** One route being described: what it takes, then how it answers. */

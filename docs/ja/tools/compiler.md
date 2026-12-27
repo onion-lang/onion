@@ -168,6 +168,7 @@ onionc --Wno W0001,unused-parameter MyProgram.on
 | `W0040` | `throws-when-empty` | `xs.max ?: 0` の `max` は、空のリストで例外を投げます。`xs.maxOrNull() ?: 0` と書いてください |
 | `W0041` | `negative-index` | `xs[-1]` は例外になります。`xs[xs.size - 1]` か `xs.last` と書いてください |
 | `W0042` | `shared-element` | `[[0] * 3] * 2` は同じ行を2回持ちます。`(0..<2).map { _ -> [0] * 3 }` と書いてください |
+| `W0043` | `idle-annotation` | メソッドに付けた引数なしの `@Name` に効果がありません。import するか、消してください |
 | `W0032` | `top-level-val-other-entry` | 現在は報告されません。トップレベルの `val` を読むクラスは、設定済みの値を読みます |
 | `W0027` | `contract-trusted` | `@Trusted` により、検証されない契約を前提にしている |
 

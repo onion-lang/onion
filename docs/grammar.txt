@@ -10,7 +10,7 @@ shell_comment        ::= '#!' ... EOL
 
 compile_unit         ::= module_decl? import_decl? syntax_import* (top_level [';'])* EOF   (* the ';' only right after a '}' *)
 top_level            ::= block_element
-                       | modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
+                       | annotation* modifiers? (class_decl | interface_decl | record_decl | annotation_decl | function_decl | global_var_decl)
                        | syntax_decl
 
 module_decl          ::= 'module' id ('.' id)* eos
@@ -52,12 +52,19 @@ class_decl            ::= modifiers 'class' id type_params?
                          ['extends' type ['(' arguments? ')']]
                          ['conforms' type (',' type)*]
                          ('{' default_section? access_section* '}' | ';' | )
-primary_param         ::= ((access | 'internal')? ('val' | 'var'))? argument
+primary_param         ::= annotation* ((access | 'internal')? ('val' | 'var'))? argument
 interface_decl        ::= modifiers 'interface' id type_params?
                          ['conforms' type (',' type)*]
-                         '{' (interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
-annotation_decl       ::= modifiers? 'annotation' id '(' args? ')' ['on' id (',' id)*] ['retention' id] eos
-                          -- 'annotation', 'on' and 'retention' are words only here; an argument may have '=' literal
+                         '{' ('public' ':' | interface_method_sig | 'static' method_decl | modifiers? nested_type_decl)* '}'
+annotation_decl       ::= modifiers? 'annotation' id '(' [annotation_component (',' annotation_component)* ','?] ')'
+                         ['on' id (',' id)*] ['retention' id] eos
+                          -- 'annotation', 'on' and 'retention' are words only here
+annotation_component  ::= id ':' type ['=' annotation_value]
+annotation            ::= '@' id ('.' id)* ['(' [annotation_argument (',' annotation_argument)* ','?] ')']
+                          -- before a class, record, interface, enum, enum constant, method, constructor, field,
+                          -- top-level function or 'annotation' declaration, also before its modifiers; and before a parameter
+annotation_argument   ::= [id '='] annotation_value
+annotation_value      ::= term | annotation | '[' [annotation_value (',' annotation_value)* ','?] ']'
 record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['from' regex_literal]
                          ['derive' '!' '(' id (',' id)* ')'] ['conforms' type (',' type)*]
                          ['{' default_section? access_section* '}']
@@ -65,10 +72,10 @@ record_decl           ::= modifiers 'record' id type_params? '(' args? ')' ['fro
 enum_decl             ::= modifiers 'enum' id type_params? ['(' args? ')']
                          '{' (enum_constant (',' enum_constant)* ','? ';'? default_section?
                          | (shape_clause ';'?)* ('case' id ['(' args? ')'] ';'?)+) access_section* '}'
-enum_constant         ::= id ['(' arguments? ')']
+enum_constant         ::= annotation* id ['(' arguments? ')']
 
-default_section       ::= (modifiers? (member_decl | nested_type_decl))*
-access_section        ::= access ':' (modifiers? (member_decl | nested_type_decl))*
+default_section       ::= (annotation* modifiers? (member_decl | nested_type_decl))*
+access_section        ::= access ':' (annotation* modifiers? (member_decl | nested_type_decl))*
 nested_type_decl      ::= class_decl | record_decl | interface_decl | enum_decl
 
 member_decl           ::= field_decl
@@ -100,7 +107,7 @@ local_fun_decl        ::= 'def' id '(' args? ')' [':' return_type] (block | '=' 
 membership            ::= term ('in' | '!' 'in') term       -- on one line, at the level of '<': `x in xs` is `xs.contains(x)`
 
 args                  ::= argument (',' argument)* ','?    -- line breaks allowed after '(' and ',' and before ')'
-argument              ::= id ':' type
+argument              ::= annotation* id ':' type
 return_type           ::= 'Void' | 'Nothing' | type           -- `Nothing`: the method never returns
 
 block_element         ::= block

@@ -1,0 +1,25 @@
+import { regression.WarningSuite }
+
+/** W0043: a bare `@Name` on a method was always accepted; one that has no effect says so. */
+class IdleAnnotationSpec extends WarningSuite {
+  def found(member: String): Int =
+    warnings(compileWarnings("annotation A(value: Int) on METHOD\nannotation T() on TYPE\nclass C {\npublic:\n  " + member + "\n}\n"), "W0043").size
+
+public:
+  def this {
+    test("no such annotation, a missing value, a wrong place") {
+      foreach member in ["@Foo def f(): void { }", "@A def f(): void { }", "@T def f(): void { }", "static @Foo def f(): void { }"] {
+        assertEquals(found(member), 1, member)
+      }
+    }
+
+    test("nothing for one that has an effect, or that the compiler reads") {
+      foreach member in ["@Deprecated def f(): void { }", "@Override def toString(): String = \"c\"", "@A(1) def f(): void { }",
+          "@TailRecursive static def f(n: Int): Int { if n == 0 { return 0 }; return f(n - 1) }"] {
+        assertEquals(found(member), 0, member)
+      }
+    }
+  }
+}
+
+new IdleAnnotationSpec().run()

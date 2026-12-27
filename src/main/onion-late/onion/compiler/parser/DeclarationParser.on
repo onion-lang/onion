@@ -96,8 +96,9 @@ protected:
   }
 
   def funDecl(modifiers: Int): AST.FunctionDeclaration {
-    val anns = annotations()
+    val anns = takeAnnotations()
     val t1 = expect(K::K_DEF)
+    annotateFunction(anns, p(t1))
     val t2 = id()
     val tparams = if kind(1) == K::LBRACKET { typeParams() } else { NO_TYPE_PARAMS }
     val args = parenthesizedArgs()
@@ -145,7 +146,7 @@ protected:
     val t1 = expect(K::ID)
     val t2 = id()
     val anns = new ArrayList[AST.Annotation]()
-    anns.add(new AST.Annotation(p(t1), "onion.tool"))
+    anns.add(new AST.Annotation(p(t1), "onion.tool", null))
     expect(K::LPAREN)
     val args = argsList()
     expect(K::RPAREN)
@@ -154,9 +155,9 @@ protected:
       expect(K::ID)
       expect(K::LBRACE)
       eols()
-      anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
+      anns.add(new AST.Annotation(p(t1), "requires:" + capability(), null))
       while another(K::RBRACE) {
-        anns.add(new AST.Annotation(p(t1), "requires:" + capability()))
+        anns.add(new AST.Annotation(p(t1), "requires:" + capability(), null))
       }
       eols()
       expect(K::RBRACE)
@@ -176,6 +177,13 @@ protected:
   }
 
   def typeDecl(modifiers: Int): AST.TypeDeclaration {
+    val written = takeAnnotations()
+    val declaration = plainTypeDecl(modifiers)
+    annotate(written, "TYPE", declaration.location())
+    return declaration
+  }
+
+  def plainTypeDecl(modifiers: Int): AST.TypeDeclaration {
     val k = kind(1)
     if k == K::K_INTERFACE { return interfaceDecl(modifiers) }
     if k == K::K_TRAIT { return traitDecl(modifiers) }
@@ -222,6 +230,7 @@ protected:
     // A body may open with a clause (`invariant n >= 0`); then the section starts at the first member.
     while typeClauseAhead() { typeClause() }
     begins(LayoutMarks::STATEMENT)
+    leadingAnnotations()
     var mset: Int = optionalModifiers()
     var location: Location? = null
     if nestedTypeStart() {
@@ -236,6 +245,7 @@ protected:
       if typeClauseAhead() {
         typeClause()
       } else {
+        leadingAnnotations()
         mset = optionalModifiers()
         if nestedTypeStart() { nestedTypeDecl(mset, AST::M_PRIVATE()) } else { members.add(memberDecl(mset)) }
       }
@@ -265,6 +275,7 @@ protected:
       if typeClauseAhead() {
         typeClause()
       } else {
+        leadingAnnotations()
         val mset = optionalModifiers()
         if nestedTypeStart() { nestedTypeDecl(mset, sectionType) } else { members.add(memberDecl(mset)) }
       }
@@ -311,6 +322,7 @@ protected:
     val hostInvariants = invariantClauses
     val hostHistories = historyClauses
     val hostInRecordBody = inRecordBody
+    val written = takeAnnotations()
     val k = kind(1)
     val declaration: AST.TypeDeclaration =
       if k == K::K_CLASS { classDecl(mset) }
@@ -320,6 +332,7 @@ protected:
     invariantClauses = hostInvariants
     historyClauses = hostHistories
     inRecordBody = hostInRecordBody
+    annotate(written, "TYPE", declaration.location())
     hoistedTypes.add(AST::nestedType(declaration, typeHosts.get(typeHosts.size() - 1), access))
     return declaration.location()
   }
@@ -328,12 +341,22 @@ protected:
 
   def memberDecl(mset: Int): AST.MemberDeclaration {
     val k = kind(1)
-    if k == K::K_VAL || k == K::K_VAR { return fieldDecl(mset) }
+    if k == K::K_VAL || k == K::K_VAR {
+      val written = takeAnnotations()
+      val field = fieldDecl(mset)
+      annotate(written, "FIELD", field.location())
+      return field
+    }
     if k == K::K_FORWARD { return delegateDecl(mset) }
-    if k == K::K_DEF && image(2) == "this" { return constructorDecl(mset) }
-    // An annotation opens a method only when another annotation or `def` follows; a
-    // `@Override void m()` must fail AT the annotation token, where its hint reads it.
-    if k == K::ANNOTATION && kind(2) != K::ANNOTATION && kind(2) != K::K_DEF {
+    if k == K::K_DEF && image(2) == "this" {
+      val written = takeAnnotations()
+      val constructor = constructorDecl(mset)
+      annotate(written, "CONSTRUCTOR", constructor.location())
+      return constructor
+    }
+    // Here an annotation stands after the modifiers (`static @A def f()`) and opens a method only;
+    // a `@Override void m()` must fail AT the annotation token, where its hint reads it.
+    if k == K::ANNOTATION && kindAfterAnnotations() != K::K_DEF {
       recordExpected4(K::K_VAL, K::K_VAR, K::K_FORWARD, K::K_DEF)
       throw fail()
     }
@@ -346,6 +369,7 @@ protected:
   def primaryParam(params: ArrayList[AST.Argument], paramKinds: ArrayList[JInteger], access: ArrayList[JInteger]): void {
     var k: Int = 0
     var reach = AST::M_PUBLIC()
+    val written = annotations()
     val first = kind(1)
     if (isAccessSectionStart(first) || first == K::K_INTERNAL) && (kind(2) == K::K_VAL || kind(2) == K::K_VAR) {
       next()
@@ -358,7 +382,9 @@ protected:
       next()
       k = 2
     }
-    params.add(argument())
+    val param = argument()
+    annotate(written, "PARAMETER", param.location())
+    params.add(param)
     paramKinds.add(k)
     access.add(reach)
   }
@@ -553,16 +579,40 @@ protected:
   def annotationAhead(): Boolean =
     kind(1) == K::ID && image(1) == "annotation" && kind(2) == K::ID && kind(3) == K::LPAREN
 
+  /** `name: Type = default`; the default may be another annotation. */
+  def annotationComponent(): AST.Argument {
+    val t = id()
+    expect(K::COLON)
+    val ty = typ()
+    var defaultValue: AST.Expression? = null
+    if accept(K::ASSIGN) {
+      eols()
+      defaultValue = annotationValue()
+    }
+    return new AST.Argument(p(t), c(t), ty, slot(defaultValue), false)
+  }
+
   /**
    * `annotation Route(path: String, method: String = "GET") on METHOD, TYPE retention CLASS`.
    * An annotation type is an interface whose components are its abstract methods.
    */
   def annotationDecl(mset: Int): AST.InterfaceDeclaration {
+    val written = takeAnnotations()
     enterSection()
     val start = expect(K::ID)
+    annotate(written, "TYPE", p(start))
     val name = id()
     expect(K::LPAREN)
-    val components = argsList()
+    val components = new ArrayList[AST.Argument]()
+    eols()
+    if isId(kind(1)) {
+      components.add(annotationComponent())
+      eols()
+      while another(K::RPAREN) {
+        components.add(annotationComponent())
+        eols()
+      }
+    }
     expect(K::RPAREN)
     val targets = new ArrayList[String]()
     if kind(1) == K::ID && image(1) == "on" {
@@ -600,7 +650,8 @@ protected:
     beginTypeClauses()
     if kind(1) == K::LBRACE {
       next()
-      while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+      while publicSection() || interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+        if kind(1) == K::RBRACE { break }
         begins(LayoutMarks::STATEMENT)
         if typeClauseAhead() {
           typeClause()
@@ -620,6 +671,15 @@ protected:
     popTypeHost()
     return new AST.InterfaceDeclaration(p(start), mset, c(name), superTypes, signatures, tparams,
       invariantClauses, historyClauses, null)
+  }
+
+  /** `public:` in an interface or a trait: allowed, and it changes nothing, since all of it is public. */
+  def publicSection(): Boolean {
+    if kind(1) != K::K_PUBLIC || kind(2) != K::COLON { return false }
+    begins(LayoutMarks::SECTION)
+    next()
+    expect(K::COLON)
+    return true
   }
 
   /** `conforms T1, T2, ...` when present, else empty. */
@@ -642,7 +702,8 @@ protected:
     expect(K::LBRACE)
     val signatures = new ArrayList[AST.MethodDeclaration]()
     beginTypeClauses()
-    while interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+    while publicSection() || interfaceMethodAhead() || typeClauseAhead() || nestedTypeAfterModifiers() {
+      if kind(1) == K::RBRACE { break }
       begins(LayoutMarks::STATEMENT)
       if typeClauseAhead() {
         typeClause()
@@ -728,7 +789,9 @@ protected:
 
   def enumConstant(): AST.EnumConstant {
     begins(LayoutMarks::STATEMENT)
+    val written = annotations()
     val name = id()
+    annotate(written, "FIELD", p(name))
     val args = parenthesizedTerms()
     return AST::enumConstant(p(name), c(name), args)
   }
@@ -753,36 +816,71 @@ protected:
     return new AST.ConstructorDeclaration(p(t), mset, args, params, b, selfDelegation, false, 0, throwsTypes)
   }
 
-  def annotations(): JList[AST.Annotation] {
-    if kind(1) != K::ANNOTATION { return NO_ANNOTATIONS }
-    val anns = new ArrayList[AST.Annotation]()
+  /** Annotations of the declaration that begins here, read before its modifiers. */
+  var leading: ArrayList[AST.Annotation] = new ArrayList[AST.Annotation]()
+
+  static val ANNOTATED_KINDS: Int[] = kinds([K::K_DEF, K::K_VAL, K::K_VAR, K::K_CLASS, K::K_RECORD, K::K_INTERFACE, K::K_ENUM, K::K_TRAIT])
+
+  /**
+   * Reads the annotations before a declaration. What does not go on as one (`@Override void m()`)
+   * is left alone: it must fail AT the annotation, where its hint reads it.
+   */
+  def leadingAnnotations(): void {
+    if kind(1) != K::ANNOTATION { return }
+    val after = kindAfterAnnotations()
+    var declares = false
+    foreach k in ANNOTATED_KINDS { if k == after { declares = true } }
+    if !declares { return }
     while kind(1) == K::ANNOTATION {
-      val t = next()
-      anns.add(new AST.Annotation(p(t), t.image.substring(1)))
+      begins(LayoutMarks::STATEMENT)
+      leading.add(annotation())
+      eols()
+    }
+    begins(LayoutMarks::STATEMENT)
+  }
+
+  /** What `leadingAnnotations` read, and what stands after the modifiers; both are used up. */
+  def takeAnnotations(): JList[AST.Annotation] {
+    val taken = new ArrayList[AST.Annotation](leading)
+    leading.clear()
+    while kind(1) == K::ANNOTATION {
+      taken.add(annotation())
       eols()
       begins(LayoutMarks::STATEMENT) // the next annotation, or what they are on
     }
-    return anns
+    return taken
+  }
+
+  /** The annotations of a `def`. One without parentheses has always been accepted, whatever it names. */
+  def annotateFunction(written: JList[AST.Annotation], on: Location): void {
+    foreach a in written {
+      annotationUses.add(new AST.AnnotationUse(a, "METHOD", on, a.argumentsOrNull() == null && a.name().indexOf('.') < 0))
+    }
   }
 
   def methodDecl(mset: Int): AST.MethodDeclaration {
-    val anns = annotations()
+    val anns = takeAnnotations()
     enterSection()
     expect(K::K_DEF)
     val t = id()
+    annotateFunction(anns, p(t))
     return methodDeclRest(t, mset, anns)
   }
 
   /** `def f(...)`, or `static def f(...) { ... }`: a function of the interface itself. */
-  def interfaceMethodAhead(): Boolean =
-    kind(1) == K::K_DEF || (kind(1) == K::K_STATIC && kind(2) == K::K_DEF)
+  def interfaceMethodAhead(): Boolean {
+    leadingAnnotations()
+    return kind(1) == K::K_DEF || (kind(1) == K::K_STATIC && kind(2) == K::K_DEF)
+  }
 
   def interfaceMethodDecl(): AST.MethodDeclaration {
+    val anns = takeAnnotations()
     enterSection()
     val static_ = accept(K::K_STATIC)
     expect(K::K_DEF)
     val n = id()
-    return methodDeclRest(n, if static_ { AST::M_PUBLIC() | AST::M_STATIC() } else { AST::M_PUBLIC() }, NO_ANNOTATIONS)
+    annotateFunction(anns, p(n))
+    return methodDeclRest(n, if static_ { AST::M_PUBLIC() | AST::M_STATIC() } else { AST::M_PUBLIC() }, anns)
   }
 
   /** Everything after a method's name: type parameters, parameters, return type, throws, and an `=` body, a block or none. */

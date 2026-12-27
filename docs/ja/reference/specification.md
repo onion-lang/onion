@@ -256,13 +256,53 @@ Java のコードやリフレクションから使うアノテーション型を
 
 - 要素の型は、プリミティブ、`String`、`Class`、enum、別のアノテーション、またはそれらの
   一次元配列です。
-- 既定値はリテラルです。配列ならリテラルのリストです。
+- 既定値は定数です。配列なら定数のリストです。使える定数は
+  [アノテーションを付けるとき](#using-annotations)と同じです。
 - `on` には `java.lang.annotation.ElementType` の名前を並べます。省略すると、どの宣言にも
   付けられます。
 - `retention` は `SOURCE`、`CLASS`、`RUNTIME`（既定）のどれかです。
 
-それ以外は E0120 です。Onion のコードで自分の宣言にアノテーションを付けることは、まだ
-できません。
+それ以外は E0120 です。
+
+### アノテーションを付ける {#using-annotations}
+
+`@Name` または `@Name(...)` を、対象の前に書きます。アノテーション型は、Onion で宣言した
+ものでも Java のものでも使えます。パッケージ名を付けて書くこともできます
+（`@jakarta.persistence.Id`）。
+
+```onion
+annotation Route(path: String, method: String = "GET") on METHOD
+annotation Param(value: String) on PARAMETER
+
+class Users {
+public:
+  static val BASE: String = "/users"
+
+  @Route(path = BASE + "/find", method = "POST")
+  def find(@Param("id") id: Long): String = "user #{id}"
+}
+```
+
+クラス、レコード、インタフェース、enum、enum の定数、メソッド、コンストラクタ、フィールド、
+引数、トップレベルの関数、別の `annotation` 宣言の前に書けます。修飾子より前に置きます
+（`@Route("/") static def index()`）。
+
+| 要素の型 | 値 |
+|---|---|
+| 数値、`Boolean`、`Char`、`String` | リテラル。または定数を `+`、`-`、`*` でつないだもの |
+| 上のどれでも | `static val` か Java の定数。`Users::BASE`、同じクラスの中では `BASE` |
+| enum | `RetentionPolicy::RUNTIME`、または `RUNTIME` だけ |
+| `Class` | `User::class` |
+| 別のアノテーション | `@Column(name = "id")` |
+| 配列 | リスト `["a", "b"]`。値を1つだけ書くと、要素が1つのリストになります |
+
+- 名前のない値は `value` に渡ります。名前付きの値と並べて書けます：`@Get("/", codes = 200)`。
+- 既定値のない要素には、必ず値を書きます。
+- クラスの `val` 引数とレコードの要素では、引数、フィールド、アクセサのうち、`on` が許す
+  すべての場所に付きます。
+- `@Repeatable` のアノテーションは、2回以上書けます。
+- この決まりに反するアノテーションは E0134 です。ただし、メソッドに付けた引数なしの `@Name` は
+  警告 W0043 になり、効果がありません。
 
 ### 入れ子の型
 

@@ -29,7 +29,7 @@ public:
 
   def createCompilationUnit(location: Location, sourceFile: String, moduleDecl: AST.ModuleDeclaration, imports: AST.ImportClause,
                             toplevels: List[AST.Toplevel]): AST.CompilationUnit =
-    new AST.CompilationUnit(location, sourceFile, moduleDecl, imports, toplevels, true, null)
+    new AST.CompilationUnit(location, sourceFile, moduleDecl, imports, toplevels, true, null, java.util.Collections::emptyList())
 
   def createModuleDeclaration(location: Location, name: String): AST.ModuleDeclaration =
     new AST.ModuleDeclaration(location, name)

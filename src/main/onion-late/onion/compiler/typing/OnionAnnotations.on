@@ -1,0 +1,466 @@
+module onion.compiler.typing
+
+import {
+  java.util.ArrayList
+  java.util.HashMap
+  java.util.HashSet
+  java.util.LinkedHashMap
+  onion.compiler.AnnotationTypes
+  onion.compiler.AST
+  onion.compiler.Items
+  onion.compiler.Location
+  onion.compiler.Modifier
+  onion.compiler.SemanticError
+  onion.compiler.TypedAST
+  onion.compiler.Typing
+  onion.compiler.toolbox.MessageBundle
+  onion.compiler.typing.session.TypingUnitContext
+}
+
+/** A declaration, or its parameter `index`, that an annotation may end up on. */
+record AnnotatedSpot(place: String, owner: Object, index: Int)
+
+/** What keeps an annotation from being used as it is written, and where. */
+class AnnotationProblem(message: String, val at: Location) extends RuntimeException(message) {
+public:
+  def place(): Location = at
+}
+
+/**
+ * Finds the type of each `@Name(...)`, checks its place and its values, and puts it on the declaration.
+ *
+ * The parser notes an annotation with the location of what it is on. A `val` parameter of a class is a
+ * parameter and a field, and a record's component also a method: the annotation goes on each of them
+ * its `@Target` allows, as in a Java record.
+ */
+final class OnionAnnotations(val typing: Typing, val context: TypingUnitContext) {
+  /** Names the compiler itself reads. */
+  static val OWN: List[String] = ["TailRecursive", "Trusted"]
+  static val PLACES: List[String] = ["TYPE", "FIELD", "METHOD", "CONSTRUCTOR", "PARAMETER"]
+
+  val spots: HashMap[String, ArrayList[AnnotatedSpot]] = new HashMap[String, ArrayList[AnnotatedSpot]]()
+  /** The constants whose values are being worked out. */
+  val reading: HashSet[Object] = new HashSet[Object]()
+  /** The class a name is looked up from. */
+  var here: TypedAST.ClassType? = null
+  val facts: HashMap[String, AnnotationFacts] = new HashMap[String, AnnotationFacts]()
+
+  static def text(key: String): String = MessageBundle::apply("annotation." + key)
+  static def text(key: String, a: String): String = MessageBundle::apply("annotation." + key, a)
+  static def text(key: String, a: String, b: String): String = MessageBundle::apply("annotation." + key, a, b)
+
+  static def key(place: String, at: Location): String = place + at.line() + ":" + at.column()
+
+  def spot(place: String, at: Location?, found: AnnotatedSpot): void {
+    if at == null { return }
+    val k = key(place, at as Location)
+    if !spots.containsKey(k) { spots.put(k, new ArrayList[AnnotatedSpot]()) }
+    (spots.get(k) as ArrayList[AnnotatedSpot]).add(found)
+  }
+
+  def parameters(owner: Object, args: List[AST.Argument]): void {
+    var i: Int = 0
+    foreach arg in args {
+      spot("PARAMETER", arg.location(), new AnnotatedSpot("PARAMETER", owner, i))
+      i += 1
+    }
+  }
+
+  def method(m: TypedAST.MethodDefinition): void {
+    val at: Location? = m.location()
+    spot("METHOD", at, new AnnotatedSpot("METHOD", m, -1))
+    val written: Object? = typing.lookupAST(m)
+    if written is AST.MethodDeclaration { parameters(m, (written as AST.MethodDeclaration).argsList()) }
+    if written is AST.FunctionDeclaration { parameters(m, (written as AST.FunctionDeclaration).argsList()) }
+  }
+
+  def members(cls: TypedAST.ClassDefinition): void {
+    foreach f in cls.fields() {
+      val field: Object = f
+      if field is TypedAST.FieldDefinition {
+        val at: Location? = (field as TypedAST.FieldDefinition).location()
+        spot("FIELD", at, new AnnotatedSpot("FIELD", field, -1))
+        spot("PARAMETER", at, new AnnotatedSpot("FIELD", field, -1))
+      }
+    }
+    foreach m in cls.methods() {
+      val found: Object = m
+      if found is TypedAST.MethodDefinition { method(found as TypedAST.MethodDefinition) }
+    }
+    foreach c in cls.constructors() {
+      val found: Object = c
+      if found is TypedAST.ConstructorDefinition {
+        val constructor = found as TypedAST.ConstructorDefinition
+        val written: Object? = typing.lookupAST(constructor)
+        if written is AST.ConstructorDeclaration {
+          spot("CONSTRUCTOR", (written as AST.ConstructorDeclaration).location(), new AnnotatedSpot("CONSTRUCTOR", constructor, -1))
+          parameters(constructor, (written as AST.ConstructorDeclaration).argsList())
+        }
+      }
+    }
+  }
+
+  def components(cls: TypedAST.ClassDefinition, args: List[AST.Argument]): void {
+    var i: Int = 0
+    foreach arg in args {
+      val at = arg.location()
+      val field: Object? = cls.field(arg.name())
+      if field is TypedAST.FieldDefinition && !((field as TypedAST.FieldDefinition).location() == at) {
+        spot("PARAMETER", at, new AnnotatedSpot("FIELD", field as Object, -1))
+      }
+      foreach m in cls.methods(arg.name()) {
+        val accessor: Object = m
+        if accessor is TypedAST.MethodDefinition && m.arguments().length == 0 { spot("PARAMETER", at, new AnnotatedSpot("METHOD", accessor, -1)) }
+      }
+      foreach c in cls.constructors() {
+        val constructor: Object = c
+        if constructor is TypedAST.ConstructorDefinition && c.getArgs().length == args.size() {
+          spot("PARAMETER", at, new AnnotatedSpot("PARAMETER", constructor, i))
+        }
+      }
+      i += 1
+    }
+  }
+
+  def index(): void {
+    val seen = new HashSet[Object]()
+    foreach top in typing.unit_().toplevelsList() {
+      val node: Object? = typing.lookupKernelNode(top)
+      if node is TypedAST.ClassDefinition && seen.add(node as Object) {
+        val cls = node as TypedAST.ClassDefinition
+        spot("TYPE", top.location(), new AnnotatedSpot("TYPE", cls, -1))
+        members(cls)
+        if top is AST.RecordDeclaration { components(cls, (top as AST.RecordDeclaration).argsList()) }
+      }
+      if node is TypedAST.MethodDefinition { method(node as TypedAST.MethodDefinition) }
+      if node is TypedAST.FieldDefinition { spot("FIELD", top.location(), new AnnotatedSpot("FIELD", node as Object, -1)) }
+    }
+  }
+
+  def factsOf(tp: TypedAST.ClassType): AnnotationFacts {
+    val known = facts.get(tp.name())
+    if known != null { return known as AnnotationFacts }
+    val found = new AnnotationFacts(tp, typing.table_())
+    facts.put(tp.name(), found)
+    return found
+  }
+
+  /** The annotation type `a` names. */
+  def typeOf(a: AST.Annotation): TypedAST.ClassType {
+    val node = new AST.TypeNode(a.location(), new AST.ReferenceType(a.name(), a.name().indexOf('.') >= 0), false)
+    val mark = typing.suppressedErrorCount()
+    val found: Object? = typing.withSuppressedReporting(() -> typing.mapFrom(node))
+    if found == null || typing.suppressedErrorCount() > mark { throw new AnnotationProblem(text("unknown"), a.location()) }
+    if found is TypedAST.ClassType && AnnotationTypes::isAnnotation(found as Object) { return found as TypedAST.ClassType }
+    throw new AnnotationProblem(text("notOne"), a.location())
+  }
+
+  // ----- values -----
+
+  static def described(tp: Object): String {
+    if tp is TypedAST.ArrayType { return described((tp as TypedAST.ArrayType).component()) + "[]" }
+    return (tp as TypedAST.Type).displayName()
+  }
+
+  /** `value` as a component of type `tp` holds it; null when it does not fit. */
+  static def fit(value: Object, tp: Object): Object? {
+    if value is String { return if tp is TypedAST.ClassType && (tp as TypedAST.ClassType).name() == "java.lang.String" { value } else { null } }
+    if value is JBoolean { return if tp === TypedAST.BasicType::BOOLEAN { value } else { null } }
+    if value is JCharacter { return if tp === TypedAST.BasicType::CHAR { value } else { null } }
+    if !(value is java.lang.Number) { return null }
+    val n = value as java.lang.Number
+    val whole = value is JInteger || value is JShort || value is JByte
+    if tp === TypedAST.BasicType::DOUBLE { return JDouble::valueOf(n.doubleValue()) }
+    if tp === TypedAST.BasicType::FLOAT && !(value is JDouble) { return JFloat::valueOf(n.floatValue()) }
+    if tp === TypedAST.BasicType::LONG && (whole || value is JLong) { return JLong::valueOf(n.longValue()) }
+    if !whole { return null }
+    val i = n.intValue()
+    if tp === TypedAST.BasicType::INT { return JInteger::valueOf(i) }
+    if tp === TypedAST.BasicType::SHORT && i >= -32768 && i <= 32767 { return JShort::valueOf(i as Short) }
+    if tp === TypedAST.BasicType::BYTE && i >= -128 && i <= 127 { return JByte::valueOf(i as Byte) }
+    return null
+  }
+
+  static def isEnum(tp: Object): Boolean {
+    if !(tp is TypedAST.ClassType) { return false }
+    val cls = tp as TypedAST.ClassType
+    if Modifier::isEnum(cls.modifier()) { return true }
+    val parent: Object? = cls.superClass()
+    return parent != null && (AnnotationTypes::rawOf(parent as Object) as TypedAST.ClassType).name() == "java.lang.Enum"
+  }
+
+  /** `X::NAME`, a constant of its class. */
+  def selected(e: AST.StaticMemberSelection, tp: Object): Object? {
+    val owner: Object? = typing.mapFrom(e.typeRef())
+    if !(owner is TypedAST.ClassType) { return null }
+    val cls = owner as TypedAST.ClassType
+    if isEnum(tp) { return if cls.name() == (tp as TypedAST.ClassType).name() { constantNamed(cls, e.name()) } else { null } }
+    return constant(cls, e.name(), tp)
+  }
+
+  /** The value of the constant `name` of `cls`, a `static val` or Java's `static final`. */
+  def constant(cls: TypedAST.ClassType, name: String, tp: Object): Object? {
+    val field: Object? = cls.field(name)
+    if field == null { return null }
+    if !(field is TypedAST.FieldDefinition) {
+      val value = AnnotationFacts::constantOf(cls, name, typing.table_())
+      return if value == null { null } else { fit(value as Object, tp) }
+    }
+    val declared = field as TypedAST.FieldDefinition
+    val written: Object? = typing.lookupAST(declared)
+    if !(written is AST.FieldDeclaration) || !Modifier::isStatic(declared.modifier()) || !Modifier::isFinal(declared.modifier()) { return null }
+    val init: AST.Expression? = (written as AST.FieldDeclaration).init()
+    // A constant made of itself has no value; reading it again would never end.
+    if init == null || !reading.add(declared) { return null }
+    val before = context.currentMapper()
+    lookUpFrom(declared.affiliation())
+    val found = value(init as AST.Expression, declared.`type`())
+    context.setCurrentMapper(before)
+    reading.remove(declared)
+    return if found == null { null } else { fit(found as Object, tp) }
+  }
+
+  /** `NAME` by itself: a constant of the enum a component takes, or of the class the annotation is in. */
+  def named(name: String, tp: Object): Object? {
+    if isEnum(tp) { return constantNamed(tp as TypedAST.ClassType, name) }
+    return if here == null { null } else { constant(here as TypedAST.ClassType, name, tp) }
+  }
+
+  static def constantNamed(cls: TypedAST.ClassType, name: String): Object? {
+    val field: Object? = cls.field(name)
+    if field == null || !((field as TypedAST.FieldRef).`type`() === cls) { return null }
+    return new TypedAST.EnumValue(cls, name)
+  }
+
+  /** `60 * 1000`, `"/api" + "/users"`: two constants of one type make another. */
+  static def calculated(e: AST.Expression, left: Object, right: Object): Object? {
+    val sum = e is AST.Addition
+    val product = e is AST.Multiplication
+    if left is String { return if sum { (left as String) + (right as String) } else { null } }
+    if left is JInteger {
+      val a = (left as JInteger).intValue()
+      val b = (right as JInteger).intValue()
+      return JInteger::valueOf(if sum { a + b } else if product { a * b } else { a - b })
+    }
+    if left is JLong {
+      val a = (left as JLong).longValue()
+      val b = (right as JLong).longValue()
+      return JLong::valueOf(if sum { a + b } else if product { a * b } else { a - b })
+    }
+    if left is JDouble {
+      val a = (left as JDouble).doubleValue()
+      val b = (right as JDouble).doubleValue()
+      return JDouble::valueOf(if sum { a + b } else if product { a * b } else { a - b })
+    }
+    return null
+  }
+
+  def value(e: AST.Expression, tp: Object): Object? {
+    if tp is TypedAST.ArrayType {
+      val element: Object = (tp as TypedAST.ArrayType).component()
+      val items = new ArrayList[Object]()
+      if e is AST.ListLiteral {
+        foreach item in (e as AST.ListLiteral).elementsList() {
+          val v = value(item, element)
+          if v == null { return null }
+          items.add(v as Object)
+        }
+        return items
+      }
+      // As in Java, one value stands for an array of one.
+      val only = value(e, element)
+      if only == null { return null }
+      items.add(only as Object)
+      return items
+    }
+    if e is AST.AnnotationValue {
+      val nested = (e as AST.AnnotationValue).annotation()
+      val found = typeOf(nested)
+      return if found.name() == (tp as TypedAST.Type).name() { applied(nested, found, false) } else { null }
+    }
+    if e is AST.ClassLiteral {
+      val raw = AnnotationTypes::rawOf(tp)
+      if !(raw is TypedAST.ClassType) || (raw as TypedAST.ClassType).name() != "java.lang.Class" { return null }
+      val named: Object? = typing.mapFrom((e as AST.ClassLiteral).typeRef())
+      return if named == null { null } else { new TypedAST.ClassValue(AnnotationTypes::rawOf(named as Object) as TypedAST.Type) }
+    }
+    if e is AST.StaticMemberSelection { return selected(e as AST.StaticMemberSelection, tp) }
+    if e is AST.Id { return named((e as AST.Id).name(), tp) }
+    if e is AST.UnqualifiedFieldReference { return named((e as AST.UnqualifiedFieldReference).name(), tp) }
+    if e is AST.Addition || e is AST.Subtraction || e is AST.Multiplication {
+      val both = e as AST.BinaryExpression
+      val left = value(both.lhs(), tp)
+      val right = value(both.rhs(), tp)
+      if left == null || right == null { return null }
+      return calculated(e, left as Object, right as Object)
+    }
+    return AnnotationTypes::constant(e, tp as TypedAST.Type)
+  }
+
+  def applied(a: AST.Annotation, tp: TypedAST.ClassType, onType: Boolean): TypedAST.AppliedAnnotation {
+    val about = factsOf(tp)
+    val known = about.components()
+    val given = new LinkedHashMap[String, TypedAST.AnnotationComponent]()
+    val written = a.argumentsOrNull()
+    if written != null {
+      foreach argument in written as List[AST.AnnotationArgument] {
+        val name = argument.name()
+        if !known.containsKey(name) {
+          val names = new ArrayList[String](known.keySet())
+          throw new AnnotationProblem(if names.isEmpty() { text("noComponents") } else { text("noComponent", name, String::join(", ", names)) }, argument.location())
+        }
+        if given.containsKey(name) { throw new AnnotationProblem(text("twice", name), argument.location()) }
+        val expected: Object = tp.methods(name)[0].returnType()
+        val found = value(argument.value(), expected)
+        if found == null { throw new AnnotationProblem(text("value", name, described(expected)), argument.value().location()) }
+        given.put(name, new TypedAST.AnnotationComponent(name, found as Object))
+      }
+    }
+    foreach name in known.keySet() {
+      if !(known.get(name) as JBoolean).booleanValue() && !given.containsKey(name) { throw new AnnotationProblem(text("missing", name), a.location()) }
+    }
+    return new TypedAST.AppliedAnnotation(tp, about.retention() == "RUNTIME", onType, new ArrayList[TypedAST.AnnotationComponent](given.values()))
+  }
+
+  // ----- places -----
+
+  static def holder(spot: AnnotatedSpot): List[TypedAST.AppliedAnnotation] {
+    val owner = spot.owner()
+    val all =
+      if owner is TypedAST.ClassDefinition { (owner as TypedAST.ClassDefinition).annotated() }
+      else if owner is TypedAST.FieldDefinition { (owner as TypedAST.FieldDefinition).annotated() }
+      else if owner is TypedAST.MethodDefinition { (owner as TypedAST.MethodDefinition).annotated() }
+      else { (owner as TypedAST.ConstructorDefinition).annotated() }
+    return if spot.index() >= 0 { all.parameter(spot.index()) } else { all.own() }
+  }
+
+  static def allows(targets: List[String]?, spot: AnnotatedSpot): Boolean {
+    if targets == null { return true }
+    if (targets as List[String]).contains(spot.place()) { return true }
+    val owner = spot.owner()
+    return spot.place() == "TYPE" && (targets as List[String]).contains("ANNOTATION_TYPE") &&
+      (owner as TypedAST.ClassDefinition).annotationSpec() != null
+  }
+
+  /** The annotation that holds the ones of a repeatable annotation written more than once. */
+  def together(tp: TypedAST.ClassType, first: TypedAST.AppliedAnnotation, next: TypedAST.AppliedAnnotation, at: Location): TypedAST.AppliedAnnotation {
+    val name = factsOf(tp).container()
+    val container: TypedAST.ClassType? = if name == null { null } else { typing.table_().loadOrNull(name as String) }
+    if container == null { throw new AnnotationProblem(text("repeated"), at) }
+    val holds = container as TypedAST.ClassType
+    val items = new ArrayList[Object]()
+    items.add(first)
+    items.add(next)
+    val values = new ArrayList[TypedAST.AnnotationComponent]()
+    values.add(new TypedAST.AnnotationComponent("value", items))
+    return new TypedAST.AppliedAnnotation(holds, factsOf(holds).retention() == "RUNTIME", false, values)
+  }
+
+  def put(spot: AnnotatedSpot, tp: TypedAST.ClassType, a: TypedAST.AppliedAnnotation, at: Location): void {
+    val there = holder(spot)
+    val container = factsOf(tp).container()
+    for var i: Int = 0; i < there.size(); i++ {
+      val known = there.get(i)
+      if known.annotationType().name() == tp.name() {
+        there.set(i, together(tp, known, a, at))
+        return
+      }
+      if container != null && known.annotationType().name() == container {
+        (known.components().get(0).value() as java.util.List[Object]).add(a)
+        return
+      }
+    }
+    there.add(a)
+  }
+
+  def lookUpFrom(cls: TypedAST.ClassType): void {
+    here = cls
+    val mapper: TypeNameResolver? = typing.find(cls.name())
+    if mapper != null { context.setCurrentMapper(mapper as TypeNameResolver) }
+  }
+
+  /** The class the declaration is, or is in. */
+  def around(found: ArrayList[AnnotatedSpot]?): TypedAST.ClassType {
+    if found == null { return typing.loadTopClass() }
+    val owner = (found as ArrayList[AnnotatedSpot]).get(0).owner()
+    return if owner is TypedAST.ClassDefinition { owner as TypedAST.ClassDefinition }
+      else if owner is TypedAST.FieldDefinition { (owner as TypedAST.FieldDefinition).affiliation() }
+      else if owner is TypedAST.MethodDefinition { (owner as TypedAST.MethodDefinition).classType() }
+      else { (owner as TypedAST.ConstructorDefinition).classType() }
+  }
+
+  /** The values the components of the annotation types of this file have when they are left out. */
+  def defaults(): void {
+    foreach top in typing.unit_().toplevelsList() {
+      val node: Object? = typing.lookupKernelNode(top)
+      if node is TypedAST.ClassDefinition && (node as TypedAST.ClassDefinition).annotationSpec() != null {
+        val cls = node as TypedAST.ClassDefinition
+        lookUpFrom(cls)
+        val written = (cls.annotationSpec() as AST.AnnotationSpec).defaults()
+        foreach m in cls.methods() {
+          val given: AST.Expression? = written[m.name()]
+          val tp: TypedAST.Type? = m.returnType()
+          if given != null && tp != null && AnnotationTypes::isComponentType(tp as TypedAST.Type) {
+            var found: Object? = null
+            try { found = value(given as AST.Expression, tp as Object) } catch e: AnnotationProblem { found = null }
+            if found != null {
+              cls.setAnnotationDefault(m.name(), found as Object)
+            } else {
+              typing.report(SemanticError::ILLEGAL_ANNOTATION_DECLARATION, (given as AST.Expression).location(), Items::of(cls.name(), "default", m.name()))
+            }
+          }
+        }
+      }
+    }
+  }
+
+  def use(u: AST.AnnotationUse): void {
+    val a = u.annotation()
+    val found = spots.get(key(u.place(), u.on()))
+    lookUpFrom(around(found))
+    val tp = typeOf(a)
+    if found == null { throw new AnnotationProblem(text("placeOther"), a.location()) }
+    val targets = factsOf(tp).targets()
+    val allowed = new ArrayList[AnnotatedSpot]()
+    foreach spot in found as ArrayList[AnnotatedSpot] { if allows(targets, spot) { allowed.add(spot) } }
+    val onType = allowed.isEmpty() && (targets as List[String]).contains("TYPE_USE")
+    if onType { allowed.addAll(found as ArrayList[AnnotatedSpot]) }
+    if allowed.isEmpty() { throw new AnnotationProblem(text("place", String::join(", ", targets as List[String])), a.location()) }
+    val made = applied(a, tp, onType)
+    if factsOf(tp).retention() == "SOURCE" { return }
+    foreach spot in allowed { put(spot, tp, made, a.location()) }
+  }
+
+  def isMeta(u: AST.AnnotationUse): Boolean {
+    val found = spots.get(key(u.place(), u.on()))
+    if u.place() != "TYPE" || found == null { return false }
+    return ((found as ArrayList[AnnotatedSpot]).get(0).owner() as TypedAST.ClassDefinition).annotationSpec() != null
+  }
+
+  def report(u: AST.AnnotationUse, e: AnnotationProblem): void {
+    val name = u.annotation().name()
+    if u.mayBeIdle() {
+      typing.warningReporter_().idleAnnotation(e.place(), name, e.getMessage())
+    } else {
+      typing.report(SemanticError::ILLEGAL_ANNOTATION, e.place(), Items::of(name, e.getMessage()))
+    }
+  }
+
+public:
+  /**
+   * What the annotation types of the file say of themselves, when `meta`; every other annotation, when not.
+   * The first is done for all files before the second: a use may need to know that its type is repeatable.
+   */
+  def run(meta: Boolean): void {
+    if meta { defaults() }
+    val uses = typing.unit_().annotationUsesList()
+    if uses.isEmpty() { return }
+    index()
+    typing.warningReporter_().setSourceFile(typing.unit_().sourceFile())
+    foreach u in uses {
+      if isMeta(u) == meta && (!u.mayBeIdle() || !OWN.contains(u.annotation().name())) {
+        try { use(u) } catch e: AnnotationProblem { report(u, e) }
+      }
+    }
+  }
+}

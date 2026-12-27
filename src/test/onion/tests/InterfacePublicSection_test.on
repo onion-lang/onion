@@ -1,0 +1,28 @@
+import { regression.ShellSuite }
+
+/** `public:` in an interface body says what every member is already. */
+class InterfacePublicSectionSpec extends ShellSuite {
+public:
+  def this {
+    test("an interface and a trait may have a `public:` section") {
+      assertSuccess("a b", runScript("""
+interface Named { public: def name: String; def twice: String = name }
+trait Other {
+public:
+  def other: String = "b"
+}
+class A conforms Named, Other { public: def name: String = "a" }
+class Main { public: static def main(args: String[]): String {
+val a = new A()
+return a.twice + " " + a.other
+} }
+""", "None"))
+    }
+
+    test("a `private:` section is still an error") {
+      assertFailure(-1, runScript("interface I { private: def f: Int }\n1\n", "None"))
+    }
+  }
+}
+
+new InterfacePublicSectionSpec().run()

@@ -270,13 +270,52 @@ This declares an annotation type for Java code and reflection to use.
 
 - A component is a primitive, `String`, `Class`, an enum, another annotation, or
   a one-dimensional array of these.
-- A default is a literal, or a list of literals for an array.
+- A default is a constant, or a list of constants for an array. Constants are the
+  same as in [a use of an annotation](#using-annotations).
 - `on` lists `java.lang.annotation.ElementType` names. Leave it out to allow
   every declaration.
 - `retention` is `SOURCE`, `CLASS` or `RUNTIME` (the default).
 
-Anything else is E0120. Onion code cannot write such an annotation on its own
-declarations yet.
+Anything else is E0120.
+
+### Using Annotations {#using-annotations}
+
+`@Name` or `@Name(...)` stands before what it describes. The type may be declared in
+Onion or in Java, and may be written with its package (`@jakarta.persistence.Id`).
+
+```onion
+annotation Route(path: String, method: String = "GET") on METHOD
+annotation Param(value: String) on PARAMETER
+
+class Users {
+public:
+  static val BASE: String = "/users"
+
+  @Route(path = BASE + "/find", method = "POST")
+  def find(@Param("id") id: Long): String = "user #{id}"
+}
+```
+
+It may stand before a class, record, interface, enum, enum constant, method,
+constructor, field, parameter, top-level function or another `annotation` declaration.
+It goes before the modifiers (`@Route("/") static def index()`).
+
+| Component | Value |
+|---|---|
+| a number, `Boolean`, `Char`, `String` | a literal, or constants joined by `+`, `-` or `*` |
+| any of these | a `static val` or a Java constant: `Users::BASE`, or `BASE` in its own class |
+| an enum | `RetentionPolicy::RUNTIME`, or just `RUNTIME` |
+| `Class` | `User::class` |
+| another annotation | `@Column(name = "id")` |
+| an array | a list, `["a", "b"]`; one value stands for a list of one |
+
+- A value without a name is given to `value`, and may stand beside named ones: `@Get("/", codes = 200)`.
+- A component without a default must be given.
+- On a `val` parameter of a class or a component of a record, the annotation goes on
+  each of the parameter, the field and the accessor that its `on` allows.
+- A `@Repeatable` annotation may be written more than once.
+- An annotation that breaks these rules is E0134. A bare `@Name` on a method is the
+  exception: it is the warning W0043, and has no effect.
 
 ### Nested Types
 

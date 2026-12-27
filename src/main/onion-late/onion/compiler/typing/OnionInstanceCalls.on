@@ -204,8 +204,11 @@ public:
     if host.isEmptyTypeArgs(node.typeArgsList()) {
       targetTyped = host.retypeTargetTypedClosures(node, m, args, params, classSubst, context, expected)
     }
-    return host.buildCall(node, m, targetTyped, node.typeArgsList(), classSubst, expected, context, args,
+    val call: TypedAST.Term? = host.buildCall(node, m, targetTyped, node.typeArgsList(), classSubst, expected, context, args,
       (finalParams: TypedAST.Term[]) -> newCall(target, m, finalParams))
+    // An array's `clone()` gives an array of its own type, as in Java.
+    if call != null && name == "clone" && targetType is TypedAST.ArrayType { return new TypedAST.AsInstanceOf(call as TypedAST.Term, targetType) }
+    return call as TypedAST.Term
   }
 
   /** `user.toJson()` for the `User::toJson(user)` that `derive!(Json)` writes; null when there is none. */

@@ -113,6 +113,7 @@ protected:
     for var i: Int = 0; i < hoistedTypes.size(); i += 1 { tops.add(hoistedTypes.get(i)) }
     hoistedTypes.clear()
     typeHosts.clear()
+    leading.clear()
   }
 
   override def carriesOn(): Boolean {
@@ -126,7 +127,7 @@ protected:
   }
 
   def partialUnit(tops: ArrayList[AST.Toplevel]): AST.CompilationUnit =
-    new AST.CompilationUnit(new Location(1, 1), null, slot(recModule), slot(recImports), tops, needsBodyRewrite, unitAssigned)
+    new AST.CompilationUnit(new Location(1, 1), null, slot(recModule), slot(recImports), tops, needsBodyRewrite, unitAssigned, annotationUses)
 
   // A failure anywhere records the deepest diagnostic and resynchronizes; give up (returning
   // the partial unit — the errors are collected) once maxErrors is reached or EOF is hit.
@@ -174,6 +175,7 @@ protected:
       if failed {
         hoistedTypes.clear()
         typeHosts.clear()
+        leading.clear()
         if !recover() { return partialUnit(tops) }
         // A declaration keyword is a sync point the skip stops BEFORE; if the failed attempt
         // consumed nothing, re-parsing from the same token would loop forever — force one
@@ -411,20 +413,26 @@ protected:
       recordExpectedAll(TOP_DECL_KINDS)
       return topLevelElement()
     }
-    // An annotation opens a fun_decl only when what follows can continue one (another
-    // annotation, or `def`); anything else — `@Override void m()`, `@A static def f()` —
-    // must fail AT the annotation token, where the misplacement hints read it.
-    if k == K::ANNOTATION && kind(2) != K::ANNOTATION && kind(2) != K::K_DEF {
+    // Annotations that no declaration follows (`@Override void m()`) must fail AT the
+    // annotation token, where the misplacement hints read it.
+    leadingAnnotations()
+    if kind(1) == K::ANNOTATION {
       recordExpectedAll(ANNOTATED_DECL_KINDS)
       throw fail()
     }
-    val mset = if isModifierKind(k) { modifiers() } else { 0 }
+    val mset = if isModifierKind(kind(1)) { modifiers() } else { 0 }
     val k1 = kind(1)
     if k1 == K::K_TYPE { return typeAliasDecl(mset) }
     if k1 == K::K_INTERFACE || k1 == K::K_TRAIT || k1 == K::K_CLASS || k1 == K::K_RECORD || k1 == K::K_ENUM { return typeDecl(mset) }
     if annotationAhead() { return annotationDecl(mset) }
     if k1 == K::K_DEF || k1 == K::ANNOTATION { return funDecl(mset) }
-    if k1 == K::K_VAL || k1 == K::K_VAR { return varDecl(mset) }
+    if k1 == K::K_VAL || k1 == K::K_VAR {
+      // `val` at the top level is a local of the program, unless a modifier makes it a declaration.
+      val written = takeAnnotations()
+      val variable = varDecl(mset)
+      annotate(written, "FIELD", variable.location())
+      return variable
+    }
     recordExpectedAll(MODIFIED_DECL_KINDS)
     throw fail()
   }
@@ -478,6 +486,6 @@ public:
       semicolonAfterBlock()
       takeHoistedTypes(tops)
     }
-    return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), tops, needsBodyRewrite, unitAssigned)
+    return new AST.CompilationUnit(new Location(1, 1), null, slot(unitModule), slot(imports), tops, needsBodyRewrite, unitAssigned, annotationUses)
   }
 }

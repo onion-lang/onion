@@ -1,0 +1,34 @@
+import {
+  regression.ClassFilesSuite
+  org.objectweb.asm.ClassWriter
+  org.objectweb.asm.Opcodes
+}
+
+/** A class a module keeps to itself does not take the name from one that can be used. */
+class HiddenClassNamesSpec extends ClassFilesSuite {
+  /** A public Java class of the name `onion` uses for a class of its own. */
+  def javaLibrary(): java.nio.file.Path {
+    val cw = new ClassWriter(0)
+    cw.visit(Opcodes::V17, Opcodes::ACC_PUBLIC | Opcodes::ACC_INTERFACE | Opcodes::ACC_ABSTRACT, "thirdparty/CsvSource", null, "java/lang/Object", null)
+    cw.visitEnd()
+    val directory = newDirectory()
+    java.nio.file.Files::createDirectories(directory.resolve("thirdparty"))
+    java.nio.file.Files::write(directory.resolve("thirdparty/CsvSource.class"), cw.toByteArray())
+    return directory
+  }
+
+public:
+  def this {
+    test("a hidden class of `onion` gives way to the class of a library") {
+      val library = javaLibrary()
+      val app = compiled([library], ["App.on": "import { thirdparty.* }\nclass App { public: static def main(args: String[]): void { println(CsvSource::class.getName()) } }\n"])
+      assertEquals(mainOutput(loadFrom([app, library], "App")), "thirdparty.CsvSource")
+    }
+
+    test("with no other class of the name it is still E0015") {
+      assertEquals(errorCodes("val x: CsvSource? = null\n", "Test.on", 10), ["E0015"])
+    }
+  }
+}
+
+new HiddenClassNamesSpec().run()

@@ -25,7 +25,7 @@ public:
       assert(!formattedJa.contains("'{'") && !formattedJa.contains("'}'"), formattedJa)
     }
 
-    test("fires for a `@TailRecursive static def foo() { ... }` declaration (annotation before the modifier)") {
+    test("an annotation may stand before the modifier too") {
       val src = """
 class Main {
 private:
@@ -37,9 +37,8 @@ public:
   static def main(args: String[]): Int { return 0 }
 }
 """
-      val msgs = messages(src, "test.on", 10, "\n")
-      assert(msgs.contains("@TailRecursive"), msgs)
-      assert(msgs.contains("static"), msgs)
+      val result = errors(src, "test.on", 10)
+      assert(result.isEmpty(), result.toString())
     }
 
     test("does not fire when the annotation is already correctly placed after the modifier") {

@@ -94,6 +94,11 @@ final class TypingRun(val typing: Typing) {
     }
   }
 
+  def annotations(units: AST.CompilationUnit[]): void {
+    foreach unit in units { new OnionAnnotations(typing, typing.session().activate(unit)).run(true) }
+    foreach unit in units { new OnionAnnotations(typing, typing.session().activate(unit)).run(false) }
+  }
+
 public:
   def process(source: List[AST.CompilationUnit]): List[TypedAST.ClassDefinition] {
     val units = source.toArray(new AST.CompilationUnit[0])
@@ -111,6 +116,7 @@ public:
       WrittenTwice::report(unit, typing.warningReporter_())
       IdleStatements::report(unit, typing.warningReporter_())
     }
+    annotations(units)
     foreach unit in units { duplication.run(typing, session.activate(unit)) }
 
     // Effects are inferred across units and erased before optimization and code generation.

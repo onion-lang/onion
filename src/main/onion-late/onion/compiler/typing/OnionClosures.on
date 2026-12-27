@@ -242,7 +242,9 @@ final class OnionClosures {
       if candidates.isEmpty() && expectedArity >= 0 {
         host.report(SemanticError::LAMBDA_ARITY_MISMATCH, node, Items::of(argTypes.length, typeRef, expectedArity, otherForm(node)))
       } else {
-        host.report(SemanticError::METHOD_NOT_FOUND, node, Items::of(typeRef, implName, argTypes))
+        val unwritten = AppliedTypeViews::unwritten(samHolder)
+        host.report(SemanticError::METHOD_NOT_FOUND, node,
+          if unwritten.size() > 1 { Items::of(typeRef, implName, argTypes, unwritten) } else { Items::of(typeRef, implName, argTypes) })
       }
       return null
     }
@@ -498,7 +500,8 @@ final class OnionClosures {
         if m.arguments().length == arity { arityFits = true }
       }
     }
-    if names.size() == 1 && arityFits { return names.iterator().next() }
+    // `target`'s own method is not all a lambda has to write when an interface above it leaves another.
+    if names.size() == 1 && arityFits && AppliedTypeViews::unwritten(target).size() <= 1 { return names.iterator().next() }
     return name
   }
 

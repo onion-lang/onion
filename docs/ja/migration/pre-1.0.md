@@ -97,6 +97,7 @@ Onion は 1.0 の前に、構文とライブラリを整理しています。影
 | `case` を持つ enum の `val unit: Int = 1` | E0121。以前は無視されていました | `static def unit(): Int = 1` |
 | 1つのプログラムに2つの `instance Show[Int]`（モジュールが違っても同じ） | E0097 | どちらか1つ |
 | トップレベルの `internal def helper()` を別のモジュールから呼ぶ | E0005 または E0013 | `internal` を外す |
+| `val b: B = () -> 1`（`B` に実装すべきメソッドが2つあり、片方は継承したもの） | E0005 | `new B { def f() = 1; def g() = 2 }` |
 
 ## 複数のメソッドに当てはまる呼び出し
 
@@ -106,7 +107,6 @@ Java と同じように、より多くのオーバーロードが候補になり
 |---|---|---|
 | `g(c: CharSequence)` と `g[T](c: Comparable[T])` への `g("a")` | E0006 | `g("a" as CharSequence)` |
 | `f(n: Long)` と、デフォルト値のある2つの `f(n: Int, ...)` への `f(1)` | E0006 | `f(1L)` |
-| `f(x: Int)` と `f(x: Int, y: Int = 2)` への `f(x = 1)` | E0006 | `f(x = 1, y = 2)` |
 | `Supplier` を取るものと `Callable` を取るものへの `"a".k { "v" }` | E0006 | 型を付けた値: `val s: Supplier[String] = ...` |
 | `b(arg0 = 1, arg1 = 2)` | E0043 | 引数の本当の名前 |
 | `sa: String[]` に対する `val n: List[String[]] = JList::of(sa)` | E0000 | `JList::of[String[]](sa)` |
@@ -158,7 +158,6 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `xs.take(2)`、`xs.map(f)` など | 変更できないものや、`xs` 自身のことがありました | いつも、変更できる新しいリスト | `java.util.Collections::unmodifiableList(...)` |
 | `foreach p: Object in xs.zip(ys)` のあとの `p as List` | リスト | `ClassCastException` | `p as Pair` |
 | `f(o: Object)` と `f[T](c: Comparable[T])` への `f("a")` | 1つ目 | 2つ目 | `f("a" as Object)` |
-| `pick()` と `pick(n: Int = 1)` より上に書いた `pick()` | 1つ目 | 2つ目。下に書いたときと同じです | 片方を別の名前にする |
 | `sa: String[]` に文字列が3つあるときの `JList::of(sa).size()` | 1 | 3 | `JList::of[String[]](sa)` |
 | 継承した `dec(k: Int)` と並ぶ `def dec(k: Int?)` | オーバーライド | オーバーロード（W0030） | `override def dec(k: Int)` |
 | `P` にフィールド `n` があるときの、`class C(n: Int) extends P(n + 1)` の `val m: Int = n` | フィールド | 引数 | `this.n` |
@@ -180,3 +179,4 @@ Java と同じように、より多くのオーバーロードが候補になり
 | `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true。`==` は値を比べます | `a.equals(b)` |
 | `show[T](x: T)` と `show[E](xs: List[? extends E])` があるときの `show([1, 2])` | 前者を呼ぶ | より具体的な、`List` の方を呼ぶ | `show([1, 2] as Object)` |
 | `f(x: Object)` と `f(x: Supplier[String])` があるときの `f(() -> "a")` | 前者を呼ぶ | 後者を呼ぶ | `f((() -> "a") as Object)` |
+| `pick(a: Int)` と `pick(a: Int, b: Int = 2)` があるときの `pick(1)`。前者が継承したものでも同じです | メソッドと関数では後者を呼ぶ | デフォルト値の要らない前者を呼ぶ | `pick(1, 2)` |

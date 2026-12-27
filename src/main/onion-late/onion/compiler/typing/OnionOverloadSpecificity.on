@@ -45,6 +45,13 @@ final class OnionOverloadSpecificity {
     return TypedAST.TypeRules::isAllSuperType(baseline, candidate)
   }
 
+  /** Whether the call fills in none of the candidate's defaults. */
+  internal static def takesJust(a: ApplicableMethod, argTypes: TypedAST.Type[]?): Boolean {
+    if a.method().isVararg() { return false }
+    val count = a.method().arguments().length
+    return if argTypes != null { count == (argTypes as TypedAST.Type[]).length } else { count == a.method().minArguments() }
+  }
+
   /** A candidate's declared parameter types with each type variable replaced by its bound. */
   static def declaredErasure(a: ApplicableMethod): TypedAST.Type[] {
     val args = a.method().arguments()
@@ -164,6 +171,12 @@ public:
     // As in Java, `t(List[E])` is more specific than `t(T)`, whatever the arguments made of `T`.
     val b1 = ownVariablesAtBound(a1)
     val b2 = ownVariablesAtBound(a2)
+    val oneExact = takesJust(a1, argTypes)
+    if oneExact != takesJust(a2, argTypes) {
+      // As in Java, `f(a)` before `f(a, b = 2)`, unless the defaults come with a more specific parameter.
+      if oneExact && isMoreSpecific(b1, b2, relevant) { return -1 }
+      if !oneExact && isMoreSpecific(b2, b1, relevant) { return 1 }
+    }
     val oneByBound = isMoreSpecific(b1, b2, relevant)
     if oneByBound != isMoreSpecific(b2, b1, relevant) { return if oneByBound { -1 } else { 1 } }
     val oneMore = isMoreSpecific(a1.expectedArgs(), a2.expectedArgs(), relevant)

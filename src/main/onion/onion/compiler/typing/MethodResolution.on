@@ -460,10 +460,18 @@ public:
     return asType(last).isArrayType() && declared.length > 0 && TypedAST.TypeRules::isSuperType(declared[declared.length - 1], asType(last))
   }
 
+  /** Whether the call fills in none of the method's defaults. */
+  def takesJust(method: TypedAST.Method): Boolean = !method.isVararg() && method.argumentCount() == params.length
+
   /** Negative when `m1` is the more specific, positive when `m2` is, zero when neither. */
   def compare(m1: TypedAST.Method, m2: TypedAST.Method): Int {
     val a1 = specializedArgs(m1)
     val a2 = specializedArgs(m2)
+    // As in Java, `f(a)` before `f(a, b = 2)`, unless the defaults come with a more specific parameter.
+    if takesJust(m1) != takesJust(m2) {
+      if takesJust(m1) && TypedAST.TypeRules::isAllSuperType(a2, a1) { return -1 }
+      if takesJust(m2) && TypedAST.TypeRules::isAllSuperType(a1, a2) { return 1 }
+    }
     if TypedAST.TypeRules::isAllSuperType(a2, a1) { return -1 }
     if TypedAST.TypeRules::isAllSuperType(a1, a2) { return 1 }
     val nearer = primitiveTiebreak(a1, a2)

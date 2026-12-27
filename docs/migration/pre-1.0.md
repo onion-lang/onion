@@ -97,6 +97,7 @@ After 1.0, Onion keeps a promise: a program that compiles on 1.x keeps compiling
 | `val unit: Int = 1` in an enum with `case` cases | E0121; it was dropped | `static def unit(): Int = 1` |
 | two `instance Show[Int]` in one program, in any modules | E0097 | one of them |
 | `internal def helper()` at the top level, called from another module | E0005 or E0013 | no `internal` |
+| `val b: B = () -> 1`, where `B` has two methods to write and one of them is inherited | E0005 | `new B { def f() = 1; def g() = 2 }` |
 
 ## Calls that fit several methods
 
@@ -106,7 +107,6 @@ A call may now be E0006, because more overloads are considered, as in Java. Say 
 |---|---|---|
 | `g("a")`, with `g(c: CharSequence)` and `g[T](c: Comparable[T])` | E0006 | `g("a" as CharSequence)` |
 | `f(1)`, with `f(n: Long)` and two `f(n: Int, ...)` with defaults | E0006 | `f(1L)` |
-| `f(x = 1)`, with `f(x: Int)` and `f(x: Int, y: Int = 2)` | E0006 | `f(x = 1, y = 2)` |
 | `"a".k { "v" }`, with a `Supplier` and a `Callable` overload | E0006 | a typed value: `val s: Supplier[String] = ...` |
 | `b(arg0 = 1, arg1 = 2)` | E0043 | the parameters' own names |
 | `val n: List[String[]] = JList::of(sa)`, with `sa: String[]` | E0000 | `JList::of[String[]](sa)` |
@@ -158,7 +158,6 @@ These programs still compile and may now do something else. Search your code for
 | `xs.take(2)`, `xs.map(f)` and the like | some unmodifiable, or `xs` itself | always a new list you can change | `java.util.Collections::unmodifiableList(...)` |
 | `foreach p: Object in xs.zip(ys)`, then `p as List` | a list | `ClassCastException` | `p as Pair` |
 | `f("a")`, with `f(o: Object)` and `f[T](c: Comparable[T])` | the first | the second | `f("a" as Object)` |
-| `pick()` above `pick()` and `pick(n: Int = 1)` | the first | the second, as below them | another name for one |
 | `JList::of(sa).size()`, with three strings in `sa: String[]` | 1 | 3 | `JList::of[String[]](sa)` |
 | `def dec(k: Int?)` beside an inherited `dec(k: Int)` | an override | an overload (W0030) | `override def dec(k: Int)` |
 | `val m: Int = n` in `class C(n: Int) extends P(n + 1)`, where `P` has a field `n` | the field | the parameter | `this.n` |
@@ -180,3 +179,4 @@ These programs still compile and may now do something else. Search your code for
 | `new BigDecimal("1.0") == new BigDecimal("1.00")` | false | true: `==` compares the value | `a.equals(b)` |
 | `show([1, 2])`, with `show[T](x: T)` and `show[E](xs: List[? extends E])` | the first | the more specific one, with `List` | `show([1, 2] as Object)` |
 | `f(() -> "a")`, with `f(x: Object)` and `f(x: Supplier[String])` | the first | the second | `f((() -> "a") as Object)` |
+| `pick(1)`, with `pick(a: Int)` and `pick(a: Int, b: Int = 2)`; also when the first is inherited | the second, for a method or a function | the first, which needs no default | `pick(1, 2)` |

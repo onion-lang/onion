@@ -7,6 +7,947 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.172.0] - 2026-12-27
+
+### Breaking
+
+- **`==` compares two `BigDecimal` values by value: `1.0` equals `1.00`.**
+  - Before: false, since the number of decimals was compared too. A balance of `0.00` was not `BigDecimal::ZERO`.
+  - `a.equals(b)` still compares the decimals, as records and collections do.
+- **After `if x == null { x = new N(1) }`, `x` is not null.**
+  - Before: `x.v` was E0070 there, and right after `x = new N(1)` too.
+  - Now: an assigned `var` keeps the non-null type until something may assign it again. A guard such as
+    `if x == null { return }` also holds for a `var` that is assigned later, and for a top-level `var`.
+  - A list made from such a `var`, `[x]`, is a `List[N]`. Write `val l: List[N?] = [x]` for the old type.
+  - `if (line = next()) != null { ... }` settles it too, as `while` already did.
+- **`case Paint(RED, n) =>` matches only a red one, and `case Ok(None) =>` only a `None`.** Before, the capitalised name was a new variable, so the case took every value. Migration: to bind, use a name that starts with a small letter.
+- **`db.transaction { ... }` rolls back when its block returns a `Result.Err`.**
+  - Before: the updates made before the `Err` were committed.
+  - Now: they are undone, and the call returns the `Err`. See `docs/migration/pre-1.0.md`.
+- **A name in `case [a, b] =>` is a new variable.** Before, the list was compared with the values of `a` and `b`. Migration: write `` case [`a`, `b`] => `` to compare.
+- **`xs.reduce { a, b -> ... }` on a List is a `T?`.** An empty list gives `null`, and the type now says so.
+  - Give a start value, `xs.reduce(0) { a, b -> a + b }`, or use `?:`.
+- **After `case null =>`, the `k` of `case k =>` is not null.** `n match { case null => -1; case k => k + 1 }` compiles.
+  - Before: `k` was an `Int?`, and `k + 1` was an error.
+  - Where `[k]` must be a `List[Int?]`, write the type (`docs/migration/pre-1.0.md`).
+- **`f()` calls the parameter or local `f` that holds a function, before a function of the file with that name.**
+  - Before: `def run(f: () -> Int): Int = f()` silently called a top-level `def f()` when the file had one.
+  - Rename one of the two for the old result. In a class, `this.f()` calls the method.
+- **`val s = numbers.stream().collect(Collectors::toList())` is a `List[Int]`, without a declared type.** Before, it was a `List[Object]`, and `s[0] + 1` an error.
+  - Where `s` is passed on as a `List[Object]`, declare that type.
+- **A `match` whose cases cover the type throws a `NullPointerException` when the value is null after all.**
+  - Before: `shapes["missing"] match { case Circle(r) => r; case Square(s) => s }` gave 0, or `null`.
+  - Add `case null =>` for a value that may be missing. A `match` used as a statement still goes on.
+- **After `case Pair(null, _) =>`, the `a` of `case Pair(a, _) =>` is not null.** Before, `a.length()` was E0070.
+  - A list made from it, `[a]`, is a `List[String]` now. Declare `val l: List[String?] = [a]` where the other type is wanted.
+- **A branch such as `{ println(e); [] }` takes the type of the other branch, as `{ [] }` does.** Before, the elements were `Object`.
+  - Where the result is passed on as a `List[Object]`, declare that type.
+- **`[1, 2.5]` is a `List[Double]`.** A whole-number literal takes the type of the numbers beside it.
+  - Before: a `List[Object]`, so `[1, 2.5].sum` was E0119.
+- **Results of different types side by side stay results:** a `Result[Int, String]` and a `Result[User, String]`
+  make a `List[Result[Object, String]]`. The same goes for `Option`, `Outcome`, `Future` and `Pair`.
+  - Before: a `List[Object]`.
+- **A number equals an `Object` that holds the same number, whatever its class.** `m["count"] == 3` is true for a 3 read from JSON, which is a `Long`; before, it was false. `case 3 =>` compares the same way. Migration: write `Objects::equals(x, 3)` where the class must match too.
+- **`Option::of(s)` of a `String?` is an `Option[String]`.** `Result::ofNullable` and `Outcome::ofNullable` drop the null from the type too.
+  - Before: `Option[String?]`, so `Option::of(s).map { x -> x.length() }` was E0070 although `x` is never null.
+  - A variable put in a list for a `List[Option[String?]]` needs its type written.
+- **`parse(line)` calls the `parse` of the project's other file, not `Csv::parse`.**
+  - Before: a function every file imports (`Csv::parse`, `Strings::split`, `Math::max`) silently won over one of another file or an imported library. With a named argument or a lambda, the other file's won.
+  - Now: yours comes first, however it is called. For the old result, write `Csv::parse(line)` or `import { onion.Csv::parse }`.
+- **`Result::ok(1)` beside `Result::err("no")` is a `Result[Int, String]`.** Before: `Result[?, ?]`, whose value was of no use.
+  - It holds for the branches of `if`, `match` and `try`, for the results of a lambda, and for a list.
+  - A `var` that later takes another type needs its type written: `var r: Result[Object, String] = ...`.
+- **`if s?.isEmpty() ?: true { return }` settles that `s` is not null**, and so does `s?.length == 3` or `s == "a"` where it holds.
+  - Before: `s.length` after it was E0070.
+- **`while t is Node { t = t.left() }` compiles: `is` narrows a `var`, as it does a `val`.**
+  - Before: E0005, and `(t as Node).left()` had to be written.
+  - It holds until something may assign the variable, and not for one that a lambda assigns.
+  - A list `[t]` made after the check is a `List[Node]`, and an overload for `Node` is chosen.
+
+### Added
+
+- **`case Add(l, r) | Sub(l, r) => [l, r]` compiles.** Alternatives of a `case` may bind names, as long as each binds the same ones; it was E0100.
+  - A name has the type its values share, so `case x: Circle | x: Square` gives a `Shape`.
+- **Annotations take arguments and go on any declaration.** `@GetMapping("/users") def list(): ...`
+  - Before: only a bare `@Name` before `def`, and it was never written to the class file.
+  - Now: classes, records, enums, methods, constructors, fields and parameters. So JUnit, Jackson, Spring and JPA read them.
+  - A wrong annotation is E0134. A bare `@Name` on a method that has no effect is the warning W0043.
+- **A default in an `annotation` declaration may be any constant**: an enum constant, a class, a `static val` or another annotation.
+- **`arr.fill(x)` puts a value in every place of an array.**
+- **`xs.toMap({ x -> key }, { x -> value })` builds a map from two functions.**
+- **`Files::relativeName("site", "site/css/a.css")` is `css/a.css`.**
+- **More names from other languages get a hint**, such as `keyBy`, `Files::createDirs` and `Archive::extract`.
+- **`a[1..3]` takes a part of an array,** and gives a new array of the same type. Before, E0000.
+- **`xs.toIntArray`, `toLongArray`, `toDoubleArray` and `toByteArray`** turn a list into the array a Java method wants.
+- **`bytes.map { b -> b & 0xff }` works on an array of numbers, and gives a `List`.** Before: E0005, which told you to write
+  `toList()` first. `a.sorted` and `a.isEmpty` need no parentheses either.
+- **`val fact: (Int) -> Int = n -> if n <= 1 { 1 } else { n * fact(n - 1) }` compiles.** Before: E0005, `fact` not found.
+- **`price > 0` and `100 - price` compile when `price` is a `BigDecimal` or `BigInteger`.** An `Int` or a `Long` may stand on either side of `<` `<=` `>` `>=` and of `+ - * / %`. Before, both were E0001.
+- **A default inside a string may have another type.** `"due #{day ?: "never"}"` compiles, and so does `val cell: Object = n ?: "none"`. Before, both were E0001.
+- **`{ _, _ -> ... }` leaves several parameters unnamed.** `(_, _, c) -> c` works too. Before: E0007, a duplicated variable `_`.
+- **`xs.forEach(log::add)` and `xs.map(this::label)` pass a method of one object as a function.**
+  - Before: `log::add` was E0003 and `this::label` a syntax error, so a lambda was needed.
+  - The object must be in a `val`, a parameter or a field that never changes.
+- **`case Cell.Blank =>`** names a case without fields in full, as `case Cell.Num(n) =>` does.
+- `"ff".toIntOrNull(16)` reads a number in another base.
+- Hints for `xs.toArray(new Byte[0])` (`toByteArray`), `x.roundToInt()` and `s.parseInt(16)`.
+- **A field that holds a function is called like a method: `parser.run(text)`.** Before: E0005, and
+  `(parser.run)(text)` was needed. A method or an extension of that name still comes first.
+- **`adder(1)(2)`, `steps[0](x)` and `(f ?: g)(x)` call the function an expression gives.** Before, the second
+  `(` was a syntax error.
+- **`"a1b2".count { c -> c.isDigit() }`, `filter`, `all` and `any` work on a text's characters,** and
+  `text.split(re",\s*")` takes a pattern.
+- **`xs - ys` is a new list without the elements of `ys`,** and `xs -= [x]` drops an element. `xs - x` gets a hint.
+- **`#{flags:08b}` writes a whole number in binary,** as `x` does in hexadecimal.
+- **`foreach job in channel { ... }` receives until the channel is closed and empty.** A worker is one loop,
+  and several loops share the items. Before: a `while true` loop with `receive()` and a null check.
+- **The error for `foreach i in 5` shows a range,** and the one for a class says how to make it iterable.
+- **A part of a record or list pattern may give several values.** `case Bin("+" | "-", l, r) =>`,
+  `case [1 | 2, rest...] =>`, `case Paint(RED | GREEN, _) =>`. Before, `|` worked only between whole patterns.
+- **A `tool` and a typed `main` take a `List`.** `def main(files: List[String], tags: List[String] = [], depth: Int = 3)`
+  - `files` collects the arguments that are left; before, it could not stand beside a flag (E0095), nor in a `tool` (E0081).
+  - `tags` has a default, so it is a flag that may be repeated: `--tags x --tags y`.
+  - The elements may be of any type an argument can be read as, an enum included.
+- **A list, a range and a set have more of the usual methods:** `zipWithNext`, `splitAt`, `distinctBy`, `onEach`, `indexOfLast`, `findLast`, `windowed(size, step)`, and `groupBy(key, value)`.
+  - A list of pairs has `unzip()`, and a map has `sortedByKey()`.
+- **A text is cut at a separator with `substringBefore`, `substringAfter`, `substringBeforeLast` and `substringAfterLast`.** `"a.tar.gz".substringAfterLast(".")` is `"gz"`.
+- **`"=" * 40` repeats a text.** Before: E0001.
+- **`n.floorMod(m)` wraps around,** as an index in a ring does: `(-1).floorMod(5)` is 4.
+- **`Text::indent(text, 4)`** moves every line by a number of spaces.
+- **`Cron` runs work at given times.** `Cron::run("30 3 * * *") { backup() }` takes a crontab line, and
+  `Cron::of(line).next(time)` tells the next time.
+- **`Mail` sends mail through an SMTP server.** It has HTML, attachments and login with a password or a token. The
+  connection is encrypted, or nothing is sent.
+- **`Http::form()` sends forms and files.**
+  `Http::request("POST", url).form(Http::form().field("title", "Cat").file("photo", "cat.png")).send()`
+- **`Csv::parseEach(text, Order::doc())` reads each row on its own**, so the good rows of a file with bad ones can be used.
+  `Csv::withRecords(path, Order::doc()) { orders -> ... }` does it for a file too large to hold.
+- **`"#{day:yyyy-MM-dd}"` and `"#{at:HH:mm}"` format a date or a time inside a string.**
+  - Before: an error that said to write `#{day.format("yyyy-MM-dd")}`, which still works.
+  - `yyyy-mm-dd`, where `mm` means minutes, is an error when it compiles.
+- **A List fills `in (?)`:** `db.query("select * from t where id in (?)", ids)`.
+  - Before: an error that asked for one `?` per element.
+  - An empty List matches no row. An empty List for `not in (?)` is an error.
+- **`queryAs` uses a component's default value when the query has no such column.**
+  - `record Product(id: Int, tags: List[String] = [])` reads a row that has only `id`.
+- **A parameter of a local function may have a default value:** `def log(text: String, level: Int = 1): void { ... }` inside a method.
+- **`duration"1h30m"` is a length of time.** A wrong one is a compile error, E0131.
+  - `Timing::sleep`, `Concurrent::every`, `Future::delay`, `awaitTimeout` and an HTTP request's `timeout` take it, beside milliseconds.
+- **`future.timeout(duration"2s")` fails with a `TimeoutException` when there is no result in time.** It blocks nothing, so `recover` can give another value.
+- **A `Duration` has `*`, `/` and unary `-`.** `timeout * 2`, `length / 3`, `elapsed / total` (a `Double`) and `-offset`.
+- **`req.query("page")` reads one query parameter.** It is null when the address has none. `req.param("page")` now says so when the route has no `:page`.
+- **`x ?: { ... }` works out the fallback in a block.** Its last expression is the value.
+  - Before: a syntax error at `{`.
+  - In a condition (`if a ?: b {`), `{` still opens the body.
+- **A `;` may follow a method's `{ ... }`,** so several members fit on one line.
+- **`val x = maybe ?: continue` and `?: break` work in a loop**, as `?: return` and `?: throw` do. Before: a syntax error.
+- **`#{n:,}` groups the digits of a number:** `1,234.5`. Before, the format needed its letter, as in `:,d`.
+- **`counts[w] += 1` on a map that is still empty is a warning, W0036.**
+  - Before: it compiled quietly and threw a NullPointerException on the first key. So did `groups[k] << x`.
+  - Now: the warning names the way to write it, `counts[w] = (counts[w] ?: 0) + 1`.
+- **`Event.Added` names a case of `enum Event`.** `new Event.Added(1)`, `case Event.Added(id) =>` and
+  `e is Event.Added` work beside the short name. Before: E0003.
+- **E0091 for a case without fields says how to make one:** `val e: Event = Closed` is answered with `new Closed()`.
+- **`case Ok(v) =>` and `case None =>` work in a `match` without `Result.` or `Option.`.**
+  - The matched type says which case is meant. This holds for any sealed type with nested cases.
+  - A case without fields needs no `_:` any more: `case Closed =>`. Before: E0091.
+- **Two enums in a module may have a case of the same name.**
+  - Write `new A.Num(1)` and `new B.Num(2.0)`; in a `match`, `case Num(n) =>` is enough.
+  - Before: E0008, duplicated class definition.
+- **`xs.map(String::toInt)` works, as `xs.map(String::trim)` did.** So do the other built-in methods (`String::toIntOrNull`, `List::sort`, `Double::round`) and the extension methods you write.
+  - Before: E0004, "field String.toInt is not found".
+- **`Int::parseInt` and `Double::isNaN` work as functions too:** `xs.fold(0, Int::sum)`.
+- **An `extension` method may leave out `this.`.** `extension String { def shout(): String = toUpperCase() + "!" }`
+  - Before: E0005 (a method) or E0002 (a field).
+  - A local variable or a function of the same name still comes first.
+- **More hints name the call you meant.**
+  - `new Json()` and `new Math()`: the class has only static members, so write `` `Json::name(...)` ``.
+  - `new Concurrent.Channel(4)`: call `Concurrent::channel(...)`.
+  - `result.output` on what `Proc::capture` gives: `stdout()`; `.status` on a text from `Proc::run`: use `Proc::capture`.
+- **A field takes its type from an enum constant or a library call.**
+  `var state = State::IDLE` and `val pool = Executors::newFixedThreadPool(4)` need no type in a class.
+  - Before: a syntax error that asked for the type.
+  - A value that does not settle a type, such as `Math::abs(-3)`, is the new error E0135.
+- **A field that keeps a constructor parameter needs no type:** `class Lru(limit: Int) { val max = limit }`. Before: a syntax error that asked for `val max: Int`.
+- **`Files::withTempDir { dir -> ... }`** gives the block a temporary directory and deletes it afterwards.
+- **`Files::replaceText(path, text)`** replaces a file in one step, so no reader sees half of it.
+- **`xs.join(", ", "[", "]")`** joins with a prefix and a suffix.
+- **`Files` takes a `java.nio.file.Path` wherever it takes a path as text.**
+  - `Files::exists(dir.resolve("a.txt"))` was E0005 and needed `.toString()`.
+  - Also `file(path)`, `Csv::withRows`, `Csv::withRecords`, `Http::download`, and `zipDir`, `unzip`, `tarDir`, `untar` of `Archive`.
+- **`Files::watch("src") { changes -> ... }` runs when files change.** `Files::watch(path)` gives a
+  `FileWatcher` instead, whose `next()` waits for the changed files.
+- **`flatMap` takes a range, a set or any `Iterable`, not only a list:** `xs.flatMap { x -> 1..x }`. Before, E0000. A lambda passed to your own method with an `Iterable[R]` result works the same way.
+- **`flatten` works on a list of sets or of ranges:** `[1..3, 7..8].flatten()` is `[1, 2, 3, 7, 8]`. Before: E0005.
+- **`f.andThen(g)` and `f.compose(g)` join two functions.** `xs.map(trim.andThen(parse))` runs `trim`, then `parse`.
+- **`users.join(", ") { u -> u.name() }`** joins what the function gives for each element.
+- **A variable that holds a function goes where Java expects an interface.**
+  - `sizes.computeIfAbsent("abc", size)`, `new Thread(job)` and `val g: Function[String, Int] = size` compile.
+  - Before: E0005, E0021 or E0000, and you wrote `s -> size(s)`.
+- **`new Grid(2, 3, (r, c) -> r * 3 + c)` needs no type arguments.**
+  A lambda without parameter types was E0066 in a generic class's constructor.
+- **A function that takes nothing can be passed by its name: `retry(3, load)`, `val f: () -> Int = load`.**
+  - Before: an error, since the name called the function. `() -> load()` was needed.
+  - Where the value itself fits, the name still calls the function.
+- **A `Result[Int, Overdrawn]` is a `Result[Int, Refusal]`, when an `Overdrawn` is a `Refusal`.**
+  - Before: E0000, and each call that can fail in one way needed a `mapError` in a function that can fail in several.
+  - The same for `Option`, `Outcome`, `Future`, `Pair` and function types: a `Shape -> Circle` is a `Circle -> Shape`.
+  - A `List`, a `Map` and your own classes keep their exact type.
+- **`flatMap` and `do[Result]` join errors of different kinds** into the type they share.
+- **W0044 warns about an `override` that is private and so replaces nothing.**
+  - `class A { override def toString(): String = "a" }` still prints `A@1b2c3d`: a member with no section is private.
+  - Move the method under `public:`.
+- **An `if` can be an operand:** `total + if paid { 0 } else { fee }`, `name ?: if known { a } else { b }`. In a condition it
+  still needs parentheses.
+- **`xs << 1 << 2` adds both values.** It works on a `List`, a `Set` and a `Queue`; it was E0001.
+- **A default stands beside a width or a format:** `"#{n ?: "-",6}"` and `"#{price ?: "n/a":.2f}"`.
+- **A method in `new L { ... }` takes its return type from the one it implements.** `new Comparator[String] { def compare(a: String, b: String) = a.length() - b.length() }` compiles; it was E0051.
+- **W0046 warns when a program starts a `Server` and ends at once.** Call `await()` on the server last.
+- **More hints for forms Onion writes in another way.**
+  - `lines.flatMap { s -> s.split(" ") }`: add `.toList` in the function.
+  - `Map[String, (Int, String)]`: write `Pair[Int, String]`.
+- **An `interface` or `trait` body may have a `public:` section.** Its members are public anyway.
+- **Hints for `takeIf`, `takeUnless`, `also` and `tap`**, and for a `String` where a `Pattern` is wanted: write `re"..."`.
+- **`"#{price:,.2f}"` formats a number inside a string.** `#{n:05d}`, `#{n:x}` and `#{rate:.1%}` work too, also with a width: `#{price,12:.2f}`.
+- **`#{name:<10}` and `#{x:.2f,8}` show how Onion writes the width.** The error says ``write `#{name,-10}` `` instead of listing every number format.
+- **`new ArrayList(xs)` and `new HashMap(m)` need no type arguments.** Any Java class takes them from its arguments, as an Onion class does.
+  - Before: E0066, and `new ArrayList[Int](xs)` was needed.
+  - Also `new TreeSet(comparator)` and `new PriorityQueue((a: Job, b: Job) -> b.p() - a.p())`.
+- **`flatMap`, `mapNotNull`, `find`, `partition` and `fold` on a `Map`.** Each takes the key and the value: `m.find { k, v -> v > 1 }`.
+- **`a + b` joins two arrays of one type.** `bytes + more` was E0001.
+- **`do[M] { ... }` works with a class that has `flatMap` and `map`.** Before, the method had to be called `bind`.
+- **`n.toBigDecimal()`** for an `Int`, a `Long` and a `Double`; `0.1.toBigDecimal()` is exactly 0.1.
+- **`Jwt` signs and checks JSON Web Tokens.** `Jwt::secret(key).sign(["sub": "42"], 3600L)` makes one, and `verify(text)` gives its claims or the reason it is refused. RSA and P-256 keys and published key sets (JWKS) work too.
+- **A lambda beside a function value needs no parameter types:** `val f = filters[name] ?: s -> s`.
+  - It works in the branches of `if` and `match`, and among the values of a list or a map, too.
+  - Before: E0052.
+- **`a.or(new Spec("first", i -> i.id == 0))` needs no `new Spec[Item]`.** The parameter's type settles the class's type arguments. Before: E0066.
+- **`"a".isNotEmpty` and `"a".isNotBlank` work on a String**, as `isNotEmpty` does on a List.
+- **`show(xs.fold([]) { acc, x -> join(acc, [x]) })` compiles.** What `show` takes says what `acc` is.
+  - Before: E0005 for `join(R, List[Int])`, and the type had to be written.
+  - The same holds for a method, a static method and `new`.
+- **`xs.combine(mapOf(sum))` takes the types `mapOf` cannot tell on its own from `xs`.** Before: E0000 with `Map[Object, Int]`. So do the calls in `chain(f, retrying(3), memo())` and `all(f, [retrying(3)])`.
+- **`tags + ["x"]` and `tags - ["x"]` work on a `Set`,** with a list, a range or any other `Iterable`.
+- **`s.removeSurrounding("[", "]")`** takes off both ends, or nothing.
+- **`"2026-02-28".toLocalDate()` and `toLocalDateTime()`** read a date or throw, beside the `OrNull` forms.
+- **`enum Level { LOW MID }` and `enum Level { LOW; MID }` say that the constants need commas.**
+- **A list or a map of lambdas can stand beside another lambda in a call:** `compose([(req, next) -> next(req)], req -> "ok")`.
+  Before: E0052, the parameters needed types.
+- **A lambda in braces can follow `<<`:** `handlers << { e -> log(e) }`. Before: a syntax error.
+- **`new` takes its type arguments from any supertype that is expected:** `val m: Map[String, Int] = new TreeMap()`.
+  So does one at the end of a lambda in a call: `rooms.getOrPut(name) { new TreeMap() }`.
+  Before: E0066 unless the expected type was the class itself or its direct parent.
+- **`List[_]` means `List[?]`:** `case xs: List[_] => xs.size`. Before: E0003, no type `_`.
+- **A date format in a string takes quoted text:** `"#{at:yyyyMMdd'T'HHmmss'Z'}"` gives `20260304T150600Z`.
+  Before: "not a format".
+- **A method returns its last expression, as a lambda does.**
+  - `def size(n: Int): String { if n > 9 { "large" } else { "small" } }` compiles. Before: E0067, with advice to write `return`.
+  - `return` still gives a value earlier. A path that ends without a value stays E0067.
+- **`xs.lazy` works out one value at a time.** `ids.lazy.map { id -> fetch(id) }.find { u -> u.active() }` stops fetching at the first hit. Before, `map` fetched them all.
+  - `Lazy::iterate(1) { n -> n * 2 }` and `Lazy::generate { nextPageOrNull() }` start from a function. Both end at the first `null`.
+- **A number like `0755` is a warning, `W0039`.** It is 755 in Onion, and 493 in C and Java. `08` gets a hint where it was a bare syntax error.
+- **W0047 warns when `names + name` gives a text, not a longer list.** Write `names + [name]`.
+- **`xs.filterIsInstance(Circle::class)` gives a `List[Circle]`.**
+- **`xs.reversed()`, `removeLast()`, `removeFirst()`, `addFirst(x)` and `addLast(x)` work on Java 17.** Before,
+  a program that used them compiled only on Java 21. `reversed` also works on a range, an array and a set.
+- **`match` takes a list or an array apart.** `case [] =>`, `case ["add", name] =>`, `case [first, rest...] =>`, `case [_..., last] =>`. A length that no case takes is reported.
+- **Lists, ranges and sets have more tools:** `combinations(n)`, `permutations()`, `chunkWhile { a, b -> .. }`, `filterNot`, `maxOf`, `minOf` and `isSorted()`.
+  - `[1, null].filterNotNull()` is a `List[Int]`, `rows.transpose()` turns rows into columns, and `xs.getOrNull(9)` is null outside the list.
+- **`12.gcd(18)`, `'a'.code()` and `"ff".toInt(16)`.** The last one is the other way of `255.toRadix(16)`.
+- **Local functions declared one right after the other call each other in any order.** Before, `def sum() { ... atom() ... }` before `def atom()` was E0005.
+- **A null check before a loop holds inside it, when the loop only assigns non-null values.**
+  - Before: `if at == null { return }; while true { at.go(); ...; at = next }` was E0070 at `at.go()`.
+  - Now: it compiles, if `next` cannot be null there. The same goes for `at is Node`.
+- **A `Map` has `filterNot`, `sortedByDescending`, `take`, `join`, `removeIf`, `isNotEmpty` and `m - keys`.**
+  `counts.sortedByDescending { word, n -> n }.take(3)` gives the three most frequent words.
+- **`m.mapValues { k, v -> ... }` hands over the key too.** Before, only `{ v -> ... }` was possible (E0101).
+- **`case null =>` makes a `match` on a `T?` complete.** `p match { case null => ..; case Pair(a, b) => .. }` compiles when the
+  other cases cover the rest, and an enum's constants need no qualifier there. Before: E0070.
+- **`[a, b] match { ... }` needs cases for two elements only.**
+  - Before: E0129 asked for `[]`, `[_]` and longer lists, which cannot come.
+- **An operator on a class of your own names the method it calls.** `-money` without one says: add `def negate(): Money`.
+- **`x in xs` and `x !in xs` ask whether a collection contains a value.** They work on lists, sets, ranges, arrays, strings, map keys and any class with `contains`.
+- **A map has `any`, `all`, `none` and `contains`,** as a list does. `anyEntry` and `allEntries` still work.
+- **`Strings::contains` takes one character:** `'e' in "hello"`.
+- **A lookup that can never succeed is a warning (W0035).** `longs.contains(1)` on a `List[Long]`,
+  `byId.get("7")` on a `Map[Int, V]` and `"a" in numbers` compiled and always answered "not there".
+  - Write a value of the element's type, such as `longs.contains(1L)`, or turn it off with `--Wno mismatched-lookup`.
+- **`sb << "text"` appends to a `StringBuilder`.**
+- **`case P(n: Int) =>` and `n match { case k: Int => ... }` compile.** A type pattern takes a primitive too.
+- **`case v @ TVar(id) =>` names the whole value beside its parts.** `v` is a `TVar` there. It was a syntax error.
+  - It works inside other patterns, too: `case Fn(l @ TVar(_), r) =>`.
+  - Choices go in parentheses: `case Bin(op @ ("+" | "-"), l, r) =>`.
+- **A part can be taken apart in its turn: `val (a, (b, c)) = pair`.** Before: a syntax error.
+  - It works in `foreach (i, (k, v)) in xs.withIndex { ... }` and in `{ (a, (b, c)) -> ... }` too.
+- **A record's component that is a function is called like a method: `task.run(3)`.** Before: E0005, and
+  `task.run()(3)` was needed. `task?.run(3)` works for records and for fields.
+- **More errors show Onion's way to write it.** Among them: `Int::MAX`, `3.times { }`, `c.isUpper()`,
+  a `record` declared inside a function, and a list where a `Set` is expected.
+- **A regex pattern works inside a list or a record pattern.** `case ["get", re"id=(\d+)" (id)] =>` names the group in place.
+  - Before: a syntax error.
+- **`new Fn { x -> x + 1 }` passes the lambda as the constructor's last argument,** as a call does. Before, it was a syntax error.
+- **`toCamelCase()`, `toPascalCase()`, `toSnakeCase()` and `toKebabCase()` on a string.** `"HTTPServerPort".toSnakeCase()` is `http_server_port`.
+- **`def fail(message: String): Nothing { throw ... }` declares a function that never returns.**
+  - `val port = text.toIntOrNull() ?: fail("not a port")` compiles, as with a `throw` there.
+  - After `if x == null { fail("no x") }`, `x` is not null.
+  - A body that may reach its end is E0067.
+- **`name.isNullOrBlank()` and `name.isNullOrEmpty()` work on a `String?`.**
+  Past the check, `name` is a `String`: `if name.isNullOrBlank() { return }; name.trim()`.
+- **`2.9.toInt()`, `n.toLong()` and `n.toDouble()` convert a number.** They throw `ArithmeticException`
+  when the value does not fit, where `as` gives another number.
+- **`maxBy`, `minBy`, `sumBy` and `sortedBy` work on a map.** `m.maxBy { k, v -> v }?.key` is the key of the
+  greatest value.
+- **`2.0 * v` works where an `extension Double` has `times(v: V)`.** So do `+`, `-`, `/` and `%`, and `2 * v` finds it too.
+- **`m.values.flatten` flattens any collection of lists,** not only a `List`.
+- **`m.mapKeys { k, v -> ... }`** makes the new key from the value as well.
+- **`==` compiles between an `Object`, a `Number` or a `T` and a number, a `Boolean` or a `Char`.** Before, E0001. `amount == 0` works on a `BigDecimal` too.
+- **`xs[2..]` goes to the end and `xs[..2]` starts at 0**, on a String or a List. Before, both were syntax errors.
+- **A text takes a regex literal.** `s.replaceAll(re"\d+") { m -> "<" + m[0] + ">" }`, `s.findAll(re"\d+")` and
+  `s.matches(re"\w+")`. `s.map { c -> ... }` gives a list with an element for each character.
+- **`api.openapi("Todos", "1.0")` describes a typed API as an OpenAPI 3.1 document.** Each route, its query parameters, its body, its answer and its errors are in it, and each record is a schema under its own name.
+- **`m.toMap()` copies a map.**
+- **`"5".padLeft(3, "0")` pads with a text**, not only with a `Char`.
+- **`a..b` takes more than `Int`.** Before: E0021, no constructor for `Range(Long, Long, Boolean)`.
+  - `foreach day in from..to`, `foreach id in 1L..n` and `foreach c in 'a'..'z'` count through dates, `Long`s and characters. `step(7)` takes every seventh.
+  - `price in 0.0..<10.0` and `now in opens..<closes` test a `Double` or any other `Comparable`.
+- **An `Outcome` hands out its value under the same names as a `Result`.** New are `getOrThrow()`, `getOrThrow { defects -> error }`,
+  `orElseGet`, `recover`, `forEach`, `exists` and `toList`. An `Option` has `getOrThrow()` and `toResult(error)`.
+- **A method that overrides or implements another may leave out its return type.**
+  - `class Rect(..) extends Shape { public: def area() = w * h }` takes `Double` from `Shape`.
+  - Before: E0051, a return type is required. A method that overrides nothing still gets it.
+- **`urls.parallelMap(16) { u -> .. }` works on several elements at once.** Results keep the order of the list, and an exception reaches the caller.
+- **`Stats::percentile`, `Stats::mode` and `Stats::correlation`.** `Stats::percentile(times, 95.0)` is what 95 % of the numbers do not exceed.
+- **`Rand::shuffle`, `choice` and `sample` take a `Random`.** With `new Random(42L)` a test draws alike in every run.
+- **`Codec::htmlEscape` and `Hash::crc32`.** `Future::first` takes a list, and `Format::percent(0.756)` is `"76%"`.
+- **After `if t.due() != null`, `t.due()` is not null.**
+  - It holds for record components and `val` fields read through values that cannot change: `user.address().city()`.
+  - `if t.address()?.city() != null` tells that `t.address()` is not null either, and `is` works the same way.
+- **`x |> { v -> ... }` calls a lambda with `x`.** `v` takes the type of `x`. After `m[key] |>`, it is a `T?`.
+  - Before: a syntax error; only a named function could stand after `|>`.
+  - `((x) -> x + 1)(41)` needs no parameter type either.
+- **`class Parser(private val src: String)` keeps the field private.** `protected` and `internal` work too. Before: a syntax error.
+- **`def this { ... }` beside a primary constructor runs on every `new`, after the fields are set.** Before: E0087.
+- **`Proc::command(...).eachLine { line -> }` gives a command's output as it arrives.** It returns the exit status. Before, `capture()` and `run()` gave it all at the end.
+- **`Proc::command(...).start()` runs a command beside the program.** `try (val api = command.start()) { ... }` stops it, and the processes it started, at the end.
+- **`Proc::capture(...).lines()` is the output as a `List[String]`.**
+- **`derive!(Json)` and `from re"..."` may follow `conforms` on a record.**
+  - `record Opened(owner: String) conforms Event derive!(Json)` compiles.
+  - Before: E0124, "there is no syntax `derive!`".
+- `n.sign()` gives -1, 0 or 1.
+- **`[0] * 9` makes a list of nine zeros.** Any list times a number repeats its elements, also as `xs.times(9)`.
+  `val cells: List[Mark?] = [null] * 9` takes the type you write.
+- **`val (first, rest...) = xs` takes the rest of a list or an array.** Before, `...` there was a syntax error.
+- **`"2026-02-28".toLocalDateOrNull()` reads a date from text**, and `toLocalDateTimeOrNull()` a date with a time. Text that is none gives `null`.
+- **`Result::partition(results)` gives every value and every error.**
+  `val (rows, problems) = Result::partition(lines.map(parse))` reports all the bad lines, where `Result::all` stops at the first.
+- **`res.errorOrNull()`** is the error, or null on an `Ok`.
+- **More hints for other languages' names.** `res.unwrap()`, `opt.isPresent()` and `future.thenApply(f)` name the Onion
+  method, and `def +(o: V)` says to write `def plus(...)`.
+- **Two more hints.** A `Stream` where a `List` is expected names `stream.toList()`, and `xs.sorted(comparator)` names
+  `sortedWith`.
+- **`port?.let { p -> open(p) }` calls a function only when there is a value**, and is null when there is none.
+  - `port?.let(open)` works too, and `port?.let(open) ?: standard` gives a default.
+  - Before: E0005 with a hint to write `f(x)`, which does not take a `T?`.
+- `xs.getOrElse(i, 0)` hints at `xs.getOrNull(i) ?: 0`.
+- E0052 says how to write a lambda parameter's type, and to check that the call takes a function there.
+- `val [a, rest...] = xs` hints at `val (a, rest...) = xs`.
+- **`s?[1..3]` takes a part of a nullable String, List or array.** It is null when `s` is. Before: E0005.
+- **`SemVer` compares version numbers.** `SemVer::of("1.10.0") > SemVer::of("1.9.2")`, `v.nextMinor()`, and ranges as npm and Cargo write them: `v.satisfies("^1.2")`.
+- **`Text::closest("stauts", commands)`** finds the word meant, for "did you mean". `Text::distance(a, b)` counts the letters to change.
+- **`Text::slug("Crème Brûlée, 2 ways!")`** is `creme-brulee-2-ways`, for an address or a file name.
+- **A record read from JSON, YAML or TOML may have a `Set[T]`.** `record Todo(title: String, tags: Set[String]) { shape doc = json }`. Before: E0061.
+- **A boxed number converts to a `Char`, and a boxed `Char` to a number,** as the plain ones do: `bytes.first()!! as Char`. Before: E0000.
+- **`m[k] ?: [].toSet` takes the type of the map's sets,** as `m[k] ?: []` does. Before: E0001.
+- **More class fields need no type:** `val WORD = re"\w+"` (also `duration`, `file`, `http`), and a list or map literal
+  whose values are all of one kind, such as `val weights = ["a": 1, "b": 2]`.
+- **A `json`, `yaml` or `toml` shape reads dates, money, enums and maps.**
+  - `record Invoice(due: LocalDate, state: State, amounts: Map[String, BigDecimal]) { shape doc = json }`
+    was E0061. It now reads and prints, and its JSON Schema has `format` and `enum`.
+  - Also `java.time` values, `BigInteger`, `UUID`, `URI`, and lists of these. A `BigDecimal` keeps every digit.
+- **`type`, `record`, `instance` and `forward` are ordinary names where no declaration follows.** `record Token(type: Kind)`, `val type = 1` and `token.type()` need no backticks.
+- **Any keyword but `class`, `this`, `super` and `new` is a name after `.`, `?.`, `::` and `def`:** `p.or(q)`, `Thread::yield()`, `def is(n: Int): Boolean`.
+- **`people.sortedBy { p -> [p.city(), p.name()] }` sorts by several keys.** A List or a `Pair` compares part by part, also in `maxBy` and `minBy`. Before: a ClassCastException.
+- **`Result::all(results)` gives every value, or the first error.** `Result::all(lines.map(parse))` is a `Result[List[Row], String]`.
+- **`"a.b".split(".")` gives the warning W0034.** `split` reads its text as a regular expression, so this gave no parts at all, silently. The warning shows what to write: `split(re"\.")`.
+- **`f(xs...)` hands the elements of a list to a `T...` parameter.** Before, a list had to become an array first:
+  `f(xs.toArray(new String[0]))`.
+  - `xs` may be any `Iterable` or an array, and other arguments may come before it: `String::format("%s-%s", parts...)`.
+  - It is E0133 where there is no `T...` parameter.
+- **`(open..<close).step(duration"30m")` gives the times at one distance.**
+  - It works for `LocalTime`, `LocalDateTime`, `Instant` and other times, and `LocalDate` ranges take `Period::ofMonths(1)`.
+  - `(0.0..1.0).step(0.1)` does the same for `Double`s.
+- **`Files::withLines(path) { lines -> ... }` and `Csv::withRecords(path) { rows -> ... }` read a large file bit by bit.** The block gets a `Lazy`, so `filter`, `take` and `find` read no further than they must. The file is closed when the block ends. `Csv::withRows` is the same without a header.
+- **`"a1b22".replace(re"\d+", "#")` replaces the matches of a pattern.** Before: E0005, only `replaceAll` took one. A lambda works too: `.replace(re"\d+") { m -> "<" + m[0] + ">" }`.
+- **`"19.99".toBigDecimal()` and `toBigDecimalOrNull()` read an exact decimal,** for money.
+- **A lambda parameter named by a reserved word gets a hint.**
+  - `m.map { k, is -> ... }` now says that `is` is reserved.
+- **`Archive::tarDir("site.tar.gz", "site")` and `Archive::untar(..)` write and read tar archives.**
+  - They read what GNU, BSD and POSIX `tar` write, links included.
+  - An entry or a link that leads outside the target directory is refused.
+- **`Text::diff(before, after)` gives the changed lines as `diff -u` does.** With two names it is a patch for `git apply`.
+- **`"MID".toEnumOrNull(Level::class)` finds an enum constant by its name.** It is null where `Level::valueOf` throws.
+- **`Files::createTempFile("report", ".csv")` creates an empty temporary file and returns its path.**
+- **`Text::table([["Apple", 5], ["Melon", null]])` takes cells of any type.** Without a header, every cell had to be a `String`.
+- **More names from other languages lead to Onion's.** `xs.associate`, `response.text()`, `m.group(1)` in `replaceAll`, and `JMath` name what to write, and a `toMap` lambda that gives one value is told about `new Pair(key, value)` and `associateWith`.
+- **`Terminal` asks questions, colours text and shows progress.**
+  - `Terminal::ask("Port?") { s -> s.toIntOrNull() }`, `confirm`, `choose` and `password` ask again until the answer fits.
+  - `Terminal::green("ok")` colours at a terminal only, and respects `NO_COLOR`. `Text::table` still lines up.
+  - `Terminal::progress("Copying", files) { f -> copy(f) }` draws a bar, and nothing in CI.
+- **`FunSuite` has `skip`, `assertSnapshot`, `assertClose` and `timeout`.**
+  - `skip("needs Docker")` leaves a test out; the summary and the JUnit report count it as skipped.
+  - `assertSnapshot("receipt", text)` compares with a kept file; `onion test --update-snapshots` writes it.
+- **`Bench` measures the time and memory of a piece of code.** `new Bench().measure("split") { line.split(",") }`; `compare()` ranks them.
+- **`Text::tableOf(people)` prints records as a table.** Their component names are the header. The rows of `db.query(..)`, and any other maps, work too.
+- **`xs.max ?: 0` is a warning, `W0040`.** `max` throws for an empty list, so the default was never used. Write `xs.maxOrNull() ?: 0`.
+- **`xs.toMap { x -> new Pair(k, v) }` makes a map in one step.** It works on a `List`, a range, a `Set` and your own `Iterable`. When two pairs have the same key, the later one wins.
+- **W0045 warns when a statement keeps the command line from reaching a `tool`.** A `val` worked out by a call is one, unless the script calls the tool itself.
+- **A comma may stand after the last element.** `[1, 2,]`, arguments, parameters, record components, map
+  entries, type arguments and record patterns take it. Before, each was a syntax error.
+- **`"""...""".trimIndent()` takes away the indentation of the code around a text,** and a blank first and last line. `trimMargin()` does it up to a `|`.
+- **`Server::json(422, body)` sets the status,** and so do `text` and `html`. Before, it took `.withStatus(422)`.
+- **`"x".center(5)` pads with spaces,** as `padLeft` does.
+- **`sql"""..."""` and `re"""..."""` take several lines and quotes as they are.**
+  - Every prefix works, your own too. Nothing is escaped or interpolated.
+  - Before: a syntax error, "unterminated string literal".
+- **`"""say "hi""""` may end with a quote.** One or two quotes right before the closing three are text.
+- **`Csv::parse(text, Order::doc())` reads CSV rows as records.** Every cell that does not fit is reported with its line.
+  - `Csv::stringify(orders, Order::doc())` writes them back, and `file"orders.csv".csv(Order::doc())` reads a file.
+  - A column `order_date` or `Order Date` fits the component `orderDate`.
+- **`"\u{1F600}"` writes a character by its number.** Before, an emoji needed two `\uXXXX`.
+- **`Url` takes a web address apart and builds one safely.** `Url::of(base).child(name).withQuery("page", 2)`
+  escapes what you put in; `host()`, `query("page")` and `resolve("../b")` read it.
+- **`Format::parseDuration("1h30m")` reads a length of time.** A `Duration` in a JSON, YAML or TOML record and in
+  `Config::env` takes the same text; before, only `PT1H30M`.
+- **A date, an enum or a `BigDecimal` works in `from re"..."`, `derive!` and `config` records.**
+  - Before: `record Line(at: Instant, level: Level) from re"(\S+) (\w+)"` was E0061, and `derive!(Json)` was E0062.
+  - Now they read an enum, `java.time` values, `BigDecimal`, `BigInteger`, `UUID`, `URI`, and `T?` of these.
+- **`Http::webSocket(url)` opens a WebSocket as a client.** `socket.send(text)`, `socket.receive()` and
+  `socket.eachText { text -> ... }` cover a feed or a chat, and `try (val socket = ...)` closes it.
+- **`xs.indices` and `xs.lastIndex` give the positions of a list.** `xs.indices` is `0..<xs.size`.
+- **Something written twice is a warning, `W0037`.** It covers a map key (`["a": 1, "a": 2]`), a `case`, an `else if` condition and a parameter name, where only one of the two counts.
+- **A statement that does nothing is a warning, `W0038`.**
+  - `x == 5` where `x = 5` was meant.
+  - A line that starts with `-` or `+`: it does not go on with the line above, which used to lose the number silently.
+
+### Changed
+
+- **The hint about a wrong argument says how to convert it.** `f([1, 2])` for a `Set[Int]` now adds "Convert it with `xs.toSet`".
+- **More habits of other languages get a hint:** `"abc".toByteArray()`, `def f(*rest: Int)` and the type `(Int, String)?`.
+- **When the arguments of a call do not fit, the error says which one and what it wants.**
+  - `new User("a", "b")`: argument 2 (`age`) is `String`, and `Int` is wanted.
+  - It also names the argument that is missing, and counts the ones that are too many.
+- **A bracket error names the bracket that is wrong more often.**
+  - A `}` too many inside a block is found by the indentation of the lines after it.
+  - A `{` still open at the end of the file is named with its line and column.
+- **E0019 says how to call a static method,** and `"%d".format(n)` points to `formatted`.
+- **E0003 shows the import to add.** `val a: BigDecimal = ..` without one: ``hint: add `import { java.math.BigDecimal }` ``.
+- **E0003 names the part that is missing.** `List[LocalDate?]` reports `LocalDate`, not the whole type.
+- **"did you mean" stays close to what was written.** `Strings::trimm(s, 1)` suggests `trim`, and `Fooz` no longer suggests `Long`.
+- **More names from other languages get a hint.** `xs.skip(1)` says `did you mean: drop`; so do `limit`, `some`, `every`, `sliding`, `findIndex`, `shuffled` and others.
+- **More errors say what Onion writes:** `a ??= b` (`a = a ?: b`), `for (k, v) in m { ... }` on one line,
+  `Regex::compile(text)` (`re(text)`), and a list where an array is wanted or the reverse
+  (`xs.toDoubleArray()`, `xs.toArray(new String[0])`, `xs.toList`).
+- **The rows of a database query take less than half the memory.** A row of 4 columns took about 750 bytes, now 340. Reading 20,000 of them is about 30% faster.
+- **An error in a declaration is reported once, not again wherever the declaration is used.**
+  - `record P(total: Missing)` gives E0003 at `Missing` only. Before, `new P(1)` and `p.total()` were errors too.
+  - The same holds for a `def` without a return type, and for a `val` whose value has an error.
+- **A type that lacks its import is reported once in a file.**
+- **`Pair::of(a, b)` suggests `new Pair(a, b)`** when a class has no such factory.
+- **`xs.sort()` and `s.trim()` as statements warn (W0019).** They return a changed copy and leave `xs` and `s` alone; before, nothing said so. The same for `java.time` values, `BigDecimal` and `xs + [1]`.
+- **A search of the documentation by an agent finds a name from its words.** `group by` now also asks for `groupBy`.
+- **`LOW` without its enum suggests `Level::LOW`.** Before, the error said only that the variable is not found.
+- **`xs[-1]` says how to count from the end:** the error at run time names `xs.last`.
+- **`val x = value else { ... }` and `readLine("name? ")` get a hint:** `val x = value ?: return` and `IO::input(prompt)`.
+- **`xs.average ?: 0.0` says that a `Double` is never null** and that `?:` can go.
+- **`enum Light { RED(30) }` says what is missing:** `enum Light(value: Int) { ... }`. Before, the hint was about a public constructor.
+- **A call with the wrong arguments shows what the method takes, also when it is an extension's.**
+  - Before: `xs.filterIsInstance()` said only that no such method was found.
+  - Now: `available: filterIsInstance(Class[R])`.
+- **`new LocalDate(2026, 1, 2)` says to write `LocalDate::of(Int, Int, Int)`.**
+  - The error names the static methods that give an object when a class has no public constructor.
+  - `new List[Int]()` suggests `[]`, and `new Map[K, V]()` suggests `[:]`.
+- **Reading text is 2 to 300 times faster in `Strings` and `Text`.** Results are the same.
+  - `toIntOrNull`, `toLongOrNull` and `toIntOr` on text that is no number: 1,000 ns, now 3 ns.
+  - `lines`, `words`, `chars`, `any`, `toDoubleOrNull` and `Text::wrap`: 2 to 40 times faster.
+- **`onion fmt` indents the code and puts spaces around operators.**
+  - Before: it only tidied commas, dots and minus signs.
+  - `onion fmt --check` may therefore list files it accepted before. Run `onion fmt` once and commit the result.
+- **`Format::fixed`, `number`, `percent` and `bytes` are three to five times as fast.** The text they give is the same.
+- **`Hash::sha256` and the other digests take about a third of the time for short texts.**
+- **More hints for the forms of other languages.** `e::class` and `p.class` point to `getClass()`, `A.super.m()` to `super.m()`, and a `Server` handler that gives a text to `Server::text(s)`.
+- **A bare name that belongs to the class around a nested class gets a hint:** `did you mean: Outer::N`.
+- **More habits of other languages get a hint that shows the Onion form.**
+  - Calls: `xs.append(4)`, `m.sortedByValue()`, `s.isalpha()`, `5.0.format("%.2f")`, `async { }`, `runCatching { }`.
+  - Declarations: `x: Int | String`, `class A implements B`, `int size();`, `enum A { X = 1 }`, `get x()`.
+  - `Instant.now()` without its import names the import to add.
+- **A wrong name in an `import` is marked at its own line, with the class that was likely meant.**
+  - `java.utl.List` suggests `java.util.List`, and `java.util.ArayList` suggests `java.util.ArrayList`.
+  - Before, the error pointed at the word `import` and suggested nothing.
+- **`(a, b) => a + b` says that a lambda is written with `->`.** Before, the hint was about tuples.
+- **More errors say what to write.** `var x = null; x = "a"`, `try (c) { }`, `type T = Int` inside a class, `enum E derive!(Json)`, `n.coerceIn(1, 3)`.
+- **Scripts that read or build a lot of data run up to a quarter faster.** `onion` and `onionc` start with a larger heap, 4% of the memory, so Java collects garbage less often at first.
+  - `map`, `filter` and `fold` over a list of a million numbers, 10 times: 656 ms before, 480 ms now.
+  - Small scripts take as much time and memory as before. `-Xms` and `-Xmx` in `ONION_JAVA_OPTS` still win.
+- **`m.maxBy { e -> e.value }` on a map says what to write.** E0101 now adds the hint `{ a, b -> ... }`: a map's methods pass the key and the value.
+- **Errors and warnings about null name a type as you write it:** `String?` and `List[Int]?`, no longer
+  `java.lang.String?` and `java.util.List[java.lang.Integer]?`.
+- **A value missing at the end of a line is named where it is missing.**
+  - Before: `val x: Int =` before a line `public:` said that `public` is a reserved word, to be written in backticks.
+  - Now: "a value is missing after `=` on line 2".
+- **About 25 more habits from other languages get a hint that says what Onion writes:** `not x`, `await f()`,
+  `++i`, `match x {`, `# comment`, `int x;` in a class, `constructor`, `[...xs]`, `i = 1` without a declaration,
+  `List(1, 2)`, `bool`.
+- **When no overload fits, the error lists first those that take as many arguments as were given.**
+- **A missing return type (E0051) shows where to write it.**
+- **Using a `void` call as a value says so.** The hint asks to call it as a statement of its own.
+- **More forms of other languages get a hint:** `0..10 step 2`, `10 downTo 0`, `0 until 9`, `return x if c`, `val (a, b): T = ...`.
+- **An unknown type names the library class that holds it.** `val ch: Channel[Int]` now says `did you mean: Concurrent.Channel`. Before: only E0003.
+- `timer.stop()` on what `Concurrent::every` returns now points to `close`.
+- **`next(req)` on a value that is no function names the method to call.** Now: `Call its method: .handle(Server.Request)`. Before: no hint, or one to leave out the parentheses.
+- `Files::parent`, `Files::name` and `Files::deleteAll` point to `getParent`, `getFileName` and `deleteDir`.
+- **E0061 names the nested record that lacks a shape.** With `lines: List[Line]` in a `shape doc = json` record, the error now shows the line to add: `record Line(...) { shape doc = json }`.
+- **`onion test` compiles only the test files that need it.** With 51 test files and nothing changed, a run takes 0.4 seconds instead of 0.9.
+  - A change in the project's sources, a dependency or Onion itself still compiles every test file again.
+- **More habits of other languages get an answer in the error.**
+  - `f(1, name: "a")` says to write `f(name = ...)`.
+  - `199.5bd`, `10n` and `5ms` name `new BigDecimal("...")`, `new BigInteger("...")` and `duration"..."`.
+  - `{1, 2}`, `1...3` and a default in a lambda name what to write.
+  - `m[r, c]` says to write `m[r][c]` or `m.get(r, c)`.
+- **`xs[-1]` gives a warning, W0041.** It always throws; the warning says to write `xs[xs.size - 1]`.
+- **`[[0] * 3] * 2` gives a warning, W0042.** Both rows are one list, so a change to one shows in both.
+- **Names from other languages get a hint in more modules.** `Json::pretty` says `did you mean: stringifyPretty`; so do `Files::read`, `Rand::pick` and others.
+- **More errors say what to write instead.**
+  - `case (a, b) =>`: write `case Pair(a, b) =>`.
+  - `Outer.this` in `new L { ... }`: keep `val outer = this` outside it.
+  - `m.withDefault { 0 }`: write `m.getOrPut(key) { 0 }`.
+- **`5000000000L.toInt` names the number that does not fit.**
+  - Before: `integer overflow`. Now: `no Int holds 5000000000`.
+- **`onion check` is faster in larger projects with tests.** With 9,000 lines and 2,700 classes, it took about 2.2 s, now 1.7.
+- **`onion build`, `check` and `fmt` are faster, most of all in larger projects.** With 9,000 lines, a build after a change or a check took about 1.8 s, now 1.1.
+- **`onion build`, `run`, `test` and `check` start about 80 ms sooner.** In a small project, `onion build` with nothing to do took about 180 ms, now 110.
+- **`onion build` after a change is faster in larger projects.** It keeps the class files that did not change instead of writing them all again. With 9,000 lines and 2,700 classes, a build after a one-line change took about 2.1 s, now 1.8.
+- **A record is a Java record.** `P::class.isRecord()` is true, so Jackson and other Java libraries read and write it.
+  - Before: a plain final class, whose components a library could not see.
+  - An annotation with `on RECORD_COMPONENT` goes on a component.
+- **`Regex` functions with a pattern given as text no longer compile it on each call.** `Regex::matches(line, "...")` in a loop is as fast as with a `re"..."` literal.
+- **`Strings::split`, `words` and `lines` are faster, too.** The results are the same.
+- **`println(f())` says that `f` returns `void`.** The hint asks to call it as a statement of its own.
+- **`Server` answers 1.6 to 1.9 times as many short requests per second.**
+  - With JDK 21, two processors and 64 connections, that is about 130,000 a second, as many as Go's `net/http`.
+- **`Server` sends files with about 1.8 times as many answers per second over plain HTTP.** The system copies the file to the connection itself.
+  - With JDK 21, two processors and files of 100 KiB: 19,000 a second before, 35,000 now.
+  - A client that takes less than 64 KiB of a longer answer in a minute is cut off. Before, the limit was 16 KiB.
+- **On Java 24 or later, `Server` answers about 1.7 times as many short requests per second.** Short handlers run on the connection's virtual thread.
+  - With JDK 25, two processors and 1000 connections: 45,000 a second before, 68,000 now.
+- **`Csv::stringify` takes rows of any values**, such as `[["Ann", 300], ["Bob", null]]`; a null is an empty cell.
+  - Before: only strings (E0005).
+- **`val [a, b] = xs` and `val {a, b} = p` say what to write:** `val (a, b) = ...`.
+- **Compiling very large programs is about 8% faster.** Onion's own sources, 131,000 lines, take 6.9 s instead of 7.5.
+- **A syntax error says which bracket was not closed, by line and column.**
+  - For a missing `}`, the indentation tells which block it belongs to.
+  - A `)`, `]` or `}` left over from an earlier error is no longer reported as an error of its own.
+- **`def f(x: Int, y)` and `def f(x: Int) Int` say what is missing:** the type of `y`, and the `:` before the return type.
+- **The VS Code extension 1.5.0 colours `re"""..."""` and `sql"""..."""` over several lines.**
+- **`response.status(201)` gets the hint `did you mean: withStatus(Int)`.** Any method `withX` that takes the arguments is named where `x` takes none.
+- **About 40 forms from other languages now get an error that says what Onion writes.**
+  - Operators: `2 ** 3`, `1 < x < 5`, `"a" to 1`, `x := 1`, `a <=> b`.
+  - Names: `nil`, `True`, `len(xs)`, `m.entries`, `Array[Int]`.
+  - Forms: `{"a": 1}`, `|x| x + 1`, `(Int, Int)` as a type.
+- **`Yaml::stringify` is about ten times as fast, and `Yaml::parse` three times.** The results are the same.
+- **`DateTime::parse` is over twice as fast for a time with `Z` or an offset, and five times for a date alone.**
+
+### Fixed
+
+- **A `syntax` pattern takes a bare comma between two variables: `two!(a:Expr[T], b:Expr[T])`.**
+  - Before: syntax error, expecting `<ID>`; only `","` worked.
+  - Now: a bare `,` is the same as `","`.
+- **An `Xml.Element` built from text pieces equals the same XML read back.**
+  - Before: `new Xml.Element("a", ["x", "y"])` was not equal to `Xml::parse("<a>xy</a>")`.
+  - Now: adjacent text joins and empty text drops, so `nodes()` is `["xy"]`, as the parser gives.
+- **`Url::parse("http://my_service:8080/")` and `Url::parse("https://例え.jp/")` give a `Url`.**
+  - Before: null, and `Url::of` threw "not a URL with a scheme and a host".
+  - Now: `host()` is `my_service` / `例え.jp`, and `port()` reads the port that is written.
+- **`xs << 1` on a `List[Long?]` adds a `Long`.**
+  - Before: it stored an `Int`, and reading the element threw a `ClassCastException`.
+- **`new Monoid[Int] { def plus(a: Int, b: Int) = a + b }` finds its return type.** It was E0051 for a method that takes a `T` read as a number.
+- **`array.clone()` has the type of the array, as in Java.** Before, it was an `Object` and needed a cast.
+- **An imported class wins over a hidden class of the standard library.** `CsvSource` of JUnit was E0015, because `onion` has an internal class of that name.
+- **A method in `extension[T] T[] { ... }` runs its body.**
+  - Before: the body was dropped without an error. The method did nothing and returned `0` or `null`.
+- **An exception of your own can leave its cause out.**
+  - `class DeployFailed(msg: String, cause: Throwable? = null) extends RuntimeException(msg, cause)` compiles. Before: E0021.
+- **`foreach line in text.lines()` knows that `line` is a `String`.** Before, it was an `Object`. The same for other Java streams.
+- **`stack.removeLast()`, `queue.pop()` and `xs.remove(0)` on numbers no longer warn (W0015).** They throw when there is no element; they never give `null`.
+- **`9.downTo(0)` and `0.until(9)` say what Onion writes:** `(0..n).reversed()` and `a..<b`.
+- **`names?.map { n -> n.trim() }` works on a nullable array.** Before: a `VerifyError` when the program started.
+- **`f(m[key]!!)` no longer warns W0015** when `f` takes an `Int`. `!!` has already checked the value.
+- **A broken top-level `val` gives one error.** A function that reads it no longer adds an E0002.
+- **E0002 says when the name is declared further down.** Before, it only said that the name was not found.
+- **More hints for names of other libraries:** `Db::open`, `db.execute`, `Server::listen`, `Http::fetch`, `map.each`, `text.json()`.
+- **`i++` and `i--` work on a number from a `Pair`.** `var (i, j) = new Pair(0, 0)` followed by `i++` was E0001; `i += 1` already compiled.
+- **`if`, `match` and `try` give a `Double` when one is wanted, also with `xs.sum` in one branch and `3` in another.**
+  - Before: E0000, `Double` expected but `Number` used.
+- **`case re"..." =>` takes a `String?`.** A null matches no pattern. Before: E0000, also after `case null =>`.
+- **A mistake inside `#{...}` no longer hides the errors after it, nor causes one of its own.**
+  - Before: `"#{x:>5}"` in a `case` also reported the next `case` as a syntax error.
+- **`handlers[name](x)` calls the function that a variable chooses.**
+  - Before: `name` was read as a type argument, E0003. Only `handlers["add"](x)` worked.
+- **`m["vip"] == true` compiles when the value is an `Object`.** A `Char` compares too. Before: E0001.
+- **`bits.bitCount()` is told that `bitCount` is static** and called as `Int::bitCount(...)`. Before: a missing argument.
+- **One mistake in a nested lambda is one error.** `rows.map { row -> row.map { n -> n.nope() } }` also reported `row.map`.
+- **`xs.fold(d) { best, x -> x }` compiles in a method of `T extends Comparable[T]` when `d` is a `T?`.** Before: E0000.
+- **A refused connection says where it tried to go:** `could not connect to 127.0.0.1:8080`.
+  Before: `ConnectException` with no message.
+- **More names of other languages get a hint:** `0o17`, `255.toString(16)`, `Env::get`, `Rand::int`, `Proc::sh`.
+- **`new R(new TreeMap(), [])` is an error when the second parameter is a `Set`.**
+  - Before: it compiled, and the program stopped later with an `IncompatibleClassChangeError` or a `VerifyError`.
+  - Now: E0021, which names the argument and its type.
+- **Compiling a large program that has a contract or its own `Shape` class no longer takes minutes.** With 131,000 lines, the checks after code generation took 80 s, now 2.
+- **An enum constant can be an SQL parameter.** It is written by its name, as `queryAs` reads it. H2 used to refuse it.
+- **A call with the wrong arguments to a local function or a function value names the function's type.**
+  - Before: `(String, Int) -> Object.call(String) is not found`.
+- **Threads that share one `Db.Conn` no longer lose updates.**
+  - Before: a rollback on one thread also undid what another thread had just written.
+  - Now: a call waits until another thread's transaction has ended, and fails after 30 seconds. `Db::pool` is still the way to work in parallel.
+- **A parameter with a default may stand before a `T...`: `def log(text: String, level: Int = 1, tags: String...)`.**
+  - Before: `log("up")` was E0005. Now `level` is 1 and `tags` is empty.
+  - It holds for functions, methods, constructors, extension methods and compiled libraries.
+- **More forms of other languages get a hint that says what to write.**
+  - `val P(x, y) = p`, `foreach P(x, y) in ps`, `if val P(x) = p`, `a, b = b, a`, `val a = 1, b = 2`, `xs: Int*`, `println(a, b)`.
+- **`onion doc` writes `Int` and `Long[]` as the source does.** Before: `int` and `long[]`.
+- **The standard library reference says which string calls run Java's own method, in one table each.**
+  - `Strings` and `Regex` had long notes on this. The `Regex` one listed calls that never compiled, such as `s.findAll(p)`.
+  - `Hash::sha256(text)` and the other digests take a `null` text; the page said they did not.
+- **`commands["square"] = x -> x * x` needs no parameter type.** The value is read against what the map, list or array holds. It holds for `xs << (x -> x + 1)` and `m["a"] = new Pair(circle, 1)` too.
+- **`rows << [1, 2.5]` puts Doubles into a `List[List[Double]]`.** Before, the 1 stayed an `Int`, and reading it as a `Double` failed at run time.
+- **`catch` and `finally` may start a line after the `}`.** Before: a syntax error.
+- **`shapes[name] ?: new Circle(1)` runs when `Shape` and `Circle` are classes of the same program.** It compiled, and the program then stopped at once with a `VerifyError`.
+- **`if k in m { val n: Int = m[k] }` no longer warns (W0015).** `m.containsKey(k)` and `m[k] != null` settle the lookup too.
+- **A missing key says so.** The NullPointerException of `m["b"] + 1` now suggests `m[key] ?: default`.
+- **`case [] =>` matches an empty `List[String]`.** Before: E0000, `List[Object]` is not `List[String]`.
+- **`doubles.addAll([1, 2])` compiles and stores `1.0` and `2.0`.** Before: E0005.
+- **A runtime error in the value of a top-level `var` or of a field names its own line.** Before: the line of the statement before it, or none.
+- **A runtime error shows the top-level statement that led to it:** `called from report.on:12`. A step inside a lambda reads `(lambda)`, no longer `(call)`.
+- **When a `static val` fails, the report shows what went wrong.** Before: only `ExceptionInInitializerError`, or a raw JVM trace.
+- **`onion script.on` sets a class up when it is first used, as `java` does.** Before: a failing `static val` in any class stopped the script before its first line.
+- **No false W0015 for `xs.fold(0) { ... }`** when the lambda has a loop, nor for a local `var n = queue.poll()!!`.
+- **`val r: Result[Int, String] = xs.fold(Result::ok(0)) { r, x -> ... }` compiles.** The declared type now fills what an argument leaves open.
+  - Before: E0000, because `Result::ok(0)` does not say what its error is.
+  - The same holds for `Option::none()`, `Result::ok([])` and `pick(Result::ok(1)) { Result::err("x") }`.
+- **`val b: Box[List[Int]]? = new Box([])` compiles**, as it does without the `?`. It was E0000.
+- **`extension[T] T { ... }` adds a method to every value.**
+  - Before: the block compiled, but no call found its methods (E0005).
+  - Now: `[1, 2].also { xs -> println(xs) }.size` works. A bound narrows it: `extension[C extends Comparable[C]] C`.
+- **`extension String? { ... }` runs on a null.** `name.orText("none")` needs no check first when the receiver is written with `?`. Before: E0005 or E0070.
+- **`foreach x in xs` over a `List[Int]` field no longer warns (W0015) that `x` may be null.**
+  - It holds for `class A(val xs: List[Int])`, for a record's list, and for a field its class fills itself.
+  - A field that is given a list Java made still warns.
+- **A record with an unknown type in it is reported once.** Every `case P(a, b)` on it added an E0046, "has 0 fields".
+- **`n.toHexString` without parentheses points at `toRadix(16)`,** as `n.toHexString()` does.
+- **`db.query(sql, [a, b])` says how to pass the values:** one by one after the SQL, or `values...` for a list.
+- **`onion fmt` keeps an escape as you wrote it.** `"\uFEFF"` was written back as the character itself.
+- **`events.fold(new Empty()) { s, e -> evolve(s, e) }` compiles when `evolve` returns the shared type.**
+  - Before: E0000, and the start had to be written `new Empty() as State`.
+- **`val n: Int? = firstOf { null }` compiles.** Before: E0000, the lambda was taken to give an `Object`.
+- **Two extension blocks for different function types work together**, such as `(Int -> Int)` and `(String -> Boolean)`. Before: E0102.
+- **`new Ex.Bin(1, 2) match { case Bin(l, r) => .. }` finds `Bin`.** Before: E0003, when the value's type was the case itself.
+- **A function's name settles type arguments:** `new Machine(State::DRAFT, step)` and `kept(size)` compile.
+  Before: E0066 or E0005, and you wrote the types or a lambda.
+- **A private member of a generic class gets the right hint.** It said that the class is not Onion source; now it says to
+  move the member under `public:`.
+- **A `Runnable` lambda may end in a generic call.**
+  - Before: `test("x") { retry.run { println(1) } }` was E0000, "type Object is expected, but type void is used".
+  - Now: the result of the last call is dropped, as in any other `void` body.
+- **A generic function or class of your own no longer warns W0015 for nothing.** `val n: Int = locked { 1 }` with
+  `def locked[T](body: () -> T): T`, or `new Box(3).value`, was said to be possibly null. A function that may return
+  `null` still warns.
+- **`if t is Node` keeps the type arguments of `t`, as `case n: Node` does.**
+  - For a `t: Tree[Int, String]`, `t.v().length()` compiles inside the `if`. Before: E0000 or E0057.
+  - `xs is List` for an `xs: ArrayList[Int]` no longer forgets that it is an `ArrayList`.
+- **After `if shape is Closeable`, `shape` is still a `Shape` too.** `shape.area()` compiles beside `shape.close()`,
+  and it may be passed on as either. Before: E0005.
+- **No W0015 for a generic method that calls itself on another object**, such as a `fold` that goes on with `tail.fold(f(init, head), f)`.
+- **No W0015 for `foreach n in free(row) { cells[n] = n }`** when `free` is a function of your own whose `List[Int]` can hold no null.
+- **`result.ifErr { }` and `result.value()` name Onion's method** (`forEachError`, `getOrThrow`).
+- **`http"#{base}/users"` is W0013.** The text of such a literal is raw; write `http("#{base}/users")`.
+- **More errors say what Onion writes instead.**
+  - `require(ok, "...")`, `error("...")`, `TODO()`, `sorted(xs)`, `enumerate(xs)`, `zip(xs, ys)`, `open(path)` and `1 if c else 2` have hints.
+  - `#{n,04x}` and `#{x,.2f}` say that a format goes after `:`.
+  - A mistake inside `#{...}` no longer gets a hint about enum constants.
+- **`foreach i in xs.reversed()` over a `List[Int]` has no false W0015.** The same holds for `xs.subList(0, 2)`.
+- **An empty method that a subclass can override no longer warns about its parameters (W0006).**
+  `def onEnter(state: String): void {}` is a hook, with nothing to use them in.
+  The same goes for a method with a body in an interface.
+- **`Stats::percentile` no longer loses digits it could keep.** The percentage is divided last.
+- **Java's collectors take a function by its name.** `Collectors::summingInt(Emp::pay)`, `Comparator::comparingInt(Emp::pay)` and `Collectors::toMap(Emp::name, Emp::pay, (a, b) -> a + b)` compile.
+  - Before: E0005 or E0001. A lambda with written types, `(e: Emp) -> e.pay()`, failed the same way.
+- **`Collectors::groupingBy(Emp::dept, Collectors::summingInt((e) -> e.pay()))` knows what `e` is.**
+- **A lambda copes with the null that Java passes for a number.** `map.compute(k, (key, n) -> (n ?: 0) + 1)` counts, and `future.handle((n, error) -> ..)` runs after an error.
+  - Before: E0001 for the check, or a NullPointerException before the lambda began.
+- `f(new Box(1))` finds `f(Box[Object])` when there is another `f`, as it did when there was only one.
+- **`Collectors::groupingBy(e -> e.length(), () -> new TreeMap[Int, Long](), Collectors::counting())` compiles.** A `() -> ...` beside a lambda without parameter types was E0005.
+- **`IntStream::range(0, 3).mapToObj(i -> "#{i}")` compiles.** The result type of an `IntFunction` was not worked out: E0000.
+- **Hints:** `flags & MASK == 0` needs parentheses; `n.toString(2)` is `n.toRadix(2)`; a Java `Predicate` goes to `filter` as `p::test`; `f(x)::m` is a lambda.
+- **A class may implement a Java method with a nullable result: `override def call(): String? = null`.**
+  Before: E0000, although Java's own type does not say whether null is allowed. An Onion interface that says
+  `String` still wants `String`.
+- **`m.map { k, v -> ... }` compiles for a `Map[Int, ?]`,** as `xs.withIndex` gives for a `List[?]`. Before: E0000, "type ? is expected".
+- **`cell.value = text.toDoubleOrNull() ?: text` compiles where `value` is an `Object?`.** Before: E0001; only `Object` was taken.
+- **Hint:** `{ (a: Int, b: Int) -> ... }` points at `{ a, b -> ... }`.
+- **Hint:** `if c { a } else b` asks for a block after `else`. It used to ask for an `if` that was there.
+- **`(x: Int?) -> { if x == null { return "none" }; "v" + x }` compiles.** Before: E0001, `==` between `Int` and `null`.
+  - A null check inside a lambda no longer counts for a later variable of the same name.
+- **`bind(Clock::class) { new FixedClock() }` compiles for a `bind[T](c: Class[T], make: () -> T)`.**
+  - Before: E0000, because the lambda alone was a `() -> FixedClock`.
+  - Now: the other arguments decide `T`, and the lambda is typed for it. `firstOr(longs) { 3 }` works too.
+- **`people.sort(Comparator::comparing(p -> p.age()))` needs no type for `p`.**
+  - Before: E0004 or E0052. Now the method that takes the comparator says what `p` is.
+  - The same for nested collectors, `Collectors::groupingBy(s -> s.length(), Collectors::mapping(..))`, and for functions of your own.
+- **A function held in a field takes `x -> x + 1`.** Before: E0052.
+- **A call of a function that does not exist says so.** `sortBy(xs) { x -> -x }` is E0005, no longer E0052 about `x`.
+- **A null check holds for a `var` inside a lambda.** `() -> { var n = first; while n != null { n = n.next } }`
+  compiles, and so does the same loop in a method of `new T { ... }`. Before: E0070.
+- **`new Grid(rows.map { _ -> [] })` compiles where `Grid` takes a `List[List[Int]]`.**
+  - Before: E0021 or E0005, unless the list was put in a typed `val` first.
+  - Now: the lambda's result takes the type of the parameter.
+- **`xs.map { _ -> null }` no longer warns that `Object` is not nullable (W0012).** Nobody wrote that type.
+- **`val n: Int = result match { case Ok(v) => v; case Err(_) => 0 }` no longer warns (W0015).** The same goes for
+  `Future.await()`, `Retry.run { }`, `Cache.get(key) { }`, a map's `fold`, and `counts.getOrDefault(k, 0)`.
+- **`r.fold(e -> [], xs -> xs)` compiles: the results of two lambdas join, as the branches of an `if` do.**
+  - Before: E0000, `List[Object]` against `List[Int]`. The same for `Result::err(e)` beside `Result::ok(x)`, `0` beside `2.5`, and a lambda that only throws.
+  - A lambda that gives `null` makes the result nullable: `r.fold(e -> null, x -> x)` is an `Int?`.
+- **Lambdas that do not agree are reported once, not twice.**
+- **`q.add(Option::none())` compiles inside a generic class or function,** where `q` is a `List[Option[A]]`.
+  Before: E0000, `Option[Object]` instead of `Option[A]`. `Result::err("late")` as well.
+- **An error on a call with a lambda says which argument is wrong.** Before, `b(3, x -> x + 1)` was shown as `b(Int)`,
+  sometimes with the hint that the lambda is missing.
+- **A local `val` with an error hides a top-level one of the same name.** Before, each use of it was checked against the
+  outer one, with an error of its own.
+- **No W0015 for `fs.fold(1) { x, f -> f(x) }`** when each `f` returns an `Int`.
+- **No W0012 for `case null => null` in a `match` whose value may be null,** when the other cases give unlike types.
+- **Hints:** `{ [a, b] -> ... }` points at `{ (a, b) -> ... }`; `new Thread { work() }` points at `new Thread(() -> work())`.
+- **The language server no longer fills the memory while you edit.** It kept the result of every earlier check. In a project of 9,000 lines, 200 edits left over 2 GB behind, now about 25 MB.
+- **A string with many `#{}` compiles at once.** With 30 of them, compiling took a minute; with 40, it did not end.
+- **Very large sources compile, or the error says what is too large.**
+  - A string over 64 KB, 6,000 terms in a row and 5,000 nested brackets now compile.
+  - Before: `StackOverflowError` or I0000.
+  - What the JVM cannot hold, such as 64 KB of code in one method, is E0132 at that method.
+- **An error in a very long line shows only the part around it.** The whole line was printed, even one of 100,000 characters.
+- **`find`, `contains` and `indexOfFirst` stop at the hit on every `Iterable`.** They read all of it first, so one without an end never answered.
+- **A call of a function value says which argument is wrong.** `g("a")` for a `List[String] -> Int` named only the types before.
+- **`memo.getOrPut(n) { ... }` no longer warns W0015** when the block gives a number.
+- **A call on a value typed `Object` gets a useful hint.** Before, `json["a"]` was answered with "did you mean: wait".
+- **A pattern with one name twice, such as `P(a, a)`, is E0007.** Before, the compiler failed with I0000.
+- **Comparing an `Object` with a number has no effect.** A `tool` that did so got E0077 for `unknown`.
+- **A `List[Int?]` goes to a function of `Iterable[T?]`.** Before: E0000, for each primitive type.
+- **`extension Iterable[Int?]` and `extension Iterable[String?]` may stand in one file.** Before: E0102.
+- **A local `void` function may `return` early.** Before, the `return` was E0020 when the function
+  called itself or ended in an expression with a value.
+- **A type error inside an argument is always reported.**
+  - Before: `f(f(if c { val n: Int = "s"; 1 } else { 2 }))` compiled without a message.
+  - Now: E0000 points at the line, however deep the call is nested. Code that hid such an error stops compiling.
+- **`"a" == f()` is E0001 when `f` returns nothing.** It was an internal compiler error.
+- **A bare `return` where a value is due says which type is missing.** The message said that the method cannot return a value.
+- **A generic call that only throws can be a branch or a default value.** `if c { 1 } else { (do[Option] { ... yield (throw e) }).get() }` failed with a `VerifyError`.
+- **A script may hold a `//> using` line in a `"""` text.** It was refused as a directive after code.
+- **`ages[name] match { case 30 => ...; case _ => ... }` takes the `_` case for an absent key.**
+  - Before: a NullPointerException. `ages[name] == 30` was already false.
+  - `case null =>` beside `true` and `false`, or beside all constants of an enum, needs no `case _` either.
+- **`case Pair(id, name)` on a `Pair[Int, String]?` gives `id` and `name` their types.** Before: both were untyped, and
+  `name.trim()` was E0005.
+- **A case of a `match` statement may end in any `if`:** `case "add" => { if n > 0 { xs << n } else { println("no") } }`
+  was E0000, because the branches give different things. Nothing takes the value, so it does not matter.
+- **`case WEEKLY if n > 1 =>` matches an enum constant.** Before, the guard made it E0002, and `Freq::WEEKLY` was needed.
+- **A range of dates is an `Interval[LocalDate]`,** so a method that takes one accepts `from..to`.
+- **A misspelled library method names the one meant.** `xs.fitler { ... }` and `s.capitlize()` now say `did you mean: filter` and `capitalize`. Before, only the class's own Java methods were suggested. Your own `extension` methods count too.
+- **`s.afterLast("/")` suggests `substringAfterLast`:** where nothing is close, the only name that begins or ends with yours is shown.
+- **A bare `PI`** (E0002) says `Math::PI`.
+- **`count == 1` is true when `count` is a `Long?` that holds 1.** Before, a nullable number never equalled a number of another type. The same for `Double?`, `JLong` beside `JInteger`, and `!=`.
+- **`case 1 =>` works on a `Long?` or a `Double?`.** Before, the program compiled and then failed with an invalid type cast. It also works on an `Object?`; before, that was E0000.
+- **`price * 2` works when `times` takes a `Double`.** The class compiled and the JVM refused it, or the compiler
+  stopped with I0000. The same goes for `plus(n: Long)`, `m[1]`, and Java's `DayOfWeek::MONDAY + 1`.
+- **Deeply nested calls compile at once.** 14 nested calls with a mistake inside took half a minute, and 30 nested `Math::max` calls never ended.
+- **`t[1L]` and `new Int[2L]` are E0000.** They compiled, and the program stopped with a `VerifyError`.
+- **`3 match { case P(n) => ... }` and `case n: Long` for an `Int` are E0000** instead of a `VerifyError`.
+- **`f(a, return)` in a `try` with resources runs.** The JVM refused the class.
+- **`return` in the arguments of `extends Base(...)` is E0020** instead of a `VerifyError`.
+- **These no longer end in an internal error (I0000):**
+  - `foreach` over something that cannot be looped over;
+  - `x ?: call()` where the call returns `void`;
+  - `throw` as an element of a list or an argument of `fold`.
+- **A nested call takes the declared type, as in Java.**
+  - `val m: Map[String, List[Order]] = orders.stream().collect(Collectors::groupingBy(o -> o.name(), Collectors::toList()))` compiles.
+  - Before: E0000, because `toList()` gave a `List[Object]`.
+- **One mistake gives one error.** A last `match` or `if` on a value that failed no longer adds E0067.
+- **No false W0015** for the parts of `var (a, b) = pair` when the variables are never reassigned.
+- `@Volatile var` names the modifier to write, `volatile var`.
+- **`new Pair(rows, [])` says how to go on.** The error (E0066) names the type parameters and shows the form
+  `new Pair[A, B](...)`; an empty `[]` does not say what it holds.
+- **`val name: String? = option.fold(() -> null, x -> x)` compiles.** Before: E0000, `String?` expected but `Object` used.
+- **A `T?` in a generic interface can be implemented for a number.** `record User(id: Long?) conforms Entity[Long]`
+  compiles when `Entity[I]` declares `def id(): I?`. So does a parameter, `def set(i: Long?)`.
+  Before: E0000, "type Long? is expected, but type Long? is used", or E0037.
+- **`val (sql, args) = query.build()` works at the top level of a script,** as `val args = ...` does. Before: E0007.
+- **`val x: Object = if c { true } else { 1.5 }` compiles.** It was E0000. In a lambda that gives an `Object` the same
+  branches compiled, but the value was lost and the lambda gave null.
+- **`xs.fold[List[Line]]([]) { acc, x -> ... }` uses the written type for `acc`.** It was ignored, and the error asked for it.
+- **A type that only a bound mentions is worked out:** `T` in `def first[T, C extends Iterable[T]](c: C): T?`.
+- **`case Empty =>` is the case `Empty` in a type that has `isEmpty()` too.** It was taken for that getter (E0000).
+- **`while (line = r.readLine()) != null { line.length() }` compiles at the top level of a script.**
+  - Before: E0070 inside the loop. In a function it already worked.
+- **One mistake in a call gives one error.** `["a"].sum` said E0119 and then that `sum` does not exist; now it says E0119 alone.
+- **Calling a function kept in a record or a field with the wrong number of arguments names its type.**
+  - Before: `p.run(1, 2)` said "it takes no arguments".
+  - Now: `a function of type Int -> Int does not take (Int, Int)`.
+- **`while (var line = next()) != null` and `if (val x = f()) != null` show how to write it.** Before, the hint was to quote `var` as a name.
+- **One mistake in a declaration no longer gives an error for each use of the name.**
+  - `q = [1]` without `var`, `val xs: List = []` without type arguments, and a top-level `var (a, b) = ...` whose value fails are each one error.
+- **"did you mean" no longer offers `t` for `q`.** Two one-letter names have nothing in common.
+- **A class calls the file's own `parse`, not the one of `Csv`.**
+  - Before: a method calling a top-level `def parse(..)` of its file silently got `Csv::parse`, which every file imports. Likewise `max`, `split` and other default names.
+  - Now: the file's functions come first, as they already did at the top level.
+- **E0037 says when the method is there but private.** Members before the first section are private, so `class A conforms Shape { def area(): Double = 1.0 }` implements nothing until `public:` stands before `area`.
+- **A function called wrongly from inside a class shows its parameters** and the argument to mend, as a call from a function did.
+- **`class M(c: String) { val s = c.trim(); public: ... }` on one line gets the hint about the field's type,** no longer one about return types.
+- **`c as Int` with a `Char?` gives the character's code.** Before: `ClassCastException` at run time.
+- **An error inside a lambda passed to `new T(...)` is reported alone.** Before: E0052 followed for each of the lambda's parameters.
+- **`if n == null { return }` settles a `var` that was assigned more than once.** It holds until the next assignment, as inside `if n != null { ... }`.
+  - Before: `n.length` after the check was E0070.
+- **`Math::max(id(1), 2)` is `2`, not `2.0`.** A number that a generic function returns keeps its type when an
+  overload is chosen. The same goes for `f(1, Option::some(1))`.
+- **The element of a `[null]` can be passed on.** `new T([null][0])` compiled, and the JVM refused it.
+- **`null match { ... }` compiles.** It was E0000 or an internal error.
+- **`id(f())` with an `f` that returns `void` is E0005** instead of an internal error.
+
+- **A name bound by a `case` inside a nested generic call is read correctly.** Some such programs compiled, and
+  the JVM refused them with a `VerifyError`.
+- **`r?.path` keeps the type arguments of `r`.** It covers a field and a method without parentheses.
+  - Before: with `r: Route[String]?`, an element of `r?.path` had the type `N`, and `r?.path?.map { s -> s.length }` was E0057.
+  - Now: it is a `String`, as in `r.path`.
+- **`e?.message()` works as `e.message()` does.** It was E0005; only `e?.message` and `e?.getMessage()` compiled.
+- **`names << name` compiles for a `List[String?]` and a `String?`.** It was E0070, while `names.add(name)` worked.
+- **`text * n` repeats when `n` came out of a list, a map or a `Pair`.** Before: E0001, because the number was boxed.
+- **`xs + 3`, `re"x".findAll(s)`, `val d: BigDecimal = 0.5` and `val a: Int[] = [1]` say what to write instead.**
+- **`Server` no longer keeps some requests waiting for seconds when hundreds of clients send without a pause.** With more than 64 connections, each lets the others go first after every answer.
+  - With JDK 21, two processors and 400 such connections: 1 in 100 answers took about a second, now about 20 ms.
+  - It answers at least as many requests per second as before.
+- **On Java 24 or later, long calculations in `Future::async` no longer stop the server from answering.**
+  - Before: with one for each processor, every request waited until they were done.
+  - Now: the server adds threads within about half a second.
+- **`val s: Set[Long] = [1, 2].toSet` compiles, and so does an empty `[].toSet`.**
+  The elements take the type expected of the set, as in a list. Before: E0000, or E0005 as an argument.
+- **A `match` that gives a `Map[?, ?]`'s value or `null` no longer warns.**
+  W0012 told you to declare the type as `??`.
+
+- **`tokens + [new At(new End(), i)]` types the literal as the list beside it.** Before: E0001. Maps and sets too.
+- **A generic method can be called where a type parameter of the same name is in scope.** In a method with its own `B`, `pair(b).map { p -> p.first() }` was E0000 when `map` names its result `B` too.
+- **`#{name:<8}` says how to pad:** `#{name,-8}`.
+- **A null sort key comes first.** Before: a NullPointerException.
+- **`import { java.util.* }; println(1)` on one line parses.**
+- **A name whose declaration failed causes no more errors in the lambdas that read it.**
+  - Before: `val d = bogus(1)` followed by `xs.filter { n -> n == d }` also reported that `filter` was not found.
+  - Now: only the error in the declaration is reported.
+- **An array passed where a `List` is wanted gets a hint to write `.toList`.**
+- **An `extension` method with a `T...` parameter takes any number of arguments.** `"a".tag("b", "c")` was E0005 for
+  `def tag(xs: String...)`. So does a record: `new Tags("a", "b")` for `record Tags(names: String...)`.
+- **`new Int[] {xs[0], 1}` takes a number read out of a list.** It was E0000, `Int` expected but `Int` used.
+- **`a[1..3]` on an array needs no capability in a `tool`.** It was E0077, `unknown`.
+- **`(0L..<n).step(k)` takes as long as the list it gives, not as long as the range.**
+- **A text where a `List[String]` is wanted, as in `path + name`, gets a hint: write `path + [name]`.**
+- **`extension[T extends Object] List[T?] { ... }` is found on a list whose elements may be null.** Before: E0005.
+- **`xs.filterNotNull` works without parentheses.** Before: E0004, while `xs.filterNotNull()` compiled.
+- **`val o: Object = xs.sumBy { x -> x.price }` compiles, also inside a mixed list.**
+  - Before: E0119, as if the sum were an `Object`.
+- **`val seen: Set[N] = [].toSet` compiles for a type parameter `N`.** Before: E0000.
+- **`xs.fold([[]]) { acc, x -> ... }` takes the type it is declared to have**, such as `List[List[Int]]`. Before: E0000.
+- **`case n: JInteger => n + 1` has no false W0015:** a value that passed a type test is not null. For a `Boolean`,
+  the warning now suggests `x ?: false`, not `x ?: 0`.
+- **The hint for a `;` between enum constants also appears for `BASIC(new BigDecimal("9.99")); PRO(..)`.**
+- **`Toml::parse` works on Java 17 for a key inside a table.**
+  - Before: `NoSuchMethodError: java.util.List.getLast()`. Java 21 and later were not affected.
+- **`if pre() == null { return ... }` in a record holds for the next `pre()`.**
+  - Before: only `this.pre()` was known not to be null; the bare name was E0070.
+- **A `tool` may call `d.round()`, `n.abs()`, `xs.average()` and the other methods of numbers.** They counted as `unknown`, so the tool got E0077.
+- **A script with `tool`s and a plain `val path = "tasks.json"` is a command-line program.**
+  - Before: it ran the `val`, ignored its arguments and ended without a word.
+- **A trailing lambda also skips a defaulted `List`, `Set` or other interface before it.**
+  - Before: with `def task(name: String, deps: List[String] = [], body: () -> void)`, the call `task("clean") { ... }` was E0005.
+- **`xs << 1` is an error for a `List[T]` of the method's own `T`,** as `xs.add(1)` is (E0000). So is `this + 1` where
+  `plus` takes a `T`. Before, both compiled, and reading the list back threw a `ClassCastException`.
+- **An error about a type `R` that nothing has settled says what to write:** `ask[Long] { reply -> ... }`.
+- **`shape row = csv` gives one error with a hint.** Before, each component was also reported as unreadable.
+- **W0015 no longer warns for a value that cannot be null.** `foreach (i, x) in xs.withIndex()`,
+  `val (a, b) = pair`, `pair.first()` and `foreach x in xs` over a `List[Int]` parameter were reported.
+  A value that a Java call made is still reported.
+- **A backslash before a `u` is only an escape in a string: `file"C:\users\x"` and `// C:\users` compile.** Before, they were a syntax error at 1:1.
+- **A comment without its `*/` is named in the error.**
+- **E0070 says why a null check did not help.** `if head != null { head.next }` on a `var` field now shows the way out: `val t = head; if t != null { ... }`. Before, it only told you to check for null.
+- **A resource of `try` that does not compile is one error.** Before, each use of its name in the block was E0002 as well.
+- **`url.resolve("/a/../b")` gives `/b`.** A link that starts with `/` kept its `.` and `..`. Browsers take them away, as RFC 3986 says.
+- **A number out of a list or a map goes where a wider number is wanted.** `val n: Long = xs[0]` and `Math::sqrt(xs[0])` work for a `List[Int]`, as they do for a plain `Int`.
+  - Before: `counter.add(xs[0])` was E0005, "argument 1 is `Int`, and `Long` is wanted".
+  - It holds for arguments, variables, results, and elements of a `List[Long]` or `Map[String, Double]`.
+- **`f(1)` takes `f(x: Long)` when the other overload is `f(x: Object)`, as in Java.** Before: E0006. It also holds for Java's own, such as `sb.append(aByte)`.
+- **`enum Op { ADD, MUL; public: ... }` parses.** Java's `;` after the constants is allowed, and so is one after a constructor.
+- **A type argument written on a call reaches its lambda.** `actor.ask[Boolean] { f -> new Query(1, f) }` was E0021, because `f` was still a `CompletableFuture[R]`. Static calls already worked.
+- **A method of `extension[T] List[T]` takes only its own type arguments:** `xs.into[String]([]) { ... }`. Before, `T` had to be written too, or the call was E0034.
+- **`Yaml::parse` reads an integer beyond `Long`.** It is a `BigInteger`, as in `Json::parse`; before, it was "Invalid integer", even for text that `Yaml::stringify` wrote.
+- **`Yaml::stringify` writes what other YAML tools read back as the same value.**
+  - `"no"`, `"on"`, `"0x1F"`, `"1_000"` and `".inf"` are quoted. Before, PyYAML and others took them for a Boolean or a number.
+  - A control character is written as an escape. Before, it was lost when the file was read.
+  - A large number is `1.5E+10`. Before, `1.5E10` was a text to PyYAML.
+- **`Yaml::parse` reads a key with a lone `"`, as in `5" pipe: 3`.**
+  - Before: "found no colon".
+
+### Documentation
+
+- **Four more pages of the language guide read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.**
+  - They are Classes and Objects, Inheritance, Lambda Expressions and Collections.
+- **The pages for contributors read in twelve more languages.** Building from source, the development guide, syntax highlighting and the compiler's architecture showed English before.
+- **The compiler architecture page describes the compiler as it is.** It says what each phase does and which file to open. Before, it listed plans that are done and an error message Onion never printed.
+- **The error codes page reads in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.** Every code's cause and fix now reads in fourteen languages.
+- **The error code page reads in Chinese, Spanish, Portuguese, Korean, French, German and Russian.**
+  - Every code is there, with its cause and its fix.
+  - The section anchors are the same as in English, so an existing link works in every language.
+- **The error code reference is shorter and matches the compiler again.**
+  - `E0061` shows in a table which types each kind of shape reads.
+  - `E0070` lists the uses of a nullable value in a table. It says when a null check does not help a top-level `var`: when a function or a lambda also assigns it.
+- **The example pages read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian:** from the first programs to JSON, HTTP and tools.
+- **The first pages read in five more languages:** Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.
+  - Home, Installation, Hello World and Quick Start are translated; the other pages show English for now.
+- **The site search finds Turkish words** that start with `İ` or hold an `ı`.
+- **The pages for Java, Kotlin and Python programmers read in five more languages:** Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.
+- **Java Interoperability, Type Classes, Scripting and Macros read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.**
+- **The first six pages of the language guide read in five more languages:** Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.
+  - They are Overview, Basic Syntax, Variables and Types, Null Safety, Control Flow and Functions.
+- **The LLM battery and Effects pages read in Chinese, Spanish, Portuguese, Korean, French, German and Russian.**
+  - The LLM page shows a `tool` that calls Claude, and what `--plan` prints for it. It said that the compiler did not read the battery's effect table yet; it does.
+  - The Effects page is shorter, and lists the effects in a table.
+- **The guide to 1.0 is a set of tables you can look things up in, and reads in twelve more languages.** It lists what you wrote, what happens now and what to write. Changes that give no error have their own table.
+- **The language specification, Effects and the LLM library read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.** These pages now read in fourteen languages.
+- **More pages are in the seven new languages: the project commands, compiler, script runner, REPL, language server and CI.**
+- **Shapes and Tools read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.**
+- **The language specification reads in Chinese, Spanish, Portuguese, Korean, French, German and Russian.**
+  - It is shorter, and its keyword list is complete.
+  - It no longer describes the retired `$` cast.
+  - Arguments run in the order they are written, everywhere; it named exceptions that no longer exist.
+- **The whole standard library reference is in seven more languages.** New are `Shape`, `Outcome`, YAML, TOML, XML, file watching and the WebSocket client.
+- **The `Shape`, `Outcome` and YAML sections are shorter and corrected.** A record that contains itself does have a JSON Schema.
+- **The standard library page reads in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.** Everything a user of Onion needs now reads in fourteen languages.
+- **More of the standard library reference is in seven more languages:** the HTTP client, `Url`, TCP sockets, threads, `Retry`, `Cache`, archives, settings, processes and command-line arguments.
+  - The other sections show English for now.
+- **`Config`, `Archive` and `Concurrent` are described in fewer words.** The page no longer says that Onion avoids virtual threads; for many tasks that mostly wait, it points to `Future::async`.
+- **The first half of the standard library reference is in seven more languages:** Chinese, Spanish, Portuguese, Korean, French, German and Russian.
+  - It covers the console, strings, files, collections, JSON, CSV, dates, random numbers, logs, tests and regular expressions.
+  - The other sections show English for now.
+- **`Rand::shuffle` is described correctly.** It returns a shuffled copy of a list; the page spoke of an array, and in Japanese of shuffling in place.
+- **The `Server` and `Db` reference is in seven more languages:** routing, uploads, HTTPS, metrics, limits, WebSocket, sessions, pools and schema migrations.
+  - The sections on `Shape`, YAML, TOML and XML show English for now.
+- **What is new in the library and the language reads in twelve more languages.** This covers `Terminal`, `Lazy`, ranges of dates and other values, running commands beside a script, and `List` parameters of a `main` or `tool`. These sections showed English before.
+- **REPL, Continuous Integration, Onion with an AI Agent and Script Runner read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.**
+- **Project CLI, Compiler and Language Server read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian.** With them, the whole Tools chapter reads in fourteen languages.
+- **The guides for working in Onion read in Traditional Chinese, Italian, Turkish, Vietnamese and Indonesian:** Testing, Debugging, Style Guide, Databases, Running in Production and Web Applications.
+
 ## [0.171.0] - 2026-12-24
 
 ### Breaking

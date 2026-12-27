@@ -184,6 +184,10 @@ private:
       val tested = re"\b(\w+)\s+is\s+([A-Z][\w.]*)\s*\z".matcher(before)
       if tested.find() { return hint("x is " + tested.group(2) + "(...)", "x match { case " + tested.group(2) + "(...) => ... }") }
     }
+    // `val x: Int | String`, `(x: Int | String)`: there are no unions of types without a name.
+    if found == "|" && !re"\|\s*null\b".matcher(sourceLine).find() && re":\s*[A-Z][\w.\[\], ?]*\z".matcher(before).find() {
+      return hint("x: A | B", "sealed interface AOrB` / `enum AOrB { case A(...); case B(...) }")
+    }
     if found == "," {
       val pair = ForPair.matcher(before)
       if pair.find() && !before.trim().startsWith("for") { return hint("for (" + pair.group(1) + ", ...) in m", "foreach (" + pair.group(1) + ", ...) in m") }
@@ -239,13 +243,23 @@ private:
       case "await" => return hint("await f", "f.await()")
       case "except" => return hint("except E as e", "catch e: E { ... }")
       case "match" => return if found == "{" { null } else { hint("match x { ... }", "x match { case ... => ... }") }
+      case "assert" => return hint("assert c", "Assert::isTrue(c)")
       case "data" => return hint("data P(...)", "record P(...)")
+      case "implements" => return hint("class A implements B", "class A conforms B")
       case "with" => return if re"\bclass\s+\w+".matcher(before).find() { hint("class A with T", "class A conforms T") } else { null }
       case _ => return null
     }
   }
 
   static def declaration(found: String, expected: String, before: String, sourceLine: String): List[String]? {
+    if found == "!" && expected == "\")\"" && Operand.matcher(before).find() { return hint("x!", "x!!") }
+    if found == "get" && expected.contains("def") { return hint("get x(): T", "def x(): T") }
+    if found == "=" && re"\benum\s+\w+\s*\{[^}]*\w\s*\z".matcher(before).find() { return hint("enum A { X = 1 }", "enum A(value: Int) { X(1) }") }
+    if named(found) != found && re"(?:^|[{;])\s*(?:(?:public|private|protected)\s*)?\z".matcher(before).find() {
+      // `int size();` in an interface, `public int size() { ... }` in a class.
+      val method = re"\A\s*\w+\s+(\w+)\s*\(".matcher(sourceLine.substring(Math::min(before.length(), sourceLine.length())))
+      if method.find() { return hint(found + " " + method.group(1) + "(...)", "def " + method.group(1) + "(...): " + named(found)) }
+    }
     if before.trim().isEmpty() {
       if found == "#" { return hint("# ...", "// ...") }
       if found == "--" && re"^\s*--(?:\s|$)".matcher(sourceLine).find() { return hint("-- ...", "// ...") }

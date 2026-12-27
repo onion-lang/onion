@@ -791,6 +791,12 @@ println(total())
       assertEquals(2, lines("var n = q.poll()!!\nwhile !q.isEmpty() { println(max(n, 1)); n = q.poll() }\nmax(n, 1)"))
       assertEquals(1, lines("var n = q.poll()!!\nval g = () -> { n = q.poll(); }\ng()\nmax(n, 1)"))
     }
+
+    test("a Java call on a collection Onion made hands on its elements") {
+      def lines(source: String): Int = warnings(compileWarnings(source), "W0015").size
+      assertEquals(0, lines("val xs = [1, 2, 3]\nvar t = 0\nforeach i in xs.reversed() { t += i }\nprintln(t)\n"))
+      assertEquals(0, lines("val xs = [1, 2, 3]\nvar t = 0\nforeach i in xs.subList(0, 2) { t += i }\nprintln(t)\n"))
+    }
   }
 }
 

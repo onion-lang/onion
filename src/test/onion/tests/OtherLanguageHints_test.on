@@ -274,6 +274,33 @@ public:
       assert(text(own + "val b = new B() < new B()\n").contains("Comparable[B]"))
       assert(!text(own + "val b = new B() < 1\n").contains("Comparable"))
     }
+
+    test("a call that takes another form here") {
+      foreach (source, says) in [
+        "[1].append(4)": "`xs << x`", "[1].at(0)": "xs[xs.size - 1]", "[1].len()": "`xs.size`", "[1].prepend(0)": "`[x] + xs`",
+        "[1].reduceRight { a, b -> a - b }": "xs.reversed().reduce", "[\"a\": 1].sortedByValue()": "e -> e.value",
+        "\"a-b\".partition(\"-\")": "s.split(sep, 2)", "\"ab\".isalpha()": "c.isLetter()", "\"12\".isDigit()": "c.isDigit()",
+        "5.0.format(\"%.2f\")": "x:.2f", "async { 1 }": "Future::async { ... }", "runCatching { 1 }": "Result::trying { ... }",
+        "new Pair(1, 2)._1": "first()", "new Pair(1, 2)._2": "second()", "Instant.now()": "import { java.time.Instant }"] {
+        assert(text("val r = " + source + "\n").contains(says), source + ": " + text("val r = " + source + "\n"))
+      }
+    }
+
+    test("a shape reads and writes text itself") {
+      val p = "record P(a: Int) { shape doc = json }\n"
+      assert(text(p + "val r = Json::parse(\"{}\", P::doc())\n").contains("`shape.parse(text)`"))
+      assert(text(p + "val r = Json::stringify(new P(1), P::doc())\n").contains("`shape.print(value)`"))
+    }
+
+    test("a declaration or a statement in another language's form") {
+      foreach (source, says) in [
+        "val x: Int | String = 3": "sealed interface AOrB", "val x = 3; assert x == 3": "`Assert::isTrue(c)`",
+        "class A implements Runnable { }": "`class A conforms B`", "class A { get x(): Int { 1 } }": "`def x(): T`",
+        "class A { public int x() { return 1; } }": "`def x(...): Int`", "interface A { int f(); }": "`def f(...): Int`",
+        "enum A { X = 1 }": "`enum A(value: Int) { X(1) }`", "println(x!)": "`x!!`"] {
+        assert(text(source + "\n").contains(says), source + ": " + text(source + "\n"))
+      }
+    }
   }
 }
 

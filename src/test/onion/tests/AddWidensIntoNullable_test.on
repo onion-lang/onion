@@ -1,0 +1,27 @@
+import { regression.ShellSuite }
+
+/** `xs << 1` stores the number the list holds, also when the list may hold null. */
+class AddWidensIntoNullableSpec extends ShellSuite {
+  def adds(declared: String, read: String, expected: String): void {
+    assertSuccess(expected, runScript("def main(args: String[]): String {\n  " + declared + "\n  return \"\" + (" + read + ")\n}\n", "None"))
+  }
+public:
+  def this {
+    test("an Int goes into a List[Long?] as a Long") {
+      adds("val xs: List[Long?] = []\n  xs << 1", "(xs[0] ?: 5L) + 1L", "2")
+    }
+    test("an Int goes into a List[Double?] as a Double") {
+      adds("val xs: List[Double?] = []\n  xs << 1", "(xs[0] ?: 5.0) + 1.0", "2.0")
+    }
+    test("an element of a List[Int] goes in widened") {
+      adds("val xs: List[Long?] = []\n  val ys = [4]\n  xs << ys[0]", "(xs[0] ?: 5L) + 1L", "5")
+    }
+    test("a row of values, and null, go in") {
+      adds("val xs: List[Long?] = []\n  xs << 1 << null << 3", "(xs[2] ?: 5L) + xs.size", "6")
+    }
+    test("a set finds what was added") {
+      adds("val s: Set[Long?] = new HashSet[Long?]()\n  s << 1", "s.contains(1L)", "true")
+    }
+  }
+}
+new AddWidensIntoNullableSpec().run()

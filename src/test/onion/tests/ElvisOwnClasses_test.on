@@ -1,0 +1,25 @@
+import { regression.ShellSuite }
+
+/** `shape ?: new Circle(1)`: two classes of the program itself share a superclass at run time too. */
+class ElvisOwnClassesSpec extends ShellSuite {
+  static val TYPES: String = "abstract class Ty { public: val k: Int = 4\n def n(): Int = 1 }\nclass H extends Ty { }\nclass K extends Ty { public: override def n(): Int = 2 }\ndef none(): Ty? = null\n"
+
+  def printed(program: String): String = captureScript(TYPES + program, "None", []).output().trim()
+
+public:
+  def this {
+    test("a subclass as the fallback: returned, called, read and passed on") {
+      assertEquals("2 2 4 2", printed("def f(t: Ty?, h: K): Ty = t ?: h\ndef g(t: Ty): Int = t.n()\n" +
+        "println(\"\" + f(null, new K()).n() + \" \" + (none() ?: new K()).n() + \" \" + (none() ?: new H()).k + \" \" + g(none() ?: new K()))\n"))
+    }
+    test("a value out of a map, and two classes that share one") {
+      assertEquals("2 1", printed("val m: Map[String, Ty] = [:]\ndef find(s: String): Ty = m[s] ?: new K()\ndef either(h: H?): Ty = h ?: new K()\n" +
+        "println(\"\" + find(\"a\").n() + \" \" + either(new H()).n())\n"))
+    }
+    test("arrays of them") {
+      assertEquals("2", printed("def all(a: Ty[]?, b: K[]): Ty[] = a ?: b\nprintln(all(null, new K[2]).length)\n"))
+    }
+  }
+}
+
+new ElvisOwnClassesSpec().run()

@@ -55,6 +55,10 @@ public:
         gen.pop()
         sink.visit(node.rhs())
         gen.visitLabel(end)
+        // The stack map knows no common superclass of two classes that are still being compiled,
+        // and calls `shape ?: new Circle(1)` an Object: say what it is.
+        val whole = AsmUtil::asmType(node.`type`())
+        if AsmUtil::asmType(node.lhs().`type`()) != whole || AsmUtil::asmType(node.rhs().`type`()) != whole { gen.checkCast(whole) }
       case _ =>
         throw new UnsupportedOperationException("binary operator " + node.kind())
     }

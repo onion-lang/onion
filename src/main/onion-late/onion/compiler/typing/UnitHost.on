@@ -221,15 +221,7 @@ public:
     val slots = AppliedTypeViews::paramArgs(method, subst, TypeSubstitution::noSubst())
     val out = new TypedAST.Term[params.length]
     for var i: Int = 0; i < out.length; i++ {
-      out[i] = params[i]
-      if TypeRelations::widensIntoBox(slots[i], params[i].`type`()) {
-        out[i] = OnionBoxingRules::boxForSlot(bodyContext.table(), params[i], slots[i])
-      } else if slots[i].isBasicType() && params[i].`type`().isBasicType() && slots[i] !== params[i].`type`() {
-        // `money * 2` where `times` takes a `Double`: an operator finds its method without converting for it.
-        out[i] = new TypedAST.AsInstanceOf(params[i], slots[i])
-      } else {
-        out[i] = OnionBoxingRules::widenedFromBox(bodyContext.table(), params[i], slots[i]) ?: params[i]
-      }
+      out[i] = adaptArgument(params[i], slots[i])
     }
     return out
   }

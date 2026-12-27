@@ -1,0 +1,30 @@
+import { regression.WarningSuite }
+
+/** A name bound by a type pattern has passed a type test: unboxing it needs no W0015. */
+class TestedPatternUnboxingSpec extends WarningSuite {
+public:
+  def this {
+    test("a type pattern gives a value that is there") {
+      assertEquals(warningMessages("""def t(o: Object?): Int = o match { case n: JInteger => n case _ => 0 }
+def u(o: Object): Boolean = o match { case b: JBoolean if b => { return b } case _ => true }
+println(t(3)); println(u(true))""", "W0015"), [])
+    }
+
+    test("a parameter from Java is still a guess, with a default of its type") {
+      val found = warningMessages("def x(b: JBoolean): Boolean = b", "W0015")
+      assertEquals(found.size, 1)
+      assert(found[0].contains("`x ?: false`"))
+    }
+
+    test("an empty set takes the type parameter around it") {
+      assertSuccess("2", runScript("""class Seen[N] {
+  val all: Set[N] = [].toSet
+public:
+  def add(n: N): Int { val one: Set[N?] = [].toSet; one << n; all << n; all.size + one.size }
+}
+def main(args: String[]): String = "" + new Seen[String]().add("a")""", "None"))
+    }
+  }
+}
+
+new TestedPatternUnboxingSpec().run()

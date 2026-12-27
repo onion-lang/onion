@@ -91,6 +91,10 @@ public:
       assert(file(path).csv(Order::doc()).defects()[0].toString().startsWith(path + ":2: id"))
       assertEquals(1, file(dir + "/none.csv").csv(Order::doc()).defects().size)
     }
+
+    test("rows of any values, a null as an empty cell") {
+      assertEquals(Csv::stringify([["Ann, B", 300], ["Bob", null]]), "\"Ann, B\",300\nBob,\n")
+    }
   }
 }
 

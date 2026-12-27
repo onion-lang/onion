@@ -112,6 +112,12 @@ final class OnionMatchExpressions {
     new Binding(NO_BINDINGS, null, null, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String](), false)
   static def single(name: String, tp: TypedAST.Type): Binding =
     new Binding(SINGLE, name, tp, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, new ArrayList[String](), false)
+  /** `case b: JInteger =>`: the name's value has passed a type test, so it is never null. */
+  static def tested(name: String, tp: TypedAST.Type): Binding {
+    val names = new ArrayList[String]()
+    names.add(name)
+    return new Binding(SINGLE, name, tp, new ArrayList[BindingEntry](), new ArrayList[TypedAST.Term](), null, names, false)
+  }
   static def failed(): Patterns = new Patterns(null, noBinding(), false, null, new ArrayList[TypedAST.Type]())
 
   def ref(bind: ClosureLocalBinding): TypedAST.Term = new TypedAST.RefLocal(bind)
@@ -669,6 +675,7 @@ final class OnionMatchExpressions {
   def guardInScope(guard: AST.Expression, binding: Binding, context: LocalContext): TypedAST.Term? {
     if binding.kind() == SINGLE {
       context.add(binding.name() as String, binding.bindingType() as TypedAST.Type, false)
+      foreach n in binding.names() { context.markKnownNonNull(n) }
     } else if binding.kind() == MULTI {
       foreach e in binding.entries() {
         context.add(e.name(), e.bindingType(), false)
@@ -847,7 +854,7 @@ final class OnionMatchExpressions {
           // The check is on the erased class; the binding recovers the scrutinee's type arguments (#311).
           val check: TypedAST.Term = new TypedAST.InstanceOf(host.asReference(ref(bind)), mapped)
           val bound = sel.specializeFromScrutinee(mapped, conditionType)
-          if introducesBinding(p) { binding = single(typePattern.name(), bound) } else { matched.add(bound) }
+          if introducesBinding(p) { binding = tested(typePattern.name(), bound) } else { matched.add(bound) }
           conditions.add(check)
         }
       } else if p is AST.BindingPattern {
@@ -1008,6 +1015,7 @@ final class OnionMatchExpressions {
     if binding.kind() == SINGLE {
       val tp = binding.bindingType() as TypedAST.Type
       val index = context.add(binding.name() as String, tp, false)
+      foreach n in binding.names() { context.markKnownNonNull(n) }
       varBinds.add(new onion.compiler.ClosureLocalBinding(0, index, tp, false, false))
     } else if binding.kind() == MULTI {
       foreach e in binding.entries() {

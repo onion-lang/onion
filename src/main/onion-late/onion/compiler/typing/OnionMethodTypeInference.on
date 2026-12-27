@@ -545,13 +545,13 @@ final class OnionConstraints {
       // Null actuals (untyped closures still being inferred) are skipped and keep positions
       // aligned (#256); an empty `[]`/`[:]` fixes nothing (#3530).
       for var i: Int = 0; i < formalArgs.length && i < args.length; i++ {
-        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && !(joins && host.isCollectionLiteral(args[i])) {
+        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && !(joins && host.isCollectionLiteral(args[i])) && !waits(args[i]) {
           unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
         }
       }
       // A literal's elements come last: they give way to what the other arguments fixed.
       for var i: Int = 0; joins && i < formalArgs.length && i < args.length; i++ {
-        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && host.isCollectionLiteral(args[i]) {
+        if args[i] != null && !host.isEmptyCollectionLiteral(args[i]) && host.isCollectionLiteral(args[i]) && !waits(args[i]) {
           inLiteral = true
           unify(formalArgs[i], typeOf(args[i]), callNode, false, false)
           inLiteral = false
@@ -591,8 +591,18 @@ final class OnionConstraints {
         }
       }
     }
+    // `[[]]` has its say where neither the other arguments nor the expected type had one.
+    for var i: Int = 0; !method.isVararg() && i < formalArgs.length && i < args.length; i++ {
+      if args[i] == null || !waits(args[i]) { continue }
+      val names = typeParamsIn(formalArgs[i], paramNames)
+      names.removeAll(inferred.keySet())
+      if !names.isEmpty() { unify(formalArgs[i], typeOf(args[i]), callNode, false, false) }
+    }
     readBounds()
   }
+
+  /** Whether an argument is `[[]]` in a call that is to give a known type: `val rows: List[List[Int]] = xs.fold([[]]) { .. }`. */
+  def waits(arg: TypedAST.Term): Boolean = host.expectedReturn() != null && host.holdsOnlyEmpty(arg)
 
   /**
    * What a bound tells of a variable that no argument mentions: `T` is `Int` in a `[T, C extends Iterable[T]]`

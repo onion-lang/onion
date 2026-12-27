@@ -201,7 +201,11 @@ public:
   }
 
   def platformUnboxing(location: Location?, boxedTypeName: String, primitiveTypeName: String): void {
-    report(WarningCategory::PlatformUnboxing, location, MessageBundle::apply("warning.W0015", boxedTypeName, primitiveTypeName), null)
+    val parts = new Object[3]
+    parts[0] = boxedTypeName
+    parts[1] = primitiveTypeName
+    parts[2] = if primitiveTypeName == "Boolean" { "false" } else { "0" }
+    report(WarningCategory::PlatformUnboxing, location, MessageBundle::apply("warning.W0015", parts), null)
   }
 
   def discardedBuilderResult(location: Location?, className: String, methodName: String): void {

@@ -1,0 +1,27 @@
+import { regression.ShellSuite }
+
+/** `[[]]` in a call takes its type from the type the call is to have. */
+class ListOfEmptyListsSpec extends ShellSuite {
+  def output(program: String): String = captureScript(program, "None", []).output().trim()
+
+public:
+  def this {
+    test("the subsets of a list") {
+      assertEquals(output("""def subsets[T](xs: List[T]): List[List[T]] = xs.fold([[]]) { acc, x -> acc + acc.map { s -> s + [x] } }
+println(subsets([1, 2]))
+val r: List[List[String]] = ["a"].fold([[]]) { acc, x -> acc + [[x]] }
+println(r)"""), "[[], [1], [2], [1, 2]]\n[[], [a]]")
+    }
+
+    test("a generic call and a value without a declared type") {
+      assertEquals(output("""def id[T](x: T): T = x
+val d: List[List[String]] = id([[]])
+val o: Option[List[List[Int]]] = Option::some([[], []])
+println(d); println(o); println(id([[]])); println([[]].map { r -> r.size })
+val n: List[Int] = [[]].map { r -> r.size }
+println(n)"""), "[[]]\nSome(value=[[], []])\n[[]]\n[0]\n[0]")
+    }
+  }
+}
+
+new ListOfEmptyListsSpec().run()

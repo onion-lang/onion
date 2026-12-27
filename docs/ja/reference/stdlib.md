@@ -2809,7 +2809,7 @@ val recs = Csv::parseWithHeader(text)        // List of Map（ヘッダー -> �
 Csv::column(rows, 0)                          // 位置指定で1列取得
 Csv::columnByName(recs, "age")                // ヘッダー名で1列取得
 
-val out  = Csv::stringify(rows)               // rows -> CSV テキスト
+val out  = Csv::stringify(rows)               // rows -> CSV テキスト。セルはどの値でもよく、null は空になる
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV（parseWithHeader の逆）
 ```
 

@@ -175,13 +175,15 @@ public:
   /**
    * Serializes rows to CSV text. Fields containing a comma, quote or
    * newline are quoted, with quotes doubled. Records are joined with \n.
+   * A cell may be any value, such as `[["Ann", 300]]`; null is an empty one.
    */
-  static def stringify(rows: List[List[String]]): String {
+  static def stringify[T](rows: List[List[T]]): String {
     val sb = new StringBuilder()
-    foreach row: List[String] in rows {
+    foreach row in rows {
       for var c = 0; c < row.size; c += 1 {
         if c > 0 { sb.append(',') }
-        sb.append(quoteIfNeeded(row[c]))
+        val cell: Object? = row[c]
+        if cell != null { sb.append(quoteIfNeeded(cell.toString())) }
       }
       sb.append('\n')
     }

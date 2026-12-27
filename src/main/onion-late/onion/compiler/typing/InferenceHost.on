@@ -56,18 +56,30 @@ public:
     TypeCheckingHelpers::sharedOwnType(table(), left, right, typing.rootClass())
 
   /** Whether the type names an element other than `Object`, which stands for "not known" in an empty list. */
-  static def isSettled(list: TypedAST.Type): Boolean {
+  def isSettled(list: TypedAST.Type): Boolean {
     if !Types::isApplied(list) { return false }
     val element = Types::asApplied(list).typeArguments()[0]
-    return element is TypedAST.ClassType && !(element is TypedAST.TypeVariableType) && element.name() != "java.lang.Object"
+    // `N` of the class or function around is a type like any other here: `val seen: Set[N] = [].toSet`.
+    if TypeCheckingHelpers::containsTypeVariable(element) { return !OpenTypeVariables::mentions(element, typing.typeParams_()) }
+    return element is TypedAST.ClassType && element.name() != "java.lang.Object"
   }
 
   def isCollectionLiteral(t: TypedAST.Term): Boolean = t is TypedAST.ListLiteral || t is TypedAST.MapLiteral
 
-  /** An empty collection literal carries no element type of its own; a list may have one from where it stands. */
+  /**
+   * An empty collection literal carries no element type of its own; a list may have one from where it stands.
+   */
   def isEmptyCollectionLiteral(t: TypedAST.Term): Boolean {
     if t is TypedAST.ListLiteral { return (t as TypedAST.ListLiteral).elements().length == 0 && !isSettled(t.`type`()) }
     if t is TypedAST.MapLiteral { return (t as TypedAST.MapLiteral).keys().length == 0 }
     return false
+  }
+
+  /** `[[]]`, a list of empty literals: what it holds is a guess that gives way to the type the call is to have. */
+  def holdsOnlyEmpty(t: TypedAST.Term): Boolean {
+    if !(t is TypedAST.ListLiteral) { return false }
+    val elements = (t as TypedAST.ListLiteral).elements()
+    foreach element: TypedAST.Term in elements { if !isEmptyCollectionLiteral(element) && !holdsOnlyEmpty(element) { return false } }
+    return elements.length > 0
   }
 }

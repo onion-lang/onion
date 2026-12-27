@@ -2343,7 +2343,7 @@ val recs = Csv::parseWithHeader(text)        // List of Map (header -> value)
 Csv::column(rows, 0)                          // one positional column
 Csv::columnByName(recs, "age")                // one header-named column
 
-val out  = Csv::stringify(rows)               // rows -> CSV text
+val out  = Csv::stringify(rows)               // rows -> CSV text; a cell may be any value, and null is an empty one
 val out2 = Csv::stringifyWithHeader(recs)     // records -> CSV (inverse of parseWithHeader)
 ```
 

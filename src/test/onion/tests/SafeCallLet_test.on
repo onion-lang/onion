@@ -1,0 +1,47 @@
+import { regression.ShellSuite }
+
+/** `x?.let { v -> f(v) }`: a function called only when there is a value. */
+class SafeCallLetSpec extends ShellSuite {
+  def printed(program: String): String = captureScript(program.trimMargin(), "None", []).output().trim()
+
+public:
+  def this {
+    test("a lambda or a function by its name, with a default") {
+      assertEquals(printed("""
+        |def twice(x: String): String = x + x
+        |val none: String? = null
+        |val some: String? = "abc"
+        |println(some?.let { x -> x.length() } ?: -1)
+        |println(none?.let { x -> x.length() } ?: -1)
+        |println(some?.let(twice))
+        |println(none?.let(twice))
+        |"""), "3\n-1\nabcabc\nnull")
+    }
+
+    test("numbers, lists, records and what the lambda gives") {
+      assertEquals(printed("""
+        |record P(x: Int)
+        |val n: Int? = 4
+        |val r: Int? = n?.let { k -> k * 2 }
+        |val xs: List[Int]? = [1]
+        |val p: P? = new P(3)
+        |val x: Int = p?.let { q -> q.x() } ?: 0
+        |println([r ?: 0, xs?.let { l -> l[0] + 1 } ?: 0, x])
+        |n?.let { k -> println("saw " + k) }
+        |println(5.let { v -> v + 1 })
+        |"""), "[8, 2, 3]\nsaw 4\n6")
+    }
+
+    test("a method or an extension named let comes first") {
+      assertEquals(printed("""
+        |class Room(val name: String) { public: def let(to: String): String = name + " to " + to }
+        |extension String { def let(n: Int): String = this + n }
+        |println(new Room("a").let("b"))
+        |println("x".let(3))
+        |println("x".let { s -> s + "!" })
+        |"""), "a to b\nx3\nx!")
+    }
+  }
+}
+
+new SafeCallLetSpec().run()

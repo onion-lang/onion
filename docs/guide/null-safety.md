@@ -208,6 +208,18 @@ def f(s: String?): String {
 if !(o is String) { return "not a string" }
 ```
 
+### Calling a Function Only When There Is a Value {#call-with-a-value}
+
+`x?.let(f)` is `f(x)`, or null when `x` is null:
+
+```onion
+def label(port: Int): String = "port " + port
+
+val port: Int? = "8080".toIntOrNull()
+val a = port?.let(label)                          // String?
+val b = port?.let { p -> p + 1 } ?: 80            // Int
+```
+
 ### Missing or Blank Text {#missing-or-blank-text}
 
 `isNullOrBlank()` and `isNullOrEmpty()` work on a `String?`. Past the check, the text is a `String`:

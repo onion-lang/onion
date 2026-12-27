@@ -161,6 +161,18 @@ def f(s: String?): String {
 }
 ```
 
+### 値があるときだけ関数を呼ぶ {#call-with-a-value}
+
+`x?.let(f)` は `f(x)` です。`x` が null なら、結果も null です。
+
+```onion
+def label(port: Int): String = "port " + port
+
+val port: Int? = "8080".toIntOrNull()
+val a = port?.let(label)                          // String?
+val b = port?.let { p -> p + 1 } ?: 80            // Int
+```
+
 ### 文字列がないか空白だけか {#missing-or-blank-text}
 
 `isNullOrBlank()` と `isNullOrEmpty()` は `String?` にも使えます。確かめた後の文字列は `String` です。

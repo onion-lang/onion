@@ -35,7 +35,7 @@ final class SyntaxHintRules {
   // a stray second statement, same failure mode as LeadingLetDeclaration above.
   static val LeadingAutoDeclaration: Pattern = re"^\s*auto\s+[A-Za-z_]\w*\s*="
   // JavaScript's `val [a, b] = xs` and `val {a, b} = p`: the names stand in parentheses.
-  static val BracketDestructure: Pattern = re"^\s*(val|var)\s*[\[{]\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*[\]}]\s*="
+  static val BracketDestructure: Pattern = re"^\s*(val|var)\s*[\[{]\s*([A-Za-z_]\w*(?:\.\.\.)?(?:\s*,\s*[A-Za-z_]\w*(?:\.\.\.)?)*)\s*[\]}]\s*="
   /** `else x` or `} else n match {`: a value where a block belongs. */
   static val ElseWithoutBlock: Pattern = re"(?:^\s*|\}\s*)else\s+(?!if\b)[\w(\"'\[-]"
   static val DeclarationBeforeElse: Pattern = re"^\s*(val|var)\s+[A-Za-z_]\w*\s*(:[^=]*)?=\s*\S"

@@ -55,6 +55,7 @@ bob left: no reason
 | 値としての `throw`、`try`、`if` | 同じ |
 | `x.let { f(it) }` | `x \|> f` |
 | `x.let { it.a + it.b }` | `x \|> { v -> v.a + v.b }` |
+| `x?.let { f(it) }` | `x?.let(f)` または `x?.let { v -> f(v) }` |
 | `import a.b.C as D` | `import { a.b.C as D }` |
 
 ## 拡張
